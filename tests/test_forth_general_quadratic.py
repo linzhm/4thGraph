@@ -95,7 +95,7 @@ class QuadraticWasmCertificateTests(unittest.TestCase):
                                        certificate_model_sha256=old_digest)
             self.assertNotEqual(code, 0, report)
             self.assertEqual(report['status'], 'rejected')
-            for coefficients in ([0, 1, 2], [1001, 0, -1]):
+            for coefficients in ([0, 1, 2], [1_000_001, 0, -1]):
                 with self.subTest(coefficients=coefficients):
                     report, code = self.verify(coefficients, 'real', [])
                     self.assertNotEqual(code, 0, report)
@@ -259,7 +259,7 @@ class QuadraticForthEntryTests(unittest.TestCase):
 
     def test_forth_components_and_parameter_profile_fail_closed(self):
         with no_json():
-            for coefficients in ([0, 1, 2], [1001, 0, -1], [-1001, 0, -1],
+            for coefficients in ([0, 1, 2], [1_000_001, 0, -1], [-1_000_001, 0, -1],
                                  [True, 0, 1], [1, 0.5, 1]):
                 with self.subTest(coefficients=coefficients):
                     report, code = self.solve(coefficients)
@@ -275,6 +275,16 @@ class QuadraticForthEntryTests(unittest.TestCase):
                 report, code = self.solve([2, -3, 1], domain='complex')
                 self.assertNotEqual(code, 0, report)
                 self.assertNotEqual(report['status'], 'verified')
+
+    def test_source_compiler_and_wasm_accept_large_signed_coefficients(self):
+        for coefficients in ([1_000_000, 1_000_000, -1_000_000],
+                             [-1_000_000, -1_000_000, 1_000_000]):
+            with self.subTest(coefficients=coefficients):
+                report, code = self.solve(coefficients)
+                self.assertEqual(code, 0, report)
+                self.assertEqual(report['discriminant'], 5_000_000_000_000)
+                self.assertEqual(report['verification']['radicand_floor_sqrt'], 2_236_067)
+                self.assertTrue(report['verification']['wasm_executed'])
 
     def test_missing_checker_and_empty_approval_fail_closed(self):
         with no_json():

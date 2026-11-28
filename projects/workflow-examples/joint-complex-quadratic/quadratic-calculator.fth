@@ -20,9 +20,9 @@
 : cpn-graph ( -- )
     z-re -10 10 cpn-place
     z-im -10 10 cpn-place
-    coefficient-a -1000 1000 cpn-place
-    coefficient-b -1000 1000 cpn-place
-    coefficient-c -1000 1000 cpn-place
+    coefficient-a -1000000 1000000 cpn-place
+    coefficient-b -1000000 1000000 cpn-place
+    coefficient-c -1000000 1000000 cpn-place
 
     real-node real-word party source transition
     port-re z-re arc  port-im z-im arc

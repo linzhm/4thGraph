@@ -17,11 +17,11 @@ from tempfile import TemporaryDirectory
 from fourthgraph.workflow.path_verify import PathError, _json, _read
 
 SCHEMA = '4thgraph.forth-quadratic-package/1'
-GRAPH_SHA = '75989d7b4949f674ee3659c27e35f8fa28b20ed3956a9036746e12d825a82690'
-FORMULA_SHA = 'ac2d0c46d4bff45a6ec299293ef5a1b2c0a4ddd61aa0c089fd39ecc93c7034b7'
-SOURCE_MODEL_SHA = '7e19fea0b0a8599badbaa6294a89252cda1c5aee7f088a295f2480fa962bd3fd'
-SCRIPT_SHA = '3b0078e9f6bf186a61d5f6d9e359d93c5cd6d850d2b50e222b6f4c43c0f5cad6'
-CHECKER_SHA = '9558df51cca88365659b6f22d784484135963a22a58f2c844821bc8b0ebbae04'
+GRAPH_SHA = 'e2da658975f2fe495314e06b636cd5955bcf1fced85681f006ef8bdec880ba48'
+FORMULA_SHA = '46029b3292ca19c45bee48831791a525a083f457b753c31b58e3cc7ac65ccb36'
+SOURCE_MODEL_SHA = '5b124667e1345738dd07818b1c8b5c63753bd50bff09393f0b94146cbcf63cda'
+SCRIPT_SHA = '7e1f714a7bc297659503bbc1cadc4df78592ee9d6e5562c47955b7fbfa5579c2'
+CHECKER_SHA = '03c403fb4a835f5223f08e3e88842ff7b2822ebbd09163d6227ec99478602bcd'
 RUNNER = '''"""Run this package with the installed 4thGraph Python runtime."""\nfrom pathlib import Path\nfrom fourthgraph.workflow.quadratic_package import run_main\nif __name__ == '__main__':\n    raise SystemExit(run_main(Path(__file__).resolve().parent))\n'''
 
 
@@ -39,6 +39,7 @@ def build_forth_quadratic(source, output):
     from fourthgraph.workflow.forth_cpn import load_forth_graph
     from fourthgraph.workflow.formula_constraints import compile_assertion_mapping, compile_typed_model
     from fourthgraph.workflow.quadratic_certificate_wasm import WAT
+    from fourthgraph.workflow.forth_quadratic import COEFFICIENT_LIMIT
     import wasmtime
 
     source = Path(source).resolve(strict=True)
@@ -85,7 +86,7 @@ def build_forth_quadratic(source, output):
             'source_inputs': [{'file': source.name, 'sha256': GRAPH_SHA},
                               {'file': model['rules'][0]['source'], 'sha256': FORMULA_SHA}],
             'artifacts': {name: _entry(stage / name) for name in ('run.py', 'candidate.script', 'checker.wasm', 'checker.cwasm')},
-            'parameters': {'coefficients': ['a', 'b', 'c'], 'coefficient_range_inclusive': [-1000, 1000],
+            'parameters': {'coefficients': ['a', 'b', 'c'], 'coefficient_range_inclusive': [-COEFFICIENT_LIMIT, COEFFICIENT_LIMIT],
                            'task_parameters': ['a', 'b', 'c', 'domain'], 'candidate_witness': ['z_re', 'z_im'],
                            'a_nonzero': True, 'domains': ['real', 'complex'],
                            'candidate_stack_bottom_to_top': mapping['input_place_order']},

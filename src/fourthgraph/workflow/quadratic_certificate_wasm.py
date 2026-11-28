@@ -6,8 +6,15 @@ import struct
 from math import isqrt
 
 from fourthgraph.workflow.formula_constraints import typed_model_digest
+from fourthgraph.workflow.forth_quadratic import COEFFICIENT_LIMIT
 from fourthgraph.workflow.path_verify import PathError
 
+# The WASM bounds a,b,c to +/-1,000,000 before sign normalization or
+# multiplication. Thus b*b <= 10**12, |4*a*c| <= 4*10**12 and the
+# discriminant lies in [-4*10**12, 5*10**12]. The untrusted sqrt witness
+# is checked to lie in [0, 2,236,067] before either square is evaluated;
+# even (floor + 1)**2 <= 5,000,000,100,624 < 2**63. Certificate root
+# fields are compared directly with these bounded values, never multiplied.
 WAT = r'''(module
  (memory (export "memory") 1)
  (func $at (param $i i32) (result i64) local.get $i i32.const 3 i32.shl i64.load)
@@ -29,8 +36,8 @@ WAT = r'''(module
   i32.const 3 local.set $i
   block $bounds_done loop $bounds
    local.get $i i32.const 6 i32.ge_u br_if $bounds_done
-   local.get $i call $at i64.const -1000 i64.lt_s
-   local.get $i call $at i64.const 1000 i64.gt_s i32.or if i32.const -5 return end
+   local.get $i call $at i64.const -1000000 i64.lt_s
+   local.get $i call $at i64.const 1000000 i64.gt_s i32.or if i32.const -5 return end
    local.get $i i32.const 1 i32.add local.set $i br $bounds
   end end
   i32.const 3 call $at local.set $a
@@ -49,7 +56,7 @@ WAT = r'''(module
    i64.const 0 local.get $delta i64.sub local.set $rad i64.const 1 local.set $imag
   end
   i32.const 26 call $at local.tee $floor i64.const 0 i64.lt_s
-  local.get $floor i64.const 2236 i64.gt_s i32.or if i32.const -8 return end
+  local.get $floor i64.const 2236067 i64.gt_s i32.or if i32.const -8 return end
   local.get $floor local.get $floor i64.mul local.get $rad i64.gt_s
   local.get $floor i64.const 1 i64.add local.get $floor i64.const 1 i64.add i64.mul
   local.get $rad i64.le_s i32.or if i32.const -8 return end
@@ -147,7 +154,7 @@ def verify_quadratic_wasm(model, roots, *, expected_model_sha256, certificate_mo
     a, b, c = coefficients
     # The host provides only a witness. WASM independently verifies both
     # floor inequalities before the report may use its square classification.
-    floor = isqrt(abs(b*b - 4*a*c)) if all(abs(v) <= 1000 for v in coefficients) else 0
+    floor = isqrt(abs(b*b - 4*a*c)) if all(abs(v) <= COEFFICIENT_LIMIT for v in coefficients) else 0
     put(26, floor)
     for index, root in enumerate(roots):
         if not isinstance(root, dict) or set(root) != set(FIELDS):
@@ -221,5 +228,5 @@ def verify_quadratic_wasm(model, roots, *, expected_model_sha256, certificate_mo
                                                                if wasm_serialized is not None else None),
                         'host_imports': 0, 'memory_pages': 1},
             'scope': 'exact complete roots of the supplied source-bound integer polynomial in R or C',
-            'limits': {'coefficient_abs_max': 1000, 'degree': 2, 'root_encoding': 'canonical unsimplified radicals'},
+            'limits': {'coefficient_abs_max': COEFFICIENT_LIMIT, 'degree': 2, 'root_encoding': 'canonical unsimplified radicals'},
             'not_proven': ['Forth/CPN source compilation correctness', 'Bitcoin transaction execution', 'privacy']}, 0 if code == 1 else 2 if status == 'unsupported' else 1

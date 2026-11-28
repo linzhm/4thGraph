@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -180,18 +181,138 @@ with open(os.environ['QUADRATIC_GUARD_MARKER'], 'w') as f:
         self.assertNotEqual(wrong.returncode, 0, (report, wrong.stderr))
         self.assertEqual(report['status'], 'rejected')
 
+    def test_new_ranges(self):
+        original = sha256((self.package / 'manifest.json').read_bytes()).hexdigest()
+        cases = [(1, 0, -2), (1_000_000, 0, 1_000_000), (-1_000_000, 0, -1_000_000)]
+        cases += [(a, b, c) for a in (-1_000_000, 1_000_000)
+                  for b in (-1_000_000, 1_000_000) for c in (-1_000_000, 1_000_000)]
+        for a, b, c in cases:
+            for domain in ('real', 'complex'):
+                with self.subTest(a=a, b=b, c=c, domain=domain):
+                    process, report = self.run_package((a, b, c), domain)
+                    self.assertEqual(process.returncode, 0, (report, process.stderr))
+                    self.assertEqual(report['status'], 'verified')
+                    self.assertTrue(report['verification']['wasm_executed'])
+                    self.assertEqual(report['discriminant'], b * b - 4 * a * c)
+                    self.assertEqual(report['model']['coefficients'], [a, b, c])
+                    self.assertEqual(report['package']['manifest_sha256'], original)
+                    self.assertFalse(report['package']['source_compilation_at_runtime'])
+        for position in range(3):
+            for value in (-1_000_001, 1_000_001):
+                coeffs = [1, 0, 0]
+                coeffs[position] = value
+                with self.subTest(coefficients=coeffs):
+                    process, report = self.run_package(coeffs)
+                    self.assertNotEqual(process.returncode, 0, report)
+                    self.assertEqual(report['status'], 'unsupported')
+        process, report = self.run_package((0, 1, 1))
+        self.assertNotEqual(process.returncode, 0, report)
+        self.assertEqual(report['status'], 'unsupported')
+
+    def test_packaged_wasm_rejects_malicious_raw_wire(self):
+        # Exercise packaged WASM without Python parsing or its floor witness.
+        import wasmtime
+        config = wasmtime.Config()
+        config.consume_fuel = True
+        engine = wasmtime.Engine(config)
+        module = wasmtime.Module(engine, (self.package / 'checker.wasm').read_bytes())
+        self.assertEqual(module.imports, [])
+        store = wasmtime.Store(engine)
+        store.set_fuel(1_000_000)
+        exports = wasmtime.Instance(store, module, []).exports(store)
+        # D = 5 * 10^12, the largest positive discriminant in the profile.
+        wire = [1, 1, 2, 1_000_000, 1_000_000, -1_000_000,
+                -1_000_000, -1, 5_000_000_000_000, 2_000_000, 0, 1,
+                -1_000_000, 1, 5_000_000_000_000, 2_000_000, 0, 1,
+                11, -12, 13, 14, 11, -12, 13, 14, 2_236_067]
+        def verify(values):
+            exports['memory'].write(store, struct.pack('<27q', *values), 0)
+            return exports['verify'](store)
+        self.assertEqual(verify(wire), 1)
+        for slot in (3, 4, 5):
+            for value in (1_000_001, -1_000_001, -(1 << 63), (1 << 63) - 1):
+                forged = wire.copy(); forged[slot] = value
+                with self.subTest(slot=slot, value=value):
+                    self.assertEqual(verify(forged), -5)
+        for value in (-1, 2_236_066, 2_236_068, -(1 << 63), (1 << 63) - 1):
+            forged = wire.copy(); forged[26] = value
+            with self.subTest(floor=value):
+                self.assertEqual(verify(forged), -8)
+        for slot in range(6, 18):
+            for value in (-(1 << 63), (1 << 63) - 1):
+                forged = wire.copy(); forged[slot] = value
+                with self.subTest(root_field=slot, value=value):
+                    self.assertNotEqual(verify(forged), 1)
+
+    def test_large_user_certificate_tampering_rejected_by_wasm(self):
+        coeffs = (1_000_000, 1_000_000, -1_000_000)
+        process, valid = self.run_package(coeffs)
+        self.assertEqual(process.returncode, 0, valid)
+        self.assertEqual(valid['discriminant'], 5_000_000_000_000)
+        path = self.home / 'untrusted-large-certificate.json'
+        cert = valid['certificate']
+        path.write_text(json.dumps(cert), encoding='utf-8')
+        process, report = self.run_package(coeffs, 'real', '--certificate', path)
+        self.assertEqual(process.returncode, 0, report)
+        self.assertTrue(report['verification']['wasm_executed'])
+        self.assertEqual(report['certificate_origin'], 'caller-supplied')
+        for field, value in (('p', -(1 << 63)), ('radicand', (1 << 63) - 1),
+                             ('denominator', -(1 << 63)), ('sign', (1 << 63) - 1),
+                             ('imaginary', 1), ('multiplicity', 2)):
+            with self.subTest(field=field, value=value):
+                forged = json.loads(json.dumps(cert))
+                forged['roots'][0][field] = value
+                path.write_text(json.dumps(forged), encoding='utf-8')
+                process, report = self.run_package(coeffs, 'real', '--certificate', path)
+                self.assertNotEqual(process.returncode, 0, report)
+                self.assertEqual(report['status'], 'rejected')
+                self.assertTrue(report['verification']['wasm_executed'])
+        for value in (1 << 63, -(1 << 63) - 1):
+            with self.subTest(outside_wire=value):
+                forged = json.loads(json.dumps(cert))
+                forged['roots'][0]['radicand'] = value
+                path.write_text(json.dumps(forged), encoding='utf-8')
+                process, report = self.run_package(coeffs, 'real', '--certificate', path)
+                self.assertNotEqual(process.returncode, 0, report)
+                self.assertEqual(report['status'], 'rejected')
+                self.assertEqual(report['verification']['reason'], 'invalid_root_encoding')
+                self.assertFalse(report['verification']['wasm_executed'])
+        forged = json.loads(json.dumps(cert))
+        forged['roots'][1] = forged['roots'][0].copy()
+        path.write_text(json.dumps(forged), encoding='utf-8')
+        process, report = self.run_package(coeffs, 'real', '--certificate', path)
+        self.assertNotEqual(process.returncode, 0, report)
+        self.assertEqual(report['verification']['reason'], 'duplicate_root')
+        self.assertTrue(report['verification']['wasm_executed'])
+
     @unittest.skipUnless(has_chain_gang(), 'requires pinned offline chain-gang')
     def test_candidate_script_is_existing_compiler_output_and_runs_independently(self):
         actual = (self.package / 'candidate.script').read_bytes()
         self.assertEqual(actual, self.expected_script)
-        self.assertEqual(len(actual), 179)
+        self.assertEqual(len(actual), 185)
         for values, expected in (([1, 0, 1, 0, -1], True),
                                  # Same Script and same z=1, different c:
                                  # x²−1 accepts while x²−2 rejects.
                                  ([1, 0, 1, 0, -2], False),
                                  ([0, 0, 1, 0, -1], False),
                                  ([0, 1, 1, 0, 1], True),
-                                 ([0, -1, 1, 0, 1], True)):
+                                 ([0, -1, 1, 0, 1], True),
+                                 ([1, 0, 1_000_000, 0, -1_000_000], True),
+                                 ([-1, 0, -1_000_000, 0, 1_000_000], True),
+                                 ([0, 0, 1, 1_000_000, 0], True),
+                                 ([0, 0, 1, -1_000_000, 0], True),
+                                 ([10, 0, 10_000, 0, -1_000_000], True),
+                                 ([-10, 0, -10_000, 0, 1_000_000], True),
+                                 # Each out-of-range case has zero residual;
+                                 # failure therefore exercises the input guard.
+                                 ([1, 0, 1_000_001, -1_000_000, -1], False),
+                                 ([1, 0, -1_000_001, 1_000_000, 1], False),
+                                 ([1, 0, -1_000_000, 1_000_001, -1], False),
+                                 ([1, 0, 1_000_000, -1_000_001, 1], False),
+                                 ([1, 0, -1_000_000, -1, 1_000_001], False),
+                                 ([1, 0, 1_000_000, 1, -1_000_001], False),
+                                 ([11, 0, 1, -11, 0], False),
+                                 ([0, 11, 1, 0, 121], False)):
             with self.subTest(values=values):
                 self.assertEqual(replay(actual, values), expected)
 

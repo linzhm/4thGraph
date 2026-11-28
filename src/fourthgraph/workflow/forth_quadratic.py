@@ -17,7 +17,7 @@ from fourthgraph.workflow.path_verify import PathError, _json, _read
 
 CERTIFICATE_SCHEMA = '4thgraph.forth-quadratic-certificate/1'
 MODEL_SCHEMA = '4thgraph.forth-quadratic/1'
-COEFFICIENT_LIMIT = 1000
+COEFFICIENT_LIMIT = 1_000_000
 
 
 def _source_model(path, coefficients, domain):
@@ -48,7 +48,10 @@ def _source_model(path, coefficients, domain):
             or rules['real']['party'] != rules['imag']['party']):
         raise PathError('quadratic components must share one source and party')
     a, b, c = coefficients
-    actual = [_polynomial(rules[name], input_constants=dict(zip(('a', 'b', 'c'), coefficients, strict=True)))
+    # The imaginary component has a 2*a*x*y term. Its intermediate
+    # polynomial coefficient can therefore be twice the input bound.
+    actual = [_polynomial(rules[name], coefficient_limit=2 * COEFFICIENT_LIMIT,
+                          input_constants=dict(zip(('a', 'b', 'c'), coefficients, strict=True)))
               for name in ('real', 'imag')]
     real = {(2, 0): a, (0, 2): -a, (1, 0): b, (0, 0): c}
     imag = {(1, 1): 2 * a, (0, 1): b}
