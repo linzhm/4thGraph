@@ -8,9 +8,9 @@ from hashlib import sha256
 from itertools import combinations
 import json
 from pathlib import Path
+import re
 
 from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
-from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import asm, encode_num, number, push
 from fourthgraph.bsv.transaction import Input, Output, Transaction, amount, compact, hash256, preimage_forkid
@@ -88,11 +88,15 @@ def _compile_lock(word, role_vout, *, role_count=2, omit_guard=None):
     return script, local_rule
 
 
-def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None):
+def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None,
+          parent_policy='relative', expected_parent=None):
     from fourthgraph.compiler.source import evaluate as evaluate_forth
-    metadata = chain_metadata()
-    if metadata.get('commit') != CONTEXT_PIN:
-        raise PathError('chain-gang does not match the required pin')
+    if parent_policy not in ('relative', 'anchored'):
+        raise PathError('unsupported parent binding policy')
+    if expected_parent is not None and not re.fullmatch(r'[0-9a-f]{64}', expected_parent):
+        raise PathError('expected parent must be a display-order lowercase txid')
+    if parent_policy == 'relative' and expected_parent is not None:
+        raise PathError('an expected parent is only meaningful for anchored policy')
     source_paths = (Path(source_a), Path(source_b)) + ((Path(source_c),) if source_c else ())
     sources = [_read(path, 1024 * 1024) for path in source_paths]
     names = ('rule-a', 'rule-b', 'rule-c')[:len(source_paths)]
@@ -104,8 +108,27 @@ def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None)
         words.append(frontend.words[name])
     if omit_guard not in (None, 'sibling', 'output'):
         raise PathError('unknown diagnostic guard')
+    if parent_policy == 'anchored' and omit_guard is not None:
+        raise PathError('guard-omission controls cannot satisfy an anchored policy')
     compiled = [_compile_lock(word, index, role_count=len(words), omit_guard=omit_guard) for index, word in enumerate(words)]
     locks = [entry[0] for entry in compiled]
+    if parent_policy == 'anchored':
+        return {'status': 'compile_rejected', 'parent_policy': 'anchored',
+                'diagnostics': [{'code': 'designated_parent_not_enforced', 'stage': 'lowering',
+                                 'message': 'this backend checks sibling outpoints relative to the executing parent; it cannot authenticate an independently designated parent txid'},
+                                {'code': 'trusted_anchor_not_established', 'stage': 'policy',
+                                 'message': 'a caller-provided txid is not evidence of an independently authorized anchor'}],
+                'expected_parent': {'txid': expected_parent, 'origin': 'caller_argument' if expected_parent else 'missing',
+                                    'trusted': False, 'on_chain_binding': 'not_established'},
+                'relative_backend': {'status': 'compiled_only_not_an_anchored_artifact',
+                                     'locking_script_sha256': [sha256(lock).hexdigest() for lock in locks]},
+                'candidate': 'not_read',
+                'limitations': ['no ordinary holder authorization', 'successor output is unspendable',
+                                'no parent inclusion or UTXO existence proof']}, 2
+    metadata = chain_metadata()
+    if metadata.get('commit') != CONTEXT_PIN:
+        raise PathError('chain-gang does not match the required pin')
+    from fourthgraph.bsv.chain_gang import validate_at_heights
     # Parent inputs refer to arbitrary synthetic hashes; no previous funds exist.
     primary = Transaction((Input(b'\x91' * 32, 0),), tuple(Output(10000, lock) for lock in locks))
     foreign = Transaction((Input(b'\x92' * 32, 0),), tuple(Output(10000, lock) for lock in locks))
@@ -164,19 +187,19 @@ def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None)
     for row, preimage in zip(records, preimages, strict=True):
         row.update(preimage_hex=preimage.hex(), preimage_sha256=sha256(preimage).hexdigest(),
                    preimage_hash256=hash256(preimage).hex(), sighash='FORKID|ALL (0x41)')
-    # The lock proves a relative sibling relation, not an externally approved
-    # parent. Do not report an alternate complete sibling set as policy success.
-    anchored = all(parent.txid_wire() == primary.txid_wire() for parent in prevouts)
+    # This informational local reference is not a policy or trust anchor.
+    matches_fixture_parent = all(parent.txid_wire() == primary.txid_wire() for parent in prevouts)
     if omit_guard:
         status = 'diagnostic_control_passed' if accepted else 'diagnostic_control_rejected'
     elif not accepted:
         status = 'chain_rejected'
     else:
-        status = 'chain_passed' if anchored else 'external_anchor_rejected'
-    return {'status': status, 'chain_gang': metadata,
+        status = 'chain_passed'
+    return {'status': status, 'parent_policy': 'relative', 'chain_gang': metadata,
             'chain_gang_script_status': 'passed' if accepted else 'rejected',
-            'external_anchor': {'expected_parent_txid': primary.txid(), 'local_match': anchored,
-                                'on_chain_binding': 'not_established'},
+            'fixture_reference': {'parent_txid': primary.txid(), 'local_match': matches_fixture_parent,
+                                  'scope': 'informational fixture reference, not an approved trust anchor',
+                                  'part_of_relative_policy': False, 'on_chain_binding': 'not_established'},
             'reason': rejection, 'roles': records, 'transaction_hex': tx.serialize().hex(),
             'actual_outputs': [{'vout': index, 'outpoint': f'{tx.txid()}:{index}', 'amount': output.value,
                                 'script_hex': output.script.hex()} for index, output in enumerate(tx.outputs)],
@@ -195,7 +218,7 @@ def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None)
                          'scope': 'offline synthetic parents; target output is unspendable',
                          'not_proven': ['owner authorization', 'chain inclusion', 'parent UTXO existence',
                                         'externally approved parent txid', 'sibling locking script or deployment provenance', 'fee constraint',
-                                        'private witness', 'live successor continuation', 'threshold-key authorization']}}, 0 if accepted and (anchored or omit_guard) else 1
+                                        'private witness', 'live successor continuation', 'threshold-key authorization']}}, 0 if accepted else 1
 
 
 def main(argv=None):
@@ -203,13 +226,17 @@ def main(argv=None):
     parser.add_argument('source_a', type=Path)
     parser.add_argument('source_b', type=Path)
     parser.add_argument('candidate', type=Path)
+    parser.add_argument('--parent-policy', choices=('relative', 'anchored'), default='relative',
+                        help='relative same-parent replay, or fail closed if an anchored artifact is requested')
+    parser.add_argument('--expected-parent', help='caller-supplied display-order txid; not itself proof of trust')
     parser.add_argument('--source-c', type=Path, help='optional third role for the two-of-three sibling experiment')
     parser.add_argument('--diagnose-omit', choices=('sibling', 'output'),
                         help='insecure control fixture: omit one guard and rebuild all synthetic parents')
     args = parser.parse_args(argv)
     try:
         report, code = check(args.source_a, args.source_b, args.candidate,
-                             source_c=args.source_c, omit_guard=args.diagnose_omit)
+                             source_c=args.source_c, omit_guard=args.diagnose_omit,
+                             parent_policy=args.parent_policy, expected_parent=args.expected_parent)
     except (PathError, CompileError, OSError, ImportError, ValueError, TypeError, KeyError, UnicodeError) as error:
         report, code = {'status': 'error', 'reason': str(error)}, 2
     print(json.dumps(report, indent=2, sort_keys=True))

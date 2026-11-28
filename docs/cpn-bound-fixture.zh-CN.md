@@ -1,6 +1,6 @@
 # 双输入见证与输出绑定：离线实验
 
-[English](cpn-bound-fixture.md) · [原多方夹具](cpn-joint-fixture.zh-CN.md) · [文档索引](README.zh-CN.md)
+[English](cpn-bound-fixture.md) · [原多方夹具](cpn-joint-fixture.zh-CN.md) · [父交易锚点与诊断](cpn-parent-anchor.zh-CN.md) · [文档索引](README.zh-CN.md)
 
 此实验把现有 Forth 编译结果与仓库现有 BIP143 preimage 绑定片段组合，验证两个实际输入各自的规则、指定的同源父输出和同一个输出承诺。它使用固定、公开的 `FORKID|ALL (0x41)` 候选，并非所有合约的默认 sighash。它不改变 #83 的 `pels-verify`：该库仍强制单输入；此处是单独的、固定拓扑的离线组合。
 
@@ -17,7 +17,7 @@
 
 因此在 double-SHA256 抗碰撞及所用签名规则成立的前提下，两个输入各自提供的值必须形成同一份实际输出的状态字节，且实际输入只能是指定同父 outpoint 对。由于该 profile 的输出序列必须恰好是一个输出，金额、位置、状态和锁均受约束。`0x41` 同时覆盖有序 prevouts、序列、全部输出及其他 BIP143 字段；它**不覆盖其他输入的 unlocking Script**。共同见证通过双方分别绑定输出状态建立，不是由 sighash 自动提供。
 
-这里的角色是相对当前父交易的 vout；脚本不证明父交易如何部署，也不单独认证兄弟输出的锁代码、事先指定的父交易 ID 或固定的外部发行根。测试中合成父交易的两个输出确实分别装入了编译好的 A、B 锁。`foreign-pair.json` 把两个输入一起替换为另一笔同结构父交易：chain-gang 的 Script 复放通过，但本地主机锚点检查拒绝，报告 `external_anchor_rejected`，并明确 `chain_gang_script_status: passed`、`on_chain_binding: not_established`。这是第一个仍未解决的链上绑定缺口。角色名称是主机元数据，若其与 vout 不一致，CLI 会作为输入错误拒绝，不能冒充链上结论。
+这里的角色是相对当前父交易的 vout；脚本不证明父交易如何部署，也不单独认证兄弟输出的锁代码、事先指定的父交易 ID 或固定的外部发行根。测试中合成父交易的两个输出确实分别装入了编译好的 A、B 锁。`foreign-pair.json` 把两个输入一起替换为另一笔同结构父交易：相对同父策略下 chain-gang 的 Script 复放通过，CLI 也通过；夹具自带的父交易引用只是信息，并非独立授权锚。若规格要求指定父交易，使用 `--parent-policy anchored`：当前后端会在读取候选交易之前拒绝编译，即使调用者提供 `--expected-parent` 也不会将其视为可信锚。角色名称是主机元数据，若其与 vout 不一致，CLI 会作为输入错误拒绝，不能冒充链上结论。
 
 在仓库根目录安装项目以及 `tools/requirements-chronicle.txt` 的固定 chain-gang 后：
 

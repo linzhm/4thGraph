@@ -1,6 +1,6 @@
 # Two-input witness and output binding: offline experiment
 
-[简体中文](cpn-bound-fixture.zh-CN.md) · [Original joint fixture](cpn-joint-fixture.md) · [Documentation index](README.md)
+[简体中文](cpn-bound-fixture.zh-CN.md) · [Original joint fixture](cpn-joint-fixture.md) · [Parent anchors and diagnostics](cpn-parent-anchor.md) · [Documentation index](README.md)
 
 This experiment composes existing Forth compiler output with the repository's BIP143 preimage-binding fragments. It checks each actual input's rule, designated sibling parent outputs and one common output commitment. It uses the fixed public `FORKID|ALL (0x41)` candidate, not a default sighash for every contract. It does not change #83's `pels-verify`, which still enforces a single input; this is a separate offline composition for a fixed topology.
 
@@ -17,7 +17,7 @@ Inputs A and B compile [A's word](../projects/workflow-examples/joint-equations/
 
 Assuming double-SHA256 collision resistance and the specified signature rules, the two inputs must supply values yielding the same actual output state bytes, and the actual inputs must be the designated ordered siblings. The exact sole output binds amount, position, state and lock. `0x41` covers ordered prevouts, sequences, all outputs and other BIP143 fields; it **does not cover other inputs' unlocking Scripts**. The common witness follows from both locks binding output state, not from sighash alone.
 
-Roles are vouts relative to the current parent. The Script does not prove the parent's deployment history, independently authenticate its sibling's locking code, or establish a previously approved parent txid or fixed external issuance root. In this fixture, the synthetic parent's two outputs do contain the compiled A and B locks. `foreign-pair.json` replaces both inputs with siblings from a different parent of the same shape: chain-gang Script replay passes, but the local host anchor check rejects. The report shows `external_anchor_rejected`, `chain_gang_script_status: passed` and `on_chain_binding: not_established`. This is the first unresolved on-chain binding gap. Role names are host metadata: a mismatch with vout is rejected as an input error, not reported as an on-chain result.
+Roles are vouts relative to the current parent. The Script does not prove the parent's deployment history, independently authenticate its sibling's locking code, or establish a previously approved parent txid or fixed external issuance root. In this fixture, the synthetic parent's two outputs do contain the compiled A and B locks. `foreign-pair.json` replaces both inputs with siblings from a different parent of the same shape: chain-gang Script replay and the relative same-parent policy both pass. The fixture parent reference is informational, not an independently approved anchor. For a designated-parent requirement, select `--parent-policy anchored`: this backend rejects compilation before reading the candidate transaction, even if the caller supplies `--expected-parent`, which is not treated as a trusted anchor. Role names are host metadata: a mismatch with vout is rejected as an input error, not reported as an on-chain result.
 
 From the repository root install the project and pinned chain-gang in `tools/requirements-chronicle.txt`, then run:
 

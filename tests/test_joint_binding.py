@@ -91,9 +91,11 @@ class JointBindingTests(unittest.TestCase):
                     item['parent'] = 'foreign'
                 path.write_text(json.dumps(replacement))
                 code, unanchored = self.run_fixture(pair, *c_source, candidate=path)
-                self.assertEqual(code, 1, unanchored)
-                self.assertEqual(unanchored['status'], 'external_anchor_rejected')
+                self.assertEqual(code, 0, unanchored)
+                self.assertEqual(unanchored['status'], 'chain_passed')
+                self.assertEqual(unanchored['parent_policy'], 'relative')
                 self.assertEqual(unanchored['chain_gang_script_status'], 'passed')
+                self.assertFalse(unanchored['fixture_reference']['local_match'])
                 for kind, guard in (('missing', 'sibling'), ('foreign', 'sibling'),
                                     ('witness', 'output'), ('lock', 'output')):
                     case = json.loads(json.dumps(original))
@@ -147,13 +149,54 @@ class JointBindingTests(unittest.TestCase):
             self.assertEqual(result['status'], 'error')
             self.assertIn('port label', result['reason'])
 
-    def test_replacing_both_siblings_exposes_unbound_external_anchor(self):
+    def test_replacing_both_siblings_is_allowed_by_relative_policy(self):
         code, result = self.run_fixture('foreign-pair')
-        self.assertEqual(code, 1, result)
-        self.assertEqual(result['status'], 'external_anchor_rejected')
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result['status'], 'chain_passed')
+        self.assertEqual(result['parent_policy'], 'relative')
         self.assertEqual(result['chain_gang_script_status'], 'passed')
-        self.assertFalse(result['external_anchor']['local_match'])
-        self.assertEqual(result['external_anchor']['on_chain_binding'], 'not_established')
+        self.assertFalse(result['fixture_reference']['local_match'])
+        self.assertFalse(result['fixture_reference']['part_of_relative_policy'])
+        self.assertEqual(result['fixture_reference']['on_chain_binding'], 'not_established')
+        claimed_parent = result['roles'][0]['actual_prevout'].split(':')[0]
+        code, denied = self.run_fixture('foreign-pair', '--parent-policy', 'anchored',
+                                        '--expected-parent', claimed_parent)
+        self.assertEqual(code, 2, denied)
+        self.assertEqual(denied['status'], 'compile_rejected')
+        self.assertFalse(denied['expected_parent']['trusted'])
+        self.assertEqual(denied['candidate'], 'not_read')
+
+
+class ParentBindingDiagnosisTests(unittest.TestCase):
+    def run_diagnostic(self, *extra):
+        # The candidate intentionally does not exist: an unsupported anchored
+        # build must fail before looking at a caller's proposed transaction.
+        command = [sys.executable, '-m', 'fourthgraph.workflow.protocol', 'cpn', 'check-bound-fixture',
+                   str(FORTH / 'a.fth'), str(FORTH / 'b.fth'), '/nonexistent/candidate.json',
+                   '--parent-policy', 'anchored', *extra]
+        run = subprocess.run(command, cwd=ROOT, env=os.environ.copy(), text=True, capture_output=True)
+        self.assertTrue(run.stdout, run.stderr)
+        return run.returncode, json.loads(run.stdout)
+
+    def test_anchored_policy_fails_closed_even_with_caller_selected_txid(self):
+        for extra in ((), ('--expected-parent', '11' * 32)):
+            with self.subTest(extra=extra):
+                code, result = self.run_diagnostic(*extra)
+                self.assertEqual(code, 2, result)
+                self.assertEqual(result['status'], 'compile_rejected')
+                self.assertEqual(result['candidate'], 'not_read')
+                self.assertEqual(result['parent_policy'], 'anchored')
+                self.assertFalse(result['expected_parent']['trusted'])
+                self.assertEqual(result['expected_parent']['on_chain_binding'], 'not_established')
+                self.assertEqual({d['code'] for d in result['diagnostics']},
+                                 {'designated_parent_not_enforced', 'trusted_anchor_not_established'})
+                self.assertEqual(result['relative_backend']['status'], 'compiled_only_not_an_anchored_artifact')
+
+    def test_invalid_txid_and_guard_bypass_are_rejected(self):
+        for extra in (('--expected-parent', 'not-a-txid'), ('--diagnose-omit', 'sibling')):
+            code, result = self.run_diagnostic(*extra)
+            self.assertEqual(code, 2, result)
+            self.assertEqual(result['status'], 'error')
 
 
 if __name__ == '__main__':
