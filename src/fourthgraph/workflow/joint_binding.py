@@ -59,6 +59,13 @@ def _compile_lock(word, role_vout, *, role_count=2, omit_guard=None):
     if word.takes != ('cell', 'cell') or word.gives != ('cell',) or word.lock is not None:
         raise PathError('fixture requires a plain ( cell cell -- cell ) Forth word')
     local_rule = compile_word(word, 'safe', spend_entry=True).script
+    return _compile_predicate_lock(local_rule, role_vout, role_count=role_count, omit_guard=omit_guard)
+
+
+def _compile_predicate_lock(local_rule, role_vout, *, role_count=2, omit_guard=None):
+    """Wrap an already lowered, source-bound two-input predicate in the fixture lock."""
+    if not isinstance(local_rule, bytes) or not local_rule:
+        raise PathError('fixture requires a nonempty compiled predicate')
     # The uint32 guard keeps fixed-width state serialization canonical.
     guards = validate_u32() + asm('OP_SWAP') + validate_u32() + asm('OP_SWAP')
     # Reconstruct the ordered sibling pair from the current authenticated outpoint.
@@ -89,7 +96,7 @@ def _compile_lock(word, role_vout, *, role_count=2, omit_guard=None):
 
 
 def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None,
-          parent_policy='relative', expected_parent=None):
+          parent_policy='relative', expected_parent=None, compiled_rules=None):
     from fourthgraph.compiler.source import evaluate as evaluate_forth
     if parent_policy not in ('relative', 'anchored'):
         raise PathError('unsupported parent binding policy')
@@ -97,20 +104,34 @@ def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None,
         raise PathError('expected parent must be a display-order lowercase txid')
     if parent_policy == 'relative' and expected_parent is not None:
         raise PathError('an expected parent is only meaningful for anchored policy')
-    source_paths = (Path(source_a), Path(source_b)) + ((Path(source_c),) if source_c else ())
-    sources = [_read(path, 1024 * 1024) for path in source_paths]
-    names = ('rule-a', 'rule-b', 'rule-c')[:len(source_paths)]
-    words = []
-    for source, path, name in zip(sources, source_paths, names, strict=True):
-        frontend = SourceCompiler(source.decode('utf-8'), source_path=path)
-        if name not in frontend.words:
-            raise PathError(f'{path}: missing {name}')
-        words.append(frontend.words[name])
+    if compiled_rules is None:
+        source_paths = (Path(source_a), Path(source_b)) + ((Path(source_c),) if source_c else ())
+        sources = [_read(path, 1024 * 1024) for path in source_paths]
+        names = ('rule-a', 'rule-b', 'rule-c')[:len(source_paths)]
+        words = []
+        for source, path, name in zip(sources, source_paths, names, strict=True):
+            frontend = SourceCompiler(source.decode('utf-8'), source_path=path)
+            if name not in frontend.words:
+                raise PathError(f'{path}: missing {name}')
+            words.append(frontend.words[name])
+    else:
+        if source_c is not None or len(compiled_rules) != 2:
+            raise PathError('source-bound predicate profile requires exactly two rules')
+        source_paths = tuple(Path(rule['path']) for rule in compiled_rules)
+        sources = [_read(path, 1024 * 1024) for path in source_paths]
+        if any(sha256(raw).hexdigest() != rule['source_sha256'] for raw, rule in zip(sources, compiled_rules, strict=True)):
+            raise PathError('source changed after formula compilation')
+        names = tuple(rule['word'] for rule in compiled_rules)
+        words = [None, None]
     if omit_guard not in (None, 'sibling', 'output'):
         raise PathError('unknown diagnostic guard')
     if parent_policy == 'anchored' and omit_guard is not None:
         raise PathError('guard-omission controls cannot satisfy an anchored policy')
-    compiled = [_compile_lock(word, index, role_count=len(words), omit_guard=omit_guard) for index, word in enumerate(words)]
+    if compiled_rules is None:
+        compiled = [_compile_lock(word, index, role_count=len(words), omit_guard=omit_guard) for index, word in enumerate(words)]
+    else:
+        compiled = [_compile_predicate_lock(rule['script'], index, role_count=2, omit_guard=omit_guard)
+                    for index, rule in enumerate(compiled_rules)]
     locks = [entry[0] for entry in compiled]
     if parent_policy == 'anchored':
         return {'status': 'compile_rejected', 'parent_policy': 'anchored',
@@ -155,10 +176,11 @@ def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None,
         prevouts.append(parent)
         witness.append(values)
         actual_rule = words[vout]
-        result = evaluate_forth(actual_rule, *values)
+        result = evaluate_forth(actual_rule, *values) if actual_rule is not None else None
         records.append({'port': port, 'vin': len(inputs) - 1, 'parent': parent_name,
                         'actual_prevout': f'{parent.txid()}:{vout}', 'witness': list(values),
-                        'executed_forth_word': names[vout], 'forth_passed': bool(result[0]),
+                        'executed_forth_word': names[vout] if result is not None else None,
+                        'source_forth_word': names[vout], 'forth_passed': bool(result[0]) if result is not None else None,
                         'local_script_sha256': sha256(compiled[vout][1]).hexdigest(),
                         'locking_script_sha256': sha256(locks[vout]).hexdigest()})
     outputs = tuple(_output(row) for row in _array(candidate['outputs']))
@@ -184,6 +206,27 @@ def check(source_a, source_b, candidate_path, *, source_c=None, omit_guard=None,
         if not is_chain_gang_script_rejection(error):
             raise
         accepted, rejection = False, str(error)
+    if compiled_rules is not None:
+        # Replay each source-derived predicate in a separate diagnostic spend.
+        # The actual joint transaction is independently checked above; these
+        # probes identify which local formula rejected without changing it.
+        for row, values in zip(records, witness, strict=True):
+            local_rule = compiled[ROLES.index(row['port'])][1]
+            probe_parent = Transaction((Input(bytes([row['vin'] + 1]) * 32, 0),), (Output(10000, local_rule),))
+            probe = Transaction((Input(probe_parent.txid_wire(), 0,
+                                       b''.join(push(encode_num(value)) for value in values)),),
+                                (Output(9000, asm('OP_1')),))
+            try:
+                validate_at_heights(probe, (probe_parent,), spend_height=4, activation_height=2, utxo_heights=(3,))
+                probe_status, probe_reason = 'passed', None
+            except ValueError as error:
+                if not is_chain_gang_script_rejection(error):
+                    raise
+                probe_status, probe_reason = 'rejected', str(error)
+            row['predicate_diagnostic'] = {'status': probe_status, 'reason': probe_reason,
+                                           'transaction_hex': probe.serialize().hex(),
+                                           'parent_transaction_hex': probe_parent.serialize().hex(),
+                                           'scope': 'separate diagnostic spend; not the joint transaction'}
     for row, preimage in zip(records, preimages, strict=True):
         row.update(preimage_hex=preimage.hex(), preimage_sha256=sha256(preimage).hexdigest(),
                    preimage_hash256=hash256(preimage).hex(), sighash='FORKID|ALL (0x41)')
