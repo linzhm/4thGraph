@@ -336,16 +336,16 @@ The flag applies only to the explicitly selected Script compilation; subset inpu
 
 For development regression, run `PYTHONPATH=src:. python3 -m unittest tests.test_forth_bivariate_quadratic tests.test_exact_decimal -v`. The offline Script replay test requires pinned chain-gang; if absent, that test is skipped. This does not affect the host solver commands above.
 
-## Compile a bounded CPN script to a WASM interface
+## Compile bounded CPN Script with a WASM helper
 
-This entry reuses the existing typed Forth CPN and bounded-integer Script compiler to build a WASM module callable by another program. It supports bounded-integer input graphs accepted by the existing Script subset backend; it is not a general Forth, CPN or WASM backend. Building requires Python and `wasmtime` (`python3 -m pip install -r tools/requirements-linear-wasm.txt`). The generated module itself has no host imports and can run in a standard WASM runtime. Node.js is just the example host below.
+This entry reuses the existing typed Forth CPN and bounded-integer Script compiler to deliver a locking Script template and an auxiliary WASM module callable by another program, following the separate Script and helper pairing in the existing [PELS Counter project manifest](../projects/pels-counter/versions/v0.1.0/contract/manifest.json). In an actual spending transaction, the target node executes the unlocking Script and the spent output's locking Script under its rules; WASM helps callers retrieve the template and encode inputs as an unlocking script, but does not enforce an on-chain constraint itself. It supports bounded-integer input graphs accepted by the existing Script subset backend; it is not a general Forth, CPN or WASM backend. Building requires Python and `wasmtime` (`python3 -m pip install -r tools/requirements-linear-wasm.txt`). The generated module itself has no host imports and can run in a standard WASM runtime. Node.js is just the example host below.
 
 ```sh
 BIV_WASM_OUT=$(mktemp -d "${TMPDIR:-/tmp}/4thgraph-cpn-wasm.XXXXXX")
 PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol cpn build-forth-wasm \
   projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
   --output "$BIV_WASM_OUT"
-node - "$BIV_WASM_OUT/contract.wasm" <<'NODE'
+node - "$BIV_WASM_OUT/contract.wasm" "$BIV_WASM_OUT/template.script" <<'NODE'
 const fs = require('node:fs');
 (async () => {
   const {instance} = await WebAssembly.instantiate(fs.readFileSync(process.argv[2]), {});
@@ -362,13 +362,19 @@ const fs = require('node:fs');
     memory.setBigInt64(w.input_ptr() + i * 8, value, true);
   });
   if (w.build_unlock() !== 0) throw new Error('input out of range');
-  console.log('locking script:', Buffer.from(w.memory.buffer, w.lock_ptr(), w.lock_len()).toString('hex'));
+  const lock = Buffer.from(w.memory.buffer, w.lock_ptr(), w.lock_len());
+  if (!lock.equals(fs.readFileSync(process.argv[3]))) throw new Error('template mismatch');
+  console.log('locking script:', lock.toString('hex'));
   console.log('unlocking script:', Buffer.from(w.memory.buffer, w.unlock_ptr(), w.unlock_len()).toString('hex'));
 })().catch(error => { console.error(error); process.exitCode = 1; });
 NODE
 ```
 
-The output directory contains `contract.wasm` and `manifest.json`. The module exports `memory`, `input_ptr()`, `input_count()`, `build_unlock()`, `unlock_ptr()`, `unlock_len()`, `lock_ptr()`, `lock_len()`, `profile_ptr()` and `profile_len()`. Starting at `input_ptr()`, write `input_count()` little-endian signed i64 values in the profile's input order; here the order is `x y p1 q1 r1 c1 p2 q2 r2 c2`, with one to 64 inputs supported. A zero return from `input_ptr()` is a valid memory address, not an error code. Input memory is initially zero and the module does not detect whether every cell was explicitly filled. The example checks the BigInt type, signed i64 width, and each place's bounds before writing: JavaScript `setBigInt64` truncates oversized integers, so WASM can check only the i64 it receives. `build_unlock()` returns `0` after encoding or `-1` for an input outside its declared bounds. Every call clears the previous output; a failure leaves the unlocking-script length at zero. The unlocking script is raw push bytes without the transaction's CompactSize length or the rest of the transaction.
+The output directory contains the independent `template.script`, the auxiliary `contract.wasm` and `manifest.json`. The manifest records each filename, byte count and SHA-256 separately under `script` and `module`, along with Forth provenance, model identity, input order and bounds; `artifact` remains a compatibility alias for `module`. The example compares the module's locking bytes with the independent template. That establishes consistency of these outputs only; callers still need to authenticate their source independently.
+
+The module exports `memory`, `input_ptr()`, `input_count()`, `build_unlock()`, `unlock_ptr()`, `unlock_len()`, `lock_ptr()`, `lock_len()`, `profile_ptr()` and `profile_len()`. Starting at `input_ptr()`, write `input_count()` little-endian signed i64 values in the profile's input order; here the order is `x y p1 q1 r1 c1 p2 q2 r2 c2`, with one to 64 inputs supported. A zero return from `input_ptr()` is a valid memory address, not an error code. Input memory is initially zero and the module does not detect whether every cell was explicitly filled. The example checks the BigInt type, signed i64 width, and each place's bounds before writing: JavaScript `setBigInt64` truncates oversized integers, so WASM can check only the i64 it receives. `build_unlock()` returns `0` after encoding or `-1` for an input outside its declared bounds. Every call clears the previous output; a failure leaves the unlocking-script length at zero. The unlocking script is raw push bytes without the transaction's CompactSize length or the rest of the transaction.
+
+This numeric interface is not the [`4thgraph.project-contract/1`](project-contracts.md) ABI used by other projects: it does not implement `recognize`, `prepare_spend` or `assemble_unlock`, or handle actual prevouts, candidate transactions, sighashes or external signatures. Those standard-interface capabilities require a specifically supported transaction and authorization profile; they do not follow from a similar package layout.
 
 These inputs describe candidate `(3,4)` for `x²+y²=25, xy=12`; the radical solutions of `x²+y²=4, xy=1` above are not integers and cannot be fed directly to this Script. WASM checks input bounds and encodes the script; it does not determine whether the candidate satisfies the equations. The locking script is compiled from the same Forth/CPN, and the host must still independently validate it in the actual transaction context. In particular, the equation coefficients are witness inputs: the lock does not authenticate which problem they came from, authorize a signature, bind a previous UTXO or outputs, or control fees. Host-writable linear memory and the module's self-reported profile do not establish trust; approve and check the build and module digest through a trusted channel.
 

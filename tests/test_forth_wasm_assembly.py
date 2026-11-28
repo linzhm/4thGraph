@@ -8,7 +8,8 @@ import struct
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
-from fourthgraph.bsv.script import number
+from fourthgraph.bsv.script import asm, number
+from fourthgraph.bsv.transaction import Input, Output, Transaction
 from fourthgraph.workflow.forth_cpn_compile import compile_forth_cpn
 from tests.test_cpn_assertion_binding import has_chain_gang, replay
 
@@ -58,6 +59,18 @@ class ForthWasmAssemblyTests(unittest.TestCase):
         self.assertEqual(self.exports['input_count'](self.store), 10)
         self.assertEqual(self.lock(), self.expected_lock)
         self.assertEqual(len(self.expected_lock), 300)
+        # The Script is a first-class project artifact, not only a byte range
+        # embedded inside the auxiliary WASM module. All three sources must
+        # refer to exactly the same compiled program.
+        template = (self.package / 'template.script').read_bytes()
+        self.assertEqual(template, self.expected_lock)
+        self.assertEqual(template, self.lock())
+        for record in (self.manifest['script'], self.report['script']):
+            self.assertEqual(record, {'file': 'template.script', 'bytes': len(template),
+                                      'sha256': sha256(template).hexdigest()})
+        for record in (self.manifest['module'], self.report['module'], self.manifest['artifact']):
+            self.assertEqual(record, {'file': 'contract.wasm', 'bytes': len(self.wasm),
+                                      'sha256': sha256(self.wasm).hexdigest()})
         profile = json.loads(self.read(self.exports['profile_ptr'](self.store),
                                        self.exports['profile_len'](self.store)))
         self.assertEqual(profile, self.manifest['profile'])
@@ -114,6 +127,40 @@ class ForthWasmAssemblyTests(unittest.TestCase):
         self.assertTrue(raw_script_sig.startswith(b'\x00'))
         self.assertFalse(replay(self.lock(), [], raw_pushes=b'\x01\x80' + raw_script_sig[1:]))
 
+    @unittest.skipUnless(has_chain_gang(), 'requires pinned offline chain-gang')
+    def test_packaged_template_and_wasm_witness_spend_same_actual_prevout(self):
+        """Use exactly the packaged lock and WASM-produced unlocking bytes.
+
+        These are unfunded synthetic wire transactions: Script execution and
+        outpoint lookup are checked locally, with no network inclusion claim.
+        """
+        from fourthgraph.bsv.chain_gang import validate_at_heights
+
+        lock = (self.package / 'template.script').read_bytes()
+        status, unlocking = self.assemble([3, 4, 1, 0, 1, -25, 0, 1, 0, -12])
+        self.assertEqual(status, 0)
+        parent = Transaction((Input(b'\x78' * 32, 0),), (Output(10000, lock),))
+        spend = Transaction((Input(parent.txid_wire(), 0, unlocking),),
+                            (Output(9000, asm('OP_1')),))
+        actual_parent = Transaction.parse(parent.serialize())
+        actual_spend = Transaction.parse(spend.serialize())
+        self.assertEqual(actual_parent.outputs[0].script, lock)
+        self.assertEqual(actual_spend.inputs[0].script, unlocking)
+        self.assertEqual(actual_spend.inputs[0].txid, actual_parent.txid_wire())
+        validate_at_heights(actual_spend, (actual_parent,), spend_height=4,
+                            activation_height=2, utxo_heights=(3,))
+
+        other_parent = Transaction((Input(b'\x79' * 32, 0),), (Output(10000, lock),))
+        with self.assertRaises(ValueError):
+            validate_at_heights(actual_spend, (other_parent,), spend_height=4,
+                                activation_height=2, utxo_heights=(3,))
+        status, wrong_unlocking = self.assemble([3, -4, 1, 0, 1, -25, 0, 1, 0, -12])
+        self.assertEqual(status, 0)
+        wrong_spend = actual_spend.with_script(0, wrong_unlocking)
+        with self.assertRaises(ValueError):
+            validate_at_heights(wrong_spend, (actual_parent,), spend_height=4,
+                                activation_height=2, utxo_heights=(3,))
+
     @unittest.skipUnless(NODE, 'requires Node WebAssembly runtime')
     def test_node_executes_the_same_module_without_python_or_host_imports(self):
         javascript = r'''
@@ -158,6 +205,9 @@ const fs = require('fs');
         _, mapping = compile_forth_cpn(QUADRATIC, target='script', allow_input_subsets=True)
         expected = bytes.fromhex(mapping['artifact']['script_hex'])
         wasm = (package / 'contract.wasm').read_bytes()
+        self.assertEqual((package / 'template.script').read_bytes(), expected)
+        self.assertEqual(report['script'], {'file': 'template.script', 'bytes': len(expected),
+                                            'sha256': sha256(expected).hexdigest()})
         self.assertNotEqual(sha256(wasm).hexdigest(), sha256(self.wasm).hexdigest())
         self.assertNotEqual(report['profile']['source_model_sha256'], self.report['profile']['source_model_sha256'])
         module = wasmtime.Module(self.engine, wasm)
@@ -239,9 +289,13 @@ const fs = require('fs');
         from fourthgraph.workflow.forth_wasm import build_forth_wasm
         from fourthgraph.workflow.path_verify import PathError
         before = (self.package / 'contract.wasm').read_bytes()
+        before_template = (self.package / 'template.script').read_bytes()
+        before_manifest = (self.package / 'manifest.json').read_bytes()
         with self.assertRaises(PathError):
             build_forth_wasm(SOURCE, self.package)
         self.assertEqual((self.package / 'contract.wasm').read_bytes(), before)
+        self.assertEqual((self.package / 'template.script').read_bytes(), before_template)
+        self.assertEqual((self.package / 'manifest.json').read_bytes(), before_manifest)
         stage = self.folder / 'bad-source'
         stage.mkdir()
         graph = stage / SOURCE.name
@@ -252,6 +306,8 @@ const fs = require('fs');
         with self.assertRaises((PathError, ValueError, RuntimeError)):
             build_forth_wasm(graph, stage / 'out')
         self.assertFalse((stage / 'out' / 'contract.wasm').exists())
+        self.assertFalse((stage / 'out' / 'template.script').exists())
+        self.assertFalse((stage / 'out' / 'manifest.json').exists())
 
 
 if __name__ == '__main__':

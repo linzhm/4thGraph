@@ -336,16 +336,16 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-cpn \
 
 如需开发回归，可执行 `PYTHONPATH=src:. python3 -m unittest tests.test_forth_bivariate_quadratic tests.test_exact_decimal -v`。其中离线 Script 复放测试需要固定版 chain-gang；缺少时该测试会被跳过，不影响上述宿主求解命令。
 
-## 将有界 CPN 脚本编译为 WASM 接口
+## 编译有界 CPN Script 与辅助 WASM
 
-以下入口复用现有 Forth 类型化 CPN 和有界整数 Script 编译器，构建供程序调用的 WASM 模块。它支持现有 Script 子集后端能够编译的有界整数输入图，不代表任意 Forth、任意 CPN 或通用 WASM 后端已经支持。构建需要 Python 和 `wasmtime`（`python3 -m pip install -r tools/requirements-linear-wasm.txt`）；生成的模块本身没有宿主导入，可由标准 WASM 运行时调用。以下 Node.js 命令只是一个宿主示例。
+以下入口复用现有 Forth 类型化 CPN 和有界整数 Script 编译器，分别交付锁定 Script 模板和供程序调用的辅助 WASM，参考已有 [PELS Counter 项目清单](../projects/pels-counter/versions/v0.1.0/contract/manifest.json)中分别配对 Script 与辅助模块的做法。实际花费交易中，目标节点按其规则执行解锁 Script 和被花费输出的锁定 Script；WASM 帮助调用方读取模板并将输入编码为解锁脚本，本身不执行链上约束。它支持现有 Script 子集后端能够编译的有界整数输入图，不代表任意 Forth、任意 CPN 或通用 WASM 后端已经支持。构建需要 Python 和 `wasmtime`（`python3 -m pip install -r tools/requirements-linear-wasm.txt`）；生成的模块本身没有宿主导入，可由标准 WASM 运行时调用。以下 Node.js 命令只是一个宿主示例。
 
 ```sh
 BIV_WASM_OUT=$(mktemp -d "${TMPDIR:-/tmp}/4thgraph-cpn-wasm.XXXXXX")
 PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol cpn build-forth-wasm \
   projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
   --output "$BIV_WASM_OUT"
-node - "$BIV_WASM_OUT/contract.wasm" <<'NODE'
+node - "$BIV_WASM_OUT/contract.wasm" "$BIV_WASM_OUT/template.script" <<'NODE'
 const fs = require('node:fs');
 (async () => {
   const {instance} = await WebAssembly.instantiate(fs.readFileSync(process.argv[2]), {});
@@ -362,13 +362,19 @@ const fs = require('node:fs');
     memory.setBigInt64(w.input_ptr() + i * 8, value, true);
   });
   if (w.build_unlock() !== 0) throw new Error('input out of range');
-  console.log('locking script:', Buffer.from(w.memory.buffer, w.lock_ptr(), w.lock_len()).toString('hex'));
+  const lock = Buffer.from(w.memory.buffer, w.lock_ptr(), w.lock_len());
+  if (!lock.equals(fs.readFileSync(process.argv[3]))) throw new Error('template mismatch');
+  console.log('locking script:', lock.toString('hex'));
   console.log('unlocking script:', Buffer.from(w.memory.buffer, w.unlock_ptr(), w.unlock_len()).toString('hex'));
 })().catch(error => { console.error(error); process.exitCode = 1; });
 NODE
 ```
 
-构建目录包含 `contract.wasm` 和 `manifest.json`。模块导出 `memory`、`input_ptr()`、`input_count()`、`build_unlock()`、`unlock_ptr()`、`unlock_len()`、`lock_ptr()`、`lock_len()`、`profile_ptr()` 和 `profile_len()`。输入从 `input_ptr()` 起按 profile 中的输入顺序写入 `input_count()` 个小端有符号 i64；本例为 `x y p1 q1 r1 c1 p2 q2 r2 c2`，支持 1 至 64 个输入。`input_ptr()` 返回的零是有效内存地址，不是错误码；输入内存初始为零，模块不会检查调用方是否逐项填写。上例在写入前检查 BigInt 类型、i64 位宽和每个 place 的范围，因为 JavaScript 的 `setBigInt64` 对超宽整数会截断；WASM 只能检查收到的 i64。`build_unlock()` 返回 `0` 表示已编码，`-1` 表示输入超出编译时声明范围。每次调用都会清除上次输出，失败后解锁脚本长度为零。解锁脚本是原始推栈字节，不含交易的 CompactSize 长度或整个交易。
+构建目录包含独立的 `template.script`、辅助模块 `contract.wasm` 和 `manifest.json`。清单分别在 `script` 和 `module` 中记录文件名、字节数与 SHA-256，并记录 Forth 来源、模型身份、输入顺序及范围；`artifact` 保留为与 `module` 相同的兼容字段。上例核对模块输出的锁与独立模板逐字节一致，但这只能检查本次产物的一致性，可信来源仍须独立确认。
+
+模块导出 `memory`、`input_ptr()`、`input_count()`、`build_unlock()`、`unlock_ptr()`、`unlock_len()`、`lock_ptr()`、`lock_len()`、`profile_ptr()` 和 `profile_len()`。输入从 `input_ptr()` 起按 profile 中的输入顺序写入 `input_count()` 个小端有符号 i64；本例为 `x y p1 q1 r1 c1 p2 q2 r2 c2`，支持 1 至 64 个输入。`input_ptr()` 返回的零是有效内存地址，不是错误码；输入内存初始为零，模块不会检查调用方是否逐项填写。上例在写入前检查 BigInt 类型、i64 位宽和每个 place 的范围，因为 JavaScript 的 `setBigInt64` 对超宽整数会截断；WASM 只能检查收到的 i64。`build_unlock()` 返回 `0` 表示已编码，`-1` 表示输入超出编译时声明范围。每次调用都会清除上次输出，失败后解锁脚本长度为零。解锁脚本是原始推栈字节，不含交易的 CompactSize 长度或整个交易。
+
+这个数值输入接口不是其他项目使用的 [`4thgraph.project-contract/1`](project-contracts.zh-CN.md) ABI：它没有 `recognize`、`prepare_spend` 或 `assemble_unlock`，也不处理实际前序输出、候选交易、sighash 或外部签名。项目标准接口的这些能力需要具体受支持的交易与授权 profile，不能仅凭相同的包结构推断。
 
 这里的输入对应 `x²+y²=25, xy=12` 的候选 `(3,4)`；上文 `x²+y²=4, xy=1` 的根式解不是整数，不能直接作为此 Script 的输入。WASM 只对输入范围和脚本编码负责，不判断该候选是否满足方程。锁脚本来自同一 Forth/CPN 的 Script 编译结果；宿主仍须在实际交易上下文独立验证脚本。特别是两个方程的系数也由见证提供，锁不认证它们来自哪道题；也不包含签名授权、前序 UTXO 或输出绑定、手续费控制。线性内存可由宿主改写，profile 自报也不构成信任；需按可信渠道固定并核对构建与模块摘要。
 
