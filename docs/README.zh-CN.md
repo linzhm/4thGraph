@@ -2,6 +2,8 @@
 
 [English](README.md) · [4thGraph](../README.zh-CN.md) · [架构](architecture.zh-CN.md) · [Forth 基线](language/README.md)
 
+合约语言设计规定如何由普通 Forth 词和显式合约库构造语义 CPN，并给出 Forth 2012 的可移植边界和交易规划、验证组合的推演示例。 [合约语言设计](language/contract-language.md)
+
 4thGraph 把 **Forth 规则、UTXO 交易计划和验证策略**放在一条构建流程里。开发者声明状态怎样推进、谁必须授权、哪些阶段可以独立提交。工具链据此生成锁与交易计划，再用可复放的交易数据衡量构建结果。
 
 [为什么选 Forth](#why-forth) · [CPN 交易计划](#cpn) · [验证编译与递归证明](#verification) · [自动构建和测量](#build-and-measure) · [文档索引](#documentation-index)

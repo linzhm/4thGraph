@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md) · [4thGraph](../README.md) · [Architecture](architecture.md) · [Forth baseline](language/README.md)
 
+The contract language design describes how ordinary Forth words and an explicit contract library produce a semantic CPN. It defines the Forth 2012 portability boundary and includes worked examples for transaction planning and verification. [Contract language design](language/contract-language.en.md)
+
 4thGraph puts **Forth rules, UTXO transaction plans, and verification policies** in one build workflow. You describe how state moves, who must authorize each step, and which steps can be submitted independently. The toolchain produces locks and transaction plans, then measures the results with replayable transactions.
 
 [Why Forth](#why-forth) · [CPN transaction plans](#cpn) · [Verification and recursive proofs](#verification) · [Automate builds and measurements](#build-and-measure) · [Documentation index](#documentation-index)
