@@ -17,6 +17,15 @@ def repeat(code, count):
     return code * count
 
 
+def unsigned_le_bytes(value, width):
+    """Encode a nonnegative build-time cell in a checked, fixed byte width."""
+    if not 0 <= width <= 8:
+        raise ValueError("byte width must be between 0 and 8")
+    if not 0 <= value < (1 << (8 * width)):
+        raise ValueError("value does not fit unsigned byte width")
+    return value.to_bytes(width, "little")
+
+
 def append_tile(code, count):
     try:
         return code + tile_top(count)
@@ -47,6 +56,7 @@ SCRIPT_WORDS = {
     "script>bytes": build_word("script", "bytes", bytes),
     "script-size": build_word("script", "cell", len),
     "cell>byte": build_word("cell", "bytes", lambda value: value.to_bytes(1, "big")),
+    "cell>le-bytes": build_word("cell cell", "bytes", unsigned_le_bytes),
 }
 
 
@@ -131,7 +141,7 @@ class ScriptBuilder(SourceCompiler):
 
 
 def main(argv=None):
-    """Compile a parameterless Forth Script constructor without a project backend."""
+    """Compile a Forth Script constructor with explicitly bound byte parameters."""
     import argparse
     from hashlib import sha256
     import json
@@ -140,10 +150,35 @@ def main(argv=None):
     parser.add_argument("source", type=Path)
     parser.add_argument("--entry", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--bind-bytes-file", action="append", default=[], metavar="NAME=PATH",
+                        help="bind a declared byte parameter from a file; repeat for each parameter")
+    parser.add_argument("--link-groth16", type=Path,
+                        help="bind bsv-groth16-verify to a pinned BLS12-381 Forth verifier configuration")
     args = parser.parse_args(argv)
     try:
-        script = ScriptBuilder.from_file(args.source).emit(args.entry)
+        bindings = {}
+        for binding in args.bind_bytes_file:
+            name, separator, filename = binding.partition('=')
+            if not name or not separator or not filename:
+                raise ValueError('--bind-bytes-file requires NAME=PATH')
+            name = name.casefold()
+            if name in bindings:
+                raise ValueError(f'duplicate byte binding {name!r}')
+            bindings[name] = Path(filename).read_bytes()
+        linked = None
+        vocabulary = {}
+        if args.link_groth16 is not None:
+            from fourthgraph.compiler.verifier_link import groth16_link
+
+            linked = groth16_link(args.link_groth16)
+            vocabulary["bsv-groth16-verify"] = build_word("script", "script", linked.append)
+        script = ScriptBuilder.from_file(args.source, vocabulary=vocabulary, bindings=bindings).emit(args.entry)
+        if linked is not None and not linked.used:
+            raise ValueError("configured Groth16 verifier is not used by the selected Forth entry")
         args.output.write_bytes(script)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, TypeError, KeyError) as error:
         parser.error(str(error))
-    print(json.dumps({"script_bytes": len(script), "script_sha256": sha256(script).hexdigest()}))
+    report = {"script_bytes": len(script), "script_sha256": sha256(script).hexdigest()}
+    if linked is not None:
+        report["linked_groth16"] = linked.describe()
+    print(json.dumps(report))

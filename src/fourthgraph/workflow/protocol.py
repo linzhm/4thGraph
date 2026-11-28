@@ -1085,7 +1085,12 @@ def main():
                           "pels_sighash_policies": (*SIGHASH_FAMILY_OPTIONS, "auto"),
                           "pels_words": tuple(PELS_WORDS),
                           "script_build": {"command": "script-build", "declarations": ("formula:", "assertion-graph:"),
-                                           "entry_effect": "( -- script )"},
+                                           "entry_effect": "( -- script )",
+                                           "byte_parameter_file_option": "--bind-bytes-file",
+                                           "linked_backends": {"bls12-381-groth16": {
+                                               "option": "--link-groth16",
+                                               "word": "bsv-groth16-verify",
+                                               "effect": "( script -- script )"}}},
                           "pels_successor": {"state_option": "--pels-successor-state",
                                              "sighash_policies": ("bip143", "auto")},
                           "preimage_constructor": {"command": "preimage-constructor", "modes": ("auto", "literal"),
