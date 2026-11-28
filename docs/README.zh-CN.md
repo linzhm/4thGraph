@@ -195,7 +195,7 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/poin
 | 区分同父与指定父交易 | [父交易锚点与编译诊断](cpn-parent-anchor.zh-CN.md) |
 | 编译多方有界整数公式 | [Forth 公式与 CPN 接线](cpn-forth-formulas.zh-CN.md) |
 | 表达线性整数和有理数关系 | [V1 线性关系与数值域](cpn-linear-v1.zh-CN.md) |
-| 用 Forth 求解 Q 线性关系并在 WASM 中独立验证证书 | [Q 求解和完备性证书检查](cpn-linear-q-certificate.zh-CN.md) |
+| 用 Forth 求解 Q 线性关系并在 WASM 中独立验证证书 | [Q 求解和完备性证书检查](cpn-linear-q-certificate.zh-CN.md) · [原始 funding 交易复放](cpn-linear-raw-spend.zh-CN.md) |
 | 生成或验证证明 | [证明计数器](../projects/proof-counter/README.zh-CN.md) · [BLS12-381 Groth16](groth16-bls12-381.md) · [Winterfell SHA-256 STARK](../projects/stark-winterfell-sha256/README.zh-CN.md) |
 | 接入钱包和签名器 | [钱包 SDK](../sdk/README.zh-CN.md) |
 | 查阅或复现实测结果 | [项目成果](../showcase/README.md) · [完整交易基准](benchmark.zh-CN.md) |
