@@ -1,5 +1,6 @@
 """Compare Forth outputs with a separately imported, pinned public archive."""
 from dataclasses import replace
+from hashlib import sha256
 from importlib.util import find_spec
 import json
 import lzma
@@ -22,6 +23,21 @@ FIXTURES = PROJECT / 'versions/evidence-2026-11/closed-single-71774e9/forth-fixt
 
 @unittest.skipUnless((DATA / 'packets.json.xz').exists(), 'run projects/spv-token/reference/import-fixture.sh')
 class ImportedFixtureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pins = {
+            'summary.json': '462734e7dd38c3a737a015b535f945e0f465c6fd4872937dade9af04f16390d8',
+            'packets.json.xz': '12ddb7b0c1e443f90693c6ce2d3b40e92cfd22efbd824fcf09958e47b106009a',
+            'verification_key.json': 'cc577fe717d6f62d8dffe42f23c7bd0036adc1e3109d07a69fd8f6cfabcaac6c',
+            'upstream-replay-plan.json': 'b54e9926677d2968207d7396e2de9b90cc3d62d7f389c72fd8a807c94fe446c0',
+            '1-proof.json': '5ac0368d1295a724d12d06c3a85b21ac0b54137b7cd926eff8858dfbc4389d9c',
+            '2-proof.json': 'ddab1a95c9bd31a988b790a6534e0125730a0c097566e88d002a080159f224b9',
+            'recipient.json': '5a44687f788fc9c8dae28f8e1694c876642a59b5afb97dadb9ac0fc032c0b8f9',
+        }
+        for name, expected in pins.items():
+            if sha256((DATA / name).read_bytes()).hexdigest() != expected:
+                raise ValueError(f'imported fixture digest mismatch: {name}')
+
     def test_locks_witnesses_and_fixed_transactions(self):
         from fourthgraph.bsv.chain_gang import validate_at_heights
         from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
