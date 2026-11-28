@@ -179,7 +179,7 @@ PYTHONPATH=src:. python -m unittest tests.test_forth_root_join -v
 
 [Forth 图](../projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth)及其[公式](../projects/workflow-examples/joint-complex-quadratic/quadratic-calculator-formulas.fth)描述 `a(z_re+i·z_im)²+b(z_re+i·z_im)+c` 的实部和虚部残差。现有 Forth 前端构建类型化 CPN；二次入口将公式编译为与源码绑定的 IR，并检查两个分量确实描述同一个选定多项式。数学求解器再将该整数多项式**扩域**到整个 R 或 C；这不是在无限实数或复数域上执行有界 Forth 程序。
 
-当前 profile 支持精确整数系数 `a,b,c ∈ [-1000000,1000000]`，且要求 `a ≠ 0`；分数系数、其他次数和任意公式均不支持。根以精确有理数或精确根式与重数表示；根式无需通过因式分解化简。例如：
+对于本示例精确固定的图和公式，数学求解器与 WASM 检查器接受精确整数系数 `a,b,c ∈ [-1358187913,1358187913]`，且要求 `a ≠ 0`。这是对该参数化多项式的数学扩域，不是在超出声明域后直接执行 Forth：源码及候选 Script 的系数范围仍是 `[-1000000,1000000]`；其他自定义图仍受各自声明范围限制。`coefficient_domains` 报告和 manifest 记录这些范围，但不进入旧模型摘要，本身不提供交易绑定或独立证明；可信调用方需结合固定模型、清单身份及实现解释。分数系数、其他次数和任意公式均不支持。根以精确有理数或精确根式与重数表示；根式无需通过因式分解化简。例如：
 
 | 多项式 | 定义域 | 完整根集 |
 | --- | --- | --- |
@@ -202,7 +202,9 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadrat
 
 证书使用规范但可能未经化简的根式表示，不使用浮点近似。WASM 检查器独立检查给定整数多项式、定义域、根式分支和重数，并验证传入的整数平方根下取整见证，从而判定被开方数是否为完全平方数；它不导入宿主函数。宿主把模型身份绑定到编译后的 Forth 源、系数和定义域；检查器**不**独立编译 Forth，也不验证 Bitcoin Script 或交易。未由调用方提供 `--expected-model-sha256` 时，身份来自本地源码，不能声称经过独立批准；`--checker-sha256` 可类似地固定检查器。这里的 JSON 是证书和报告接口，不是图的中间格式。
 
-对于有符号 `i64` 运算，WASM 在符号归一化和乘法**之前**检查每个系数的界限。令 `M = 1000000`，则 `b² ≤ 10¹²`、`|4ac| ≤ 4×10¹²`、`−4×10¹² ≤ Δ = b²−4ac ≤ 5×10¹²`；系数与 `Δ` 的取负、`2|a|` 也在该范围内。输入的非负平方根下取整见证须在平方**之前**检查不超过 2236067；其平方及 `(floor+1)² ≤ 5000000100624` 均可由有符号 `i64` 表示。Python 计算见证，但 WASM 独立检查两个下取整不等式，不由 Python 替代验证。根数量先检查再迭代，用户提供的根字段只与由有界系数算出的字段比较，不参与乘法或平方；Python 线格式编码器也会拒绝超过有符号 `i64` 的证书字段。
+十进制显示仅作后续规划：当前 `_present` 返回精确分数或根式，尚无十进制显示接口。目标是对每个实数分量显示 10 位有效数字；可采用规格化科学记数法，并将 `−99…+99` 解释为规格化后的十进制指数，指数语义及舍入规则仍需确定。显示必须以已验证的精确证书为依据，不改变根或验证结果；零单独处理，舍入进位后再检查指数，越界显式报告。复根的实部和虚部分别处理。实现前应使用精确整数比较处理接近抵消、舍入中点与进位；`500000x²+999999x+499999` 的精确根是 `−1`、`−0.999998`，预期显示示例可为 `−1.000000000`、`−0.9999980000`，另需测试 `x²+1000000000x+1` 的小根。可考虑就近舍入、相等时取偶数，但这仍是待定方案；用于显示的缩放可能超出 `i64`，不能声称现有 WASM 或 Script 已支持该显示。
+
+对于有符号 `i64` 运算，WASM 在符号归一化和乘法**之前**检查每个系数的界限。令 `M = 1358187913`，则 `b² ≤ M²`、`|4ac| ≤ 4M²`、`−4M² ≤ Δ = b²−4ac ≤ 5M² = 9223372035096477845 ≤ 2⁶³−1`；而 `5(M+1)² > 2⁶³−1`，所以这是该判别式表示可支持的最大对称系数界。系数与 `Δ` 的取负、`2|a|` 也安全。WASM 先将非负整数平方根见证 `r` 限制到 `3037000499`，然后检查 `r² ≤ |Δ|`；由于 `(r+1)²` 可能超出 i64，再以等价的 `⌊|Δ| / (r+1)⌋ < r+1` 检查上界，除数恒为正。Python 计算见证，但 WASM 独立检查两个下取整不等式，不由 Python 替代验证。根数量先检查再迭代，用户提供的根字段只与由有界系数算出的字段比较，不参与乘法或平方；Python 线格式编码器也会拒绝超过有符号 `i64` 的证书字段。
 
 另一个独立路径是把同一源码通过显式启用的有界多输入 profile 编译为 185 字节候选 Script。**同一个 `candidate.script` 字节序列以 `[z_re, z_im, a, b, c]` 为栈输入**：方程系数是输入，不是为某一道题写死的常量。更换系数即可选择不同的二次方程，不必重新编译 Script 或修改其模板。例如，`[1,0,1,0,-1]` 在 `z²−1` 中检查候选 `1`，`[0,1,1,0,1]` 在 `z²+1` 中检查候选 `i`，两者使用相同 Script。Script 本身不认证这些系数是否对应外部预期的题目；若要固定题目，需要由调用方或另行提供的约束绑定这些系数，本轮尚未实现交易级绑定。实际交易仍由调用方构造和出资；此示例没有部署可复用的链上合约。
 
@@ -216,7 +218,7 @@ PYTHONPATH=src:. python -m unittest tests.test_forth_general_quadratic -v
 
 ## 一次构建，多次运行二次任务
 
-该二次示例还支持一次构建交付包，再在上述整数 profile 内使用不同系数和定义域运行。构建要求精确匹配本地固定的类型化源码模型身份 `5b124667e1345738dd07818b1c8b5c63753bd50bff09393f0b94146cbcf63cda`，该身份覆盖图、公式和类型化 IR；修改源码会被拒绝。固定摘要用于核对 profile 身份，不代表新模型已经独立批准。扩大范围改变了源码、Script 和检查器身份，更新后的加载器会拒绝旧包；需要重新构建，并在信任之前独立审阅和批准新的 manifest 与构建。
+该二次示例还支持一次构建交付包，再在上述整数 profile 内使用不同系数和定义域运行。构建要求精确匹配本地固定的类型化源码模型身份 `5b124667e1345738dd07818b1c8b5c63753bd50bff09393f0b94146cbcf63cda`，该身份覆盖图、公式和类型化 IR；修改源码会被拒绝。固定摘要用于核对 profile 身份，不代表新模型已经独立批准。本次数学扩域保持 Forth 源图、候选 Script 与既有模型字段不变，范围分别记录在求解报告及 manifest。检查器身份改变，更新后的加载器会拒绝旧包；需要重新构建，并在信任之前独立审阅和批准新的 manifest 与构建。兼容性测试中，旧题 `x²−2` 的原模型摘要和旧证书在新包的 WASM 检查器下验证通过；各证书仍须与其模型身份匹配。
 
 ```sh
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn build-forth-quadratic \
@@ -233,9 +235,9 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadrat
   --expected-package-sha256 "$APPROVED_MANIFEST_SHA"
 ```
 
-构建报告包含 `manifest_sha256`。若摘要仅从同一个不可信包复制，只能检查一致性，并不构成独立批准。运行包时**必须**提供预期摘要，缺少或不匹配均会拒绝。程序先检查 manifest 与产物摘要，再反序列化包含原生代码的 `checker.cwasm`。构建还核对可移植检查器的本地固定 SHA-256 `03c403fb4a835f5223f08e3e88842ff7b2822ebbd09163d6227ec99478602bcd`。只应加载通过可信渠道批准的包：哈希本身不能证明 `checker.cwasm` 与 `checker.wasm` 对应，该关系依赖已批准的构建。上面的命令使用独立可信安装的 4thGraph。也可使用包内 `run.py`，但它在自身检查之前就会执行，因此必须事先信任。
+构建报告包含 `manifest_sha256`。若摘要仅从同一个不可信包复制，只能检查一致性，并不构成独立批准。运行包时**必须**提供预期摘要，缺少或不匹配均会拒绝。程序先检查 manifest 与产物摘要，再反序列化包含原生代码的 `checker.cwasm`。构建还核对可移植检查器的本地固定 SHA-256 `602afd6d0b9698a054937afcb5ec62ab2548a03713aa06f84ad8616aa240415d`。只应加载通过可信渠道批准的包：哈希本身不能证明 `checker.cwasm` 与 `checker.wasm` 对应，该关系依赖已批准的构建。上面的命令使用独立可信安装的 4thGraph。也可使用包内 `run.py`，但它在自身检查之前就会执行，因此必须事先信任。
 
-实测构建产物包含 `candidate.script`（185 B）、可移植的 `checker.wasm`（753 B）、平台相关的 `checker.cwasm`、`run.py` 和 `manifest.json`；平台相关代码和元数据的大小可能变化。运行仍依赖 4thGraph Python 宿主及兼容的 Wasmtime、版本、平台和 CPU。运行时不读取 Forth 源，也不重新编译 WAT，而是加载预编译模块；不兼容时不回退到 JIT。现有 Python 宿主求解器计算候选根，WASM 检查器验证结果；求解器不是从 Forth 生成的。manifest 中的图身份、产物和 CPN 映射是元数据，不是 JSON 中间图。
+实测构建产物包含 `candidate.script`（185 B）、可移植的 `checker.wasm`（758 B）、平台相关的 `checker.cwasm`、`run.py` 和 `manifest.json`；平台相关代码和元数据的大小可能变化。运行仍依赖 4thGraph Python 宿主及兼容的 Wasmtime、版本、平台和 CPU。运行时不读取 Forth 源，也不重新编译 WAT，而是加载预编译模块；不兼容时不回退到 JIT。现有 Python 宿主求解器计算候选根，WASM 检查器验证结果；求解器不是从 Forth 生成的。manifest 中的图身份、产物和 CPN 映射是元数据，不是 JSON 中间图。
 
 此源码图有五个共享输入 place 和两个残差迁移，候选 Script 实现逻辑合取；图中没有显式 JOIN 节点，也不支持菱形布局优化。交付包中的候选 Script 仍受上文的有界高斯整数和不证明完备性限制。包在本地运行，不部署 Script 或构造交易。[交付包测试](../tests/test_quadratic_package.py)检查跨任务复用、离线 Script 复放、产物篡改和运行时不编译 Forth/WAT。
 
@@ -258,11 +260,13 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadrat
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
   --package "$MATH_OUT/package" 1 0 1 --domain complex --expected-package-sha256 "$MATH_MANIFEST_SHA"
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
-  --package "$MATH_OUT/package" 1000000 1000000 -1000000 --domain real --expected-package-sha256 "$MATH_MANIFEST_SHA"
+  --package "$MATH_OUT/package" 1358187913 1358187913 -1358187913 --domain real --expected-package-sha256 "$MATH_MANIFEST_SHA"
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  --package "$MATH_OUT/package" 500000 999999 499999 --domain real --expected-package-sha256 "$MATH_MANIFEST_SHA"
 TMPDIR="$MATH_OUT" PYTHONPATH=src:. python -m unittest tests.test_quadratic_package tests.test_exact_trig_library tests.test_exact_exp_library -v
 ```
 
-前两次求解分别检查完整根集 `{−√2, √2}` 和 `{−i, i}`；第三次使用同一包检查正判别式边界 `Δ = 5000000000000`。三项测试使用新临时目录构建二次包，并在同一编译结果上更换系数或输入角度、指数。检查测试输出没有 skip：缺失 Gforth、WASM 或固定版 chain-gang 时，部分测试会跳过。更详细的输入、返回元组和单独运行示例见[精确三角](language/exact-trig.zh-CN.md)及[指数与对数](language/exact-exp.zh-CN.md)；常用角之外不作通用近似，`ln(2)` 不计算数值。
+前两次求解分别检查完整根集 `{−√2, √2}` 和 `{−i, i}`；第三次使用同一包检查正判别式边界 `Δ = 9223372035096477845`，第四次检查近抵消样例 `Δ = 1`。三项测试使用新临时目录构建二次包，并在同一编译结果上更换系数或输入角度、指数。检查测试输出没有 skip：缺失 Gforth、WASM 或固定版 chain-gang 时，部分测试会跳过。更详细的输入、返回元组和单独运行示例见[精确三角](language/exact-trig.zh-CN.md)及[指数与对数](language/exact-exp.zh-CN.md)；常用角之外不作通用近似，`ln(2)` 不计算数值。
 
 例如，`sin(30°)` 和 `sin(210°)` 的精确结果分别为 `1/2` 和 `−1/2`；`exp(1)` 返回符号 `e`，`ln(exp(−2/3))` 返回 `−2/3`。这些算术例子的 Gforth 运行与生成 Script 的测试分别执行，不能把前者说成 Script 复放。
 

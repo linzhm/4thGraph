@@ -21,6 +21,9 @@ from tests.test_forth_typed_cpn import no_json
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / 'projects/workflow-examples/joint-complex-quadratic'
 SOURCE = EXAMPLE / 'quadratic-calculator.fth'
+MATH_LIMIT = 1_358_187_913
+MAX_DISCRIMINANT = 9_223_372_035_096_477_845
+MAX_FLOOR = 3_037_000_499
 
 
 def algebraic_root(p, sign, radicand, denominator, imaginary, multiplicity):
@@ -95,7 +98,7 @@ class QuadraticWasmCertificateTests(unittest.TestCase):
                                        certificate_model_sha256=old_digest)
             self.assertNotEqual(code, 0, report)
             self.assertEqual(report['status'], 'rejected')
-            for coefficients in ([0, 1, 2], [1_000_001, 0, -1]):
+            for coefficients in ([0, 1, 2], [MATH_LIMIT + 1, 0, -1]):
                 with self.subTest(coefficients=coefficients):
                     report, code = self.verify(coefficients, 'real', [])
                     self.assertNotEqual(code, 0, report)
@@ -259,7 +262,7 @@ class QuadraticForthEntryTests(unittest.TestCase):
 
     def test_forth_components_and_parameter_profile_fail_closed(self):
         with no_json():
-            for coefficients in ([0, 1, 2], [1_000_001, 0, -1], [-1_000_001, 0, -1],
+            for coefficients in ([0, 1, 2], [MATH_LIMIT + 1, 0, -1], [-MATH_LIMIT - 1, 0, -1],
                                  [True, 0, 1], [1, 0.5, 1]):
                 with self.subTest(coefficients=coefficients):
                     report, code = self.solve(coefficients)
@@ -277,14 +280,31 @@ class QuadraticForthEntryTests(unittest.TestCase):
                 self.assertNotEqual(report['status'], 'verified')
 
     def test_source_compiler_and_wasm_accept_large_signed_coefficients(self):
-        for coefficients in ([1_000_000, 1_000_000, -1_000_000],
-                             [-1_000_000, -1_000_000, 1_000_000]):
+        for coefficients in ([MATH_LIMIT, MATH_LIMIT, -MATH_LIMIT],
+                             [-MATH_LIMIT, -MATH_LIMIT, MATH_LIMIT]):
             with self.subTest(coefficients=coefficients):
                 report, code = self.solve(coefficients)
                 self.assertEqual(code, 0, report)
-                self.assertEqual(report['discriminant'], 5_000_000_000_000)
-                self.assertEqual(report['verification']['radicand_floor_sqrt'], 2_236_067)
+                self.assertEqual(report['discriminant'], MAX_DISCRIMINANT)
+                self.assertEqual(report['verification']['radicand_floor_sqrt'], MAX_FLOOR)
                 self.assertTrue(report['verification']['wasm_executed'])
+
+    def test_changed_narrow_graph_does_not_gain_the_fixed_profile_lift(self):
+        text = self.source.read_text(encoding='utf-8')
+        old = 'coefficient-a -1000000 1000000 cpn-place'
+        self.assertIn(old, text)
+        self.source.write_text(text.replace(old, 'coefficient-a -2 2 cpn-place'), encoding='utf-8')
+        report, code = self.solve([3, 0, -1])
+        self.assertNotEqual(code, 0, report)
+        self.assertNotEqual(report['status'], 'verified')
+
+    def test_changed_formula_does_not_gain_the_fixed_profile_lift(self):
+        formula = self.folder / 'quadratic-calculator-formulas.fth'
+        formula.write_text(formula.read_text(encoding='utf-8') + '\n\\ different source identity\n',
+                           encoding='utf-8')
+        report, code = self.solve([MATH_LIMIT, 0, -1])
+        self.assertNotEqual(code, 0, report)
+        self.assertNotEqual(report['status'], 'verified')
 
     def test_missing_checker_and_empty_approval_fail_closed(self):
         with no_json():

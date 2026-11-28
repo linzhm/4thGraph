@@ -9,12 +9,13 @@ from fourthgraph.workflow.formula_constraints import typed_model_digest
 from fourthgraph.workflow.forth_quadratic import COEFFICIENT_LIMIT
 from fourthgraph.workflow.path_verify import PathError
 
-# The WASM bounds a,b,c to +/-1,000,000 before sign normalization or
-# multiplication. Thus b*b <= 10**12, |4*a*c| <= 4*10**12 and the
-# discriminant lies in [-4*10**12, 5*10**12]. The untrusted sqrt witness
-# is checked to lie in [0, 2,236,067] before either square is evaluated;
-# even (floor + 1)**2 <= 5,000,000,100,624 < 2**63. Certificate root
-# fields are compared directly with these bounded values, never multiplied.
+# Coefficients are bounded before negation or multiplication. At M=1358187913,
+# the largest discriminant is 5*M*M=9223372035096477845 < 2**63, and
+# its integer square root is 3037000499. Its square fits i64, but the next
+# square does not. After checking the witness range, floor^2 <= rad and
+# rad/(floor+1) < floor+1 establish floor(sqrt(rad)) without overflow.
+# Both rad and floor+1 are nonnegative, with floor+1 always nonzero.
+# User-supplied root fields are compared, never multiplied or negated.
 WAT = r'''(module
  (memory (export "memory") 1)
  (func $at (param $i i32) (result i64) local.get $i i32.const 3 i32.shl i64.load)
@@ -36,8 +37,8 @@ WAT = r'''(module
   i32.const 3 local.set $i
   block $bounds_done loop $bounds
    local.get $i i32.const 6 i32.ge_u br_if $bounds_done
-   local.get $i call $at i64.const -1000000 i64.lt_s
-   local.get $i call $at i64.const 1000000 i64.gt_s i32.or if i32.const -5 return end
+   local.get $i call $at i64.const -1358187913 i64.lt_s
+   local.get $i call $at i64.const 1358187913 i64.gt_s i32.or if i32.const -5 return end
    local.get $i i32.const 1 i32.add local.set $i br $bounds
   end end
   i32.const 3 call $at local.set $a
@@ -56,10 +57,10 @@ WAT = r'''(module
    i64.const 0 local.get $delta i64.sub local.set $rad i64.const 1 local.set $imag
   end
   i32.const 26 call $at local.tee $floor i64.const 0 i64.lt_s
-  local.get $floor i64.const 2236067 i64.gt_s i32.or if i32.const -8 return end
+  local.get $floor i64.const 3037000499 i64.gt_s i32.or if i32.const -8 return end
   local.get $floor local.get $floor i64.mul local.get $rad i64.gt_s
-  local.get $floor i64.const 1 i64.add local.get $floor i64.const 1 i64.add i64.mul
-  local.get $rad i64.le_s i32.or if i32.const -8 return end
+  local.get $rad local.get $floor i64.const 1 i64.add i64.div_u
+  local.get $floor i64.const 1 i64.add i64.ge_u i32.or if i32.const -8 return end
   i64.const 2 local.set $expect
   local.get $delta i64.eqz if i64.const 1 local.set $expect end
   local.get $delta i64.const 0 i64.lt_s i32.const 1 call $at i64.const 1 i64.eq i32.and

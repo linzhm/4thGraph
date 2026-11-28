@@ -21,7 +21,7 @@ GRAPH_SHA = 'e2da658975f2fe495314e06b636cd5955bcf1fced85681f006ef8bdec880ba48'
 FORMULA_SHA = '46029b3292ca19c45bee48831791a525a083f457b753c31b58e3cc7ac65ccb36'
 SOURCE_MODEL_SHA = '5b124667e1345738dd07818b1c8b5c63753bd50bff09393f0b94146cbcf63cda'
 SCRIPT_SHA = '7e1f714a7bc297659503bbc1cadc4df78592ee9d6e5562c47955b7fbfa5579c2'
-CHECKER_SHA = '03c403fb4a835f5223f08e3e88842ff7b2822ebbd09163d6227ec99478602bcd'
+CHECKER_SHA = '602afd6d0b9698a054937afcb5ec62ab2548a03713aa06f84ad8616aa240415d'
 RUNNER = '''"""Run this package with the installed 4thGraph Python runtime."""\nfrom pathlib import Path\nfrom fourthgraph.workflow.quadratic_package import run_main\nif __name__ == '__main__':\n    raise SystemExit(run_main(Path(__file__).resolve().parent))\n'''
 
 
@@ -87,7 +87,9 @@ def build_forth_quadratic(source, output):
                               {'file': model['rules'][0]['source'], 'sha256': FORMULA_SHA}],
             'artifacts': {name: _entry(stage / name) for name in ('run.py', 'candidate.script', 'checker.wasm', 'checker.cwasm')},
             'parameters': {'coefficients': ['a', 'b', 'c'], 'coefficient_range_inclusive': [-COEFFICIENT_LIMIT, COEFFICIENT_LIMIT],
+                           'candidate_coefficient_range_inclusive': [-1_000_000, 1_000_000],
                            'task_parameters': ['a', 'b', 'c', 'domain'], 'candidate_witness': ['z_re', 'z_im'],
+                           'candidate_witness_range_inclusive': [-10, 10],
                            'a_nonzero': True, 'domains': ['real', 'complex'],
                            'candidate_stack_bottom_to_top': mapping['input_place_order']},
             'cpn_report': {'places': [p.name for p in graph.places],
@@ -162,7 +164,7 @@ def _load_package(package, expected_package_sha256=None):
 def solve_packaged_quadratic(package, coefficients, *, domain='real', certificate=None,
                              expected_model_sha256=None, checker_sha256=None, expected_package_sha256=None):
     """Run the existing Python solver and precompiled verifier from a package."""
-    from fourthgraph.workflow.forth_quadratic import _input_error, _make_model, _solve_model
+    from fourthgraph.workflow.forth_quadratic import COEFFICIENT_LIMIT, _input_error, _make_model, _solve_model
     invalid = _input_error(coefficients, domain)
     if invalid is not None:
         return invalid
@@ -181,6 +183,11 @@ def solve_packaged_quadratic(package, coefficients, *, domain='real', certificat
                                     expected_model_sha256=expected_model_sha256, checker_sha256=checker_digest,
                                     wasm_binary=contents['checker.wasm'], wasm_serialized=contents['checker.cwasm'],
                                     serialized_sha256=manifest['artifacts']['checker.cwasm']['sha256'])
+        result['coefficient_domains'] = {
+            'source': {name: [-1_000_000, 1_000_000] for name in ('a', 'b', 'c')},
+            'mathematical': {name: [-COEFFICIENT_LIMIT, COEFFICIENT_LIMIT] for name in ('a', 'b', 'c')},
+            'candidate_script': {name: [-1_000_000, 1_000_000] for name in ('a', 'b', 'c')},
+        }
         result['package'] = {'manifest_sha256': package_digest,
                              'approval': 'caller-provided expected digest matched; independent approval is caller responsibility',
                              'source_read_at_runtime': False, 'source_compilation_at_runtime': False,

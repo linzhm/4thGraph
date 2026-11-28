@@ -17,7 +17,8 @@ from fourthgraph.workflow.path_verify import PathError, _json, _read
 
 CERTIFICATE_SCHEMA = '4thgraph.forth-quadratic-certificate/1'
 MODEL_SCHEMA = '4thgraph.forth-quadratic/1'
-COEFFICIENT_LIMIT = 1_000_000
+# Largest M for which the discriminant bound 5*M*M fits signed i64.
+COEFFICIENT_LIMIT = 1_358_187_913
 
 
 def _source_model(path, coefficients, domain):
@@ -27,9 +28,6 @@ def _source_model(path, coefficients, domain):
     names = ('z_re', 'z_im', 'a', 'b', 'c')
     if list(variables) != list(names) or parameters or warnings:
         raise PathError('quadratic profile requires the shared z_re,z_im,a,b,c variable places')
-    if any(not variables[name][0] <= value <= variables[name][1]
-           for name, value in zip(('a', 'b', 'c'), coefficients, strict=True)):
-        raise PathError('coefficient exceeds the source-declared place range')
     rules = {rule['transition']: rule for rule in source_model['rules']}
     if len(source_model['rules']) != 2 or set(rules) != {'real', 'imag'}:
         raise PathError('quadratic profile requires exactly real and imag formula transitions')
@@ -47,6 +45,16 @@ def _source_model(path, coefficients, domain):
             or rules['real']['source_sha256'] != rules['imag']['source_sha256']
             or rules['real']['party'] != rules['imag']['party']):
         raise PathError('quadratic components must share one source and party')
+    # Only the exact pinned parameterized profile has this explicitly defined
+    # mathematical coefficient lift. Arbitrary user Forth graphs must retain
+    # their own declared input domains, even when their formula looks alike.
+    from fourthgraph.workflow.quadratic_package import GRAPH_SHA, FORMULA_SHA, SOURCE_MODEL_SHA
+    lifted_profile = (source_id == 'forth-cpn-source-sha256/1:' + GRAPH_SHA
+                      and source_digest == SOURCE_MODEL_SHA
+                      and {rule['source_sha256'] for rule in rules.values()} == {FORMULA_SHA})
+    if not lifted_profile and any(not variables[name][0] <= value <= variables[name][1]
+                                  for name, value in zip(('a', 'b', 'c'), coefficients, strict=True)):
+        raise PathError('coefficient exceeds the source-declared place range')
     a, b, c = coefficients
     # The imaginary component has a 2*a*x*y term. Its intermediate
     # polynomial coefficient can therefore be twice the input bound.
@@ -58,8 +66,16 @@ def _source_model(path, coefficients, domain):
     expected = [{key: value for key, value in part.items() if value} for part in (real, imag)]
     if actual != expected:
         raise PathError('actual Forth component formulas differ from the selected quadratic')
-    return _make_model(source_id, source_digest, coefficients, domain,
-                       {name: list(variables[name]) for name in ('z_re', 'z_im')})
+    source_bounds = {name: list(variables[name]) for name in ('a', 'b', 'c')}
+    math_bounds = ({name: [-COEFFICIENT_LIMIT, COEFFICIENT_LIMIT] for name in ('a', 'b', 'c')}
+                   if lifted_profile else
+                   {name: [max(-COEFFICIENT_LIMIT, variables[name][0]),
+                           min(COEFFICIENT_LIMIT, variables[name][1])] for name in ('a', 'b', 'c')})
+    model = _make_model(source_id, source_digest, coefficients, domain,
+                        {name: list(variables[name]) for name in ('z_re', 'z_im')})
+    domains = {'source': source_bounds, 'mathematical': math_bounds,
+               'candidate_script': source_bounds if lifted_profile else None}
+    return model, domains
 
 
 def _make_model(source_id, source_digest, coefficients, domain, candidate_bounds):
@@ -120,11 +136,13 @@ def solve_forth_quadratic(path, coefficients, *, domain='real', certificate=None
         return invalid
     try:
         path = Path(path).resolve(strict=True)
-        model = _source_model(path, tuple(coefficients), domain)
+        model, domains = _source_model(path, tuple(coefficients), domain)
     except (OSError, UnicodeError, CompileError, CPNError, PathError, TypeError, ValueError) as error:
         return {'status': 'unsupported', 'reason': str(error)}, 2
-    return _solve_model(model, coefficients, domain=domain, certificate=certificate,
-                        expected_model_sha256=expected_model_sha256, checker_sha256=checker_sha256)
+    result, code = _solve_model(model, coefficients, domain=domain, certificate=certificate,
+                                expected_model_sha256=expected_model_sha256, checker_sha256=checker_sha256)
+    result['coefficient_domains'] = domains
+    return result, code
 
 
 def _solve_model(model, coefficients, *, domain, certificate=None, expected_model_sha256=None,
