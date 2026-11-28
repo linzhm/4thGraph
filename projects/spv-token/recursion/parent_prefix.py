@@ -56,11 +56,18 @@ def _compress(state, raw, start, end):
     return state
 
 
+def sha256_compress_blocks(state: bytes, blocks: bytes) -> bytes:
+    """Absorb complete SHA-256 blocks without applying message padding."""
+    if not isinstance(state, bytes) or len(state) != STATE_WORDS.size:
+        raise ValueError("expected a 32-byte SHA-256 checkpoint")
+    if not isinstance(blocks, bytes) or len(blocks) > MAX_MESSAGE_BYTES or len(blocks) % BLOCK_BYTES:
+        raise ValueError("SHA-256 checkpoint requires complete unpadded blocks")
+    return STATE_WORDS.pack(*_compress(STATE_WORDS.unpack(state), blocks, 0, len(blocks)))
+
+
 def sha256_checkpoint(prefix: bytes) -> bytes:
     """Return the eight big-endian chaining words after complete, unpadded blocks."""
-    if not isinstance(prefix, bytes) or len(prefix) > MAX_MESSAGE_BYTES or len(prefix) % BLOCK_BYTES:
-        raise ValueError("SHA-256 checkpoint requires complete unpadded blocks")
-    return STATE_WORDS.pack(*_compress(INITIAL, prefix, 0, len(prefix)))
+    return sha256_compress_blocks(STATE_WORDS.pack(*INITIAL), prefix)
 
 
 def sha256_continue(state: bytes, processed_bytes: int, suffix: bytes) -> bytes:

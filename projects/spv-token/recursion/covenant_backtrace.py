@@ -46,11 +46,15 @@ def parent_layout(raw):
     raise ValueError("unsupported parent wire size")
 
 
-def _current_prevouts(input_count=3):
+def _current_prevouts(input_count=3, *, other_count=None):
     """Authenticate [prevouts, compact preimage]; defer native CHECKSIG."""
+    width = number(input_count * 36) + asm("OP_NUMEQUALVERIFY")
+    if other_count is not None:
+        width = (asm("OP_DUP") + number(input_count * 36) + asm("OP_NUMEQUAL OP_SWAP")
+                 + number(other_count * 36) + asm("OP_NUMEQUAL OP_BOOLOR OP_VERIFY"))
     return (
         asm("OP_DUP") + compact_preimage_digest_script() + asm("OP_DROP")
-        + asm("OP_OVER OP_SIZE") + number(input_count * 36) + asm("OP_NUMEQUALVERIFY OP_HASH256 OP_OVER")
+        + asm("OP_OVER OP_SIZE") + width + asm("OP_HASH256 OP_OVER")
         + _slice(4, 32) + asm("OP_EQUALVERIFY")
     )
 

@@ -39,7 +39,7 @@ def verification_key_point(ic, public_inputs):
     return host.add_host(result, host.mul_host(low_base, low))
 
 
-def public_input_check(ic):
+def public_input_check(ic, *, window_bits=1):
     """Check affine VK_x against two authenticated limbs, with (0, 0) for infinity.
 
     Initial stack, bottom to top: claimed y, claimed x, high limb, low limb.
@@ -47,19 +47,53 @@ def public_input_check(ic):
     """
     field = Program()
     low, high, claimed_x, claimed_y = (field.wire_field() for _ in range(4))
-    require_public_input_point(field, ic, high, low, claimed_x, claimed_y)
+    require_public_input_point(field, ic, high, low, claimed_x, claimed_y, window_bits=window_bits)
     return field.compile()[0]
 
 
-def require_public_input_point(field, ic, high, low, claimed_x, claimed_y):
+def require_public_input_point(field, ic, high, low, claimed_x, claimed_y, *, window_bits=1):
     ic0, high_base, low_base = ic
     return require_affine_msm(
         field, ic0, ((high, high_base, LIMB_BITS), (low, low_base, LIMB_BITS)), claimed_x, claimed_y,
+        window_bits=window_bits,
     )
 
 
-def require_affine_msm(field, constant, terms, claimed_x, claimed_y, *, checked_offset=None):
+def _point_for_window(field, host, base, digit, width):
+    """Select a fixed-base multiple by bounded digit. Zero selects base as a dummy."""
+    multiples = [base, base]
+    for _ in range(2, 1 << width):
+        multiples.append(host.add_host(multiples[-1], base))
+    while len(multiples) > 1:
+        quotient = field.divide(digit, 2) if len(multiples) > 2 else 0
+        bit = field.sub(digit, field.mul(quotient, 2))
+        multiples = [_choose(field, bit, odd, even)
+                     for even, odd in zip(multiples[::2], multiples[1::2], strict=True)]
+        digit = quotient
+    return multiples[0]
+
+
+def _add_windowed_term(field, curve, jacobian, host, accumulator, scalar, base, width, window_bits):
+    for offset in range(0, width, window_bits):
+        take = min(window_bits, width - offset)
+        continued = offset + take < width
+        quotient = field.divide(scalar, 1 << take) if continued else 0
+        digit = field.sub(scalar, field.mul(quotient, 1 << take))
+        point = _point_for_window(field, host, base, digit, take)
+        added = _add_fixed(curve, jacobian, accumulator, point)
+        enabled = digit if take == 1 else field.nonzero(digit)
+        accumulator = _choose(field, enabled, added, accumulator)
+        scalar = quotient
+        if continued:
+            for _ in range(take):
+                base = host.add_host(base, base)
+    return accumulator
+
+
+def require_affine_msm(field, constant, terms, claimed_x, claimed_y, *, checked_offset=None, window_bits=1):
     """Check a bounded fixed-base sum with an optional already authenticated G1 offset."""
+    if type(window_bits) is not int or window_bits not in (1, 2, 3):
+        raise ValueError("expected a fixed-base MSM window of 1, 2 or 3 bits")
     for point in (constant, *(base for _, base, _ in terms)):
         if point is not None:
             check_point_host(point)
@@ -77,17 +111,8 @@ def require_affine_msm(field, constant, terms, claimed_x, claimed_y, *, checked_
     for scalar, base, width in terms:
         if base is None:
             continue
-        for bit_index in range(width):
-            if bit_index == width - 1:
-                bit = scalar
-            else:
-                quotient = field.divide(scalar, 2)
-                bit = field.sub(scalar, field.mul(quotient, 2))
-                scalar = quotient
-            added = _add_fixed(curve, jacobian, accumulator, base)
-            accumulator = _choose(field, bit, added, accumulator)
-            if bit_index < width - 1:
-                base = host.add_host(base, base)
+        accumulator = _add_windowed_term(field, curve, jacobian, host, accumulator, scalar, base, width,
+                                         window_bits)
 
     x, y, z = accumulator
     finite = field.nonzero(z)

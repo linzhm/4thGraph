@@ -1,0 +1,613 @@
+{
+  "scope": "Confirmed transactions on separate BSV regtest nodes with the same configuration",
+  "method": "verifyscript with the actual prevout and spend height; five interleaved rounds; wall clock including local RPC",
+  "rounds": 5,
+  "results": {
+    "projective_blocks_v013": {
+      "node": "/Bitcoin SV:1.2.3/",
+      "device": "Apple M1 Max",
+      "r1cs_sha256": "a159db24cebbd82a95ecc411747640474ceaef28b6ce1596db835029c6b4a2cf",
+      "verification_key": {
+        "protocol": "groth16",
+        "curve": "bls12381",
+        "nPublic": 2,
+        "vk_alpha_1": "80b1bf6930d14b52fa03f6e4db586b8919df657b7a07f7b58931667caed3397b3466d55dde3eab193eca46e686dd6d50",
+        "vk_beta_2": "aace77a76ed46078db19b14185743d3eb8414b8e5e0b70c9eeca91ff625a7578b7ef6cbe98320048185b56e57579821b06385bb3a753ad0b10013543c6baee66f8bb344b3b76f197cf49faa8927c8a33d73d22c665c5e8593e23cfe5f315c133",
+        "vk_gamma_2": "93e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8",
+        "vk_delta_2": "81bad7908ce2b55e47e58b9cac71055a08379c0ea34a823eb0ec17e877bb12f8b9086734d1dcdfd003869333628a68a20a719879c2171f4f4a624e3e90b76d950290bcece5011f34896d7e950cee86322012114b8e164356342407d29b86d947",
+        "IC": [
+          "9716b537c45a008a24dfee4e51a03a5f5a67b56aeda3141b5ceed617dea00b7f5073e9e3d6b11809667200c06179f4ac",
+          "a65965bc51cf9314c344ff5581818ac2d57228f6d99592691d0a4a3172a1e743403cd59efb9ff100d7fe1e6ab08bc271",
+          "84569b936c208a3f5f0a81ce8e229845460e04941fea6d371b24b57e555b878cb4300c43962b44031d5dd7fc3294a3e4"
+        ]
+      },
+      "template_bytes": 124480,
+      "payments": [
+        {
+          "txid": "0abc634194d5a4b8ff0ed07eb7c390472c7c002da920e43d769f526de15b0f86",
+          "blockhash": "0c4d1b0851e96eeffe7689153ed72068847ac04ac770efc0d158f47705abb72f",
+          "height": 108,
+          "bytes": 131573,
+          "bundle": {
+            "groups": {
+              "companion": [
+                {
+                  "txid": "7ffbbd9546eff8015d8ba6641d1903b4b06d30b321b036a82fbf10a9afa8aadd",
+                  "bytes": 1454,
+                  "locking_bytes": 1320,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 62,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    1320
+                  ]
+                }
+              ],
+              "verifier": [
+                {
+                  "txid": "201085d76654d8c1491b94f219137dd00d93c84a87baeb090af3b85f9cefe455",
+                  "bytes": 338798,
+                  "locking_bytes": 338662,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 64,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    338662
+                  ]
+                }
+              ],
+              "settlement": [
+                {
+                  "txid": "0abc634194d5a4b8ff0ed07eb7c390472c7c002da920e43d769f526de15b0f86",
+                  "bytes": 131573,
+                  "locking_bytes": 854,
+                  "unlocking_bytes": 130558,
+                  "non_script_bytes": 161,
+                  "input_script_bytes": [
+                    124975,
+                    2997,
+                    2586
+                  ],
+                  "output_script_bytes": [
+                    69,
+                    785
+                  ]
+                }
+              ]
+            },
+            "total": {
+              "bytes": 471825,
+              "locking_bytes": 340836,
+              "unlocking_bytes": 130702,
+              "non_script_bytes": 287
+            }
+          },
+          "prove_seconds": 161.05571945896372,
+          "witness_with_write_seconds": 0.7657860419712961,
+          "all_vins": {
+            "samples_ms": [
+              268.2616669917479,
+              194.31229098699987,
+              195.1638750033453,
+              243.30541701056063,
+              194.893459090963
+            ],
+            "median_ms": 195.1638750033453
+          },
+          "verifier_vin": {
+            "samples_ms": [
+              214.47670797351748,
+              208.00350001081824,
+              305.6531250476837,
+              195.41512499563396,
+              190.30449993442744
+            ],
+            "median_ms": 208.00350001081824
+          }
+        },
+        {
+          "txid": "c33cfb70aae434aba9a2ed26c94989de08e76f19bb1d7a84ed1de83ee619d37d",
+          "blockhash": "5140da1cb16ea8eb5f73f8ab7a398d8cce7e55b0446d34f564ba931fd8a6e7cd",
+          "height": 112,
+          "bytes": 131573,
+          "bundle": {
+            "groups": {
+              "companion": [
+                {
+                  "txid": "89cc6a143f1e974e226d84d2f1834d468db8c97abac8910250a01e82866ae3c0",
+                  "bytes": 1454,
+                  "locking_bytes": 1320,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 62,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    1320
+                  ]
+                }
+              ],
+              "verifier": [
+                {
+                  "txid": "ab7988d81be8b227951f6c9c97d8a7b9a62507f1465db36eb2455333c7b14139",
+                  "bytes": 338798,
+                  "locking_bytes": 338662,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 64,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    338662
+                  ]
+                }
+              ],
+              "settlement": [
+                {
+                  "txid": "c33cfb70aae434aba9a2ed26c94989de08e76f19bb1d7a84ed1de83ee619d37d",
+                  "bytes": 131573,
+                  "locking_bytes": 854,
+                  "unlocking_bytes": 130558,
+                  "non_script_bytes": 161,
+                  "input_script_bytes": [
+                    124975,
+                    2997,
+                    2586
+                  ],
+                  "output_script_bytes": [
+                    69,
+                    785
+                  ]
+                }
+              ]
+            },
+            "total": {
+              "bytes": 471825,
+              "locking_bytes": 340836,
+              "unlocking_bytes": 130702,
+              "non_script_bytes": 287
+            }
+          },
+          "prove_seconds": 143.77703645906877,
+          "witness_with_write_seconds": 0.7875698750140145,
+          "all_vins": {
+            "samples_ms": [
+              203.56333395466208,
+              214.30820797104388,
+              210.026792017743,
+              211.548832943663,
+              222.80866699293256
+            ],
+            "median_ms": 211.548832943663
+          },
+          "verifier_vin": {
+            "samples_ms": [
+              170.20633292850107,
+              225.74933397118002,
+              167.49520902521908,
+              196.27504097297788,
+              188.23804205749184
+            ],
+            "median_ms": 188.23804205749184
+          }
+        }
+      ]
+    },
+    "cloud_projective": {
+      "node": "/Bitcoin SV:1.2.3/",
+      "device": "Apple M1 Max",
+      "r1cs_sha256": "a159db24cebbd82a95ecc411747640474ceaef28b6ce1596db835029c6b4a2cf",
+      "verification_key": {
+        "protocol": "groth16",
+        "curve": "bls12381",
+        "nPublic": 2,
+        "vk_alpha_1": "80b1bf6930d14b52fa03f6e4db586b8919df657b7a07f7b58931667caed3397b3466d55dde3eab193eca46e686dd6d50",
+        "vk_beta_2": "aace77a76ed46078db19b14185743d3eb8414b8e5e0b70c9eeca91ff625a7578b7ef6cbe98320048185b56e57579821b06385bb3a753ad0b10013543c6baee66f8bb344b3b76f197cf49faa8927c8a33d73d22c665c5e8593e23cfe5f315c133",
+        "vk_gamma_2": "93e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8",
+        "vk_delta_2": "81bad7908ce2b55e47e58b9cac71055a08379c0ea34a823eb0ec17e877bb12f8b9086734d1dcdfd003869333628a68a20a719879c2171f4f4a624e3e90b76d950290bcece5011f34896d7e950cee86322012114b8e164356342407d29b86d947",
+        "IC": [
+          "9716b537c45a008a24dfee4e51a03a5f5a67b56aeda3141b5ceed617dea00b7f5073e9e3d6b11809667200c06179f4ac",
+          "a65965bc51cf9314c344ff5581818ac2d57228f6d99592691d0a4a3172a1e743403cd59efb9ff100d7fe1e6ab08bc271",
+          "84569b936c208a3f5f0a81ce8e229845460e04941fea6d371b24b57e555b878cb4300c43962b44031d5dd7fc3294a3e4"
+        ]
+      },
+      "template_bytes": 155525,
+      "payments": [
+        {
+          "txid": "a05a6f3e0ff06d804c5c2b9ef8aab3ab7453479ce8c8de24ef5699e3577ab879",
+          "blockhash": "112cc03e010e650d1afe814bf201defc79966613d1be1e9961b764c3cecef854",
+          "height": 108,
+          "bytes": 162613,
+          "bundle": {
+            "groups": {
+              "companion": [
+                {
+                  "txid": "b906cce60bcbed9091a9bb8d1d9af203fdf4df7acaa26736ffbaef691dfc6f6f",
+                  "bytes": 1454,
+                  "locking_bytes": 1320,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 62,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    1320
+                  ]
+                }
+              ],
+              "verifier": [
+                {
+                  "txid": "93fe76e35af414af347b00a746d164737755441cbbdda7cee7eab70b4c85e09f",
+                  "bytes": 278232,
+                  "locking_bytes": 278096,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 64,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    278096
+                  ]
+                }
+              ],
+              "settlement": [
+                {
+                  "txid": "a05a6f3e0ff06d804c5c2b9ef8aab3ab7453479ce8c8de24ef5699e3577ab879",
+                  "bytes": 162613,
+                  "locking_bytes": 854,
+                  "unlocking_bytes": 161598,
+                  "non_script_bytes": 161,
+                  "input_script_bytes": [
+                    156015,
+                    2997,
+                    2586
+                  ],
+                  "output_script_bytes": [
+                    69,
+                    785
+                  ]
+                }
+              ]
+            },
+            "total": {
+              "bytes": 442299,
+              "locking_bytes": 280270,
+              "unlocking_bytes": 161742,
+              "non_script_bytes": 287
+            }
+          },
+          "prove_seconds": 140.41842429200187,
+          "witness_with_write_seconds": 0.7331446249736473,
+          "all_vins": {
+            "samples_ms": [
+              305.0927920266986,
+              304.9748339690268,
+              285.00716702546924,
+              286.318541970104,
+              292.35712497029454
+            ],
+            "median_ms": 292.35712497029454
+          },
+          "verifier_vin": {
+            "samples_ms": [
+              240.72308302856982,
+              236.44354101270437,
+              238.41633403208107,
+              218.97858299780637,
+              277.4503749096766
+            ],
+            "median_ms": 238.41633403208107
+          }
+        },
+        {
+          "txid": "b27b7344aee9d7fba2c675bc059d9a8fa46b3349efc1601d3a559a6470c14438",
+          "blockhash": "45f23fb52596afef0d423a56517678a5836a6759e6814c4d0fceeab6dc9b5cba",
+          "height": 112,
+          "bytes": 162613,
+          "bundle": {
+            "groups": {
+              "companion": [
+                {
+                  "txid": "a0f854b3246b3df5311ec790649e44ed3926f2eaa64a7d3ee136edd64dfd759d",
+                  "bytes": 1454,
+                  "locking_bytes": 1320,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 62,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    1320
+                  ]
+                }
+              ],
+              "verifier": [
+                {
+                  "txid": "be01e8bd4a3a8fae051568335dfc440f536f4d88add3bce4f1b9c064fe4746a6",
+                  "bytes": 278232,
+                  "locking_bytes": 278096,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 64,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    278096
+                  ]
+                }
+              ],
+              "settlement": [
+                {
+                  "txid": "b27b7344aee9d7fba2c675bc059d9a8fa46b3349efc1601d3a559a6470c14438",
+                  "bytes": 162613,
+                  "locking_bytes": 854,
+                  "unlocking_bytes": 161598,
+                  "non_script_bytes": 161,
+                  "input_script_bytes": [
+                    156015,
+                    2997,
+                    2586
+                  ],
+                  "output_script_bytes": [
+                    69,
+                    785
+                  ]
+                }
+              ]
+            },
+            "total": {
+              "bytes": 442299,
+              "locking_bytes": 280270,
+              "unlocking_bytes": 161742,
+              "non_script_bytes": 287
+            }
+          },
+          "prove_seconds": 142.1361075839959,
+          "witness_with_write_seconds": 0.6764518339186907,
+          "all_vins": {
+            "samples_ms": [
+              267.3010000726208,
+              296.57200002111495,
+              292.6057919394225,
+              310.4563750093803,
+              296.05116695165634
+            ],
+            "median_ms": 296.05116695165634
+          },
+          "verifier_vin": {
+            "samples_ms": [
+              231.9453749805689,
+              634.0999590465799,
+              221.6238749679178,
+              227.3399590048939,
+              280.28012497816235
+            ],
+            "median_ms": 231.9453749805689
+          }
+        }
+      ]
+    },
+    "cofactor": {
+      "node": "/Bitcoin SV:1.2.3/",
+      "device": "Apple M1 Max",
+      "r1cs_sha256": "45ac61909f50ca368c497493b9f0855dd8df0c77356d9866aa875dd7691280a4",
+      "verification_key": {
+        "protocol": "groth16",
+        "curve": "bls12381",
+        "nPublic": 2,
+        "vk_alpha_1": "80b1bf6930d14b52fa03f6e4db586b8919df657b7a07f7b58931667caed3397b3466d55dde3eab193eca46e686dd6d50",
+        "vk_beta_2": "aace77a76ed46078db19b14185743d3eb8414b8e5e0b70c9eeca91ff625a7578b7ef6cbe98320048185b56e57579821b06385bb3a753ad0b10013543c6baee66f8bb344b3b76f197cf49faa8927c8a33d73d22c665c5e8593e23cfe5f315c133",
+        "vk_gamma_2": "93e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8",
+        "vk_delta_2": "b443a6d6e9f169895dde47bdd2ba8720f5de2063d72002eda85b6d5898b007e9eac230e974c4f08efa597b670e188a070c6a82b53ccb76ebfd7a7f91ab2a69be71a3bd96231aa6c6c8fc812d71ee0462f2ef92a9e7546d48358da8e1699033a1",
+        "IC": [
+          "8522b8215c967d5cf5fd6f78d7b4da13d2db8ee2b2a1c687b6a84a8cec46b2dc7ee66c57736f242766d259d5d3251bbd",
+          "95265215878c57bce44c989ee7921762bfac14572a163cd271f8f5ee09a01af832bc12321e833e004f5374ee7311a947",
+          "9557c862f224e79da34a286e71c2f4e00d72f805f97d58eb9283f8910685726c0ff62b406fa8c5834665cbaa0d1be683"
+        ]
+      },
+      "template_bytes": 132465,
+      "payments": [
+        {
+          "txid": "0404c1511755c21bdaeef9ddfe373d82ffa9b783ed97e17b0c164ed40eb1b258",
+          "blockhash": "634f4cb7ca3e54d7087cc415d4df4578a9052efbcbd9159f06570b9e0e48a67a",
+          "height": 108,
+          "bytes": 139746,
+          "bundle": {
+            "groups": {
+              "companion": [
+                {
+                  "txid": "88d8edd18f90e78b31f9b0e3b1310bbd31be01fc5ccf03c071a07230444b6ad1",
+                  "bytes": 1454,
+                  "locking_bytes": 1320,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 62,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    1320
+                  ]
+                }
+              ],
+              "verifier": [
+                {
+                  "txid": "efc994e4a7bca5ff71e836ef95e2fc399a4d4ad3f69741f407ed81aca870f3d9",
+                  "bytes": 256771,
+                  "locking_bytes": 256635,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 64,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    256635
+                  ]
+                }
+              ],
+              "settlement": [
+                {
+                  "txid": "0404c1511755c21bdaeef9ddfe373d82ffa9b783ed97e17b0c164ed40eb1b258",
+                  "bytes": 139746,
+                  "locking_bytes": 854,
+                  "unlocking_bytes": 138731,
+                  "non_script_bytes": 161,
+                  "input_script_bytes": [
+                    132975,
+                    3170,
+                    2586
+                  ],
+                  "output_script_bytes": [
+                    69,
+                    785
+                  ]
+                }
+              ]
+            },
+            "total": {
+              "bytes": 397971,
+              "locking_bytes": 258809,
+              "unlocking_bytes": 138875,
+              "non_script_bytes": 287
+            }
+          },
+          "prove_seconds": 146.58763149997685,
+          "witness_with_write_seconds": 0.778402250027284,
+          "all_vins": {
+            "samples_ms": [
+              219.11770896986127,
+              184.16662502568215,
+              217.92862506117672,
+              193.4723750455305,
+              230.83862499333918
+            ],
+            "median_ms": 217.92862506117672
+          },
+          "verifier_vin": {
+            "samples_ms": [
+              193.39025008957833,
+              168.48912497516721,
+              175.90891697909683,
+              177.43487504776567,
+              173.0109170312062
+            ],
+            "median_ms": 175.90891697909683
+          },
+          "witness_rejections": {
+            "A_preimage_first_limb": {
+              "result": "error",
+              "description": "Script failed an OP_VERIFY operation",
+              "flags": 4014123
+            },
+            "C_preimage_first_limb": {
+              "result": "error",
+              "description": "Script failed an OP_VERIFY operation",
+              "flags": 4014123
+            }
+          }
+        },
+        {
+          "txid": "0dc5fa6a4bc9844f834492af312a1aa75231d6e91473d247ffaf407e21b56f35",
+          "blockhash": "2b2bed958bd952c1bfc9ea9c3ecaf62408f49773354b50603359ea32433cdf3a",
+          "height": 112,
+          "bytes": 139746,
+          "bundle": {
+            "groups": {
+              "companion": [
+                {
+                  "txid": "bda516c79a8834a11f400b451aa5ea5f739cf0bc7075a04dfb36a4dcd450dfec",
+                  "bytes": 1454,
+                  "locking_bytes": 1320,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 62,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    1320
+                  ]
+                }
+              ],
+              "verifier": [
+                {
+                  "txid": "f7dd0b235411c1d489c3fd7ae9ae217c87872928e77ed20996196db363cb507f",
+                  "bytes": 256771,
+                  "locking_bytes": 256635,
+                  "unlocking_bytes": 72,
+                  "non_script_bytes": 64,
+                  "input_script_bytes": [
+                    72
+                  ],
+                  "output_script_bytes": [
+                    256635
+                  ]
+                }
+              ],
+              "settlement": [
+                {
+                  "txid": "0dc5fa6a4bc9844f834492af312a1aa75231d6e91473d247ffaf407e21b56f35",
+                  "bytes": 139746,
+                  "locking_bytes": 854,
+                  "unlocking_bytes": 138731,
+                  "non_script_bytes": 161,
+                  "input_script_bytes": [
+                    132975,
+                    3170,
+                    2586
+                  ],
+                  "output_script_bytes": [
+                    69,
+                    785
+                  ]
+                }
+              ]
+            },
+            "total": {
+              "bytes": 397971,
+              "locking_bytes": 258809,
+              "unlocking_bytes": 138875,
+              "non_script_bytes": 287
+            }
+          },
+          "prove_seconds": 149.4220455000177,
+          "witness_with_write_seconds": 0.7277979999780655,
+          "all_vins": {
+            "samples_ms": [
+              225.82049993798137,
+              248.1386250583455,
+              215.48062504734844,
+              207.00966601725668,
+              203.4082090249285
+            ],
+            "median_ms": 215.48062504734844
+          },
+          "verifier_vin": {
+            "samples_ms": [
+              171.71020794194192,
+              165.01033399254084,
+              191.4076249813661,
+              142.28066708892584,
+              179.64962497353554
+            ],
+            "median_ms": 171.71020794194192
+          },
+          "witness_rejections": {
+            "A_preimage_first_limb": {
+              "result": "error",
+              "description": "Script failed an OP_VERIFY operation",
+              "flags": 4014123
+            },
+            "C_preimage_first_limb": {
+              "result": "error",
+              "description": "Script failed an OP_VERIFY operation",
+              "flags": 4014123
+            }
+          }
+        }
+      ]
+    }
+  }
+}

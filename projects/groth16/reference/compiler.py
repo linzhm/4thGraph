@@ -14,14 +14,26 @@ class Value:
 
 
 class Program:
-    def __init__(self):
+    _pure = frozenset({"ADD", "SUB", "MUL", "DIV", "LESSTHAN", "SELECT", "MOD",
+                       "0NOTEQUAL", "NEGATE"})
+
+    def __init__(self, *, reuse_subexpressions=False):
         self.nodes = []
         self.inputs = []
         self.checks = []
         self.sections = {}
+        self._expressions = {} if reuse_subexpressions else None
 
     def _emit(self, opcode, *operands):
+        # Only share pure arithmetic. Every witness read and assertion gets its own node.
         value = Value(len(self.nodes))
+        if self._expressions is not None and opcode in self._pure:
+            expression = (opcode, operands)
+            if expression in self._expressions:
+                return self._expressions[expression]
+            self._expressions[expression] = value
+            if opcode in ("ADD", "MUL"):
+                self._expressions[opcode, operands[::-1]] = value
         self.nodes.append((opcode, operands))
         return value
 
@@ -99,7 +111,7 @@ class Program:
     def mark(self, name):
         self.sections[len(self.nodes)] = name
 
-    def compile(self, *, reuse_constants=False):
+    def compile(self, *, reuse_constants=False, stage_constants_on_use=False):
         used = Counter()
         live = set()
         pending = [*self.checks, *self.inputs]
@@ -109,8 +121,8 @@ class Program:
                 continue
             live.add(value)
             for operand in self.nodes[value.index][1]:
+                used[operand] += 1
                 if isinstance(operand, Value):
-                    used[operand] += 1
                     pending.append(operand)
 
         constants = ()
@@ -125,10 +137,13 @@ class Program:
             constants = tuple(value for value, count in counts.items() if count > 1)
         resident = {Q, *constants}
         code = bytearray()
-        stack = [Q, *constants, *reversed(self.inputs)]
+        initial_constants = [] if stage_constants_on_use else [Q, *constants]
+        stack = [*initial_constants, *reversed(self.inputs)]
         emit = code.extend
         emit(asm("OP_DEPTH") + number(len(self.inputs)) + asm("OP_NUMEQUALVERIFY"))
-        if reuse_constants:
+        if stage_constants_on_use:
+            pending_constants = resident.copy()
+        elif reuse_constants:
             # Stage the original pushes while loading constants onto the main stack.
             emit(asm("OP_TOALTSTACK") * len(self.inputs))
             emit(number(Q))
@@ -149,14 +164,19 @@ class Program:
             value = Value(index)
             if value not in live or opcode == "INPUT":
                 continue
+            if stage_constants_on_use:
+                for operand in operands:
+                    if operand in pending_constants:
+                        emit(number(operand))
+                        stack.append(operand)
+                        pending_constants.remove(operand)
             for staged, operand in enumerate(operands):
                 if isinstance(operand, int) and operand not in resident:
                     emit(number(operand))
                     stack.append(operand)
                     continue
-                if isinstance(operand, Value):
-                    used[operand] -= 1
-                consume = isinstance(operand, Value) and used[operand] == 0
+                used[operand] -= 1
+                consume = used[operand] == 0 and (isinstance(operand, Value) or stage_constants_on_use)
                 depth = next(i for i in range(staged, len(stack)) if stack[-1 - i] == operand)
                 shortcut = ("", "OP_SWAP", "OP_ROT") if consume else ("OP_DUP", "OP_OVER")
                 if depth < len(shortcut):
@@ -180,7 +200,7 @@ class Program:
                     stack.append(value)
                 else:
                     emit(asm("OP_DROP"))
-        if stack != [Q, *constants]:
+        if stack != initial_constants:
             raise AssertionError("compiler left live operands on the stack")
         count = len(stack)
         emit(asm("OP_2DROP") * (count // 2))

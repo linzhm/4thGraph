@@ -271,20 +271,22 @@ def check_g2(curve, original, seed_multiple, *, projective=False):
 @lru_cache(maxsize=32)
 def locking_script(
     key, public_inputs, *, fused=True, join_lines=True, projective_g1=False, projective_g2=False,
-    reuse_constants=False, input_relation=None,
+    reuse_constants=False, input_relation=None, compact_arithmetic=False,
 ):
     """Return script bytes, named offsets and a generated stack-depth estimate.
 
     ``input_relation`` can extend dynamic verification. It checks the claimed
     verification-key point and returns whether it is finite. Its witness fields
     come after A/B/C and the residue, before the main proof's slope hints.
+    ``compact_arithmetic`` shares repeated field operations and keeps pooled
+    constants on the stack only between their first and last use.
     """
     dynamic = public_inputs is None
     if input_relation is not None and not dynamic:
         raise ValueError("a custom input relation requires dynamic public inputs")
     values = (0,) * (len(key.ic) - 1) if dynamic and input_relation is not None else (0, 0)
     delta_lines, constant = prepare_key(key, values if dynamic else public_inputs)
-    program = Program()
+    program = Program(reuse_subexpressions=compact_arithmetic)
     tower = Tower(program)
     g1, g2 = Curve(program), Curve(program, twist=True)
     if dynamic:
@@ -328,7 +330,8 @@ def locking_script(
         for limb in coefficient:
             nonzero = program.add(nonzero, program.nonzero(limb))
     program.require(nonzero)
-    return program.compile(reuse_constants=reuse_constants)
+    return program.compile(reuse_constants=reuse_constants or compact_arithmetic,
+                           stage_constants_on_use=compact_arithmetic)
 
 
 def proof_fields(proof):

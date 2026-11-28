@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 from circom_fixture_prover import CompiledProver, export_artifacts
+from circom_witness import calculate_witness, write_witness
 from field import R
 from public_inputs import transaction_verifier_lock, transaction_verifier_unlock
 from recursive_transfer import PriorProof, RecursiveTransfer
@@ -44,10 +45,7 @@ class ProvingSession:
         inputs.write_text(json.dumps({"outputValue": str(a), "offset": str(b), "a": "1", "b": str((a - b) % R)}))
         witness = self.directory / f"{label}.wtns"
         wasm = self.directory / "toolchain_smoke_js"
-        subprocess.run(
-            ["node", str(wasm / "generate_witness.js"), str(wasm / "toolchain_smoke.wasm"),
-             str(inputs), str(witness)], check=True,
-        )
+        write_witness(witness, calculate_witness(wasm / "toolchain_smoke.wasm", json.loads(inputs.read_text())))
         exported, proof = self.prover.prove(witness)
         if exported != public:
             raise AssertionError("compiled witness did not export the requested statement")

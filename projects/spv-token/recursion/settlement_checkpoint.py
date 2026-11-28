@@ -80,21 +80,25 @@ def _funding_unlock(head, program, locktime, context):
     return push(head) + program + asm("OP_CAT") + push(locktime) + asm("OP_CAT") + context
 
 
-def _script_slot(remainder, inactive, *, max_program=MAX_PROGRAM):
+def _script_slot(remainder, inactive, *, max_program=MAX_PROGRAM, header=PAYMENT_HEADER, context_width=G_CONTEXT):
     """Transform one fixed-width [claim, program] into its authenticated metadata."""
+    trailer = 7 + context_width
+    guard_overhead = 2 + FUNDING_HEAD + trailer
+    claim_width = 1 + 36 + FUNDING_HEAD + trailer + 36
+    prefix_overhead = PREFIX_OVERHEAD - G_OVERHEAD + guard_overhead
     return (
         asm("OP_OVER") + _slice(0, 1) + push(b"\x01") + asm("OP_EQUAL OP_IF OP_SIZE OP_DUP")
         + number(MIN_PROGRAM) + number(max_program + 1) + asm("OP_WITHIN OP_VERIFY")
         # Compute the prefix boundary, padding byte count, and processed length.
-        + asm("OP_2 OP_MUL") + number(PREFIX_OVERHEAD) + asm("OP_ADD OP_DUP 64 OP_MOD 119 OP_SWAP OP_SUB 64 OP_MOD 9 OP_ADD")
+        + asm("OP_2 OP_MUL") + number(prefix_overhead) + asm("OP_ADD OP_DUP 64 OP_MOD 119 OP_SWAP OP_SUB 64 OP_MOD 9 OP_ADD")
         + asm("OP_2DUP OP_ADD OP_4 OP_NUM2BIN OP_TOALTSTACK OP_SWAP OP_DROP")
         # Stack is [claim, program, padding size], with the growing prefix on top.
-        + _pick(2) + _slice(1, 36) + push(PAYMENT_HEADER) + asm("OP_SWAP OP_CAT")
-        + _pick(2) + asm("OP_SIZE OP_NIP") + number(G_OVERHEAD) + asm("OP_ADD OP_4 OP_NUM2BIN")
+        + _pick(2) + _slice(1, 36) + push(header) + asm("OP_SWAP OP_CAT")
+        + _pick(2) + asm("OP_SIZE OP_NIP") + number(guard_overhead) + asm("OP_ADD OP_4 OP_NUM2BIN")
         + push(b"\xfe") + asm("OP_SWAP OP_CAT OP_CAT") + push(b"\x4c\x7f") + asm("OP_CAT")
         + _pick(3) + _slice(37, FUNDING_HEAD) + asm("OP_CAT") + _pick(2) + asm("OP_CAT")
-        + _pick(3) + _slice(37 + FUNDING_HEAD, G_TRAILER) + asm("OP_CAT")
-        + push(SEQUENCE) + asm("OP_CAT") + _pick(3) + _slice(CLAIM_BYTES - 36, 36) + asm("OP_CAT")
+        + _pick(3) + _slice(37 + FUNDING_HEAD, trailer) + asm("OP_CAT")
+        + push(SEQUENCE) + asm("OP_CAT") + _pick(3) + _slice(claim_width - 36, 36) + asm("OP_CAT")
         + _pick(2) + asm("OP_SIZE OP_NIP") + _pick(2) + asm("OP_ADD")
         + number(7 + remainder) + asm("OP_ADD OP_4 OP_NUM2BIN") + push(b"\xfe") + asm("OP_SWAP OP_CAT OP_CAT")
         + _pick(2) + asm("OP_SIZE OP_NIP OP_4 OP_NUM2BIN") + push(b"\x4e") + asm("OP_SWAP OP_CAT OP_CAT")
@@ -105,15 +109,17 @@ def _script_slot(remainder, inactive, *, max_program=MAX_PROGRAM):
     )
 
 
-def _prefix(claim, program, remainder, *, max_program=MAX_PROGRAM):
-    if len(claim) != CLAIM_BYTES or claim[0] != 1 or not MIN_PROGRAM <= len(program) <= max_program:
+def _prefix(claim, program, remainder, *, max_program=MAX_PROGRAM, header=PAYMENT_HEADER, context_width=G_CONTEXT):
+    guard_overhead = 2 + FUNDING_HEAD + 7 + context_width
+    claim_width = 1 + 36 + guard_overhead - 2 + 36
+    if len(claim) != claim_width or claim[0] != 1 or not MIN_PROGRAM <= len(program) <= max_program:
         raise ValueError("invalid settlement prefix layout")
-    checkpoint = 2 * len(program) + PREFIX_OVERHEAD
+    checkpoint = 2 * len(program) + PREFIX_OVERHEAD - G_OVERHEAD + guard_overhead
     padding = _padding(checkpoint)
     source = claim[1:37]
     head = claim[37:37 + FUNDING_HEAD]
     rest = claim[37 + FUNDING_HEAD:-36]
-    prefix = (PAYMENT_HEADER + source + compact(len(program) + G_OVERHEAD)
+    prefix = (header + source + compact(len(program) + guard_overhead)
               + push(head) + program + rest + SEQUENCE + claim[-36:]
               + compact(len(program) + 7 + len(padding) + remainder) + push(program) + bytes([len(padding)]))
     if len(prefix) != checkpoint:

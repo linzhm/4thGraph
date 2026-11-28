@@ -128,7 +128,13 @@ class CompiledProver:
         values = tuple(
             int.from_bytes(data[2][i:i + width], "little") for i in range(0, len(data[2]), width)
         )
-        if values[0] != 1 or any(value >= R for value in values):
+        return self.prove_witness(values)
+
+    def prove_witness(self, values):
+        """Prove already-evaluated Circom wires using this test-only setup."""
+        if len(values) != self.variables:
+            raise ValueError("witness size does not match the circuit")
+        if values[0] != 1 or any(not 0 <= value < R for value in values):
             raise ValueError("invalid witness scalar")
         for row in self.rows:
             a, b, c = (sum(values[i] * value for i, value in col.items()) % R for col in row)
@@ -145,7 +151,7 @@ class CompiledProver:
         c_scalar = ((private_terms + h_times_z) * pow(DELTA, -1, R)
                     + test_s * a_scalar + test_r * b_scalar - test_r * test_s * DELTA) % R
         g1, g2 = Curve(Host()), Curve(Host(), twist=True)
-        return values[1:3], Proof(
+        return tuple(values[1:3]), Proof(
             g1.mul_host(G1, a_scalar), g2.mul_host(G2, b_scalar), g1.mul_host(G1, c_scalar),
         )
 

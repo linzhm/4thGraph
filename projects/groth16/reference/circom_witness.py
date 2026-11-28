@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from field import R
+from witness_file import write_witness
 
 
 def _signal_hash(name):
@@ -78,8 +79,6 @@ def calculate_witness(wasm, signals):
 
 
 def main():
-    from python_prover import write_witness
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wasm", type=Path, required=True)
     parser.add_argument("--inputs", type=Path, required=True)

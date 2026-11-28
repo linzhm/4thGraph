@@ -37,7 +37,7 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 
 ## Roadmap
 
-1. **Enable payment from a single received coin.** Support `1→1`, change, and single-coin freeze and redemption. Prove on regtest that an independent recipient can re-spend with only the received coin and a BSV fee input.
+1. **Expand single-coin operations.** Two consecutive `1→1` transfers with open verifier funding and independent receipt replay have been measured on regtest. Extend the profile to change, single-coin freeze, and redemption. [Single-token BLS12-381 evidence](docs/single-token-bls-regtest.md)
 2. **Reproduce the complete lifecycle with standard Python proving.** Publish the pinned circuit and assignment artifacts, obtain or generate matching BLS12-381 parameters, and repeat the nine actions and negative cases on an independent node.
 3. **Reduce complete payment cost and measure width.** Reduce repeated verifier funding and reconstruction bytes. Measure baseline and marginal input/output cost for small shapes, then test wider distinct-parent batches with both node and wallet acceptance.
 4. **Exercise the bridge on public testnets.** Deploy a test reserve, fund the signing and BSV paths, and verify deposit, mint, burn, release, replay protection, and reconciliation under the available node policy.

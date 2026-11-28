@@ -3,16 +3,17 @@
 import argparse
 import json
 from functools import lru_cache
-from os import open as open_fd
 from dataclasses import dataclass
+from hashlib import file_digest
 from os import fstat
 from pathlib import Path
 from secrets import randbelow
-from struct import Struct, pack, unpack
+from struct import Struct, unpack
 from time import perf_counter
 
 from py_arkworks_bls12381 import G1Point, G2Point, GT, Scalar
 
+from witness_file import write_witness
 from field import Q, R
 from metal_ntt import MetalNtt, powers
 
@@ -85,23 +86,39 @@ def _read_witness(path, var_count):
     return values
 
 
-def _read_point(stream, group, size):
-    raw = _read(stream, size)
+def _decode_point(raw, group, *, preverified=False):
     if not any(raw):
         return group.identity()
     # zkey stores affine coordinates as little-endian Fp Montgomery residues.
     coords = (_field_element(raw[i:i + 48], Q) * Q_MONTGOMERY_INV % Q
-              for i in range(0, size, 48))
-    return group.from_xy_bytes_le(b"".join(value.to_bytes(48, "little") for value in coords))
+              for i in range(0, len(raw), 48))
+    decode = group.from_xy_bytes_unchecked_le if preverified else group.from_xy_bytes_le
+    return decode(b"".join(value.to_bytes(48, "little") for value in coords))
 
 
-def _msm(stream, group, point_size, values):
+def _read_point(stream, group, size):
+    return _decode_point(_read(stream, size), group)
+
+
+def _msm(stream, group, point_size, values, *, preverified=False):
     result = group.identity()
     batch_size = 1 << 15
+    zero = _scalar(0)
     for start in range(0, len(values), batch_size):
         batch = values[start:start + batch_size]
-        bases = [_read_point(stream, group, point_size) for _ in batch]
-        # Decoding above checks membership. The native MSM can skip rechecking it.
+        if preverified:
+            # Compare the digest of the independently verified key before using this path.
+            raw = _read(stream, point_size * len(batch))
+            bases, nonzero = [], []
+            for i, value in enumerate(batch):
+                if value != zero:
+                    bases.append(_decode_point(raw[i*point_size:(i+1)*point_size], group, preverified=True))
+                    nonzero.append(value)
+            batch = nonzero
+        else:
+            bases = [_read_point(stream, group, point_size) for _ in batch]
+        if not batch:
+            continue
         result += group.multiexp_unchecked(bases, batch)
     return result
 
@@ -110,19 +127,24 @@ def _scalar(value):
     return Scalar.from_le_bytes(value.to_bytes(SCALAR_BYTES, "little"))
 
 
-def _qap_evaluations(stream, sections, size, witness):
+def _qap_coefficients(stream, sections, size, wire_count):
     section_size = _seek_section(stream, sections, 4)
     count, = unpack("<I", _read(stream, 4))
     if section_size != 4 + count * COEFFICIENT.size:
         raise ValueError("unexpected QAP coefficient table size")
+    for _ in range(count):
+        column, row, wire, encoded = COEFFICIENT.unpack(_read(stream, COEFFICIENT.size))
+        if column >= 2 or row >= size or wire >= wire_count:
+            raise ValueError("QAP coefficient index out of range")
+        value = _field_element(encoded, R) * R_MONTGOMERY_SQUARED_INV % R
+        yield column, row, wire, value
+
+
+def _qap_evaluations(stream, sections, size, witness):
     a = [0] * size
     b = [0] * size
     columns = (a, b)
-    for _ in range(count):
-        column, row, wire, encoded = COEFFICIENT.unpack(_read(stream, COEFFICIENT.size))
-        if column >= len(columns) or row >= size or wire >= len(witness):
-            raise ValueError("QAP coefficient index out of range")
-        value = _field_element(encoded, R) * R_MONTGOMERY_SQUARED_INV % R
+    for column, row, wire, value in _qap_coefficients(stream, sections, size, len(witness)):
         target = columns[column]
         target[row] = (target[row] + value * witness[wire]) % R
     return a, b, [x * y % R for x, y in zip(a, b, strict=True)]
@@ -210,15 +232,23 @@ class ZKey:
         }
 
 
-def prove(zkey, wtns, transform):
-    """Return a verified proof, public inputs and key from standard snarkjs files."""
+def prove(zkey, wtns, transform, *, verified_zkey_sha256=None, qap_evaluator=None):
+    """Prove and self-verify. The optional pin must come from a verified ceremony."""
     started = perf_counter()
     with zkey.open("rb") as stream:
+        if verified_zkey_sha256 is not None:
+            if file_digest(stream, "sha256").hexdigest() != verified_zkey_sha256:
+                raise ValueError("proving key differs from the verified ceremony artifact")
+            stream.seek(0)
         key = ZKey.read(stream)
         witness = _read_witness(wtns, key.variables)
         private_start = key.public + 1
         scalars = [_scalar(value) for value in witness]
-        h_scalars = _h_query_scalars(_qap_evaluations(stream, key.sections, key.size, witness), transform, key.size)
+        evaluator = _qap_evaluations if qap_evaluator is None else qap_evaluator
+        qap_started = perf_counter()
+        evaluations = evaluator(stream, key.sections, key.size, witness)
+        qap_seconds = perf_counter() - qap_started
+        h_scalars = _h_query_scalars(evaluations, transform, key.size)
         queries = {
             "A": (5, G1Point, G1_BYTES, scalars),
             "B1": (6, G1Point, G1_BYTES, scalars),
@@ -230,10 +260,10 @@ def prove(zkey, wtns, transform):
         def query(name):
             section, group, point_size, values = queries[name]
             _seek_section(stream, key.sections, section, point_size * len(values))
-            return _msm(stream, group, point_size, values)
+            return _msm(stream, group, point_size, values, preverified=verified_zkey_sha256 is not None)
 
         public = witness[1:private_start]
-        timings = {}
+        timings = {"qap_seconds": qap_seconds}
         proof = prove_queries(key.alpha, key.beta_g1, key.beta, key.gamma, key.delta_g1, key.delta,
                               key.ic, public, query, timings)
     timings["prove_seconds"] = perf_counter() - started
@@ -241,25 +271,6 @@ def prove(zkey, wtns, transform):
 
 
 @lru_cache(maxsize=4096)
-def _encode_scalar(value):
-    if not 0 <= value < R:
-        raise ValueError("noncanonical witness scalar")
-    return value.to_bytes(SCALAR_BYTES, "little")
-
-
-def write_witness(path, wires):
-    """Write a standard .wtns v2 file consumable by either proving backend."""
-    if not wires or wires[0] != 1:
-        raise ValueError("constant witness wire must be one")
-    with open(path, "xb", opener=lambda name, flags: open_fd(name, flags, 0o600)) as stream:
-        stream.write(pack("<4sII", b"wtns", 2, 2))
-        stream.write(pack("<IQI32sI", 1, 40, SCALAR_BYTES, R.to_bytes(SCALAR_BYTES, "little"), len(wires)))
-        stream.write(pack("<IQ", 2, SCALAR_BYTES * len(wires)))
-        for start in range(0, len(wires), 1 << 16):
-            chunk = wires[start:start + (1 << 16)]
-            stream.write(b"".join(_encode_scalar(value) for value in chunk))
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("zkey", "wtns", "ntt-shader", "out"):
