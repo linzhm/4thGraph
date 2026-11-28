@@ -1011,6 +1011,9 @@ def compile_search(program, keys, task_id, *, source_bytes, mode="auto", gate_bo
 
 
 def main():
+    if sys.argv[1:3] == ["cpn", "check-joint-fixture"]:
+        from fourthgraph.workflow.joint_fixture import main as joint_main
+        return joint_main(sys.argv[3:])
     if sys.argv[1:3] == ["cpn", "verify-path"]:
         from fourthgraph.workflow.path_verify import main as path_main
         return path_main(sys.argv[3:])
@@ -1030,7 +1033,7 @@ def main():
         from fourthgraph.workflow.pels import witness_main
         return witness_main(sys.argv[2:])
     cli = argparse.ArgumentParser(prog=PROJECT_NAME, description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: cpn verify-path, contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
+                                  epilog="Subcommands: cpn verify-path, cpn check-joint-fixture, contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
     if sys.argv[1:2] == ["experiment"]:
         from fourthgraph.benchmark.experiment import main as experiment_main
         return experiment_main(sys.argv[2:])

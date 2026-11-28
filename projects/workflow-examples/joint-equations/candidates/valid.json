@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "inputs": [
+    {
+      "port": "input_a",
+      "witness": {
+        "x": 5,
+        "y": 4
+      },
+      "target_vout": 0
+    },
+    {
+      "port": "input_b",
+      "witness": {
+        "x": 5,
+        "y": 4
+      },
+      "target_vout": 0
+    }
+  ],
+  "outputs": [
+    {
+      "amount": 9000,
+      "script_hex": "51"
+    }
+  ]
+}
