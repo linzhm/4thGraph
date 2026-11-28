@@ -18,6 +18,7 @@ from fourthgraph.compiler.call_sites import normalize_bindings
 from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.compiler.script_formula import FORMULA_PASSES, validate_formula_passes
 from .fixtures import CALL_SITE_FIXTURES, FIXTURES, SPEND_FIXTURES
+from .attribution import compare as compare_attribution
 from .spend_fixture import check_spends, spend_profile
 
 SCHEMA = "4thgraph.formula-experiment/1"
@@ -132,6 +133,7 @@ def compile_row(raw, fixture, sources, frozen, trace):
 def stable(row):
     fields = ("requested", "id", "source_sha256", "applied", "artifact", "test", "next", "trace", "selection")
     return {**{key: row.get(key) for key in fields},
+            **({"attribution_comparison": row["attribution_comparison"]} if "attribution_comparison" in row else {}),
             "metrics": {key: value for key, value in row.get("metrics", {}).items() if key != "compile_ns"},
             "delta": {key: value for key, value in row.get("delta", {}).items() if not key.endswith("_ns_observed")},
             "compile": {key: value for key, value in row["compile"].items() if key != "elapsed_ns"}}
@@ -177,7 +179,7 @@ def selectable(row):
 def run(request, previous=None, *, replaying=False):
     if not isinstance(request, dict) or set(request) - {"fixture","plans","workers","trace","snapshot","parent_run",
                                                         "axis","max_candidates","time_ms","enumerate","depth","terminal",
-                                                        "evaluation", "max_payload_bytes"}:
+                                                        "evaluation", "max_payload_bytes", "attribution"}:
         raise ValueError("unknown experiment request fields")
     payload_limit = request.get("max_payload_bytes")
     if "max_payload_bytes" in request and (type(payload_limit) is not int or payload_limit < 0):
@@ -189,6 +191,9 @@ def run(request, previous=None, *, replaying=False):
     if evaluation not in ("formula", "spend"):
         raise ValueError("choose formula or spend evaluation")
     spend = evaluation == "spend"
+    attribution = request.get("attribution", False)
+    if type(attribution) is not bool or (attribution and not spend):
+        raise ValueError("attribution requires boolean true with spend evaluation")
     profile = spend_profile(fixture) if spend else None
     frozen, sources = freeze(fixture)
     if spend:
@@ -289,7 +294,8 @@ def run(request, previous=None, *, replaying=False):
                         script = bytes.fromhex(artifact["hex"])
                         test = fixture.check(script)
                         if spend:
-                            receipt = check_spends(fixture, script) if test["status"] == "passed" else {"status": "not_run"}
+                            receipt = ((check_spends(fixture, script, attribution=True) if attribution else check_spends(fixture, script))
+                                       if test["status"] == "passed" else {"status": "not_run"})
                             local = "caller_status" if call_site else "formula_status"
                             test = {**test, local: test["status"], "spend": receipt,
                                     "status": "passed" if receipt["status"] == "passed" else "failed"}
@@ -306,6 +312,11 @@ def run(request, previous=None, *, replaying=False):
         return row["test"]["spend"]["max_bytes"]["path_bytes"]
 
     base_path = baseline.get("path_bytes") if spend and baseline else None
+    reference_row = next((item for item in chain(verified, parents.values())
+                          if baseline and item["id"] == baseline["id"]), None)
+    reference_cases = ({case["attribution"]["case_id"]: case["attribution"]
+                        for case in reference_row["test"]["spend"]["cases"] if "attribution" in case}
+                       if attribution and reference_row else {})
     for row in verified:
         size = row["artifact"]["bytes"]
         parent = parents.get(row["requested"].get("parent_id"))
@@ -328,6 +339,11 @@ def run(request, previous=None, *, replaying=False):
             row["metrics"]["spend_stack_peaks"] = {"status": "not_measured"}
             row["delta"]["baseline_path_bytes"] = path_bytes(row) - base_path if base_path is not None else None
             row["delta"]["parent_path_bytes"] = path_bytes(row) - path_bytes(parent) if parent else None
+        if attribution:
+            row["attribution_comparison"] = [
+                {"case_id": case["attribution"]["case_id"],
+                 **compare_attribution(case["attribution"], reference_cases.get(case["attribution"]["case_id"]))}
+                for case in row["test"]["spend"]["cases"]]
         if parent:
             row["delta"]["parent_main_peak_items"] = row["test"]["main_peak_items"] - parent["test"]["main_peak_items"]
             row["delta"]["parent_alt_peak_items"] = row["test"]["alt_peak_items"] - parent["test"]["alt_peak_items"]
@@ -368,6 +384,8 @@ def run(request, previous=None, *, replaying=False):
         replay["evaluation"] = evaluation
     if payload_limit is not None:
         replay["max_payload_bytes"] = payload_limit
+    if attribution:
+        replay["attribution"] = True
     tie_break = "fewer explicit bindings" if call_site else "fewer passes and ordered rules"
     scope = "maximum fixture funding plus spend bytes" if spend else "fixture script bytes"
     if payload_limit is not None:
@@ -393,6 +411,7 @@ def next_request(report):
             **({"max_payload_bytes": report["request"]["max_payload_bytes"]}
                if "max_payload_bytes" in report["request"] else {}),
             **({"trace": True} if report["request"].get("trace") else {}),
+            **({"attribution": True} if report["request"].get("attribution") else {}),
             **({"evaluation": "spend"} if spend else {})}
 
 

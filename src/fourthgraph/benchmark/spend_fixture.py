@@ -1,11 +1,13 @@
 """Run a registered formula inside a complete synthetic spend."""
 
 from hashlib import sha256
+import json
 from importlib.metadata import PackageNotFoundError
 
 from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import asm, number
-from fourthgraph.bsv.transaction import Input, Output, Transaction
+from fourthgraph.bsv.transaction import Input, Output, Transaction, compact
+from .attribution import ranges
 from .fixtures import SPEND_FIXTURES
 from .formula_fixture import DOT_MAX, MATRIX_MAX
 from .validation import CONTEXT_PIN, chain_metadata
@@ -98,7 +100,36 @@ def linked_spends(fixture, script):
         yield case, parent, spend, rejected_spend
 
 
-def check_spends(fixture, script):
+def spend_attribution(fixture_name, case, parent, spend, script):
+    lock = parent.outputs[0].script
+    witness = spend.inputs[0].script
+    operands = case.get("operands", (case.get("operand"),))
+    depth = asm("OP_DEPTH") + number(len(operands)) + asm("OP_NUMEQUALVERIFY")
+    if not lock.startswith(depth + script):
+        raise ValueError("fixture lock does not match declared component boundaries")
+    guard_end = len(depth)
+    formula_end = guard_end + len(script)
+    parts = [("lock.depth-guard", 0, guard_end), ("lock.formula", guard_end, formula_end),
+             ("lock.output-check", formula_end, len(lock))]
+    parent_size, spend_size = len(parent.serialize()), len(spend.serialize())
+    lock_prefix, witness_prefix = len(compact(len(lock))), len(compact(len(witness)))
+    ledger = {"funding.lock": len(lock), "funding.lock_length_prefix": lock_prefix,
+              "funding.other_serialized": parent_size-len(lock)-lock_prefix,
+              "settlement.witness": len(witness), "settlement.witness_length_prefix": witness_prefix,
+              "settlement.other_serialized": spend_size-len(witness)-witness_prefix,
+              "funding.total": parent_size, "settlement.total": spend_size,
+              "bundle.total": parent_size+spend_size}
+    if (sum(ledger[k] for k in ("funding.lock", "funding.lock_length_prefix", "funding.other_serialized")) != parent_size
+            or sum(ledger[k] for k in ("settlement.witness", "settlement.witness_length_prefix", "settlement.other_serialized")) != spend_size):
+        raise ValueError("transaction ledger does not reconcile")
+    identity = sha256(json.dumps({"fixture": fixture_name, "case": case}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return {"fixture": fixture_name, "case_id": identity, "lock": ranges(lock, parts),
+            "witness": {"start": 0, "end": len(witness), "bytes": len(witness), "sha256": sha256(witness).hexdigest()},
+            "ledger": ledger, "ledger_scope": "fixture funding plus settlement; other_serialized includes all remaining fields",
+            "proof": {"status": "not_measured"}, "complete_spend_stack": {"status": "not_measured"}}
+
+
+def check_spends(fixture, script, *, attribution=False):
     from fourthgraph.bsv.chain_gang import validate_at_heights
 
     cases = []
@@ -117,7 +148,8 @@ def check_spends(fixture, script):
                  "path_bytes": parent_bytes + spend_bytes}
         for name, size in sizes.items():
             max_bytes[name] = max(max_bytes.get(name, 0), size)
-        cases.append({**case, "lock_sha256": sha256(parent.outputs[0].script).hexdigest(),
+        measurement = {"attribution": spend_attribution(fixture.name, case, parent, spend, script)} if attribution else {}
+        cases.append({**case, **measurement, "lock_sha256": sha256(parent.outputs[0].script).hexdigest(),
                       "parent_txid": parent.txid(), "accepted_txid": spend.txid(),
                       "rejected_txid": rejected_spend.txid(), "bytes": sizes})
     return {"status": "passed", "accepted": len(cases), "rejected": len(cases), "max_bytes": max_bytes, "cases": cases}

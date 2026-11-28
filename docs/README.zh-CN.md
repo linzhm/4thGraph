@@ -130,6 +130,16 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/spen
 
 花费评估按各向量中「资金交易加花费交易」的最大序列化字节数，对通过验收的候选排名。路径总字节使用同一向量的两笔交易。锁、见证、资金交易和花费交易各自的峰值可能来自不同向量。报告也记录引擎提交、Script 摘要和交易 ID。所报栈峰值来自公式评估，完整花费的栈峰值尚未测量。[工作流复放](toolchain.md#复放与编译) · [Agent skill](../skills/4thgraph/SKILL.md)
 
+对花费请求加 `"attribution":true`，可逐相同向量对齐夹具明确声明的锁内角色，记录深度检查、公式和输出检查的实际半开区间、长度及 SHA256。完整锁是父项，不与子区间重复相加；见证与资金／结算总账单列 CompactSize 长度和其余序列化字段。只按声明的角色和相同夹具用例计算差值，不靠偏移猜映射；缺基线或角色标为未测／未映射。本夹具没有伴随或验证器资金交易，也没有证明测量；公式栈峰值来自本地求值，完整花费栈峰值未测。验真与排名逻辑不变。
+
+```sh
+printf '%s\n' '{"fixture":"square","evaluation":"spend","attribution":true,"plans":[{}, {"passes":["stack"]}]}' |
+  python3 -m fourthgraph.workflow.protocol experiment run - > workspace/tuning/square-attribution.json
+python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/square-attribution.json
+```
+
+固定版 chain-gang 下两个候选各有 11 个通过与 11 个拒绝用例。首个相同用例的公式从 6 减到 3 B、完整锁从 11 减到 8 B、资金加花费从 133 减到 130 B，见证均为 1 B；这不是 Token 整包或出证结果。只映射夹具外壳角色，不猜公式内部对应关系。另一个既有 #135 Chronicle 验证器对照中，projective-cofactor 与 affine-witness 的锁分别为 226,996 / 205,803 B、见证 1,263 / 35,493 B，含长度前缀的脚本路径为 228,267 / 241,304 B（各含 8 B 前缀），栈峰值为 35,924 / 61,595 B。这些是[发布测量](../projects/groth16-bls12-381/versions/v0.14.0/measurements.json)，不是本轮出证时间或完整交易总账。
+
 要把上面的两轮 Bézier 实验接到完整花费上，在第一轮请求中加 `"evaluation":"spend"`。各候选固定同一份 Forth 和交易上下文，跑同一组 625 个向量。链接后的锁同时检查位置和切向量。拒绝用例分别覆盖只改变位置和只改变切向量的情况。花费回执随报告进入 `next` 和 `replay`。
 
 比较终端栈调度时加 `"trace":true`。报告用 `formula_slots` 把最后一份公式快照的节点关联到图槽位。在 `trace.target_stack_plan` 中，`steps` 记录实际选中的执行顺序、操作数排布、每步前后的抽象栈槽和 Script 字节范围。经过栈调整后，`operation_offset` 指向实际操作的起始字节。最后的 `finish` 记录返回值排布和清理。报告标明选中源码顺序还是束搜索顺序。后续请求沿用追踪开关，重放会核对追踪、Script、测试判定、确定性成本和排名。开启追踪会增加所测的编译耗时。
