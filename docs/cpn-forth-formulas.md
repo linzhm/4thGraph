@@ -239,6 +239,29 @@ This source graph has five shared input places and two residual transitions, wit
 PYTHONPATH=src:. python -m unittest tests.test_quadratic_package -v
 ```
 
+### Basic math acceptance
+
+Run this local acceptance from the repository root. It needs Python 3.11+, `wasmtime==39.0.0`, Gforth (set `GFORTH` if its executable is not on `PATH`), and the pinned [chain-gang](../tools/requirements-chronicle.txt) `tx_engine`. The `python3` used by the wheel test also needs pip, setuptools and wheel. Install the Python dependencies with `python -m pip install -r tools/requirements-linear-wasm.txt -r tools/requirements-chronicle.txt 'setuptools>=68' wheel`; building the pinned `tx_engine` from source may require Git and Rust build tools. Install Gforth for your operating system. The quadratic package contains native `checker.cwasm`, so build and runtime Wasmtime version, platform and CPU must be compatible.
+
+```sh
+MATH_OUT=$(mktemp -d "${TMPDIR:-/tmp}/4thgraph-math.XXXXXX")
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn build-forth-quadratic \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth \
+  --output "$MATH_OUT/package" > "$MATH_OUT/build.json"
+MATH_MANIFEST_SHA=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["manifest_sha256"])' "$MATH_OUT/build.json")
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  --package "$MATH_OUT/package" 1 0 -2 --domain real --expected-package-sha256 "$MATH_MANIFEST_SHA"
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  --package "$MATH_OUT/package" 1 0 1 --domain complex --expected-package-sha256 "$MATH_MANIFEST_SHA"
+TMPDIR="$MATH_OUT" PYTHONPATH=src:. python -m unittest tests.test_quadratic_package tests.test_exact_trig_library tests.test_exact_exp_library -v
+```
+
+The two solves check the complete root sets `{−√2, √2}` and `{−i, i}`. The three test modules build the quadratic package in fresh temporary directories and vary coefficients, angles and exponents against the same compiled artifacts. Check that no tests are skipped: missing Gforth, WASM or pinned chain-gang causes partial coverage. See the [exact trigonometry](language/exact-trig.md) and [exponential/logarithm](language/exact-exp.md) references for input ranges, output tuples and standalone examples. The common-angle profile does not approximate arbitrary angles, and `ln(2)` is not numerically evaluated.
+
+For example, `sin(30°)` and `sin(210°)` give the exact values `1/2` and `−1/2`; `exp(1)` returns symbolic `e`, and `ln(exp(−2/3))` returns `−2/3`. Gforth executes these arithmetic examples separately from the tests of generated Script; the former is not Script replay.
+
+The digest copied from this local build report checks local consistency only; it is not independent approval. Before deploying or using an external package, approve its digest and build via a trusted channel: `checker.cwasm` deserializes native code. Python root solving, the WASM check of the complete solution and the Script check of one bounded Gaussian-integer candidate are separate steps. Script proves neither the complete root set nor transaction validity or coefficient binding. The artifacts are not a single all-purpose calculator package.
+
 ## Receipt reuse boundary
 
 The emitted `evidence` binds model, candidate-file and result digests. Recompute and compare an earlier report with:

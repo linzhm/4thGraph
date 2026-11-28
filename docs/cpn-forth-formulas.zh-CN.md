@@ -239,6 +239,29 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadrat
 PYTHONPATH=src:. python -m unittest tests.test_quadratic_package -v
 ```
 
+### 数学基础验收
+
+从仓库根目录执行以下本地验收。需要 Python 3.11+、`wasmtime==39.0.0`、Gforth（可用 `GFORTH` 指定可执行文件）和 [固定版 chain-gang](../tools/requirements-chronicle.txt) 的 `tx_engine`；wheel 安装测试使用的 `python3` 还需要 pip、setuptools 和 wheel。Python 依赖可通过 `python -m pip install -r tools/requirements-linear-wasm.txt -r tools/requirements-chronicle.txt 'setuptools>=68' wheel` 安装；从源码安装固定版 `tx_engine` 可能需要 Git 和 Rust 构建工具。Gforth 需按操作系统安装。二次包含原生 `checker.cwasm`，构建和运行环境的 Wasmtime 版本、平台和 CPU 必须兼容。
+
+```sh
+MATH_OUT=$(mktemp -d "${TMPDIR:-/tmp}/4thgraph-math.XXXXXX")
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn build-forth-quadratic \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth \
+  --output "$MATH_OUT/package" > "$MATH_OUT/build.json"
+MATH_MANIFEST_SHA=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["manifest_sha256"])' "$MATH_OUT/build.json")
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  --package "$MATH_OUT/package" 1 0 -2 --domain real --expected-package-sha256 "$MATH_MANIFEST_SHA"
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  --package "$MATH_OUT/package" 1 0 1 --domain complex --expected-package-sha256 "$MATH_MANIFEST_SHA"
+TMPDIR="$MATH_OUT" PYTHONPATH=src:. python -m unittest tests.test_quadratic_package tests.test_exact_trig_library tests.test_exact_exp_library -v
+```
+
+两次求解分别检查完整根集 `{−√2, √2}` 和 `{−i, i}`；三项测试使用新临时目录构建二次包，并在同一编译结果上更换系数或输入角度、指数。检查测试输出没有 skip：缺失 Gforth、WASM 或固定版 chain-gang 时，部分测试会跳过。更详细的输入、返回元组和单独运行示例见[精确三角](language/exact-trig.zh-CN.md)及[指数与对数](language/exact-exp.zh-CN.md)；常用角之外不作通用近似，`ln(2)` 不计算数值。
+
+例如，`sin(30°)` 和 `sin(210°)` 的精确结果分别为 `1/2` 和 `−1/2`；`exp(1)` 返回符号 `e`，`ln(exp(−2/3))` 返回 `−2/3`。这些算术例子的 Gforth 运行与生成 Script 的测试分别执行，不能把前者说成 Script 复放。
+
+这里从本次构建报告取得摘要，只适合本机一致性验收，不是独立批准。部署或使用外来包前，必须通过可信渠道批准摘要和构建：`checker.cwasm` 反序列化为原生代码。同样，Python 宿主求根、WASM 检查完整解以及有界高斯整数候选的 Script 检查是不同环节；Script 不证明完整根集，也不验证交易或绑定系数。这些产物没有合并成一个全功能计算器包。
+
 ## 重用证据的边界
 
 输出的 `evidence` 绑定模型、候选文件和结果的摘要。用同一命令重算并比较旧报告：
