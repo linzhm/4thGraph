@@ -29,3 +29,13 @@ The archive's 1,024→796 B insertion result is an old-encoder oracle, not a For
 `tests.test_spv_sighash_none_boundary` constructs an isolated transaction graph whose two branches spend different vouts of the same synthetic Genesis and whose outputs use the same Forth token-shaped lock. It verifies with the existing ForkID preimage implementation that `SIGHASH_NONE` leaves `hashOutputs` zero and unchanged when the fee branch's output changes, while `SIGHASH_ALL` changes. This is a transaction/sighash-layer check only. No new signing or broadcast occurs.
 
 The crucial further test remains **skipped**: obtain an existing independently validated P2PKH `SIGHASH_NONE` signature fixture, then use an actual asset-creation validator to accept an authorized issuance vout and reject the ordinary-fee descendant for its creation role despite identical metadata. The synthetic test does not prove a valid signature or authenticate either output as a token. Missing proof, signature or a different lock must not be used as a substitute for the intended rejection. This is neither a node verdict nor a completed new-Forth provenance check.
+
+## D+A historical proof: optional component check
+
+A historical D+A `mint-300-proof.json` was locally tested against the newer Forth verifier with the D+A key and original proof, not the B single-token key. The historical fixture SHA256 was `416a8b9b3f490ee921d79f00fe24d6b7dc3f10ad251e56acc3a0029d8db094a3`; its recorded VK fingerprint is `82838b211d67c4a099b7e0f41cfbf30e689623038b92525576f64f5908d851af`. The public A fixture is not available in this PR. If an authorized copy and its `summary.json` are available, after importing the public B plan as above, run the independent pinned engine with:
+
+```sh
+PYTHONPATH=src:. python3 projects/spv-token/reference/check_lifecycle_groth16.py --fixture "$A_FIXTURE"
+```
+
+The checker verifies the archived key and constraint pins, original statement digest, two 128-bit input order, and unchanged Groth16 proof coordinates; it normalizes the equivalent curve label and recomputes the newer layout's auxiliary witness. Local chain-gang component evaluation passed and a changed input was rejected. This does not authenticate a real transaction, check chain activation height, produce a new proof, or establish an upgraded lifecycle. A's 13,787,986 constraints do not shrink to B's `2^22` circuit by replacing a verifier.
