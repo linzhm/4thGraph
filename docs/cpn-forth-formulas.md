@@ -175,6 +175,39 @@ The [tests](../tests/test_forth_root_join.py) replay both tasks and layouts in p
 PYTHONPATH=src:. python -m unittest tests.test_forth_root_join -v
 ```
 
+## General integer-coefficient quadratics
+
+The [Forth graph](../projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth) and its [formulas](../projects/workflow-examples/joint-complex-quadratic/quadratic-calculator-formulas.fth) describe the real and imaginary residuals of `a(z_re+i·z_im)²+b(z_re+i·z_im)+c`. The existing Forth frontend constructs a typed CPN; the quadratic entry compiles the formulas to their source-bound IR and checks that both components actually describe the same selected polynomial. The mathematical solver then **lifts that integer polynomial** to all of R or C. This is not execution of the bounded Forth program over unbounded real or complex values.
+
+The current profile accepts exact integer coefficients `a,b,c ∈ [-1000,1000]`, with `a ≠ 0`. Fractional coefficients, other polynomial degrees and arbitrary formulas are unsupported. Roots are exact rational values or exact radicals, with multiplicities; the radical form need not be simplified by factoring. For example:
+
+| Polynomial | Domain | Complete roots |
+| --- | --- | --- |
+| `2x²−3x+1` | R | `1/2`, `1` |
+| `x²−2` | R | `−√2`, `√2` |
+| `x²−2x+1` | R | `1` with multiplicity 2 |
+| `x²+1` | R | none |
+| `x²+1` | C | `−i`, `i` |
+
+With Python `wasmtime` installed, the first command derives a certificate and checks it in a separate WASM checker; the second verifies that saved certificate against the same Forth model:
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth \
+  1 0 -2 --domain real --write-certificate /tmp/4thgraph-quadratic-cert.json
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth \
+  1 0 -2 --domain real --certificate /tmp/4thgraph-quadratic-cert.json
+```
+
+The certificate uses a canonical, potentially unsimplified radical representation, not floating-point approximations. The WASM checker independently checks the supplied integer polynomial, domain, radical branches and multiplicities; it also checks a supplied integer square-root-floor witness to classify whether the radicand is a perfect square. It has no host imports. The host binds the model identity to the compiled Forth source, coefficients and domain. The checker does **not** independently compile Forth or verify Bitcoin Script or a transaction. Without a caller-provided `--expected-model-sha256`, the identity is derived from local source and does not assert independent approval; `--checker-sha256` can likewise pin the checker. JSON here is a certificate/report interface, not an intermediate graph format.
+
+Separately, the Script assertion compiler can compile the same source through the opt-in bounded multi-input profile to a 179-byte candidate Script. It checks the two residuals for one **Gaussian-integer** candidate with `z_re,z_im ∈ [-10,10]`; it does not cover irrational or non-integral candidates, establish a complete solution set, or even require `a ≠ 0`. In particular, the zero polynomial can pass its residual checks. The mathematical solver's profile and WASM checks are distinct from this candidate Script, and neither result authenticates a transaction or provides zero knowledge. The [tests](../tests/test_forth_general_quadratic.py) exercise both layers; Script replay uses pinned chain-gang with synthetic offline transactions.
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_forth_general_quadratic -v
+```
+
 ## Receipt reuse boundary
 
 The emitted `evidence` binds model, candidate-file and result digests. Recompute and compare an earlier report with:

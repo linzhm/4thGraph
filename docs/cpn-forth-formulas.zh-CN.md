@@ -175,6 +175,39 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamo
 PYTHONPATH=src:. python -m unittest tests.test_forth_root_join -v
 ```
 
+## 一般整数系数二次方程
+
+[Forth 图](../projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth)及其[公式](../projects/workflow-examples/joint-complex-quadratic/quadratic-calculator-formulas.fth)描述 `a(z_re+i·z_im)²+b(z_re+i·z_im)+c` 的实部和虚部残差。现有 Forth 前端构建类型化 CPN；二次入口将公式编译为与源码绑定的 IR，并检查两个分量确实描述同一个选定多项式。数学求解器再将该整数多项式**扩域**到整个 R 或 C；这不是在无限实数或复数域上执行有界 Forth 程序。
+
+当前 profile 支持精确整数系数 `a,b,c ∈ [-1000,1000]`，且要求 `a ≠ 0`；分数系数、其他次数和任意公式均不支持。根以精确有理数或精确根式与重数表示；根式无需通过因式分解化简。例如：
+
+| 多项式 | 定义域 | 完整根集 |
+| --- | --- | --- |
+| `2x²−3x+1` | R | `1/2`、`1` |
+| `x²−2` | R | `−√2`、`√2` |
+| `x²−2x+1` | R | `1`，重数为 2 |
+| `x²+1` | R | 无根 |
+| `x²+1` | C | `−i`、`i` |
+
+安装 Python `wasmtime` 后，第一条命令生成证书并交给独立 WASM 检查器；第二条针对同一个 Forth 模型验证保存的证书：
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth \
+  1 0 -2 --domain real --write-certificate /tmp/4thgraph-quadratic-cert.json
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth \
+  1 0 -2 --domain real --certificate /tmp/4thgraph-quadratic-cert.json
+```
+
+证书使用规范但可能未经化简的根式表示，不使用浮点近似。WASM 检查器独立检查给定整数多项式、定义域、根式分支和重数，并验证传入的整数平方根下取整见证，从而判定被开方数是否为完全平方数；它不导入宿主函数。宿主把模型身份绑定到编译后的 Forth 源、系数和定义域；检查器**不**独立编译 Forth，也不验证 Bitcoin Script 或交易。未由调用方提供 `--expected-model-sha256` 时，身份来自本地源码，不能声称经过独立批准；`--checker-sha256` 可类似地固定检查器。这里的 JSON 是证书和报告接口，不是图的中间格式。
+
+另一个独立路径是把同一源码通过显式启用的有界多输入 profile 编译为 179 字节候选 Script。它只检查一个满足 `z_re,z_im ∈ [-10,10]` 的**高斯整数**候选的两个残差；不能覆盖无理数或非整数候选，不证明完整根集，甚至不要求 `a ≠ 0`。例如零多项式可通过其残差检查。数学求解器及 WASM 检查与该候选 Script 是不同层次，两者均不认证交易，也不提供零知识。[测试](../tests/test_forth_general_quadratic.py)覆盖这两层；Script 复放使用固定版 chain-gang 和离线合成交易。
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_forth_general_quadratic -v
+```
+
 ## 重用证据的边界
 
 输出的 `evidence` 绑定模型、候选文件和结果的摘要。用同一命令重算并比较旧报告：
