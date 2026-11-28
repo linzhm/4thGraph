@@ -1011,6 +1011,9 @@ def compile_search(program, keys, task_id, *, source_bytes, mode="auto", gate_bo
 
 
 def main():
+    if sys.argv[1:3] == ["cpn", "build-forth-quadratic"]:
+        from fourthgraph.workflow.quadratic_package import build_main as quadratic_build_main
+        return quadratic_build_main(sys.argv[3:])
     if sys.argv[1:3] == ["cpn", "solve-forth-quadratic"]:
         from fourthgraph.workflow.forth_quadratic import main as quadratic_main
         return quadratic_main(sys.argv[3:])
@@ -1072,7 +1075,7 @@ def main():
         from fourthgraph.workflow.pels import witness_main
         return witness_main(sys.argv[2:])
     cli = argparse.ArgumentParser(prog=PROJECT_NAME, description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: cpn solve-forth-quadratic, cpn compile-forth-diamond, cpn compile-forth-cpn, cpn evaluate-complex-wide, cpn verify-complex-quadratic, cpn evaluate-complex-quadratic, cpn spend-linear-raw, cpn replay-linear-transaction, cpn solve-linear, cpn verify-linear-certificate, cpn evaluate-linear, cpn evaluate-formulas, cpn verify-path, cpn check-joint-fixture, cpn check-bound-fixture, contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
+                                  epilog="Subcommands: cpn build-forth-quadratic, cpn solve-forth-quadratic, cpn compile-forth-diamond, cpn compile-forth-cpn, cpn evaluate-complex-wide, cpn verify-complex-quadratic, cpn evaluate-complex-quadratic, cpn spend-linear-raw, cpn replay-linear-transaction, cpn solve-linear, cpn verify-linear-certificate, cpn evaluate-linear, cpn evaluate-formulas, cpn verify-path, cpn check-joint-fixture, cpn check-bound-fixture, contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
     if sys.argv[1:2] == ["experiment"]:
         from fourthgraph.benchmark.experiment import main as experiment_main
         return experiment_main(sys.argv[2:])

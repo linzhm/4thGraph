@@ -202,10 +202,41 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadrat
 
 The certificate uses a canonical, potentially unsimplified radical representation, not floating-point approximations. The WASM checker independently checks the supplied integer polynomial, domain, radical branches and multiplicities; it also checks a supplied integer square-root-floor witness to classify whether the radicand is a perfect square. It has no host imports. The host binds the model identity to the compiled Forth source, coefficients and domain. The checker does **not** independently compile Forth or verify Bitcoin Script or a transaction. Without a caller-provided `--expected-model-sha256`, the identity is derived from local source and does not assert independent approval; `--checker-sha256` can likewise pin the checker. JSON here is a certificate/report interface, not an intermediate graph format.
 
-Separately, the Script assertion compiler can compile the same source through the opt-in bounded multi-input profile to a 179-byte candidate Script. It checks the two residuals for one **Gaussian-integer** candidate with `z_re,z_im ∈ [-10,10]`; it does not cover irrational or non-integral candidates, establish a complete solution set, or even require `a ≠ 0`. In particular, the zero polynomial can pass its residual checks. The mathematical solver's profile and WASM checks are distinct from this candidate Script, and neither result authenticates a transaction or provides zero knowledge. The [tests](../tests/test_forth_general_quadratic.py) exercise both layers; Script replay uses pinned chain-gang with synthetic offline transactions.
+Separately, the Script assertion compiler can compile the same source through the opt-in bounded multi-input profile to a 179-byte candidate Script. **The same `candidate.script` bytes accept `[z_re, z_im, a, b, c]` as stack inputs**: coefficients are inputs, not constants embedded for one problem. Changing them selects a different quadratic without recompiling the Script or changing its template. For example, `[1,0,1,0,-1]` checks `1` for `z²−1`, while `[0,1,1,0,1]` checks `i` for `z²+1`, using the same Script. The Script itself does not authenticate the coefficients as an externally intended problem; fixing the problem requires the caller or a separate constraint to bind them, and transaction-level binding is not implemented here. The caller remains responsible for constructing and funding any transactions; this example does not deploy a reusable on-chain contract.
+
+The Script checks the two residuals for one **Gaussian-integer** candidate with `z_re,z_im ∈ [-10,10]`; it is not a root-set solver and cannot directly check irrational or other non-integral candidates. Exact roots are computed by the Python host and verified by WASM as described above, not automatically supplied to or authenticated by the Script. The Script does not establish a complete solution set or even require `a ≠ 0`; in particular, the zero polynomial can pass its residual checks. The mathematical solver's profile and WASM checks are distinct from this candidate Script, and neither result authenticates a transaction or provides zero knowledge. The [tests](../tests/test_forth_general_quadratic.py) exercise both layers; Script replay uses pinned chain-gang with synthetic offline transactions.
 
 ```sh
 PYTHONPATH=src:. python -m unittest tests.test_forth_general_quadratic -v
+```
+
+## Build once and run several quadratic tasks
+
+The quadratic example also has a build-once package. Build it from the approved graph and formulas, then use different coefficient and domain inputs within the integer profile above. Construction requires the exact pre-reviewed typed source-model identity `7e19fea0b0a8599badbaa6294a89252cda1c5aee7f088a295f2480fa962bd3fd`, which binds the graph, formulas and typed IR; changed sources are rejected. This pin is a trust decision about that source model, not a proof inferred from a few test cases.
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn build-forth-quadratic \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth \
+  --output /tmp/4thgraph-general-package
+
+# Set APPROVED_MANIFEST_SHA to the package manifest SHA-256 received through
+# your independently trusted build/review channel before the following calls.
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  --package /tmp/4thgraph-general-package 1 0 -2 --domain real \
+  --expected-package-sha256 "$APPROVED_MANIFEST_SHA"
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-quadratic \
+  --package /tmp/4thgraph-general-package 1 0 1 --domain complex \
+  --expected-package-sha256 "$APPROVED_MANIFEST_SHA"
+```
+
+The build report includes `manifest_sha256`. A hash copied from the same untrusted package only checks consistency and is not independent approval. The packaged run **requires** the expected digest and rejects a missing or mismatching one. It checks the manifest and artifact hashes before deserializing `checker.cwasm`, a native-code artifact. The build also pins the pre-reviewed portable checker SHA-256 `9558df51cca88365659b6f22d784484135963a22a58f2c844821bc8b0ebbae04`. Only load a package approved through a trusted channel: the hashes alone do not prove that `checker.cwasm` corresponds to `checker.wasm`; that relationship relies on the approved build. The commands above invoke an independently trusted 4thGraph installation. The package's `run.py` can also be used, but it executes before its own checks and must itself be trusted beforehand.
+
+The tested build contains `candidate.script` (179 B), portable `checker.wasm` (749 B), platform-specific `checker.cwasm` (13,888 B), `run.py` (243 B), and a `manifest.json` (about 11 KB in this build). Sizes of platform-specific code and metadata can vary. Running still needs the 4thGraph Python host and compatible Wasmtime, version, platform and CPU. It reads neither Forth source nor recompiles WAT, and loads the precompiled module without a JIT fallback; an incompatible module is unsupported. The existing Python host solver computes candidate roots and the WASM checker verifies them; the solver is not generated from Forth. The manifest records graph identity, artifacts and CPN mappings as metadata, not as an intermediate JSON graph.
+
+This source graph has five shared input places and two residual transitions, with a logical conjunction in the candidate Script; it has no explicit JOIN node and does not support the diamond layout optimization. The packaged candidate Script retains the bounded Gaussian-integer and completeness limitations above. Package execution is local; it does not deploy a Script or construct a transaction. The [package tests](../tests/test_quadratic_package.py) check reuse across tasks, offline Script replay, artifact tampering and the absence of runtime Forth/WAT compilation.
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_quadratic_package -v
 ```
 
 ## Receipt reuse boundary

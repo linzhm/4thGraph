@@ -55,12 +55,17 @@ def _source_model(path, coefficients, domain):
     expected = [{key: value for key, value in part.items() if value} for part in (real, imag)]
     if actual != expected:
         raise PathError('actual Forth component formulas differ from the selected quadratic')
-    model = {'schema': MODEL_SCHEMA, 'source_identity': source_id,
-             'source_model_sha256': source_digest, 'coefficients': list(coefficients),
-             'domain': domain, 'variable': 'z',
-             'interpretation': 'unbounded real or complex lift of the compiled integer polynomial',
-             'candidate_bounds': {name: list(variables[name]) for name in ('z_re', 'z_im')}}
-    return model
+    return _make_model(source_id, source_digest, coefficients, domain,
+                       {name: list(variables[name]) for name in ('z_re', 'z_im')})
+
+
+def _make_model(source_id, source_digest, coefficients, domain, candidate_bounds):
+    """Construct the shared source-bound statement for source and package runs."""
+    return {'schema': MODEL_SCHEMA, 'source_identity': source_id,
+            'source_model_sha256': source_digest, 'coefficients': list(coefficients),
+            'domain': domain, 'variable': 'z',
+            'interpretation': 'unbounded real or complex lift of the compiled integer polynomial',
+            'candidate_bounds': candidate_bounds}
 
 
 def _canonical_roots(coefficients, domain):
@@ -91,9 +96,7 @@ def _present(root):
             'multiplicity': root['multiplicity']}
 
 
-def solve_forth_quadratic(path, coefficients, *, domain='real', certificate=None,
-                          expected_model_sha256=None, checker_sha256=None):
-    """Compile the Forth source, derive exact roots and independently verify them."""
+def _input_error(coefficients, domain):
     if domain not in ('real', 'complex'):
         return {'status': 'unsupported', 'reason': 'domain must be real or complex'}, 2
     if (not isinstance(coefficients, (tuple, list)) or len(coefficients) != 3
@@ -103,11 +106,32 @@ def solve_forth_quadratic(path, coefficients, *, domain='real', certificate=None
         return {'status': 'unsupported', 'reason': 'coefficient exceeds the supported integer range'}, 2
     if coefficients[0] == 0:
         return {'status': 'unsupported', 'reason': 'leading coefficient is zero; not a quadratic'}, 2
+    return None
+
+
+def solve_forth_quadratic(path, coefficients, *, domain='real', certificate=None,
+                          expected_model_sha256=None, checker_sha256=None):
+    """Compile the Forth source, derive exact roots and independently verify them."""
+    invalid = _input_error(coefficients, domain)
+    if invalid is not None:
+        return invalid
     try:
         path = Path(path).resolve(strict=True)
         model = _source_model(path, tuple(coefficients), domain)
     except (OSError, UnicodeError, CompileError, CPNError, PathError, TypeError, ValueError) as error:
         return {'status': 'unsupported', 'reason': str(error)}, 2
+    return _solve_model(model, coefficients, domain=domain, certificate=certificate,
+                        expected_model_sha256=expected_model_sha256, checker_sha256=checker_sha256)
+
+
+def _solve_model(model, coefficients, *, domain, certificate=None, expected_model_sha256=None,
+                 checker_sha256=None, wasm_binary=None, wasm_serialized=None, serialized_sha256=None):
+    """Reuse the existing host solver and independent checker on an approved model."""
+    invalid = _input_error(coefficients, domain)
+    if invalid is not None:
+        return invalid
+    if model.get('coefficients') != list(coefficients) or model.get('domain') != domain:
+        return {'status': 'rejected', 'reason': 'model differs from requested coefficients or domain'}, 1
     model_hash = typed_model_digest(model)
     delta, generated = _canonical_roots(coefficients, domain)
     if certificate is None:
@@ -120,9 +144,12 @@ def solve_forth_quadratic(path, coefficients, *, domain='real', certificate=None
                     'model': model, 'model_sha256': model_hash}, 1
     try:
         from fourthgraph.workflow.quadratic_certificate_wasm import verify_quadratic_wasm
+        options = {} if wasm_binary is None else {'wasm_binary': wasm_binary}
+        if wasm_serialized is not None:
+            options.update(wasm_serialized=wasm_serialized, serialized_sha256=serialized_sha256)
         checked, code = verify_quadratic_wasm(model, cert['roots'],
                       expected_model_sha256=model_hash if expected_model_sha256 is None else expected_model_sha256,
-                      certificate_model_sha256=cert['model_sha256'], checker_sha256=checker_sha256)
+                      certificate_model_sha256=cert['model_sha256'], checker_sha256=checker_sha256, **options)
     except (ImportError, OSError, RuntimeError) as error:
         return {'status': 'unsupported', 'reason': f'independent WASM checker unavailable: {error}',
                 'model': model, 'model_sha256': model_hash}, 2
@@ -130,6 +157,7 @@ def solve_forth_quadratic(path, coefficients, *, domain='real', certificate=None
         reason = str(error)
         unavailable = (reason.startswith('install Python WASM dependency:')
                        or reason.startswith('WASM checker trapped or exhausted')
+                       or reason.startswith('WASM checker cannot be loaded:')
                        or reason == 'quadratic checker unexpectedly imports host capabilities')
         return {'status': 'unsupported' if unavailable else 'rejected', 'reason': reason,
                 'model': model, 'model_sha256': model_hash}, 2 if unavailable else 1
@@ -147,21 +175,32 @@ def solve_forth_quadratic(path, coefficients, *, domain='real', certificate=None
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='4thgraph cpn solve-forth-quadratic', description=__doc__)
-    parser.add_argument('source', type=Path)
-    parser.add_argument('a', type=int)
-    parser.add_argument('b', type=int)
-    parser.add_argument('c', type=int)
+    parser.add_argument('inputs', nargs='+', help='SOURCE A B C; or A B C with --package')
+    parser.add_argument('--package', type=Path, help='run a previously built source-free package')
     parser.add_argument('--domain', choices=('real', 'complex'), default='real')
     parser.add_argument('--certificate', type=Path, help='verify a caller-supplied certificate JSON')
     parser.add_argument('--write-certificate', type=Path, help='write the certificate after successful verification')
     parser.add_argument('--expected-model-sha256', help='independently approved Forth model digest')
     parser.add_argument('--checker-sha256', help='independently approved WASM checker digest')
+    parser.add_argument('--expected-package-sha256', help='independently approved package manifest digest')
     args = parser.parse_args(argv)
     try:
+        if len(args.inputs) != (3 if args.package else 4):
+            raise ValueError('expected A B C with --package, or SOURCE A B C otherwise')
+        coefficients = [int(x) for x in (args.inputs if args.package else args.inputs[1:])]
         cert = _json(_read(args.certificate, 1024 * 1024)) if args.certificate else None
-        report, code = solve_forth_quadratic(args.source, [args.a, args.b, args.c], domain=args.domain,
-                                             certificate=cert, expected_model_sha256=args.expected_model_sha256,
-                                             checker_sha256=args.checker_sha256)
+        if args.package:
+            from fourthgraph.workflow.quadratic_package import solve_packaged_quadratic
+            report, code = solve_packaged_quadratic(args.package, coefficients, domain=args.domain,
+                                                   certificate=cert, expected_model_sha256=args.expected_model_sha256,
+                                                   checker_sha256=args.checker_sha256,
+                                                   expected_package_sha256=args.expected_package_sha256)
+        else:
+            if args.expected_package_sha256 is not None:
+                raise ValueError('--expected-package-sha256 requires --package')
+            report, code = solve_forth_quadratic(Path(args.inputs[0]), coefficients, domain=args.domain,
+                                                 certificate=cert, expected_model_sha256=args.expected_model_sha256,
+                                                 checker_sha256=args.checker_sha256)
         if code == 0 and args.write_certificate:
             args.write_certificate.write_text(json.dumps(report['certificate'], indent=2, sort_keys=True) + '\n',
                                               encoding='utf-8')

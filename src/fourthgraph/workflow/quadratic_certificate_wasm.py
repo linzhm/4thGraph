@@ -88,6 +88,8 @@ ERRORS = {-1: 'unsupported_wire_or_domain', -2: 'certificate_model_mismatch',
           -5: 'coefficient_bound_exceeded', -6: 'incomplete_or_extra_roots',
           -7: 'zero_leading_coefficient', -8: 'invalid_square_root_witness'}
 FIELDS = ('p', 'sign', 'radicand', 'denominator', 'imaginary', 'multiplicity')
+MAX_PRECOMPILED_WASM_BYTES = 1024 * 1024
+MAX_SERIALIZED_WASM_BYTES = 16 * 1024 * 1024
 
 
 def _digest_bytes(value, label):
@@ -103,12 +105,22 @@ def _early(status, reason, model_sha256, domain):
 
 
 def verify_quadratic_wasm(model, roots, *, expected_model_sha256, certificate_model_sha256,
-                          checker_sha256=None):
+                          checker_sha256=None, wasm_binary=None, wasm_serialized=None,
+                          serialized_sha256=None):
     """Verify complete canonical radical roots in R or C using WASM.
 
     ``model`` must be independent of the certificate and contain original
     integer coefficients [a,b,c] and domain. Negative a is sign-normalized
-    in WASM; coefficients are never reduced by their gcd.
+    in WASM; coefficients are never reduced by their gcd. If a precompiled
+    binary is supplied, its expected SHA-256 is mandatory. The caller is
+    responsible for independently approving that digest. The binary is never
+    compiled from WAT on this path. An optional native serialized module is
+    loaded without recompilation only after its expected digest is checked.
+    Serialized Wasmtime modules contain native code: loading an untrusted
+    module is unsafe, and an in-package self-declared hash is not approval.
+    The caller must independently trust and approve the serialized digest.
+    The portable and serialized digests are checked independently; their
+    correspondence depends on a trusted build, not on this verifier.
     """
     approved = _digest_bytes(expected_model_sha256, 'approved model digest')
     cert_digest = _digest_bytes(certificate_model_sha256, 'certificate model digest')
@@ -150,16 +162,41 @@ def verify_quadratic_wasm(model, roots, *, expected_model_sha256, certificate_mo
         import wasmtime
     except ImportError as error:
         raise ImportError('install Python WASM dependency: pip install -r tools/requirements-linear-wasm.txt') from error
-    binary = bytes(wasmtime.wat2wasm(WAT))
+    if wasm_serialized is None and serialized_sha256 is not None:
+        raise PathError('serialized checker digest requires a serialized WASM module')
+    if wasm_serialized is not None and wasm_binary is None:
+        raise PathError('serialized WASM checker requires the portable WASM binary and digest')
+    if wasm_binary is None:
+        binary = bytes(wasmtime.wat2wasm(WAT))
+    else:
+        if not isinstance(wasm_binary, bytes) or not 0 < len(wasm_binary) <= MAX_PRECOMPILED_WASM_BYTES:
+            raise PathError('precompiled WASM checker must be bounded nonempty bytes')
+        if checker_sha256 is None:
+            raise PathError('precompiled WASM checker requires an expected checker digest')
+        binary = wasm_binary
     digest = sha256(binary).hexdigest()
     if checker_sha256 is not None:
         _digest_bytes(checker_sha256, 'checker digest')
         if checker_sha256 != digest:
             raise PathError('locally approved WASM checker digest differs')
+    native_digest = None
+    if wasm_serialized is not None:
+        if not isinstance(wasm_serialized, bytes) or not 0 < len(wasm_serialized) <= MAX_SERIALIZED_WASM_BYTES:
+            raise PathError('serialized WASM checker must be bounded nonempty bytes')
+        if serialized_sha256 is None:
+            raise PathError('serialized WASM checker requires an independently approved digest')
+        _digest_bytes(serialized_sha256, 'serialized checker digest')
+        native_digest = sha256(wasm_serialized).hexdigest()
+        if native_digest != serialized_sha256:
+            raise PathError('approved serialized WASM checker digest differs')
     config = wasmtime.Config()
     config.consume_fuel = True
     engine = wasmtime.Engine(config)
-    module = wasmtime.Module(engine, binary)
+    try:
+        module = (wasmtime.Module(engine, binary) if wasm_serialized is None
+                  else wasmtime.Module.deserialize(engine, wasm_serialized))
+    except wasmtime.WasmtimeError as error:
+        raise PathError(f'WASM checker cannot be loaded: {error}') from error
     if module.imports:
         raise PathError('quadratic checker unexpectedly imports host capabilities')
     store = wasmtime.Store(engine)
@@ -176,7 +213,13 @@ def verify_quadratic_wasm(model, roots, *, expected_model_sha256, certificate_mo
             'radicand_floor_sqrt': floor if code == 1 else None,
             'radicand_is_square': (floor * floor == abs(b*b - 4*a*c)) if code == 1 else None,
             'checker': {'backend': 'wasmtime', 'version': version('wasmtime'), 'wasm_sha256': digest,
-                        'wat_sha256': sha256(WAT.encode()).hexdigest(), 'host_imports': 0, 'memory_pages': 1},
+                        'wat_sha256': sha256(WAT.encode()).hexdigest() if wasm_binary is None else None,
+                        'binary_origin': ('serialized_native' if wasm_serialized is not None else
+                                          'embedded_wat' if wasm_binary is None else 'precompiled'),
+                        'serialized_sha256': native_digest,
+                        'portable_serialized_correspondence': ('requires independently trusted build'
+                                                               if wasm_serialized is not None else None),
+                        'host_imports': 0, 'memory_pages': 1},
             'scope': 'exact complete roots of the supplied source-bound integer polynomial in R or C',
             'limits': {'coefficient_abs_max': 1000, 'degree': 2, 'root_encoding': 'canonical unsimplified radicals'},
             'not_proven': ['Forth/CPN source compilation correctness', 'Bitcoin transaction execution', 'privacy']}, 0 if code == 1 else 2 if status == 'unsupported' else 1
