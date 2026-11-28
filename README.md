@@ -14,39 +14,17 @@
 
 ## Why develop across the whole transaction chain?
 
-Script builders usually tell you whether a given witness satisfies a lock. A token wallet also has to follow the money across spends. How can the 275 tokens Alice pays Bob become a valid input to his next payment, while both transfers preserve the total supply?
+A single lock can check one spend. A token application must also carry its rules across many transactions: authorize issuance, trace and merge batches, transfer ownership, manage freezes, and account for redemption.
 
-### Two connected token payments
+**Mint → Receive → Transfer / merge → Freeze / Unfreeze → Burn / Release**
 
-Follow the **solid arrows** from the output (`vout`) that creates a coin to the input (`vin`) that spends it. **Dashed arrows** show where the Groth16 proof and holder signatures enter each verifier input.
+4thGraph uses Forth and CPN to describe contracts, state and transaction relationships, and compiles supported rules to Bitcoin Script. Paired project WASM packages provide the v1 wallet interface for recognizing contracts and preparing and assembling spends. The application and its participants supply signatures, proofs and chain access.
 
-```mermaid
-flowchart LR
-    accTitle: Token outputs and the inputs that spend them
-    accDescr: Alice pays Bob 275. Bob spends that exact output at input 2 of the next payment. A Groth16 proof and holder signatures unlock the verifier at input 1 of each settlement.
-    companion["Companion lock · vout[0]"] -->|"vin[0]"| tx1(["TX₁<br/>Alice → Bob"])
-    verifier["Verifier lock · vout[0]"] -->|"vin[1]"| tx1
-    proof1(["π₁ · Groth16<br/>+ holder signatures"]) -.->|"vin[1]"| tx1
-    mintA["Mint A · vout[1]<br/>Token lock · Alice 300"] -->|"vin[2]"| tx1
-    mintB["Mint B · vout[1]<br/>Token lock · Alice 200"] -->|"vin[3]"| tx1
-    tx1 --> bob["vout[0] · Token lock<br/>Bob 275"]
-    tx1 --> alice["vout[1] · Token lock<br/>Alice 225"]
-    bob -->|"vin[2]"| tx2(["TX₂<br/>Bob → Carol"])
-    mintC["Mint C · vout[1]<br/>Token lock · Bob 150"] -->|"vin[3]"| tx2
-    proof2(["π₂ · Groth16<br/>+ holder signatures"]) -.->|"vin[1]"| tx2
-    tx2 --> carol["vout[0] · Token lock<br/>Carol 350"]
-    tx2 --> change["vout[1] · Token lock<br/>Bob 75"]
-    classDef lock fill:#ddf4e9,stroke:#34735d,color:#153b30
-    classDef tx fill:#ffdfb5,stroke:#946835,color:#3c2d22
-    classDef proof fill:#eee8fb,stroke:#8263a8,color:#402a61
-    class companion,verifier,mintA,mintB,mintC,bob,alice,carol,change lock
-    class tx1,tx2 tx
-    class proof1,proof2 proof
-```
+- **Issue assets people can trace and spend.** Recipients can verify the actual output before spending it, merge separately minted batches, and follow freeze, unfreeze and redemption rules. A freeze changes status while preserving ownership. [Lifecycle acceptance](projects/spv-token/docs/acceptance.en.md)
+- **Settle multiple parties together.** Bring distinct parent UTXOs into one transaction while keeping each role's authorization explicit. CPN describes which transaction creates each output and which later input consumes it. [Transaction workflows](projects/workflow-examples/README.md)
+- **Move heavy computation off-chain.** A Groth16 proof can check a transition bound to real parent outputs without replaying every ancestor in the current transaction. [Groth16 verifier](docs/groth16-bls12-381.md)
 
-> **Follow Bob’s 275 tokens.** Alice spends 300 and 200 to pay Bob 275 and take 225 in change. Bob spends `TX₁.vout[0]` at `TX₂.vin[2]` and adds another 150 to pay Carol 350 and take 75 in change.
-
-Each payment uses fresh companion and verifier outputs. The diagram expands that pair for the first payment. The token locks require the settlement to spend a designated companion output. The companion lock checks which verifier the settlement actually spends. That verifier checks the proof and signatures supplied at `vin[1]`, binding conservation and authorization to the actual inputs and outputs.
+A historical local test exercised the complete token lifecycle, including two connected payments: Bob spent the output he actually received together with another mint batch. A newer Groth16 verifier and Forth-built locks have separate fixed single-token replay evidence; the complete lifecycle has not yet been migrated to that configuration. [SPV Token project and acceptance](projects/spv-token/README.md) · [Reference evidence](projects/spv-token/versions/evidence-2026-11/README.md)
 
 ---
 
@@ -76,30 +54,17 @@ If regtest is available, demonstrate 0 → 1 → 2, then try jumping directly fr
 
 ## Develop and tune with an Agent
 
-Start with high-level Forth that describes the contract's spending rules and state transitions. Freeze the reference build and its acceptance fixtures. The Agent can then choose which of the available, reproducible paths to explore.
+**Compare designs, not just compiler settings.** With the same rules and reproducible replay baseline, an Agent compares complete alternatives and sees whether savings in one place make another part heavier. It builds and independently verifies each candidate, compares whole-transaction, proof and execution results, then records the selected plan for replay.
 
-```mermaid
-flowchart TD
-    forth["High-level Forth · outputs, state and authorization"] --> baseline["Freeze the baseline, fixtures and target"]
-    baseline --> source["Forth implementations · fixed compiler plan"]
-    baseline --> passes["Compiler passes and pass orders · fixed source"]
-    baseline --> layout["Eligible transaction and witness layouts · fixed contract"]
-    source --> agent["Agent selects a bounded batch"]
-    passes --> agent
-    layout --> agent
-    agent --> evaluate["Build candidates and run fixed evaluators"]
-    evaluate --> report["Report verdicts, costs and artifact hashes"]
-    report --> agent
-    report --> selected["Record the selected plan and replay its result"]
-```
+Choices include Forth algorithms, compiler passes and their order, transaction and witness layouts, and—where applicable—CPN scheduling and equivalent decomposition. In the [Groth16 layout comparison](https://github.com/linzhm/4thGraph/pull/135), a shorter lock came with a larger witness and a higher combined cost; this is a verifier-component comparison. Changing the on-chain graph or adding an intermediate UTXO needs separate review of constraints and authorization.
 
-List the registered choices that an Agent can select and run.
+List the choices supported today:
 
 ```sh
 PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol experiment capabilities
 ```
 
-Follow the guide to submit a batch, check the fixed verdicts, and replay the selected result. [Development and tuning guide](docs/README.md#agent-tuning-loop) · [Agent skill](skills/4thgraph/SKILL.md)
+[Development and tuning guide](docs/README.md#agent-tuning-loop) · [Agent skill](skills/4thgraph/SKILL.md) · [Token acceptance](projects/spv-token/docs/acceptance.en.md)
 
 <a name="capabilities"></a><a name="project-index"></a><a name="p2pkh-example"></a><a name="p2pk-example"></a>
 
@@ -108,6 +73,7 @@ Follow the guide to submit a batch, check the fixed verdicts, and replay the sel
 | Development goal | Where to start |
 | --- | --- |
 | Make a payment and connect a signer | Build a native P2PK or P2PKH lock and a signed transaction. Use the same wallet interface from TypeScript, Rust, Go, or Python. [Payment scripts](projects/p2pk-p2pkh-baseline/forth/README.md) · [Wallet SDK](sdk/README.md#quickstart) |
+| Build a token lifecycle | Explore issuance, transfer, freezing and redemption across transactions, with current evidence and migration goals. [SPV Token](projects/spv-token/README.md) |
 | Carry state across spends | Change the counter’s transition and see how a wrong count, amount, or successor script causes a spend to fail. [PELS Counter](projects/pels-counter/README.md) |
 | Let participants submit independently and settle together | Declare branches and a join in Forth. Compare the transactions, signatures, and bytes required for joint and independent submission. [Workflow examples](projects/workflow-examples/README.md) |
 | Prove a computation off-chain | Generate Script or Circom from a supported state relation. With matching setup artifacts and a witness, generate a Groth16 proof and check its binding to the spend. [Proof counter](projects/proof-counter/README.md) · [Groth16 verifier](docs/groth16-bls12-381.md) |
@@ -135,7 +101,7 @@ In these comparisons, **BIP143 / OTDA** names the two BSV signature digest forma
 | **Compiler and planner** | The compiler emits BSV Script. The planner compares eligible transaction layouts and their costs. For supported relations, the proof backend builds circuits and verifiers. [Toolchain guide](docs/toolchain.md) |
 | **Runtime and verification** | The runtime binds real parent outputs, requests signatures, and assembles witnesses. Replay reports connect a build to the actual transactions and the verdicts from BSV Node and chain-gang. [Repository layout](docs/repository-layout.md) · [Replay workflow](docs/toolchain.md#复放与编译) |
 
-**Recursive proofs are a research direction.** The token transfers above check direct parent outputs and the current transition at each spend. A recursive construction would also verify a predecessor proof inside the next proof and bind its authenticated state to the output being spent. [Verification paths available today](docs/language/stdlib.md#verification-paths)
+**Recursive proofs are a research direction.** The historical token transfers check direct parent outputs and the current transition at each spend. A recursive construction would also verify a predecessor proof inside the next proof and bind its authenticated state to the output being spent. [Verification paths available today](docs/language/stdlib.md#verification-paths)
 
 ---
 
