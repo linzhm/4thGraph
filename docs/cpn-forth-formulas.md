@@ -278,22 +278,48 @@ The [Forth graph](../projects/workflow-examples/joint-equations/bivariate-quadra
 
 The off-chain solver supports two finite-intersection families: both equations have no `xy` term and the `[x²,y²]` coefficient matrix is invertible; or each equation has equal coefficients for `x²` and `y²`, with an invertible `[x²+y²,xy]` matrix. Linear elimination gives `x²=A,y²=B` in the first family. In the second it gives `x²+y²=A,xy=B`; setting `u=x+y,v=x−y` then yields `u²=A+2B,v²=A−2B`. Enumerating both square-root signs, handling zero roots and filtering for the real domain covers all distinct intersections in these families. `complete` refers to the set of distinct points, not intersection multiplicities; at tangency a zero branch is kept once. Degenerate matrices and other equation shapes are not claimed to have been solved completely. The absence of linear terms is not support for arbitrary bivariate quadratics.
 
+Run the algebra calculator's main example, `x²+y²=4, xy=1`, from the repository root. Each group of four parameters is `p q r c`. The command prints the full JSON report; append `> /tmp/bivariate-result.json` to retain that original output for later off-chain processing. It requires Python 3.11+ and this repository's sources; this solver entry does not require Gforth, chain-gang, or Wasmtime.
+
 ```sh
-PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
-  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
-  1 0 1 -25  0 1 0 -12 --domain real
-PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
-  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
-  1 0 0 1  0 0 1 -4 --domain complex
-PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
   projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
   1 0 1 -4  0 1 0 -1 --domain real
-PYTHONPATH=src:. python -m unittest tests.test_forth_bivariate_quadratic -v
 ```
 
-For `x²+y²=25, xy=12` the four real points are `(3,4),(4,3),(-3,-4),(-4,-3)`. For `x²+1=0,y²−4=0` the four complex points are the independent pairings `x=±i,y=±2`; there are no real points. The third system, `x²+y²=4,xy=1`, has radical coordinates.
+Let `A=(√6+√2)/2` and `B=(√6−√2)/2`. The run returns four points. Their display values have ten **significant digits**:
 
-The certificate's two `radicands` entries `[numerator,denominator]` represent rational `U,V`. Each point's `x` and `y` contain two rational coefficients in the same encoding and represent `cᵤ√U + cᵥ√V`. The principal square root of a negative radicand is positive imaginary; a zero root has one branch. The checker requires canonical fractions and branches and may conservatively reject other equivalent encodings. Off-chain verification substitutes these exact coordinates into both original equations, which have been checked against the typed Forth IR. Substitution proves that a candidate satisfies the equations; completeness comes from the restricted elimination and branch enumeration, not from rounded output. The CLI's `--certificate` rechecks a candidate: the entry reloads and compiles the Forth source and checks the certificate's model digest. When calling `verify_bivariate(model, certificate)` independently, the caller must trust the model: the certificate's own digest is not independent approval or transaction authorization. Display handles each real and imaginary coordinate component separately: nonzero values use scientific notation with ten significant digits, rounding to nearest with ties to even. A normalized exponent outside `−99…+99` is reported out of range; zero is `0`. Display values never feed verification.
+| Exact `(x,y)` | Display `(x,y)` |
+| --- | --- |
+| `(-A,-B)` | `(-1.931851653e+00,-5.176380902e-01)` |
+| `(-B,-A)` | `(-5.176380902e-01,-1.931851653e+00)` |
+| `(B,A)` | `(5.176380902e-01,1.931851653e+00)` |
+| `(A,B)` | `(1.931851653e+00,5.176380902e-01)` |
+
+Change the coefficients to solve `x²+1=0, y²−4=0`; the same two Forth rules give different answers for the two domains:
+
+```sh
+PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 0 1  0 0 1 -4 --domain complex
+PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 0 1  0 0 1 -4 --domain real
+```
+
+The complex domain has the four pairings `x=±i,y=±2`; the real domain has a verified empty set. In the report, `model.coefficients` and `model.domain` identify the concrete problem and domain; `model.source_identity` and `model.source_model_sha256` identify the Forth source graph and typed model. `certificate.model_sha256` corresponds to the entire problem model. Check that both top-level `status` and `verification.status` are `verified` and `verification.complete` is `true` before consuming `verification.points_checked` and `solutions`. Degenerate or unsupported families return `unsupported`, not a complete result. These digests bind consistency; they are not a substitute for a trusted source or authorization.
+
+The certificate's two `radicands` entries `[numerator,denominator]` represent rational `U,V`. Each point's `x` and `y` contain two rational coefficients in the same encoding and represent `cᵤ√U + cᵥ√V`. In the main example, `certificate.radicands` is `[[6,1],[2,1]]`, and `solutions[0].exact.x` is `[[-1,2],[-1,2]]`, representing `−A`; `solutions[0].display.x.real.text` is its separately calculated display. Each coordinate's `display` contains `real` and `imaginary` components, each with a `status` and, on success, `text`; zero is `0`. The principal square root of a negative radicand is positive imaginary; a zero root has one branch. The checker requires canonical fractions and branches and may conservatively reject other equivalent encodings. Off-chain verification substitutes these exact coordinates into both original equations, which have been checked against the typed Forth IR. Substitution proves that a candidate satisfies the equations; completeness comes from the restricted elimination and branch enumeration, not from rounded output. Display uses ten significant digits, rounding to nearest with ties to even; a normalized exponent outside `−99…+99` is reported out of range. Display values never feed verification.
+
+If the main report was saved to `/tmp/bivariate-result.json`, extract its `certificate` sub-object with the Python standard library and recheck the same problem. `--certificate` takes the sub-object, not the whole report:
+
+```sh
+python3 -c 'import json; r=json.load(open("/tmp/bivariate-result.json")); json.dump(r["certificate"],open("/tmp/bivariate-certificate.json","w"))'
+PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 1 -4  0 1 0 -1 --domain real --certificate /tmp/bivariate-certificate.json
+```
+
+The entry reloads and compiles the Forth source and checks the certificate's model digest. When calling `verify_bivariate(model, certificate)` independently, the caller must trust the model: the certificate's own digest is not independent approval or transaction authorization.
 
 The existing combined candidate Script checks both residuals only for integer `x,y ∈ [-10,10]` and coefficients in `[-1000,1000]`. It does not check an off-chain complete real or complex solution set, transaction provenance, coefficient authorization or zero knowledge. Off-chain solving and display are neither a Script or WASM completeness proof nor on-chain execution.
 
@@ -307,6 +333,8 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-cpn \
 ```
 
 The flag applies only to the explicitly selected Script compilation; subset inputs remain disallowed by default. The Script reads `x y p1 q1 r1 c1 p2 q2 r2 c2` from stack bottom to top. The artifact checks one integer candidate, not completeness or transaction validity.
+
+For development regression, run `PYTHONPATH=src:. python3 -m unittest tests.test_forth_bivariate_quadratic tests.test_exact_decimal -v`. The offline Script replay test requires pinned chain-gang; if absent, that test is skipped. This does not affect the host solver commands above.
 
 ## Receipt reuse boundary
 
