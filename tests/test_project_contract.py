@@ -36,6 +36,9 @@ class ProjectContractTests(unittest.TestCase):
             subprocess.run([sys.executable, "tools/build_project_contract.py", "workflow-examples",
                             str(output), "--verify"], cwd=ROOT, check=True, capture_output=True)
             host = approved(output)
+            with self.assertRaises(ContractError) as unsupported:
+                host.build_lock("pels-settlement@1/dual-linked-context", {})
+            self.assertEqual(unsupported.exception.status, "UnsupportedCapability")
             saved = json.loads((output/"receipt.json").read_text())
             self.assertEqual([step["path"] for step in saved["steps"]], ["bip143", "otda"])
             self.assertEqual([step["unlock_bytes"] for step in saved["steps"]], [57, 49])

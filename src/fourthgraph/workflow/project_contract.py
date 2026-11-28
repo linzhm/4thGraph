@@ -71,7 +71,7 @@ class ProjectContract:
             checked_file(path.parent, self.package[field])
 
     def call(self, method, request):
-        if method not in ("recognize","prepare_spend","assemble_unlock"):
+        if method not in ("recognize","prepare_spend","assemble_unlock","build_lock"):
             raise ContractError("InvalidRequest", "unknown ABI entry")
         runner = Path(__file__).with_name("contract_runtime.mjs")
         try:
@@ -81,6 +81,32 @@ class ProjectContract:
             return json.loads(proc.stdout)
         except (subprocess.SubprocessError, OSError, ValueError) as exc:
             raise ContractError("ModuleFailure", f"{method}: {exc}") from exc
+
+    def build_lock(self, template, params):
+        """Invoke the module's optional builder and independently verify its slots."""
+        result = self.call("build_lock", {"template": template, "params": params})
+        if result.get("status") != "Built":
+            raise ContractError(result.get("status", "InvalidResult"), result.get("detail", "build_lock failed"))
+        identifier = self.package["profile"] + "@" + self.package["template_version"]
+        slots = self.package["parameters"]
+        try:
+            if template != identifier or not isinstance(params, dict) or set(params) != {s["name"] for s in slots}:
+                raise ValueError("template or parameter names differ from approved manifest")
+            expected = bytearray(self.template)
+            for slot in slots:
+                value = params[slot["name"]]
+                if not isinstance(value, str):
+                    raise ValueError("parameters must be hex strings")
+                value = bytes.fromhex(value)
+                if len(value) != slot["length"]:
+                    raise ValueError("parameter size mismatch")
+                expected[slot["offset"]:slot["offset"] + slot["length"]] = value
+            built = bytes.fromhex(result["lock"])
+        except (ValueError, TypeError, KeyError) as exc:
+            raise ContractError("InvalidResult", str(exc)) from exc
+        if built != expected:
+            raise ContractError("InvalidResult", "module lock differs from approved template and parameters")
+        return built
 
     def matches(self, lock):
         if len(lock) != len(self.template):

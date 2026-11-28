@@ -30,6 +30,21 @@ def build(project, output):
     if policy is not None:
         spec["paths"] = policy["paths"]
         linker_flags += " -X main.compiledPolicy=" + json.dumps(policy, sort_keys=True).encode().hex()
+    if "build_lock" in spec.get("optional_exports", []):
+        slots = inputs.get("template_parameters")
+        if slots is None or slots != spec["parameters"]:
+            raise ValueError("compiler artifact slots differ from the project declaration")
+        slots = sorted(slots, key=lambda item: item["offset"])
+        end, names = 0, set()
+        for slot in slots:
+            name, start, size = slot["name"], slot["offset"], slot["length"]
+            if not isinstance(name, str) or not name or name in names or type(start) is not int or type(size) is not int or not end <= start < start + size <= len(script):
+                raise ValueError("invalid generated template parameter slots")
+            names.add(name)
+            end = start + size
+        generated = {"template": spec["profile"] + "@" + spec["template_version"],
+                     "script": script.hex(), "slots": slots}
+        linker_flags += " -X main.compiledTemplate=" + json.dumps(generated, sort_keys=True, separators=(",", ":")).encode().hex()
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as scratch:

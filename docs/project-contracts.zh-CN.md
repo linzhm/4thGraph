@@ -86,3 +86,9 @@ WASM 项目的 `prepare_spend` 依据已批准的交易、真实上一输出和�
 消费完整预映像栈项的锁，可以用 `4thgraph preimage-constructor request.json` 单独编译压栈部分。请求包含线格式的 `parent_hex`、`transaction_hex`、`input_index`、整数 `sighash`、批准路径的 `script_code_hex`，以及可信链上下文中的 `chronicle_active`。可选 `templates` 每项提供 `script_hex` 和按顺序列出的 `fields`，字段使用字节偏移 `offset` 和长度 `length`。需要伴随路径时提供批准的 `companion_code_hex`。构造器后续解锁脚本的字节数由 `witness_tail_bytes` 计入。
 
 把 WASM 的 `prepare_spend` 结果放在 `prepared` 中，编译器会核对交易哈希、outpoint、输入索引、sighash、原像和摘要。每个候选都要执行并在主栈留下由原始字节组成的完整预映像，备用栈须为空。功能构造器适用于 Chronicle 已激活的版本 2 OTDA ALL 和有同索引输出的 SINGLE。编译器按包含 CompactSize 的解锁脚本字段长度选出最短程序，报告 `program_hex` 和候选记录。可用 `mode: "literal"` 锁定原样对照，用 `max_payload_bytes` 限制构造器的实测栈载荷。当前由编译器和 Schnorr 钱包选构造器，WASM 仍执行标准准备接口计算原像和摘要。接收打包上下文的路径用该路径声明的编码器。[编译入口](../src/fourthgraph/workflow/preimage_constructor.py) · [双引擎交易矩阵](../projects/p2pkh-schnorr/experiments/high-level/constructor-matrix.json)
+
+## v1 可选锁构造
+
+`4thgraph.project-contract/1` 保留现有三个方法及候选绑定。新模块可额外导出 `build_lock`；清单声明本身不能制造导出，旧模块无需导出即可照常加载和花费。导出不存在时宿主报告 `UnsupportedCapability`。`ProjectContract.build_lock(template, params)` 调用模块后，以批准的模板与定宽槽独立核对结果；参数为原始十六进制字符串，未知模板、缺少／多余字段及错误类型或长度均失败。
+
+R1 打包器核对并使用已批准的 v0.6.0 Forth 编译模板及其布局，把相同模板和槽数据注入共享 WASM 构造器。标识为 `p2pkh-r1@0.6.0`，唯一参数 `owner_hash160` 为 20 字节。该适配器读取先前编译并批准的发布产物，本次打包没有重新从源码编译该版本。新模块导出可选方法；已有 R1、PELS 和结算模块保留旧行为。此方法不新增签名、出证、链访问或广播。
