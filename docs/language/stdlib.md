@@ -12,6 +12,7 @@ Load source with Forth 2012 `REQUIRE filename`. The interface catalog and build 
 | Repeated hashing | `stdlib/hash-chain.fth` |
 | Fixed-width fields and byte constants | `stdlib/byte-layout.fth` |
 | Bounded exact trigonometry | `stdlib/math/exact-trig.fth` · [Reference](exact-trig.md) |
+| Bounded exact exponential and logarithm | `stdlib/math/exact-exp.fth` · [Reference](exact-exp.md) |
 | Native payments | `stdlib/p2pk.fth`, `stdlib/p2pkh.fth`, `stdlib/native-p2pk.fth`, `stdlib/native-p2pkh.fth` |
 | Curve arithmetic and signature verification | `stdlib/p256.fth`, `stdlib/secp256k1.fth`, `stdlib/bip340.fth` |
 | Wallet lock construction | `stdlib/wallet/` contains `r1.fth`, `p2pkh-r1-deferred.fth`, `p2pkh-sm2.fth`, `lamport-ots.fth`, `wots-plus.fth`, and `ml-dsa.fth` |
@@ -37,6 +38,7 @@ The shared PELS entry supports a single-input `lock:` with a complete output vec
 | `std/pels` | `tx-output` constructs an expected output. `inputs=` and `outputs=` commit to one input and all ordered outputs. `tx-locktime` and `tx-prevout-amount` can be compared with constants. | [PELS settlement](../../projects/workflow-examples/pels-settle.fth) |
 | `std/u32` | `u32-inc ( u32 -- u32 )`, wrapping at 32 bits | [PELS Counter](../../projects/pels-counter/pels-counter.fth) |
 | `std/math/exact-trig` | `sin-*`, `cos-*`, `tan-*` take a bounded rational angle and return exact radical fields plus status | [Stack effects and bounds](exact-trig.md) |
+| `std/math/exact-exp` | `exact-e`, `exact-exp`, `exact-ln` represent bounded rational exponents symbolically | [Stack effects and bounds](exact-exp.md) |
 | `std/p2pk` | `p2pk-lock ( bytes -- bytes )` takes a 33-byte compressed public key and returns a lock script | [Source](../../src/fourthgraph/stdlib/p2pk.fth) · [P2PK](../../projects/p2pk-p2pkh-baseline/forth/p2pk.fth) |
 | `std/p2pkh` | `p2pkh-lock ( bytes -- bytes )` takes a 20-byte public-key hash and returns a lock script | [Source](../../src/fourthgraph/stdlib/p2pkh.fth) · [P2PKH](../../projects/p2pk-p2pkh-baseline/forth/p2pkh.fth) |
 | `std/native-p2pk`, `std/native-p2pkh` | Compile native payment locks with a bound recipient | [Payment build commands](../../projects/p2pk-p2pkh-baseline/forth/README.md) |

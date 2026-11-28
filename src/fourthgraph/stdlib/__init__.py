@@ -139,6 +139,29 @@ def exact_trig_exports():
                  for operation in ("sin", "cos", "tan") for unit, description in units.items())
 
 
+def exact_exp_exports():
+    """The deliberately narrow rational/exponential symbolic value ABI."""
+    value_description = ("Values use kind, numerator, denominator: kind 0 is a rational and kind 1 is "
+                         "the symbolic value exp(numerator/denominator). Absolute numerator is at most "
+                         "360000 and denominator is in 1..180000.")
+    status_description = (" Returns kind, numerator, denominator, status. Status 1 is exact, "
+                          "0 unsupported, -1 undefined, -2 invalid; non-success payload is 0,0,1. "
+                          "Compare status explicitly with 1; negative statuses are also truthy.")
+    rational = (Parameter("numerator", "cell", "Rational numerator, magnitude at most 360000."),
+                Parameter("denominator", "cell", "Positive rational denominator, at most 180000."))
+    symbolic = (Parameter("kind", "cell", "0 is rational, 1 is symbolic exp of a rational."), *rational)
+    return (
+        Export("exact-e", (), ("cell",) * 3, ("host", "script"), (),
+               "Returns kind 1, numerator 1, denominator 1, representing symbolic e.", failure_mode="total"),
+        Export("exact-exp", ("cell",) * 2, ("cell",) * 4, ("host", "script"), rational,
+               value_description + " exp(0) is rational 1; nonzero exponents remain symbolic." + status_description,
+               failure_mode="status"),
+        Export("exact-ln", ("cell",) * 3, ("cell",) * 4, ("host", "script"), symbolic,
+               value_description + " ln(exp(q)) is q; ln(1) is 0. For other positive rationals, "
+               "ln is unsupported; nonpositive rationals are undefined." + status_description, failure_mode="status"),
+    )
+
+
 def wallet_library(module, entries, *, accumulator="bytes", parameters=()):
     exports = tuple(Export(entry, (accumulator,), (accumulator,), (WALLET_BACKEND,),
                            (Parameter("prefix", accumulator, "Serialized Script to extend"),),
@@ -203,6 +226,7 @@ LIBRARIES = {
                "Returns value plus one modulo 2^32 for every u32 input.", failure_mode="total"),
     )),
     "std/math/exact-trig": Library(ROOT / library_resource("std/math/exact-trig"), exact_trig_exports()),
+    "std/math/exact-exp": Library(ROOT / library_resource("std/math/exact-exp"), exact_exp_exports()),
     "std/native-p2pk": Library(ROOT / "stdlib/native-p2pk.fth", declarations=("bytes-param:", "lock:")),
     "std/p2pk": Library(ROOT / "stdlib/p2pk.fth", (
         lock_export("p2pk-lock", "compressed-public-key", 33),

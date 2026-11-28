@@ -12,6 +12,7 @@
 | 重复哈希 | `stdlib/hash-chain.fth` |
 | 定宽字段与字节常量 | `stdlib/byte-layout.fth` |
 | 有界精确三角函数 | `stdlib/math/exact-trig.fth` · [接口说明](exact-trig.zh-CN.md) |
+| 有界精确指数与对数 | `stdlib/math/exact-exp.fth` · [接口说明](exact-exp.zh-CN.md) |
 | 原生支付 | `stdlib/p2pk.fth`、`stdlib/p2pkh.fth`、`stdlib/native-p2pk.fth`、`stdlib/native-p2pkh.fth` |
 | 曲线算术与验签 | `stdlib/p256.fth`、`stdlib/secp256k1.fth`、`stdlib/bip340.fth` |
 | 钱包锁构造 | `stdlib/wallet/` 下的 `r1.fth`、`p2pkh-r1-deferred.fth`、`p2pkh-sm2.fth`、`lamport-ots.fth`、`wots-plus.fth`、`ml-dsa.fth` |
@@ -39,6 +40,7 @@ PELS 在架构上归属标准库模板族，应用提供输出和字段约束，
 | `std/pels` | `tx-output` 构造预期输出，`inputs=` 和 `outputs=` 约束单输入及完整有序输出，`tx-locktime` 和 `tx-prevout-amount` 可与常量比较 | [构建与组装](../pels-locks.zh-CN.md) |
 | `std/u32` | `u32-inc ( u32 -- u32 )`，按 32 位回绕 | [PELS Counter](../../projects/pels-counter/pels-counter.fth) |
 | `std/math/exact-trig` | `sin-*`、`cos-*`、`tan-*` 接收有界有理角度，返回精确根式字段和状态 | [栈效应与范围](exact-trig.zh-CN.md) |
+| `std/math/exact-exp` | `exact-e`、`exact-exp`、`exact-ln` 符号表示有界有理指数 | [栈效应与范围](exact-exp.zh-CN.md) |
 | `std/p2pk` | `p2pk-lock ( bytes -- bytes )`，接收 33 字节压缩公钥并返回锁脚本 | [库源码](../../src/fourthgraph/stdlib/p2pk.fth) · [P2PK 示例](../../projects/p2pk-p2pkh-baseline/forth/p2pk.fth) |
 | `std/p2pkh` | `p2pkh-lock ( bytes -- bytes )`，接收 20 字节公钥哈希并返回锁脚本 | [库源码](../../src/fourthgraph/stdlib/p2pkh.fth) · [P2PKH 示例](../../projects/p2pk-p2pkh-baseline/forth/p2pkh.fth) |
 | `std/native-p2pk`、`std/native-p2pkh` | 绑定接收者后编译原生付款锁 | [付款构建命令](../../projects/p2pk-p2pkh-baseline/forth/README.md) |
