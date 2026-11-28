@@ -8,6 +8,7 @@ transactions or authorization.  A transaction backend must enforce those.
 
 from dataclasses import dataclass
 from hashlib import sha256
+from importlib.resources import files
 from pathlib import Path
 
 from fourthgraph.compiler.source import CompileError, SourceCompiler, Word
@@ -38,6 +39,47 @@ class Contract:
     authorizers: tuple[str, ...]
     accept_flag: bool
     source_sha256: str
+    allow_split: bool = False
+    dependency_sha256: str | None = None
+
+
+# Pinned to the audited bundled Forth implementation. Update only after its
+# semantics are checked against this static adapter and the host Forth tests.
+CONTRACT_LIBRARY_SHA256 = "2280132a769a522410a3791239b20d7b8e6fd3ea268dd8589b72ba58c5bde6f0"
+
+
+@dataclass(frozen=True)
+class LinearStage:
+    """One top-level call, preserving its resolved word and call site."""
+
+    name: str
+    word: Word
+    source: SourceLocation
+
+
+def linear_stages(contract: Contract) -> tuple[LinearStage, ...]:
+    """Extract a simple, ordered call chain without rewriting its semantics.
+
+    This profile recognizes one cell input and one cell result with a final
+    acceptance flag. Intermediate cells are not automatically u32 values.
+    A backend must establish any narrower representation it requires.
+    """
+    if (len(contract.inputs) != 1 or len(contract.outputs) != 1 or not contract.accept_flag
+            or len(contract.authorizers) != 1):
+        raise CompileError("linear stages require one input, one output, one role and an acceptance flag")
+    calls = contract.word.body
+    if len(calls) < 2:
+        raise CompileError("linear stages require at least two top-level word calls")
+    stages = []
+    for index, call in enumerate(calls):
+        word, at = call.instruction, call.source
+        expected = ("cell", "cell") if index == len(calls) - 1 else ("cell",)
+        if (not isinstance(word, Word) or word.location != "script" or word.host_uses
+                or word.takes != ("cell",) or word.gives != expected or not word.name):
+            raise at.error("linear stages require ordered cell words with a final value and flag")
+        stages.append(LinearStage(f"{word.name}@{index}", word,
+                                  SourceLocation(at.line, at.column, at.module or contract.word_source.module)))
+    return tuple(stages)
 
 
 @dataclass(frozen=True)
@@ -144,6 +186,7 @@ def _read_contract(items, token, business):
     word_name = None
     inputs, outputs, roles = [], [], []
     accept = False
+    allow_split = False
     names = set()
     pos = 0
 
@@ -204,6 +247,12 @@ def _read_contract(items, token, business):
                 raise at.error(f"duplicate authorization role {role[1]!r}")
             roles.append(role[1])
             stack.append(contract)
+        elif at.name == "4g-allow-split":
+            (contract,) = take(1, at)
+            if contract[0] != "contract" or allow_split:
+                raise at.error("4G-ALLOW-SPLIT requires a contract and may appear once")
+            allow_split = True
+            stack.append(contract)
         else:
             raise at.error(f"unsupported contract builder word {at.text!r}")
     if stack != [("contract", None)] or word_name is None:
@@ -212,7 +261,7 @@ def _read_contract(items, token, business):
         raise token.error("contract requires input, output and acceptance flag")
     if not roles:
         raise token.error("contract requires an explicit authorization role")
-    return word_name, tuple(inputs), tuple(outputs), tuple(roles)
+    return word_name, tuple(inputs), tuple(outputs), tuple(roles), allow_split
 
 
 def parse_contract(source: str, *, entry: str, source_path: Path | str | None = None) -> Contract:
@@ -221,7 +270,7 @@ def parse_contract(source: str, *, entry: str, source_path: Path | str | None = 
     Supported business operands are checked as signed 64-bit cells by the
     existing compiler.  Every port is a public u32 obligation that the backend
     must enforce at entry and on accepted outputs.  Unknown Forth construction
-    words, source imports, and transaction effects are rejected.
+    words, arbitrary source imports, and transaction effects are rejected.
     """
     if not isinstance(source, str) or not isinstance(entry, str) or not entry.strip():
         raise ValueError("source and nonempty entry must be strings")
@@ -231,11 +280,35 @@ def parse_contract(source: str, *, entry: str, source_path: Path | str | None = 
     definitions = []
     business = set()
     selected = None
+    dependency_sha256 = None
+    saw_builder = False
     pos = 0
     while pos < len(items):
         at = items[pos]
         pos += 1
         if at.kind == "comment" or (at.kind == "word" and at.name == "decimal"):
+            continue
+        if at.kind == "word" and at.name == "require":
+            line_prefix = normalized[normalized.rfind("\n", 0, at.start) + 1:at.start]
+            if (saw_builder or line_prefix.strip() or pos >= len(items)
+                    or items[pos].kind != "word" or items[pos].line != at.line
+                    or items[pos].text != "stdlib/contract.fth"):
+                raise at.error("only line-leading REQUIRE stdlib/contract.fth is supported before builders")
+            path_token = items[pos]
+            pos += 1
+            lookahead = pos
+            while lookahead < len(items) and items[lookahead].line == at.line and items[lookahead].kind == "comment":
+                lookahead += 1
+            if lookahead < len(items) and items[lookahead].line == at.line:
+                raise path_token.error("REQUIRE must be the only instruction on its line")
+            try:
+                library = files("fourthgraph.stdlib").joinpath("contract.fth").read_bytes()
+            except OSError as error:
+                raise at.error("the bundled contract library is unavailable") from error
+            digest = sha256(library).hexdigest()
+            if digest != CONTRACT_LIBRARY_SHA256:
+                raise at.error("the bundled contract library is not the audited static adapter version")
+            dependency_sha256 = digest
             continue
         if at.kind != "word" or at.text != ":":
             raise at.error("only DECIMAL and colon definitions are supported")
@@ -263,6 +336,7 @@ def parse_contract(source: str, *, entry: str, source_path: Path | str | None = 
         meaningful = [item for item in body if item.kind != "comment"]
         is_builder = bool(meaningful and meaningful[0].kind == "word" and meaningful[0].name == "[']")
         if is_builder:
+            saw_builder = True
             if name.name == entry.casefold():
                 selected = (name, tuple(definitions), _read_contract(body, name, business))
             business.discard(name.name)
@@ -276,7 +350,7 @@ def parse_contract(source: str, *, entry: str, source_path: Path | str | None = 
     if selected is None:
         raise CompileError(f"undefined contract builder {entry!r}")
     contract_name, visible_defs, parsed = selected
-    name, inputs, outputs, roles = parsed
+    name, inputs, outputs, roles, allow_split = parsed
     frontend = SourceCompiler(_business_source(normalized, visible_defs), source_path=source_path)
     word = frontend.words.get(name)
     if word is None or name not in frontend.definitions:
@@ -287,4 +361,5 @@ def parse_contract(source: str, *, entry: str, source_path: Path | str | None = 
         raise contract_name.error("contract ports do not match the business word stack effect")
     at = frontend.definitions[name]
     return Contract(contract_name.text, word, SourceLocation(at.line, at.column, at.module or module),
-                    inputs, outputs, roles, True, sha256(source.encode("utf-8")).hexdigest())
+                    inputs, outputs, roles, True, sha256(source.encode("utf-8")).hexdigest(), allow_split,
+                    dependency_sha256)

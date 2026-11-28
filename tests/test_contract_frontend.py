@@ -1,9 +1,11 @@
 """Contract source is parsed statically, with authenticated effects deferred."""
 
 from pathlib import Path
+from hashlib import sha256
 import unittest
+from unittest.mock import patch
 
-from fourthgraph.compiler.contract_frontend import parse_contract
+from fourthgraph.compiler.contract_frontend import CONTRACT_LIBRARY_SHA256, linear_stages, parse_contract
 from fourthgraph.compiler.source import CompileError, evaluate
 
 
@@ -23,8 +25,72 @@ SOURCE = '''DECIMAL
   S" holder" 4G-AUTHORIZE ;
 '''
 
+MULTI = '''DECIMAL
+: INC ( x -- y ) 1+ ;
+: DOUBLE ( x -- y ) 2 * ;
+: FINISH ( x -- y flag ) DUP 100 U< IF 0 0= ELSE 0 THEN ;
+: FLOW ( x -- y flag ) INC DOUBLE FINISH ;
+: INC ( x -- y ) 1- ;
+: CONTRACT ( -- contract )
+  ['] FLOW 4G-CONTRACT
+  S" current" 4G-U32 S" start" 4G-PUBLIC 4G-CONSUME
+  S" next" 4G-U32 S" end" 4G-PUBLIC 4G-PRODUCE
+  4G-ACCEPT-FLAG
+  S" holder" 4G-AUTHORIZE ;
+'''
+
 
 class ContractFrontendTests(unittest.TestCase):
+    def test_only_pinned_bundled_contract_library_is_admitted(self):
+        source = 'REQUIRE stdlib/contract.fth\n' + SOURCE
+        contract = parse_contract(source, entry="counter")
+        self.assertEqual(contract.dependency_sha256, CONTRACT_LIBRARY_SHA256)
+        self.assertEqual(contract.source_sha256, sha256(source.encode()).hexdigest())
+        self.assertIsNone(parse_contract(SOURCE, entry="counter").dependency_sha256)
+        with patch('fourthgraph.compiler.contract_frontend.CONTRACT_LIBRARY_SHA256', '0' * 64):
+            with self.assertRaisesRegex(CompileError, 'not the audited'):
+                parse_contract(source, entry="counter")
+        invalid = (
+            'REQUIRE stdlib/other.fth\n' + SOURCE,
+            'DECIMAL REQUIRE stdlib/contract.fth\n' + SOURCE,
+            'REQUIRE stdlib/contract.fth DECIMAL\n' + SOURCE,
+            SOURCE + '\nREQUIRE stdlib/contract.fth\n',
+        )
+        for candidate in invalid:
+            with self.subTest(source=candidate), self.assertRaises(CompileError):
+                parse_contract(candidate, entry="counter")
+
+    def test_linear_stages_preserve_bound_words_and_source_order(self):
+        contract = parse_contract(MULTI, entry="contract", source_path=Path("multi.fth"))
+        stages = linear_stages(contract)
+        self.assertEqual(tuple(stage.name for stage in stages), ("inc@0", "double@1", "finish@2"))
+        self.assertEqual(tuple(stage.source.line for stage in stages), (5, 5, 5))
+        self.assertTrue(all(stage.source.module == "multi.fth" for stage in stages))
+        self.assertEqual(evaluate(stages[0].word, 9), (10,))
+        self.assertEqual(evaluate(contract.word, 9), (20, -1))
+        self.assertFalse(contract.allow_split)
+
+    def test_split_permission_is_explicit_and_single(self):
+        with_split = MULTI.replace('S" holder" 4G-AUTHORIZE',
+                                   'S" holder" 4G-AUTHORIZE 4G-ALLOW-SPLIT')
+        self.assertTrue(parse_contract(with_split, entry="contract").allow_split)
+        with self.assertRaisesRegex(CompileError, 'may appear once'):
+            parse_contract(with_split.replace('4G-ALLOW-SPLIT', '4G-ALLOW-SPLIT 4G-ALLOW-SPLIT'),
+                           entry="contract")
+
+    def test_linear_stage_extraction_rejects_unsafe_stack_shapes(self):
+        for expression in ("INC DUP DOUBLE FINISH", "INC 1+ FINISH", "FINISH"):
+            with self.subTest(expression=expression):
+                source = MULTI.replace('INC DOUBLE FINISH ;', expression + ' ;')
+                if expression == "INC DUP DOUBLE FINISH":
+                    source = source.replace('( x -- y flag ) INC DUP', '( x -- x y flag ) INC DUP')
+                    with self.assertRaises(CompileError):
+                        parse_contract(source, entry="contract")
+                else:
+                    contract = parse_contract(source, entry="contract")
+                    with self.assertRaises(CompileError):
+                        linear_stages(contract)
+
     def test_documented_contract_and_reference_vectors(self):
         contract = parse_contract(SOURCE, entry="counter", source_path=Path("counter.fth"))
         self.assertEqual(contract.name, "COUNTER")
@@ -75,7 +141,7 @@ class ContractFrontendTests(unittest.TestCase):
 
     def test_rejects_unbound_and_host_effects_without_running_them(self):
         cases = (
-            ('REQUIRE /tmp/side-effect.fth\n' + SOURCE, 'only DECIMAL'),
+            ('REQUIRE /tmp/side-effect.fth\n' + SOURCE, 'only line-leading REQUIRE'),
             (SOURCE.replace("['] ADVANCE?", "['] MISSING"), 'undefined business word'),
             (SOURCE.replace('4G-ACCEPT-FLAG', '4G-ACCEPT-FLAG BYE'), 'unsupported contract builder word'),
             (SOURCE.replace('DUP 100 U<', 'DUP bsv-lookup-utxo'), 'expected stack suffix'),

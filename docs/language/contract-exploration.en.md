@@ -1,10 +1,14 @@
-# Counter semantic CPN exploration
+# Counter and multi-stage semantic CPN exploration
 
 [简体中文](contract-exploration.md) · [Contract language design](contract-language.en.md) · [Worked examples](contract-examples.en.md)
 
 This example starts with an ordinary Forth computation and a build-time contract description to explore typed state, authorization and the semantic CPN. The language uses Forth 2012 as its semantic baseline and the compiler supports a statically analyzable subset. The `4G-` interface belongs to the explicit 4thGraph extension library. The contract portion requires a supported build environment. [Counter source](../../projects/workflow-examples/contract-counter.fth)
 
-The current frontend recognizes the `4G-` composition words statically. It does not yet load the contract library through `REQUIRE` or execute general host Forth. A build accepts restricted definitions from one source file, and its semantic graph represents the entry relation as one Transition. Automatic multi-stage partitioning and proof compilation are not connected to this entry point yet.
+The [contract host library](../../src/fourthgraph/stdlib/contract.fth) is a real Forth library: words such as `4G-CONTRACT` construct dictionary records containing an execution token, ports and roles. These records are not on-chain execution. The multi-stage example explicitly uses `REQUIRE stdlib/contract.fth`. The static frontend recognizes this fixed dependency and checks the packaged library against a pinned SHA-256; it does not execute arbitrary host Forth or imports, and reserved words cannot be redefined in the source. The report records the source and recognized library digests separately. They are not a complete build-environment fingerprint.
+
+Users may inspect and adjust CPN graphs and final Script; they do not have to preserve the compiler's initial output. The simulator accepts a caller-supplied graph and reports whether it still matches the graph generated from the source contract via `graph_matches_contract`. Computation currently uses the Forth words bound to the contract; relation identifiers in the graph do not load code. After editing a graph, lock or transaction, prior candidate reports and validation results do not automatically apply: rebuild and check the affected transaction bindings, signatures or proofs. This is not yet a general graph editor and it does not automatically revalidate manually edited Script.
+
+The current restricted frontend can retain an entry relation as a single Transition or represent qualifying direct sequential word calls as a linear multi-stage semantic graph. It is not a general Forth program partitioner, and graph steps are not necessarily independently deployable.
 
 ## Contract semantics
 
@@ -23,11 +27,11 @@ The value on the false path preserves the Forth stack effect. Deployment rules o
 
 The contract description yields a computation transition. It reads the current value, computes the result and flag, and consumes the current state and produces a successor when the acceptance and authorization conditions hold. Places in the semantic CPN describe logical state categories. Actual outpoints, amounts, locks and transaction output order are determined during later planning and binding. A candidate that carries state to a later transaction needs a successor output that carries or commits to the corresponding state and validation when it is spent. Consensus executes the lock for each actual input independently.
 
-The contract treats one state change as atomic. An execution using multiple transactions must identify the intermediate commits allowed by the contract, continuation conditions and who controls the resource during a pause. The source does not authorize such an intermediate commit.
+A complete state change is atomic unless the contract explicitly permits intermediate commits. Steps in the semantic graph are logical steps and do not themselves authorize transaction boundaries; multiple transactions also require actual successor locks, authorization, fees and continuation conditions. The single-stage counter below does not authorize an intermediate commit.
 
 ## Build entry
 
-The exploration entry accepts the same source and build-time word name and emits a JSON description of the semantic graph. `graph` contains ordered ports, `consume` and `produce` arcs, resource categories, types, visibility, roles and relation source position. The report also records source, relation and graph digests. Current identity binds the raw source and compiler version. Source imports and a full compiler dependency fingerprint are not supported yet.
+The exploration entry accepts the same source and build-time word name and emits a JSON description of the semantic graph. `graph` contains ordered ports, `consume` and `produce` arcs, resource categories, types, visibility, roles and relation source position. The report also records source, relation and graph digests. Graph identity includes the raw source, the recognized pinned contract-library digest if present, and compiler version. Arbitrary source imports and a full compiler dependency fingerprint are not supported.
 
 ```sh
 PYTHONPATH=src:. python -m fourthgraph.workflow.contract_plan \
@@ -60,4 +64,39 @@ PYTHONPATH=src:. bash tools/verify_node.sh --profile raised -- \
   python -m fourthgraph.replay.contract_counter --output workspace/contract-counter/replay.json
 ```
 
-The isolated run used BSV Node 1.2.3, pinned chain-gang, test keys and the `raised` node policy to complete `0 → 1 → 2`. Both engines rejected a wrong successor, a wrong holder and an old witness on a different actual parent output. The report records node admission, mining and Script results separately. This restricted template does not define an issuance anchor or asset provenance. Automatic partitioning, proof backends and general Forth contract lowering remain to be implemented. [Build entry](../../src/fourthgraph/workflow/contract_plan.py) · [Transaction lock](../../src/fourthgraph/workflow/contract_counter.py) · [Forth portability](forth-portability.en.md)
+The isolated run used BSV Node 1.2.3, pinned chain-gang, test keys and the `raised` node policy to complete `0 → 1 → 2`. Both engines rejected a wrong successor, a wrong holder and an old witness on a different actual parent output. The report records node admission, mining and Script results separately. This restricted template does not define an issuance anchor or asset provenance. General automatic partitioning, deployable proof backends and general Forth contract lowering remain to be implemented. [Build entry](../../src/fourthgraph/workflow/contract_plan.py) · [Transaction lock](../../src/fourthgraph/workflow/contract_counter.py) · [Forth portability](forth-portability.en.md)
+
+
+## Three-stage semantic graph and explicit splitting
+
+The [three-stage example](../../projects/workflow-examples/contract-partition.fth) defines ordinary Forth words `ADD-ONE`, `SCALE` and `ACCEPT-STATE`, called sequentially by `RUN`, and uses the library to declare public `u32` input and output, `holder` authorization and an acceptance flag. Linear extraction currently requires one input, one output and one role, direct sequential calls at the entry, one cell input and output for each earlier stage, and an additional flag at the final stage. Intermediate Places in the graph are `cell`; the graph alone does not establish that they are `u32`. A concrete backend must check stronger constraints.
+
+```text
+counter-state → ADD-ONE → __4g_value_0 → SCALE → __4g_value_1 → ACCEPT-STATE → counter-state
+```
+
+`ADD-ONE` increments a `u32` and wraps 2³² to zero; `SCALE` doubles its input and subtracts 2³² if it reaches or exceeds that value; `ACCEPT-STATE` preserves the value and returns true. For example, 4,294,967,295 proceeds as `0 → 0 → 0`. The following prints the graph and a simulation without cryptographic validation:
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.contract_plan \
+  projects/workflow-examples/contract-partition.fth \
+  --entry CONTRACT --value 4294967295 --role holder
+```
+
+With 64-bit Gforth installed (the example uses the literal 2³²), run the following from the repository root to add the library directory to its host search path, actually load the example and call both the contract and computation words. Output `-1 0` means true and the result 0. Constructing host records and running Forth do not generate or validate a transaction.
+
+```sh
+gforth -e "s\" $PWD/src/fourthgraph\" fpath also-path" \
+  projects/workflow-examples/contract-partition.fth \
+  -e 'CONTRACT DROP 4294967295 RUN . . cr bye'
+```
+
+`4G-ALLOW-SPLIT` explicitly permits public intermediate states and permanent prefix commits across transactions. Execution can pause while waiting for the holder's next signature, or remain partially completed; there is no automatic rollback, refund or liveness guarantee, and it does not authorize disclosure of private witnesses. Removing the word disallows intermediate commits. Permission to split does not mean every split is feasible or validated.
+
+The experimental [partition lock](../../src/fourthgraph/workflow/contract_partition.py) checks the compiled bytes of all three stages against the example and accepts only public `u32`, a single `holder` and the same state category. It can construct fused and serial lock alternatives. In the serial alternative each step requires the same holder's signature and uses PELS to constrain the actual successor UTXO; the first step checks the remaining fixed-fee budget. It is not an automatic optimizer for arbitrary programs. In an isolated BSV Node 1.2.3 `raised` regtest, the layouts were deployed independently: one fused and three serial actual spends were admitted and mined with a 10,000 sat fee per step, and the node and chain-gang rejected wrong state and signer cases. A roughly 2,182-byte transaction with a 1,000 sat step fee entered the pool but was not mined by the local miner. Script success, mempool admission, mining and fee policy are separate checks. Validate each actual deployment against the target node rules and fees; simulation or lock construction alone does not establish deployability.
+
+Anyone can create an output resembling phase 1 or phase 2. Validating the full history requires following every spend from a trusted phase 0 outpoint. This experiment establishes neither genesis provenance nor recursive proof.
+
+## Experimental circuit boundary
+
+The [counter Circom prototype](../../src/fourthgraph/verification/contract_counter_circuit.py) generates a circuit only for the accepted relation of the single-stage `ADVANCE?` above; rejected inputs have no satisfying witness. The current value and two 128-bit digest limbs are public inputs. The digest is merely a range-constrained value and does not authenticate an actual transaction. The prototype has no on-chain verifier, proving setup, holder authorization or transaction binding and is explicitly ineligible as a deployment candidate. It does not establish recursive proofs, zero-knowledge transaction assertions or a deployable proof backend for this example.
