@@ -88,7 +88,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-formulas \
     port-im z-im sharing ;
 ```
 
-这里的 `cpn-place`、`transition`、`arc` 和 `sharing` 是受限的构建期词，不是 Bitcoin Script opcode。当前 profile 只构造 `cell` 变量 place、读取端口和以零残差为接受条件的公式迁移；`sharing` 汇集指定 place 上同名端口，不能表达任意类型的 CPN。名称目前使用项目已有的 `bytes-hex` 字节字面量和命名辅助词，不声称已支持标准 Forth `S"`。图源码和被引用的公式源码在此直接输入 profile 中均不支持 `REQUIRE`；公式路径相对于图源码目录。该入口运行现有 Python 实现的 4thGraph Forth 编译器与求值器，而不是调用 Gforth 执行图源码；不引入 Go，也不是通用的 Forth 图语言。它适用于可信本地源码，现有展开步数限制不是恶意源码的资源沙箱。
+这里的 `cpn-place`、`transition`、`arc` 和 `sharing` 是受限的构建期词，不是 Bitcoin Script opcode。当前 profile 构造 `cell` 变量 place、以零残差为接受条件的公式迁移，以及下文所示的受限 evidence place 和 join；`sharing` 汇集指定 place 上同名端口，不能表达任意类型的 CPN。名称目前使用项目已有的 `bytes-hex` 字节字面量和命名辅助词，不声称已支持标准 Forth `S"`。图源码和被引用的公式源码在此直接输入 profile 中均不支持 `REQUIRE`；公式路径相对于图源码目录。该入口运行现有 Python 实现的 4thGraph Forth 编译器与求值器，而不是调用 Gforth 执行图源码；不引入 Go，也不是通用的 Forth 图语言。它适用于可信本地源码，现有展开步数限制不是恶意源码的资源沙箱。
 
 ```sh
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-cpn \
@@ -104,6 +104,47 @@ Forth 图源码以 `forth-cpn-source-sha256/1` 标识来源，模型采用单独
 
 ```sh
 PYTHONPATH=src:. python -m unittest tests.test_forth_typed_cpn -v
+```
+
+## 菱形断言与计算复用
+
+[菱形示例](../projects/workflow-examples/joint-complex-quadratic/diamond.fth)使用同一套 Forth 直接建图方式，定义四个公式迁移和三个 AND join。`evidence-place`、`out-arc` 和 `join` 是构建期图词；evidence place 表达逻辑依赖，并非已经认证的链上凭证。[公式](../projects/workflow-examples/joint-complex-quadratic/diamond-formulas.fth)均以零残差为接受条件：`A(re,im)=re`、`B(re,im)=im−1`、`C(re,im)=im²−1`。两个 A 实例以及其他公式均按相同顺序读取 `z_re, z_im`：
+
+```text
+A_ab ─┐                 ┌─ ev_ab ─┐
+      AND (ab) ─────────┘         │
+B ────┘                           AND (next) → ev_next
+A_ac ─┐                           │
+      AND (ac) ─────────┐         │
+C ────┘                 └─ ev_ac ─┘
+```
+
+将整个菱形合编为一个单输入 Script，并与未优化版本比较：
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/diamond.fth \
+  --output-dir /tmp/4thgraph-diamond-merged
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/diamond.fth --no-optimize
+```
+
+优化后的 Script 为 **57 字节**，未优化版本为 64 字节；前者的 SHA-256 是 `87f542aa90bbd5f582955c6e7e7f34106362c3daa8d7218184a450867034712b`。报告把两个 A 节点映射到同一个代表和谓词字节区间；Script 只检查一次 A，再检查 B 和 C，以短路合取保证整体成立。复用要求同一个 Script 的单次执行边界、源码路径及摘要、公式词、参与方、谓词身份、有序输入端口及 place 绑定、place 和公式声明范围均一致。同名或方程看起来相同不足以满足这些条件，也不会产生两个实体 evidence token。这是保守的局部编译优化，不是通用等价证明。
+
+合编目标仍要求所有谓词按相同顺序读取同两个变量 place、无参数，并满足受限的 ScriptNum 布局。例如，[diamond-w.fth](../projects/workflow-examples/joint-complex-quadratic/diamond-w.fth) 将第二条分支连接到不同 place，合编目标会明确拒绝。报告列出源码和图身份、图的边、节点代表及 Script 字节区间；它不创建 UTXO、交易或认证 evidence。
+
+拆分选项会输出 40 和 44 字节的两个**诊断性分支 Script**，但整体结果是 `unsupported`，退出码为 2：
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/diamond.fth \
+  --layout split --output-dir /tmp/4thgraph-diamond-split
+```
+
+两个独立 Script 无法证明两条分支读取了相同值，也无法认证最终 `next` join，因此不能把它们当作完整菱形的实现或跨交易证明。两种布局均不提供交易绑定或授权。离线合成的 chain-gang 测试对照优化前后的通过与拒绝样例，并在禁用 JSON 的条件下检查建图：
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_forth_cpn_diamond -v
 ```
 
 ## 重用证据的边界

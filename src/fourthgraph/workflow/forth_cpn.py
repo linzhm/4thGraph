@@ -58,14 +58,29 @@ class _GraphBuilder:
             raise CompileError('place bounds must be an inclusive integer interval')
         self.places.append(Place(name, 'cell', metadata={'kind': 'variable', 'min': lower, 'max': upper}))
 
+    def evidence_place(self, name):
+        name = _text(name, 'evidence place')
+        if self.pending is not None or self.transitions:
+            raise CompileError('all places must be declared before transitions')
+        if len(self.places) >= MAX_PLACES or any(item.name == name for item in self.places):
+            raise CompileError('duplicate place or place limit exceeded')
+        self.places.append(Place(name, 'cell', metadata={'kind': 'evidence'}))
+
     def _finish_transition(self):
         if self.pending is None:
             return
-        name, word, party, source, inputs = self.pending
+        name, word, party, source, inputs, outputs = self.pending
         if not inputs:
             raise CompileError(f'{name}: a formula transition must have inputs')
-        self.transitions.append(Transition(name, tuple(inputs), (), word,
-            {'party': party, 'source': source, 'arguments': [arc.name for arc in inputs], 'accept': 'zero'}))
+        if word is None:
+            if len(inputs) < 2 or len(outputs) != 1:
+                raise CompileError(f'{name}: a join must have at least two inputs and one output')
+            metadata = {'kind': 'join', 'accept': 'all'}
+        else:
+            if len(outputs) > 1:
+                raise CompileError(f'{name}: a formula transition has at most one evidence output')
+            metadata = {'party': party, 'source': source, 'arguments': [arc.name for arc in inputs], 'accept': 'zero'}
+        self.transitions.append(Transition(name, tuple(inputs), tuple(outputs), word, metadata))
         self.pending = None
 
     def transition(self, name, word, party, source):
@@ -76,7 +91,16 @@ class _GraphBuilder:
         self._finish_transition()
         if len(self.transitions) >= MAX_TRANSITIONS or any(item.name == name for item in self.transitions):
             raise CompileError('duplicate transition or transition limit exceeded')
-        self.pending = (name, word, party, source, [])
+        self.pending = (name, word, party, source, [], [])
+
+    def join(self, name):
+        name = _text(name, 'join')
+        if self.shares:
+            raise CompileError('all transitions must precede sharing declarations')
+        self._finish_transition()
+        if len(self.transitions) >= MAX_TRANSITIONS or any(item.name == name for item in self.transitions):
+            raise CompileError('duplicate transition or transition limit exceeded')
+        self.pending = (name, None, None, None, [], [])
 
     def arc(self, port, place):
         port, place = _text(port, 'port'), _text(place, 'input place')
@@ -85,12 +109,31 @@ class _GraphBuilder:
         inputs = self.pending[4]
         if not any(item.name == place for item in self.places):
             raise CompileError(f'unknown input place {place!r}')
+        place_kind = next(item.metadata['kind'] for item in self.places if item.name == place)
+        expected_kind = 'evidence' if self.pending[1] is None else 'variable'
+        if place_kind != expected_kind:
+            raise CompileError(f'{expected_kind} input place required')
         if any(item.name == port or item.place == place for item in inputs):
             raise CompileError('duplicate input port or place on transition')
         self.arc_count += 1
         if self.arc_count > MAX_ARCS:
             raise CompileError('arc limit exceeded')
         inputs.append(Arc(port, place, 'cell'))
+
+    def out_arc(self, port, place):
+        port, place = _text(port, 'port'), _text(place, 'output place')
+        if self.pending is None:
+            raise CompileError('output arc requires a transition')
+        outputs = self.pending[5]
+        target = next((item for item in self.places if item.name == place), None)
+        if target is None or target.metadata.get('kind') != 'evidence':
+            raise CompileError('output arc requires a declared evidence place')
+        if any(item.name == port or item.place == place for item in outputs):
+            raise CompileError('duplicate output port or place on transition')
+        self.arc_count += 1
+        if self.arc_count > MAX_ARCS:
+            raise CompileError('arc limit exceeded')
+        outputs.append(Arc(port, place, 'cell'))
 
     def sharing(self, port, place):
         port, place = _text(port, 'shared port'), _text(place, 'shared place')
@@ -144,8 +187,11 @@ def load_forth_graph(path):
     raw = _read(path, 1024 * 1024)
     builder = _GraphBuilder()
     words = {'cpn-place': _primitive('bytes cell cell', builder.place),
+             'evidence-place': _primitive('bytes', builder.evidence_place),
              'transition': _primitive('bytes bytes bytes bytes', builder.transition),
+             'join': _primitive('bytes', builder.join),
              'arc': _primitive('bytes bytes', builder.arc),
+             'out-arc': _primitive('bytes bytes', builder.out_arc),
              'sharing': _primitive('bytes bytes', builder.sharing)}
     allowed = {id(value) for value in words.values()}
 

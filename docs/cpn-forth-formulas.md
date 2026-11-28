@@ -88,7 +88,7 @@ The narrow [direct graph source](../projects/workflow-examples/joint-complex-qua
     port-im z-im sharing ;
 ```
 
-`cpn-place`, `transition`, `arc`, and `sharing` are narrow build-time words, not Bitcoin Script opcodes. This profile constructs only `cell` variable places, input ports, and formula transitions that accept a zero residual; `sharing` gathers equally named ports on the selected place, and does not express arbitrary CPNs. Names currently use the project's existing `bytes-hex` byte literal and named helper words; this does not claim support for standard Forth `S"`. In this direct profile `REQUIRE` is unsupported in both graph and referenced formula sources; formula paths are relative to the graph source directory. This entry executes the existing Python implementation of the 4thGraph Forth compiler and evaluator, not Gforth for the graph source. It introduces no Go dependency and is not a general Forth graph language. It is for trusted local sources; the existing expansion limit is not a resource sandbox for malicious sources.
+`cpn-place`, `transition`, `arc`, and `sharing` are narrow build-time words, not Bitcoin Script opcodes. This profile constructs `cell` variable places, formula transitions that accept a zero residual, and the restricted evidence places and joins illustrated below; `sharing` gathers equally named ports on the selected place. It does not express arbitrary CPNs. Names currently use the project's existing `bytes-hex` byte literal and named helper words; this does not claim support for standard Forth `S"`. In this direct profile `REQUIRE` is unsupported in both graph and referenced formula sources; formula paths are relative to the graph source directory. This entry executes the existing Python implementation of the 4thGraph Forth compiler and evaluator, not Gforth for the graph source. It introduces no Go dependency and is not a general Forth graph language. It is for trusted local sources; the existing expansion limit is not a resource sandbox for malicious sources.
 
 ```sh
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-cpn \
@@ -104,6 +104,47 @@ After installing the pinned chain-gang dependency, run the following [end-to-end
 
 ```sh
 PYTHONPATH=src:. python -m unittest tests.test_forth_typed_cpn -v
+```
+
+## An assertion diamond and shared computation
+
+The [diamond](../projects/workflow-examples/joint-complex-quadratic/diamond.fth) uses the same direct Forth construction for four formula transitions and three AND joins. `evidence-place`, `out-arc`, and `join` are build-time graph words; the evidence places describe logical dependencies, not authenticated on-chain receipts. The [formulas](../projects/workflow-examples/joint-complex-quadratic/diamond-formulas.fth) use zero residuals: `A(re,im)=re`, `B(re,im)=im−1`, and `C(re,im)=im²−1`. Both instances of A and the other formulas read the same ordered places `z_re, z_im`:
+
+```text
+A_ab ─┐                 ┌─ ev_ab ─┐
+      AND (ab) ─────────┘         │
+B ────┘                           AND (next) → ev_next
+A_ac ─┐                           │
+      AND (ac) ─────────┐         │
+C ────┘                 └─ ev_ac ─┘
+```
+
+Compile the entire diamond into one single-input Script and compare with the unoptimized version:
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/diamond.fth \
+  --output-dir /tmp/4thgraph-diamond-merged
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/diamond.fth --no-optimize
+```
+
+The optimized Script is **57 bytes**, compared with 64 bytes without optimization. Its SHA-256 is `87f542aa90bbd5f582955c6e7e7f34106362c3daa8d7218184a450867034712b`. The report maps both A nodes to one representative and the same predicate segment; the Script checks A once, then B and C, with a short-circuit conjunction. Reuse requires the same single-Script execution boundary, source path and hash, formula word, party, predicate identity, ordered input ports and place bindings, and declared place and formula ranges. Identical names or equations alone do not establish those conditions. No two physical evidence tokens are produced. This is a conservative local compilation optimization, not a general equivalence proof.
+
+The supported merged target still requires the same two ordered variable places for every predicate, no parameters, and the restricted ScriptNum layout. For example, [diamond-w.fth](../projects/workflow-examples/joint-complex-quadratic/diamond-w.fth) connects the second branch to different places; it is rejected as unsupported by the merged target. The report lists source and graph identities, graph edges, node representatives and Script byte segments. It does not create UTXOs, transactions or authenticated evidence.
+
+The split option emits two **diagnostic branch Scripts**, 40 and 44 bytes, but the overall result is `unsupported` and exits with code 2:
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/diamond.fth \
+  --layout split --output-dir /tmp/4thgraph-diamond-split
+```
+
+The two independent Scripts do not establish that both branches saw the same values, nor do they authenticate the final `next` join. They must not be treated as an implementation of the complete diamond or a cross-transaction proof. Neither layout provides transaction binding or authorization. Offline synthetic chain-gang tests compare the optimized and unoptimized Scripts on accepted and rejected inputs, and test graph construction with JSON disabled:
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_forth_cpn_diamond -v
 ```
 
 ## Receipt reuse boundary
