@@ -45,9 +45,9 @@ def _structure(graph):
                 consumers[a.place].append(t.name)
         else:
             if (not t.word or set(t.metadata) != {'party', 'source', 'arguments', 'accept'}
-                    or t.metadata['accept'] != 'zero' or len(t.inputs) != 2
+                    or t.metadata['accept'] != 'zero' or not t.inputs
                     or any(a.count != 1 or a.place not in variables for a in t.inputs)):
-                raise PathError('diamond formula must read two variable places and produce evidence')
+                raise PathError('diamond formula must read one or more variable places and produce evidence')
             leaves.append(t)
     if set(producers) != evidence:
         raise PathError('every diamond evidence place must have exactly one producer')
@@ -107,7 +107,8 @@ def _key(row, domains, source_id, boundary):
                    tuple(arg['formula_bounds_inclusive'])) for arg in row['inputs']))
 
 
-def _compile_boundary(graph, leaves, shares, full_model, domains, source_id, boundary, optimize):
+def _compile_boundary(graph, leaves, shares, full_model, domains, source_id, boundary, optimize,
+                      allow_input_subsets):
     rows = {r['transition']: r for r in full_model['rules']}
     representatives, chosen, seen = {}, [], {}
     for t in leaves:
@@ -129,7 +130,8 @@ def _compile_boundary(graph, leaves, shares, full_model, domains, source_id, bou
     reduced_model['must_share'] = [[{'transition': t, 'port': p} for t, p in group]
                                    for group in reduced_shares]
     reduced_domains = {p.name: domains[p.name] for p in reduced_graph.places}
-    mapping = compile_assertion_mapping(reduced_model, reduced_domains, {}, target='script', typed_graph=reduced_graph)
+    mapping = compile_assertion_mapping(reduced_model, reduced_domains, {}, target='script',
+                                        typed_graph=reduced_graph, allow_input_subsets=allow_input_subsets)
     nodes = []
     for t in leaves:
         representative = representatives[t.name]
@@ -174,14 +176,15 @@ def _edges(graph, nodes=(), transitions=None):
     return result
 
 
-def compile_forth_diamond(path, *, layout='merged', optimize=True, evidence=None):
+def compile_forth_diamond(path, *, layout='merged', optimize=True, evidence=None, allow_input_subsets=False):
     """Compile the complete diamond or return independent, unauthenticated parts.
 
     `evidence` is reserved solely to reject imported evidence: no mechanism to
     authenticate a foreign predicate result or a cross-boundary binding exists.
     """
-    if layout not in ('merged', 'split') or type(optimize) is not bool:
-        raise PathError('diamond layout must be merged or split and optimize must be boolean')
+    if (layout not in ('merged', 'split', 'split-same-script') or type(optimize) is not bool
+            or type(allow_input_subsets) is not bool):
+        raise PathError('diamond layout must be merged, split or split-same-script; options must be boolean')
     if evidence is not None:
         return {'status': 'unsupported', 'artifact': None, 'parts': [],
                 'diagnostics': [{'code': 'external_evidence_unsupported',
@@ -200,14 +203,37 @@ def compile_forth_diamond(path, *, layout='merged', optimize=True, evidence=None
     graph_view = describe_typed_net(graph)
     identity = typed_model_digest({'source_identity': source_id, 'graph': graph_view,
                                    'formula_projection_sha256': model_digest})
-    report = {'layout': layout, 'optimize': optimize, 'source_identity': source_id,
+    report = {'layout': layout, 'optimize': optimize, 'allow_input_subsets': allow_input_subsets,
+              'source_identity': source_id,
               'graph_identity': identity, 'graph': graph_view, 'root': root,
               'edges': _edges(graph), 'warnings': warnings, 'artifact': None, 'parts': [],
               'scope': 'local compilation identity; no cross-boundary proof, transaction binding or authorization'}
-    if layout == 'merged':
-        part = _compile_boundary(graph, leaves, shares, model, domains, source_id, 'merged', optimize)
+    if layout in ('merged', 'split-same-script'):
+        boundary = 'merged' if layout == 'merged' else 'split-same-script'
+        part = _compile_boundary(graph, leaves, shares, model, domains, source_id, boundary, optimize,
+                                 allow_input_subsets)
         report.update(part)
         report['edges'] = _edges(graph, part['nodes'])
+        if layout == 'split-same-script':
+            # These are logical branches in the one actual Script, not
+            # separately authenticated Script artifacts or evidence tokens.
+            report['scope'] = (('one Script execution boundary for both logical branches; '
+                                'no independent locks, transaction binding or authorization')
+                               if part['status'] == 'compiled' else
+                               'requested same-Script execution is unsupported; no Script artifact was emitted')
+            report['logical_stages'] = []
+            for arc in producers[root].inputs:
+                branch = producers[arc.place]
+                names = {producers[a.place].name for a in branch.inputs}
+                nodes = [node for node in part['nodes'] if node['transition'] in names]
+                artifact = part['artifact']
+                report['logical_stages'].append({
+                    'root': arc.place, 'transition': branch.name, 'boundary': boundary,
+                    'status': part['status'], 'nodes': nodes,
+                    'edges': _edges(graph, nodes, names | {branch.name}),
+                    'artifact_reference': ({'kind': 'same_script', 'sha256': artifact['sha256']}
+                                           if artifact is not None else None),
+                })
         return report
     for arc in producers[root].inputs:
         branch_root = arc.place
@@ -215,7 +241,7 @@ def compile_forth_diamond(path, *, layout='merged', optimize=True, evidence=None
         names = {producers[a.place].name for a in branch.inputs}
         branch_leaves = tuple(t for t in leaves if t.name in names)
         part = _compile_boundary(graph, branch_leaves, shares, model, domains, source_id,
-                                 'split:' + branch_root, optimize)
+                                 'split:' + branch_root, optimize, allow_input_subsets)
         part['root'] = branch_root
         part['edges'] = _edges(graph, part['nodes'], names | {branch.name})
         report['parts'].append(part)

@@ -131,7 +131,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamo
 
 优化后的 Script 为 **57 字节**，未优化版本为 64 字节；前者的 SHA-256 是 `87f542aa90bbd5f582955c6e7e7f34106362c3daa8d7218184a450867034712b`。报告把两个 A 节点映射到同一个代表和谓词字节区间；Script 只检查一次 A，再检查 B 和 C，以短路合取保证整体成立。复用要求同一个 Script 的单次执行边界、源码路径及摘要、公式词、参与方、谓词身份、有序输入端口及 place 绑定、place 和公式声明范围均一致。同名或方程看起来相同不足以满足这些条件，也不会产生两个实体 evidence token。这是保守的局部编译优化，不是通用等价证明。
 
-合编目标仍要求所有谓词按相同顺序读取同两个变量 place、无参数，并满足受限的 ScriptNum 布局。例如，[diamond-w.fth](../projects/workflow-examples/joint-complex-quadratic/diamond-w.fth) 将第二条分支连接到不同 place，合编目标会明确拒绝。报告列出源码和图身份、图的边、节点代表及 Script 字节区间；它不创建 UTXO、交易或认证 evidence。
+未启用下文的多输入 profile 时，合编目标仍要求所有谓词按相同顺序读取同两个变量 place、无参数，并满足受限的 ScriptNum 布局。例如，[diamond-w.fth](../projects/workflow-examples/joint-complex-quadratic/diamond-w.fth) 将第二条分支连接到不同 place，该默认目标会明确拒绝。报告列出源码和图身份、图的边、节点代表及 Script 字节区间；它不创建 UTXO、交易或认证 evidence。
 
 拆分选项会输出 40 和 44 字节的两个**诊断性分支 Script**，但整体结果是 `unsupported`，退出码为 2：
 
@@ -145,6 +145,34 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamo
 
 ```sh
 PYTHONPATH=src:. python -m unittest tests.test_forth_cpn_diamond -v
+```
+
+## 对固定多项式的根断言进行汇合
+
+Forth 图 [g2](../projects/workflow-examples/joint-complex-quadratic/quadratic-roots-g2.fth) 和 [g3](../projects/workflow-examples/joint-complex-quadratic/quadratic-roots-g3.fth) 将菱形扩展为受限的 `x²−k` 示例。生成的 Script 依次接收栈顶值 `task, ki, kc, l1, r1, l2, r2, n`，这些值均由 Script 自身检查；下方栈前缀会保留，该断言本身不强制 clean stack。g2 和 g3 图分别将 `task` 固定在单点范围 `[2,2]` 和 `[3,3]`；生成的范围守卫会对实际输入执行检查。这里多项式的 `x²−k` 形式由 [Forth 公式](../projects/workflow-examples/joint-complex-quadratic/quadratic-roots-formulas.fth)固定，不是任意多项式系数输入。
+
+共享的 A 检查要求 `task = ki = kc`。B 检查 `ki ∈ {2,3}`、四个端点严格按 `(-2,-1,1,2)` 排列，并计算两个端点积 `f(l1)f(r1) = f(l2)f(r2) = -2`。根据介值定理，这两个不相交的开区间各至少有一个实根；因为 `x²−k` 是二次多项式、最多两个根，所以每个区间恰有一个根。C 实际计算判别式 `4kc`，要求它为 8 或 12，并检查 `n = 2`；根据二次方程判别式定理恰有两个不同实根。C 不只是检查输入的 `n` 等于二。各项检查均为零残差 Script 谓词；端点和根数都是 Script 的实际输入，不是仅由宿主断言。
+
+```sh
+# 编译一个 Script，在同一个 Script 内报告两个逻辑阶段。
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-roots-g2.fth \
+  --allow-input-subsets --layout split-same-script --output-dir /tmp/4thgraph-roots-g2
+
+# 编译独立的 k=3 任务；省略 --layout 时使用 merged。
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-roots-g3.fth \
+  --allow-input-subsets
+```
+
+显式启用的 profile 允许各谓词读取有界输入 place 的不同子集，并保守检查公式中间值是否处于 portable ScriptNum 范围内；无法支持的范围会被拒绝。对每个任务，`merged` 和 `split-same-script` 生成**同一个 445 字节 Script**；后者将 `ab`、`ac` 报告为这个 Script 内的逻辑阶段，而非两个锁。关闭优化后为 482 字节。g2 Script 的 SHA-256 为 `7c15b3d17660f1a6db831cebdaeb7bcf6e2e90fcd7ae6431a04be6af8d5e9d5a`，g3 为 `815fde866d924f2f1e525e8bc8adb2e000644646efdc0352c78a355e86bd1971`；报告将两个 A 节点映射到同一谓词字节段。这些是示例产物大小，不是交易费或证明生成成本。
+
+从 Forth 图投影出的独立 B、C 叶子锁在测试示例中分别为 288 和 98 字节。即使两个输入来自不同问题，每个锁仍可能各自通过；它们既不互相认证，也不认证目标任务。完整的单 Script join 重新执行两条分支检查，并通过 A 和任务守卫拒绝这种混合；它不会将外部锁的成功直接用作证明。原有 `split` 布局整体仍为 `unsupported`：独立分支产物不能认证最终 join，而同 Script 逻辑阶段也不提供跨输入或跨交易绑定、授权或零知识证明。
+
+[测试](../tests/test_forth_root_join.py)使用固定版 chain-gang 对两个任务和两种布局进行离线复放，交易为未出资合成交易（activation height 2、UTXO height 3、spend height 4）。测试覆盖合法证据、混合任务系数、错误的单点任务、重复或错误区间、错误根数、无效输入，以及各自通过但被 join 拒绝的混合叶子输入。这是限定条件下的本地引擎验证，并非网络结算，也不是通用实根证明器。
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_forth_root_join -v
 ```
 
 ## 重用证据的边界

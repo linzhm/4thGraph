@@ -131,7 +131,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamo
 
 The optimized Script is **57 bytes**, compared with 64 bytes without optimization. Its SHA-256 is `87f542aa90bbd5f582955c6e7e7f34106362c3daa8d7218184a450867034712b`. The report maps both A nodes to one representative and the same predicate segment; the Script checks A once, then B and C, with a short-circuit conjunction. Reuse requires the same single-Script execution boundary, source path and hash, formula word, party, predicate identity, ordered input ports and place bindings, and declared place and formula ranges. Identical names or equations alone do not establish those conditions. No two physical evidence tokens are produced. This is a conservative local compilation optimization, not a general equivalence proof.
 
-The supported merged target still requires the same two ordered variable places for every predicate, no parameters, and the restricted ScriptNum layout. For example, [diamond-w.fth](../projects/workflow-examples/joint-complex-quadratic/diamond-w.fth) connects the second branch to different places; it is rejected as unsupported by the merged target. The report lists source and graph identities, graph edges, node representatives and Script byte segments. It does not create UTXOs, transactions or authenticated evidence.
+Without the opt-in multi-input profile described below, the merged target requires the same two ordered variable places for every predicate, no parameters, and the restricted ScriptNum layout. For example, [diamond-w.fth](../projects/workflow-examples/joint-complex-quadratic/diamond-w.fth) connects the second branch to different places; it is rejected by that default target. The report lists source and graph identities, graph edges, node representatives and Script byte segments. It does not create UTXOs, transactions or authenticated evidence.
 
 The split option emits two **diagnostic branch Scripts**, 40 and 44 bytes, but the overall result is `unsupported` and exits with code 2:
 
@@ -145,6 +145,34 @@ The two independent Scripts do not establish that both branches saw the same val
 
 ```sh
 PYTHONPATH=src:. python -m unittest tests.test_forth_cpn_diamond -v
+```
+
+## Joining root claims for a fixed polynomial
+
+The Forth graphs [g2](../projects/workflow-examples/joint-complex-quadratic/quadratic-roots-g2.fth) and [g3](../projects/workflow-examples/joint-complex-quadratic/quadratic-roots-g3.fth) extend the diamond to a narrow `x²−k` example. The generated Script receives the ordered top-of-stack values `task, ki, kc, l1, r1, l2, r2, n`; every value is checked by the Script itself. A lower stack prefix is preserved, and this assertion alone does not impose clean stack. The g2 and g3 graphs fix `task` respectively to the singleton ranges `[2,2]` and `[3,3]`; the emitted range guard enforces that choice on the actual input. Here the polynomial shape `x²−k` is fixed by the [Forth formulas](../projects/workflow-examples/joint-complex-quadratic/quadratic-roots-formulas.fth), not supplied as arbitrary polynomial coefficients.
+
+The shared A check enforces `task = ki = kc`. B checks `ki ∈ {2,3}`, the exact ordered endpoints `(-2,-1,1,2)`, and both products `f(l1)f(r1) = f(l2)f(r2) = -2`. The intermediate value theorem therefore gives at least one real root in each disjoint open interval; since `x²−k` has degree two and at most two roots, each interval has exactly one. C calculates the actual discriminant `4kc`, requires it to be 8 or 12, and checks `n = 2`; the quadratic discriminant theorem gives exactly two distinct real roots. The C check is more than a claim that the supplied `n` equals two. All checks are zero-residual Script predicates; endpoints and root count are actual Script inputs, not host-only assertions.
+
+```sh
+# Compile one Script, with two reported logical stages inside that same Script.
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-roots-g2.fth \
+  --allow-input-subsets --layout split-same-script --output-dir /tmp/4thgraph-roots-g2
+
+# Compile the separate k=3 task; omit --layout for merged.
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-diamond \
+  projects/workflow-examples/joint-complex-quadratic/quadratic-roots-g3.fth \
+  --allow-input-subsets
+```
+
+The opt-in profile permits predicates to read different subsets of the bounded input places. It conservatively checks that formula intermediate values remain within the portable ScriptNum range; unsupported bounds are rejected. For each task, `merged` and `split-same-script` produce the **same one 445-byte Script**; the latter reports the `ab` and `ac` logical stages against that same Script, not two locks. Disabling optimization yields 482 bytes. The g2 Script SHA-256 is `7c15b3d17660f1a6db831cebdaeb7bcf6e2e90fcd7ae6431a04be6af8d5e9d5a`, and g3's is `815fde866d924f2f1e525e8bc8adb2e000644646efdc0352c78a355e86bd1971`. The report maps both A nodes to one predicate segment. These are example artifact sizes, not transaction fees or proof-generation costs.
+
+Independent B and C leaf locks projected from the Forth graph are 288 and 98 bytes in the tested example. Each can accept its own valid inputs even when the two inputs refer to different problems; neither authenticates the other or the task. The complete one-Script join re-executes both branch checks and rejects that mixture by checking A and the task guard; it does not consume success from external locks as a proof. The old `split` layout still returns overall `unsupported`: separate branch artifacts are not an authenticated final join, and the same-script logical stages do not provide cross-input or cross-transaction binding, authorization, or a zero-knowledge proof.
+
+The [tests](../tests/test_forth_root_join.py) replay both tasks and layouts in pinned chain-gang using unfunded synthetic transactions (activation height 2, UTXO height 3, spend height 4). They cover valid certificates, mixed task coefficients, the wrong singleton task, repeated or invalid intervals, incorrect counts, malformed inputs, and independent leaves that individually pass a mixed case rejected by the join. This is local engine evidence under those conditions, not network settlement or a general real-root prover.
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_forth_root_join -v
 ```
 
 ## Receipt reuse boundary

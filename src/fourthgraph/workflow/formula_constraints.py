@@ -14,7 +14,7 @@ import re
 import struct
 
 from fourthgraph.bsv.evaluate import evaluate as evaluate_script
-from fourthgraph.bsv.script import asm, decode_num, encode_num, script_operations
+from fourthgraph.bsv.script import asm, decode_num, encode_num, number, script_operations
 from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.compiler.source import CompileError, Tokens
 from fourthgraph.compiler.ranges import PORTABLE_SCRIPT_INT, script_num_checks
@@ -258,9 +258,11 @@ def _compile_graph_model(graph, must_share, *, root, graph_view, identity, typed
     return model, runtime, variables, params, warnings
 
 
-def compile_assertion_mapping(model, variables, params, *, target='local', typed_graph=None):
+def compile_assertion_mapping(model, variables, params, *, target='local', typed_graph=None,
+                              allow_input_subsets=False):
     """Compile an assertion mapping, rechecking mutable caller-owned models."""
-    return _compile_assertion_mapping(model, variables, params, target=target, typed_graph=typed_graph)
+    return _compile_assertion_mapping(model, variables, params, target=target, typed_graph=typed_graph,
+                                      allow_input_subsets=allow_input_subsets)
 
 
 def compile_typed_assertions(graph, must_share, *, source_id, root, target='script'):
@@ -277,8 +279,84 @@ def compile_typed_assertions(graph, must_share, *, source_id, root, target='scri
     return compiled, mapping
 
 
+def _compile_subset_script(result, variables, rules):
+    """Assemble selected predicate arguments from one immutable input stack.
+
+    This is an opt-in generalization of the existing same-pair Script target.
+    Every guard and predicate consumes a copy, so all checks see exactly the
+    same original Script values within this execution boundary.
+    """
+    order = list(variables)
+    positions = {place: index for index, place in enumerate(order)}
+    count = len(order)
+    script, segments = bytearray(), []
+
+    def append(kind, code, **metadata):
+        start = len(script)
+        script.extend(code)
+        segments.append({'kind': kind, 'start': start, 'end_exclusive': len(script), **metadata})
+
+    for place in order:
+        depth = count - 1 - positions[place]
+        code = number(depth) + asm('OP_PICK') + script_num_checks(variables[place]) + asm('OP_DROP')
+        append('input_guard', code, place=place, stack_depth_from_top=depth,
+               checks=['canonical ScriptNum', 'declared inclusive range'])
+    for index, rule in enumerate(rules):
+        for arg_index, arg in enumerate(rule['inputs']):
+            place = arg['place']
+            depth = count - 1 - positions[place] + arg_index
+            append('shared_input_copy', number(depth) + asm('OP_PICK'),
+                   transition=rule['transition'], place=place, argument_index=arg_index,
+                   stack_depth_from_top=depth)
+        append('predicate', bytes.fromhex(rule['predicate_script_hex']), transition=rule['transition'],
+               predicate_sha256=rule['predicate_script_sha256'], static_occurrences=1,
+               runtime='at most once; earlier rejection short-circuits')
+        if index + 1 < len(rules):
+            append('and_verify', asm('OP_VERIFY'), transition=rule['transition'])
+    # Each predicate consumed only copied arguments. Preserve the last Boolean
+    # temporarily while removing exactly the original N inputs, leaving any
+    # earlier caller stack prefix and altstack prefix unchanged.
+    cleanup = asm('OP_TOALTSTACK') + asm('OP_2DROP') * (count // 2)
+    if count % 2:
+        cleanup += asm('OP_DROP')
+    append('input_cleanup', cleanup + asm('OP_FROMALTSTACK'))
+
+    def reference(segment):
+        return {'start': segment['start'], 'end_exclusive': segment['end_exclusive']}
+
+    for edge in result['edges']:
+        place, transition, arg_index = edge['source_place'], edge['consumer_transition'], edge['argument_index']
+        edge['enforcement'] = 'ordered input place copied from the original shared Script stack with OP_PICK'
+        guard = next(s for s in segments if s['kind'] == 'input_guard' and s['place'] == place)
+        predicate = next(s for s in segments if s['kind'] == 'predicate' and s['transition'] == transition)
+        copying = next(s for s in segments if s['kind'] == 'shared_input_copy'
+                       and s['transition'] == transition and s['argument_index'] == arg_index)
+        edge['artifact_references'] = {'input_guard': reference(guard), 'predicate': reference(predicate),
+                                       'shared_input_copy': reference(copying),
+                                       'input_mode': 'picked from original shared stack',
+                                       'stack_depth_from_top': count - 1 - positions[place],
+                                       'copy_depth_from_top': copying['stack_depth_from_top']}
+    for shared in result['shared_values']:
+        shared['enforcement'] = 'all consumers copy the same original place value with OP_PICK'
+    result['conjunction']['artifact_references'] = {
+        'and_verify': [{'transition': s['transition'], **reference(s)}
+                       for s in segments if s['kind'] == 'and_verify'],
+        'final_predicate': reference(next(s for s in segments
+                                          if s['kind'] == 'predicate' and s['transition'] == rules[-1]['transition']))}
+    result['artifact'] = {'kind': 'single_input_locking_script', 'script_hex': script.hex(),
+                          'sha256': sha256(script).hexdigest(), 'bytes': len(script), 'segments': segments,
+                          'initial_stack_bottom_to_top': ['...stack_prefix', *order],
+                          'final_stack': 'unchanged stack prefix followed by one Boolean acceptance flag',
+                          'clean_stack_assumption': False,
+                          'not_enforced': ['transaction or cross-input binding', 'holder authorization',
+                                           'semantic claims beyond the compiled predicates']}
+    result['scope'] = ('single-input Script over bounded integer places; predicates share copied values '
+                       'within one execution; no transaction or cross-input binding or authorization')
+    return result
+
+
 def _compile_assertion_mapping(model, variables, params, *, target='local', typed_graph=None,
-                               _verified_native_digest=None):
+                               _verified_native_digest=None, allow_input_subsets=False):
     """Map actual formula arcs to their local or single-Script enforcement.
 
     The source-bound model is not modified: its historical digest remains the
@@ -286,9 +364,13 @@ def _compile_assertion_mapping(model, variables, params, *, target='local', type
     from that model and the same predicate bytes used for candidate checks.
     Callers must supply a model obtained from trusted local compile_model;
     a self-declared model and digest alone do not authenticate a source file.
-    A script target is deliberately narrow: two shared variable places, no
-    parameters, and every predicate consumes exactly that same ordered pair.
+    The default Script target requires two shared variables in the same order.
+    The opt-in subset mode accepts one to 64 bounded variable places and
+    copies each predicate's ordered inputs from a common Script stack. Neither
+    mode authenticates transaction or cross-input bindings.
     """
+    if type(allow_input_subsets) is not bool:
+        raise PathError('allow_input_subsets must be boolean')
     if target not in ('local', 'script', 'chain'):
         raise PathError('assertion target must be local, script, or chain')
     # Do not accept a range or value dictionary that describes a different
@@ -414,15 +496,40 @@ def _compile_assertion_mapping(model, variables, params, *, target='local', type
     if target == 'local':
         return result
 
+    old_pair = len(variable_order) == 2 and all(
+        [part['place'] for part in rule['inputs']] == variable_order for rule in rules)
     reasons = []
     if target == 'chain':
         reasons.append('transaction-level or cross-input assertion binding is not implemented for this profile')
-    if len(variable_order) != 2 or params:
-        reasons.append('script target requires exactly two variable places and no parameters')
-    if any([part['place'] for part in rule['inputs']] != variable_order for rule in rules):
-        reasons.append('every predicate must consume the same two places in the same order')
+    if allow_input_subsets:
+        if not 1 <= len(variable_order) <= 64 or params:
+            reasons.append('script target requires between one and 64 variable places and no parameters')
+        if any(not rule['inputs'] or any(part['place'] not in variables for part in rule['inputs'])
+               for rule in rules):
+            reasons.append('every predicate must consume one or more declared variable places')
+    else:
+        if len(variable_order) != 2 or params:
+            reasons.append('script target requires exactly two variable places and no parameters')
+        if any([part['place'] for part in rule['inputs']] != variable_order for rule in rules):
+            reasons.append('every predicate must consume the same two places in the same order')
     if any(low < -PORTABLE_SCRIPT_INT or high >= PORTABLE_SCRIPT_INT for low, high in variables.values()):
         reasons.append('script target requires bounded portable ScriptNum input ranges')
+    if allow_input_subsets and not old_pair:
+        for rule in rules:
+            try:
+                steps = rule['ir']['steps']
+                if not isinstance(steps, list) or not steps:
+                    raise ValueError
+                bounds = [step['bounds_inclusive'] for step in steps]
+                if any(not isinstance(pair, list) or len(pair) != 2
+                       or any(type(value) is not int for value in pair) or pair[0] > pair[1]
+                       for pair in bounds):
+                    raise ValueError
+            except (KeyError, TypeError, ValueError) as error:
+                raise PathError('formula intermediate bounds must be finite inclusive integers') from error
+            if any(low < -PORTABLE_SCRIPT_INT or high >= PORTABLE_SCRIPT_INT for low, high in bounds):
+                reasons.append('formula intermediate bounds exceed portable ScriptNum range')
+                break
     if reasons:
         for edge in result['edges']:
             edge['enforcement'] = f'not emitted: unsupported {target} target'
@@ -433,6 +540,12 @@ def _compile_assertion_mapping(model, variables, params, *, target='local', type
                       diagnostics=[{'code': 'assertion_target_unsupported', 'reason': reason} for reason in reasons],
                       scope=f'requested {target} target could not be compiled; no local fallback was performed')
         return result
+
+    # Preserve the original, byte-for-byte stable two-input assembly when all
+    # predicates use the whole input pair in order. Other layouts are opt-in:
+    # their predicates copy their own ordered subsets from the same stack.
+    if not old_pair:
+        return _compile_subset_script(result, variables, rules)
 
     script = bytearray()
     segments = []
