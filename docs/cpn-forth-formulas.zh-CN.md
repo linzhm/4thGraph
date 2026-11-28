@@ -2,7 +2,7 @@
 
 [English](cpn-forth-formulas.md) · [文档索引](README.zh-CN.md)
 
-本阶段从各方独立的 Forth 源读取现有 `formula:`，通过 `ScriptBuilder` 编译，并输出与源码、CPN 接线和参数绑定的精确计算描述。运行时逐条执行生成的 Script，并用现有语义 CPN 的只读端口评估结果。**没有求解、解集枚举或完备性证书**；报告是本地开发执行结果，不是交易、共识或零知识证明。
+本阶段从各方独立的 Forth 源读取现有 `formula:`，通过 `ScriptBuilder` 编译，并输出与源码、CPN 接线和参数绑定的精确计算描述。默认候选检查逐条执行生成的 Script，并用现有语义 CPN 的只读端口评估结果；该报告是本地开发执行结果。受限的联合断言还可编译为下文的单输入 Script。这里**没有求解、解集枚举或完备性证书**。
 
 ## 方程和数值域
 
@@ -40,7 +40,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-formulas \
 
 `--describe` 输出 `4thgraph.bound-formulas/1`：每条规则列出源码及依赖摘要、参数与实际 place 的连接、按顺序的输入范围、现有 Formula 的步骤及依赖索引、结果索引、零比较和实际生成 Script 的摘要及字节。步骤仅支持有界 `input`、`literal`、`int+`、`int-`、`int*`；其他运算（包括 `int-rem`、栈底动态读取）拒绝导出，不声称适用于任意 Forth。未来求解器可消费这份绑定描述，但目前没有求解器，也尚未验证其他实现对该格式的语义兼容。
 
-给定候选时，工具对同一输入分别执行 Formula 表示和生成的 Script，检查残差一致，再执行 Script 零比较并把结果交给语义 CPN。place 标记由输入构造，**不是链上 UTXO**。一个作者可在同一源码声明多条公式、用多个迁移调用；一个公式可连接超过两个变量。当前每条公式仅支持一个残差，候选每个变量都要明确给值。
+给定候选时，开发求值器对每条完整谓词 Script 执行一次，在末尾零比较前观察残差，并与同一输入的 Formula.inline 参考结果对照，再把谓词的布尔结果交给语义 CPN。它不再为获取残差单独重跑一遍残差 Script；Formula.inline 仍是另一份本地参考计算。在 V2 候选入口中，Gforth 原源码执行也是独立的跨引擎对照，不属于上述单次 Script 执行。place 标记由输入构造，**不是链上 UTXO**。一个作者可在同一源码声明多条公式、用多个迁移调用；一个公式可连接超过两个变量。当前每条公式仅支持一个残差，候选每个变量都要明确给值。
 
 | 规格与候选 | A | B | C | 整体 |
 | --- | --- | --- | --- | --- |
@@ -52,6 +52,26 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-formulas \
 | 三方，`(2,1), K=1` | 通过 | 通过 | 通过 | 通过 |
 
 在整数域、`M=5,N=2` 时，只满足 B 而不满足 A 的候选不存在：整数乘积为 2 的因子对都满足平方和为 5。上表使用另一个固定参数 `M=6` 检查 B 单独通过的路径；这不会改变 B 的源码。
+
+## 将接线编译成联合断言
+
+既有 `evaluate-formulas` 入口可以从同一源码模型生成 `4thgraph.formula-assertion-mapping/1`：每条 `edges` 记录实际来源 place、消费迁移、端口、参数序号与落实层；`shared_values` 和 `conjunction` 分别说明共享和合取。默认的 `local` 目标让各端口读取同一个宿主 marking 中的 place 值，由宿主组合各个通过标志；它不是链上接线。
+
+对受支持的两个共享变量、无参数、各谓词均按同一顺序读取这两个 place 的图，可请求编译单输入 Script：
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-formulas \
+  projects/workflow-examples/joint-complex-quadratic/two.json \
+  --compile-assertions --target script
+```
+
+此示例输出 132 字节 Script，输入栈自底向顶是 `[..., z_re, z_im]`，结束为 `[..., flag]`，下方前缀由上层继续处理。脚本先对顶部两个值检查规范 ScriptNum 与各自声明的 `[-10,10]` 范围；每条非末尾谓词用 `OP_2DUP` 获得同一对值并以 `OP_VERIFY` 要求通过，最后一条谓词留下布尔值。每个谓词的字节只出现一次；执行遇到失败时可以提前退出。报告的 `artifact.segments` 给出范围检查、复制、谓词和验证的字节区间，`edges` 把来源 place 与消费端口映射到这些检查。
+
+在固定版 chain-gang 的离线合成单输入花费中（activation height 2、UTXO height 3、spend height 4），`i` 通过；单一共享的 `−i` 和 `1` 分别因 B 或 A 的谓词失败。把不同见证 `−i` 和 `1` 放在同一栈中，也不能让 A 和 B 分别取不同的值：两种顺序都因复用顶部同一对值而拒绝，而 `[5,5,0,1]` 的下方前缀不会阻止顶部 `i` 通过。若有意在图中把 A 和 B 接到不同 place，本地 CPN 可分别读取 `−i` 与 `1` 并使四条谓词都通过；这说明共享与 AND 是两个独立要求，不是原共享图的解。此复放不证明其他历史高度或节点策略下的行为。
+
+另一项离线回归只修改 B 的 Forth，使其变为 `(z+i)(z−1)`；A 源码与图保持不变。重新编译后的联合 Script 接受 `−i`，拒绝 `i`。这是两个候选的脚本执行结果，并非单凭该执行就证明整个数值域的完备性。
+
+不满足目标布局、范围或端口顺序的图返回 `assertion_target_unsupported`，没有可用 Script，也不会悄悄降级为宿主目标。将上例的 `--target script` 换为 `--target chain` 时，交易级或跨输入绑定尚不支持，返回 `unsupported`、退出码 2 和空 artifact，不生成本地替代品。`script` 目标当前只接受受限的 portable ScriptNum 输入范围；`K=2^40` 的宽数图会被拒绝，已有宽数独立谓词的 chain-gang 诊断并不代表宽数组合锁已支持。这与宽数证书超出 WASM i64 wire 的限制是两个不同边界。该 Script 只约束一个输入脚本的栈与数值，不认证跨 UTXO 或交易的来源，也不提供持有人授权、隐私或解集完备性；链下 C/R 和宽数证书见 [V2 说明](cpn-complex-quadratic-v2.zh-CN.md)。
 
 ## 重用证据的边界
 

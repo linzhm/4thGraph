@@ -32,6 +32,8 @@ The coefficients are `[[1,0],[0,0],[1,0]]` for A and `[[1,0],[-1,-1],[0,1]]` for
 
 The original small-coefficient predicates' complete hex, instruction-by-instruction disassembly and size boundaries are in the [predicate byte reference](cpn-complex-predicate-bytes.md); they are neither complete delivery locks nor measurements of the wide-number example.
 
+The existing formula compiler can also emit a [single-input joint Script and edge-to-assertion mapping for sharing and AND](cpn-forth-formulas.md#compile-wiring-into-a-joint-assertion). It constrains the same top pair of bounded integer components; it neither authenticates CPN edges across transactions nor replaces the mathematical-domain and certificate checks on this page.
+
 ## Execute a candidate
 
 Install a 64-bit Gforth interpreter. The following executes the original source snapshots with the bounded integer candidate `i = [0,1]`, compares the residuals to the typed Forth compiled Script in the local development evaluator, and checks the single CPN assignment:

@@ -163,6 +163,7 @@ def check(spec_path, candidate_path, domain, *, gforth=None):
     if actual != expected:
         raise PathError('Gforth residuals differ from compiled Script execution')
     return {'status': report['status'], **identity, 'results': report['results'],
+            'assertion_mapping': report['assertion_mapping'],
             'execution': 'original Forth source executed by Gforth and compared with the development Script evaluator',
             'forth_execution': forth,
             'not_proven': ['complex or real solution-set completeness', 'Bitcoin consensus execution',

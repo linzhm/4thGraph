@@ -4,15 +4,17 @@ This local development interface performs no solving, proof, chain execution,
 transaction construction, authorization, or privacy-preserving computation.
 """
 import argparse
+from collections import deque
 from dataclasses import asdict
 from hashlib import sha256
 import json
 from pathlib import Path
 
 from fourthgraph.bsv.evaluate import evaluate as evaluate_script
-from fourthgraph.bsv.script import asm, decode_num, encode_num
+from fourthgraph.bsv.script import asm, decode_num, encode_num, script_operations
 from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.compiler.source import CompileError
+from fourthgraph.compiler.ranges import PORTABLE_SCRIPT_INT, script_num_checks
 from fourthgraph.workflow.logical_cpn import CPNError, parse_net
 from fourthgraph.workflow.path_verify import PathError, _array, _json, _name, _object, _read
 from fourthgraph.workflow.semantic_cpn import Arc, Marking, Net, Place, Rejected, SemanticError, Token, Transition
@@ -160,8 +162,203 @@ def compile_model(spec_path):
     return model, runtime, variables, params, warnings
 
 
+def compile_assertion_mapping(model, variables, params, *, target='local'):
+    """Map actual formula arcs to their local or single-Script enforcement.
+
+    The source-bound model is not modified: its historical digest remains the
+    identity of the Forth and CPN instance. The returned mapping is derived
+    from that model and the same predicate bytes used for candidate checks.
+    Callers must supply a model obtained from trusted local compile_model;
+    a self-declared model and digest alone do not authenticate a source file.
+    A script target is deliberately narrow: two shared variable places, no
+    parameters, and every predicate consumes exactly that same ordered pair.
+    """
+    if target not in ('local', 'script', 'chain'):
+        raise PathError('assertion target must be local, script, or chain')
+    # Do not accept a range or value dictionary that describes a different
+    # graph from the source model whose identity is reported below.
+    graph = parse_net(model['graph'])
+    declared_variables, declared_params = {}, {}
+    for place in graph.places:
+        metadata = place.metadata
+        if place.type != 'cell':
+            raise PathError('assertion mapping requires cell-valued places')
+        if metadata.get('kind') == 'variable':
+            _object(metadata, ('kind', 'min', 'max'))
+            low, high = _integer(metadata['min']), _integer(metadata['max'])
+            if low > high:
+                raise PathError('variable minimum exceeds maximum')
+            declared_variables[place.name] = (low, high)
+        elif metadata.get('kind') == 'parameter':
+            _object(metadata, ('kind', 'value'))
+            declared_params[place.name] = _integer(metadata['value'])
+        else:
+            raise PathError('assertion mapping requires declared variables or parameters')
+    if (not isinstance(variables, dict)
+            or any(not isinstance(bounds, tuple) or len(bounds) != 2
+                   or any(type(value) is not int for value in bounds) for bounds in variables.values())
+            or list(variables.items()) != list(declared_variables.items())
+            or not isinstance(params, dict) or any(type(value) is not int for value in params.values())
+            or list(params.items()) != list(declared_params.items())):
+        raise PathError('assertion inputs or bounds differ from the source model graph')
+    rules = model['rules']
+    if not rules:
+        raise PathError('assertion compilation requires at least one formula rule')
+    if [rule['transition'] for rule in rules] != [transition.name for transition in graph.transitions]:
+        raise PathError('assertion rule order differs from the source model graph')
+    for transition, rule in zip(graph.transitions, rules, strict=True):
+        ports = {arc.name: arc.place for arc in transition.inputs}
+        arguments = transition.metadata.get('arguments')
+        if (transition.outputs or any(arc.count != 1 for arc in transition.inputs)
+                or not isinstance(arguments, list) or len(arguments) != len(ports)
+                or set(arguments) != set(ports)
+                or [(part['port'], part['place']) for part in rule['inputs']]
+                != [(port, ports[port]) for port in arguments]
+                or not isinstance(transition.word, str) or rule['formula'] != transition.word.casefold()
+                or rule['party'] != transition.metadata.get('party')
+                or rule['source'] != transition.metadata.get('source')
+                or transition.metadata.get('accept') != 'zero'):
+            raise PathError('assertion rule bindings differ from the source model graph')
+        try:
+            predicate = bytes.fromhex(rule['predicate_script_hex'])
+        except (TypeError, ValueError) as error:
+            raise PathError('invalid compiled assertion predicate bytes') from error
+        if (predicate.hex() != rule['predicate_script_hex']
+                or sha256(predicate).hexdigest() != rule['predicate_script_sha256']):
+            raise PathError('compiled assertion predicate digest differs from its bytes')
+    actual_ports = {(transition.name, arc.name): arc.place
+                    for transition in graph.transitions for arc in transition.inputs}
+    for group in _array(model['must_share']):
+        members = _array(group)
+        if len(members) < 2:
+            raise PathError('must_share requires at least two connected ports')
+        endpoints = []
+        for member in members:
+            _object(member, ('transition', 'port'))
+            endpoint = (_name(member['transition']), _name(member['port']))
+            if endpoint not in actual_ports or endpoint in endpoints:
+                raise PathError('must_share references a missing or duplicate port')
+            endpoints.append(endpoint)
+        if len({actual_ports[endpoint] for endpoint in endpoints}) != 1:
+            raise PathError('must_share ports are not connected to the same place')
+    variable_order = list(variables)
+    edges = []
+    predicates = []
+    consumers = {}
+    for rule in rules:
+        transition = rule['transition']
+        arguments = []
+        for index, argument in enumerate(rule['inputs']):
+            place, port = argument['place'], argument['port']
+            if place not in variables and place not in params:
+                raise PathError('compiled assertion refers to an unknown place')
+            entry = {'source_place': place, 'consumer_transition': transition,
+                     'consumer_port': port, 'argument_index': index,
+                     'semantic': 'read the value of this place',
+                     'enforcement': ('one selected host marking value' if target == 'local'
+                                     else 'same top-of-stack input item copied into each predicate')}
+            edges.append(entry)
+            arguments.append({'port': port, 'place': place, 'argument_index': index})
+            consumers.setdefault(place, []).append({'transition': transition, 'port': port, 'argument_index': index})
+        predicates.append({'transition': transition, 'party': rule['party'], 'formula': rule['formula'],
+                           'source_sha256': rule['source_sha256'], 'arguments': arguments,
+                           'predicate_sha256': rule['predicate_script_sha256'],
+                           'predicate_hex': rule['predicate_script_hex'], 'accept': 'residual equals zero'})
+    shared = [{'source_place': place, 'consumers': endpoints,
+               'semantic': 'all consumers read the same place value',
+               'enforcement': ('one selected host marking value' if target == 'local'
+                               else 'one shared input stack item, duplicated for predicates')}
+              for place, endpoints in consumers.items() if len(endpoints) > 1]
+    result = {'schema': '4thgraph.formula-assertion-mapping/1', 'status': 'compiled',
+              'target': target, 'source_model_sha256': _digest(model),
+              'provenance': 'mapping is derived from a locally compiled model; a caller-supplied model and hash do not authenticate source',
+              'input_place_order': variable_order, 'edges': edges, 'shared_values': shared,
+              'predicates': predicates,
+              'conjunction': {'semantic': 'every predicate must accept',
+                              'enforcement': ('host combines acceptance flags with all'
+                                              if target == 'local' else 'OP_VERIFY and final predicate flag')},
+              'artifact': None,
+              'scope': {'local': 'local semantic marking and development Script evaluator',
+                        'script': 'single-input Script over bounded integer places; no C/R domain claim, real-domain imaginary-zero check, transaction or cross-input binding, authorization, or completeness proof',
+                        'chain': 'requested transaction-level enforcement'}[target]}
+    if target == 'local':
+        return result
+
+    reasons = []
+    if target == 'chain':
+        reasons.append('transaction-level or cross-input assertion binding is not implemented for this profile')
+    if len(variable_order) != 2 or params:
+        reasons.append('script target requires exactly two variable places and no parameters')
+    if any([part['place'] for part in rule['inputs']] != variable_order for rule in rules):
+        reasons.append('every predicate must consume the same two places in the same order')
+    if any(low < -PORTABLE_SCRIPT_INT or high >= PORTABLE_SCRIPT_INT for low, high in variables.values()):
+        reasons.append('script target requires bounded portable ScriptNum input ranges')
+    if reasons:
+        for edge in result['edges']:
+            edge['enforcement'] = f'not emitted: unsupported {target} target'
+        for group in result['shared_values']:
+            group['enforcement'] = f'not emitted: unsupported {target} target'
+        result['conjunction']['enforcement'] = f'not emitted: unsupported {target} target'
+        result.update(status='unsupported', artifact=None,
+                      diagnostics=[{'code': 'assertion_target_unsupported', 'reason': reason} for reason in reasons],
+                      scope=f'requested {target} target could not be compiled; no local fallback was performed')
+        return result
+
+    script = bytearray()
+    segments = []
+    def append(kind, code, **metadata):
+        start = len(script)
+        script.extend(code)
+        segments.append({'kind': kind, 'start': start, 'end_exclusive': len(script), **metadata})
+
+    # Guard the top (second place), then swap to guard the first, and restore.
+    # A pre-existing stack prefix is intentionally left intact.
+    append('input_guard', script_num_checks(variables[variable_order[1]]), place=variable_order[1],
+           checks=['canonical ScriptNum', 'declared inclusive range'])
+    append('stack_swap', asm('OP_SWAP'))
+    append('input_guard', script_num_checks(variables[variable_order[0]]), place=variable_order[0],
+           checks=['canonical ScriptNum', 'declared inclusive range'])
+    append('stack_swap', asm('OP_SWAP'))
+    for index, rule in enumerate(rules):
+        if index + 1 < len(rules):
+            append('shared_input_copy', asm('OP_2DUP'), transition=rule['transition'])
+        append('predicate', bytes.fromhex(rule['predicate_script_hex']), transition=rule['transition'],
+               predicate_sha256=rule['predicate_script_sha256'], static_occurrences=1,
+               runtime='at most once; earlier rejection short-circuits')
+        if index + 1 < len(rules):
+            append('and_verify', asm('OP_VERIFY'), transition=rule['transition'])
+    def reference(segment):
+        return {'start': segment['start'], 'end_exclusive': segment['end_exclusive']}
+
+    for edge in result['edges']:
+        place, transition = edge['source_place'], edge['consumer_transition']
+        guard = next(segment for segment in segments if segment['kind'] == 'input_guard' and segment['place'] == place)
+        predicate = next(segment for segment in segments if segment['kind'] == 'predicate' and segment['transition'] == transition)
+        copying = next((segment for segment in segments if segment['kind'] == 'shared_input_copy'
+                        and segment['transition'] == transition), None)
+        edge['artifact_references'] = {'input_guard': reference(guard), 'predicate': reference(predicate),
+                                       'shared_input_copy': reference(copying) if copying else None,
+                                       'input_mode': 'duplicated pair' if copying else 'original pair',
+                                       'stack_depth_from_top': 1 - edge['argument_index']}
+    result['conjunction']['artifact_references'] = {
+        'and_verify': [{'transition': segment['transition'], **reference(segment)}
+                       for segment in segments if segment['kind'] == 'and_verify'],
+        'final_predicate': reference(next(segment for segment in segments
+                                          if segment['kind'] == 'predicate' and segment['transition'] == rules[-1]['transition']))}
+    result['artifact'] = {'kind': 'single_input_locking_script', 'script_hex': script.hex(),
+                          'sha256': sha256(script).hexdigest(), 'bytes': len(script), 'segments': segments,
+                          'initial_stack_bottom_to_top': ['...stack_prefix', *variable_order],
+                          'final_stack': 'unchanged stack prefix followed by one Boolean acceptance flag',
+                          'clean_stack_assumption': False,
+                          'not_enforced': ['transaction or cross-input binding', 'holder authorization',
+                                           'real-domain imaginary-zero condition', 'C/R completeness']}
+    return result
+
+
 def check(spec_path, candidate_path, receipt_path=None):
     model, runtime, variables, params, warnings = compile_model(spec_path)
+    assertion_mapping = compile_assertion_mapping(model, variables, params, target='local')
+    mapped_predicates = {entry['transition']: entry for entry in assertion_mapping['predicates']}
     raw = _read(candidate_path, 1024 * 1024)
     candidate = _object(_json(raw), ('values',))
     values = _object(candidate['values'], tuple(variables))
@@ -182,12 +379,44 @@ def check(spec_path, candidate_path, receipt_path=None):
     for transition in graph.transitions:
         row = model_rules[transition.name]
         formula, emitted, script = runtime[transition.name]
-        args = tuple(selected[item['place']] for item in row['inputs'])
+        # Use the compiled place-to-port mapping for the actual local read.
+        # A shared place therefore supplies one selected value to every edge.
+        mapped = mapped_predicates[transition.name]
+        args = tuple(selected[item['place']] for item in mapped['arguments'])
         residual, = formula.inline(args, lambda op, *operands: OPS[op](*operands))
-        stack, alt = evaluate_script(emitted, [encode_num(value) for value in args])
-        if alt or len(stack) != 1 or decode_num(stack[0]) != residual:
+        # Execute the predicate once. The evaluator observes stacks before
+        # each instruction and once after the final instruction; retaining the
+        # last three snapshots captures the residual immediately before the
+        # fixed OP_0 OP_NUMEQUAL suffix, then its input and output stacks.
+        # Count instructions without executing them so only those three
+        # observations copy stack data, even for large intermediate stacks.
+        if script != emitted + asm('OP_0 OP_NUMEQUAL'):
+            raise PathError('compiled predicate does not have the expected zero-comparison suffix')
+        instruction_count = 0
+        last_instructions = deque(maxlen=2)
+        for instruction in script_operations(script):
+            instruction_count += 1
+            last_instructions.append(instruction)
+        if tuple(last_instructions) != (asm('OP_0'), asm('OP_NUMEQUAL')):
+            raise PathError('compiled predicate zero-comparison suffix is not on instruction boundaries')
+        expected_observations = instruction_count + 1
+        observation_count = 0
+        snapshots = []
+        def observe(stack_now, alt_now):
+            nonlocal observation_count
+            observation_count += 1
+            if expected_observations - 3 < observation_count <= expected_observations:
+                snapshots.append((tuple(stack_now), tuple(alt_now)))
+        stack, alt = evaluate_script(script, [encode_num(value) for value in args], observe_stack=observe)
+        if observation_count != expected_observations or len(snapshots) != 3:
+            raise PathError('compiled predicate did not expose its zero-comparison states')
+        before_zero, before_equal, final_state = snapshots
+        if (before_zero[1] or len(before_zero[0]) != 1
+                or decode_num(before_zero[0][0]) != residual):
             raise PathError(f'{transition.name}: extracted formula differs from compiled Script execution')
-        stack, alt = evaluate_script(script, [encode_num(value) for value in args])
+        if (before_equal != (before_zero[0] + (b'',), ())
+                or final_state != (tuple(stack), tuple(alt))):
+            raise PathError('compiled predicate zero-comparison states do not match its suffix')
         if alt or len(stack) != 1:
             raise PathError('compiled predicate did not return one flag')
         flag = decode_num(stack[0])
@@ -208,6 +437,7 @@ def check(spec_path, candidate_path, receipt_path=None):
     evidence['identity_sha256'] = _digest(evidence)
     report = {'status': 'accepted' if all(row['accepted'] for row in results) else 'rejected',
               'model_sha256': model_hash, 'model': model, 'results': results, 'evidence': evidence,
+              'assertion_mapping': assertion_mapping,
               'wiring_warnings': warnings, 'receipt_check': 'not_requested',
               'scope': 'local Forth formula compilation, development Script execution and semantic CPN evaluation',
               'not_proven': ['chain or consensus execution', 'authorization', 'privacy', 'proof or certificate',
@@ -216,11 +446,13 @@ def check(spec_path, candidate_path, receipt_path=None):
         previous = _json(_read(receipt_path, 1024 * 1024))
         if (not isinstance(previous, dict) or previous.get('evidence') != evidence
                 or previous.get('model_sha256') != model_hash or previous.get('model') != model
-                or previous.get('results') != results or previous.get('status') != report['status']):
+                or previous.get('results') != results or previous.get('status') != report['status']
+                or ('assertion_mapping' in previous and previous['assertion_mapping'] != assertion_mapping)):
             report['status'] = 'evidence_mismatch'
             report['receipt_check'] = 'mismatch'
             return report, 2
         report['receipt_check'] = 'matched'
+        report['mapping_receipt_check'] = 'matched' if 'assertion_mapping' in previous else 'not_present'
     return report, 0 if report['status'] == 'accepted' else 1
 
 
@@ -229,14 +461,29 @@ def main(argv=None):
     parser.add_argument('spec', type=Path)
     parser.add_argument('candidate', type=Path, nargs='?')
     parser.add_argument('--describe', action='store_true', help='emit the source-bound formula representation without evaluating a candidate')
+    parser.add_argument('--compile-assertions', action='store_true', help='compile the CPN edge-to-assertion mapping without evaluating a candidate')
+    parser.add_argument('--target', choices=('local', 'script', 'chain'), default='local',
+                        help='assertion compilation target; script is one bounded two-place locking Script')
     parser.add_argument('--receipt', type=Path, help='re-evaluate and compare the old local receipt identity')
     args = parser.parse_args(argv)
     try:
-        if args.describe:
+        if args.compile_assertions:
+            if args.candidate is not None or args.receipt is not None or args.describe:
+                raise PathError('--compile-assertions does not accept a candidate, receipt or --describe')
+            model, _, variables, params, warnings = compile_model(args.spec)
+            mapping = compile_assertion_mapping(model, variables, params, target=args.target)
+            report = {'status': mapping['status'], 'model_sha256': _digest(model),
+                      'assertion_mapping': mapping, 'wiring_warnings': warnings,
+                      'candidate': 'not_evaluated'}
+            code = 0 if mapping['status'] == 'compiled' else 2
+        elif args.target != 'local':
+            raise PathError('--target script or chain requires --compile-assertions; no local fallback is performed')
+        elif args.describe:
             if args.candidate is not None or args.receipt is not None:
                 raise PathError('--describe does not accept a candidate or receipt')
-            model, _, _, _, warnings = compile_model(args.spec)
+            model, _, variables, params, warnings = compile_model(args.spec)
             report, code = {'status': 'compiled', 'model_sha256': _digest(model), 'model': model,
+                            'assertion_mapping': compile_assertion_mapping(model, variables, params),
                             'wiring_warnings': warnings, 'candidate': 'not_evaluated',
                             'scope': 'source-bound formula representation; no proof or completeness claim'}, 0
         else:
