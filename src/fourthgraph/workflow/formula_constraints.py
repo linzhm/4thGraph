@@ -8,14 +8,17 @@ from collections import deque
 from dataclasses import asdict
 from hashlib import sha256
 import json
+import math
 from pathlib import Path
+import re
+import struct
 
 from fourthgraph.bsv.evaluate import evaluate as evaluate_script
 from fourthgraph.bsv.script import asm, decode_num, encode_num, script_operations
 from fourthgraph.compiler.script_builder import ScriptBuilder
-from fourthgraph.compiler.source import CompileError
+from fourthgraph.compiler.source import CompileError, Tokens
 from fourthgraph.compiler.ranges import PORTABLE_SCRIPT_INT, script_num_checks
-from fourthgraph.workflow.logical_cpn import CPNError, parse_net
+from fourthgraph.workflow.logical_cpn import CPNError, describe_typed_net, parse_net, validate_typed_net
 from fourthgraph.workflow.path_verify import PathError, _array, _json, _name, _object, _read
 from fourthgraph.workflow.semantic_cpn import Arc, Marking, Net, Place, Rejected, SemanticError, Token, Transition
 
@@ -29,13 +32,69 @@ def _digest(value):
     return sha256(raw).hexdigest()
 
 
+def typed_model_digest(value):
+    """Hash a typed Forth model by a versioned, domain-separated walk.
+
+    This stream is deliberately distinct from the legacy JSON certificate
+    identity. It has no intermediate JSON document and cannot authenticate a
+    legacy JSON certificate as the new source instance.
+    """
+    digest = sha256(b'4thgraph.forth-typed-model/1\0')
+    active = set()
+    def length(n):
+        digest.update(n.to_bytes(8, 'big'))
+    def walk(item):
+        if item is None:
+            digest.update(b'n')
+        elif type(item) is bool:
+            digest.update(b't' if item else b'f')
+        elif type(item) is int:
+            data = str(item).encode('ascii')
+            digest.update(b'i'); length(len(data)); digest.update(data)
+        elif type(item) is float:
+            if not math.isfinite(item):
+                raise PathError('typed model identity requires finite numbers')
+            digest.update(b'd'); digest.update(struct.pack('>d', item))
+        elif type(item) is str:
+            data = item.encode('utf-8')
+            digest.update(b's'); length(len(data)); digest.update(data)
+        elif isinstance(item, (list, tuple)):
+            identity = id(item)
+            if identity in active:
+                raise PathError('typed model identity cannot contain cycles')
+            active.add(identity)
+            try:
+                digest.update(b'l'); length(len(item))
+                for child in item:
+                    walk(child)
+            finally:
+                active.remove(identity)
+        elif isinstance(item, dict):
+            if any(not isinstance(key, str) for key in item):
+                raise PathError('typed model keys must be strings')
+            identity = id(item)
+            if identity in active:
+                raise PathError('typed model identity cannot contain cycles')
+            active.add(identity)
+            try:
+                digest.update(b'm'); length(len(item))
+                for key in sorted(item):
+                    walk(key); walk(item[key])
+            finally:
+                active.remove(identity)
+        else:
+            raise PathError('unsupported typed model identity value')
+    walk(value)
+    return digest.hexdigest()
+
+
 def _integer(value):
     if type(value) is not int or not CELL_MIN <= value <= CELL_MAX:
         raise PathError('place values and declared domains must be signed 64-bit integers')
     return value
 
 
-def _source(root, relative):
+def _source(root, relative, *, typed=False):
     path = Path(_name(relative))
     if path.is_absolute():
         raise PathError('Forth source must be relative to the spec')
@@ -43,6 +102,8 @@ def _source(root, relative):
     if not resolved.is_relative_to(root):
         raise PathError('Forth source leaves the spec directory')
     raw = _read(resolved, 1024 * 1024)
+    if typed and any(token.name == 'require' for token in Tokens(raw.decode('utf-8'))):
+        raise PathError('typed Forth CPN rule REQUIRE is not supported without the JSON-based library identity path')
     builder = ScriptBuilder(raw.decode('utf-8'), source_path=resolved)
     return raw, builder
 
@@ -74,6 +135,42 @@ def compile_model(spec_path):
     if type(spec['schema_version']) is not int or spec['schema_version'] != 1:
         raise PathError('unsupported constraint spec version')
     graph = parse_net(spec['graph'])
+    return _compile_graph_model(graph, spec['must_share'], root=spec_path.resolve().parent,
+                                graph_view=graph.describe(),
+                                identity={'schema': SCHEMA, 'spec_sha256': sha256(spec_raw).hexdigest()}, typed=False)
+
+
+def compile_typed_model(graph, must_share, *, source_id, root):
+    """Compile a validated in-memory CPN constructed by the Forth frontend.
+
+    This entry does not parse or encode JSON. Its source identity is explicitly
+    distinct from the legacy JSON-input schema and must not be substituted for
+    an existing JSON model/certificate digest.
+    """
+    if not isinstance(source_id, str) or not re.fullmatch(r'forth-cpn-source-sha256/1:[0-9a-f]{64}', source_id):
+        raise PathError('typed Forth source identity must be a versioned SHA-256')
+    graph = validate_typed_net(graph)
+    if not isinstance(must_share, tuple):
+        raise PathError('typed must_share must be a tuple of endpoint groups')
+    groups = []
+    for group in must_share:
+        if not isinstance(group, tuple):
+            raise PathError('typed must_share groups must be tuples')
+        members = []
+        for endpoint in group:
+            if not isinstance(endpoint, tuple) or len(endpoint) != 2:
+                raise PathError('typed must_share endpoints must be transition/port pairs')
+            members.append({'transition': _name(endpoint[0]), 'port': _name(endpoint[1])})
+        groups.append(members)
+    result = _compile_graph_model(graph, groups, root=Path(root).resolve(),
+                                  graph_view=describe_typed_net(graph),
+                                  identity={'schema': '4thgraph.bound-formulas.forth-typed/1',
+                                            'source_identity': source_id}, typed=True)
+    return (*result, graph, typed_model_digest(result[0]))
+
+
+def _compile_graph_model(graph, must_share, *, root, graph_view, identity, typed):
+    """Shared formula compiler over an already validated LogicalCPN."""
     places = {place.name: place for place in graph.places}
     params, variables = {}, {}
     for place in graph.places:
@@ -91,7 +188,6 @@ def compile_model(spec_path):
             variables[place.name] = (low, high)
         else:
             raise PathError('each place must declare variable bounds or a fixed parameter')
-    root = spec_path.resolve().parent
     builders, rules, runtime, port_map = {}, [], {}, {}
     for transition in graph.transitions:
         if not transition.inputs or transition.outputs or any(a.count != 1 for a in transition.inputs):
@@ -105,7 +201,7 @@ def compile_model(spec_path):
         if len(arguments) != len(port_to_place) or set(arguments) != set(port_to_place):
             raise PathError('formula argument order must name each connected input port exactly once')
         if source not in builders:
-            builders[source] = _source(root, source)
+            builders[source] = _source(root, source, typed=typed)
         raw, builder = builders[source]
         word = transition.word.casefold()
         if word not in builder.formula_ir:
@@ -137,7 +233,7 @@ def compile_model(spec_path):
         runtime[transition.name] = (formula, emitted, script)
     if set(places) != set(port_map.values()):
         raise PathError('all declared places must be connected to a formula transition')
-    for group in _array(spec['must_share']):
+    for group in _array(must_share):
         members = _array(group)
         if len(members) < 2:
             raise PathError('must_share requires at least two connected ports')
@@ -155,14 +251,34 @@ def compile_model(spec_path):
         by_name.setdefault(port, []).append({'transition': transition, 'place': place})
     warnings = [{'port': port, 'endpoints': entries, 'reason': 'same port name does not connect distinct places'}
                 for port, entries in sorted(by_name.items()) if len({e['place'] for e in entries}) > 1]
-    model = {'schema': SCHEMA, 'spec_sha256': sha256(spec_raw).hexdigest(), 'graph': graph.describe(),
-             'must_share': spec['must_share'], 'rules': rules,
+    model = {**identity, 'graph': graph_view,
+             'must_share': must_share, 'rules': rules,
              'numeric_semantics': 'bounded integer inputs; exact integer add/subtract/multiply; zero residual',
              'domain_enforcement': 'host checked; emitted predicate has no input range guards'}
     return model, runtime, variables, params, warnings
 
 
-def compile_assertion_mapping(model, variables, params, *, target='local'):
+def compile_assertion_mapping(model, variables, params, *, target='local', typed_graph=None):
+    """Compile an assertion mapping, rechecking mutable caller-owned models."""
+    return _compile_assertion_mapping(model, variables, params, target=target, typed_graph=typed_graph)
+
+
+def compile_typed_assertions(graph, must_share, *, source_id, root, target='script'):
+    """Build a fresh typed model and assertion mapping as one operation.
+
+    The just-built model has not escaped to the caller, so its single identity
+    walk may be reused by the mapping. The public mapping/check entry points
+    rehash caller-owned mutable models to detect subsequent modification.
+    """
+    compiled = compile_typed_model(graph, must_share, source_id=source_id, root=root)
+    model, _, variables, params, _, frozen_graph, model_digest = compiled
+    mapping = _compile_assertion_mapping(model, variables, params, target=target,
+                                         typed_graph=frozen_graph, _verified_native_digest=model_digest)
+    return compiled, mapping
+
+
+def _compile_assertion_mapping(model, variables, params, *, target='local', typed_graph=None,
+                               _verified_native_digest=None):
     """Map actual formula arcs to their local or single-Script enforcement.
 
     The source-bound model is not modified: its historical digest remains the
@@ -177,7 +293,19 @@ def compile_assertion_mapping(model, variables, params, *, target='local'):
         raise PathError('assertion target must be local, script, or chain')
     # Do not accept a range or value dictionary that describes a different
     # graph from the source model whose identity is reported below.
-    graph = parse_net(model['graph'])
+    if typed_graph is None:
+        if model.get('schema') == '4thgraph.bound-formulas.forth-typed/1':
+            raise PathError('typed Forth model requires its typed graph; no JSON fallback')
+        graph = parse_net(model['graph'])
+        model_digest = _digest(model)
+    else:
+        if model.get('schema') != '4thgraph.bound-formulas.forth-typed/1':
+            raise PathError('typed graph requires the Forth typed model schema')
+        graph = validate_typed_net(typed_graph)
+        if describe_typed_net(graph) != model['graph']:
+            raise PathError('typed graph differs from the compiled Forth source model')
+        model_digest = (_verified_native_digest if _verified_native_digest is not None
+                        else typed_model_digest(model))
     declared_variables, declared_params = {}, {}
     for place in graph.places:
         metadata = place.metadata
@@ -270,7 +398,7 @@ def compile_assertion_mapping(model, variables, params, *, target='local'):
                                else 'one shared input stack item, duplicated for predicates')}
               for place, endpoints in consumers.items() if len(endpoints) > 1]
     result = {'schema': '4thgraph.formula-assertion-mapping/1', 'status': 'compiled',
-              'target': target, 'source_model_sha256': _digest(model),
+              'target': target, 'source_model_sha256': model_digest,
               'provenance': 'mapping is derived from a locally compiled model; a caller-supplied model and hash do not authenticate source',
               'input_place_order': variable_order, 'edges': edges, 'shared_values': shared,
               'predicates': predicates,
@@ -281,6 +409,8 @@ def compile_assertion_mapping(model, variables, params, *, target='local'):
               'scope': {'local': 'local semantic marking and development Script evaluator',
                         'script': 'single-input Script over bounded integer places; no C/R domain claim, real-domain imaginary-zero check, transaction or cross-input binding, authorization, or completeness proof',
                         'chain': 'requested transaction-level enforcement'}[target]}
+    if typed_graph is not None:
+        result['source_model_identity_scheme'] = '4thgraph.forth-typed-model/1'
     if target == 'local':
         return result
 
@@ -355,30 +485,29 @@ def compile_assertion_mapping(model, variables, params, *, target='local'):
     return result
 
 
-def check(spec_path, candidate_path, receipt_path=None):
-    model, runtime, variables, params, warnings = compile_model(spec_path)
-    assertion_mapping = compile_assertion_mapping(model, variables, params, target='local')
+def _evaluate_compiled(model, runtime, variables, params, values, *, graph, assertion_mapping,
+                       digest_rule, check_runtime=False):
+    """Evaluate the already compiled typed graph and one in-memory marking."""
     mapped_predicates = {entry['transition']: entry for entry in assertion_mapping['predicates']}
-    raw = _read(candidate_path, 1024 * 1024)
-    candidate = _object(_json(raw), ('values',))
-    values = _object(candidate['values'], tuple(variables))
+    values = _object(values, tuple(variables))
     selected = dict(params)
     for name, (low, high) in variables.items():
         value = _integer(values[name])
         if not low <= value <= high:
             raise PathError(f'{name}: candidate outside declared variable domain [{low}, {high}]')
         selected[name] = value
-    model_hash = _digest(model)
     model_rules = {item['transition']: item for item in model['rules']}
-    graph = parse_net(model['graph'])
     net = Net(tuple(Place(p.name, 'value', 'cell') for p in graph.places), tuple(
         Transition(t.name, t.word, tuple(Arc(a.name, a.place, 'read') for a in t.inputs), (),
-                   _digest(model_rules[t.name])) for t in graph.transitions))
+                   digest_rule(model_rules[t.name])) for t in graph.transitions))
     marking = Marking(tuple(Token(name, name, value) for name, value in selected.items()))
     results = []
     for transition in graph.transitions:
         row = model_rules[transition.name]
         formula, emitted, script = runtime[transition.name]
+        if check_runtime and (sha256(emitted).hexdigest() != row['formula_script_sha256']
+                              or script.hex() != row['predicate_script_hex']):
+            raise PathError('typed runtime predicate differs from its source-bound model')
         # Use the compiled place-to-port mapping for the actual local read.
         # A shared place therefore supplies one selected value to every edge.
         mapped = mapped_predicates[transition.name]
@@ -432,6 +561,45 @@ def check(spec_path, candidate_path, receipt_path=None):
                         'arguments': [{'port': item['port'], 'place': item['place'], 'value': selected[item['place']]}
                                       for item in row['inputs']],
                         'residual': residual, 'accepted': accepted, 'forth_compiled_script_executed': True})
+    return results
+
+
+def check_typed_model(compiled, values):
+    """Check an in-memory marking against a source-bound typed Forth model.
+
+    No JSON candidate, receipt, or certificate is read or constructed.
+    A typed model and its source-bound identity must come from
+    ``compile_typed_model``; runtime code and the graph are rechecked.
+    """
+    if not isinstance(compiled, tuple) or len(compiled) != 7:
+        raise PathError('expected a compiled typed Forth model')
+    model, runtime, variables, params, warnings, graph, model_hash = compiled
+    if typed_model_digest(model) != model_hash:
+        raise PathError('typed model changed after compilation')
+    mapping = _compile_assertion_mapping(model, variables, params, target='local', typed_graph=graph,
+                                         _verified_native_digest=model_hash)
+    if mapping['source_model_sha256'] != model_hash:
+        raise PathError('typed assertion mapping identity changed')
+    results = _evaluate_compiled(model, runtime, variables, params, values, graph=graph,
+                                 assertion_mapping=mapping, digest_rule=typed_model_digest,
+                                 check_runtime=True)
+    status = 'accepted' if all(row['accepted'] for row in results) else 'rejected'
+    return {'status': status, 'model_sha256': model_hash,
+            'model_identity_scheme': '4thgraph.forth-typed-model/1',
+            'results': results, 'assertion_mapping': mapping, 'wiring_warnings': warnings,
+            'scope': 'typed local marking and development Script evaluation; no JSON receipt or certificate'}, 0 if status == 'accepted' else 1
+
+
+def check(spec_path, candidate_path, receipt_path=None):
+    model, runtime, variables, params, warnings = compile_model(spec_path)
+    assertion_mapping = compile_assertion_mapping(model, variables, params, target='local')
+    raw = _read(candidate_path, 1024 * 1024)
+    candidate = _object(_json(raw), ('values',))
+    values = _object(candidate['values'], tuple(variables))
+    model_hash = _digest(model)
+    graph = parse_net(model['graph'])
+    results = _evaluate_compiled(model, runtime, variables, params, values, graph=graph,
+                                 assertion_mapping=assertion_mapping, digest_rule=_digest)
     evidence = {'schema': '4thgraph.formula-receipt/1', 'model_sha256': model_hash,
                 'candidate_sha256': sha256(raw).hexdigest(), 'result_sha256': _digest(results)}
     evidence['identity_sha256'] = _digest(evidence)

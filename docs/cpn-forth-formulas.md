@@ -73,6 +73,39 @@ A separate offline regression changes only B's Forth to `(z+i)(z−1)`, keeping 
 
 Graphs outside the target's layout, range or port-order requirements return `assertion_target_unsupported` without a Script or a silent local fallback. Replacing `--target script` above with `--target chain` requests transaction-level or cross-input binding, which returns `unsupported`, exit code 2 and no artifact; it does not produce a local substitute. The `script` target currently accepts only a restricted portable ScriptNum input range; the wide `K=2^40` graph is rejected. The existing chain-gang diagnostics for separate wide predicates do not establish support for a combined wide lock. This is distinct from the wide certificate exceeding the WASM i64 wire. The Script constrains one input Script's stack and values; it does not authenticate cross-UTXO or cross-transaction provenance, holder authorization, privacy, or solution-set completeness. Off-chain C/R and wide-number certificates are described in the [V2 guide](cpn-complex-quadratic-v2.md).
 
+## Build a CPN directly from Forth
+
+The narrow [direct graph source](../projects/workflow-examples/joint-complex-quadratic/graph-direct.fth) runs `cpn-graph` through the existing 4thGraph Forth compiler and evaluator. Its build-time words construct the existing `LogicalCPN`, `Place`, `Transition`, and `Arc` objects in memory and pass them to the assertion compiler above. Graph construction and compilation do not use an intermediate JSON file, JSON deserialization, or JSON round trips; the existing JSON input remains a separate import path. The command displays a text report without encoding the graph as JSON.
+
+```forth
+: cpn-graph ( -- )
+    z-re -10 10 cpn-place
+    z-im -10 10 cpn-place
+    a-real-node a-real-word party-a a-source transition
+    port-re z-re arc  port-im z-im arc
+    \ Other transitions connect explicit places in the same way.
+    port-re z-re sharing
+    port-im z-im sharing ;
+```
+
+`cpn-place`, `transition`, `arc`, and `sharing` are narrow build-time words, not Bitcoin Script opcodes. This profile constructs only `cell` variable places, input ports, and formula transitions that accept a zero residual; `sharing` gathers equally named ports on the selected place, and does not express arbitrary CPNs. Names currently use the project's existing `bytes-hex` byte literal and named helper words; this does not claim support for standard Forth `S"`. In this direct profile `REQUIRE` is unsupported in both graph and referenced formula sources; formula paths are relative to the graph source directory. This entry executes the existing Python implementation of the 4thGraph Forth compiler and evaluator, not Gforth for the graph source. It introduces no Go dependency and is not a general Forth graph language. It is for trusted local sources; the existing expansion limit is not a resource sandbox for malicious sources.
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-cpn \
+  projects/workflow-examples/joint-complex-quadratic/graph-direct.fth --target script \
+  --output /tmp/4thgraph-direct.script
+```
+
+This example builds the same typed graph and sharing as `two.json`, and emits the same 132 B single-input assertion Script, SHA-256 `611b1bcc17ae7e7ba9368784a4e7063f177727ad30366266dc355ffed32ee26f`, and mappings from edges to guard, copy and predicate byte segments. It still consumes one shared top-of-stack pair `[..., z_re, z_im]`; it does not establish cross-input or cross-transaction binding, authorization, or C/R solution-set completeness. Requesting `--target chain` explicitly returns unsupported rather than falling back to host evaluation.
+
+The Forth graph source uses `forth-cpn-source-sha256/1` for source identity and a separate, domain-separated `4thgraph.forth-typed-model/1` model digest; this example's model SHA-256 is `c08b36f4809f0fff9630b76004e6d6df232d2135b8a67e39eb514dd98cf4ee66`. JSON import retains its existing bindings and certificate digests. Identical Script does not make a JSON-instance certificate valid for the Forth model. There is currently no independent certificate verification entry for that Forth model identity, so no old-certificate verification or compatibility is claimed.
+
+After installing the pinned chain-gang dependency, run the following [end-to-end test](../tests/test_forth_typed_cpn.py). It disables JSON `load`, `loads`, `dump` and `dumps`, and blocks `.json` file reads and writes throughout graph construction, assertion compilation and offline Script replay. The synthetic positive and negative cases are not real network settlement.
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_forth_typed_cpn -v
+```
+
 ## Receipt reuse boundary
 
 The emitted `evidence` binds model, candidate-file and result digests. Recompute and compare an earlier report with:

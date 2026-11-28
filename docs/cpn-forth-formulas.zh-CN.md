@@ -73,6 +73,39 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-formulas \
 
 不满足目标布局、范围或端口顺序的图返回 `assertion_target_unsupported`，没有可用 Script，也不会悄悄降级为宿主目标。将上例的 `--target script` 换为 `--target chain` 时，交易级或跨输入绑定尚不支持，返回 `unsupported`、退出码 2 和空 artifact，不生成本地替代品。`script` 目标当前只接受受限的 portable ScriptNum 输入范围；`K=2^40` 的宽数图会被拒绝，已有宽数独立谓词的 chain-gang 诊断并不代表宽数组合锁已支持。这与宽数证书超出 WASM i64 wire 的限制是两个不同边界。该 Script 只约束一个输入脚本的栈与数值，不认证跨 UTXO 或交易的来源，也不提供持有人授权、隐私或解集完备性；链下 C/R 和宽数证书见 [V2 说明](cpn-complex-quadratic-v2.zh-CN.md)。
 
+## 从 Forth 源直接构建 CPN
+
+受限的[直接建图源码](../projects/workflow-examples/joint-complex-quadratic/graph-direct.fth)以现有 4thGraph Forth 编译器和求值器执行 `cpn-graph`，由构建期词直接产生现有的 `LogicalCPN`、`Place`、`Transition` 和 `Arc` 内存对象，再交给上面的断言编译路径。构图与编译不通过 JSON 中间文件、JSON 反序列化或 JSON 往返；已有 JSON 输入仍是独立导入路径。命令以文本显示报告，不把图编码为 JSON。
+
+```forth
+: cpn-graph ( -- )
+    z-re -10 10 cpn-place
+    z-im -10 10 cpn-place
+    a-real-node a-real-word party-a a-source transition
+    port-re z-re arc  port-im z-im arc
+    \ 其余迁移同样连接显式 place
+    port-re z-re sharing
+    port-im z-im sharing ;
+```
+
+这里的 `cpn-place`、`transition`、`arc` 和 `sharing` 是受限的构建期词，不是 Bitcoin Script opcode。当前 profile 只构造 `cell` 变量 place、读取端口和以零残差为接受条件的公式迁移；`sharing` 汇集指定 place 上同名端口，不能表达任意类型的 CPN。名称目前使用项目已有的 `bytes-hex` 字节字面量和命名辅助词，不声称已支持标准 Forth `S"`。图源码和被引用的公式源码在此直接输入 profile 中均不支持 `REQUIRE`；公式路径相对于图源码目录。该入口运行现有 Python 实现的 4thGraph Forth 编译器与求值器，而不是调用 Gforth 执行图源码；不引入 Go，也不是通用的 Forth 图语言。它适用于可信本地源码，现有展开步数限制不是恶意源码的资源沙箱。
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-cpn \
+  projects/workflow-examples/joint-complex-quadratic/graph-direct.fth --target script \
+  --output /tmp/4thgraph-direct.script
+```
+
+此例与既有 `two.json` 构建同样的类型化图和共享端口，输出相同的 132 B 单输入断言 Script，SHA-256 为 `611b1bcc17ae7e7ba9368784a4e7063f177727ad30366266dc355ffed32ee26f`，并给出边到 guard、复制和谓词字节段的映射；输入仍为栈顶同一组 `[..., z_re, z_im]`。它不建立跨输入或跨交易绑定、授权或 C/R 解集完备性。请求 `--target chain` 会明确返回不支持，不会改为宿主执行。
+
+Forth 图源码以 `forth-cpn-source-sha256/1` 标识来源，模型采用单独的 `4thgraph.forth-typed-model/1` 域分离摘要；本例输出的模型 SHA-256 为 `c08b36f4809f0fff9630b76004e6d6df232d2135b8a67e39eb514dd98cf4ee66`。JSON 导入继续使用原有绑定和证书摘要。即使两条路径生成相同 Script，也不能据此把 JSON 实例证书用于 Forth 模型。当前没有针对这个 Forth 模型身份的独立证书验证入口，不能声称旧证书已验证或兼容。
+
+在安装固定版 chain-gang 后，可运行以下[端到端测试](../tests/test_forth_typed_cpn.py)。测试在构图、断言编译与离线 Script 复放期间禁用 JSON 的 `load`、`loads`、`dump`、`dumps`，并拒绝读写 `.json` 文件；链下的合成正反例不表示真实网络结算。
+
+```sh
+PYTHONPATH=src:. python -m unittest tests.test_forth_typed_cpn -v
+```
+
 ## 重用证据的边界
 
 输出的 `evidence` 绑定模型、候选文件和结果的摘要。用同一命令重算并比较旧报告：
