@@ -1,0 +1,36 @@
+{
+  "source": "../../groth16-bls12-381/forth/verifier.fth",
+  "source_sha256": "9117b329603338b96be824390c9a9b29246d2a9fe43035d5c83c40b467f36fcb",
+  "libraries": {
+    "miller.fth": "ee7d0e9562e0e1d636af814977742888d486c74696728df39b0823d1433cbc9a",
+    "public-inputs.fth": "96d36387417997beec7e1f5051c6eb161e683e8a14d54ffd421f30d62b78fd97",
+    "residue.fth": "bc86d5d4270e58f230bdf155f9eade088a0a33356c0bbfe425e3acdfcaa6122e",
+    "std/bsv": "92f4510c9d3e8e0371d9b41d08f9f7e639324c9795e6d0a1c3f9779e9179b404"
+  },
+  "entry": "verify-proof",
+  "verification_key": "../workspace/fixture-7112c52/verification_key.json",
+  "verification_key_sha256": "cc577fe717d6f62d8dffe42f23c7bd0036adc1e3109d07a69fd8f6cfabcaac6c",
+  "public_inputs": [
+    {
+      "bits": 128
+    },
+    {
+      "bits": 128
+    }
+  ],
+  "script_era": "chronicle",
+  "witness_layout": "projective-cofactor",
+  "arithmetic_plan": {
+    "fp2_rules": [
+      "expand-cross-products"
+    ],
+    "residue_association": "accumulator-frobenius-first",
+    "fp2_selection": "callsite",
+    "msm": "signed-radix4",
+    "msm_table": "deferred-doubling-slopes",
+    "miller_reductions": "split-chord-residue",
+    "miller_kernel": "direct-projective",
+    "g1_reductions": "paired-doubles",
+    "compact_booleans": true
+  }
+}

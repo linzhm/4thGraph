@@ -6,6 +6,7 @@
 
 | 项目 | 构建与验证 |
 | --- | --- |
+| [SPV 代币](spv-token/README.zh-CN.md) | 独立编译、可重复实例化的代币动作设计；尚无实现版本 |
 | [PELS 计数器](pels-counter/README.zh-CN.md) | 编译状态转换并复放逐笔递增的合约 |
 | [交易工作流](workflow-examples/README.zh-CN.md) | 比较并行、汇合和串行的交易计划，包含 Gforth 示例 |
 | [证明计数器](proof-counter/README.zh-CN.md) | 用 Script、Circom 或证明后端构建同一个公开状态转换 |

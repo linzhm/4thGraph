@@ -7,6 +7,7 @@
   "properties": {
     "$schema": {"type": "string", "minLength": 1},
     "schema_version": {"type": "integer", "const": 1},
+    "status": {"enum": ["design", "implemented"]},
     "title": {"$ref": "#/$defs/localizedText"},
     "summary": {"$ref": "#/$defs/localizedText"},
     "entry_points": {

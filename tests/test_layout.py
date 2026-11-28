@@ -43,6 +43,7 @@ def project_directories(root):
     projects = root / "projects"
     if (root / ".git").exists() and which("git"):
         candidates = {path.parent.parent for path in projects.glob("*/versions/index.json")}
+        candidates.update(path.parent for path in projects.glob("*/manifest.yaml"))
         for path in tracked_files(root, "projects"):
             relative = path.relative_to(projects)
             if len(relative.parts) > 1:
@@ -50,6 +51,12 @@ def project_directories(root):
     else:
         candidates = {path for path in projects.iterdir() if path.is_dir()}
     return sorted(candidates - {projects / "template"})
+
+
+def design_only(project):
+    """Design projects have no selected release yet."""
+    manifest = (project / "manifest.yaml").read_text(encoding="utf-8")
+    return re.search(r"^status: design\s*$", manifest, re.MULTILINE) is not None
 
 
 def write_markdown(root, relative, target):
@@ -81,6 +88,9 @@ class LayoutTests(unittest.TestCase):
             with self.subTest(project=project.name):
                 self.assertTrue((project / "manifest.yaml").is_file())
                 versions = project / "versions"
+                if design_only(project):
+                    self.assertFalse((versions / "index.json").exists(), "design project must not claim a selected release")
+                    continue
                 index = json.loads((versions / "index.json").read_text())
                 self.assertEqual(index["schema_version"], 1)
                 ordered = index["versions"]
@@ -117,6 +127,8 @@ class LayoutTests(unittest.TestCase):
     def test_projects_keep_forth_sources_separate_from_reference_code(self):
         for project in project_directories(ROOT):
             with self.subTest(project=project.name):
+                if design_only(project):
+                    continue
                 self.assertTrue(
                     tuple(project.glob("*.fth")) or tuple((project / "forth").glob("*.fth")),
                     "expected a standalone Forth build source",

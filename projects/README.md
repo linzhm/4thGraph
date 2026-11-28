@@ -6,6 +6,7 @@
 
 | Project | Build and verify |
 | --- | --- |
+| [SPV Token](spv-token/README.md) | Design for independently compiled, reusable token actions; no implementation release yet |
 | [PELS Counter](pels-counter/README.md) | Compile a state transition and replay an incrementing covenant |
 | [Transaction workflows](workflow-examples/README.md) | Compare parallel, joined, and serial transaction plans, including Gforth input |
 | [Proof counter](proof-counter/README.md) | Build a public state transition with Script, Circom, or a proof backend |
