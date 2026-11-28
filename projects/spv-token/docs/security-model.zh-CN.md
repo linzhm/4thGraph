@@ -20,3 +20,5 @@
 ## 共同 Bitcoin 祖先不等于资产来源
 
 普通 P2PKH 可以合法使用不承诺任何输出的 `SIGHASH_NONE`。花费同一 Genesis 交易的普通费用／找零输出，不会授权后代输出成为代币，即使其 owner、资产标签、数量和合法铸造输出外形完全一致。Bitcoin 签名有效、交易祖先和资产合法创建是不同检查；不能以拒绝所有 P2PKH 或 `SIGHASH_NONE` 代替来源规则。验收目标是隔离合成图、合法发行槽与普通槽对照、完整证据和已有独立验真的固定签名向量；新 Forth 链尚未完成该端到端负例，本项目不提供可用攻击交易或新签名。
+
+独立合成探针现在执行从 #148 固定版本导入的**历史** `ConfirmedLineage.token` 与生命周期 `Policy.state`：合法发行形状路径通过，同一 Genesis 的普通 P2PKH 分支即使输出锁完全相同，也以 `token output is not linked to an authorized administrative input` 拒绝；未认证的费用状态贡献零单位。夹具加载器只是**假定**这些合成交易已通过共识，并不证明包含、签名或 BSV 执行有效。FORKID|NONE 前像检查与此来源角色结果属于不同层；无真实资产、新证明、新签名或广播。固定 P2PKH NONE 签名的独立验真和新 Forth 全链路测试仍未完成。[探针说明](../versions/evidence-2026-11/README.md#historical-validator-synthetic-probe)

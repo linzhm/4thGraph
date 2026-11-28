@@ -39,3 +39,16 @@ PYTHONPATH=src:. python3 projects/spv-token/reference/check_lifecycle_groth16.py
 ```
 
 The checker verifies the archived key and constraint pins, original statement digest, two 128-bit input order, and unchanged Groth16 proof coordinates; it normalizes the equivalent curve label and recomputes the newer layout's auxiliary witness. Local chain-gang component evaluation passed and a changed input was rejected. This does not authenticate a real transaction, check chain activation height, produce a new proof, or establish an upgraded lifecycle. A's 13,787,986 constraints do not shrink to B's `2^22` circuit by replacing a verifier.
+
+## Historical validator synthetic probe
+
+The optional [legacy provenance probe](../../reference/check_legacy_provenance.py) uses the actual public `ConfirmedLineage.token`, `MintPolicy` and `Policy.state` from immutable #148 head `7112c52ccdc38f6530b02f66cdb0e220a50e0c37`. It constructs one isolated synthetic Genesis with issuance-state and ordinary P2PKH outputs. The legitimate branch consumes the issuance slot and creates a token; the ordinary branch consumes the other slot and produces an identical token lock and value. The same issuer/owner/asset/quantity and real synthetic outpoints are used. The ordinary branch's FORKID|NONE preimage does not commit to its output. A different independent sponsor funds the legitimate branch, avoiding a shared consumed outpoint.
+
+The historical lineage entry accepts the synthetically well-formed issuance and rejects the ordinary branch specifically because its token output is not linked to an authorized administrative input. The historical lifecycle state classifier assigns an unbacked fee parent `kind=0, units=0`; this is a state-classification check, not proof that a P2PKH fee parent satisfies that lifecycle's full input shape. The loader assumes all supplied synthetic transactions are confirmed/consensus-valid. No signature, inclusion proof or node is verified; the profile is a synthetic fixed lock and the lifecycle VK is deliberately unused. An existing independently validated P2PKH NONE witness and full new-Forth asset-creation check remain required.
+
+```sh
+projects/spv-token/reference/import-legacy.sh
+PYTHONPATH=projects/spv-token/workspace/legacy-reference:projects/spv-token/workspace/legacy-reference/projects/spv-token/reference:projects/spv-token/workspace/legacy-reference/projects/spv-token/recursion:projects/spv-token/workspace/legacy-reference/projects/groth16/reference python3 -m unittest tests.test_spv_legacy_provenance
+```
+
+The importer extracts public source from the fixed Git object into ignored workspace, not into the PR. It requires the legacy test dependencies, including `ecdsa`; no source-chain RPC, signature, new proof or broadcast is used. If the source is not imported, the test skips explicitly.
