@@ -115,6 +115,30 @@ def weierstrass_model_exports():
                  for name, shape, result in shapes for suffix, parameter in (("", factor), ("-root", root)))
 
 
+def exact_trig_exports():
+    """Document the shared, bounded rational-angle and exact-result ABI."""
+    units = {
+        "pi": ("The rational angle (numerator / denominator) * pi. "
+               "Absolute numerator at most 360000; denominator 1..180000; absolute ratio at most 2."),
+        "deg": ("The rational angle numerator / denominator in degrees. "
+                "Absolute numerator at most 360000; denominator 1..1000; absolute angle at most 360 degrees."),
+        "rad": ("The rational angle numerator / denominator in radians. "
+                "Absolute numerator at most 360000; denominator 1..180000; only zero is in the exact profile."),
+    }
+    result = ("Returns p, sign, radicand, denominator, status on the stack: "
+              "the exact real value is (p + sign*sqrt(radicand))/denominator when status is 1. "
+              "For degree and pi units the finite profile contains multiples of pi/6 or pi/4. "
+              "Tangent at odd multiples of pi/2 is undefined. "
+              "Status 0 means unsupported, -1 means undefined, and -2 means invalid input. "
+              "Callers must compare status to 1; negative error statuses are nonzero. "
+              "Non-success results use the canonical payload 0,0,0,1; no approximation is made.")
+    return tuple(Export(f"{operation}-{unit}", ("cell", "cell"), ("cell",) * 5, ("host", "script"),
+                        (Parameter("numerator", "cell", description),
+                         Parameter("denominator", "cell", "Positive denominator for the input rational angle.")),
+                        result, failure_mode="status")
+                 for operation in ("sin", "cos", "tan") for unit, description in units.items())
+
+
 def wallet_library(module, entries, *, accumulator="bytes", parameters=()):
     exports = tuple(Export(entry, (accumulator,), (accumulator,), (WALLET_BACKEND,),
                            (Parameter("prefix", accumulator, "Serialized Script to extend"),),
@@ -178,6 +202,7 @@ LIBRARIES = {
                (Parameter("value", "u32", "Unsigned 32-bit integer"),),
                "Returns value plus one modulo 2^32 for every u32 input.", failure_mode="total"),
     )),
+    "std/math/exact-trig": Library(ROOT / library_resource("std/math/exact-trig"), exact_trig_exports()),
     "std/native-p2pk": Library(ROOT / "stdlib/native-p2pk.fth", declarations=("bytes-param:", "lock:")),
     "std/p2pk": Library(ROOT / "stdlib/p2pk.fth", (
         lock_export("p2pk-lock", "compressed-public-key", 33),
