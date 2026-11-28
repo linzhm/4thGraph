@@ -4,6 +4,8 @@
 
 [Forth 可移植性](forth-portability.md) · [Forth portability](forth-portability.en.md) · [语义推演](contract-examples.md) · [Worked examples](contract-examples.en.md)
 
+[计数器语义 CPN 探索](contract-exploration.md) · [Counter semantic CPN exploration](contract-exploration.en.md)
+
 4thGraph SDL 以 Forth 2012 的词和栈语义为基础，描述 BSV 锁定脚本、验证关系和多笔交易的依赖。工具链检查栈效果与数值范围，并按所选目标生成 Script、交易计划或电路。
 
 基线由以下三份文档系列组成。复跑时记录仓库提交、编译器版本和 `4thgraph --capabilities`，用实际版本定位支持范围。

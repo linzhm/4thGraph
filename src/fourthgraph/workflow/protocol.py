@@ -1011,6 +1011,9 @@ def compile_search(program, keys, task_id, *, source_bytes, mode="auto", gate_bo
 
 
 def main():
+    if sys.argv[1:2] == ["contract"]:
+        from fourthgraph.workflow.contract_plan import main as contract_main
+        return contract_main(sys.argv[2:])
     if sys.argv[1:2] == ["script-build"]:
         from fourthgraph.compiler.script_builder import main as script_build_main
         return script_build_main(sys.argv[2:])
@@ -1024,7 +1027,7 @@ def main():
         from fourthgraph.workflow.pels import witness_main
         return witness_main(sys.argv[2:])
     cli = argparse.ArgumentParser(prog=PROJECT_NAME, description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
+                                  epilog="Subcommands: contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
     if sys.argv[1:2] == ["experiment"]:
         from fourthgraph.benchmark.experiment import main as experiment_main
         return experiment_main(sys.argv[2:])
