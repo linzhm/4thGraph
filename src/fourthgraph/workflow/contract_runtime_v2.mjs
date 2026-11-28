@@ -1,0 +1,30 @@
+// Run one v2 demo reactor invocation with no host file or environment access.
+import {readFileSync, openSync} from 'node:fs';
+import {devNull} from 'node:os';
+import {createHash} from 'node:crypto';
+import {WASI} from 'node:wasi';
+const [filename, digest, entry] = process.argv.slice(2);
+if (!['describe','prepare','complete'].includes(entry)) throw Error('unknown v2 entry');
+const raw=readFileSync(filename);
+if (createHash('sha256').update(raw).digest('hex')!==digest) throw Error('module digest mismatch');
+const input=readFileSync(0);
+if (!input.length || input.length>8*1024*1024) throw Error('invalid request size');
+const sink=openSync(devNull,'r+');
+const wasi=new WASI({version:'preview1',args:[],env:{},preopens:{},stdin:sink,stdout:sink,stderr:sink,returnOnExit:true});
+let instance;
+const imports={...wasi.getImportObject(),fourthgraph:{hash160(ptr,len,dst){
+  const data=new Uint8Array(instance.exports.memory.buffer,ptr,len);
+  const hash=createHash('ripemd160').update(createHash('sha256').update(data).digest()).digest();
+  new Uint8Array(instance.exports.memory.buffer,dst,20).set(hash);
+}}};
+instance=await WebAssembly.instantiate(await WebAssembly.compile(raw),imports);
+const api=instance.exports;
+if (['abi_buffer','describe','prepare','complete'].some(k=>typeof api[k]!=='function')) throw Error('missing v2 export');
+wasi.initialize(instance);
+const ptr=api.abi_buffer(input.length);
+if (!ptr) throw Error('module refused request');
+new Uint8Array(api.memory.buffer,ptr,input.length).set(input);
+const res=BigInt.asUintN(64,api[entry](input.length));
+const size=Number(res & 0xffffffffn), off=Number(res>>32n);
+if (size>8*1024*1024 || off+size>api.memory.buffer.byteLength) throw Error('invalid response size');
+process.stdout.write(new Uint8Array(api.memory.buffer,off,size));
