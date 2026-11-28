@@ -1,8 +1,8 @@
-# V1: Python-driven Q completeness certificate checking
+# V1: Forth Q solving and independent WASM certificate checking
 
 [简体中文](cpn-linear-q-certificate.zh-CN.md) · [V1 linear description](cpn-linear-v1.md) · [Documentation index](README.md)
 
-This stage provides an independent WASM checker for fixed certificates of two-variable rational linear systems. Python compiles the authoritative system from the independently expected Forth, CPN wiring and parameters and supplies the certificate. **Row-operation replay, final-matrix comparison and solution-set classification all run inside WASM.** There is no Solver.fth, automatic certificate generation, real transaction or on-chain proof. The implementation has only Python source: WASM text is embedded in a [Python module](../src/fourthgraph/workflow/linear_certificate_wasm.py), compiled and run by Python `wasmtime`, with no Go, Node or host math imports.
+This workflow provides an offline Forth solver and an independent WASM checker for a limited class of two-variable rational linear systems. Python compiles the authoritative system from the independently expected Forth, CPN wiring and parameters, passes its coefficients to Gforth and supplies the resulting certificate to WASM. **The Forth program generates the solution and row-operation certificate; row-operation replay, final-matrix comparison and solution-set classification all run independently inside WASM.** WASM text is embedded in a [Python module](../src/fourthgraph/workflow/linear_certificate_wasm.py), compiled and run by Python `wasmtime`, with no Go, Node or host math imports. There is no real transaction or on-chain proof in this workflow.
 
 ## Trust and input binding
 
@@ -34,12 +34,31 @@ Install the Python dependency from the repository root:
 python -m pip install -r tools/requirements-linear-wasm.txt
 ```
 
+To generate certificates, install a 64-bit Gforth interpreter separately with your operating system's package manager. `--gforth` selects an executable when it is not on `PATH`. Once the dependencies are installed, the examples run locally without network access. The solver executes a local Forth program; run only trusted solver code, as Gforth is a host interpreter rather than a sandbox.
+
 The independent operator first inspects the source, wiring, parameters and domain from `--describe`, then approves the model digest separately:
 
 ```sh
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-linear \
   projects/workflow-examples/joint-linear/two.json --domain rational --describe
 ```
+
+## Generate and independently verify a certificate
+
+For the approved example, run the [Forth solver](../src/fourthgraph/workflow/Solver.fth) and independently check its certificate:
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-linear \
+  projects/workflow-examples/joint-linear/two.json \
+  --expected-model-sha256 59ab19e944273d6bbb711349e7157cc822c3e44a793355c14130a940af568b2b \
+  --certificate-out /tmp/4thgraph-linear-certificate.json
+```
+
+Python recompiles the expected Q model, checks the separately approved digest, and passes the ordered variables and source-derived rows to the Forth solver. The Forth execution computes the classification, rational point or affine direction, final rows and reversible row operations. Python handles input, output, and invocation; the independent WASM checker receives the original source-derived rows and checks the generated certificate, rather than trusting the solver's final matrix. The JSON result reports `status: solution_verified`, the `certificate`, and the independent `verification` report when the checker accepts. The optional output path saves the certificate for subsequent verification. `unsupported` means the requested system or necessary certificate is outside the implementation's limits; it is not a proof that no solution exists. `certificate_rejected` and `error` are not verified solutions.
+
+The solver handles one or two equations in two ordered variables over Q within its numeric and operation limits. It performs Euclidean elimination using reversible row swaps and integer row additions. It can certify a unique point, an inconsistency, or a rank-one affine family. A rank-zero system with all of Q² as its solution set is outside the checker's classification profile. The source language's original integer range is provenance rather than a bound on the lifted rational domain. Out-of-profile input, overly large intermediate rows or claims, and operation limits can prevent certification even when a mathematical solution exists. The Gforth program runs off chain: its runtime loops are not Bitcoin Script loops, and the independent WASM result is not a BSV consensus check.
+
+## Verify an existing certificate
 
 The following digest is for the fixed example in this repository. The certificate does not choose the authoritative spec:
 
@@ -69,4 +88,4 @@ Run CLI-level fixed cases, tampering cases and the independent small-matrix orac
 PYTHONPATH=src:. python -m unittest tests.test_linear_certificate -v
 ```
 
-These results do not prove BSV transactions, consensus, holder authorization, privacy or bounded-integer completeness, and the WASM module has not undergone a security audit. A later stage can generate solutions and certificates from the same source-bound description and use this independent checker to reject incorrect results.
+These results do not prove BSV transactions, consensus, holder authorization, privacy or bounded-integer completeness, and the solver and WASM module have not undergone a security audit.

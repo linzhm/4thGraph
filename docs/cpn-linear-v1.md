@@ -2,7 +2,7 @@
 
 [简体中文](cpn-linear-v1.zh-CN.md) · [Formula interface](cpn-forth-formulas.md) · [Documentation index](README.md)
 
-V1 uses two independent Forth sources with residuals `x+y-9` and `2x+y-14`. Each rule holds when its residual is zero. The CPN explicitly connects both parties' input ports to the same `shared_x` and `shared_y` places; runtime conjoins results for **one instance and one assignment**. It does not solve, enumerate or produce a completeness certificate.
+V1 uses two independent Forth sources with residuals `x+y-9` and `2x+y-14`. Each rule holds when its residual is zero. The CPN explicitly connects both parties' input ports to the same `shared_x` and `shared_y` places; `evaluate-linear` conjoins results for **one instance and one assignment**. The separate [Q solver and WASM checker](cpn-linear-q-certificate.md#generate-and-independently-verify-a-certificate) can solve and certify a supported source-bound rational system.
 
 The [spec](../projects/workflow-examples/joint-linear/two.json) fixes 9 and 14 as parameters; [A's Forth](../projects/workflow-examples/joint-linear/forth/a.fth) and [B's Forth](../projects/workflow-examples/joint-linear/forth/b.fth) define separate bounded `formula:` words. The tool reuses the existing Forth compiler and CPN entry, substitutes the fixed parameters in the source formula representation, then derives affine coefficients and constants from its steps. It does not copy coefficients from tests. A multiplication that cannot be shown affine is rejected rather than called linear.
 
@@ -41,7 +41,7 @@ The candidate has common denominator `D=2` and numerators `(5,13)`. The tool fir
 
 With only `x+y=9`, the Q solution family is `(t,9-t), t∈Q`. For example, `single-outside-q.json` contains `(100,-91)`, accepted by the Q description but outside the integer Script fixture's range. Checking these candidates does not prove completeness of the Q affine family or the finite integer candidate set; the report states `not computed or certified`.
 
-The next minimal entry point is a frozen, source-bound linear description with ports, parameters and domain, and an independent WASM checker for a fixed row-transformation and completeness certificate. Certificate meanings for bounded integers and unbounded Q must be specified separately. No WASM certificate, `Solver.fth` or transaction builder is implemented here. The anchored-parent policy still fails closed under the [existing diagnostic](cpn-parent-anchor.md).
+The separate [Q certificate workflow](cpn-linear-q-certificate.md) uses this source-bound description to check a row-transformation and completeness certificate independently in WASM. Its offline Forth solver can generate such certificates within the supported profile; it does not certify bounded-integer completeness or construct transactions. The anchored-parent policy still fails closed under the [existing diagnostic](cpn-parent-anchor.md).
 
 ```sh
 PYTHONPATH=src:. python -m unittest tests.test_linear_constraints -v

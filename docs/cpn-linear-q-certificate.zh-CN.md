@@ -1,8 +1,8 @@
-# V1：Python 驱动的 Q 完备性证书检查
+# V1：Forth Q 求解与独立 WASM 证书检查
 
 [English](cpn-linear-q-certificate.md) · [V1 线性描述](cpn-linear-v1.zh-CN.md) · [文档索引](README.zh-CN.md)
 
-本阶段提供独立的 WASM 检查器，验证固定的两变量有理线性方程组证书。Python 从预期的 Forth、CPN 接线及参数编译权威方程，并传递证书；**行变换重放、矩阵比较及解集分类均在 WASM 内完成**。没有 Solver.fth、自动出证、实际交易或链上证明。实现只有 Python 源：WASM 文本嵌在 [Python 模块](../src/fourthgraph/workflow/linear_certificate_wasm.py)中，由 Python 的 `wasmtime` 编译和运行，不需要 Go、Node 或宿主数学导入。
+本流程提供离线 Forth 求解器和独立 WASM 检查器，处理受限的两变量有理线性方程组。Python 从独立指定的 Forth、CPN 接线和参数编译权威方程，向 Gforth 传入系数，并将生成的证书交给 WASM。**Forth 程序负责生成解及行变换证书；行变换重放、矩阵比较及解集分类在 WASM 内独立完成**。WASM 文本嵌在 [Python 模块](../src/fourthgraph/workflow/linear_certificate_wasm.py)中，由 Python 的 `wasmtime` 编译和运行，不需要 Go、Node 或宿主数学导入。本流程没有实际交易或链上证明。
 
 ## 信任与输入绑定
 
@@ -34,12 +34,31 @@ WASM 首先从权威残差 `a*x+b*y+c=0` 形成增广行 `[a,b,-c]`，重放可�
 python -m pip install -r tools/requirements-linear-wasm.txt
 ```
 
+要生成证书，请另外通过操作系统包管理器安装 64 位 Gforth；不在 `PATH` 时，可用 `--gforth` 指定可执行文件。依赖安装完成后，示例在本地运行，不需要访问网络。求解器会执行本地 Forth 程序；Gforth 是主机解释器而非沙箱，只运行可信的求解器源码。
+
 先由独立运行者核对 `--describe` 的源码、接线、参数与域，再独立批准模型摘要：
 
 ```sh
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-linear \
   projects/workflow-examples/joint-linear/two.json --domain rational --describe
 ```
+
+## 生成并独立验证证书
+
+对已经批准的示例，执行 [Forth 求解器](../src/fourthgraph/workflow/Solver.fth)并独立核验证书：
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-linear \
+  projects/workflow-examples/joint-linear/two.json \
+  --expected-model-sha256 59ab19e944273d6bbb711349e7157cc822c3e44a793355c14130a940af568b2b \
+  --certificate-out /tmp/4thgraph-linear-certificate.json
+```
+
+Python 重新编译预期 Q 模型，核对独立批准的摘要，再向 Forth 求解器传入有序变量和源码导出的行。Forth 执行产生分类、有理点或仿射方向、最终行和可逆行操作。Python 负责输入输出与调用；独立 WASM 检查器接收从源码导出的原始行并核验证书，不依赖求解器声称的最终矩阵。验证通过时，JSON 结果包含 `status: solution_verified`、`certificate` 和独立的 `verification` 报告。可选输出路径保存证书，供后续复验。`unsupported` 表示系统或所需证书超出实现限制，不等于已证明无解；`certificate_rejected` 和 `error` 也不表示已验证的解。
+
+求解器处理 Q 上两个有序变量、一至两条方程，并受数值和操作次数限制；它通过可逆行交换和整数倍行加法进行欧几里得消元，可证明唯一解、矛盾或秩为 1 的仿射解集。秩为 0、解集为整个 Q² 的情况超出检查器分类范围。源码中原有的整数范围只作为来源记录，不是提升后的有理数域限制。超出支持范围、过大的中间行或结果、操作次数上限都可能导致无法出证，即使数学上存在解也是如此。Gforth 程序在线下运行：其中的运行时循环不是 Bitcoin Script 循环，独立 WASM 的结论也不是 BSV 共识验证。
+
+## 检查已有证书
 
 以下摘要仅对应本仓库固定示例。实际调用不会从证书里选取权威规格：
 
@@ -69,4 +88,4 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn verify-linear-certi
 PYTHONPATH=src:. python -m unittest tests.test_linear_certificate -v
 ```
 
-这些结果不证明 BSV 交易、共识、持有人授权、隐私或有界整数完备性；也不证明 WASM 模块已经过安全审计。下一阶段才从同一源码绑定描述生成解和证书，并用这个独立检查器拒绝错误结果。
+这些结果不证明 BSV 交易、共识、持有人授权、隐私或有界整数完备性；求解器和 WASM 模块也尚未经过安全审计。

@@ -2,7 +2,7 @@
 
 [English](cpn-linear-v1.md) · [公式接口](cpn-forth-formulas.zh-CN.md) · [文档索引](README.zh-CN.md)
 
-V1 使用两个独立 Forth 源，分别给出残差 `x+y-9` 和 `2x+y-14`；每条残差为零时对应规则成立。CPN 的 A、B 输入显式连接同一对 `shared_x`、`shared_y` place，运行时对**同一个实例、同一组赋值**合取结果。它不求解、不枚举，也不生成完备性证书。
+V1 使用两个独立 Forth 源，分别给出残差 `x+y-9` 和 `2x+y-14`；每条残差为零时对应规则成立。CPN 的 A、B 输入显式连接同一对 `shared_x`、`shared_y` place，`evaluate-linear` 对**同一个实例、同一组赋值**合取结果。独立的 [Q 求解器与 WASM 检查器](cpn-linear-q-certificate.zh-CN.md#生成并独立验证证书)可以对受支持、绑定源码的有理数系统求解并出证。
 
 [规格](../projects/workflow-examples/joint-linear/two.json) 把 9、14 固定为参数；[A 的 Forth](../projects/workflow-examples/joint-linear/forth/a.fth) 和 [B 的 Forth](../projects/workflow-examples/joint-linear/forth/b.fth) 各自定义有界 `formula:`。工具复用既有 Forth 编译和 CPN 入口，把源公式表示中的参数代入，再从步骤推导仿射系数及常数。它不从测试数据重写系数；不能证明为仿射的乘法会拒绝，而不会当作线性方程。
 
@@ -41,7 +41,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-linear \
 
 只保留 `x+y=9` 时，Q 解集可写为 `(t,9-t), t∈Q`；例如 `single-outside-q.json` 的 `(100,-91)` 在 Q 描述下通过，但超出整数 Script 夹具的范围。检查这些候选不能证明 Q 仿射族或有限整数候选集合的完备性，报告明确标为 `not computed or certified`。
 
-下一阶段最小入口是冻结此带源码身份、端口、参数和域的线性描述，并由独立 WASM 检查器验固定的行变换及完备性证书；必须单独定义有界整数与无界 Q 的证书含义。本阶段没有实现 WASM 证书、`Solver.fth` 或交易构造。当前父交易锚定模式仍按[已有诊断](cpn-parent-anchor.zh-CN.md)失败关闭。
+独立的 [Q 证书流程](cpn-linear-q-certificate.zh-CN.md)使用这份源码绑定描述，在 WASM 中独立检查行变换及完备性证书。离线 Forth 求解器可以在受支持范围内生成证书；它不证明有界整数解集完备性，也不构造交易。当前父交易锚定模式仍按[已有诊断](cpn-parent-anchor.zh-CN.md)失败关闭。
 
 ```sh
 PYTHONPATH=src:. python -m unittest tests.test_linear_constraints -v
