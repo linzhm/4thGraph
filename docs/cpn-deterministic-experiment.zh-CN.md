@@ -4,6 +4,8 @@
 
 本地实验以提交 `702b90f3` 上的 [V2 同一 CPN 实例](../projects/workflow-examples/joint-complex-quadratic/two.json)为基线。实验比较源码、图和编译结果，不构成交易部署或通用 Forth 建图格式。
 
+下文测量与源码摘要记录的是该历史基线。之后二次规范化和证书适配器有所修改，包括增加按规则 ID 对齐提交证书的处理，因此当前 Python 源码摘要可能不同；解释新一轮结果前请查看[当前证书边界](cpn-complex-quadratic-v2.zh-CN.md)。历史测量结果保持不变。
+
 ## 构图与隔离变化
 
 [实验 Forth 源](../projects/workflow-examples/joint-complex-quadratic/graph-experiment.fth)使用标准 Core 词及 `2VARIABLE`、`BYE` 等扩展，定义少量 place、transition 和共享端口建图词，输出既有 CPN JSON IR。输出继续由现有 JSON/CPN 接口编译；此处没有新增解析器或运行时，也没有把它作为第二种生产输入格式。它只处理文件内固定的安全 ASCII 标识，不实现通用 JSON 转义。原有 Gforth 交易 stage 构造接口不能直接表达此例的 logical CPN 公式迁移及 place metadata。

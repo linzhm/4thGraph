@@ -30,6 +30,8 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-complex-qu
 
 The coefficients are `[[1,0],[0,0],[1,0]]` for A and `[[1,0],[-1,-1],[0,1]]` for B. Requiring the real domain selects a different model and digest. The mathematical lift is accepted only for the supported paired component structure and explicit shared-place wiring; unrelated component polynomials or ambiguous wiring must not be silently called a complex equation.
 
+The original small-coefficient predicates' complete hex, instruction-by-instruction disassembly and size boundaries are in the [predicate byte reference](cpn-complex-predicate-bytes.md); they are neither complete delivery locks nor measurements of the wide-number example.
+
 ## Execute a candidate
 
 Install a 64-bit Gforth interpreter. The following executes the original source snapshots with the bounded integer candidate `i = [0,1]`, compares the residuals to the typed Forth compiled Script in the local development evaluator, and checks the single CPN assignment:
@@ -61,7 +63,27 @@ The independent Wasmtime module checks the factorization and intersection with n
 
 WASM independently checks the factorization and intersection of the supplied normalized coefficients; it does not independently compile the original Forth. The source-to-IR compiler and coefficient extraction remain trusted, and binding their input hashes does not prove their correctness.
 
+Each certificate root list is matched to its source-bound rule by a unique **rule ID**. Reordering submitted A/B certificates or roots within each list does not change the verdict. The Python host aligns IDs and validates format; WASM checks the resulting coefficients, roots and intersection and does not itself validate rule names. Missing, duplicate or mismatched rule IDs fail closed and do not yield a verified result. After WASM accepts, `normalized_result` sorts rule IDs ascending and roots and intersection in descending `[re, im]` lexicographic order; rejected or unsupported input does not produce a verified normalized result. Canonical presentation does not make different raw certificate bytes or digests identical and does not authorize cross-model or cross-domain replay.
+
 The verifier currently supports one or two monic quadratic rules, with exactly two **distinct** Gaussian-integer roots per rule and coefficient/root/intersection components of absolute value at most 1000. Repeated roots and out-of-bound encodings are unsupported. The certificate supplies roots; verification does not automatically find them. Missing or duplicate roots, an incorrect intersection or a mismatched model cannot produce a verified completeness result.
+
+For example, roots and constant terms involving `K=2^40` and `K²=2^80` exceed this checker's encoding limits; independent WASM verification of such wide certificates is not implemented, and exceeding a bound is not proof of no solution. A Gforth 64-bit cell cannot directly hold `K²`; this profile fails closed when an intermediate range exceeds signed 64-bit instead of treating wrapping as exact arithmetic. Script big-integer arithmetic, Forth cells, this WASM certificate ABI, and candidate encodings have separate bounds; support in one layer does not establish support in the others.
+
+The limited [wide K experiment](../projects/workflow-examples/joint-complex-quadratic-wide/two.json) defines A as `z²+K²` and B as `(z−Ki)(z−1)`. The fixed certificate has mathematical intersection `{Ki}`. Its exact Python integer reference check and the existing small-number WASM proof are different evidence; the former must not be labeled as independent WASM verification. The experiment compiles typed Forth sources to Script and also has a separate double-cell Forth reference; the latter is not execution of the typed sources under the normal single-cell shim. Passing separate Script diagnostic locks does not establish a complete linked CPN transaction lock or on-chain completeness proof.
+
+With 64-bit Gforth, pinned Wasmtime and the [chain-gang dependency](cpn-linear-raw-spend.md) installed, replay from the repository root:
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-complex-wide \
+  projects/workflow-examples/joint-complex-quadratic-wide/two.json \
+  projects/workflow-examples/joint-complex-quadratic-wide/certificates/complex.json \
+  projects/workflow-examples/joint-complex-quadratic-wide/candidates/ki.json \
+  --domain complex \
+  --expected-model-sha256 3263640363761b0434ae63752fc459eceec2348527c48e785279c66b15a0f4ab \
+  --gforth /path/to/gforth
+```
+
+The `host_reference_not_independent` report describes a host exact reference, not an independent proof. The old checker rejects the coefficient while encoding the signed `i64` wire: `independent_wasm.status` is `unsupported` and `wasm_executed` is `false`. For `Ki`, chain-gang separately executes and accepts all four synthetic Script arithmetic diagnostic locks; these do not provide a joint transaction binding or holder authorization.
 
 ## Boundaries
 

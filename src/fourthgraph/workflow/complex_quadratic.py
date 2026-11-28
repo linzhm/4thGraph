@@ -20,7 +20,7 @@ SCHEMA = '4thgraph.gaussian-quadratic/1'
 MAX_COEFFICIENT = 1_000_000
 
 
-def _polynomial(rule):
+def _polynomial(rule, *, coefficient_limit=MAX_COEFFICIENT):
     """Interpret exact polynomial IR in x,y; reject degrees outside profile."""
     rows = []
     for index, step in enumerate(rule['ir']['steps']):
@@ -51,7 +51,7 @@ def _polynomial(rule):
         else:
             raise PathError(f'unsupported complex polynomial operation {op!r}')
         value = {power: coefficient for power, coefficient in value.items() if coefficient}
-        if any(abs(coefficient) > MAX_COEFFICIENT for coefficient in value.values()):
+        if any(abs(coefficient) > coefficient_limit for coefficient in value.values()):
             raise PathError('polynomial coefficient exceeds the supported bound')
         rows.append(value)
     return rows[rule['ir']['returns'][0]]
@@ -68,9 +68,11 @@ def _coefficients(real, imag):
     return [[1, 0], [b_re, b_im], [c_re, c_im]]
 
 
-def describe(spec_path, domain):
+def describe(spec_path, domain, *, coefficient_limit=MAX_COEFFICIENT):
     if domain not in ('complex', 'real'):
         raise PathError('domain must be complex or real')
+    if type(coefficient_limit) is not int or not MAX_COEFFICIENT <= coefficient_limit <= (1 << 120):
+        raise PathError('unsupported quadratic normalization coefficient bound')
     source, _, variables, parameters, warnings = compile_model(spec_path)
     if list(variables) != ['z_re', 'z_im'] or parameters:
         raise PathError('this profile requires exactly z_re,z_im and no parameter places')
@@ -116,7 +118,9 @@ def describe(spec_path, domain):
         real, imag = parts['real'], parts['imag']
         if real['source'] != imag['source'] or real['source_sha256'] != imag['source_sha256']:
             raise PathError('component formulas must come from the same source file')
-        rules.append({'name': party, 'coefficients': _coefficients(_polynomial(real), _polynomial(imag)),
+        rules.append({'name': party, 'coefficients': _coefficients(
+                          _polynomial(real, coefficient_limit=coefficient_limit),
+                          _polynomial(imag, coefficient_limit=coefficient_limit)),
                       'source_sha256': real['source_sha256'],
                       'component_transitions': {'real': real['transition'], 'imag': imag['transition']}})
     if len(rules) == 2 and (grouped['A']['real']['source'] == grouped['B']['real']['source']

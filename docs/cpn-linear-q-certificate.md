@@ -16,6 +16,8 @@ This version accepts **two variables and one or two equations over Q**, with up 
 
 These bounds limit **checkable certificates, not the Q solution set**. A row-operation intermediate is at most `1000000 + 1000*1000000` in absolute value. Each comparison sum is at most `2*1000000²`, both below signed 64-bit range. WASM checks each resulting row against the boundary and uses exact `i64` operations.
 
+Linear row operations are an **ordered sequence**; changing their order cannot be assumed to preserve the result. The [complex quadratic certificate](cpn-complex-quadratic-v2.md) aligns unordered submitted root lists by rule ID; it is a different proof format and does not change linear row-replay semantics. Both bind an independently selected source model and domain. Exceeding either certificate's encoding limits means completeness is not proven; it is not proof of an empty solution set.
+
 WASM turns trusted residuals `a*x+b*y+c=0` into augmented rows `[a,b,-c]`, replays reversible operations, compares every claimed final matrix cell, then checks:
 
 - `unique`: two coefficient rows have nonzero determinant, and the claimed rational point satisfies both; this identifies exactly one Q solution.

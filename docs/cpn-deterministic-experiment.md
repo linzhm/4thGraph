@@ -4,6 +4,8 @@
 
 This local experiment uses the [same V2 CPN instance](../projects/workflow-examples/joint-complex-quadratic/two.json) at commit `702b90f3` as its baseline. It compares source, graph, and compilation results; it is not transaction deployment or a general-purpose Forth graph format.
 
+The measurements and source hashes below record that historical baseline. The quadratic normalizer and certificate adapter have since changed, including alignment of submitted certificates by rule ID, so their current Python source hashes can differ. See the [current certificate boundary](cpn-complex-quadratic-v2.md) before interpreting a new run. The recorded historical results are unchanged.
+
 ## Graph construction and isolated changes
 
 The [experimental Forth source](../projects/workflow-examples/joint-complex-quadratic/graph-experiment.fth) uses standard Core words and extensions including `2VARIABLE` and `BYE` to define a few place, transition, and shared-port words. It emits the existing CPN JSON IR, which is then compiled by the existing JSON/CPN interface. The experiment adds no parser or runtime and is not a second production input format. It handles only the fixed safe ASCII identifiers in that file, not general JSON escaping. The existing Gforth transaction-stage constructor does not directly express this logical CPN's formula transitions and place metadata.

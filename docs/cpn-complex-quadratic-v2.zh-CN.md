@@ -30,6 +30,8 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-complex-qu
 
 A 的系数为 `[[1,0],[0,0],[1,0]]`，B 为 `[[1,0],[-1,-1],[0,1]]`。选择实数域会得到不同的模型和摘要。只有受支持的成对分量结构和明确的共享 place 接线才能作此数学提升；不相关的分量多项式或含糊接线不能被静默称为一个复数方程。
 
+原小系数示例各谓词的完整 hex、逐指令反汇编和大小边界见[谓词字节说明](cpn-complex-predicate-bytes.zh-CN.md)；它们不是完整交付锁，也不是宽数例子的大小。
+
 ## 执行候选
 
 安装 64 位 Gforth。下面对有界整数分量候选 `i = [0,1]` 执行原始源码快照，将残差与本地开发求值器执行的类型化 Forth 编译 Script 逐条比较，并检查 CPN 的同一组赋值：
@@ -61,7 +63,27 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn verify-complex-quad
 
 WASM 独立核验所提供规范化系数的因式分解和交集，但不会独立重新编译原始 Forth。源码到 IR 的编译器及系数提取仍需信任；绑定输入摘要不等于证明编译器正确。
 
+每条证书根列表通过唯一的**规则 ID**与来源模型配对，提交时 A/B 证书的先后顺序以及各组根的顺序不影响结论；Python 宿主做 ID 对齐和格式检查，WASM 检查映射后的系数、根与交集，WASM 不自行验证规则名称。规则缺失、重复或错绑会失败关闭，不会得到已验证的结果。WASM 成功之后，报告的 `normalized_result` 按规则 ID 升序、根和交集按 `[re, im]` 字典序降序排列；拒绝或不支持时不产生已验证的规范化结果。这个规范化结果不意味着不同原始证书字节或摘要相同，也不允许跨模型或域重放。
+
 检查器当前支持一至两条首一二次规则，每条要求恰好两个**互异**高斯整数根；系数、根与交集的分量绝对值不超过 1000。重根或超界编码不受支持。根由证书提供，验证过程不自动寻找根。漏根、重复、错误交集或模型不匹配均不能得到已验证的完备性结论。
+
+例如 `K=2^40`、`K²=2^80` 的根和常数项超出该检查器的编码范围；独立 WASM 尚不能验证这类宽数证书，越界也不是无解证明。Gforth 普通 64 位 cell 不能直接容纳 `K²`；本 profile 对超出有符号 64 位的中间范围失败关闭，不把回绕结果当作精确计算。Script 的大整数运算能力、Forth cell、此 WASM 证书 ABI 和候选编码范围各自独立，不能用其中一层的范围推断其他层均已支持。
+
+受限的 [K 宽数实验](../projects/workflow-examples/joint-complex-quadratic-wide/two.json)把 A 定义为 `z²+K²`、B 定义为 `(z−Ki)(z−1)`。其固定根证书的数学交集为 `{Ki}`；Python 精确整数参考核验与现有小数值 WASM 证明是两种不同证据，不能把前者标成独立 WASM 验证。此实验将类型化 Forth 源编译为 Script，并另有使用双 cell 的独立 Forth 参考程序；后者不是类型化源码在普通单 cell shim 中的执行。即使逐个 Script 诊断锁通过，也不代表已实现联立 CPN 的完整交易锁或链上完备性证明。
+
+准备 64 位 Gforth、固定 Wasmtime 与 [chain-gang 依赖](cpn-linear-raw-spend.zh-CN.md)后，可在仓库根目录离线复跑：
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-complex-wide \
+  projects/workflow-examples/joint-complex-quadratic-wide/two.json \
+  projects/workflow-examples/joint-complex-quadratic-wide/certificates/complex.json \
+  projects/workflow-examples/joint-complex-quadratic-wide/candidates/ki.json \
+  --domain complex \
+  --expected-model-sha256 3263640363761b0434ae63752fc459eceec2348527c48e785279c66b15a0f4ab \
+  --gforth /path/to/gforth
+```
+
+报告中的 `host_reference_not_independent` 表示宿主精确参考，不是独立证明；旧检查器在编码有符号 `i64` wire 时就拒绝该系数，`independent_wasm.status` 为 `unsupported` 且 `wasm_executed` 为 `false`。对 `Ki` 的四条 Script 分量，各自的合成算术诊断锁由 chain-gang 单独执行并通过；这些锁不提供联合交易绑定或持有人授权。
 
 ## 边界
 

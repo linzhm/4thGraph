@@ -1,9 +1,10 @@
 """Independently verify exact, bounded root certificates for monic quadratics.
 
 The caller recompiles the authoritative source and CPN and approves its model
-digest. Python validates and serializes the wire format; the import-free WASM
-module checks the digest, Vieta equations, distinctness, domain and complete
-intersection. It does not search for or generate roots.
+digest. Python matches unique certificate rule names to the source model and
+serializes the wire format; the import-free WASM module checks the digest,
+Vieta equations, distinctness, domain and complete intersection. WASM trusts
+the host's name-to-row mapping; it does not search for or generate roots.
 """
 import argparse
 from hashlib import sha256
@@ -205,14 +206,29 @@ def _encode(model, certificate, approved):
         struct.pack_into('<q', data, index * 8, _int(value, 'wire cell'))
     for index, value in enumerate((1, domain, len(rules), len(intersection))):
         put(index, value)
+    # Rule identifiers select proofs, rather than their submission position.
+    # Reject duplicate or unknown names before serializing; the existing WASM
+    # still checks every aligned equation, root and intersection independently.
+    by_name = {}
+    for proof in certified:
+        if not isinstance(proof, dict) or set(proof) != {'name', 'roots'}:
+            raise PathError('invalid root certificate')
+        name = proof['name']
+        if not isinstance(name, str) or not name or name in by_name:
+            raise PathError('certificate rule names must be unique nonempty strings')
+        by_name[name] = proof
     names = set()
-    for index, (rule, proof) in enumerate(zip(rules, certified, strict=True)):
-        if not isinstance(rule, dict) or not isinstance(proof, dict) or set(proof) != {'name', 'roots'}:
-            raise PathError('invalid rule or root certificate')
+    for rule in rules:
+        if not isinstance(rule, dict):
+            raise PathError('invalid source-bound rule')
         name = rule.get('name')
-        if not isinstance(name, str) or not name or name in names or proof['name'] != name:
-            raise PathError('certificate rule names and order must match unique model rules')
+        if not isinstance(name, str) or not name or name in names:
+            raise PathError('source-bound rule names must be unique nonempty strings')
         names.add(name)
+    if names != set(by_name):
+        raise PathError('certificate rule names must match the source-bound model')
+    for index, rule in enumerate(rules):
+        proof = by_name[rule['name']]
         coefficients, roots = rule.get('coefficients'), proof['roots']
         if not isinstance(coefficients, list) or len(coefficients) != 3:
             raise PathError('quadratic coefficients require three complex pairs')
@@ -262,9 +278,20 @@ def verify(model, certificate, expected_model, *, checker_sha256=None):
     except (wasmtime.Trap, wasmtime.WasmtimeError) as error:
         raise PathError(f'WASM checker trapped or exhausted its budget: {error}') from error
     status = 'verified' if code == 1 else 'unsupported' if code in (-5, -7) else 'rejected'
+    # Canonicalization is a presentation operation performed ONLY after the
+    # independent checker accepts the certificate. Descending lexicographic
+    # order preserves the established [i, -i] result for the original fixture.
+    # Never deduplicate: the WASM must reject duplicate/omitted root claims.
+    normalized = None
+    if code == 1:
+        ordered_rules = sorted(certificate['rules'], key=lambda proof: proof['name'])
+        normalized = {'rules': [{'name': proof['name'], 'roots': sorted(proof['roots'], reverse=True)}
+                                for proof in ordered_rules],
+                      'intersection': sorted(certificate['intersection'], reverse=True)}
     return {'status': status, 'wasm_code': code, 'reason': None if code == 1 else ERRORS.get(code, 'unknown_wasm_result'),
             'model_sha256': expected_model, 'domain': model['domain'],
-            'intersection': certificate['intersection'] if code == 1 else None,
+            'intersection': normalized['intersection'] if normalized is not None else None,
+            'normalized_result': normalized,
             'checker': {'backend': 'wasmtime', 'version': version('wasmtime'),
                         'wasm_sha256': digest, 'wat_sha256': sha256(WAT.encode()).hexdigest(),
                         'host_imports': 0, 'memory_pages': 1},
