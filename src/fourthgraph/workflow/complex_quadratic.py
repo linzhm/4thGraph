@@ -20,7 +20,8 @@ SCHEMA = '4thgraph.gaussian-quadratic/1'
 MAX_COEFFICIENT = 1_000_000
 
 
-def _polynomial(rule, *, coefficient_limit=MAX_COEFFICIENT, input_constants=None):
+def _polynomial(rule, *, coefficient_limit=MAX_COEFFICIENT, input_constants=None,
+                coordinate_names=('z_re', 'z_im')):
     """Interpret exact polynomial IR in x,y; reject degrees outside profile."""
     input_constants = {} if input_constants is None else input_constants
     rows = []
@@ -33,10 +34,10 @@ def _polynomial(rule, *, coefficient_limit=MAX_COEFFICIENT, input_constants=None
                 if type(constant) is not int:
                     raise PathError('polynomial input constant must be an integer')
                 value = {(0, 0): constant}
-            elif place not in ('z_re', 'z_im'):
+            elif place not in coordinate_names:
                 raise PathError('complex quadratic rule has an unsupported input place')
             else:
-                value = {(1, 0) if place == 'z_re' else (0, 1): 1}
+                value = {(1, 0) if place == coordinate_names[0] else (0, 1): 1}
         elif op == 'literal':
             if type(step['literal']) is not int:
                 raise PathError('coefficient literal must be an integer')

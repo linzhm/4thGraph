@@ -88,6 +88,25 @@ class DirectForthCPNTests(unittest.TestCase):
         self.assertIn('script_bytes: 132', stdout.getvalue())
         self.assertIn('status: unsupported', stdout.getvalue())
 
+    def test_subset_script_cli_is_opt_in_and_emits_the_shared_place_artifact(self):
+        source = ROOT / 'projects/workflow-examples/joint-equations/bivariate-quadratic.fth'
+        output = self.folder / 'bivariate.script'
+        default = StringIO()
+        with redirect_stdout(default):
+            self.assertEqual(compile_forth_main([str(source), '--target', 'script', '--output', str(output)]), 2)
+        self.assertIn('status: unsupported', default.getvalue())
+        self.assertFalse(output.exists())
+        explicit = StringIO()
+        with redirect_stdout(explicit):
+            self.assertEqual(compile_forth_main([str(source), '--target', 'script', '--allow-input-subsets',
+                                             '--output', str(output)]), 0)
+        self.assertIn('status: compiled', explicit.getvalue())
+        self.assertIn('input_place_order: x y p1 q1 r1 c1 p2 q2 r2 c2', explicit.getvalue())
+        self.assertIn('scope: top 10 stack values in input-place order', explicit.getvalue())
+        compiled, mapping = compile_forth_cpn(source, target='script', allow_input_subsets=True)
+        self.assertEqual(output.read_bytes(), bytes.fromhex(mapping['artifact']['script_hex']))
+        self.assertEqual(len(compiled[2]), 10)
+
     def test_native_pipeline_never_uses_json_and_reproduces_legacy_script(self):
         old, _, variables, params, _ = compile_model(self.folder / 'two.json')
         old_graph = parse_net(old['graph'])

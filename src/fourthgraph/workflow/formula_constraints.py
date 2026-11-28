@@ -265,7 +265,7 @@ def compile_assertion_mapping(model, variables, params, *, target='local', typed
                                       allow_input_subsets=allow_input_subsets)
 
 
-def compile_typed_assertions(graph, must_share, *, source_id, root, target='script'):
+def compile_typed_assertions(graph, must_share, *, source_id, root, target='script', allow_input_subsets=False):
     """Build a fresh typed model and assertion mapping as one operation.
 
     The just-built model has not escaped to the caller, so its single identity
@@ -275,7 +275,8 @@ def compile_typed_assertions(graph, must_share, *, source_id, root, target='scri
     compiled = compile_typed_model(graph, must_share, source_id=source_id, root=root)
     model, _, variables, params, _, frozen_graph, model_digest = compiled
     mapping = _compile_assertion_mapping(model, variables, params, target=target,
-                                         typed_graph=frozen_graph, _verified_native_digest=model_digest)
+                                         typed_graph=frozen_graph, _verified_native_digest=model_digest,
+                                         allow_input_subsets=allow_input_subsets)
     return compiled, mapping
 
 

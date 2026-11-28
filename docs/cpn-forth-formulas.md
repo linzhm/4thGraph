@@ -272,6 +272,42 @@ For example, `sin(30°)` and `sin(210°)` give the exact values `1/2` and `−1/
 
 The digest copied from this local build report checks local consistency only; it is not independent approval. Before deploying or using an external package, approve its digest and build via a trusted channel: `checker.cwasm` deserializes native code. Python root solving, the WASM check of the complete solution and the Script check of one bounded Gaussian-integer candidate are separate steps. Script proves neither the complete root set nor transaction validity or coefficient binding. The artifacts are not a single all-purpose calculator package.
 
+## Two bivariate quadratic equations
+
+The [Forth graph](../projects/workflow-examples/joint-equations/bivariate-quadratic.fth) connects the same `x,y` places to two independent [formulas](../projects/workflow-examples/joint-equations/bivariate-quadratic-formulas.fth). Each formula is `p·x² + q·xy + r·y² + c = 0`; the eight integer coefficients are separate inputs in `[-1000,1000]`. Here `x` and `y` are two independent variables. Over the off-chain complex domain each may itself be complex; they are not the real and imaginary components of one variable.
+
+The off-chain solver supports two finite-intersection families: both equations have no `xy` term and the `[x²,y²]` coefficient matrix is invertible; or each equation has equal coefficients for `x²` and `y²`, with an invertible `[x²+y²,xy]` matrix. Linear elimination gives `x²=A,y²=B` in the first family. In the second it gives `x²+y²=A,xy=B`; setting `u=x+y,v=x−y` then yields `u²=A+2B,v²=A−2B`. Enumerating both square-root signs, handling zero roots and filtering for the real domain covers all distinct intersections in these families. `complete` refers to the set of distinct points, not intersection multiplicities; at tangency a zero branch is kept once. Degenerate matrices and other equation shapes are not claimed to have been solved completely. The absence of linear terms is not support for arbitrary bivariate quadratics.
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 1 -25  0 1 0 -12 --domain real
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 0 1  0 0 1 -4 --domain complex
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 1 -4  0 1 0 -1 --domain real
+PYTHONPATH=src:. python -m unittest tests.test_forth_bivariate_quadratic -v
+```
+
+For `x²+y²=25, xy=12` the four real points are `(3,4),(4,3),(-3,-4),(-4,-3)`. For `x²+1=0,y²−4=0` the four complex points are the independent pairings `x=±i,y=±2`; there are no real points. The third system, `x²+y²=4,xy=1`, has radical coordinates.
+
+The certificate's two `radicands` entries `[numerator,denominator]` represent rational `U,V`. Each point's `x` and `y` contain two rational coefficients in the same encoding and represent `cᵤ√U + cᵥ√V`. The principal square root of a negative radicand is positive imaginary; a zero root has one branch. The checker requires canonical fractions and branches and may conservatively reject other equivalent encodings. Off-chain verification substitutes these exact coordinates into both original equations, which have been checked against the typed Forth IR. Substitution proves that a candidate satisfies the equations; completeness comes from the restricted elimination and branch enumeration, not from rounded output. The CLI's `--certificate` rechecks a candidate: the entry reloads and compiles the Forth source and checks the certificate's model digest. When calling `verify_bivariate(model, certificate)` independently, the caller must trust the model: the certificate's own digest is not independent approval or transaction authorization. Display handles each real and imaginary coordinate component separately: nonzero values use scientific notation with ten significant digits, rounding to nearest with ties to even. A normalized exponent outside `−99…+99` is reported out of range; zero is `0`. Display values never feed verification.
+
+The existing combined candidate Script checks both residuals only for integer `x,y ∈ [-10,10]` and coefficients in `[-1000,1000]`. It does not check an off-chain complete real or complex solution set, transaction provenance, coefficient authorization or zero knowledge. Off-chain solving and display are neither a Script or WASM completeness proof nor on-chain execution.
+
+Explicitly allow each formula to consume a subset of the ten shared inputs to export the candidate Script:
+
+```sh
+BIV_OUT=$(mktemp -d "${TMPDIR:-/tmp}/4thgraph-bivariate.XXXXXX")
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-cpn \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  --target script --allow-input-subsets --output "$BIV_OUT/candidate.script"
+```
+
+The flag applies only to the explicitly selected Script compilation; subset inputs remain disallowed by default. The Script reads `x y p1 q1 r1 c1 p2 q2 r2 c2` from stack bottom to top. The artifact checks one integer candidate, not completeness or transaction validity.
+
 ## Receipt reuse boundary
 
 The emitted `evidence` binds model, candidate-file and result digests. Recompute and compare an earlier report with:

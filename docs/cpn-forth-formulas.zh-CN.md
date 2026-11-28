@@ -272,6 +272,42 @@ TMPDIR="$MATH_OUT" PYTHONPATH=src:. python -m unittest tests.test_quadratic_pack
 
 这里从本次构建报告取得摘要，只适合本机一致性验收，不是独立批准。部署或使用外来包前，必须通过可信渠道批准摘要和构建：`checker.cwasm` 反序列化为原生代码。同样，Python 宿主求根、WASM 检查完整解以及有界高斯整数候选的 Script 检查是不同环节；Script 不证明完整根集，也不验证交易或绑定系数。这些产物没有合并成一个全功能计算器包。
 
+## 两条二元二次方程
+
+[Forth 图](../projects/workflow-examples/joint-equations/bivariate-quadratic.fth)将同一对 `x,y` place 接到两条独立[公式](../projects/workflow-examples/joint-equations/bivariate-quadratic-formulas.fth)，每条公式均为 `p·x² + q·xy + r·y² + c = 0`。八个整数系数分别由两条规则读取，范围为 `[-1000,1000]`。这里的 `x,y` 是两个独立变量；在链下复数域中，它们各自都可以是复数，不是同一个复数的实部和虚部。
+
+当前链下解算支持两个有限交点子族：两式均无 `xy` 项且 `[x²,y²]` 系数矩阵可逆；或两式中 `x²` 与 `y²` 的系数分别相等，且 `[x²+y²,xy]` 系数矩阵可逆。第一族通过线性消元得到 `x²=A,y²=B`；第二族得到 `x²+y²=A,xy=B`，再令 `u=x+y,v=x−y` 得到 `u²=A+2B,v²=A−2B`。枚举各平方根的正负分支、处理零根和实数域过滤可覆盖这两族的所有不同交点；`complete` 指不同点的集合，不证明交点重数，相切时零分支只保留一次。矩阵退化或其他方程形状不会被当成已完整求解。无一次项不是对一般二元二次方程的支持承诺。
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 1 -25  0 1 0 -12 --domain real
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 0 1  0 0 1 -4 --domain complex
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn solve-forth-bivariate \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  1 0 1 -4  0 1 0 -1 --domain real
+PYTHONPATH=src:. python -m unittest tests.test_forth_bivariate_quadratic -v
+```
+
+第一组 `x²+y²=25, xy=12` 的四个实数点是 `(3,4),(4,3),(-3,-4),(-4,-3)`；第二组 `x²+1=0,y²−4=0` 的复数解为 `x=±i,y=±2` 的四种配对，在实数域无解。第三组 `x²+y²=4,xy=1` 包含根式坐标。
+
+证书中 `radicands` 的两个 `[分子,分母]` 依次表示有理数 `U,V`；每个点的 `x`、`y` 各包含两个 `[分子,分母]` 系数，表示 `cᵤ√U + cᵥ√V`。负根号内数的主根取正虚数，零根只枚举一次；验真器要求规范分数和规范分支，可能保守拒绝其他等值编码。链下验真以此精确坐标代入两条与 Forth 类型化 IR 核对一致的原式；代入证明候选满足方程，完整性依赖上述受限消元与分支枚举，而不是依靠近似结果。CLI 的 `--certificate` 可重验候选；入口重新读取和编译 Forth 源，并检查证书中的模型摘要。独立调用 `verify_bivariate(model, certificate)` 时，调用方必须自行信任模型：证书里自带的摘要不是独立批准或交易授权。显示单独处理每个坐标的实部和虚部：非零值使用十位有效数字的科学记数法，最近值、中点取偶；规格化指数范围 `−99…+99` 之外明确报告越界，零显示为 `0`。显示值不回流验真。
+
+现有联合候选 Script 仅检查给定整数对 `x,y ∈ [-10,10]` 与系数 `[-1000,1000]` 的两条残差；它不检查链下的实数或复数完整解集、交易来源、系数授权或零知识。链下求解和显示不是 Script、WASM 完备性证明，也不是链上执行。
+
+可以显式允许每条公式只读取十个共享输入中的一部分，导出候选 Script：
+
+```sh
+BIV_OUT=$(mktemp -d "${TMPDIR:-/tmp}/4thgraph-bivariate.XXXXXX")
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn compile-forth-cpn \
+  projects/workflow-examples/joint-equations/bivariate-quadratic.fth \
+  --target script --allow-input-subsets --output "$BIV_OUT/candidate.script"
+```
+
+该开关只用于此处明确选择的 Script 编译；默认仍不允许子集输入。Script 从栈底到栈顶读取 `x y p1 q1 r1 c1 p2 q2 r2 c2`。产物检查单个整数候选，不证明完整性或交易有效性。
+
 ## 重用证据的边界
 
 输出的 `evidence` 绑定模型、候选文件和结果的摘要。用同一命令重算并比较旧报告：

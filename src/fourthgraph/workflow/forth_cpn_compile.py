@@ -12,11 +12,12 @@ from fourthgraph.workflow.formula_constraints import compile_typed_assertions
 from fourthgraph.workflow.path_verify import PathError
 
 
-def compile_forth_cpn(path, *, target='script'):
+def compile_forth_cpn(path, *, target='script', allow_input_subsets=False):
     """Return the existing typed compilation tuple and its assertion mapping."""
     path = Path(path).resolve(strict=True)
     graph, shares, source_id = load_forth_graph(path)
-    return compile_typed_assertions(graph, shares, source_id=source_id, root=path.parent, target=target)
+    return compile_typed_assertions(graph, shares, source_id=source_id, root=path.parent, target=target,
+                                    allow_input_subsets=allow_input_subsets)
 
 
 def _range(reference):
@@ -30,11 +31,16 @@ def main(argv=None):
     parser.add_argument('source', type=Path, help='Forth CPN constructor source')
     parser.add_argument('--target', choices=('local', 'script', 'chain'), default='script')
     parser.add_argument('--output', type=Path, help='write compiled Script bytes for a successful script target')
+    parser.add_argument('--allow-input-subsets', action='store_true',
+                        help='opt in to bounded variable-place subsets in the single-input Script target')
     args = parser.parse_args(argv)
     try:
         if args.output is not None and args.target != 'script':
             raise PathError('--output requires the script target')
-        compiled, mapping = compile_forth_cpn(args.source, target=args.target)
+        if args.allow_input_subsets and args.target != 'script':
+            raise PathError('--allow-input-subsets requires the script target')
+        compiled, mapping = compile_forth_cpn(args.source, target=args.target,
+                                              allow_input_subsets=args.allow_input_subsets)
         model, _, _, _, warnings, graph, digest = compiled
         print(f"status: {mapping['status']}")
         print(f"target: {args.target}")
@@ -53,6 +59,7 @@ def main(argv=None):
             script = bytes.fromhex(artifact['script_hex'])
             if args.output is not None:
                 args.output.write_bytes(script)
+            print(f"input_place_order: {' '.join(mapping['input_place_order'])}")
             print(f"script_bytes: {artifact['bytes']}")
             print(f"script_sha256: {artifact['sha256']}")
             print(f"script_hex: {artifact['script_hex']}")
@@ -61,7 +68,8 @@ def main(argv=None):
                 print(f"edge: {edge['source_place']} -> {edge['consumer_transition']}.{edge['consumer_port']} "
                       f"guard={_range(ref['input_guard'])} copy={_range(ref['shared_input_copy'])} "
                       f"predicate={_range(ref['predicate'])}")
-            print('scope: top two stack values; no cross-input, transaction binding or authorization')
+            print(f"scope: top {len(mapping['input_place_order'])} stack values in input-place order; "
+                  'no cross-input, transaction binding or authorization')
         else:
             for edge in mapping['edges']:
                 print(f"edge: {edge['source_place']} -> {edge['consumer_transition']}.{edge['consumer_port']}")
