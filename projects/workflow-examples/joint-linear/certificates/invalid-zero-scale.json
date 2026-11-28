@@ -1,0 +1,42 @@
+{
+  "schema": "4thgraph.linear-q-certificate/1",
+  "model_sha256": "59ab19e944273d6bbb711349e7157cc822c3e44a793355c14130a940af568b2b",
+  "operations": [
+    {
+      "op": "add",
+      "target": 1,
+      "source": 0,
+      "factor": -2
+    },
+    {
+      "op": "scale",
+      "target": 1,
+      "source": 1,
+      "factor": 0
+    }
+  ],
+  "claim": {
+    "kind": "unique",
+    "denominator": 1,
+    "point": [
+      5,
+      4
+    ],
+    "direction": [
+      0,
+      0
+    ]
+  },
+  "final_rows": [
+    [
+      1,
+      1,
+      9
+    ],
+    [
+      0,
+      1,
+      4
+    ]
+  ]
+}

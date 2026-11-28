@@ -1011,6 +1011,9 @@ def compile_search(program, keys, task_id, *, source_bytes, mode="auto", gate_bo
 
 
 def main():
+    if sys.argv[1:3] == ["cpn", "verify-linear-certificate"]:
+        from fourthgraph.workflow.linear_certificate import main as certificate_main
+        return certificate_main(sys.argv[3:])
     if sys.argv[1:3] == ["cpn", "evaluate-linear"]:
         from fourthgraph.workflow.linear_constraints import main as linear_main
         return linear_main(sys.argv[3:])
@@ -1042,7 +1045,7 @@ def main():
         from fourthgraph.workflow.pels import witness_main
         return witness_main(sys.argv[2:])
     cli = argparse.ArgumentParser(prog=PROJECT_NAME, description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: cpn evaluate-linear, cpn evaluate-formulas, cpn verify-path, cpn check-joint-fixture, cpn check-bound-fixture, contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
+                                  epilog="Subcommands: cpn verify-linear-certificate, cpn evaluate-linear, cpn evaluate-formulas, cpn verify-path, cpn check-joint-fixture, cpn check-bound-fixture, contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
     if sys.argv[1:2] == ["experiment"]:
         from fourthgraph.benchmark.experiment import main as experiment_main
         return experiment_main(sys.argv[2:])

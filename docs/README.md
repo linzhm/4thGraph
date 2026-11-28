@@ -195,6 +195,7 @@ All three plans pass the same 13 accepted and 13 rejected spends. The byte-ranke
 | Distinguish same-parent and designated-parent policies | [Parent anchors and compiler diagnostics](cpn-parent-anchor.md) |
 | Compile multi-party bounded integer formulas | [Forth formulas and CPN wiring](cpn-forth-formulas.md) |
 | Describe linear integer and rational relations | [V1 linear relations and domains](cpn-linear-v1.md) |
+| Replay Q linear completeness certificates in WASM | [Q completeness certificate checking](cpn-linear-q-certificate.md) |
 | Generate or verify a proof | [Proof counter](../projects/proof-counter/README.md) · [BLS12-381 Groth16](groth16-bls12-381.md) · [Winterfell SHA-256 STARK](../projects/stark-winterfell-sha256/README.md) |
 | Connect a wallet and signer | [Wallet SDK](../sdk/README.md) |
 | Review or reproduce measurements | [Showcase](../showcase/README.md) · [Transaction benchmarks](benchmark.md) |
