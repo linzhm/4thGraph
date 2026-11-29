@@ -35,17 +35,19 @@ sections:
       - |-
         | Fixture | Lock bytes | Unlock bytes | Parent and spend bytes |
         | --- | ---: | ---: | ---: |
+        | BW6-761 v0.3.0 | 606,690 | 579 | 607,396 |
         | BW6-761 v0.2.0 | 786,123 | 579 | 786,829 |
         | BW6-761 v0.1.0 | 1,462,832 | 579 | 1,463,538 |
         | Matched BLS12-381 | 172,798 | 1,155 | 174,080 |
 
-        The layouts use the same circuit and one fixed public input. [Miller comparison](versions/v0.2.0/layout-comparison.json) · [Dual-engine replay](versions/v0.2.0/measurements.json)
+        The layouts use the same circuit and one fixed public input. [Final-power comparison](versions/v0.3.0/final-power-comparison.json) · [Dual-engine replay](versions/v0.3.0/measurements.json)
     zh-CN:
       - |-
         | 夹具 | 锁定字节 | 解锁字节 | 上游与花费交易总字节 |
         | --- | ---: | ---: | ---: |
+        | BW6-761 v0.3.0 | 606,690 | 579 | 607,396 |
         | BW6-761 v0.2.0 | 786,123 | 579 | 786,829 |
         | BW6-761 v0.1.0 | 1,462,832 | 579 | 1,463,538 |
         | 同电路 BLS12-381 | 172,798 | 1,155 | 174,080 |
 
-        各布局使用同一电路和一个固定公开输入。[Miller 布局对照](versions/v0.2.0/layout-comparison.json) · [双引擎复验](versions/v0.2.0/measurements.json)
+        各布局使用同一电路和一个固定公开输入。[末幂调度对照](versions/v0.3.0/final-power-comparison.json) · [双引擎复验](versions/v0.3.0/measurements.json)
