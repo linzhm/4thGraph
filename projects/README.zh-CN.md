@@ -11,6 +11,7 @@
 | [证明计数器](proof-counter/README.zh-CN.md) | 用 Script、Circom 或证明后端构建同一个公开状态转换 |
 | [BLS12-381 Groth16](groth16-bls12-381/README.zh-CN.md) | 编译模块化 Forth 验证器并回放入金花费 |
 | [BLS12-377 Groth16](groth16-bls12-377/README.zh-CN.md) | 编译固定声明的 Forth 验证器和配套 WASM 并在 Chronicle 回放 |
+| [BW6-761 Groth16](groth16-bw6-761/README.zh-CN.md) | 编译固定声明的 Forth 验证器，经 WASM 构建锁和见证并复验花费 |
 | [BN254 Groth16](groth16-bn254/README.zh-CN.md) | 构建固定声明的 Forth 验证器并在 Chronicle 回放 |
 | [Winterfell BLAKE3 STARK](stark-counter/README.zh-CN.md) | 使用参考哈希配置为公开计数器出证并复放 |
 | [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.zh-CN.md) | 构建 SHA-256 配置并对照 BSV 轨迹开封锁 |
@@ -32,7 +33,7 @@
 
 ## 交易测试
 
-交易测试入口构造并验证付款及工作流的完整交易。付款例子覆盖入金、周转和退出，Deferred R1 另含带赞助输入的激活。PELS 计数器连续递增两次，串行工作流分别走 BIP143 ALL 与 OTDA ALL，证明计数器走直接 Script 后端。各 Groth16 项目提供独立的入金回放。 [交易测试入口](../tests/project_transactions.py) · [BLS12-377 回放](groth16-bls12-377/docs/verification.zh-CN.md) · [BLS12-381 回放](groth16-bls12-381/docs/verification.zh-CN.md) · [BN254 回放](groth16-bn254/docs/verification.zh-CN.md)
+交易测试入口构造并验证付款及工作流的完整交易。付款例子覆盖入金、周转和退出，Deferred R1 另含带赞助输入的激活。PELS 计数器连续递增两次，串行工作流分别走 BIP143 ALL 与 OTDA ALL，证明计数器走直接 Script 后端。各 Groth16 项目提供各自的交易复验。[交易测试入口](../tests/project_transactions.py) · [BLS12-377 回放](groth16-bls12-377/docs/verification.zh-CN.md) · [BLS12-381 回放](groth16-bls12-381/docs/verification.zh-CN.md) · [BN254 回放](groth16-bn254/docs/verification.zh-CN.md) · [BW6-761 复验](groth16-bw6-761/docs/verification.zh-CN.md)
 
 在仓库根目录运行。Python 环境需装有 chain-gang、`ecdsa`、`coincurve` 和 `cryptography`。ML-DSA 测试签名器需要 OpenSSL 3.5 或以上。命令末尾可加项目目录名，只执行该项目。
 
