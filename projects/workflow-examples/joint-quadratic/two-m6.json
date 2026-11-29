@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "graph": {
+    "schema_version": 1,
+    "places": [
+      {
+        "name": "shared_x",
+        "type": "cell",
+        "metadata": {
+          "kind": "variable",
+          "min": -10,
+          "max": 10
+        }
+      },
+      {
+        "name": "shared_y",
+        "type": "cell",
+        "metadata": {
+          "kind": "variable",
+          "min": -10,
+          "max": 10
+        }
+      },
+      {
+        "name": "a_m",
+        "type": "cell",
+        "metadata": {
+          "kind": "parameter",
+          "value": 6
+        }
+      },
+      {
+        "name": "b_n",
+        "type": "cell",
+        "metadata": {
+          "kind": "parameter",
+          "value": 2
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "name": "circle_a",
+        "word": "circle",
+        "inputs": [
+          {
+            "name": "x",
+            "place": "shared_x",
+            "type": "cell"
+          },
+          {
+            "name": "y",
+            "place": "shared_y",
+            "type": "cell"
+          },
+          {
+            "name": "m",
+            "place": "a_m",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "A",
+          "source": "forth/a.fth",
+          "arguments": [
+            "x",
+            "y",
+            "m"
+          ],
+          "accept": "zero"
+        }
+      },
+      {
+        "name": "product_b",
+        "word": "product",
+        "inputs": [
+          {
+            "name": "x",
+            "place": "shared_x",
+            "type": "cell"
+          },
+          {
+            "name": "y",
+            "place": "shared_y",
+            "type": "cell"
+          },
+          {
+            "name": "n",
+            "place": "b_n",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "B",
+          "source": "forth/b.fth",
+          "arguments": [
+            "x",
+            "y",
+            "n"
+          ],
+          "accept": "zero"
+        }
+      }
+    ]
+  },
+  "must_share": [
+    [
+      {
+        "transition": "circle_a",
+        "port": "x"
+      },
+      {
+        "transition": "product_b",
+        "port": "x"
+      }
+    ],
+    [
+      {
+        "transition": "circle_a",
+        "port": "y"
+      },
+      {
+        "transition": "product_b",
+        "port": "y"
+      }
+    ]
+  ]
+}

@@ -6,8 +6,21 @@ from pathlib import Path
 
 
 def main(argv):
+    # Explicit lazy imports make these independently usable in native bundles.
+    if argv and argv[0] == "verify-path":
+        from fourthgraph.workflow.path_verify import main as run_path
+        return run_path(argv[1:])
+    if argv and argv[0] == "compile-forth-cpn":
+        from fourthgraph.workflow.forth_cpn_compile import main as run_forth
+        return run_forth(argv[1:])
+    if argv and argv[0] == "evaluate-formulas":
+        from fourthgraph.workflow.formula_constraints import main as run_formulas
+        return run_formulas(argv[1:])
     cli = argparse.ArgumentParser(prog="4thgraph cpn", description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("verify-path", help="check a supplied path and replay archived input scripts")
+    commands.add_parser("compile-forth-cpn", help="compile a bounded Forth CPN assertion")
+    commands.add_parser("evaluate-formulas", help="evaluate explicitly wired Forth constraints")
     commands.add_parser("plan", help="build and compare staged Script and proof candidates")
     commands.add_parser("tune", help="compare compiler lowering profiles across the same candidate plans")
     commands.add_parser("tune-model", help="lower a logical CPN and explore transaction and proof candidates")

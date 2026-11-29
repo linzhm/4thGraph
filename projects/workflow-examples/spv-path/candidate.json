@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "steps": [
+    {
+      "transition": "t1",
+      "invocation": "alice-to-bob",
+      "outputs": {
+        "output_a": "7c24c92c5d5f41c02ecd8a1479530b68c53e0405a6e3f596d25fc434d9a46184:0",
+        "output_b": "7c24c92c5d5f41c02ecd8a1479530b68c53e0405a6e3f596d25fc434d9a46184:1"
+      },
+      "openings": {
+        "opening_a": {
+          "invocation": "alice-to-bob",
+          "transition": "t1",
+          "port": "opening_a",
+          "input_port": "input_a",
+          "txid": "7c24c92c5d5f41c02ecd8a1479530b68c53e0405a6e3f596d25fc434d9a46184",
+          "vin": 2,
+          "outpoint": "3a0bc89c359c6938096aac476398a0cbecb639c92ea0add9eb09e83899981fe8:1"
+        },
+        "opening_b": {
+          "invocation": "alice-to-bob",
+          "transition": "t1",
+          "port": "opening_b",
+          "input_port": "input_b",
+          "txid": "7c24c92c5d5f41c02ecd8a1479530b68c53e0405a6e3f596d25fc434d9a46184",
+          "vin": 3,
+          "outpoint": "78b2f05551a61002860834ebe35c0dd015cff7d32d35a6f20fab41896061e625:1"
+        }
+      }
+    },
+    {
+      "transition": "t2",
+      "invocation": "bob-to-carol",
+      "outputs": {
+        "output_a": "8df78099484fa3091e06451ca12728128b38115c9fa91a7e131e388131ab96ef:0",
+        "output_b": "8df78099484fa3091e06451ca12728128b38115c9fa91a7e131e388131ab96ef:1"
+      },
+      "openings": {
+        "opening_a": {
+          "invocation": "bob-to-carol",
+          "transition": "t2",
+          "port": "opening_a",
+          "input_port": "input_a",
+          "txid": "8df78099484fa3091e06451ca12728128b38115c9fa91a7e131e388131ab96ef",
+          "vin": 2,
+          "outpoint": "7c24c92c5d5f41c02ecd8a1479530b68c53e0405a6e3f596d25fc434d9a46184:0"
+        },
+        "opening_b": {
+          "invocation": "bob-to-carol",
+          "transition": "t2",
+          "port": "opening_b",
+          "input_port": "input_b",
+          "txid": "8df78099484fa3091e06451ca12728128b38115c9fa91a7e131e388131ab96ef",
+          "vin": 3,
+          "outpoint": "e064db2f57049494f1b9ad2ac378616bf979103a47b32eb7351769f4ffc833de:1"
+        }
+      }
+    }
+  ],
+  "joint_results": [
+    {
+      "relation": "joint-check",
+      "invocation": "bob-to-carol",
+      "status": "simulated",
+      "rules": [
+        {
+          "domain": "payer",
+          "word": "CONSTRUCT-ORDINARY"
+        },
+        {
+          "domain": "holder",
+          "word": "AGREE-ORDINARY"
+        }
+      ],
+      "inputs": {
+        "received": {
+          "domain": "payer",
+          "outpoint": "7c24c92c5d5f41c02ecd8a1479530b68c53e0405a6e3f596d25fc434d9a46184:0"
+        },
+        "other": {
+          "domain": "holder",
+          "outpoint": "e064db2f57049494f1b9ad2ac378616bf979103a47b32eb7351769f4ffc833de:1"
+        },
+        "approval_share": {
+          "domain": "holder",
+          "reference_sha256": "2780429430436d466845054e9ffbfe14ff1c3e3a66288321f40651f5a800fdfc"
+        }
+      },
+      "outputs": {
+        "result": {
+          "outpoint": "8df78099484fa3091e06451ca12728128b38115c9fa91a7e131e388131ab96ef:0",
+          "value_hex": "01"
+        }
+      }
+    }
+  ]
+}
