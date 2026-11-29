@@ -15,6 +15,8 @@ from fourthgraph.workflow.protocol import (
 from fourthgraph.bsv.script import asm, number, push
 from fourthgraph.bsv.transaction import Output
 
+from fourthgraph.verification.msm import INFINITY, choose_point
+
 from .field import BETA, FP2_RULES, HOST, ONE12, PSI_X, PSI_Y, Q, R, U, HostField, ScriptField, Tower
 
 FIELD_BYTES = 48
@@ -23,7 +25,6 @@ SEED_BITS = bin(U)[3:]
 AFFINE_BYTES = 2 * FIELD_BYTES
 G1_PREIMAGE_BYTES = 2 * AFFINE_BYTES
 G1_EFFECTIVE_COFACTOR = U + 1  # RFC 9380, section 8.8.1.
-INFINITY = (0, 1, 0)
 _FIXED_WITNESS = object()
 
 # In Fp12*/Fp6*, f has trivial final exponentiation iff it is an R-th power.
@@ -439,10 +440,6 @@ def unpack_unsigned_slots(slots):
         if offset < len(slots) - 1:
             code += asm("OP_SWAP")
     return code
-
-
-def choose_point(f, condition, yes, no):
-    return tuple(f.select(condition, a, b) for a, b in zip(yes, no, strict=True))
 
 
 def add_complete(curve, point, affine):

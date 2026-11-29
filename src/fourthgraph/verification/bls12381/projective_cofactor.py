@@ -2,28 +2,14 @@
 
 from itertools import chain
 
-from .affine_witness import msm_windows, signed_msm_points
+from fourthgraph.verification.msm import add_homogeneous_a0, require_signed_msm_claim
+
+from .affine_witness import msm_windows
 from .field import HOST, PSI_X, PSI_Y, Q
 from .verifier import (
-    FIELD_BYTES, G1_EFFECTIVE_COFACTOR, G1_PREIMAGE_BYTES, INFINITY, PACKET_BYTES, SEED_BITS,
-    Curve, VerifierStages, choose_point, evaluated_line, fold_msm, prepare_key, require_affine,
+    FIELD_BYTES, G1_EFFECTIVE_COFACTOR, G1_PREIMAGE_BYTES, PACKET_BYTES, SEED_BITS,
+    Curve, VerifierStages, evaluated_line, fold_msm, prepare_key, require_affine,
 )
-
-
-def g1_add(curve, point, affine):
-    # Renes–Costello–Batina Algorithm 8 for the a=0, b=4 curve.
-    x, y, z = point
-    ax, ay = affine
-    xx, yy = curve.mul(x, ax), curve.mul(y, ay)
-    xy = curve.add(curve.mul(x, ay), curve.mul(y, ax))
-    yz = curve.add(curve.mul(z, ay), y)
-    xz = curve.add(curve.mul(z, ax), x)
-    bz = curve.scale(z, 12)
-    lower, upper = curve.sub(yy, bz), curve.add(yy, bz)
-    nx = curve.sub(curve.mul(xy, lower), curve.mul(curve.scale(yz, 12), xz))
-    ny = curve.add(curve.mul(upper, lower), curve.mul(curve.scale(xx, 36), xz))
-    nz = curve.add(curve.mul(yz, upper), curve.mul(curve.scale(xx, 3), xy))
-    return tuple(map(curve.reduce, (nx, ny, nz)))
 
 
 def g1_double(curve, point, *, reduce_coordinates):
@@ -56,7 +42,7 @@ def require_g1_image(tower, target, preimage, *, pair_doubles):
         current = g1_double(curve, current, reduce_coordinates=normalize)
         unreduced = not normalize
         if bit == "1":
-            current = g1_add(curve, current, preimage)
+            current = add_homogeneous_a0(curve, current, preimage)
     require_affine(tower, curve, current, target, homogeneous=True)
 
 
@@ -121,16 +107,9 @@ class CofactorStages(VerifierStages):
         gx, gy, *values = public
         field, curve = self.field, Curve(self.tower)
         initial = fold_msm(self.key, self.sources)
-        acc = INFINITY if initial is None else (*initial, 1)
         windows = msm_windows(self.key, self.sources, strategy=self.msm)
-        for digit, point, shifted in signed_msm_points(field, self.slots, values, windows, table=self.msm_table):
-            active = field.op("OP_NUMNOTEQUAL", digit, 1) if shifted else field.op("OP_0NOTEQUAL", digit)
-            acc = choose_point(field, active, g1_add(curve, acc, point), acc)
-        x, y, z = acc
-        finite = field.nonzero(z)
-        dx = field.sub(x, field.mul(gx, z))
-        dy = field.sub(y, field.mul(gy, z))
-        field.all((field.equal(field.select(finite, dx, gx), 0), field.equal(field.select(finite, dy, gy), 0)))
+        scalars = ((index, value) for (index, _), value in zip(self.slots, values, strict=True))
+        finite = require_signed_msm_claim(curve, Curve(HOST), initial, scalars, windows, (gx, gy), table=self.msm_table)
         return fixed, delta, ((gx, field.sub(0, gy)), gamma_lines, finite)
 
     def miller_loop(self, pairing_key, proof, *, bits=SEED_BITS):
