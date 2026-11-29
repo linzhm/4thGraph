@@ -132,6 +132,17 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/spen
 
 花费评估按各向量中「资金交易加花费交易」的最大序列化字节数，对通过验收的候选排名。路径总字节使用同一向量的两笔交易。锁、见证、资金交易和花费交易各自的峰值可能来自不同向量。报告也记录引擎提交、Script 摘要和交易 ID。所报栈峰值来自公式评估，完整花费的栈峰值尚未测量。[工作流复放](toolchain.md#复放与编译) · [Agent skill](../skills/4thgraph/SKILL.md)
 
+在花费请求中加上 `"attribution":true`，可以记录实际锁定脚本中深度检查、编译公式和输出检查三个互不重叠的区间。每个夹具用例还记录见证和资金、结算两笔交易的总字节数，单列 CompactSize 长度前缀和其余序列化字段。总账只计一次锁定脚本。差值要求两份方案有相同夹具用例及明确声明的同名角色。缺少角色时差值为 `null`，缺少用例或基线时标为 `baseline_unavailable`。证明测量和完整花费的栈峰值标为未测。
+
+```sh
+mkdir -p workspace/tuning
+printf '%s\n' '{"fixture":"square","evaluation":"spend","attribution":true,"plans":[{},{"passes":["stack"]}]}' |
+  4thgraph experiment run - > workspace/tuning/square-attribution.json
+4thgraph experiment replay workspace/tuning/square-attribution.json
+```
+
+在固定版引擎上，两份候选各通过了 11 个正向用例和 11 个拒绝用例。第一组用例中，公式从 6 B 缩到 3 B，资金与结算交易合计从 133 B 缩到 130 B。
+
 要把上面的两轮 Bézier 实验接到完整花费上，在第一轮请求中加 `"evaluation":"spend"`。各候选固定同一份 Forth 和交易上下文，跑同一组 625 个向量。链接后的锁同时检查位置和切向量。拒绝用例分别覆盖只改变位置和只改变切向量的情况。花费回执随报告进入 `next` 和 `replay`。
 
 比较终端栈调度时加 `"trace":true`。报告用 `formula_slots` 把最后一份公式快照的节点关联到图槽位。在 `trace.target_stack_plan` 中，`steps` 记录实际选中的执行顺序、操作数排布、每步前后的抽象栈槽和 Script 字节范围。经过栈调整后，`operation_offset` 指向实际操作的起始字节。最后的 `finish` 记录返回值排布和清理。报告标明选中源码顺序还是束搜索顺序。后续请求沿用追踪开关，重放会核对追踪、Script、测试判定、确定性成本和排名。开启追踪会增加所测的编译耗时。

@@ -1,9 +1,9 @@
 """Verify a checkpoint and a doubling window, including their exact ScriptNums."""
 
-from pathlib import Path
+from importlib.resources import files
 
 from fourthgraph.bsv.script import SECP256K1_FIELD as FIELD, encode_num
-from fourthgraph.compiler.doubling_window import DoublingWindowBuilder
+from fourthgraph.compiler.kernels.doubling_window import DoublingWindowBuilder
 from fourthgraph.compiler.wordsets import signed_remainder
 from .formula_fixture import check_outputs
 from .point_add_fixture import affine, affine_add, homogeneous
@@ -35,7 +35,7 @@ class DoublingWindowFixture:
     def source(implementation):
         if implementation != DoublingWindowFixture.name:
             raise ValueError("doubling-window has one frozen caller")
-        return (Path(__file__).with_name("fixtures") / "doubling-window.fth").read_bytes()
+        return (files(__package__).joinpath("fixtures") / "doubling-window.fth").read_bytes()
 
     @staticmethod
     def builder(source):

@@ -104,6 +104,18 @@ class TuneModelTests(unittest.TestCase):
         self.assertNotEqual(run.returncode, 0)
         self.assertFalse(self.output.exists())
 
+    def test_lower_model_does_not_overwrite_an_import(self):
+        imported = self.directory / "counter.fth"
+        original = imported.read_bytes()
+        arguments = ("lower-model", str(self.directory / "cpn-linear.json"),
+                     "--source", str(self.directory / "cpn-words.fth"), "--output")
+        run = self.run_command(*arguments, str(imported))
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(imported.read_bytes(), original)
+        run = self.run_command(*arguments, str(self.output))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(self.output.is_file())
+
     def test_no_eligible_candidate_produces_exclusion_report(self):
         run = self.explore("--max-lock-bytes", "1")
         self.assertNotEqual(run.returncode, 0)

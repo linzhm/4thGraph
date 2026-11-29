@@ -3,7 +3,6 @@ from base64 import b64encode
 from collections import Counter
 from dataclasses import replace
 from hashlib import sha256
-from importlib.metadata import distribution
 import json
 from pathlib import Path
 from statistics import median
@@ -13,10 +12,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.bsv.transaction import Transaction
 
-CONTEXT_PIN = "74676b9c002c452e7f21a9ed9265f4972bef03f6"
 CORE_PIN = "8b60b71a12a69fdcb465d3e627dbf6f43d6ed081"
 ACTIVATION_HEIGHT = 2
 UTXO_HEIGHT = 3
@@ -87,12 +86,6 @@ class Node:
                     and row.get("description") != expected_rejection):
                 raise ValueError(f"expected BSV Node rejection {expected_rejection!r}, got {row}")
         return [row["result"] == "ok" for row in result]
-
-
-def chain_metadata():
-    installed = distribution("tx-engine")
-    origin = json.loads(installed.read_text("direct_url.json") or "{}")
-    return {"version": installed.version, "commit": origin.get("vcs_info", {}).get("commit_id")}
 
 
 def chain_verdict(tx, parents):

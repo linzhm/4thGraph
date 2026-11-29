@@ -18,6 +18,10 @@ The R1 package uses the frozen v0.6.0 ordinary-path Script. The builder checks i
 
 The generic ABI exposes `recognize`, `prepare_spend`, and `assemble_unlock`. Supply an explicit integer for `prevout.amount`, including zero. The module returns `MissingContext` when that amount is missing or `null`. R1 and PELS Counter use BIP143 ALL. The neutral settlement bundle pairs one exact lock with BIP143 ALL and Chronicle OTDA ALL. Each settlement path records its authenticated fields, signature anchor, chain context and witness layout. The host recalculates the selected preimage and the verifier replays both paths against the same actual fixture parent. PELS Counter advances modulo 2³². [Commands and failure cases](project-contracts.zh-CN.md) · [Host implementation](../src/fourthgraph/workflow/project_contract.py)
 
+### Optional output construction
+
+`build_lock` accepts an approved `profile@template_version` and a map of fixed-width hexadecimal parameters. The approved manifest declares it in `optional_exports`. The repository builder checks the compiler's slot metadata and makes the template available to the reactor as `lock-template.json` for embedding. The host independently fills the approved slots and compares the entire returned Script. Missing declarations or exports report `UnsupportedCapability`. A later spend still uses the actual prevout and candidate in the required `prepare_spend` operation. [WASI helper](../sdk/go/contractabi/template_wasip1.go)
+
 <a name="preimage-constructor"></a>
 
 ## Preimage constructor selection

@@ -1,0 +1,15 @@
+{
+  "version": "0.1.0",
+  "previous": null,
+  "artifacts": [
+    "contract/manifest.json",
+    "contract/template.json",
+    "contract/template.script",
+    "contract/verifier.wasm"
+  ],
+  "fixtures": ["fixture.json", "proof.packet", "unlock.script"],
+  "evidence": ["measurements.json"],
+  "integration": "docs/verification.en.md",
+  "build": "project=projects/groth16-bls12-377\nout=workspace/bls12-377\nmkdir -p \"$out\"\njq '.bls12_377.vk' \"$project/versions/v0.1.0/fixture.json\" > \"$out/vk.json\"\njq '.bls12_377.target.public' \"$project/versions/v0.1.0/fixture.json\" > \"$out/public.json\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --verification-key \"$out/vk.json\" \\\n  --public \"$out/public.json\" --output \"$out/bundle\"",
+  "verify": "REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \\\n  python3 projects/groth16-bls12-377/reference/replay.py --node --samples 5 \\\n  --output workspace/bls12-377-regtest"
+}

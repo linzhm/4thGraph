@@ -17,5 +17,8 @@
       "signatures": 1
     }
   },
-  "fixture": "r1-ordinary"
+  "fixture": "r1-ordinary",
+  "optional_exports": [
+    "build_lock"
+  ]
 }

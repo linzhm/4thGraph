@@ -6,7 +6,7 @@
 
 4thGraph is a contract description language (SDL) and toolchain for BSV. Use it to define spending conditions, carry state in UTXOs, build transactions that depend on one another, and verify an off-chain computation with a zero-knowledge proof.
 
-**[Start with an Agent](#start-with-agent)** · [Develop and tune](#develop-and-tune) · [Runnable projects](#project-index) · [Wallet SDK](sdk/README.md) · [Docs](docs/README.md) · [Results](#results)
+**[Start with an Agent](#start-with-agent)** · [Develop and tune](#develop-and-tune) · [Runnable projects](#project-index) · [WASM ABI](#wasm-abi) · [Wallet SDK](sdk/README.md) · [Docs](docs/README.md) · [Results](#results)
 
 ---
 
@@ -124,6 +124,14 @@ Follow the guide to submit a batch, check the fixed verdicts, and replay the sel
 [All project results](showcase/README.md) · [Detailed wallet transaction costs](docs/benchmark.md#transaction-costs)
 
 In these comparisons, **BIP143 / OTDA** names the two BSV signature digest formats. Both set `SIGHASH_FORKID` (`0x40`). The BSV BIP143 format uses hashed transaction components, while Chronicle OTDA adds the `0x20` bit and uses the original transaction digest algorithm. [BIP143](https://github.com/bitcoin/bips/blob/master/bip-0143.mediawiki) · [Chronicle](https://docs.bsvblockchain.org/network-topology/nodes/sv-node/chronicle-release)
+
+<a name="wasm-abi"></a>
+
+## Assemble spends with the WASM ABI
+
+WASM gives a wallet one interface for working with approved contract packages. Use `recognize` to identify a lock, `prepare_spend` to bind an actual previous output to a candidate transaction, and `assemble_unlock` to encode signatures or proof data. Packages may also expose `build_lock` to construct an output from declared parameters. **WASM assembles the spend; Bitcoin Script decides whether it is valid.** [WASM ABI v1 and replay guide](docs/project-contracts.md)
+
+For Groth16, a released verifier fixes the circuit, verification key, and public input order. New proofs and public values reuse the same lock. [Common verifier specification](https://github.com/linzhm/4thGraph/issues/164) · [BLS12-381 development](https://github.com/linzhm/4thGraph/issues/166) · [BLS12-377 development](https://github.com/linzhm/4thGraph/issues/167) · [BW6-761 development](https://github.com/linzhm/4thGraph/issues/165). The curve issues track delivery; they do not imply that every package is released or supports recursive provenance.
 
 <a name="architecture"></a><a name="toolchain"></a>
 

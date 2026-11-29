@@ -1,5 +1,6 @@
 """Host side of the project contract ABI. Manifest approvals are supplied by the local caller."""
 
+from binascii import unhexlify
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -33,6 +34,28 @@ def checked_file(root, entry):
     return path
 
 
+def validated_template_slots(parameters, script_size):
+    """Return approved fixed-width fields in offset order."""
+    if not isinstance(parameters, list):
+        raise ContractError("InvalidManifest", "template parameters must be an array")
+    names = set()
+    for slot in parameters:
+        if not isinstance(slot, dict) or slot.keys() != {"name", "offset", "length"}:
+            raise ContractError("InvalidManifest", "invalid template parameter fields")
+        name, offset, length = slot["name"], slot["offset"], slot["length"]
+        if (not isinstance(name, str) or not name or name in names
+                or type(offset) is not int or type(length) is not int or not 0 <= offset < offset + length <= script_size):
+            raise ContractError("InvalidManifest", "invalid template parameter name or range")
+        names.add(name)
+    slots = sorted(parameters, key=lambda slot: slot["offset"])
+    end = 0
+    for slot in slots:
+        if slot["offset"] < end:
+            raise ContractError("InvalidManifest", "overlapping template parameters")
+        end = slot["offset"] + slot["length"]
+    return slots
+
+
 class ProjectContract:
     def __init__(self, manifest, approved_digest):
         path = Path(manifest).resolve()
@@ -43,9 +66,16 @@ class ProjectContract:
         self.package = json.loads(raw)
         if self.package["abi"] != ABI:
             raise ContractError("UnsupportedABI", "unknown project contract ABI")
+        optional = self.package.get("optional_exports", [])
+        if not isinstance(optional, list) or any(not isinstance(name, str) for name in optional):
+            raise ContractError("InvalidManifest", "optional_exports must be an array of names")
+        self.optional_exports = frozenset(optional)
         self.module = checked_file(path.parent, self.package["module"])
         self.template = checked_file(path.parent, self.package["script"]).read_bytes()
-        self.slots = sorted((s["offset"], s["offset"]+s["length"]) for s in self.package["parameters"])
+        parameters = self.package["parameters"]
+        if "build_lock" in self.optional_exports:
+            parameters = validated_template_slots(parameters, len(self.template))
+        self.slots = sorted((s["offset"], s["offset"]+s["length"]) for s in parameters)
         end = 0
         for start, stop in self.slots:
             if not end <= start < stop <= len(self.template):
@@ -71,8 +101,10 @@ class ProjectContract:
             checked_file(path.parent, self.package[field])
 
     def call(self, method, request):
-        if method not in ("recognize","prepare_spend","assemble_unlock"):
+        if method not in ("recognize","prepare_spend","assemble_unlock", "build_lock"):
             raise ContractError("InvalidRequest", "unknown ABI entry")
+        if method == "build_lock" and method not in self.optional_exports:
+            return {"status": "UnsupportedCapability", "detail": "manifest does not declare build_lock"}
         runner = Path(__file__).with_name("contract_runtime.mjs")
         try:
             proc = subprocess.run(["node", "--no-warnings", str(runner), str(self.module),
@@ -81,6 +113,40 @@ class ProjectContract:
             return json.loads(proc.stdout)
         except (subprocess.SubprocessError, OSError, ValueError) as exc:
             raise ContractError("ModuleFailure", f"{method}: {exc}") from exc
+
+    def build_lock(self, template, params):
+        """Build an output and verify the module's bytes against the approved template."""
+        if "build_lock" not in self.optional_exports:
+            raise ContractError("UnsupportedCapability", "manifest does not declare build_lock")
+        identifier = self.package["profile"] + "@" + self.package["template_version"]
+        if template != identifier:
+            raise ContractError("UnknownTemplate", "template differs from approved manifest")
+        slots = self.package["parameters"]
+        if not isinstance(params, dict) or params.keys() != {slot["name"] for slot in slots}:
+            raise ContractError("InvalidParameters", "expected exactly the declared parameters")
+        expected = bytearray(self.template)
+        for slot in slots:
+            value = params[slot["name"]]
+            length, start = slot["length"], slot["offset"]
+            try:
+                value = unhexlify(value) if isinstance(value, str) else b""
+            except ValueError as error:
+                raise ContractError("InvalidParameters", "parameters must be fixed-width hex strings") from error
+            if len(value) != length:
+                raise ContractError("InvalidParameters", "parameters must be fixed-width hex strings")
+            expected[start:start + length] = value
+        result = self.call("build_lock", {"template": template, "params": params})
+        if not isinstance(result, dict) or not isinstance(result.get("status"), str):
+            raise ContractError("InvalidResult", "build_lock must return a result object")
+        if result["status"] != "Built":
+            raise ContractError(result["status"], result.get("detail", "build_lock failed"))
+        try:
+            built = unhexlify(result["lock"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ContractError("InvalidResult", "build_lock must return hexadecimal bytes") from error
+        if built != expected:
+            raise ContractError("InvalidResult", "module lock differs from approved template and parameters")
+        return built
 
     def matches(self, lock):
         if len(lock) != len(self.template):

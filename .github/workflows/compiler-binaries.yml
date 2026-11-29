@@ -1,0 +1,77 @@
+name: Build compiler binaries
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'build-compiler-binaries' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.17'
+      - run: |
+          python -m pip install -r tools/packaging/requirements.txt
+          python -m build --wheel --no-isolation --outdir workspace/wheels
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compiler-wheel
+          path: workspace/wheels/fourthgraph-*.whl
+          if-no-files-found: error
+
+  native:
+    needs: wheel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: linux-x86_64
+          - runner: macos-15
+            target: macos-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiler-wheel
+          path: workspace/wheels
+      - name: Install the wheel and the pinned consensus evaluator
+        run: |
+          python -m pip install -r tools/packaging/requirements.txt
+          rustup toolchain install 1.95.0 --profile minimal
+          RUSTUP_TOOLCHAIN=1.95.0 python -m pip install --no-build-isolation             --config-settings=build-args=--locked -r tools/requirements-chronicle.txt
+          python -m pip install workspace/wheels/fourthgraph-*.whl
+      - name: Package and check the unpacked executable
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          python tools/packaging/build_binary.py --wheel workspace/wheels/fourthgraph-*.whl             --output workspace/binary --revision "$(git rev-parse HEAD)"
+          mkdir workspace/unpacked
+          tar -xzf workspace/binary/4thgraph-*-"$TARGET".tar.gz -C workspace/unpacked
+          python tools/packaging/smoke_binary.py workspace/unpacked/4thgraph/4thgraph > workspace/binary/smoke.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 4thgraph-${{ matrix.target }}
+          path: |
+            workspace/binary/*.tar.gz
+            workspace/binary/*.sha256
+            workspace/binary/smoke.json
+          if-no-files-found: error

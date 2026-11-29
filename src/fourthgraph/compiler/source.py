@@ -15,7 +15,7 @@ from fourthgraph.bsv.script import asm, number
 from fourthgraph.compiler import pels_language
 from fourthgraph.compiler.merkle import MAX_MERKLE_DEPTH, MERKLE_ROOT, merkle_sha256_root
 from fourthgraph.compiler.ranges import NUMERIC_TYPES, RangeType, Slot, primitive_outputs, range_bound, script_num_checks
-from fourthgraph.compiler.stack_schedule import emit_steps
+from fourthgraph.compiler.script.layout import emit_steps
 from fourthgraph.stdlib import (
     LIBRARIES, WALLET_BACKEND, LibraryImport, interface_digest, numeric_stack_vocabulary, read_library, required_source,
 )
@@ -50,7 +50,9 @@ class Token:
         return f"{prefix}line {self.line}, column {self.column}"
 
     def error(self, message):
-        return CompileError(f"{self.location}: {message}")
+        error = CompileError(f"{self.location}: {message}")
+        error.source = {"module": self.module, "line": self.line, "column": self.column}
+        return error
 
 
 class Tokens:
@@ -505,6 +507,7 @@ class SourceCompiler:
         self.stack_types = stack_types
         self.ranges = {}
         self.effects = {}
+        self.byte_parameters = {}
         self.bindings = {name.casefold(): value for name, value in (bindings or {}).items()}
         self.work = {}
         self.gate = None
@@ -668,9 +671,13 @@ class SourceCompiler:
         end = required(self.tokens, at, "';'")
         if end.name != ";":
             raise end.error("expected ';' after byte parameter size")
+        self.byte_parameters[name.name] = size
         value = self.bindings.pop(name.name, None)
         if value is None:
-            raise name.error(f"missing binding for byte parameter {name.text!r}")
+            error = name.error(f"missing binding for byte parameter {name.text!r}")
+            error.code = "missing_binding"
+            error.parameter = {"name": name.name, "bytes": size}
+            raise error
         if not isinstance(value, bytes) or len(value) != size:
             raise name.error(f"byte parameter {name.text!r} requires exactly {size} bytes")
         body = (Located(Literal("bytes", value), name),)
@@ -755,7 +762,7 @@ class SourceCompiler:
         self.imported_words.pop(name.name, None)
 
     def declare_curve_multiply(self, at):
-        from fourthgraph.compiler.curve_lowering import multiplication_word
+        from fourthgraph.compiler.kernels.curve_lowering import multiplication_word
 
         name = named_token(self.tokens, at, "curve multiplication word")
         curve = named_token(self.tokens, at, "curve name")
