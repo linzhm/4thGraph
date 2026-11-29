@@ -1,5 +1,6 @@
 """Guard project migration, canonical R1 bytes, and local documentation links."""
 import hashlib
+from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ from sdk.python.bridge import WALLET_PROJECTS
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE_DIRECTORIES = ('.github', 'docs', 'projects', 'sdk', 'showcase', 'skills')
 BUILD_DIRECTORIES = {'.git', '.venv', '__pycache__', 'node_modules', 'target', 'workspace'}
+requires_yaml = unittest.skipUnless(find_spec('yaml'), 'install PyYAML from tools/requirements-docs.txt')
 
 
 def tracked_files(root, pathspec):
@@ -55,8 +57,10 @@ def project_directories(root):
 
 def design_only(project):
     """Design projects have no selected release yet."""
-    manifest = (project / "manifest.yaml").read_text(encoding="utf-8")
-    return re.search(r"^status: design\s*$", manifest, re.MULTILINE) is not None
+    from yaml import safe_load
+
+    manifest = safe_load((project / "manifest.yaml").read_text(encoding="utf-8"))
+    return manifest.get("status") == "design"
 
 
 def write_markdown(root, relative, target):
@@ -83,6 +87,23 @@ class LayoutTests(unittest.TestCase):
                 self.assertTrue((ROOT/'projects'/name/child).exists())
         self.check_local_links(ROOT)
 
+    @requires_yaml
+    def test_design_status_uses_yaml_semantics(self):
+        with TemporaryDirectory() as directory:
+            project = Path(directory)
+            manifest = project / "manifest.yaml"
+            for line, expected in (
+                ('status: design', True),
+                ('status: "design"', True),
+                ('status: design # unreleased', True),
+                ('status: implemented', False),
+                ('', False),
+            ):
+                with self.subTest(line=line):
+                    manifest.write_text(f"schema_version: 1\n{line}\n", encoding="utf-8")
+                    self.assertEqual(design_only(project), expected)
+
+    @requires_yaml
     def test_project_version_catalogs(self):
         for project in project_directories(ROOT):
             with self.subTest(project=project.name):
@@ -124,6 +145,7 @@ class LayoutTests(unittest.TestCase):
                     earlier_files.update(f"versions/v{version}/{name}" for name in listed)
                     previous = version
 
+    @requires_yaml
     def test_projects_keep_forth_sources_separate_from_reference_code(self):
         for project in project_directories(ROOT):
             with self.subTest(project=project.name):

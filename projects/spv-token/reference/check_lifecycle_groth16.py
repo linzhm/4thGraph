@@ -14,6 +14,9 @@ from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifie
 from fourthgraph.verification.bls12381.verifier import Dynamic
 
 ROOT = Path(__file__).resolve().parents[3]
+FIXTURE_SHA256 = '416a8b9b3f490ee921d79f00fe24d6b7dc3f10ad251e56acc3a0029d8db094a3'
+REFERENCE_VK_SHA256 = '82838b211d67c4a099b7e0f41cfbf30e689623038b92525576f64f5908d851af'
+REFERENCE_CONSTRAINTS = 13_787_986
 
 
 def main():
@@ -21,10 +24,13 @@ def main():
     parser.add_argument('--fixture', type=Path, required=True)
     args = parser.parse_args()
     raw = args.fixture.read_bytes()
+    fixture_sha256 = sha256(raw).hexdigest()
+    if fixture_sha256 != FIXTURE_SHA256:
+        raise ValueError('fixture SHA-256 differs from the pinned D+A archive')
     archive = json.loads(raw)
-    summary = json.loads((args.fixture.parent / 'summary.json').read_text())
-    if archive['verifying_key_sha256'] != summary['key_sha256'] or archive['constraints'] != summary['constraints']:
-        raise ValueError('archive VK or relation constraint pin differs from lifecycle summary')
+    if (archive['verifying_key_sha256'] != REFERENCE_VK_SHA256
+            or archive['constraints'] != REFERENCE_CONSTRAINTS):
+        raise ValueError('archive VK or relation constraint count differs from the D+A reference')
     engine = chain_metadata()
     if engine['commit'] != CONTEXT_PIN:
         raise ValueError('chain-gang revision differs from pinned engine')
@@ -63,7 +69,7 @@ def main():
         invalid_accepted = False
     if invalid_accepted:
         raise ValueError('changed public input unexpectedly accepted')
-    print(json.dumps({'fixture_sha256':sha256(raw).hexdigest(), 'reference_vk_sha256':archive['verifying_key_sha256'],
+    print(json.dumps({'fixture_sha256':fixture_sha256, 'reference_vk_sha256':archive['verifying_key_sha256'],
                       'statement_digest':digest.hex(), 'signals':list(map(str,signals)),
                       'lock_bytes':len(lock), 'lock_sha256':sha256(lock).hexdigest(),
                       'witness_bytes':len(witness), 'witness_sha256':sha256(witness).hexdigest(),

@@ -2,11 +2,13 @@
 
 [Project](../../README.md) · [Acceptance](../../docs/acceptance.en.md) · [Security](../../docs/security-model.en.md)
 
+## Two review reference baselines
+
 The current project is an experimental migration, not a released lifecycle. The historical D+A lifecycle and the newer Chronicle single-token experiment are separate policies and cannot be concatenated. The D+A `fee021bef3b013f25f949991f2410af0642d77cc` snapshot was reviewed locally, but no public, immutable import location for that exact snapshot has been established; its reported nine-action replay is historical evidence, not a reproducible fixture in this PR. Do not infer multi-batch or freeze coverage from the single-token fixture below.
 
 ## Public single-token fixture
 
-PR [#148](https://github.com/linzhm/4thGraph/pull/148) contains the actual public test archive at immutable head `7112c52ccdc38f6530b02f66cdb0e220a50e0c37`. This PR does not duplicate the archive. From the repository root, import the pinned public files into ignored `projects/spv-token/workspace/` (network is needed only when the commit is not already present):
+The public test archive from PR [#148](https://github.com/linzhm/4thGraph/pull/148) is pinned at commit `7112c52ccdc38f6530b02f66cdb0e220a50e0c37`. From the repository root, import the files into ignored `projects/spv-token/workspace/`. The importer fetches that commit directly from `linzhm/4thGraph` when it is missing locally.
 
 ```sh
 projects/spv-token/reference/import-fixture.sh
@@ -32,10 +34,10 @@ The crucial further test remains **skipped**: obtain an existing independently v
 
 ## D+A historical proof: optional component check
 
-A historical D+A `mint-300-proof.json` was locally tested against the newer Forth verifier with the D+A key and original proof, not the B single-token key. The historical fixture SHA256 was `416a8b9b3f490ee921d79f00fe24d6b7dc3f10ad251e56acc3a0029d8db094a3`; its recorded VK fingerprint is `82838b211d67c4a099b7e0f41cfbf30e689623038b92525576f64f5908d851af`. The public A fixture is not available in this PR. If an authorized copy and its `summary.json` are available, after importing the public B plan as above, run the independent pinned engine with:
+A historical D+A `mint-300-proof.json` was locally tested against the newer Forth verifier with the D+A key and original proof, not the B single-token key. The historical fixture SHA256 is `416a8b9b3f490ee921d79f00fe24d6b7dc3f10ad251e56acc3a0029d8db094a3`. Its recorded VK fingerprint is `82838b211d67c4a099b7e0f41cfbf30e689623038b92525576f64f5908d851af`. The public A fixture is not available in this PR. If an authorized copy is available, import the public B plan as above and run the independent pinned engine:
 
 ```sh
 PYTHONPATH=src:. python3 projects/spv-token/reference/check_lifecycle_groth16.py --fixture "$A_FIXTURE"
 ```
 
-The checker verifies the archived key and constraint pins, original statement digest, two 128-bit input order, and unchanged Groth16 proof coordinates; it normalizes the equivalent curve label and recomputes the newer layout's auxiliary witness. Local chain-gang component evaluation passed and a changed input was rejected. This does not authenticate a real transaction, check chain activation height, produce a new proof, or establish an upgraded lifecycle. A's 13,787,986 constraints do not shrink to B's `2^22` circuit by replacing a verifier.
+The checker verifies the fixture SHA256, recorded VK fingerprint and constraint count against fixed values before compilation. It checks the original statement digest and the order of the two 128-bit inputs, then normalizes the equivalent curve label and recomputes the newer layout's auxiliary witness for the original Groth16 proof coordinates. Local chain-gang component evaluation passed and a changed input was rejected. This does not authenticate a real transaction, check chain activation height, produce a new proof, or establish an upgraded lifecycle. A's 13,787,986 constraints do not shrink to B's `2^22` circuit by replacing a verifier.

@@ -5,7 +5,7 @@ revision=7112c52ccdc38f6530b02f66cdb0e220a50e0c37
 base=projects/spv-token/fixtures/closed-single-v014-cofactor-regtest
 dest=projects/spv-token/workspace/fixture-7112c52
 if ! git cat-file -e "$revision^{commit}" 2>/dev/null; then
-  git fetch --no-tags origin refs/pull/148/head
+  git fetch --no-tags --no-write-fetch-head https://github.com/linzhm/4thGraph.git "$revision"
 fi
 git cat-file -e "$revision^{commit}"
 mkdir -p projects/spv-token/workspace

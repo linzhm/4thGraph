@@ -17,7 +17,7 @@ A Forth compiler for BSV Script and multi-transaction workflows.
 ```sh
 python -m venv workspace/venv
 . workspace/venv/bin/activate
-python -m pip install ecdsa -r tools/requirements-chronicle.txt
+python -m pip install ecdsa PyYAML -c tools/requirements-docs.txt -r tools/requirements-chronicle.txt
 bash tools/setup-workspaces.sh
 PYTHONPATH=src:. python -m unittest discover -v -s tests
 PYTHONPATH=src:. bash tools/verify_node.sh --profile default -- \
