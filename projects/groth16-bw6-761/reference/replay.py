@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 from time import perf_counter
 
-from build import ABI, PROJECT, canonical, compile_template, digest
+from build import ABI, BASE_LAYOUT, PROJECT, InvalidFixedKey, canonical, compile_template, digest
 from fourthgraph.benchmark.validation import (
     ACTIVATION_HEIGHT, CONTEXT_PIN, SPEND_HEIGHT, UTXO_HEIGHT, Node,
     chain_metadata, stack_profile, timed,
@@ -94,6 +94,7 @@ def mutate_coordinate(packet, index, value):
 def replay(bundle, fixtures, *, node, samples, bsv_node=None):
     descriptor = read_json(bundle / "descriptor.json")
     check("descriptor ABI", descriptor["abi"], ABI)
+    layout = descriptor.get("arithmetic_layout", BASE_LAYOUT)
     module = bundle / "verifier.wasm"
     module_hash = digest(module.read_bytes())
     cases = {}
@@ -121,7 +122,7 @@ def replay(bundle, fixtures, *, node, samples, bsv_node=None):
     check("constructed digest", digest(lock), descriptor["script_sha256"])
     check("constructed length", len(lock), descriptor["script_bytes"])
     start = perf_counter()
-    compiled, expected_descriptor, _ = compile_template(spec)
+    compiled, expected_descriptor, _ = compile_template(spec, layout=layout)
     optimized_build_ms = (perf_counter() - start) * 1000
     check("compiled bytes", lock, compiled)
     check("compiler descriptor", descriptor, expected_descriptor)
@@ -177,8 +178,8 @@ def replay(bundle, fixtures, *, node, samples, bsv_node=None):
     for name in ("public-16", "other-vk", "wrong-c"):
         record(name, lock, assemble(f"assemble-{name}", proofs[name]), False)
 
-    other_lock, other_desc, _ = compile_template(other_spec)
-    other_statement_lock, statement_desc, _ = compile_template(other_statement)
+    other_lock, other_desc, _ = compile_template(other_spec, layout=layout)
+    other_statement_lock, statement_desc, _ = compile_template(other_statement, layout=layout)
     for name, wrong_lock, wrong_desc in (("vk", other_lock, other_desc),
                                         ("statement", other_statement_lock, statement_desc)):
         check(f"different {name} ID", wrong_desc["template_id"] != descriptor["template_id"], True)
@@ -205,22 +206,44 @@ def replay(bundle, fixtures, *, node, samples, bsv_node=None):
     record("extra-stack-item", lock, b"\x00" + positive, False)
     record("empty-unlock", lock, b"", False)
 
-    invalid_vk = deepcopy(spec)
-    invalid_vk["verification_key"]["beta"] = ["00" * 96, "00" * 95 + "01"]
-    invalid_vk_lock, _, _ = compile_template(invalid_vk)
-    record("off-curve-vk", invalid_vk_lock, positive, False)
+    build_rejections = {}
+    invalid_keys = (
+        ("off-curve-vk", "beta", (0, 1)),
+        ("small-order-vk", "delta", (0, 2)),
+    )
+    for name, field, coordinates in invalid_keys if layout != BASE_LAYOUT else invalid_keys[:1]:
+        invalid_vk = deepcopy(spec)
+        invalid_vk["verification_key"][field] = [value.to_bytes(96, "big").hex() for value in coordinates]
+        if layout == BASE_LAYOUT:
+            invalid_vk_lock, _, _ = compile_template(invalid_vk)
+            record(name, invalid_vk_lock, positive, False)
+        else:
+            try:
+                compile_template(invalid_vk, layout=layout)
+            except InvalidFixedKey:
+                build_rejections[name] = True
+            else:
+                raise RuntimeError(f"compiler accepted {name}")
 
     start = perf_counter()
-    baseline, _, _ = compile_template(spec, optimize=False)
+    baseline_layout = layout == BASE_LAYOUT
+    baseline, _, _ = compile_template(spec, optimize=not baseline_layout)
     baseline_build_ms = (perf_counter() - start) * 1000
-    record("unoptimized-valid", baseline, positive, True)
+    record("unoptimized-valid" if baseline_layout else "v0.1.0-valid", baseline, positive, True)
+    if not baseline_layout:
+        invoke("recognize-v0.1.0", "recognize", "NoMatch", lock=baseline.hex())
+        invoke("assemble-v0.1.0", "assemble_unlock", "NoMatch", lock=baseline.hex(),
+               proof=proofs["public-9"].hex(), **params)
     return {
         "template_id": descriptor["template_id"], "lock_sha256": descriptor["script_sha256"],
         "wasm_sha256": module_hash, "wasm_bytes": module.stat().st_size, "wasm": cases, "replay": verdicts,
         "chain_gang": chain_metadata(), "transaction_version": 2,
         "heights": {"chronicle_activation": ACTIVATION_HEIGHT, "utxo": UTXO_HEIGHT, "spend": SPEND_HEIGHT},
         "optimized": {"build_ms": round(optimized_build_ms, 3), **measure(lock, positive, samples)},
-        "unoptimized": {"build_ms": round(baseline_build_ms, 3), **measure(baseline, positive, samples)},
+        "unoptimized" if baseline_layout else "v0.1.0": {
+            "build_ms": round(baseline_build_ms, 3), **measure(baseline, positive, samples),
+        },
+        **({} if baseline_layout else {"arithmetic_layout": layout, "build_rejections": build_rejections}),
         "bls12_381_comparison": measure_bls(fixtures / "bls12-381-comparison.json", samples),
         **({"bsv_node": {"version": bsv_node.version, "verdicts": node_verdicts}} if bsv_node else {}),
     }

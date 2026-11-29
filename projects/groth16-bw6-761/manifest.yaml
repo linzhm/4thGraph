@@ -33,17 +33,19 @@ sections:
   script_sizes:
     en:
       - |-
-        | v0.1.0 fixture | Lock bytes | Unlock bytes | Parent and spend bytes |
+        | Fixture | Lock bytes | Unlock bytes | Parent and spend bytes |
         | --- | ---: | ---: | ---: |
-        | BW6-761 optimized | 1,462,832 | 579 | 1,463,538 |
+        | BW6-761 v0.2.0 | 786,123 | 579 | 786,829 |
+        | BW6-761 v0.1.0 | 1,462,832 | 579 | 1,463,538 |
         | Matched BLS12-381 | 172,798 | 1,155 | 174,080 |
 
-        Both fixtures use the same circuit and one fixed public input. [Measurements](versions/v0.1.0/measurements.json)
+        The layouts use the same circuit and one fixed public input. [Miller comparison](versions/v0.2.0/layout-comparison.json) · [Dual-engine replay](versions/v0.2.0/measurements.json)
     zh-CN:
       - |-
-        | v0.1.0 夹具 | 锁定字节 | 解锁字节 | 上游与花费交易总字节 |
+        | 夹具 | 锁定字节 | 解锁字节 | 上游与花费交易总字节 |
         | --- | ---: | ---: | ---: |
-        | BW6-761 优化版 | 1,462,832 | 579 | 1,463,538 |
+        | BW6-761 v0.2.0 | 786,123 | 579 | 786,829 |
+        | BW6-761 v0.1.0 | 1,462,832 | 579 | 1,463,538 |
         | 同电路 BLS12-381 | 172,798 | 1,155 | 174,080 |
 
-        两种夹具使用同一电路和一个固定公开输入。[测量数据](versions/v0.1.0/measurements.json)
+        各布局使用同一电路和一个固定公开输入。[Miller 布局对照](versions/v0.2.0/layout-comparison.json) · [双引擎复验](versions/v0.2.0/measurements.json)
