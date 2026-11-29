@@ -204,3 +204,5 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/poin
 | 查阅或复现实测结果 | [项目成果](../showcase/README.md) · [完整交易基准](benchmark.zh-CN.md) |
 | 查找源码、夹具和工作区 | [仓库目录](repository-layout.md) |
 | 编写和维护项目文档 | [文档模板和维护约定](maintaining-docs.zh-CN.md) |
+
+[Forth CPN 断言](cpn-forth-graph.zh-CN.md) · [路径验证](cpn-path-verification.zh-CN.md)

@@ -51,7 +51,7 @@ If the contract declares a timeout refund, the ordinary path and the refund can 
 
 Recursive proofs address applications that must **authenticate the origin of each new state as its history grows**. The existing serial example carries prior transaction bytes and traces them back to the deployment root. Its witness grows with the number of stages. A recursive construction would start from a trusted initial state or issuance anchor. The next proof would verify the preceding proof and the current transition, with the authenticated previous state bound to the input being spent and the next state constrained. A verifier could check the accumulated history relation with one proof. Measuring proving cost and on-chain verification requires the actual circuit. Node-validated chain state still determines whether the transaction is included and whether the output remains spendable. [Current serial verification](language/specification.md#交易声明) · [Proof counter](../projects/proof-counter/README.md)
 
-The staged CPN planner compares layouts and Script, transparent R1CS, and Groth16 for supported bounded workflows. General recursion and automatic cut discovery remain roadmap items. [Workflow and verification design](design/README.md) · [Roadmap](toolchain.md#路线图)
+The staged CPN planner compares layouts and Script, transparent R1CS, and Groth16 for supported bounded workflows. General recursion and automatic cut discovery remain roadmap items. [Workflow and verification design](design/README.md) · [Forth CPN assertions](cpn-forth-graph.md) · [Path verification](cpn-path-verification.md) · [Roadmap](toolchain.md#路线图)
 
 <a name="build-and-measure"></a>
 
