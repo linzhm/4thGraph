@@ -4,7 +4,7 @@ from importlib.resources import files
 from fourthgraph.workflow.path_verify import PathError
 
 _MAX_SOURCE_BYTES = 1024 * 1024
-_SOURCES = frozenset(('Solver.fth',))
+_SOURCES = frozenset(('Solver.fth', 'complex_formula_host.fth', 'wide-reference.fth'))
 
 
 def read_forth_source(name):
