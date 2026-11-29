@@ -24,6 +24,14 @@ With one fixed public scalar, the two pairings involving `alpha` and `IC₀+[s]I
 
 The shared layouts apply one accumulator square per round, then multiply by both tangent lines and any chord lines. The signed layouts use the non-adjacent form of `r−1`. A negative digit adds the opposite of the base point. Its extra Miller factor is an inverse vertical line in the cubic subfield, so it vanishes under the existing final exponent. The fused variant reduces the six coefficients after the first tangent multiplication of the round. This retains the proof packet format. [Fused formula](../forth/square-line.fth)
 
+## Frobenius hard-power schedules
+
+Let `g = f^(p+1)` and `Φ = p²−p+1`. The class of `g` in `Fp6*/Fp3*` has order dividing `Φ`. The compiler checks that the joint exponent `E = -a+b*p` has `gcd(E, Φ) = Φ/r`. Raising that class to either `E` or the original hard exponent `Φ/r` has the same kernel. The Script builds `X` by conjugating `g`, which represents its inverse class, and builds `Y = g^p` by Frobenius. It computes `X^a*Y^b` and checks that the result lies in `Fp3`. [Forth implementation](../forth/final-power.fth) · [Compiler check](../reference/build.py)
+
+To derive the fixed coefficients, write `(x₀+1)*(Φ/r)=q*p+u` with remainder `u`. Set `a=q` and `b=q+u`. Then `E` agrees with `p*(x₀+1)*(Φ/r)` modulo `Φ`. The builder checks the resulting kernel directly. [BW6-761 seed multiplier](https://github.com/Consensys/gnark-crypto/blob/v0.19.0/ecc/bw6-761/pairing.go)
+
+Both schedules require 572 squarings after the leading digit. The binary joint schedule selects from `X`, `Y` and `X*Y`. The two-bit schedule builds a 16-entry table and consumes two exponent bits per round to reduce multiplications. The compiler descriptor binds the selected final power to the template ID and exact lock bytes. The proof packet has the same format across these schedules.
+
 ## Template and WASM ABI
 
 4thGraph hashes the canonical compiler descriptor fields, including the profile, public scalar, verification key, and compiled core digest, to derive one template ID. It emits that ID in a push-and-drop prefix and publishes the resulting lock's exact digest and length in the descriptor. One WASI reactor embeds that descriptor and those exact lock bytes. [Published descriptor](../versions/v0.1.0/contract/descriptor.json)

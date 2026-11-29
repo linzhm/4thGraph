@@ -3,6 +3,7 @@
 import argparse
 from functools import cache
 from hashlib import sha256
+from math import gcd
 import json
 import os
 from pathlib import Path
@@ -21,13 +22,21 @@ PROFILE = "groth16-bw6-761-fixed-1-no-commitments-v1"
 ABI = "4thgraph.groth16-template/1"
 POINTS = ("alpha", "beta", "gamma", "delta", "ic0", "ic1")
 BASE_LAYOUT = "tate"
+FUSED_LAYOUT = "folded-shared-signed-fused-tate"
 FOLDED_ENTRIES = {
     "folded-tate": "folded-sequential-proof",
     "folded-shared-tate": "folded-shared-proof",
     "folded-shared-signed-tate": "folded-shared-signed-proof",
-    "folded-shared-signed-fused-tate": "folded-shared-fused-proof",
+    FUSED_LAYOUT: "folded-shared-fused-proof",
 }
 LAYOUTS = (BASE_LAYOUT, *FOLDED_ENTRIES)
+BASE_FINAL_POWER = "binary"
+FINAL_ENTRIES = {
+    BASE_FINAL_POWER: "folded-finish",
+    "frobenius-joint": "folded-joint-finish",
+    "frobenius-window2": "folded-window-finish",
+}
+FINAL_POWERS = tuple(FINAL_ENTRIES)
 
 
 class InvalidFixedKey(ValueError):
@@ -97,14 +106,19 @@ def bytes_naf_digit(raw, index):
     return checked_miller_digits(raw)[index + 1]
 
 
+def bytes_window_at(raw, index, width):
+    return (int.from_bytes(raw, "big") >> index) & ((1 << width) - 1)
+
+
 VOCABULARY = {
     "bytes-bit-length": build_word("bytes", "cell", bytes_bit_length),
     "bytes-bit": build_word("bytes cell", "cell", bytes_bit),
     "bytes-naf-digit": build_word("bytes cell", "cell", bytes_naf_digit),
+    "bytes-window-at": build_word("bytes cell cell", "cell", bytes_window_at),
 }
 
 
-def folded_core(compiler, entry, prime):
+def folded_core(compiler, entry, prime, final_power):
     # Derive the factor by evaluating Forth-compiled arithmetic on the public key and scalar.
     try:
         coordinates, alt = evaluate_script(compiler.emit("fixed-miller-factor"))
@@ -116,12 +130,25 @@ def folded_core(compiler, entry, prime):
     script = compiler.emit(entry)
     for value in values:
         script = compiler.emit("push-fixed-coefficient", script, value.to_bytes(96, "big"))
-    return compiler.emit("folded-finish", script)
+    return compiler.emit(FINAL_ENTRIES[final_power], script)
 
 
-def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT):
+def validate_final_power(compiler, p, r):
+    coefficients = [evaluate(compiler.words[name])[0] for name in ("bw6-joint-a", "bw6-joint-b")]
+    a, b = (int.from_bytes(raw, "big") for raw in coefficients)
+    if not 0 < a < (1 << 572) or b.bit_length() != 573:
+        raise ValueError("invalid leading digit for the BW6 joint hard power")
+    phi = p * p - p + 1
+    h, remainder = divmod(phi, r)
+    if remainder or gcd(b * p - a, phi) != h:
+        raise ValueError("joint hard power has the wrong kernel")
+
+
+def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER):
     if layout not in LAYOUTS:
         raise ValueError(f"unknown arithmetic layout {layout!r}")
+    if final_power not in FINAL_POWERS or (layout == BASE_LAYOUT and final_power != BASE_FINAL_POWER):
+        raise ValueError(f"unsupported final power {final_power!r} for {layout!r}")
     if not isinstance(spec, dict) or set(spec) != {"profile", "verification_key", "public_input"}:
         raise ValueError("expected a profile, verification_key, and fixed public_input")
     if spec["profile"] != PROFILE:
@@ -138,7 +165,10 @@ def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT):
             bindings[f"{name}-{axis}"] = decode_hex(coord, 96)
     scalar = decode_hex(spec["public_input"], 48)
     bindings["public-scalar"] = scalar
-    source = "verifier.fth" if layout == BASE_LAYOUT else "folded.fth"
+    if final_power != BASE_FINAL_POWER:
+        source = "final-power.fth"
+    else:
+        source = "verifier.fth" if layout == BASE_LAYOUT else "folded.fth"
     compiler = ScriptBuilder.from_file(FORTH / source, bindings=bindings,
                                        optimize=optimize, vocabulary=VOCABULARY)
     prime, = evaluate(compiler.words["bw6-prime"])
@@ -149,10 +179,12 @@ def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT):
         raise ValueError("public input is outside the scalar field")
     if any(int.from_bytes(raw, "big") >= p for name, raw in bindings.items() if name != "public-scalar"):
         raise ValueError("verification-key coordinate is outside the base field")
+    if final_power != BASE_FINAL_POWER:
+        validate_final_power(compiler, p, r)
     if layout == BASE_LAYOUT:
         core = compiler.emit("verifier-core")
     else:
-        core = folded_core(compiler, FOLDED_ENTRIES[layout], p)
+        core = folded_core(compiler, FOLDED_ENTRIES[layout], p, final_power)
     semantics = {
         "abi": ABI, **spec, "core_sha256": digest(core),
         "base_field_modulus": prime.hex(),
@@ -160,6 +192,8 @@ def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT):
     }
     if layout != BASE_LAYOUT:
         semantics["arithmetic_layout"] = layout
+    if final_power != BASE_FINAL_POWER:
+        semantics["final_power"] = final_power
     template_id = digest(canonical(semantics))
     lock = compiler.emit("bind-template", core, bytes.fromhex(template_id))
     descriptor = {
@@ -171,8 +205,8 @@ def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT):
     return lock, descriptor, compiler.formulas
 
 
-def build(spec, output, *, optimize=True, script_only=False, layout=BASE_LAYOUT):
-    lock, descriptor, formulas = compile_template(spec, optimize=optimize, layout=layout)
+def build(spec, output, *, optimize=True, script_only=False, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER):
+    lock, descriptor, formulas = compile_template(spec, optimize=optimize, layout=layout, final_power=final_power)
     if not script_only and 2 * len(lock) + 4096 > (8 << 20):
         raise ValueError("template exceeds the JSON reactor limit; use --script-only")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -214,10 +248,11 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument("--layout", choices=LAYOUTS, default=BASE_LAYOUT)
+    parser.add_argument("--final-power", choices=FINAL_POWERS, default=BASE_FINAL_POWER)
     parser.add_argument("--script-only", action="store_true")
     args = parser.parse_args()
     print(json.dumps(build(json.loads(args.spec.read_bytes()), args.output, optimize=not args.baseline,
-                           script_only=args.script_only, layout=args.layout), sort_keys=True))
+                           script_only=args.script_only, layout=args.layout, final_power=args.final_power), sort_keys=True))
 
 
 if __name__ == "__main__":

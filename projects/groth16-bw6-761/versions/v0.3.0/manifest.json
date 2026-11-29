@@ -1,0 +1,34 @@
+{
+  "version": "0.3.0",
+  "previous": "0.2.0",
+  "base_revision": "6115aa1a1db853b859ff222c7bbbeebba8fe618d",
+  "compiler_revision": "467be2f754c40ce198fae5e7e7dcc4080d50fcba",
+  "compiler_version": "4thGraph 0.2.7",
+  "wasm_toolchain": "go1.25.14 linux/amd64",
+  "arithmetic_layout": "folded-shared-signed-fused-tate",
+  "final_power": "frobenius-window2",
+  "artifacts": [
+    "contract/descriptor.json",
+    "contract/template.script",
+    "contract/verifier.wasm"
+  ],
+  "fixtures": [],
+  "shared_data": [
+    "versions/v0.1.0/fixtures/bls12-381-comparison.json",
+    "versions/v0.1.0/fixtures/other-vk.json",
+    "versions/v0.1.0/fixtures/proofs.json",
+    "versions/v0.1.0/fixtures/public-16.json",
+    "versions/v0.1.0/fixtures/public-9.json"
+  ],
+  "evidence": [
+    "build.json",
+    "final-power-comparison.json",
+    "measurements.json"
+  ],
+  "integration": "docs/spec.en.md",
+  "requires": {
+    "groth16-bls12-381": "0.14.0"
+  },
+  "build": "PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/build.py projects/groth16-bw6-761/versions/v0.1.0/fixtures/public-9.json projects/groth16-bw6-761/workspace/rebuild-v0.3.0 --layout folded-shared-signed-fused-tate --final-power frobenius-window2",
+  "verify": "PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/replay.py projects/groth16-bw6-761/versions/v0.3.0/contract"
+}
