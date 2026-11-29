@@ -14,6 +14,7 @@ from fourthgraph.benchmark.validation import (
     chain_metadata, stack_profile, timed,
 )
 from fourthgraph.bsv.chain_gang import validate_at_heights
+from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier
@@ -41,7 +42,9 @@ def chain_check(parent, spend):
     try:
         validate_at_heights(spend, [parent], spend_height=SPEND_HEIGHT,
                             activation_height=ACTIVATION_HEIGHT, utxo_heights=(UTXO_HEIGHT,))
-    except (ValueError, RuntimeError) as error:
+    except ValueError as error:
+        if not is_chain_gang_script_rejection(error):
+            raise
         return str(error)
     return None
 
