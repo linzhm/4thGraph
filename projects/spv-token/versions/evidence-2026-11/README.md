@@ -48,7 +48,7 @@ The historical lineage entry accepts the synthetically well-formed issuance and 
 
 ```sh
 projects/spv-token/reference/import-legacy.sh
-PYTHONPATH=projects/spv-token/workspace/legacy-reference:projects/spv-token/workspace/legacy-reference/projects/spv-token/reference:projects/spv-token/workspace/legacy-reference/projects/spv-token/recursion:projects/spv-token/workspace/legacy-reference/projects/groth16/reference python3 -m unittest tests.test_spv_legacy_provenance
+python3 -m unittest tests.test_spv_legacy_provenance
 ```
 
 The importer extracts public source from the fixed Git object into ignored workspace, not into the PR. It requires the legacy test dependencies, including `ecdsa`; no source-chain RPC, signature, new proof or broadcast is used. If the source is not imported, the test skips explicitly.

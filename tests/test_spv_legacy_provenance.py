@@ -17,7 +17,8 @@ class LegacyProvenanceProbeTests(unittest.TestCase):
                  LEGACY / 'projects/groth16/reference')
         env = {**os.environ, 'PYTHONPATH': os.pathsep.join(map(str, paths)), 'PYTHONDONTWRITEBYTECODE':'1'}
         result = subprocess.run([sys.executable, str(ROOT / 'projects/spv-token/reference/check_legacy_provenance.py')],
-                                cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+                                cwd=ROOT, env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('token output is not linked to an authorized administrative input', result.stdout)
         self.assertIn('no signature or consensus validated', result.stdout)
         self.assertIn('State(kind=0, units=0', result.stdout)
