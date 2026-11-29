@@ -289,5 +289,18 @@ class ForthDiamondTests(unittest.TestCase):
                          [script(part['artifact']) for part in split['parts']])
 
 
+    def test_cli_does_not_overwrite_existing_script(self):
+        directory = self.folder / 'occupied-output'
+        directory.mkdir()
+        destination = directory / 'merged.script'
+        destination.write_bytes(b'keep existing')
+        command = [sys.executable, '-m', 'fourthgraph.workflow.protocol', 'cpn',
+                   'compile-forth-diamond', str(self.path), '--layout', 'merged',
+                   '--output-dir', str(directory)]
+        run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(run.returncode, 0, (run.stdout, run.stderr))
+        self.assertEqual(destination.read_bytes(), b'keep existing')
+
+
 if __name__ == '__main__':
     unittest.main()

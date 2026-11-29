@@ -44,7 +44,8 @@ def main(argv=None):
                     args.output_dir.mkdir(parents=True, exist_ok=True)
                     filename = f'part-{index}.script' if args.layout == 'split' else 'merged.script'
                     destination = args.output_dir / filename
-                    destination.write_bytes(bytes.fromhex(artifact['script_hex']))
+                    with destination.open('xb') as output:
+                        output.write(bytes.fromhex(artifact['script_hex']))
                     print(f'script_path: {destination}')
             for item in part['diagnostics']:
                 print(f"diagnostic: {item['code']}: {item['reason']}")

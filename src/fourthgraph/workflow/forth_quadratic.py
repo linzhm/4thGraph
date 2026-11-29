@@ -223,8 +223,8 @@ def main(argv=None):
                                                  certificate=cert, expected_model_sha256=args.expected_model_sha256,
                                                  checker_sha256=args.checker_sha256)
         if code == 0 and args.write_certificate:
-            args.write_certificate.write_text(json.dumps(report['certificate'], indent=2, sort_keys=True) + '\n',
-                                              encoding='utf-8')
+            with args.write_certificate.open('x', encoding='utf-8') as output:
+                output.write(json.dumps(report['certificate'], indent=2, sort_keys=True) + '\n')
     except (OSError, UnicodeError, ValueError) as error:
         report, code = {'status': 'rejected', 'reason': str(error)}, 1
     print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))

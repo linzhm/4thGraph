@@ -109,12 +109,10 @@ def build_forth_quadratic(source, output):
         }
         (stage / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8')
         manifest_entry = _entry(stage / 'manifest.json')
-        if output.exists():
-            if not output.is_dir() or any(output.iterdir()):
-                raise PathError('output directory must remain empty')
-            output.rmdir()
-        # Move only complete outputs into place; the temporary directory is no
-        # longer managed by its original path after this atomic rename.
+        if output.exists() and (not output.is_dir() or any(output.iterdir())):
+            raise PathError('output directory must remain empty')
+        # Rename over an existing empty directory where the platform permits it.
+        # Never delete the caller's directory first: if rename fails it remains.
         stage.rename(output)
     return {'status': 'built', 'output': str(output), 'manifest_sha256': manifest_entry['sha256'], 'manifest': manifest_entry,
             'artifacts': manifest['artifacts'], 'source': manifest['source'],
@@ -235,7 +233,8 @@ def run_main(package, argv=None):
                                                checker_sha256=args.checker_sha256,
                                                expected_package_sha256=args.expected_package_sha256)
         if code == 0 and args.write_certificate:
-            args.write_certificate.write_text(json.dumps(report['certificate'], indent=2, sort_keys=True) + '\n', encoding='utf-8')
+            with args.write_certificate.open('x', encoding='utf-8') as output:
+                output.write(json.dumps(report['certificate'], indent=2, sort_keys=True) + '\n')
     except (OSError, ValueError, TypeError) as error:
         report, code = {'status': 'rejected', 'reason': str(error)}, 1
     print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))

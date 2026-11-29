@@ -371,5 +371,17 @@ class QuadraticForthEntryTests(unittest.TestCase):
         self.assertFalse(output.exists())
 
 
+    def test_formal_cli_does_not_overwrite_existing_certificate(self):
+        path = self.folder / 'occupied-proof.json'
+        path.write_text('keep existing', encoding='utf-8')
+        command = [sys.executable, '-m', 'fourthgraph.workflow.protocol', 'cpn',
+                   'solve-forth-quadratic', str(self.source), '1', '0', '1',
+                   '--domain', 'complex', '--write-certificate', str(path)]
+        run = subprocess.run(command, cwd=ROOT, env=os.environ.copy(),
+                             capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(run.returncode, 0, (run.stdout, run.stderr))
+        self.assertEqual(path.read_text(encoding='utf-8'), 'keep existing')
+
+
 if __name__ == '__main__':
     unittest.main()

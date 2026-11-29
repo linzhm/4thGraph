@@ -558,5 +558,25 @@ with open(os.environ['QUADRATIC_GUARD_MARKER'], 'w') as f:
         self.assertEqual(list(output.iterdir()), [])
 
 
+    def test_failed_publish_preserves_existing_empty_directory(self):
+        from fourthgraph.workflow.quadratic_package import build_forth_quadratic
+        with TemporaryDirectory(prefix='4thgraph-failed-publish-') as temporary:
+            destination = Path(temporary) / 'existing'
+            destination.mkdir()
+            with patch.object(Path, 'rename', side_effect=OSError('injected rename failure')):
+                with self.assertRaisesRegex(OSError, 'injected rename failure'):
+                    build_forth_quadratic(SOURCE, destination)
+            self.assertTrue(destination.is_dir())
+            self.assertEqual(list(destination.iterdir()), [])
+
+    def test_package_does_not_overwrite_existing_certificate(self):
+        path = self.home / 'existing-certificate.json'
+        path.write_text('keep existing', encoding='utf-8')
+        result, report = self.run_package([1, 0, -2], 'real', '--write-certificate', path)
+        self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertEqual(report['status'], 'rejected')
+        self.assertEqual(path.read_text(encoding='utf-8'), 'keep existing')
+
+
 if __name__ == '__main__':
     unittest.main()
