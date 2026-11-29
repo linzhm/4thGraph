@@ -28,7 +28,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn check-bound-fixture
   projects/workflow-examples/joint-binding/candidates/valid.json
 ```
 
-报告含实际交易、合成父交易、每个输入的 outpoint、Forth 和 Script 摘要、实际交易重新计算的 preimage、实际输出及 chain-gang 结果。公开测试见证不是秘密。将 `valid.json` 换为 `missing-input`、`different-witness`、`wrong-role`、`wrong-position`、`wrong-lock`、`wrong-state` 或 `wrong-amount` 的同名 JSON 可复跑链上拒绝。每个负例都重新计算实际交易的 preimage，不存在旧普通签名失效；两方各自的 Forth 仍成立。
+报告含实际交易、合成父交易、每个输入的 outpoint、Forth 和 Script 摘要、实际交易重新计算的 preimage、实际输出及 chain-gang 结果。公开测试见证不是秘密。将 `valid.json` 换为 `missing-input`、`different-witness`、`wrong-role`、`wrong-position`、`wrong-lock`、`wrong-state` 或 `wrong-amount` 的同名 JSON 可复跑这些拒绝用例（包括主机输入检查及离线 Script 复放）。每个负例都重新计算实际交易的 preimage，不存在旧普通签名失效；两方各自的 Forth 仍成立。
 
 可以添加 `--diagnose-omit sibling` 或 `--diagnose-omit output`，故意取消对应守卫并重建**另一组不安全的合成锁和父交易**。例如 `different-witness.json --diagnose-omit output` 在该对照中通过；它不是原交易通过，也不应部署。对照可证实被测守卫的作用，不是安全证明或权限控制。
 
@@ -46,7 +46,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn check-bound-fixture
 
 将 `ac.json` 改为 `ab.json` 或 `bc.json` 可逐条复跑。每条分支的测试覆盖缺一输入、单边换父交易、分别使用各自成立的不同见证和错误锁，并以去除对应守卫的独立交易作对照。这些结果均以相对同父关系为范围，不解决上面的外部锚点缺口。两取三指**两个同父 UTXO 的分支**，不是两个持有人签名、阈值密钥或 TSS；对应权限尚未实现。
 
-固定输出时增加第三个输入也会改变 `hashPrevouts`；`two-of-three/abc.json` 被链上拒绝，而去掉 sibling 守卫后在独立对照通过。本实验的三个输入都是规则输入，不是附加授权输入，因此不能宣称已验证“可追加授权输入”。现有固定输入集合的 profile 不支持该自由度；下一步需要可认证的输入集合/附加输入声明及其对应 sighash、规则和授权策略，不能只改主机组装器。此实验不约束交易费：即使输出金额固定，锁没有逐一认证输入金额并计算总费。
+固定输出时增加第三个输入也会改变 `hashPrevouts`；`two-of-three/abc.json` 被 chain-gang 的离线 Script 复放拒绝，而去掉 sibling 守卫后在独立对照通过。本实验的三个输入都是规则输入，不是附加授权输入，因此不能宣称已验证“可追加授权输入”。现有固定输入集合的 profile 不支持该自由度；下一步需要可认证的输入集合/附加输入声明及其对应 sighash、规则和授权策略，不能只改主机组装器。此实验不约束交易费：即使输出金额固定，锁没有逐一认证输入金额并计算总费。
 
 运行完整回归：
 
