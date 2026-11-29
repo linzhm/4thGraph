@@ -42,7 +42,7 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
   --output workspace/fixed-vk-one-compact-fused
 ```
 
-从仓库根目录运行。依赖 Python 3.11+、Go 1.25+、Node.js、jq、ecdsa 和固定版本的 Chronicle chain-gang。 [环境配置](docs/verification.zh-CN.md)
+从仓库根目录运行。依赖 Python 3.11+、Go 1.25+、Node.js、jq、ecdsa 和固定版本的 Chronicle chain-gang。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)
 
 ## 开发和钱包接入
 

@@ -108,7 +108,7 @@ def replace_limb(packet, index, value):
     return packet[:offset] + value.to_bytes(FIELD_BYTES, "little") + packet[offset + FIELD_BYTES:]
 
 
-def transactions(label, lock, node):
+def transactions(label, lock, node, *, offline_context=None):
     if node:
         coin, funding = fund(node, 2)
         parent = Transaction((Input(funding.txid_wire(), 0),), (Output(LOCK_VALUE, lock),))
@@ -125,7 +125,7 @@ def transactions(label, lock, node):
     else:
         # Complete wire transactions with an explicit, synthetic funding input.
         parent = Transaction((Input(sha256(label.encode()).digest(), 0),), (Output(LOCK_VALUE, lock),))
-        context, admission, payee = CONTEXT, None, b"\x51"
+        context, admission, payee = CONTEXT if offline_context is None else offline_context, None, b"\x51"
     draft = Transaction((Input(parent.txid_wire(), 0),), (Output(LOCK_VALUE - SPEND_FEE, payee),))
     return parent, draft, context, admission
 
@@ -161,10 +161,12 @@ def verdict(witness, parent, draft, context, node, expected, samples=0):
     }
 
 
-def replay(label, lock, unlock, controls, node, samples):
-    parent, draft, context, admission = transactions(label, lock, node)
+def replay(label, lock, unlock, controls, node, samples, *, capture=None, offline_context=None):
+    parent, draft, context, admission = transactions(label, lock, node, offline_context=offline_context)
     negative = {name: verdict(witness, parent, draft, context, node, False) for name, witness in controls.items()}
     accepted = verdict(unlock, parent, draft, context, node, True, samples=samples)
+    if capture is not None:
+        capture(label, parent, draft, context, unlock, controls)
     stack = stack_profile(lock, unlock)
     if "unavailable" in stack:
         raise ValueError(stack["unavailable"])

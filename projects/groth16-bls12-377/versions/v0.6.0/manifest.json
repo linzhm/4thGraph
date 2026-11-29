@@ -15,13 +15,16 @@
     "target.packet",
     "target.unlock.script",
     "other_statement.packet",
-    "other_statement.unlock.script"
+    "other_statement.unlock.script",
+    "eight-input-edge-fixture.json",
+    "chain-gang-acceptance.zip"
   ],
   "evidence": [
     "compact-regtest.json",
     "fused-regtest.json",
     "one-input-fused-regtest.json",
-    "nchain-equivalence-381.json"
+    "nchain-equivalence-381.json",
+    "chain-gang-acceptance-results.json"
   ],
   "integration": "docs/verification.en.md",
   "build": "project=projects/groth16-bls12-377\nfixture=\"$project/versions/v0.5.0/arity-evidence/five-input-fixture.json\"\nout=workspace/bls12-377-v0.6.0\nmkdir -p \"$out\"\njq '.bls12_377.vk' \"$fixture\" > \"$out/vk.json\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --dynamic-public --public-plan compact --verification-key \"$out/vk.json\" --output \"$out/bundle\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --dynamic-public --public-plan compact-fused --verification-key \"$out/vk.json\" --output \"$out/bundle-fused\"",

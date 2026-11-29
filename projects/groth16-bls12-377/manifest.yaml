@@ -28,9 +28,9 @@ sections:
       - 'WASM 的 `recognize`、`construct_lock` 和 `assemble_unlock` 共用编译器生成的精确模板描述。交易或状态绑定由调用应用实现。 [WASM ABI](docs/verification.zh-CN.md) · [包清单](versions/v0.6.0/contract/manifest.json) · [WASM](versions/v0.6.0/contract/verifier.wasm) · [锁脚本](versions/v0.6.0/contract/template.script) · [融合版清单](versions/v0.6.0/contract-fused/manifest.json)'
   reproduction:
     en:
-      - Run from the checkout root with Python 3.11+, Go 1.25+, Node.js, jq, ecdsa, and the Chronicle-pinned chain-gang binding. [Toolchain setup](docs/verification.en.md#reproduce)
+      - Run from the checkout root with Python 3.11+, Go 1.25+, Node.js, jq, ecdsa, and the Chronicle-pinned chain-gang binding. [Toolchain setup](docs/verification.en.md#reproduce) · [Raw chain-gang acceptance fixture](docs/verification.en.md#raw-chain-gang-acceptance-fixture)
     zh-CN:
-      - 从仓库根目录运行。依赖 Python 3.11+、Go 1.25+、Node.js、jq、ecdsa 和固定版本的 Chronicle chain-gang。 [环境配置](docs/verification.zh-CN.md)
+      - 从仓库根目录运行。依赖 Python 3.11+、Go 1.25+、Node.js、jq、ecdsa 和固定版本的 Chronicle chain-gang。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)
   transactions:
     en:
       - |-

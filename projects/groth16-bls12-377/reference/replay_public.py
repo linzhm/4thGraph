@@ -82,7 +82,7 @@ def bind_control_statement(key, packet, public):
     return packet[:PACKET_BYTES] + encode_limbs((0, 0) if claim is None else claim) + scalars
 
 
-def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE):
+def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
         raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
@@ -135,11 +135,24 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE):
         **{name: bind_control_statement(key, a, public) for name, public in statement_controls.items()},
         **malformed,
     }
+    if capture is not None:
+        controls.update(
+            off_curve_b=a[:2 * FIELD_BYTES] + bytes(4 * FIELD_BYTES) + a[6 * FIELD_BYTES:],
+            off_curve_c=a[:6 * FIELD_BYTES] + bytes(2 * FIELD_BYTES) + a[8 * FIELD_BYTES:],
+            c_outside_subgroup=(a[:6 * FIELD_BYTES] + encode_limbs(g1(record["g1_outside_subgroup"]))
+                                + a[8 * FIELD_BYTES:]),
+            proof_coordinate_at_fp_modulus=replace_limb(a, 0, Q),
+            changed_residue_hint=replace_limb(a, 8, (int.from_bytes(a[8 * FIELD_BYTES:9 * FIELD_BYTES], "little") + 1) % Q),
+        )
     controls = {name: push(packet) for name, packet in controls.items()}
     controls["extra_stack_item"] = b"\x51" + witnesses["target"]
-    one = replay("377-fixed-vk-first", lock, witnesses["target"], controls, node, samples)
-    two = replay("377-fixed-vk-second", lock, witnesses["other_statement"], {}, node, samples)
-    legacy = replay("377-fixed-statement", legacy_lock, push(a[:PACKET_BYTES]), {}, node, samples)
+    if capture is not None:
+        controls["empty_unlock"] = b""
+    one = replay("377-fixed-vk-first", lock, witnesses["target"], controls, node, samples, capture=capture)
+    two = replay("377-fixed-vk-second", lock, witnesses["other_statement"], {}, node, samples, capture=capture)
+    legacy_controls = {"fixed_statement_crossed": push(b[:PACKET_BYTES])} if capture is not None else {}
+    legacy = replay("377-fixed-statement", legacy_lock, push(a[:PACKET_BYTES]), legacy_controls,
+                    node, samples, capture=capture)
     for name, packet in packets.items():
         (output / f"{name}.packet").write_bytes(packet)
         (output / f"{name}.unlock.script").write_bytes(witnesses[name])

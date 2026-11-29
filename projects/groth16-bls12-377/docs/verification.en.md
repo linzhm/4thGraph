@@ -46,6 +46,37 @@ Both plans use the original Forth entry, witness payload and WASM ABI. The v0.6.
 
 On the five-input fixture the minimum serialized Script path is 424,378 bytes with fusion, down 34.4% from the v0.5.0 path of 646,992 bytes. The compact plan gives a 431,223-byte path and the lower measured stack peak, 35,841 bytes versus 37,492 bytes for fusion. Both plans mined the two valid spends on BSV Node 1.2.3 Chronicle regtest and rejected 21 controls in both engines. The pinned nChain shortest path was 504,245–504,891 bytes for BLS12-381 on Genesis. Each result describes its own curve and Script era. [Build and verification commands](../versions/v0.6.0/manifest.json) · [nChain baseline](../versions/v0.5.0/arity-evidence/nchain-381-regtest.json)
 
+## Raw chain-gang acceptance fixture
+
+The acceptance archive stores canonical binary transactions under their transaction IDs. Its `manifest.json` identifies the expected verdict, exact previous output, input creation height, spend height, Chronicle activation height and chain-gang pin for each case. The runner checks the recorded input in consensus mode. Parents are synthetic for the offline replay. Use the separate funded reports for Node `verifyscript` and mining evidence. [Acceptance archive](../versions/v0.6.0/chain-gang-acceptance.zip) · [Recorded results](../versions/v0.6.0/chain-gang-acceptance-results.json)
+
+The archive replay matched all 241 verdicts, with 24 accepted cases and 217 expected rejections.
+
+- **377 replacement.** The same archived statements and proof packets are used by the v0.5 baseline, v0.6 compact and v0.6 fused locks at arities one and five. Separate cases cover the fixed-statement locks, the fused eight-input lock with real `0` and `Fr−1` public inputs, the wrong-arity witnesses, and pre-Chronicle spend and prevout contexts. Controls cover all proof points, subgroup checks, per-slot changes, ordering, the wrong VK, affine claims, residue hints, and malformed fields and witness length.
+- **381 parity.** The 4thGraph projective-cofactor lock and three pinned nChain layouts use the same VK and proof objects in Genesis. Their native witness encodings exercise the same accepted statements and the same crossed, changed, and permuted statement controls.
+- **WASM.** The archive build runs the 377 package's recognize, construct and assemble exports, records their results, and uses the constructed locks and assembled witnesses in the accepted raw transactions. A replay of the packaged transactions uses the archived bytes and the pinned Python binding.
+
+Run from the repository root using the [pinned chain-gang environment](#reproduce).
+
+```sh
+export PYTHONPATH=src:.
+project=projects/groth16-bls12-377
+python3 "$project/reference/chain_gang_fixture.py" run \
+  --output workspace/fixed-vk-acceptance/replayed.json
+python3 "$project/reference/chain_gang_fixture.py" run \
+  --suite 377-replacement-context --suite 381-nchain-parity
+```
+
+To rebuild from source, prepare the two nChain inputs from the [same-curve replay](#same-curve-parity-with-nchain). Use the archived edge fixture to reproduce the same eight-input key. `go run . --public-inputs 8 --edge-public OUTPUT` in `reference/gnark` creates a new disposable eight-input fixture.
+
+```sh
+python3 "$project/reference/chain_gang_fixture.py" build \
+  --edge-fixture "$project/versions/v0.6.0/eight-input-edge-fixture.json" \
+  --nchain-scripts "$out/nchain-scripts-controls.json" \
+  --nchain-fixture "$out/five-nchain-controls.json" \
+  --output workspace/fixed-vk-acceptance/rebuilt.zip
+```
+
 ## Dynamic arity and nChain baseline
 
 The neutral circuit constrains each public slot independently as the square of a private value. The same circuit definition generates native test proofs on 377 and 381, with public vectors `[9,16,25,36,49]` and `[64,81,100,121,144]`. The arity is a fixture parameter and remains committed by each lock's VK. The same v0.5.0 code and ABI build the five-input lock and the archived one-input lock. The five-input report records rejection for every altered slot and a permutation, alongside the cross-statement, wrong-key, and encoding controls. Those changed statements carry their correct affine claims so that the pairing check must reject them. [Fixture](../versions/v0.5.0/arity-evidence/five-input-fixture.json) · [Independent offline replay](../versions/v0.5.0/arity-evidence/five-input-offline.json) · [Node Script and mined spends](../versions/v0.5.0/arity-evidence/five-input-regtest.json) · [One-input compatibility](../versions/v0.5.0/arity-evidence/one-input-regtest.json)

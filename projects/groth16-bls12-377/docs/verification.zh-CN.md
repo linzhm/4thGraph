@@ -44,6 +44,23 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 
 同一五输入夹具下，γ 融合版的序列化脚本路径为 **424,378 字节**，较 v0.5.0 缩小 34.4%。紧凑版路径为 431,223 字节，栈载荷峰值为 35,841 字节。融合版的峰值为 37,492 字节。两种方案各有两笔有效花费在 BSV Node 1.2.3 Chronicle regtest 出块，双引擎各拒绝 21 个对照用例。融合版还通过一元回归。 [紧凑版](../versions/v0.6.0/compact-regtest.json) · [融合版](../versions/v0.6.0/fused-regtest.json) · [一元回归](../versions/v0.6.0/one-input-fused-regtest.json)
 
+## chain-gang 原始交易验收夹具
+
+压缩包按交易 ID 保存原始二进制交易。`manifest.json` 为每个用例记录 prevout、UTXO 创建高度、花费高度、Chronicle 激活高度、预期结果和 chain-gang 固定版本。回放器用离线合成的 prevout 进行完整输入的共识验证。节点 `verifyscript` 和实际出块请见单独的入金报告。 [验收夹具](../versions/v0.6.0/chain-gang-acceptance.zip) · [验收结果](../versions/v0.6.0/chain-gang-acceptance-results.json)
+
+独立重放压缩包中的 241 个用例，24 个接受，217 个按预期拒绝。
+
+- **377 功能替代。** 一元和五元分别用相同证明与见证测试 v0.5、v0.6 紧凑版和融合版。另有固定声明回归、包含真实 `0` 和 `Fr−1` 的八元证明、跨输入数量错用见证，以及激活前花费和旧 prevout。拒绝用例覆盖证明点、子群、逐槽改值、顺序、错 VK、仿射点声明、余数提示和编码边界。
+- **381 同曲线验收。** 4thGraph 和 nChain 的三种布局使用相同的 381 VK 与证明对象，在 Genesis 规则下比对有效声明和相同的错误声明。各布局使用自己的见证编码。
+- **WASM。** 生成夹具时实际调用 377 的识别、构造锁和组装见证接口，将输出作为正例交易的数据。重放夹具时只需原始交易和固定版本的 chain-gang。
+
+```sh
+PYTHONPATH=src:. python3 projects/groth16-bls12-377/reference/chain_gang_fixture.py run \
+  --output workspace/fixed-vk-acceptance/replayed.json
+```
+
+可用 `--suite` 单独执行一组用例。 [构建和分组回放命令](verification.en.md#raw-chain-gang-acceptance-fixture)
+
 ## 公开输入数量与 nChain 对照
 
 中立电路对每一项公开输入独立施加平方约束。在 377 和 381 上用同一电路定义分别出证，两组公开向量为 `[9,16,25,36,49]` 和 `[64,81,100,121,144]`。五元是验收档位，输入数量由生成参数决定，并由各自锁的 VK 固定。一元归档和五元锁沿用同一份 v0.5.0 编译器和 WASM 接口。逐槽改值与调换顺序用例都携带改后向量的正确仿射点，让证明在配对检查处被拒绝。 [五元夹具](../versions/v0.5.0/arity-evidence/five-input-fixture.json) · [独立离线回放](../versions/v0.5.0/arity-evidence/five-input-offline.json) · [节点校验与出块](../versions/v0.5.0/arity-evidence/five-input-regtest.json) · [一元兼容回归](../versions/v0.5.0/arity-evidence/one-input-regtest.json)

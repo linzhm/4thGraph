@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"math/big"
 	"os"
 	"runtime"
 
@@ -44,6 +45,20 @@ func assignment(arity, firstRoot int) *squares {
 		root := firstRoot + i
 		s.Roots[i], s.Values[i] = root, root*root
 	}
+	return s
+}
+
+func edgeAssignment(original *squares, scalarField *big.Int) *squares {
+	s := newSquares(len(original.Values))
+	copy(s.Roots, original.Roots)
+	copy(s.Values, original.Values)
+	max := new(big.Int).Sub(scalarField, big.NewInt(1))
+	root := new(big.Int).ModSqrt(max, scalarField)
+	if root == nil {
+		panic("the scalar field has no square root of -1")
+	}
+	s.Roots[0], s.Values[0] = 0, 0
+	s.Roots[1], s.Values[1] = root, max
 	return s
 }
 
@@ -102,7 +117,11 @@ func prove(circuit constraint.ConstraintSystem, curveID ecc.ID, pk groth16.Provi
 		}
 	}
 	for i, value := range s.Values {
-		other.Values[i] = value.(int) + 1
+		changed, ok := new(big.Int).SetString(fmt.Sprint(value), 10)
+		if !ok {
+			panic("expected an integer fixture value")
+		}
+		other.Values[i] = changed.Add(changed, big.NewInt(1)).Mod(changed, curveID.ScalarField())
 		reject(fmt.Sprintf("a changed public input at index %d", i))
 		other.Values[i] = value
 	}
@@ -199,16 +218,22 @@ func fixture381(first, second *squares) map[string]any {
 
 func main() {
 	inputCount := flag.Int("public-inputs", 1, "number of independent public square outputs (1–8)")
+	edges := flag.Bool("edge-public", false, "include 0 and Fr−1 in the first statement")
 	flag.Parse()
-	if flag.NArg() != 1 || *inputCount < 1 || *inputCount > 8 {
-		fmt.Fprintln(os.Stderr, "usage: go run . [--public-inputs 1..8] OUTPUT")
+	if flag.NArg() != 1 || *inputCount < 1 || *inputCount > 8 || (*edges && *inputCount < 2) {
+		fmt.Fprintln(os.Stderr, "usage: go run . [--public-inputs 1..8] [--edge-public] OUTPUT")
 		os.Exit(2)
 	}
 	first, second := assignment(*inputCount, 3), assignment(*inputCount, 3+*inputCount)
+	first377, first381 := first, first
+	if *edges {
+		first377 = edgeAssignment(first, ecc.BLS12_377.ScalarField())
+		first381 = edgeAssignment(first, ecc.BLS12_381.ScalarField())
+	}
 	fixture := map[string]any{
 		"circuit": map[string]any{"relation": "private_roots[i]^2 = public[i]", "public_arity": *inputCount,
-			"go_version": runtime.Version()},
-		"bls12_377": fixture377(first, second), "bls12_381_comparison": fixture381(first, second),
+			"go_version": runtime.Version(), "edge_public": *edges},
+		"bls12_377": fixture377(first377, second), "bls12_381_comparison": fixture381(first381, second),
 	}
 	out, err := os.Create(flag.Arg(0))
 	require(err)
