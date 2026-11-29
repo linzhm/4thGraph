@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
-from fourthgraph.verification.bls12377.build import JACOBIAN, MILLER_KERNELS, compile_template
+from fourthgraph.verification.bls12377.build import FP2_KERNELS, JACOBIAN, KARATSUBA, MILLER_KERNELS, compile_template
 from fourthgraph.verification.bls12377.template import (
     canonical_json, proof_packet, read_key, read_proof, read_public,
 )
@@ -68,6 +68,7 @@ def main():
     parser.add_argument("--public", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--miller-kernel", choices=MILLER_KERNELS, default=JACOBIAN)
+    parser.add_argument("--fp2-kernel", choices=FP2_KERNELS, default=KARATSUBA)
     parser.add_argument("--proof", type=Path)
     parser.add_argument("--packet-output", type=Path)
     args = parser.parse_args()
@@ -77,7 +78,7 @@ def main():
     public = read_public(args.public.read_bytes())
     packet = proof_packet(key, public, read_proof(args.proof.read_bytes())) if args.proof else None
     script, descriptor = compile_template(key, public, PROJECT / "forth/verifier.fth",
-                                          miller_kernel=args.miller_kernel)
+                                          miller_kernel=args.miller_kernel, fp2_kernel=args.fp2_kernel)
     print(canonical_json(build_bundle(args.output, script, descriptor)).decode())
     if packet is not None:
         args.packet_output.write_bytes(packet)

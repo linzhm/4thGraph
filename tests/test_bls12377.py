@@ -12,7 +12,7 @@ from fourthgraph.verification.bls12377.build import (
     HOMOGENEOUS_PAIRED, JACOBIAN, Stages377, compile_template,
 )
 from fourthgraph.verification.bls12377.field import (
-    Q, R, SEED, PSI_X, PSI_Y, ScriptField377, Tower377, fp2_formula,
+    AUTO_FP2, DIRECT_CROSS_PRODUCTS, KARATSUBA, Q, R, SEED, PSI_X, PSI_Y, ScriptField377, Tower377, fp2_formula,
 )
 from fourthgraph.verification.bls12377.template import (
     FIELD_BYTES, canonical_json, encode_limbs, read_key, read_proof, read_public,
@@ -79,16 +79,31 @@ class BLS12377Tests(unittest.TestCase):
         for values in vectors:
             self.assertEqual(evaluate(script, list(map(encode_num, values))), ([b"\x01"], []))
 
-    def test_rebuild_archived_miller_kernels_byte_for_byte(self):
+    def test_rebuild_archived_arithmetic_plans_byte_for_byte(self):
         key = read_key(canonical_json(self.fixture["vk"]))
         public = read_public(canonical_json(self.fixture["target"]["public"]))
         source = PROJECT / "forth/verifier.fth"
-        for kernel, version in ((JACOBIAN, "0.1.0"), (HOMOGENEOUS_PAIRED, "0.2.0")):
-            with self.subTest(kernel=kernel):
-                lock, descriptor = compile_template(key, public, source, miller_kernel=kernel)
+        releases = (
+            (JACOBIAN, KARATSUBA, "0.1.0"),
+            (HOMOGENEOUS_PAIRED, KARATSUBA, "0.2.0"),
+            (HOMOGENEOUS_PAIRED, AUTO_FP2, "0.3.0"),
+        )
+        for miller, fp2, version in releases:
+            with self.subTest(version=version):
+                lock, descriptor = compile_template(key, public, source, miller_kernel=miller, fp2_kernel=fp2)
                 contract = PROJECT / "versions" / f"v{version}" / "contract"
                 self.assertEqual(lock, (contract / "template.script").read_bytes())
                 self.assertEqual(descriptor, json.loads((contract / "template.json").read_bytes()))
+
+    def test_forced_and_auto_expansion_agree_for_the_fixed_fixture(self):
+        key = read_key(canonical_json(self.fixture["vk"]))
+        public = read_public(canonical_json(self.fixture["target"]["public"]))
+        _, forced = compile_template(key, public, PROJECT / "forth/verifier.fth",
+                                     miller_kernel=HOMOGENEOUS_PAIRED, fp2_kernel=DIRECT_CROSS_PRODUCTS)
+        archived = json.loads((PROJECT / "versions/v0.3.0/contract/template.json").read_bytes())
+        self.assertEqual(forced["body_sha256"], archived["body_sha256"])
+        self.assertEqual(forced["forth_sha256"], archived["forth_sha256"])
+        self.assertGreater(archived["fp2_choices"][DIRECT_CROSS_PRODUCTS], 0)
 
     def test_documents_reject_unsupported_and_noncanonical_inputs(self):
         proof = self.fixture["target"]["proof"]

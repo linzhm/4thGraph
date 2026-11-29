@@ -1,6 +1,6 @@
 # BLS12-377 Groth16 verification
 
-[简体中文](verification.zh-CN.md) · [Project](../README.md) · [Measured replay](../versions/v0.2.0/measurements.json)
+[简体中文](verification.zh-CN.md) · [Project](../README.md) · [Measured replay](../versions/v0.3.0/measurements.json)
 
 The first profile fixes the verification key and every public scalar at compile time. It accepts finite affine Groth16 proof points A, B and C for a circuit without commitments. The output uses the BSV Chronicle opcode set. Spending this output requires only the proof and its arithmetic hint, so any party with the witness can spend it. Applications that require ownership or transaction binding must compose their own spending conditions.
 
@@ -19,6 +19,14 @@ The Forth source specifies tangent and chord rounds, when to multiply the hint, 
 The v0.2.0 command selects `--miller-kernel homogeneous-paired`. The G2 accumulator uses homogeneous coordinates $(X/Z,Y/Z)$. A tangent or chord step updates the point and produces its D-twist line. The $Delta$ line has a real scalar at position 0, so scaling both Fp6 halves directly saves stack operations. The compiler multiplies the B and $Delta$ lines in one residue block and reduces before the next Fp12 operation. The paired Fp2 formula declares a wider interval for the intermediate operands. The final finite Frobenius check uses the same homogeneous coordinates and excludes a zero denominator in earlier steps, since both updates preserve $Z=0$. [Forth verifier](../forth/verifier.fth) · [Paired Fp2 formula](../forth/fp2-paired.fth)
 
 Use `--miller-kernel jacobian` to rebuild the v0.1.0 template. Both kernels accept the v0.1.0 proof packet and 963-byte unlocking Script. The v0.2.0 descriptor records the selected kernel and has its own template ID. Each reactor matches the locking Script from its own build. [v0.1.0 bundle](../versions/v0.1.0/contract/manifest.json) · [v0.2.0 bundle](../versions/v0.2.0/contract/manifest.json)
+
+## Fp2 formula selection
+
+v0.3.0 selects `--fp2-kernel auto` for the same `fp2-paired.fth` source. The compiler derives the original and expanded forms by recognizing $(a+b)(c+d)-ac-bd$ in the typed arithmetic IR and replacing it with $ad+bc$. The real limb keeps the source's $ac-5bd$. The shared selector trials each candidate in the same field lowering, requires a matching typed stack contract with finite bounds, and keeps the shortest local expansion in deterministic order. The descriptor records the choices. [Fp2 source](../forth/fp2-paired.fth) · [v0.3.0 template](../versions/v0.3.0/contract/template.json)
+
+Use `--fp2-kernel karatsuba` for the original expression and `--fp2-kernel direct-cross-products` to force expansion. Both are useful for paired tests. The automatic policy chooses the expanded form at all 2,807 eligible call sites in the primary fixture and reproduces the forced expansion's verifier body. The 963-byte unlocking Script from v0.1.0 also spends v0.3.0. [Bundle manifest](../versions/v0.3.0/contract/manifest.json)
+
+The fixed-statement BLS12-381 comparison also runs its own unchanged Forth source with expansion disabled, forced and automatic. All three valid spends mined, and both engines rejected the zero hint and off-curve B controls for every configuration. [Cross-curve replay](../versions/v0.3.0/measurements.json)
 
 ## WASM package
 
@@ -41,13 +49,13 @@ Install Python 3.11+, Go 1.25+, Node.js, and the pinned chain-gang binding. For 
 ```sh
 python3 -m pip install ecdsa -r tools/requirements-chronicle.txt
 export PYTHONPATH=src:.
-python3 projects/groth16-bls12-377/reference/replay.py --miller-kernel homogeneous-paired \
-  --output workspace/bls12-377-miller-offline
+python3 projects/groth16-bls12-377/reference/replay.py --miller-kernel homogeneous-paired --fp2-kernel auto \
+  --output workspace/bls12-377-v0.3-offline
 REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-  python3 projects/groth16-bls12-377/reference/replay.py --miller-kernel homogeneous-paired --node --samples 7 \
-  --output workspace/bls12-377-miller-final
+  python3 projects/groth16-bls12-377/reference/replay.py --miller-kernel homogeneous-paired --fp2-kernel auto --node --samples 7 \
+  --output workspace/bls12-377-v0.3-regtest
 ```
 
-Use `reference/build.py --miller-kernel homogeneous-paired` to compile a separate fixed statement given a VK and the ordered public inputs. Supply `--proof` and `--packet-output` to encode a witness for that statement. The VK format has exact fields `profile`, `alpha`, `beta`, `gamma`, `delta`, and `ic`. The proof has `profile`, `a`, `b`, and `c`. Coordinates are canonical decimal strings with affine arrays `[x,y]` and nested Fp2 coefficient arrays `[real,imaginary]`. An IC identity uses JSON `null`. The only profile is `groth16-bls12-377-fixed-statement-chronicle-v1`.
+Use `reference/build.py --miller-kernel homogeneous-paired --fp2-kernel auto` to compile a separate fixed statement given a VK and the ordered public inputs. Supply `--proof` and `--packet-output` to encode a witness for that statement. The VK format has exact fields `profile`, `alpha`, `beta`, `gamma`, `delta`, and `ic`. The proof has `profile`, `a`, `b`, and `c`. Coordinates are canonical decimal strings with affine arrays `[x,y]` and nested Fp2 coefficient arrays `[real,imaginary]`. An IC identity uses JSON `null`. The only profile is `groth16-bls12-377-fixed-statement-chronicle-v1`.
 
-The checked-in WASM uses Go 1.25.14. The native Go reference generated and verified one-public-input proofs of a private square, using disposable keys held in memory. Its BLS12-381 comparison uses the same circuit, fixed statement, Script era, projective witness layout and transaction shape. Stack measurement comes from the 4thGraph development evaluator. The engine report separately records pinned chain-gang, BSV Node Script, and local mining results. [Fixture](../versions/v0.1.0/fixture.json) · [Reference generator](../reference/gnark/main.go) · [Replay measurements](../versions/v0.2.0/measurements.json)
+The checked-in WASM uses Go 1.25.14. The native Go reference generated and verified one-public-input proofs of a private square, using disposable keys held in memory. Its BLS12-381 comparison uses the same circuit, fixed statement, Script era, projective witness layout and transaction shape. Stack measurement comes from the 4thGraph development evaluator. The engine report separately records pinned chain-gang, BSV Node Script, and local mining results. [Fixture](../versions/v0.1.0/fixture.json) · [Reference generator](../reference/gnark/main.go) · [Replay measurements](../versions/v0.3.0/measurements.json)

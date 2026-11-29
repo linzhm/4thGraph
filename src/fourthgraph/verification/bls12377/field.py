@@ -17,6 +17,11 @@ ROOT = 8094964826491271940855836314063747726484529472071049947813728726271253593
 BETA = ROOT**2 % Q
 XI = (0, 1)
 FP2_ENTRY = "bls377-fp2-product"
+KARATSUBA = "karatsuba"
+DIRECT_CROSS_PRODUCTS = "direct-cross-products"
+AUTO_FP2 = "auto"
+FP2_KERNELS = (KARATSUBA, DIRECT_CROSS_PRODUCTS, AUTO_FP2)
+FP2_RULES = ("expand-cross-products",)
 
 
 class HostField377(HostField):
@@ -24,21 +29,23 @@ class HostField377(HostField):
 
 
 @cache
-def fp2_formula(source):
-    builder = ScriptBuilder(source.decode(), formula_passes=("stack",))
+def fp2_formula(source, rules=()):
+    builder = ScriptBuilder(source.decode(), formula_passes=("stack",), experimental_rules=rules)
     return builder.formula_ir[FP2_ENTRY]
 
 
 class ScriptField377(ScriptField):
     host = HostField377
 
-    def __init__(self, inputs, formula, *, compact):
+    def __init__(self, inputs, formula, *, compact, fp2_candidates=()):
         super().__init__(inputs, chronicle=True, assert_checks=compact, compact_booleans=compact)
         self.formula = formula
+        self.fp2_candidates = fp2_candidates
 
     def multiply2(self, *limbs):
-        operations = {"int+": self.add, "int-": self.sub, "int*": self.mul}
-        return self.formula.inline(limbs, lambda name, *args: operations[name](*args))
+        if self.fp2_candidates:
+            return self.select_fp2(self.fp2_candidates, limbs)
+        return self.inline_fp2(self.formula, limbs)
 
 
 class Tower377(Tower):

@@ -16,14 +16,14 @@ from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Input, Output, Transaction, blob
 from fourthgraph.replay.groth16_bn254 import FLAG, LOCK_VALUE, SPEND_FEE, fund
-from fourthgraph.verification.bls12377.build import JACOBIAN, MILLER_KERNELS, compile_template
+from fourthgraph.verification.bls12377.build import FP2_KERNELS, JACOBIAN, KARATSUBA, MILLER_KERNELS, compile_template
 from fourthgraph.verification.bls12377.field import Q
 from fourthgraph.verification.bls12377.template import (
     FIELD_BYTES, PACKET_BYTES, canonical_json, encode_limbs, g1, g2, proof_packet,
     read_key, read_proof, read_public,
 )
-from fourthgraph.verification.bls12381.build import ForthVerifier, SOURCE as SOURCE381
-from fourthgraph.verification.bls12381.verifier import public_signals
+from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier, SOURCE as SOURCE381
+from fourthgraph.verification.bls12381.verifier import PACKET_BYTES as PACKET_BYTES381, public_signals
 
 FIXTURE = PROJECT / "versions/v0.1.0/fixture.json"
 SOURCE = PROJECT / "forth/verifier.fth"
@@ -180,7 +180,7 @@ def read_case(row):
     return read_public(canonical_json(row["public"])), read_proof(canonical_json(row["proof"]))
 
 
-def run(output, node, samples, *, miller_kernel=JACOBIAN):
+def run(output, node, samples, *, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
         raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
@@ -195,16 +195,20 @@ def run(output, node, samples, *, miller_kernel=JACOBIAN):
     packet, hint_ms = measured(proof_packet, key, public, proof)
     other_statement = proof_packet(key, other_public, other_proof)
     other_vk = proof_packet(other_key, public, wrong_key_proof)
-    (lock, desc), build_ms = measured(compile_template, key, public, SOURCE, miller_kernel=miller_kernel)
+    kernels = {"miller_kernel": miller_kernel, "fp2_kernel": fp2_kernel}
+    (lock, desc), build_ms = measured(compile_template, key, public, SOURCE, **kernels)
     (baseline, _), baseline_ms = measured(compile_template, key, public, SOURCE, compact=False)
-    other_lock, _ = compile_template(key, other_public, SOURCE, miller_kernel=miller_kernel)
+    other_lock, _ = compile_template(key, other_public, SOURCE, **kernels)
     if len(lock) >= len(baseline):
         raise ValueError("compact schedule does not improve lock size on the selected fixture")
     previous_template = None
-    if miller_kernel != JACOBIAN:
-        previous_template, previous_build_ms = measured(compile_template, key, public, SOURCE, miller_kernel=JACOBIAN)
+    if fp2_kernel != KARATSUBA or miller_kernel != JACOBIAN:
+        previous_miller = miller_kernel if fp2_kernel != KARATSUBA else JACOBIAN
+        previous_template, previous_build_ms = measured(
+            compile_template, key, public, SOURCE, miller_kernel=previous_miller,
+        )
         if len(lock) >= len(previous_template[0]):
-            raise ValueError("the selected Miller kernel does not improve lock size on the selected fixture")
+            raise ValueError("the selected kernels do not improve lock size on the selected fixture")
     bundle = output / "bundle"
     manifest, bundle_ms = measured(build_bundle, bundle, lock, desc)
     lock, unlock, zero_hint, abi = exercise_wasm(bundle, manifest, desc, packet, lock, other_lock, previous_template)
@@ -237,10 +241,21 @@ def run(output, node, samples, *, miller_kernel=JACOBIAN):
 
     match381 = fixture["bls12_381_comparison"]
     fixed381 = public_signals(canonical_json(match381["public"]))
-    verifier381 = ForthVerifier(canonical_json(match381["vk"]), SOURCE381.read_bytes(), script_era="chronicle")
+    key381 = canonical_json(match381["vk"])
+    source381 = SOURCE381.read_bytes()
+    verifier381 = ForthVerifier(key381, source381, script_era="chronicle")
     lock381, build381_ms = measured(verifier381.compile, fixed381)
     unlock381, hint381_ms = measured(verifier381.witness, fixed381, canonical_json(match381["proof"]))
-    comparison = replay("381-compact", lock381, unlock381, {}, node, samples)
+    controls381 = {}
+    if fp2_kernel != KARATSUBA:
+        packet381 = unlock381[-PACKET_BYTES381:]
+        if push(packet381) != unlock381:
+            raise ValueError("the BLS12-381 comparison requires the fixed projective witness")
+        controls381 = {
+            "zero_hint": push(packet381[:8*FIELD_BYTES] + bytes(12*FIELD_BYTES)),
+            "g2_b_off_curve": push(packet381[:2*FIELD_BYTES] + bytes(4*FIELD_BYTES) + packet381[6*FIELD_BYTES:]),
+        }
+    comparison = replay("381-compact", lock381, unlock381, controls381, node, samples)
     second_statement = replay("377-second-statement", other_lock, push(other_statement),
                               {"valid_proof_for_first_statement": unlock}, node, samples)
     output.mkdir(parents=True, exist_ok=True)
@@ -255,8 +270,15 @@ def run(output, node, samples, *, miller_kernel=JACOBIAN):
         "bls12_377_second_statement": second_statement,
     }
     if previous_template is not None:
-        previous = replay("377-jacobian-compact", previous_template[0], unlock, {}, node, samples)
+        previous = replay("377-previous-compact", previous_template[0], unlock, {}, node, samples)
         report["bls12_377_previous_compact"] = {**previous, "compile_ms": previous_build_ms}
+    if fp2_kernel != KARATSUBA:
+        for name, plan in (("off", ArithmeticPlan(fp2_rules=())), ("auto", ArithmeticPlan(fp2_selection="callsite"))):
+            verifier = ForthVerifier(key381, source381, script_era="chronicle", plan=plan)
+            diagnostics = {}
+            script, elapsed = measured(verifier.lower, fixed381, compact=True, diagnostics=diagnostics)
+            result = replay(f"381-fp2-{name}", script, unlock381, controls381, node, samples)
+            report[f"bls12_381_fp2_{name}"] = {**result, "compile_ms": elapsed, **diagnostics}
     return report
 
 
@@ -265,6 +287,7 @@ def main():
     cli.add_argument("--output", required=True, type=Path)
     cli.add_argument("--samples", default=3, type=int)
     cli.add_argument("--miller-kernel", choices=MILLER_KERNELS, default=JACOBIAN)
+    cli.add_argument("--fp2-kernel", choices=FP2_KERNELS, default=KARATSUBA)
     cli.add_argument("--node", action="store_true", help="also fund and mine on isolated local BSV regtest")
     args = cli.parse_args()
     if args.samples < 1:
@@ -272,7 +295,7 @@ def main():
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
     if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
         raise ValueError("the replay requires fresh peerless regtest")
-    report = run(args.output, node, args.samples, miller_kernel=args.miller_kernel)
+    report = run(args.output, node, args.samples, miller_kernel=args.miller_kernel, fp2_kernel=args.fp2_kernel)
     (args.output / "replay.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(args.output / "replay.json")
 

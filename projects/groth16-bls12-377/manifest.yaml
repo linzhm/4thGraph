@@ -14,14 +14,14 @@ entry_points:
 sections:
   algorithm:
     en:
-      - The Script checks canonical proof coordinates, both prime-order subgroups and the optimal Ate Groth16 equation. The selected Miller kernel uses homogeneous G2 points and reduces paired D-twist lines together. [Forth entry](forth/verifier.fth) · [Verification guide](docs/verification.en.md)
+      - The Script checks canonical proof coordinates, both prime-order subgroups and the optimal Ate Groth16 equation. The compiler uses homogeneous G2 points, reduces paired D-twist lines together, and selects the Fp2 expansion at each call site. [Forth entry](forth/verifier.fth) · [Verification guide](docs/verification.en.md)
     zh-CN:
-      - Script 检查证明坐标编码、两个素数阶子群和最优 Ate Groth16 配对方程。当前 Miller 内核使用齐次 G2 坐标，将两条 D 型扭曲线合并约减。 [Forth 入口](forth/verifier.fth) · [验证说明](docs/verification.zh-CN.md)
+      - Script 检查证明坐标编码、两个素数阶子群和最优 Ate Groth16 配对方程。编译器使用齐次 G2 坐标，对 D 型扭曲线成对约减，并为各个 Fp2 调用点选择展开式。 [Forth 入口](forth/verifier.fth) · [验证说明](docs/verification.zh-CN.md)
   integration:
     en:
-      - 'The WASM module exports `recognize`, `construct_lock`, and `assemble_unlock` against the same exact compiler descriptor. [WASM ABI](docs/verification.en.md#wasm-package) · [Package manifest](versions/v0.2.0/contract/manifest.json) · [WASM](versions/v0.2.0/contract/verifier.wasm) · [Lock](versions/v0.2.0/contract/template.script)'
+      - 'The WASM module exports `recognize`, `construct_lock`, and `assemble_unlock` against the same exact compiler descriptor. [WASM ABI](docs/verification.en.md#wasm-package) · [Package manifest](versions/v0.3.0/contract/manifest.json) · [WASM](versions/v0.3.0/contract/verifier.wasm) · [Lock](versions/v0.3.0/contract/template.script)'
     zh-CN:
-      - 'WASM 的 `recognize`、`construct_lock` 和 `assemble_unlock` 共用编译器生成的模板描述。 [WASM ABI](docs/verification.en.md#wasm-package) · [包清单](versions/v0.2.0/contract/manifest.json) · [WASM](versions/v0.2.0/contract/verifier.wasm) · [锁脚本](versions/v0.2.0/contract/template.script)'
+      - 'WASM 的 `recognize`、`construct_lock` 和 `assemble_unlock` 共用编译器生成的模板描述。 [WASM ABI](docs/verification.en.md#wasm-package) · [包清单](versions/v0.3.0/contract/manifest.json) · [WASM](versions/v0.3.0/contract/verifier.wasm) · [锁脚本](versions/v0.3.0/contract/template.script)'
   reproduction:
     en:
       - Run from the checkout root with Python 3.11+, Go 1.25+, Node.js, jq, ecdsa and the Chronicle-pinned chain-gang binding. [Setup and offline replay](docs/verification.en.md#reproduce)
@@ -32,17 +32,17 @@ sections:
       - |-
         | Fixture | Lock | Witness | Deployment + spend | Peak stack payload | chain-gang median |
         | --- | ---: | ---: | ---: | ---: | ---: |
-        | BLS12-377 homogeneous paired | 224,529 B | 963 B | 225,725 B | 38,831 B | 26.12 ms |
-        | BLS12-377 Jacobian compact | 237,433 B | 963 B | 238,630 B | 44,236 B | 24.38 ms |
-        | BLS12-381 matched | 200,582 B | 963 B | 201,778 B | 32,510 B | 19.78 ms |
+        | BLS12-377 v0.3.0, automatic Fp2 | 197,062 B | 963 B | 198,259 B | 35,683 B | 24.24 ms |
+        | BLS12-377 v0.2.0, unexpanded Fp2 | 224,529 B | 963 B | 225,726 B | 38,831 B | 26.53 ms |
+        | BLS12-381 matched, automatic Fp2 | 200,553 B | 963 B | 201,750 B | 32,510 B | 19.06 ms |
 
-        The two BLS12-377 compact kernels use the same fixture, witness and one-input/one-output transaction shape. BSV Node 1.2.3 mined both statements under the selected kernel. It and pinned chain-gang rejected all 14 altered spends. Stack payload comes from the development evaluator. [Replay report](versions/v0.2.0/measurements.json)
+        Both BLS12-377 builds use the same proof, Forth source, Miller kernel and one-input/one-output transaction shape. BSV Node 1.2.3 mined both v0.3.0 statements. Both Script engines rejected 14 altered spends. Stack payload comes from the development evaluator. [Replay report](versions/v0.3.0/measurements.json)
     zh-CN:
       - |-
         | 夹具 | 锁脚本 | 见证 | 部署加花费 | 栈载荷峰值 | chain-gang 中位耗时 |
         | --- | ---: | ---: | ---: | ---: | ---: |
-        | BLS12-377 齐次成对 | 224,529 B | 963 B | 225,725 B | 38,831 B | 26.12 ms |
-        | BLS12-377 Jacobian 紧凑 | 237,433 B | 963 B | 238,630 B | 44,236 B | 24.38 ms |
-        | BLS12-381 对照 | 200,582 B | 963 B | 201,778 B | 32,510 B | 19.78 ms |
+        | BLS12-377 v0.3.0，自动选择 Fp2 | 197,062 B | 963 B | 198,259 B | 35,683 B | 24.24 ms |
+        | BLS12-377 v0.2.0，Fp2 原式 | 224,529 B | 963 B | 225,726 B | 38,831 B | 26.53 ms |
+        | BLS12-381 对照，自动选择 Fp2 | 200,553 B | 963 B | 201,750 B | 32,510 B | 19.06 ms |
 
-        两种 BLS12-377 紧凑内核使用相同的夹具、见证和单输入单输出交易形状。当前内核的两个声明均在 BSV Node 1.2.3 回归测试链上出块。BSV Node 与固定版本的 chain-gang 均拒绝 14 笔对照花费。栈载荷由开发求值器计量。 [回放报告](versions/v0.2.0/measurements.json)
+        两种 BLS12-377 构建共用证明、Forth 源码和 Miller 内核，交易都是单输入单输出。v0.3.0 的两个声明均在 BSV Node 1.2.3 回归测试链上出块，双引擎拒绝了 14 笔对照花费。栈载荷由开发求值器计量。 [回放报告](versions/v0.3.0/measurements.json)

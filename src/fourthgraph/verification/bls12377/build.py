@@ -16,7 +16,10 @@ from fourthgraph.verification.bls12381.verifier import (
     check_g1, proof_stack, require_affine, unpack_packet,
 )
 
-from .field import BETA, PSI_X, PSI_Y, Q, SEED, SEED_BITS, Curve377, ScriptField377, Tower377, fp2_formula
+from .field import (
+    AUTO_FP2, BETA, DIRECT_CROSS_PRODUCTS, FP2_KERNELS, FP2_RULES, KARATSUBA, PSI_X, PSI_Y, Q, SEED, SEED_BITS,
+    Curve377, ScriptField377, Tower377, fp2_formula,
+)
 from .template import FIELD_BYTES, PACKET_BYTES, PROFILE, canonical_json, canonical_key, prepare_key
 
 ENTRY = "verify-bls377-proof"
@@ -69,9 +72,9 @@ class MillerState:
 class Stages377:
     homogeneous = False
 
-    def __init__(self, key, public, formula, *, compact):
+    def __init__(self, key, public, formula, *, compact, fp2_candidates=()):
         self.fixed, self.delta = prepare_key(key, public)
-        self.field = ScriptField377(PACKET_LIMBS, formula, compact=compact)
+        self.field = ScriptField377(PACKET_LIMBS, formula, compact=compact, fp2_candidates=fp2_candidates)
         self.tower = Tower377(self.field, sparse=compact, defer_reductions=compact,
                               mul2_kernel=self.field.multiply2)
         self.g1 = Curve377(self.tower)
@@ -207,11 +210,13 @@ class HomogeneousStages377(Stages377):
         return state
 
 
-def compile_template(key, public, source_path, *, compact=True, miller_kernel=JACOBIAN):
+def compile_template(key, public, source_path, *, compact=True, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA):
     if miller_kernel not in MILLER_KERNELS:
         raise ValueError(f"unknown BLS12-377 Miller kernel {miller_kernel!r}")
     if miller_kernel == HOMOGENEOUS_PAIRED and not compact:
         raise ValueError("the homogeneous-paired Miller kernel requires the compact stack schedule")
+    if fp2_kernel not in FP2_KERNELS:
+        raise ValueError(f"unknown BLS12-377 Fp2 kernel {fp2_kernel!r}")
     source_path = Path(source_path)
     source = source_path.read_bytes()
     formula_name = "fp2-paired.fth" if miller_kernel == HOMOGENEOUS_PAIRED else "fp2.fth"
@@ -223,7 +228,12 @@ def compile_template(key, public, source_path, *, compact=True, miller_kernel=JA
         raise CompileError(f"{ENTRY} requires stack effect -- groth16-verified")
     check_word_expansion(word, MAX_EXPANSION)
     stages_type = HomogeneousStages377 if miller_kernel == HOMOGENEOUS_PAIRED else Stages377
-    stages = stages_type(key, public, fp2_formula(formula_source), compact=compact)
+    rules = FP2_RULES if fp2_kernel == DIRECT_CROSS_PRODUCTS else ()
+    formula = fp2_formula(formula_source, rules)
+    fp2_candidates = ()
+    if fp2_kernel == AUTO_FP2:
+        fp2_candidates = ((KARATSUBA, formula), (DIRECT_CROSS_PRODUCTS, fp2_formula(formula_source, FP2_RULES)))
+    stages = stages_type(key, public, formula, compact=compact, fp2_candidates=fp2_candidates)
     stack = []
     for instruction, token in expanded(word.body):
         if not isinstance(instruction, Stage):
@@ -251,6 +261,10 @@ def compile_template(key, public, source_path, *, compact=True, miller_kernel=JA
     }
     if miller_kernel != JACOBIAN:
         descriptor["miller_kernel"] = miller_kernel
+    if fp2_kernel != KARATSUBA:
+        descriptor["fp2_kernel"] = fp2_kernel
+    if fp2_kernel == AUTO_FP2:
+        descriptor["fp2_choices"] = dict(stages.field.fp2_choices)
     template_id = sha256(DOMAIN + canonical_json(descriptor)).digest()
     script = push(template_id) + asm("OP_DROP") + body
     return script, {**descriptor, "template_id": template_id.hex(), "lock_sha256": sha256(script).hexdigest(),
