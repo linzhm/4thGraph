@@ -124,6 +124,18 @@ class ForthLinearSolverTests(unittest.TestCase):
                 self.assertEqual(report['status'], 'error')
                 self.assertEqual(output.read_bytes(), expected)
 
+    @unittest.skipUnless(hasattr(os, 'symlink'), 'requires symbolic links')
+    def test_certificate_output_rejects_symlink_without_touching_target(self):
+        target = self.folder / 'target.json'
+        target.write_bytes(b'protected target\n')
+        link = self.folder / 'linked.json'
+        link.symlink_to(target)
+        code, report = self.solve('two', '--certificate-out', link)
+        self.assertNotEqual(code, 0, report)
+        self.assertEqual(report['status'], 'error')
+        self.assertEqual(target.read_bytes(), b'protected target\n')
+        self.assertTrue(link.is_symlink())
+
     def test_real_forth_output_is_verified_in_wasm(self):
         # The fractions and the additional 4*x rule prevent a solver which
         # only recognizes the original integer example from passing.
