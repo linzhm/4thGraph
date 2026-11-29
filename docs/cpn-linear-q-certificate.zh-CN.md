@@ -30,13 +30,13 @@ WASM 首先从权威残差 `a*x+b*y+c=0` 形成增广行 `[a,b,-c]`，重放可�
 
 ## 离线复跑
 
-在仓库根目录准备 Python 依赖：
-
-可选的 `--certificate-out` 路径必须指向新文件；已有文件不会被覆盖。
+原生编译器发行包已包含 Wasmtime。使用源码检出或 Python wheel 时，请在仓库根目录安装 Wasmtime：
 
 ```sh
 python -m pip install -r tools/requirements-linear-wasm.txt
 ```
+
+可选的 `--certificate-out` 路径必须指向尚未创建的文件。
 
 要生成证书，请另外通过操作系统包管理器安装 64 位 Gforth；不在 `PATH` 时，可用 `--gforth` 指定可执行文件。依赖安装完成后，示例在本地运行，不需要访问网络。求解器会执行本地 Forth 程序；Gforth 是主机解释器而非沙箱，只运行可信的求解器源码。
 

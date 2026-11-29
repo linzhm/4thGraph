@@ -99,12 +99,11 @@ def _component(value, label):
 
 def check(spec_path, candidate_path, domain, receipt_path=None):
     source, linear, variables, params, warnings = describe(spec_path, domain)
-    raw = _read(candidate_path, 1024 * 1024)
-    candidate = _json(raw)
     if domain == 'integer':
         base, _ = check_integer(spec_path, candidate_path)
         if base['model_sha256'] != _digest(source):
             raise PathError('source model changed while compiling the linear view')
+        candidate_sha256 = base['evidence']['candidate_sha256']
         rows_by_name = {row['transition']: row for row in linear['rows']}
         results = []
         for result in base['results']:
@@ -116,7 +115,9 @@ def check(spec_path, candidate_path, domain, receipt_path=None):
             results.append({**result, 'linear_residual': affine})
         execution = 'compiled Forth Script executed locally; semantic CPN read ports evaluated'
     else:
-        candidate = _object(candidate, ('denominator', 'numerators'))
+        raw = _read(candidate_path, 1024 * 1024)
+        candidate = _object(_json(raw), ('denominator', 'numerators'))
+        candidate_sha256 = sha256(raw).hexdigest()
         denominator = _component(candidate['denominator'], 'denominator')
         if denominator <= 0:
             raise PathError('rational common denominator must be strictly positive')
@@ -132,7 +133,7 @@ def check(spec_path, candidate_path, domain, receipt_path=None):
                             'denominator': denominator, 'rational_script_executed': False})
         execution = 'host exact integer evaluation of source-derived scaled rows; rational Script not executed'
     evidence = {'schema': '4thgraph.linear-candidate-receipt/1', 'linear_model_sha256': _digest(linear),
-                'candidate_sha256': sha256(raw).hexdigest(), 'result_sha256': _digest(results)}
+                'candidate_sha256': candidate_sha256, 'result_sha256': _digest(results)}
     evidence['identity_sha256'] = _digest(evidence)
     report = {'status': 'accepted' if all(row['accepted'] for row in results) else 'rejected',
               'domain': domain, 'linear_model_sha256': _digest(linear), 'linear_model': linear,

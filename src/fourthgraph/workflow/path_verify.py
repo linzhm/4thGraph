@@ -60,6 +60,8 @@ def _json(raw):
                           parse_constant=lambda _: (_ for _ in ()).throw(PathError("invalid JSON number")))
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         raise PathError("invalid JSON") from error
+    except RecursionError as error:
+        raise PathError("JSON nesting exceeds the parser limit") from error
 
 
 def _read(path, limit):

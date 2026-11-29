@@ -30,13 +30,13 @@ The current internal ABI uses 159 little-endian `i64` slots: 0–10 contain vers
 
 ## Offline replay
 
-Install the Python dependency from the repository root:
-
-The optional `--certificate-out` path must name a new file; an existing file is never overwritten.
+Native compiler bundles include Wasmtime. For a source checkout or Python wheel, install Wasmtime from the repository root:
 
 ```sh
 python -m pip install -r tools/requirements-linear-wasm.txt
 ```
+
+The optional `--certificate-out` path must name a new file; an existing file is never overwritten.
 
 To generate certificates, install a 64-bit Gforth interpreter separately with your operating system's package manager. `--gforth` selects an executable when it is not on `PATH`. Once the dependencies are installed, the examples run locally without network access. The solver executes a local Forth program; run only trusted solver code, as Gforth is a host interpreter rather than a sandbox.
 

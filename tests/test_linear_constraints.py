@@ -1,6 +1,7 @@
 """Exact source-derived affine rows, Z/Q scope and candidate identities."""
 from copy import deepcopy
 from fractions import Fraction
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,9 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+
+from fourthgraph.workflow.linear_constraints import check
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / 'projects/workflow-examples/joint-linear'
@@ -49,6 +53,15 @@ class LinearConstraintTests(unittest.TestCase):
         self.assertEqual(code, 1, only_a)
         self.assertEqual([r['accepted'] for r in only_a['results']], [True, False])
         self.assertEqual([r['linear_residual'] for r in only_a['results']], [0, -1])
+
+    def test_integer_receipt_hashes_the_single_candidate_read(self):
+        candidate = self.folder / 'candidates/valid-z.json'
+        expected = sha256(candidate.read_bytes()).hexdigest()
+        with patch.object(Path, 'open', autospec=True, side_effect=Path.open) as opened:
+            report, code = check(self.folder / 'two.json', candidate, 'integer')
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report['evidence']['candidate_sha256'], expected)
+        self.assertEqual(sum(call.args[0] == candidate for call in opened.call_args_list), 1)
 
     def test_rational_candidate_and_no_division_from_source(self):
         code, report = self.run_cli('b3', 'fraction-q', domain='rational')

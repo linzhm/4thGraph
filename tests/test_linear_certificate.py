@@ -111,6 +111,23 @@ class LinearCertificateTests(unittest.TestCase):
         marking = {t['place']: t['value'] for t in report['cpn_evidence']['marking']}
         self.assertEqual(marking, {'candidate_valid': 1, 'q_completeness_verified': 0})
 
+    def test_overly_nested_candidate_preserves_certificate_verdict(self):
+        candidate = self.folder / 'nested-candidate.json'
+        depth = 50_000
+        candidate.write_text('[' * depth + '0' + ']' * depth, encoding='utf-8')
+        for certificate, expected_status, expected_code in (
+            ('unique-5-4', 'certificate_verified', 0),
+            ('invalid-zero-scale', 'certificate_rejected', 1),
+        ):
+            with self.subTest(certificate=certificate):
+                code, report = self.run_cli('two', certificate, '--candidate', candidate)
+                self.assertEqual(code, expected_code, report)
+                self.assertEqual(report['status'], expected_status)
+                self.assertEqual(report['candidate_check']['status'], 'error')
+                self.assertIn('nesting', report['candidate_check']['reason'])
+                marking = {t['place']: t['value'] for t in report['cpn_evidence']['marking']}
+                self.assertEqual(marking, {'q_completeness_verified': int(expected_code == 0)})
+
     def test_zero_denominator_self_add_bounds_and_integer_domain_fail_closed(self):
         base = json.loads((self.folder / 'certificates/unique-5-4.json').read_text())
         path = self.folder / 'mutated.json'

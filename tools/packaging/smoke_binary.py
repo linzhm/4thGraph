@@ -4,6 +4,7 @@ import argparse
 from dataclasses import replace
 import json
 from pathlib import Path
+from shutil import copytree
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -15,6 +16,9 @@ from fourthgraph.bsv.script import asm
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 from fourthgraph.compiler.script.builder import ScriptBuilder
+
+
+LINEAR_EXAMPLE = Path(__file__).resolve().parents[2] / "projects/workflow-examples/joint-linear"
 
 
 def exercise(binary, directory):
@@ -41,6 +45,17 @@ def exercise(binary, directory):
     curve = ["curve-multiply", "--curve", "secp256k1", "--operation", "joint", "--strategy", "auto"]
     if run(binary_command, curve) != run(wheel_command, curve):
         raise ValueError("wheel and binary emit different curve kernels")
+
+    example = directory / "joint-linear"
+    copytree(LINEAR_EXAMPLE, example)
+    certificates = example / "certificates"
+    expected = json.loads((certificates / "expected-models.json").read_text(encoding="utf-8"))["two"]
+    verification = run(binary_command, ["cpn", "verify-linear-certificate", str(example / "two.json"),
+                                        str(certificates / "unique-5-4.json"), "--expected-model-sha256", expected])
+    proof = verification["completeness_check"]
+    if (verification["status"] != "certificate_verified" or proof["classification"] != "unique"
+            or proof["checker"]["backend"] != "wasmtime"):
+        raise ValueError("bundled Wasmtime did not verify the fixed linear certificate")
 
     request = {"fixture": "square", "evaluation": "spend", "trace": True,
                "plans": [{}, {"passes": ["stack"]}]}
@@ -77,7 +92,7 @@ def exercise(binary, directory):
     run(binary_command, commands, check)
     run(binary_command, commands, {**check, "activation_height": 10}, status=3)
     return {"status": "passed", "engine": receipt["engine"], "experiment": replay["run_id"],
-            "plan_sha256": plan["plan_sha256"]}
+            "plan_sha256": plan["plan_sha256"], "linear_certificate_checker": proof["checker"]}
 
 
 def main():
