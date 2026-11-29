@@ -1,0 +1,251 @@
+"""Build the paired template and replay its transaction inputs with independent engines."""
+
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+from time import perf_counter
+
+from build import PROJECT, ROOT, build_bundle
+from fourthgraph.benchmark.admission import submit_and_mine
+from fourthgraph.benchmark.validation import CONTEXT_PIN, Node, chain_metadata, stack_profile, timed
+from fourthgraph.bsv.chain_gang import validate_at_heights
+from fourthgraph.bsv.script import push
+from fourthgraph.bsv.transaction import Input, Output, Transaction, blob
+from fourthgraph.replay.groth16_bn254 import FLAG, LOCK_VALUE, SPEND_FEE, fund
+from fourthgraph.verification.bls12377.build import compile_template
+from fourthgraph.verification.bls12377.field import Q
+from fourthgraph.verification.bls12377.template import (
+    FIELD_BYTES, PACKET_BYTES, canonical_json, encode_limbs, g1, g2, proof_packet,
+    read_key, read_proof, read_public,
+)
+from fourthgraph.verification.bls12381.build import ForthVerifier, SOURCE as SOURCE381
+from fourthgraph.verification.bls12381.verifier import public_signals
+
+FIXTURE = PROJECT / "versions/v0.1.0/fixture.json"
+SOURCE = PROJECT / "forth/verifier.fth"
+RUNTIME = ROOT / "src/fourthgraph/workflow/contract_runtime.mjs"
+CONTEXT = {"spend_height": 4, "activation_height": 2, "utxo_heights": (3,)}
+
+
+def digest(raw):
+    return sha256(raw).hexdigest()
+
+
+def measured(operation, *args, **kwargs):
+    start = perf_counter()
+    result = operation(*args, **kwargs)
+    return result, round((perf_counter() - start) * 1000, 3)
+
+
+def call_wasm(bundle, manifest, entry, request, expected):
+    module = bundle / manifest["module"]["file"]
+    response, elapsed = measured(subprocess.run, [
+        "node", "--disable-warning=ExperimentalWarning", str(RUNTIME), str(module),
+        manifest["module"]["sha256"], entry,
+    ], input=request if isinstance(request, bytes) else canonical_json(request), capture_output=True, check=True)
+    result = json.loads(response.stdout)
+    if result.get("status") != expected:
+        raise ValueError(f"{entry} returned {result.get('status')}, expected {expected}")
+    return result, elapsed
+
+
+def exercise_wasm(bundle, manifest, desc, packet, lock, other_lock):
+    bind = {"profile": desc["profile"], "template_id": desc["template_id"]}
+    construct = {**bind, "vk_sha256": desc["vk_sha256"], "public": desc["public"]}
+    spend = {**bind, "lock": lock.hex(), "packet": packet.hex()}
+    calls = {
+        "recognize": ("recognize", {"lock": lock.hex()}, "Match"),
+        "construct": ("construct_lock", construct, "Constructed"),
+        "assemble": ("assemble_unlock", spend, "Assembled"),
+        "lookalike": ("recognize", {"lock": (lock + b"\x61").hex()}, "TemplateMismatch"),
+        "other_lock": ("recognize", {"lock": other_lock.hex()}, "TemplateMismatch"),
+        "wrong_profile": ("construct_lock", {**construct, "profile": "groth16-bls12-381"}, "TemplateMismatch"),
+        "wrong_key": ("construct_lock", {**construct, "vk_sha256": "00" * 32}, "TemplateMismatch"),
+        "wrong_statement": ("construct_lock", {**construct, "public": ["16"]}, "TemplateMismatch"),
+        "duplicate_binding": ("construct_lock", b'{"profile":"wrong",' + canonical_json(construct)[1:], "InvalidRequest"),
+        "noncanonical_lock_hex": ("recognize", {"lock": lock.hex().upper()}, "TemplateMismatch"),
+        "wrong_template_id": ("assemble_unlock", {**spend, "template_id": "00" * 32}, "TemplateMismatch"),
+        "wrong_lock_assembly": ("assemble_unlock", {**spend, "lock": other_lock.hex()}, "TemplateMismatch"),
+        "truncated_packet": ("assemble_unlock", {**spend, "packet": packet[:-1].hex()}, "InvalidWitnessEncoding"),
+        "fp_overflow": ("assemble_unlock", {**spend, "packet": replace_limb(packet, 0, Q).hex()}, "InvalidWitnessEncoding"),
+        "zero_hint": ("assemble_unlock", {**spend, "packet": (packet[:8*FIELD_BYTES] + bytes(12*FIELD_BYTES)).hex()},
+                      "Assembled"),
+    }
+    report, results = {}, {}
+    for label, (entry, request, expected) in calls.items():
+        response, elapsed = call_wasm(bundle, manifest, entry, request, expected)
+        if "template" in response and response["template"] != desc:
+            raise ValueError("WASM returned a different compiler descriptor")
+        report[label] = {"status": expected, "wall_ms_including_node_startup": elapsed}
+        results[label] = response
+    constructed = bytes.fromhex(results["construct"]["lock"])
+    unlock = bytes.fromhex(results["assemble"]["unlock"])
+    if constructed != lock or unlock != push(packet):
+        raise ValueError("WASM output does not match canonical compiler bytes")
+    return constructed, unlock, bytes.fromhex(results["zero_hint"]["unlock"]), report
+
+
+def replace_limb(packet, index, value):
+    offset = index * FIELD_BYTES
+    return packet[:offset] + value.to_bytes(FIELD_BYTES, "little") + packet[offset + FIELD_BYTES:]
+
+
+def transactions(label, lock, node):
+    if node:
+        coin, funding = fund(node, 2)
+        parent = Transaction((Input(funding.txid_wire(), 0),), (Output(LOCK_VALUE, lock),))
+        parent = coin.unlock(parent, 0, funding, FLAG, None)
+        admission = submit_and_mine(node, parent)
+        if not admission["mined"]:
+            raise ValueError(f"could not mine verifier parent: {admission}")
+        context = {
+            "spend_height": node.call("getblockcount", []) + 1,
+            "activation_height": int(os.environ["SCRIPT_LAB_CHRONICLE_HEIGHT"]),
+            "utxo_heights": (admission["height"],),
+        }
+        payee = coin.output.script
+    else:
+        # Complete wire transactions with an explicit, synthetic funding input.
+        parent = Transaction((Input(sha256(label.encode()).digest(), 0),), (Output(LOCK_VALUE, lock),))
+        context, admission, payee = CONTEXT, None, b"\x51"
+    draft = Transaction((Input(parent.txid_wire(), 0),), (Output(LOCK_VALUE - SPEND_FEE, payee),))
+    return parent, draft, context, admission
+
+
+def verdict(witness, parent, draft, context, node, expected, samples=0):
+    tx = draft.with_script(0, witness)
+
+    def chain_check():
+        try:
+            validate_at_heights(tx, (parent,), **context)
+        except (ValueError, RuntimeError) as error:
+            return False, str(error)
+        return True, None
+
+    (chain_ok, chain_error), median_ms = timed(chain_check, samples)
+    if chain_ok != expected:
+        raise ValueError(f"unexpected chain-gang verdict {chain_ok}: {chain_error}")
+    node_info = None
+    if node:
+        scripts, node_ms = timed(lambda: node.verdicts(tx, (parent,), timeout_us=500_000, **context), samples)
+        if scripts != [expected]:
+            raise ValueError(f"unexpected BSV Node Script verdict {scripts}")
+        admission = submit_and_mine(node, tx)
+        if admission["mined"] != expected or admission["mempool"] != expected:
+            raise ValueError(f"unexpected BSV Node admission result {admission}")
+        node_info = {"input": scripts[0], "rpc_median_ms": node_ms, "admission": admission}
+    return {
+        "expected": expected, "chain_gang": chain_ok, "chain_gang_error": chain_error,
+        "chain_gang_median_ms": median_ms, "node": node_info, "spend_txid": tx.txid(),
+        "spend_bytes": len(tx.serialize()), "witness_sha256": digest(witness),
+    }
+
+
+def replay(label, lock, unlock, controls, node, samples):
+    parent, draft, context, admission = transactions(label, lock, node)
+    negative = {name: verdict(witness, parent, draft, context, node, False) for name, witness in controls.items()}
+    accepted = verdict(unlock, parent, draft, context, node, True, samples=samples)
+    stack = stack_profile(lock, unlock)
+    if "unavailable" in stack:
+        raise ValueError(stack["unavailable"])
+    stack["source"] = "4thGraph development evaluator"
+    deploy_bytes = len(parent.serialize())
+    return {
+        "lock_bytes": len(lock), "lock_sha256": digest(lock),
+        "witness_bytes": len(unlock), "script_fields_bytes": len(blob(lock)) + len(blob(unlock)),
+        "deployment_txid": parent.txid(), "deployment_bytes": deploy_bytes, "deployment": admission,
+        "total_tx_bytes": deploy_bytes + accepted["spend_bytes"], "stack": stack,
+        "context": context, "accepted": accepted, "controls": negative,
+    }
+
+
+def read_case(row):
+    return read_public(canonical_json(row["public"])), read_proof(canonical_json(row["proof"]))
+
+
+def run(output, node, samples):
+    engine = chain_metadata()
+    if engine["commit"] != CONTEXT_PIN:
+        raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
+    raw = FIXTURE.read_bytes()
+    fixture = json.loads(raw)
+    record = fixture["bls12_377"]
+    key = read_key(canonical_json(record["vk"]))
+    other_key = read_key(canonical_json(record["other_vk"]))
+    public, proof = read_case(record["target"])
+    other_public, other_proof = read_case(record["other_statement"])
+    _, wrong_key_proof = read_case(record["other_key"])
+    packet, hint_ms = measured(proof_packet, key, public, proof)
+    other_statement = proof_packet(key, other_public, other_proof)
+    other_vk = proof_packet(other_key, public, wrong_key_proof)
+    (lock, desc), build_ms = measured(compile_template, key, public, SOURCE)
+    (baseline, _), baseline_ms = measured(compile_template, key, public, SOURCE, compact=False)
+    other_lock, _ = compile_template(key, other_public, SOURCE)
+    if len(lock) >= len(baseline):
+        raise ValueError("compact schedule does not improve lock size on the selected fixture")
+    bundle = output / "bundle"
+    manifest, bundle_ms = measured(build_bundle, bundle, lock, desc)
+    lock, unlock, zero_hint, abi = exercise_wasm(bundle, manifest, desc, packet, lock, other_lock)
+
+    g1_torsion = encode_limbs(g1(record["g1_outside_subgroup"]))
+    gx, gy = g2(record["g2_outside_subgroup"])
+    g2_torsion = encode_limbs((*gx, *gy))
+    controls = {
+        "valid_proof_for_other_statement": push(other_statement),
+        "valid_proof_for_other_vk": push(other_vk),
+        "negated_proof_c": push(replace_limb(packet, 7, (-proof.c[1]) % Q)),
+        "g1_a_outside_subgroup": push(g1_torsion + packet[2*FIELD_BYTES:]),
+        "g1_c_outside_subgroup": push(packet[:6*FIELD_BYTES] + g1_torsion + packet[8*FIELD_BYTES:]),
+        "g2_b_outside_subgroup": push(packet[:2*FIELD_BYTES] + g2_torsion + packet[6*FIELD_BYTES:]),
+        "g2_b_off_curve": push(packet[:2*FIELD_BYTES] + bytes(4*FIELD_BYTES) + packet[6*FIELD_BYTES:]),
+        "g1_a_off_curve": push(bytes(2*FIELD_BYTES) + packet[2*FIELD_BYTES:]),
+        "fp_overflow": push(replace_limb(packet, 0, Q)),
+        "truncated_packet": push(packet[:PACKET_BYTES-1]),
+        "extra_stack_item": b"\x51" + unlock,
+        "zero_hint_via_wasm": zero_hint,
+    }
+    compact = replay("377-compact", lock, unlock, controls, node, samples)
+    baseline_report = replay("377-baseline", baseline, unlock, {}, node, samples)
+
+    match381 = fixture["bls12_381_comparison"]
+    fixed381 = public_signals(canonical_json(match381["public"]))
+    verifier381 = ForthVerifier(canonical_json(match381["vk"]), SOURCE381.read_bytes(), script_era="chronicle")
+    lock381, build381_ms = measured(verifier381.compile, fixed381)
+    unlock381, hint381_ms = measured(verifier381.witness, fixed381, canonical_json(match381["proof"]))
+    comparison = replay("381-compact", lock381, unlock381, {}, node, samples)
+    second_statement = replay("377-second-statement", other_lock, push(other_statement),
+                              {"valid_proof_for_first_statement": unlock}, node, samples)
+    output.mkdir(parents=True, exist_ok=True)
+    for name, value in (("proof.packet", packet), ("unlock.script", unlock), ("baseline.script", baseline)):
+        (output / name).write_bytes(value)
+    return {
+        "fixture_sha256": digest(raw), "chain_gang": engine, "node_version": node.version if node else None,
+        "template": desc, "bundle": manifest, "wasm": abi, "bundle_build_ms": bundle_ms, "samples": samples,
+        "bls12_377_compact": {**compact, "compile_ms": build_ms, "hint_ms": hint_ms},
+        "bls12_377_baseline": {**baseline_report, "compile_ms": baseline_ms},
+        "bls12_381_matched": {**comparison, "compile_ms": build381_ms, "hint_ms": hint381_ms},
+        "bls12_377_second_statement": second_statement,
+    }
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--output", required=True, type=Path)
+    cli.add_argument("--samples", default=3, type=int)
+    cli.add_argument("--node", action="store_true", help="also fund and mine on isolated local BSV regtest")
+    args = cli.parse_args()
+    if args.samples < 1:
+        cli.error("--samples must be positive")
+    node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
+    if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
+        raise ValueError("the replay requires fresh peerless regtest")
+    report = run(args.output, node, args.samples)
+    (args.output / "replay.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(args.output / "replay.json")
+
+
+if __name__ == "__main__":
+    main()

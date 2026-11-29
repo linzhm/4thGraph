@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { WASI } from "node:wasi";
 
 const [filename, digest, entry] = process.argv.slice(2);
-if (!["recognize", "prepare_spend", "assemble_unlock"].includes(entry)) throw Error("unknown ABI entry");
+if (!["recognize", "prepare_spend", "construct_lock", "assemble_unlock"].includes(entry)) throw Error("unknown ABI entry");
 const raw = readFileSync(filename);
 if (createHash("sha256").update(raw).digest("hex") !== digest) throw Error("module digest mismatch");
 const input = readFileSync(0);
@@ -24,7 +24,8 @@ const imports = {...wasi.getImportObject(), fourthgraph: {
 const module = await WebAssembly.compile(raw);
 instance = await WebAssembly.instantiate(module, imports);
 const api = instance.exports;
-if (["abi_buffer", "recognize", "prepare_spend", "assemble_unlock"].some(key => typeof api[key] !== "function")) {
+const middle = typeof api.construct_lock === "function" ? "construct_lock" : "prepare_spend";
+if (["abi_buffer", "recognize", middle, "assemble_unlock", entry].some(key => typeof api[key] !== "function")) {
     throw Error("missing required contract ABI export");
 }
 wasi.initialize(instance);

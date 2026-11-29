@@ -1,0 +1,48 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: BLS12-377 Groth16 verifier
+  zh-CN: BLS12-377 Groth16 验证器
+summary:
+  en: Compile a fixed-statement BLS12-377 Groth16 verifier from Forth and build its paired WASM package. Replay the resulting lock and witness on Chronicle.
+  zh-CN: 从 Forth 编译固定声明的 BLS12-377 Groth16 验证器及配套 WASM 包，在 Chronicle 上回放锁定脚本和见证。
+entry_points:
+  - name: verify-bls377-proof
+    description:
+      en: Compile the Forth entry for a fixed verification key and ordered public inputs.
+      zh-CN: 为固定验证密钥和有序公开输入编译 Forth 验证入口。
+sections:
+  algorithm:
+    en:
+      - The Script checks canonical proof coordinates, both prime-order subgroups and the optimal Ate Groth16 pairing equation. [Forth entry](forth/verifier.fth) · [Verification guide](docs/verification.en.md)
+    zh-CN:
+      - Script 检查证明坐标编码、两个素数阶子群和最优 Ate Groth16 配对方程。 [Forth 入口](forth/verifier.fth) · [验证说明](docs/verification.zh-CN.md)
+  integration:
+    en:
+      - 'The WASM module exports `recognize`, `construct_lock`, and `assemble_unlock` against the same exact compiler descriptor. [WASM ABI](docs/verification.en.md#wasm-package) · [Package manifest](versions/v0.1.0/contract/manifest.json) · [WASM](versions/v0.1.0/contract/verifier.wasm) · [Lock](versions/v0.1.0/contract/template.script)'
+    zh-CN:
+      - 'WASM 的 `recognize`、`construct_lock` 和 `assemble_unlock` 共用编译器生成的模板描述。 [WASM ABI](docs/verification.en.md#wasm-package) · [包清单](versions/v0.1.0/contract/manifest.json) · [WASM](versions/v0.1.0/contract/verifier.wasm) · [锁脚本](versions/v0.1.0/contract/template.script)'
+  reproduction:
+    en:
+      - Run from the checkout root with Python 3.11+, Go 1.25+, Node.js, jq, ecdsa and the Chronicle-pinned chain-gang binding. [Setup and offline replay](docs/verification.en.md#reproduce)
+    zh-CN:
+      - 从仓库根目录运行。依赖 Python 3.11+、Go 1.25+、Node.js、jq、ecdsa 和固定版本的 Chronicle chain-gang。 [环境与离线回放](docs/verification.zh-CN.md)
+  transactions:
+    en:
+      - |-
+        | Fixture | Lock | Witness | Deployment + spend | Peak stack payload | chain-gang median |
+        | --- | ---: | ---: | ---: | ---: | ---: |
+        | BLS12-377 compact | 237,433 B | 963 B | 238,630 B | 44,236 B | 27.02 ms |
+        | BLS12-377 baseline | 289,884 B | 963 B | 291,080 B | 6,079 B | 24.41 ms |
+        | BLS12-381 matched | 200,582 B | 963 B | 201,779 B | 32,510 B | 19.98 ms |
+
+        Each transaction has one input and one output. Stack payload comes from the development evaluator. BSV Node 1.2.3 mined the valid fixture spends. BSV Node and pinned chain-gang rejected all 13 altered spends. [Replay report](versions/v0.1.0/measurements.json)
+    zh-CN:
+      - |-
+        | 夹具 | 锁脚本 | 见证 | 部署加花费 | 栈载荷峰值 | chain-gang 中位耗时 |
+        | --- | ---: | ---: | ---: | ---: | ---: |
+        | BLS12-377 紧凑 | 237,433 B | 963 B | 238,630 B | 44,236 B | 27.02 ms |
+        | BLS12-377 基线 | 289,884 B | 963 B | 291,080 B | 6,079 B | 24.41 ms |
+        | BLS12-381 对照 | 200,582 B | 963 B | 201,779 B | 32,510 B | 19.98 ms |
+
+        每笔交易有一个输入和一个输出。栈载荷在开发求值器中计量。有效花费均在 BSV Node 1.2.3 回归测试链上出块。BSV Node 与固定版本的 chain-gang 均拒绝了 13 笔对照花费。 [回放报告](versions/v0.1.0/measurements.json)

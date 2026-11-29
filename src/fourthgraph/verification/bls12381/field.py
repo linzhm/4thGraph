@@ -34,21 +34,23 @@ def fp2_alternatives(preferred):
 
 
 class HostField:
-    @staticmethod
-    def add(a, b):
-        return (a + b) % Q
+    modulus = Q
 
-    @staticmethod
-    def sub(a, b):
-        return (a - b) % Q
+    @classmethod
+    def add(cls, a, b):
+        return (a + b) % cls.modulus
 
-    @staticmethod
-    def mul(a, b):
-        return a * b % Q
+    @classmethod
+    def sub(cls, a, b):
+        return (a - b) % cls.modulus
 
-    @staticmethod
-    def reduce(a):
-        return a % Q
+    @classmethod
+    def mul(cls, a, b):
+        return a * b % cls.modulus
+
+    @classmethod
+    def reduce(cls, a):
+        return a % cls.modulus
 
 
 @cache
@@ -58,6 +60,8 @@ def opcode(name):
 
 class ScriptField:
     """Signed residues are sufficient at arithmetic boundaries inside Script."""
+
+    host = HostField
 
     def __init__(self, inputs, *, chronicle=False, assert_checks=False, fp2_rules=FP2_RULES, fp2_selection="uniform",
                  compact_booleans=False):
@@ -69,6 +73,10 @@ class ScriptField:
         self.fp2_selection = fp2_selection
         self.fp2_choices = Counter()
 
+    @property
+    def modulus(self):
+        return self.host.modulus
+
     def value(self, a):
         return self.graph.integer(a) if type(a) is int else a
 
@@ -77,7 +85,7 @@ class ScriptField:
 
     def add(self, a, b):
         if type(a) is type(b) is int:
-            return HostField.add(a, b)
+            return self.host.add(a, b)
         if a == 0:
             return b
         if b == 0:
@@ -86,7 +94,7 @@ class ScriptField:
 
     def sub(self, a, b):
         if type(a) is type(b) is int:
-            return HostField.sub(a, b)
+            return self.host.sub(a, b)
         if a == b:
             return 0
         if b == 0:
@@ -97,7 +105,7 @@ class ScriptField:
 
     def mul(self, a, b):
         if type(a) is type(b) is int:
-            return HostField.mul(a, b)
+            return self.host.mul(a, b)
         if a == 0 or b == 0:
             return 0
         if a == 1:
@@ -140,13 +148,13 @@ class ScriptField:
 
     def reduce(self, a):
         if type(a) is int:
-            return a % Q
-        return self.graph.remainder(a, self.value(Q), reuse=self.checks is not None)
+            return a % self.modulus
+        return self.graph.remainder(a, self.value(self.modulus), reuse=self.checks is not None)
 
     @contextmanager
     def residue_block(self):
         graph = self.graph
-        self.graph = graph.residue_block(Q)
+        self.graph = graph.residue_block(self.modulus)
         try:
             yield
         finally:
@@ -181,7 +189,13 @@ class ScriptField:
 
 
 class Tower:
-    """Fp2 = Fp[i], i² = -1, Fp6 = Fp2[v], v³ = 1+i, Fp12 = Fp6[w], w² = v."""
+    """BLS12 tower with v³ = xi and w² = v. The defaults are BLS12-381."""
+
+    quadratic_nonresidue = -1
+
+    @property
+    def frobenius_factors(self):
+        return FROBENIUS
 
     def __init__(self, field, *, sparse=False, defer_reductions=False, mul2_kernel=None, direct_lines=False):
         self.fp = field
@@ -213,11 +227,17 @@ class Tower:
         f = self.fp
         ac, bd = f.mul(a[0], b[0]), f.mul(a[1], b[1])
         cross = f.mul(f.add(*a), f.add(*b))
-        return self.reduce2((f.sub(ac, bd), f.sub(f.sub(cross, ac), bd)))
+        real = f.sub(ac, bd) if self.quadratic_nonresidue == -1 else f.add(ac, f.mul(self.quadratic_nonresidue, bd))
+        return self.reduce2((real, f.sub(f.sub(cross, ac), bd)))
 
     def square2(self, a):
         f = self.fp
-        return self.reduce2((f.mul(f.add(*a), f.sub(*a)), f.mul(2, f.mul(*a))))
+        if self.quadratic_nonresidue == -1:
+            real = f.mul(f.add(*a), f.sub(*a))
+        else:
+            ar, ai = a
+            real = f.add(f.mul(ar, ar), f.mul(self.quadratic_nonresidue, f.mul(ai, ai)))
+        return self.reduce2((real, f.mul(2, f.mul(*a))))
 
     def xi(self, a):
         return self.fp.sub(*a), self.fp.add(*a)
@@ -331,7 +351,7 @@ class Tower:
 
     def frobenius12(self, a):
         return tuple(
-            tuple(self.mul2(self.conjugate2(coefficient), FROBENIUS[2 * index + parity])
+            tuple(self.mul2(self.conjugate2(coefficient), self.frobenius_factors[2 * index + parity])
                   for index, coefficient in enumerate(part))
             for parity, part in enumerate(a)
         )
@@ -349,11 +369,15 @@ HOST = Tower(HostField())
 
 
 def power2(value, exponent):
+    return tower_power2(HOST, value, exponent)
+
+
+def tower_power2(tower, value, exponent):
     result = ONE2
     for bit in bin(exponent)[2:]:
-        result = HOST.square2(result)
+        result = tower.square2(result)
         if bit == "1":
-            result = HOST.mul2(result, value)
+            result = tower.mul2(result, value)
     return result
 
 

@@ -1,0 +1,201 @@
+"""Lower the BLS12-377 Forth verifier and produce its bound template descriptor."""
+
+from dataclasses import dataclass
+from hashlib import sha256
+from itertools import chain
+from pathlib import Path
+
+from fourthgraph.bsv.script import asm, push
+from fourthgraph.compiler.source import (
+    MAX_EXPANSION, PROJECT_VERSION, CompileError, check_word_expansion, expanded,
+)
+from fourthgraph.compiler.wordsets import TYPES
+from fourthgraph.verification.bls12381.build import Stage, VerifierSource
+from fourthgraph.verification.bls12381.verifier import (
+    check_g1, proof_stack, require_affine, unpack_packet,
+)
+
+from .field import BETA, PSI_X, PSI_Y, Q, SEED, SEED_BITS, Curve377, ScriptField377, Tower377, fp2_formula
+from .template import FIELD_BYTES, PACKET_BYTES, PROFILE, canonical_json, canonical_key, prepare_key
+
+ENTRY = "verify-bls377-proof"
+ABI = "fourthgraph-proof-template-v1"
+DOMAIN = b"4thGraph proof template v1\x00"
+PACKET_LIMBS = PACKET_BYTES // FIELD_BYTES
+
+
+def stage(takes, gives, method, argument=None):
+    return Stage(tuple(takes.split()), tuple(gives.split()), method, argument)
+
+
+VOCABULARY = {
+    "bls377-read-witness": stage("", "proof-packet", "read_witness"),
+    "bls377-check-a": stage("proof-packet", "checked-a", "check_g1_point", 0),
+    "bls377-check-c": stage("checked-a", "checked-ac", "check_g1_point", 2),
+    "bls377-check-b": stage("checked-ac", "checked-curve", "check_b"),
+    "bls377-miller-begin": stage("checked-curve", "miller-ready", "begin"),
+    "bls377-fp12-square": stage("miller-ready", "miller-square", "square"),
+    "bls377-b-tangent": stage("miller-square", "miller-b-tangent", "b_tangent"),
+    "bls377-delta-tangent": stage("miller-b-tangent", "miller-doubled", "delta_line", 0),
+    "bls377-finish-zero": stage("miller-doubled", "miller-ready", "finish_round", "0"),
+    "bls377-b-chord": stage("miller-doubled", "miller-b-chord", "b_chord"),
+    "bls377-delta-chord": stage("miller-b-chord", "miller-chord", "delta_line", 1),
+    "bls377-mix-hint": stage("miller-chord", "miller-hint", "mix_hint"),
+    "bls377-finish-one": stage("miller-hint", "miller-ready", "finish_round", "1"),
+    "bls377-check-b-subgroup": stage("miller-ready", "miller-checked", "check_b_subgroup"),
+    "bls377-multiply-fixed": stage("miller-checked", "miller-fixed", "multiply_fixed"),
+    "bls377-multiply-conjugate-frobenius": stage("miller-fixed", "fp12-residue", "multiply_frobenius"),
+    "bls377-require-nonzero-fp6-coset": stage("fp12-residue", "groth16-verified", "require_fp6_coset"),
+}
+STACK_TYPES = TYPES | {kind for word in VOCABULARY.values() for kind in (*word.takes, *word.gives)}
+
+
+@dataclass
+class MillerState:
+    a: tuple
+    b: tuple
+    minus_c: tuple
+    hint: tuple
+    current: tuple
+    accumulator: tuple
+    steps: int = 0
+
+
+class Stages377:
+    def __init__(self, key, public, formula, *, compact):
+        self.fixed, self.delta = prepare_key(key, public)
+        self.field = ScriptField377(PACKET_LIMBS, formula, compact=compact)
+        self.tower = Tower377(self.field, sparse=compact, defer_reductions=compact,
+                              mul2_kernel=self.field.multiply2)
+        self.g1 = Curve377(self.tower)
+        self.g2 = Curve377(self.tower, twist=True)
+
+    def read_witness(self):
+        return proof_stack(self.field.graph.inputs)
+
+    def check_g1_point(self, proof, index):
+        check_g1(self.tower, proof[index], pair_doubles=self.tower.defer_reductions,
+                 curve_type=Curve377, seed=SEED, beta=BETA)
+        return proof
+
+    def check_b(self, proof):
+        self.field.all(self.field.equal(limb, 0) for limb in self.g2.equation(proof[1]))
+        return proof
+
+    def begin(self, proof):
+        a, b, c, hint = proof
+        return MillerState(a, b, self.g1.negate(c), hint, (*b, self.g2.one), hint)
+
+    def square(self, state):
+        state.accumulator = self.tower.square12(state.accumulator)
+        return state
+
+    def b_tangent(self, state):
+        x, _, z = state.current
+        curve = self.g2
+        state.current, slope, yy = curve.double(state.current)
+        zz = curve.square(z)
+        intercept = curve.sub(curve.mul(slope, x), curve.scale(yy, 2))
+        line = self.tower.evaluated_line(state.a, intercept, curve.mul(slope, zz),
+                                         curve.mul(state.current[2], zz))
+        state.accumulator = self.tower.mul_line(state.accumulator, line)
+        return state
+
+    def b_chord(self, state):
+        state.current, slope = self.g2.add_mixed(state.current, state.b)
+        denominator = state.current[2]
+        bx, by = state.b
+        intercept = self.g2.sub(self.g2.mul(slope, bx), self.g2.mul(denominator, by))
+        line = self.tower.evaluated_line(state.a, intercept, slope, denominator)
+        state.accumulator = self.tower.mul_line(state.accumulator, line)
+        return state
+
+    def delta_line(self, state, index):
+        if state.steps >= len(SEED_BITS) or index >= len(self.delta[state.steps]):
+            raise CompileError("Forth Miller line does not match the positive BLS12-377 seed")
+        line = self.tower.evaluated_line(state.minus_c, *self.delta[state.steps][index])
+        state.accumulator = self.tower.mul_line(state.accumulator, line)
+        return state
+
+    def mix_hint(self, state):
+        state.accumulator = self.tower.mul12(state.accumulator, state.hint)
+        return state
+
+    def finish_round(self, state, bit):
+        if state.steps >= len(SEED_BITS) or SEED_BITS[state.steps] != bit:
+            raise CompileError("Forth Miller round does not match the positive BLS12-377 seed")
+        state.steps += 1
+        return state
+
+    def check_b_subgroup(self, state):
+        if state.steps != len(SEED_BITS):
+            raise CompileError("Forth Miller schedule ended before the last BLS12-377 round")
+        bx, by = map(self.tower.conjugate2, state.b)
+        psi = self.tower.mul2(bx, PSI_X), self.tower.mul2(by, PSI_Y)
+        require_affine(self.tower, self.g2, state.current, psi)
+        return state
+
+    def multiply_fixed(self, state):
+        state.accumulator = self.tower.mul12(state.accumulator, self.fixed)
+        return state
+
+    def multiply_frobenius(self, state):
+        factor = self.tower.conjugate12(self.tower.frobenius12(state.hint))
+        return self.tower.mul12(state.accumulator, factor)
+
+    def require_fp6_coset(self, residue):
+        # A nonzero result in Fp6 or w*Fp6 has quotient order dividing two.
+        # Exactly one half must be nonzero, so the zero hint cannot pass.
+        nonzero = []
+        for half in residue:
+            result = 0
+            for limb in chain.from_iterable(half):
+                result = self.field.op("OP_BOOLOR", result, self.field.nonzero(limb))
+            nonzero.append(result)
+        self.field.all((self.field.op("OP_NUMNOTEQUAL", *nonzero),))
+
+    def compile(self, *, compact):
+        return (asm("OP_DEPTH OP_1 OP_NUMEQUALVERIFY") + unpack_packet(PACKET_LIMBS, modulus=Q)
+                + self.field.compile(compact=compact) + asm("OP_1" if compact else "OP_VERIFY OP_1"))
+
+
+def compile_template(key, public, source_path, *, compact=True):
+    source_path = Path(source_path)
+    source = source_path.read_bytes()
+    formula_source = source_path.with_name("fp2.fth").read_bytes()
+    frontend = VerifierSource(source.decode(), vocabulary=VOCABULARY, stack_types=STACK_TYPES,
+                              backend=PROFILE, source_path=source_path)
+    word = frontend.words.get(ENTRY)
+    if word is None or (word.takes, word.gives) != ((), ("groth16-verified",)):
+        raise CompileError(f"{ENTRY} requires stack effect -- groth16-verified")
+    check_word_expansion(word, MAX_EXPANSION)
+    stages = Stages377(key, public, fp2_formula(formula_source), compact=compact)
+    stack = []
+    for instruction, token in expanded(word.body):
+        if not isinstance(instruction, Stage):
+            raise token.error("expected a typed BLS12-377 verifier primitive")
+        start = len(stack) - len(instruction.takes)
+        args = stack[start:]
+        if instruction.argument is not None:
+            args.append(instruction.argument)
+        result = getattr(stages, instruction.method)(*args)
+        stack[start:] = (result,)
+    body = stages.compile(compact=compact)
+    descriptor = {
+        "abi": ABI,
+        "profile": PROFILE,
+        "compiler": PROJECT_VERSION,
+        "entry": ENTRY,
+        "script_era": "chronicle",
+        "stack_schedule": "compact" if compact else "baseline",
+        "vk_sha256": sha256(canonical_key(key)).hexdigest(),
+        "public": list(map(str, public)),
+        "forth_sha256": {"verifier": sha256(source).hexdigest(), "fp2": sha256(formula_source).hexdigest()},
+        "body_sha256": sha256(body).hexdigest(),
+        "packet_bytes": PACKET_BYTES,
+        "fp_modulus_le": Q.to_bytes(FIELD_BYTES, "little").hex(),
+    }
+    template_id = sha256(DOMAIN + canonical_json(descriptor)).digest()
+    script = push(template_id) + asm("OP_DROP") + body
+    return script, {**descriptor, "template_id": template_id.hex(), "lock_sha256": sha256(script).hexdigest(),
+                    "lock_bytes": len(script)}

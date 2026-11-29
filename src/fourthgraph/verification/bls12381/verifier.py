@@ -174,6 +174,11 @@ def public_packet(sources, signals):
 
 
 class Curve:
+    order = R
+    label = "BLS12-381"
+    base_coefficient = 4
+    twist_coefficient = (4, 4)
+
     def __init__(self, tower, *, twist=False):
         self.twist = twist
         self.tower = tower
@@ -182,7 +187,7 @@ class Curve:
             (tower.add2, tower.sub2, tower.mul2, tower.square2, tower.reduce2, tower.scale2)
             if twist else (fp.add, fp.sub, fp.mul, lambda x: fp.mul(x, x), fp.reduce, fp.mul)
         )
-        self.zero, self.one, self.b = ((0, 0), (1, 0), (4, 4)) if twist else (0, 1, 4)
+        self.zero, self.one, self.b = ((0, 0), (1, 0), self.twist_coefficient) if twist else (0, 1, self.base_coefficient)
 
     def negate(self, point):
         return point[0], self.sub(self.zero, point[1])
@@ -222,11 +227,13 @@ class Curve:
             numerator, denominator = self.scale(self.square(x), 3), self.scale(y, 2)
         else:
             numerator, denominator = self.sub(ay, y), self.sub(ax, x)
+        modulus = self.tower.fp.modulus
         if self.twist:
             a, b = denominator
-            inverse = self.scale((a, -b), pow((a*a + b*b) % Q, -1, Q))
+            norm = (a*a - self.tower.quadratic_nonresidue * b*b) % modulus
+            inverse = self.scale((a, -b), pow(norm, -1, modulus))
         else:
-            inverse = pow(denominator, -1, Q)
+            inverse = pow(denominator, -1, modulus)
         slope = self.mul(numerator, inverse)
         x3 = self.sub(self.sub(self.square(slope), x), ax)
         y3 = self.sub(self.mul(slope, self.sub(x, x3)), y)
@@ -250,8 +257,8 @@ class Curve:
         return result
 
     def require_host(self, point):
-        if self.equation(point) != self.zero or self.mul_host(point, R) is not None:
-            raise ValueError("point is outside the BLS12-381 prime-order subgroup")
+        if self.equation(point) != self.zero or self.mul_host(point, self.order) is not None:
+            raise ValueError(f"point is outside the {self.label} prime-order subgroup")
 
 
 def evaluated_line(tower, point, line):
@@ -328,14 +335,14 @@ def require_affine(tower, curve, projective, point, *, homogeneous=False):
         f.all((f.nonzero(z), f.equal(dx, 0), f.equal(dy, 0)))
 
 
-def check_g1(tower, point, *, pair_doubles=False, z_batch=1):
-    # The BLS12-381 G1 endomorphism (x, y) -> (BETA*x, y) acts as -U² on G1.
-    curve = Curve(tower)
+def check_g1(tower, point, *, pair_doubles=False, z_batch=1, curve_type=Curve, seed=U, beta=BETA):
+    # The selected endomorphism (x, y) -> (beta*x, y) acts as -seed² on G1.
+    curve = curve_type(tower)
     x, y = point
     f = tower.fp
     f.all((f.equal(curve.equation(point), 0),))
     current = (*point, 1)
-    bits = bin(U**2)[3:]
+    bits = bin(seed**2)[3:]
     unreduced = False
     z_steps = 0
     for i, bit in enumerate(bits):
@@ -360,7 +367,7 @@ def check_g1(tower, point, *, pair_doubles=False, z_batch=1):
         unreduced = not normalize
         if bit == "1":
             current, _ = curve.add_mixed(current, point)
-    require_affine(tower, curve, current, (f.mul(BETA, x), f.sub(0, y)))
+    require_affine(tower, curve, current, (f.mul(beta, x), f.sub(0, y)))
 
 
 def script_miller(tower, a, b, minus_c, delta, z, gamma=None, *, bits=SEED_BITS):
@@ -408,13 +415,13 @@ def script_miller(tower, a, b, minus_c, delta, z, gamma=None, *, bits=SEED_BITS)
     return acc
 
 
-def unpack_packet(elements=PACKET_BYTES // FIELD_BYTES):
+def unpack_packet(elements=PACKET_BYTES // FIELD_BYTES, *, modulus=Q):
     decode = push(b"\x00") + asm("OP_CAT OP_BIN2NUM OP_DUP OP_0")
     take = (number(FIELD_BYTES) + asm("OP_SPLIT OP_SWAP") + decode
             + asm("OP_FROMALTSTACK OP_DUP OP_TOALTSTACK OP_WITHIN OP_VERIFY OP_SWAP"))
     count = elements - 1
     return (asm("OP_SIZE") + number(elements * FIELD_BYTES) + asm("OP_NUMEQUALVERIFY")
-            + number(Q) + asm("OP_TOALTSTACK") + take * count + decode
+            + number(modulus) + asm("OP_TOALTSTACK") + take * count + decode
             + asm("OP_FROMALTSTACK OP_WITHIN OP_VERIFY"))
 
 

@@ -1,0 +1,85 @@
+"""Compile a fixed BLS12-377 template and its paired WASI reactor."""
+
+import argparse
+from hashlib import sha256
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+from fourthgraph.verification.bls12377.build import compile_template
+from fourthgraph.verification.bls12377.template import (
+    canonical_json, proof_packet, read_key, read_proof, read_public,
+)
+
+PROJECT = Path(__file__).resolve().parents[1]
+ROOT = PROJECT.parents[1]
+
+
+def describe(path):
+    return {"file": path.name, "bytes": path.stat().st_size, "sha256": sha256(path.read_bytes()).hexdigest()}
+
+
+def build_bundle(output, script, descriptor):
+    output = output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    go = os.environ.get("GO", "go")
+    env = {**os.environ, "GOOS": "wasip1", "GOARCH": "wasm", "CGO_ENABLED": "0",
+           "GOTOOLCHAIN": "local", "GOWORK": "off", "GOPROXY": "off"}
+    with TemporaryDirectory(dir=output.parent) as directory:
+        work = Path(directory)
+        bundle = work / "bundle"
+        bundle.mkdir()
+        lock = bundle / "template.script"
+        template = bundle / "template.json"
+        wasm = bundle / "verifier.wasm"
+        lock.write_bytes(script)
+        template.write_bytes(canonical_json(descriptor) + b"\n")
+        for path in (lock, template):
+            shutil.copyfile(path, work / path.name)
+        source = PROJECT / "contract/main.go"
+        shutil.copyfile(source, work / source.name)
+        subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared",
+                        "-ldflags=-s -w -buildid=", "-o", str(wasm), str(work / source.name)],
+                       env=env, cwd=ROOT / "sdk/go", check=True)
+        manifest = {
+            "abi": descriptor["abi"], "template_id": descriptor["template_id"],
+            "template": describe(template), "script": describe(lock), "module": describe(wasm),
+            "go_version": subprocess.check_output([go, "version"], text=True).strip(),
+            "wasm_sources": {str(path.relative_to(ROOT)): describe(path)["sha256"]
+                             for path in [source, *sorted((ROOT / "sdk/go/contractabi").glob("*.go"))]},
+        }
+        (bundle / "manifest.json").write_bytes(canonical_json(manifest) + b"\n")
+        if output.exists():
+            if {p.name for p in output.iterdir()} != {p.name for p in bundle.iterdir()} or any(
+                not (output / p.name).is_file() or (output / p.name).read_bytes() != p.read_bytes()
+                for p in bundle.iterdir()
+            ):
+                raise ValueError("output directory already contains a different template bundle")
+        else:
+            bundle.rename(output)
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verification-key", type=Path, required=True)
+    parser.add_argument("--public", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--proof", type=Path)
+    parser.add_argument("--packet-output", type=Path)
+    args = parser.parse_args()
+    if bool(args.proof) != bool(args.packet_output):
+        parser.error("--proof and --packet-output must be supplied together")
+    key = read_key(args.verification_key.read_bytes())
+    public = read_public(args.public.read_bytes())
+    packet = proof_packet(key, public, read_proof(args.proof.read_bytes())) if args.proof else None
+    script, descriptor = compile_template(key, public, PROJECT / "forth/verifier.fth")
+    print(canonical_json(build_bundle(args.output, script, descriptor)).decode())
+    if packet is not None:
+        args.packet_output.write_bytes(packet)
+
+
+if __name__ == "__main__":
+    main()

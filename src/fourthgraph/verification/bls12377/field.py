@@ -1,0 +1,84 @@
+"""The BLS12-377 field tower and D-twist lowering."""
+
+from functools import cache
+
+from fourthgraph.compiler.script_builder import ScriptBuilder
+from fourthgraph.verification.bls12381.field import (
+    ONE12, ONE2, ZERO2, HostField, ScriptField, Tower, tower_power2,
+)
+from fourthgraph.verification.bls12381.verifier import Curve
+
+SEED = 0x8508C00000000001
+SEED_BITS = bin(SEED)[3:]
+R = SEED**4 - SEED**2 + 1
+Q = (SEED - 1)**2 * R // 3 + SEED
+# gnark's phi(P) has eigenvalue seed² - 1. Its inverse has eigenvalue -seed².
+ROOT = 80949648264912719408558363140637477264845294720710499478137287262712535938301461879813459410945
+BETA = ROOT**2 % Q
+XI = (0, 1)
+FP2_ENTRY = "bls377-fp2-product"
+
+
+class HostField377(HostField):
+    modulus = Q
+
+
+@cache
+def fp2_formula(source):
+    builder = ScriptBuilder(source.decode(), formula_passes=("stack",))
+    return builder.formula_ir[FP2_ENTRY]
+
+
+class ScriptField377(ScriptField):
+    host = HostField377
+
+    def __init__(self, inputs, formula, *, compact):
+        super().__init__(inputs, chronicle=True, assert_checks=compact, compact_booleans=compact)
+        self.formula = formula
+
+    def multiply2(self, *limbs):
+        operations = {"int+": self.add, "int-": self.sub, "int*": self.mul}
+        return self.formula.inline(limbs, lambda name, *args: operations[name](*args))
+
+
+class Tower377(Tower):
+    """Fp2[u] with u² = -5, Fp6[v] with v³ = u, Fp12[w] with w² = v."""
+
+    quadratic_nonresidue = -5
+
+    @property
+    def frobenius_factors(self):
+        return FROBENIUS
+
+    def xi(self, a):
+        return self.fp.mul(self.quadratic_nonresidue, a[1]), a[0]
+
+    def conjugate12(self, a):
+        return a[0], tuple(tuple(self.fp.sub(0, limb) for limb in pair) for pair in a[1])
+
+    def _mul_line(self, a, line):
+        # D-twist line is c0 + c3*w + c4*v*w (C0.B0, C1.B0, C1.B1).
+        c0, c3, c4 = line
+        even, odd = a
+        sparse_odd = c3, c4, ZERO2
+        t0 = tuple(self.mul2(pair, c0) for pair in even)
+        t1 = self.mul6(odd, sparse_odd)
+        cross = self.mul6(self.add6(even, odd), (self.add2(c0, c3), c4, ZERO2))
+        return self.add6(t0, self.mul_v(t1)), self.sub6(self.sub6(cross, t0), t1)
+
+    def evaluated_line(self, point, intercept, slope, denominator=ONE2):
+        x, y = point
+        return self.scale2(denominator, y), self.scale2(slope, self.fp.sub(0, x)), intercept
+
+
+class Curve377(Curve):
+    order = R
+    label = "BLS12-377"
+    base_coefficient = 1
+    twist_coefficient = (0, pow(-5, -1, Q))
+
+
+HOST = Tower377(HostField377(), sparse=True)
+FROBENIUS = tuple(tower_power2(HOST, XI, (Q - 1) * degree // 6) for degree in range(6))
+# The D-twist map multiplies x by w² and y by w³, giving positive powers.
+PSI_X, PSI_Y = FROBENIUS[2:4]
