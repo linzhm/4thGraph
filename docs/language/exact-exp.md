@@ -4,17 +4,30 @@
 
 [`stdlib/math/exact-exp.fth`](../../src/fourthgraph/stdlib/math/exact-exp.fth) provides a narrow exact representation for rational values and rational powers of `e`. It uses integers and tags, not floating-point approximations or a general symbolic algebra engine. The exponent is a runtime input, so a compiled word can be reused for different values within this profile.
 
-```forth
-REQUIRE stdlib/math/exact-exp.fth
+From the repository root, start Gforth with the library loaded.
 
+```sh
+gforth "$PWD/src/fourthgraph/stdlib/math/exact-exp.fth"
+```
+
+Enter the following at the Gforth prompt. Use `.s` to inspect the stack.
+
+```forth
 0 1 exact-exp       \ 0 1 1 1: rational 1, status 1
 1 1 exact-exp       \ 1 1 1 1: symbolic e, status 1
 exact-e exact-ln    \ 0 1 1 1: rational 1, status 1
 
-: ln-exp ( n d -- kind n d status )
+: ln-exp ( cell cell -- cell cell cell cell )
   exact-exp dup 1 = if drop exact-ln then ;
 2 3 ln-exp          \ 0 2 3 1: rational 2/3, status 1
 -2 3 ln-exp         \ 0 -2 3 1: rational -2/3, status 1
+```
+
+To compile `ln(exp(n/d))` to Bitcoin Script, run 4thGraph with the typed calculator entry from the repository root.
+
+```sh
+4thgraph projects/workflow-examples/exact-exp/calculator.fth \
+  --entry calc-ln-exp --optimize safe
 ```
 
 Stack effects, listed from bottom to top:

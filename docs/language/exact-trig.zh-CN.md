@@ -4,11 +4,24 @@
 
 [`stdlib/math/exact-trig.fth`](../../src/fourthgraph/stdlib/math/exact-trig.fth) 提供九个 Forth 词，计算有限角度集合的精确三角函数值。实现使用整数运算和小型角度表，不对任意角度作近似。
 
-```forth
-REQUIRE stdlib/math/exact-trig.fth
+从仓库根目录启动 Gforth 并加载库。
 
+```sh
+gforth "$PWD/src/fourthgraph/stdlib/math/exact-trig.fth"
+```
+
+在 Gforth 提示符下输入以下代码。用 `.s` 查看栈内容。
+
+```forth
 30 1 sin-deg    \ 留下 1 0 0 2 1，表示 1/2 且 status 为 1
 1 6 sin-pi      \ 同一角度，表示为 (1/6)π
+```
+
+要将以度为单位的正弦编译为 Bitcoin Script，从仓库根目录运行 4thGraph 并选择带类型签名的计算器入口。
+
+```sh
+4thgraph projects/workflow-examples/exact-trig/calculator.fth \
+  --entry calc-sin-deg --optimize safe
 ```
 
 `sin-deg`、`cos-deg`、`tan-deg`、`sin-pi`、`cos-pi`、`tan-pi`、`sin-rad`、`cos-rad` 和 `tan-rad` 的栈效应相同；从栈底向栈顶为：

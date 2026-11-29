@@ -308,11 +308,11 @@ assert any(item.name == 'std/math/exact-trig' for item in compiler.library_impor
         for label, path in CALLERS.items():
             # Keep each caller in a single Gforth process and change only the
             # numeric inputs between invocations. Gforth prints the top first.
-            commands = [f'include {path}']
+            commands = []
             for function, (numerator, denominator), _ in cases:
                 commands.append(f'{numerator} {denominator} {label}-{function} . . . . . cr')
             commands.append('bye')
-            result = subprocess.run([GFORTH, '-e', ' '.join(commands)], cwd=ROOT, env=env,
+            result = subprocess.run([GFORTH, str(path), '-e', ' '.join(commands)], cwd=ROOT, env=env,
                                     capture_output=True, text=True, timeout=30)
             with self.subTest(caller=label):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

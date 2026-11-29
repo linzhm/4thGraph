@@ -224,11 +224,11 @@ assert any(x.name == 'std/math/exact-exp' for x in compiler.library_imports)
         env = os.environ.copy()
         env['GFORTHPATH'] = os.pathsep.join((str(ROOT / 'src/fourthgraph'), '.', env.get('GFORTHPATH', '')))
         for label, path in CALLERS.items():
-            commands = [f'include {path}', f'{label}-e . . . cr']
+            commands = [f'{label}-e . . . cr']
             for suffix, values, _ in cases:
                 commands.append(' '.join(map(str, values)) + f' {label}-{suffix} . . . . cr')
             commands.append('bye')
-            result = subprocess.run([GFORTH, '-e', ' '.join(commands)], cwd=ROOT, env=env,
+            result = subprocess.run([GFORTH, str(path), '-e', ' '.join(commands)], cwd=ROOT, env=env,
                                     capture_output=True, text=True, timeout=30)
             with self.subTest(caller=label):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

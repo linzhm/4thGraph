@@ -4,17 +4,30 @@
 
 [`stdlib/math/exact-exp.fth`](../../src/fourthgraph/stdlib/math/exact-exp.fth) 为有理数和 `e` 的有理次幂提供有限的精确表示。实现使用整数与标签，不使用浮点近似，也不构造通用符号代数引擎。指数是运行时输入：同一个编译后的词可以重复处理本接口范围内的不同参数。
 
-```forth
-REQUIRE stdlib/math/exact-exp.fth
+从仓库根目录启动 Gforth 并加载库。
 
+```sh
+gforth "$PWD/src/fourthgraph/stdlib/math/exact-exp.fth"
+```
+
+在 Gforth 提示符下输入以下代码。用 `.s` 查看栈内容。
+
+```forth
 0 1 exact-exp       \ 0 1 1 1：有理数 1，状态 1
 1 1 exact-exp       \ 1 1 1 1：符号 e，状态 1
 exact-e exact-ln    \ 0 1 1 1：有理数 1，状态 1
 
-: ln-exp ( n d -- kind n d status )
+: ln-exp ( cell cell -- cell cell cell cell )
   exact-exp dup 1 = if drop exact-ln then ;
 2 3 ln-exp          \ 0 2 3 1：有理数 2/3，状态 1
 -2 3 ln-exp         \ 0 -2 3 1：有理数 -2/3，状态 1
+```
+
+要将 `ln(exp(n/d))` 编译为 Bitcoin Script，从仓库根目录运行 4thGraph 并选择带类型签名的计算器入口。
+
+```sh
+4thgraph projects/workflow-examples/exact-exp/calculator.fth \
+  --entry calc-ln-exp --optimize safe
 ```
 
 栈效应从栈底向栈顶排列：

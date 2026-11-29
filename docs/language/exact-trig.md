@@ -4,11 +4,24 @@
 
 [`stdlib/math/exact-trig.fth`](../../src/fourthgraph/stdlib/math/exact-trig.fth) provides nine Forth words for a finite set of exact trigonometric values. They use integer arithmetic and a small angle table; they do not approximate arbitrary angles.
 
-```forth
-REQUIRE stdlib/math/exact-trig.fth
+From the repository root, start Gforth with the library loaded.
 
+```sh
+gforth "$PWD/src/fourthgraph/stdlib/math/exact-trig.fth"
+```
+
+Enter the following at the Gforth prompt. Use `.s` to inspect the stack.
+
+```forth
 30 1 sin-deg    \ leaves 1 0 0 2 1, i.e. 1/2 with status 1
 1 6 sin-pi      \ the same angle, expressed as (1/6) pi
+```
+
+To compile sine in degrees to Bitcoin Script, run 4thGraph with the typed calculator entry from the repository root.
+
+```sh
+4thgraph projects/workflow-examples/exact-trig/calculator.fth \
+  --entry calc-sin-deg --optimize safe
 ```
 
 Each of `sin-deg`, `cos-deg`, `tan-deg`, `sin-pi`, `cos-pi`, `tan-pi`, `sin-rad`, `cos-rad`, and `tan-rad` has the same stack effect, shown bottom to top:
