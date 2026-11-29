@@ -32,7 +32,7 @@ A 的系数为 `[[1,0],[0,0],[1,0]]`，B 为 `[[1,0],[-1,-1],[0,1]]`。选择实
 
 原小系数示例各谓词的完整 hex、逐指令反汇编和大小边界见[谓词字节说明](cpn-complex-predicate-bytes.zh-CN.md)；它们不是完整交付锁，也不是宽数例子的大小。
 
-现有公式编译入口也能为本图生成[共享值与 AND 的单输入联合 Script 和边到断言映射](cpn-forth-formulas.zh-CN.md#将接线编译成联合断言)。它约束栈顶同一对有界整数分量，不将跨交易的 CPN 边变为已认证来源，也不替代本页的数学域及证书检查。
+现有公式编译入口也能为本图生成[共享值与 AND 的单输入联合 Script 和边到断言映射](cpn-forth-graph.zh-CN.md)。它约束栈顶同一对有界整数分量，不将跨交易的 CPN 边变为已认证来源，也不替代本页的数学域及证书检查。
 
 ## 执行候选
 
@@ -73,7 +73,7 @@ WASM 独立核验所提供规范化系数的因式分解和交集，但不会独
 
 受限的 [K 宽数实验](../projects/workflow-examples/joint-complex-quadratic-wide/two.json)把 A 定义为 `z²+K²`、B 定义为 `(z−Ki)(z−1)`。其固定根证书的数学交集为 `{Ki}`；Python 精确整数参考核验与现有小数值 WASM 证明是两种不同证据，不能把前者标成独立 WASM 验证。此实验将类型化 Forth 源编译为 Script，并另有使用双 cell 的独立 Forth 参考程序；后者不是类型化源码在普通单 cell shim 中的执行。即使逐个 Script 诊断锁通过，也不代表已实现联立 CPN 的完整交易锁或链上完备性证明。
 
-准备 64 位 Gforth、固定 Wasmtime 与 [chain-gang 依赖](cpn-linear-raw-spend.zh-CN.md)后，可在仓库根目录离线复跑：
+准备 64 位 Gforth、固定 Wasmtime 与 [chain-gang 依赖](../tools/requirements-chronicle.txt)后，可在仓库根目录离线复跑：
 
 ```sh
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-complex-wide \

@@ -32,7 +32,7 @@ The coefficients are `[[1,0],[0,0],[1,0]]` for A and `[[1,0],[-1,-1],[0,1]]` for
 
 The original small-coefficient predicates' complete hex, instruction-by-instruction disassembly and size boundaries are in the [predicate byte reference](cpn-complex-predicate-bytes.md); they are neither complete delivery locks nor measurements of the wide-number example.
 
-The existing formula compiler can also emit a [single-input joint Script and edge-to-assertion mapping for sharing and AND](cpn-forth-formulas.md#compile-wiring-into-a-joint-assertion). It constrains the same top pair of bounded integer components; it neither authenticates CPN edges across transactions nor replaces the mathematical-domain and certificate checks on this page.
+The existing formula compiler can also emit a [single-input joint Script and edge-to-assertion mapping for sharing and AND](cpn-forth-graph.md). It constrains the same top pair of bounded integer components; it neither authenticates CPN edges across transactions nor replaces the mathematical-domain and certificate checks on this page.
 
 ## Execute a candidate
 
@@ -73,7 +73,7 @@ For example, roots and constant terms involving `K=2^40` and `K²=2^80` exceed t
 
 The limited [wide K experiment](../projects/workflow-examples/joint-complex-quadratic-wide/two.json) defines A as `z²+K²` and B as `(z−Ki)(z−1)`. The fixed certificate has mathematical intersection `{Ki}`. Its exact Python integer reference check and the existing small-number WASM proof are different evidence; the former must not be labeled as independent WASM verification. The experiment compiles typed Forth sources to Script and also has a separate double-cell Forth reference; the latter is not execution of the typed sources under the normal single-cell shim. Passing separate Script diagnostic locks does not establish a complete linked CPN transaction lock or on-chain completeness proof.
 
-With 64-bit Gforth, pinned Wasmtime and the [chain-gang dependency](cpn-linear-raw-spend.md) installed, replay from the repository root:
+With 64-bit Gforth, pinned Wasmtime and the [chain-gang dependency](../tools/requirements-chronicle.txt) installed, replay from the repository root:
 
 ```sh
 PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-complex-wide \
