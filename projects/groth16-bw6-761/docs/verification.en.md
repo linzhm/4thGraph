@@ -2,6 +2,68 @@
 
 [简体中文](verification.zh-CN.md) · [Specification](spec.en.md) · [Project](../README.md)
 
+## Rebuild the v0.5.0 runtime residue profile
+
+Use the same Python, Go, Node.js and pinned chain-gang versions as v0.4.0.
+
+```sh
+PROJECT=projects/groth16-bw6-761
+RELEASE="$PROJECT/versions/v0.5.0"
+REBUILD="$PROJECT/workspace/rebuild-v0.5.0"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
+for artifact in template.script descriptor.json prepare-residue.script; do
+  cmp "$RELEASE/contract/$artifact" "$REBUILD/$artifact"
+done
+bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
+  "$PROJECT/reference/runtime_replay.py" "$REBUILD" --baseline "$PROJECT/versions/v0.4.0/contract"
+```
+
+For a standalone witness, run `PYTHONPATH=src:. python3 "$PROJECT/reference/prepare_residue.py" "$RELEASE/contract" "$PUBLIC_INPUT_HEX" "$PROOF_HEX"`. Pass its lowercase hex output as `residue` to WASM `assemble_unlock`. The helper is a compiler-emitted Forth fragment evaluated off chain. Its execution cost is recorded separately from Script validation, and its bytes are absent from the transactions. The replay measures actual synthetic parent and spend serialization and uses BSV regtest `verifyscript`. It exercises swapped statements with recomputed residues, wrong VK, malformed points and altered residues. For the independent VK run, use the fresh-key commands below with the v0.5.0 profile string and a new output path. [Matched comparison](../versions/v0.5.0/measurements.json) · [Fresh-key replay](../versions/v0.5.0/fresh-key-replay.json)
+
+### Runtime input regression fixtures with chain-gang
+
+With the pinned chain-gang build installed, run the test module from the repository root. It needs Python and chain-gang. The independent VK test compiles its Script and witness helper from Forth.
+
+```sh
+PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/test_runtime_chain_gang.py -v
+```
+
+The fixtures replay serialized parent and spend pairs. They cover multiple runtime values under identical locking bytes, swapped statements with residues recomputed for the supplied input, exact stack and field encodings, malformed and small-order proof points, and residue changes. Valid inputs at zero and `2^376` use a frozen independent test VK and public gnark proofs. The `r+9` and `r` aliases retain the valid proof and residue for `9` and `0`, respectively, so their rejection exercises the scalar range check. [Tests](../reference/test_runtime_chain_gang.py) · [Boundary proof fixtures](../versions/v0.5.0/fixtures/runtime-boundary-proofs.json)
+
+### Acceptance across the public interfaces
+
+Run from the repository root with the same pinned toolchain as above. The chain-gang run checks all three WASM exports and replays complete transactions. It rebuilds the release locks, descriptors and residue helper byte for byte. When the current SDK produces a different WASM digest, the report records both digests and checks the freshly built module alongside the archived one.
+
+```sh
+PROJECT=projects/groth16-bw6-761
+PYTHONPATH=src:. python3 "$PROJECT/reference/acceptance.py" --chain-gang-only
+```
+
+| Interface | Acceptance cases |
+| --- | --- |
+| `recognize` | Exact lock bytes, changed or extended lock, mismatched ID, noncanonical hex, legacy lock, and a different VK under the same profile |
+| `construct_lock` | Same bytes for different statements, independently compiled VK, incorrect ID, and unexpected caller-supplied lock, scalar or proof |
+| `assemble_unlock` | Exact witness bytes, proof and residue widths and field ranges, incorrect lock or profile, and the independent VK's valid `0` and `2^376` proofs |
+| Transaction validation | Statement and proof swaps, point and subgroup checks, legacy witness formats, two outputs of one parent, and distinct missing-txid and invalid-vout errors |
+
+For independent BSV Node `verifyscript` checks and funded mining, install `ecdsa` in the same Python environment and use the isolated `long-script` regtest launcher.
+
+```sh
+bash tools/verify_node.sh --profile long-script -- python3 "$PROJECT/reference/acceptance.py"
+```
+
+The funded run deploys the same lock twice, mines spends for `9` and `16`, and checks that the mempool rejects a swapped proof before the valid spend. Each path stays below 500,000 bytes including its deployment and spend transactions. The report records their block heights and sizes separately from synthetic Script cases. This evidence covers the single-runtime-scalar profile in isolated regtest. Applications supply any required transaction or token state binding. [Acceptance runner](../reference/acceptance.py) · [Recorded results](../versions/v0.5.0/acceptance.json)
+
+### BW6-761 release acceptance criteria
+
+Use the BW6-761 feature issue and the common Groth16 contract to assess release readiness. The v0.5.0 evidence covers the one-input, fixed-VK, no-commitments profile with proof fixtures from gnark v0.14.0 and gnark-crypto v0.19.0. [BW6-761 #165](https://github.com/linzhm/4thGraph/issues/165) · [Common contract #164](https://github.com/linzhm/4thGraph/issues/164) · [Fixture dependencies](../reference/fixture/go.mod)
+
+- **Five public inputs.** Build a fixed-VK profile with a declared five-slot order and replay two independently generated proofs for distinct complete vectors against byte-identical locks. Require the build to reject a VK with the wrong number of input coefficients. Replay each slot substitution, a permutation of distinct values, a wrong VK, and malformed vectors. The one-input run supplies the separate arity baseline.
+- **Project contract v1.** The recorded fixture uses `4thgraph.groth16-template/1`. Full acceptance requires both arities to use `4thgraph.project-contract/1` with `build_lock`, `recognize`, `prepare_spend`, and `assemble_unlock`. Declare the authorization-array order and codecs. Check `CandidateMismatch` after changing the candidate supplied to assembly. The existing wrong-txid and wrong-vout cases exercise Script replay context.
+- **Build and measurements.** The current descriptor records the VK, profile and Script commitment. The common contract also calls for explicit circuit identity, a canonical VK digest and a reproducible ASM artifact. For the one-input matched fixture, the lock is 432,869 B, the unlock is 1,203 B, and the combined stack payload peaks at 7,170 B in the development evaluator. At public value `9`, offline residue generation took 1,328.214 ms in the reference evaluator and the median chain-gang verification took 87.140 ms. The synthetic deployment and spend total 434,199 B. The funded run measured 434,306 B per path. The five-input profile needs its own size, stack, witness-generation, and verification measurements, with each replay environment reported separately. [Matched measurements](../versions/v0.5.0/measurements.json) · [Funded regtest](../versions/v0.5.0/acceptance.json)
+
+Recursive interoperability and SPV Token transaction binding have separate acceptance criteria. [BW6-761 #165](https://github.com/linzhm/4thGraph/issues/165)
+
 ## Rebuild the v0.4.0 reusable statement profile
 
 Use Python 3.11 or newer, Go 1.25.14, Node.js with WASI Preview 1, and chain-gang at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Run from the repository root with the pinned chain-gang interpreter on the Python path.

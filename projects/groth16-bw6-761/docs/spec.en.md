@@ -2,6 +2,14 @@
 
 [简体中文](spec.zh-CN.md) · [Project](../README.md) · [Build and replay](verification.en.md)
 
+## Runtime residue profile in v0.5.0
+
+`groth16-bw6-761-runtime-1-residue-no-commitments-v1` uses the same fixed VK and runtime statement model as v0.4.0. The verifier takes one 1,200-byte payload. Its first 624 bytes retain the v0.4.0 layout. The remaining 576 bytes encode a nonzero `Z` as six 96-byte unsigned little-endian `Fp6` coefficients in polynomial-basis order. The descriptor commits to the residue profile and gives it a distinct template ID. For that ID, all statements use the same exact lock.
+
+Let `F` be the nonzero product of the four Miller factors for the supplied public statement and proof. Put `N=p^3+1` and `h=N/r`, so `Fp6*/Fp3*` is cyclic of order `N` and Groth16 requires the class of `F` to lie in its subgroup of order `h`. The short Miller schedule computes `E=n+pm` with `n=x+1` and `m=x^3−x²−x`, where `x=9586122913090633729`. The builder checks `gcd(E,N)=r` and `gcd(E,h)=1`. Therefore `F·Z^E` belongs to `Fp3*` for some `Z` exactly when the original pairing product passes. It suffices to choose `Z=F^w` with `w=−E⁻¹ mod h`; the compiled public helper generates this witness. Script fuses `Z^E` into the shared short loop for the `A/B` and `C/delta` factors. It derives Frobenius and inverse classes on the stack and retains the terminal residue digit. [Residue-check construction](https://eprint.iacr.org/2024/640) · [Forth implementation](../forth/runtime-residue.fth)
+
+`assemble_unlock` takes the additional lowercase hexadecimal field `residue`. WASM checks encoding and constructs the push. Script rechecks the encoding, proof points, scalar, and residue equation. Applications enforce the same issuance and transaction binding described below. [Descriptor](../versions/v0.5.0/contract/descriptor.json)
+
 ## Reusable statement profile in v0.4.0
 
 The `groth16-bw6-761-runtime-1-no-commitments-v1` profile fixes a conventional Groth16 verification key at compile time. The published descriptor commits to the profile, Chronicle Script era, release, VK, core hash and exact public input order `signal_0`. Anchor the descriptor's template ID and exact locking Script to the issuance policy. The recognizer checks the canonical Script bytes against the artifact selected by that ID. The earlier `groth16-bw6-761-fixed-1-no-commitments-v1` profile still commits to a fixed statement in its own descriptor.

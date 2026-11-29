@@ -2,6 +2,14 @@
 
 [English](spec.en.md) · [项目](../README.zh-CN.md) · [构建与复验](verification.zh-CN.md)
 
+## v0.5.0 动态声明与剩余类见证
+
+`groth16-bw6-761-runtime-1-residue-no-commitments-v1` 延续 v0.4.0 的固定 VK 与动态声明模型。验证器接收一个 1,200 B 的栈项，前 624 B 沿用原布局，后 576 B 是非零见证 `Z`，按多项式基顺序排列六个 96 B 的无符号小端 `Fp6` 系数。描述符承诺该配置并分配独立模板 ID。同一 ID 下的不同声明使用精确相同的锁。
+
+令 `F` 为给定声明与证明的四个 Miller 因子的非零乘积。设 `N=p^3+1`、`h=N/r`。商群 `Fp6*/Fp3*` 的阶为 `N`，Groth16 要求 `F` 的类落入阶为 `h` 的子群。短 Miller 调度计算 `E=n+pm`，其中 `n=x+1`、`m=x^3−x²−x`、`x=9586122913090633729`。编译器检查 `gcd(E,N)=r` 和 `gcd(E,h)=1`。因此，存在 `Z` 使 `F·Z^E` 落入 `Fp3*` 当且仅当原配对等式成立。公开辅助程序取 `Z=F^w`，其中 `w=−E⁻¹ mod h`。Script 将 `Z^E` 融入 `A/B` 与 `C/delta` 共用的短循环，在栈上计算 Frobenius 和逆类，并处理最后一个剩余类指数数字。[剩余类检查构造](https://eprint.iacr.org/2024/640) · [Forth 实现](../forth/runtime-residue.fth)
+
+`assemble_unlock` 增加小写十六进制字段 `residue`。WASM 检查编码并组装压栈。Script 再检查编码、证明点、公开标量和剩余类等式。调用应用继续负责下文所述的发行与交易绑定。[模板描述符](../versions/v0.5.0/contract/descriptor.json)
+
 ## v0.4.0 可复用声明配置
 
 `groth16-bw6-761-runtime-1-no-commitments-v1` 在编译时固定常规 Groth16 的验证密钥。发布描述符承诺配置、Chronicle Script 时代、发布版本、VK、验证核心哈希和公开输入顺序 `signal_0`。发行策略应承诺描述符中的模板 ID 和精确锁定脚本。识别器逐字节核对该 ID 对应的模板。此前的固定声明配置有独立描述符和模板 ID。

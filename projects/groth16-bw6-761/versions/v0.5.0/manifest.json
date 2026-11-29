@@ -1,0 +1,36 @@
+{
+  "arithmetic_layout": "short-seed-tate",
+  "artifacts": [
+    "contract/descriptor.json",
+    "contract/template.script",
+    "contract/verifier.wasm",
+    "contract/prepare-residue.script"
+  ],
+  "base_revision": "bc6f475e75a90828060efd3e1289645b41c85cfa",
+  "build": "PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/build.py projects/groth16-bw6-761/versions/v0.5.0/template-input.json projects/groth16-bw6-761/workspace/rebuild-v0.5.0",
+  "compiler_revision": "467be2f754c40ce198fae5e7e7dcc4080d50fcba",
+  "compiler_version": "4thGraph 0.2.7",
+  "evidence": [
+    "build.json",
+    "measurements.json",
+    "fresh-key-replay.json",
+    "acceptance.json"
+  ],
+  "final_power": "residue",
+  "fixtures": [
+    "fixtures/runtime-boundary-proofs.json",
+    "template-input.json"
+  ],
+  "integration": "docs/spec.en.md",
+  "previous": "0.4.0",
+  "profile": "groth16-bw6-761-runtime-1-residue-no-commitments-v1",
+  "shared_data": [
+    "versions/v0.1.0/fixtures/other-vk.json",
+    "versions/v0.1.0/fixtures/proofs.json",
+    "versions/v0.1.0/fixtures/public-16.json",
+    "versions/v0.1.0/fixtures/public-9.json"
+  ],
+  "verify": "bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/runtime_replay.py projects/groth16-bw6-761/versions/v0.5.0/contract --baseline projects/groth16-bw6-761/versions/v0.4.0/contract",
+  "version": "0.5.0",
+  "wasm_toolchain": "go1.25.14 linux/amd64"
+}
