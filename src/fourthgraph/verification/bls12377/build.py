@@ -11,6 +11,7 @@ from fourthgraph.compiler.source import (
 )
 from fourthgraph.compiler.wordsets import TYPES
 from fourthgraph.verification.bls12381.build import Stage, VerifierSource
+from fourthgraph.verification.bls12381.projective_cofactor import g2_add_line
 from fourthgraph.verification.bls12381.verifier import (
     check_g1, proof_stack, require_affine, unpack_packet,
 )
@@ -22,6 +23,9 @@ ENTRY = "verify-bls377-proof"
 ABI = "fourthgraph-proof-template-v1"
 DOMAIN = b"4thGraph proof template v1\x00"
 PACKET_LIMBS = PACKET_BYTES // FIELD_BYTES
+JACOBIAN = "jacobian"
+HOMOGENEOUS_PAIRED = "homogeneous-paired"
+MILLER_KERNELS = (JACOBIAN, HOMOGENEOUS_PAIRED)
 
 
 def stage(takes, gives, method, argument=None):
@@ -59,9 +63,12 @@ class MillerState:
     current: tuple
     accumulator: tuple
     steps: int = 0
+    proof_line: tuple | None = None
 
 
 class Stages377:
+    homogeneous = False
+
     def __init__(self, key, public, formula, *, compact):
         self.fixed, self.delta = prepare_key(key, public)
         self.field = ScriptField377(PACKET_LIMBS, formula, compact=compact)
@@ -110,10 +117,13 @@ class Stages377:
         state.accumulator = self.tower.mul_line(state.accumulator, line)
         return state
 
-    def delta_line(self, state, index):
+    def evaluated_delta_line(self, state, index):
         if state.steps >= len(SEED_BITS) or index >= len(self.delta[state.steps]):
             raise CompileError("Forth Miller line does not match the positive BLS12-377 seed")
-        line = self.tower.evaluated_line(state.minus_c, *self.delta[state.steps][index])
+        return self.tower.evaluated_line(state.minus_c, *self.delta[state.steps][index])
+
+    def delta_line(self, state, index):
+        line = self.evaluated_delta_line(state, index)
         state.accumulator = self.tower.mul_line(state.accumulator, line)
         return state
 
@@ -132,7 +142,7 @@ class Stages377:
             raise CompileError("Forth Miller schedule ended before the last BLS12-377 round")
         bx, by = map(self.tower.conjugate2, state.b)
         psi = self.tower.mul2(bx, PSI_X), self.tower.mul2(by, PSI_Y)
-        require_affine(self.tower, self.g2, state.current, psi)
+        require_affine(self.tower, self.g2, state.current, psi, homogeneous=self.homogeneous)
         return state
 
     def multiply_fixed(self, state):
@@ -159,17 +169,61 @@ class Stages377:
                 + self.field.compile(compact=compact) + asm("OP_1" if compact else "OP_VERIFY OP_1"))
 
 
-def compile_template(key, public, source_path, *, compact=True):
+class HomogeneousStages377(Stages377):
+    """Lower each Forth line pair with homogeneous G2 coordinates (X/Z, Y/Z)."""
+
+    homogeneous = True
+
+    def b_tangent(self, state):
+        curve = self.g2
+        f = self.field
+        x, y, z = state.current
+        yy, zz = curve.square(y), curve.square(z)
+        # E = 3 Z²/u with u² = -5. The real limb of Z²/u is zz[1].
+        e = f.mul(3, zz[1]), f.mul(3 * curve.b[1] % Q, zz[0])
+        three_e = curve.scale(e, 3)
+        denominator = curve.scale(curve.mul(y, z), 2)
+        # Scale all three output coordinates by four to remove the halvings.
+        nx = curve.mul(curve.scale(curve.mul(x, y), 2), curve.sub(yy, three_e))
+        ny = curve.sub(curve.square(curve.add(yy, three_e)), curve.scale(curve.square(e), 12))
+        nz = curve.scale(curve.mul(yy, denominator), 4)
+        state.current = tuple(map(curve.reduce, (nx, ny, nz)))
+        state.proof_line = self.tower.evaluated_line(
+            state.a, curve.sub(yy, e), curve.scale(curve.square(x), 3), denominator,
+        )
+        return state
+
+    def b_chord(self, state):
+        state.current, intercept, slope, denominator = g2_add_line(self.g2, state.current, state.b)
+        state.proof_line = self.tower.evaluated_line(state.a, intercept, slope, denominator)
+        return state
+
+    def delta_line(self, state, index):
+        # Both point updates preserve Z = 0. The final finite subgroup check
+        # therefore also excludes a zero denominator in any earlier line.
+        line = self.evaluated_delta_line(state, index)
+        state.accumulator = self.tower.mul_line_pair(state.accumulator, state.proof_line, line)
+        state.proof_line = None
+        return state
+
+
+def compile_template(key, public, source_path, *, compact=True, miller_kernel=JACOBIAN):
+    if miller_kernel not in MILLER_KERNELS:
+        raise ValueError(f"unknown BLS12-377 Miller kernel {miller_kernel!r}")
+    if miller_kernel == HOMOGENEOUS_PAIRED and not compact:
+        raise ValueError("the homogeneous-paired Miller kernel requires the compact stack schedule")
     source_path = Path(source_path)
     source = source_path.read_bytes()
-    formula_source = source_path.with_name("fp2.fth").read_bytes()
+    formula_name = "fp2-paired.fth" if miller_kernel == HOMOGENEOUS_PAIRED else "fp2.fth"
+    formula_source = source_path.with_name(formula_name).read_bytes()
     frontend = VerifierSource(source.decode(), vocabulary=VOCABULARY, stack_types=STACK_TYPES,
                               backend=PROFILE, source_path=source_path)
     word = frontend.words.get(ENTRY)
     if word is None or (word.takes, word.gives) != ((), ("groth16-verified",)):
         raise CompileError(f"{ENTRY} requires stack effect -- groth16-verified")
     check_word_expansion(word, MAX_EXPANSION)
-    stages = Stages377(key, public, fp2_formula(formula_source), compact=compact)
+    stages_type = HomogeneousStages377 if miller_kernel == HOMOGENEOUS_PAIRED else Stages377
+    stages = stages_type(key, public, fp2_formula(formula_source), compact=compact)
     stack = []
     for instruction, token in expanded(word.body):
         if not isinstance(instruction, Stage):
@@ -195,6 +249,8 @@ def compile_template(key, public, source_path, *, compact=True):
         "packet_bytes": PACKET_BYTES,
         "fp_modulus_le": Q.to_bytes(FIELD_BYTES, "little").hex(),
     }
+    if miller_kernel != JACOBIAN:
+        descriptor["miller_kernel"] = miller_kernel
     template_id = sha256(DOMAIN + canonical_json(descriptor)).digest()
     script = push(template_id) + asm("OP_DROP") + body
     return script, {**descriptor, "template_id": template_id.hex(), "lock_sha256": sha256(script).hexdigest(),

@@ -1,12 +1,19 @@
 """Targeted checks of the new curve parameters, residue predicate and canonical format."""
 
+from itertools import chain
 import json
 from pathlib import Path
+from random import Random
 import unittest
 
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
-from fourthgraph.verification.bls12377.build import Stages377
-from fourthgraph.verification.bls12377.field import Q, R, SEED, PSI_X, PSI_Y, fp2_formula
+from fourthgraph.bsv.script import asm, encode_num
+from fourthgraph.verification.bls12377.build import (
+    HOMOGENEOUS_PAIRED, JACOBIAN, Stages377, compile_template,
+)
+from fourthgraph.verification.bls12377.field import (
+    Q, R, SEED, PSI_X, PSI_Y, ScriptField377, Tower377, fp2_formula,
+)
 from fourthgraph.verification.bls12377.template import (
     FIELD_BYTES, canonical_json, encode_limbs, read_key, read_proof, read_public,
 )
@@ -45,6 +52,43 @@ class BLS12377Tests(unittest.TestCase):
         for even, odd in ((0, 0), (1, 1)):
             with self.assertRaises(ScriptError):
                 evaluate(script, [packet(even, odd)])
+
+    def test_paired_line_lowering_agrees_with_individually_reduced_products(self):
+        formula = fp2_formula((PROJECT / "forth/fp2-paired.fth").read_bytes())
+        field = ScriptField377(23, formula, compact=True)
+        tower = Tower377(field, sparse=True, defer_reductions=True, mul2_kernel=field.multiply2)
+        *limbs, scalar = field.graph.inputs
+        pairs = tuple(zip(limbs[::2], limbs[1::2], strict=True))
+        accumulator = pairs[:3], pairs[3:6]
+        proof_line = pairs[6:9]
+        delta_line = ((scalar, 0), *pairs[9:])
+        paired = tower.mul_line_pair(accumulator, proof_line, delta_line)
+        separate = tower.mul_line(tower.mul_line(accumulator, proof_line), delta_line)
+        field.all(field.equal(a, b) for a, b in zip(
+            chain.from_iterable(chain.from_iterable(paired)),
+            chain.from_iterable(chain.from_iterable(separate)),
+            strict=True,
+        ))
+        script = field.compile(compact=True) + asm("OP_1")
+
+        rng = Random(377)
+        limits = [Q] * 12 + [3 * Q**2] * 6 + [Q**2] * 4 + [Q]
+        edge = [bound - 1 if i % 2 else 1 - bound for i, bound in enumerate(limits)]
+        vectors = [[0] * len(limits), edge]
+        vectors.extend([rng.randrange(1 - bound, bound) for bound in limits] for _ in range(8))
+        for values in vectors:
+            self.assertEqual(evaluate(script, list(map(encode_num, values))), ([b"\x01"], []))
+
+    def test_rebuild_archived_miller_kernels_byte_for_byte(self):
+        key = read_key(canonical_json(self.fixture["vk"]))
+        public = read_public(canonical_json(self.fixture["target"]["public"]))
+        source = PROJECT / "forth/verifier.fth"
+        for kernel, version in ((JACOBIAN, "0.1.0"), (HOMOGENEOUS_PAIRED, "0.2.0")):
+            with self.subTest(kernel=kernel):
+                lock, descriptor = compile_template(key, public, source, miller_kernel=kernel)
+                contract = PROJECT / "versions" / f"v{version}" / "contract"
+                self.assertEqual(lock, (contract / "template.script").read_bytes())
+                self.assertEqual(descriptor, json.loads((contract / "template.json").read_bytes()))
 
     def test_documents_reject_unsupported_and_noncanonical_inputs(self):
         proof = self.fixture["target"]["proof"]

@@ -15,7 +15,7 @@ from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Input, Output, Transaction, blob
 from fourthgraph.replay.groth16_bn254 import FLAG, LOCK_VALUE, SPEND_FEE, fund
-from fourthgraph.verification.bls12377.build import compile_template
+from fourthgraph.verification.bls12377.build import JACOBIAN, MILLER_KERNELS, compile_template
 from fourthgraph.verification.bls12377.field import Q
 from fourthgraph.verification.bls12377.template import (
     FIELD_BYTES, PACKET_BYTES, canonical_json, encode_limbs, g1, g2, proof_packet,
@@ -52,7 +52,7 @@ def call_wasm(bundle, manifest, entry, request, expected):
     return result, elapsed
 
 
-def exercise_wasm(bundle, manifest, desc, packet, lock, other_lock):
+def exercise_wasm(bundle, manifest, desc, packet, lock, other_lock, previous_template=None):
     bind = {"profile": desc["profile"], "template_id": desc["template_id"]}
     construct = {**bind, "vk_sha256": desc["vk_sha256"], "public": desc["public"]}
     spend = {**bind, "lock": lock.hex(), "packet": packet.hex()}
@@ -74,6 +74,17 @@ def exercise_wasm(bundle, manifest, desc, packet, lock, other_lock):
         "zero_hint": ("assemble_unlock", {**spend, "packet": (packet[:8*FIELD_BYTES] + bytes(12*FIELD_BYTES)).hex()},
                       "Assembled"),
     }
+    if previous_template is not None:
+        previous_lock, previous_desc = previous_template
+        calls.update({
+            "previous_kernel_lock": ("recognize", {"lock": previous_lock.hex()}, "TemplateMismatch"),
+            "previous_kernel_assembly": (
+                "assemble_unlock", {**spend, "lock": previous_lock.hex()}, "TemplateMismatch",
+            ),
+            "previous_kernel_id": (
+                "construct_lock", {**construct, "template_id": previous_desc["template_id"]}, "TemplateMismatch",
+            ),
+        })
     report, results = {}, {}
     for label, (entry, request, expected) in calls.items():
         response, elapsed = call_wasm(bundle, manifest, entry, request, expected)
@@ -166,7 +177,7 @@ def read_case(row):
     return read_public(canonical_json(row["public"])), read_proof(canonical_json(row["proof"]))
 
 
-def run(output, node, samples):
+def run(output, node, samples, *, miller_kernel=JACOBIAN):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
         raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
@@ -181,14 +192,19 @@ def run(output, node, samples):
     packet, hint_ms = measured(proof_packet, key, public, proof)
     other_statement = proof_packet(key, other_public, other_proof)
     other_vk = proof_packet(other_key, public, wrong_key_proof)
-    (lock, desc), build_ms = measured(compile_template, key, public, SOURCE)
+    (lock, desc), build_ms = measured(compile_template, key, public, SOURCE, miller_kernel=miller_kernel)
     (baseline, _), baseline_ms = measured(compile_template, key, public, SOURCE, compact=False)
-    other_lock, _ = compile_template(key, other_public, SOURCE)
+    other_lock, _ = compile_template(key, other_public, SOURCE, miller_kernel=miller_kernel)
     if len(lock) >= len(baseline):
         raise ValueError("compact schedule does not improve lock size on the selected fixture")
+    previous_template = None
+    if miller_kernel != JACOBIAN:
+        previous_template, previous_build_ms = measured(compile_template, key, public, SOURCE, miller_kernel=JACOBIAN)
+        if len(lock) >= len(previous_template[0]):
+            raise ValueError("the selected Miller kernel does not improve lock size on the selected fixture")
     bundle = output / "bundle"
     manifest, bundle_ms = measured(build_bundle, bundle, lock, desc)
-    lock, unlock, zero_hint, abi = exercise_wasm(bundle, manifest, desc, packet, lock, other_lock)
+    lock, unlock, zero_hint, abi = exercise_wasm(bundle, manifest, desc, packet, lock, other_lock, previous_template)
 
     g1_torsion = encode_limbs(g1(record["g1_outside_subgroup"]))
     gx, gy = g2(record["g2_outside_subgroup"])
@@ -207,6 +223,12 @@ def run(output, node, samples):
         "extra_stack_item": b"\x51" + unlock,
         "zero_hint_via_wasm": zero_hint,
     }
+    if previous_template is not None:
+        # Negation preserves B's curve and subgroup checks, so this control
+        # reaches the pairing equation with a different Miller input.
+        controls["negated_proof_b"] = push(replace_limb(
+            replace_limb(packet, 4, (-proof.b[1][0]) % Q), 5, (-proof.b[1][1]) % Q,
+        ))
     compact = replay("377-compact", lock, unlock, controls, node, samples)
     baseline_report = replay("377-baseline", baseline, unlock, {}, node, samples)
 
@@ -221,7 +243,7 @@ def run(output, node, samples):
     output.mkdir(parents=True, exist_ok=True)
     for name, value in (("proof.packet", packet), ("unlock.script", unlock), ("baseline.script", baseline)):
         (output / name).write_bytes(value)
-    return {
+    report = {
         "fixture_sha256": digest(raw), "chain_gang": engine, "node_version": node.version if node else None,
         "template": desc, "bundle": manifest, "wasm": abi, "bundle_build_ms": bundle_ms, "samples": samples,
         "bls12_377_compact": {**compact, "compile_ms": build_ms, "hint_ms": hint_ms},
@@ -229,12 +251,17 @@ def run(output, node, samples):
         "bls12_381_matched": {**comparison, "compile_ms": build381_ms, "hint_ms": hint381_ms},
         "bls12_377_second_statement": second_statement,
     }
+    if previous_template is not None:
+        previous = replay("377-jacobian-compact", previous_template[0], unlock, {}, node, samples)
+        report["bls12_377_previous_compact"] = {**previous, "compile_ms": previous_build_ms}
+    return report
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--output", required=True, type=Path)
     cli.add_argument("--samples", default=3, type=int)
+    cli.add_argument("--miller-kernel", choices=MILLER_KERNELS, default=JACOBIAN)
     cli.add_argument("--node", action="store_true", help="also fund and mine on isolated local BSV regtest")
     args = cli.parse_args()
     if args.samples < 1:
@@ -242,7 +269,7 @@ def main():
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
     if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
         raise ValueError("the replay requires fresh peerless regtest")
-    report = run(args.output, node, args.samples)
+    report = run(args.output, node, args.samples, miller_kernel=args.miller_kernel)
     (args.output / "replay.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(args.output / "replay.json")
 

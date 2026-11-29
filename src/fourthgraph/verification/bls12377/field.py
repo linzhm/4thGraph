@@ -66,6 +66,28 @@ class Tower377(Tower):
         cross = self.mul6(self.add6(even, odd), (self.add2(c0, c3), c4, ZERO2))
         return self.add6(t0, self.mul_v(t1)), self.sub6(self.sub6(cross, t0), t1)
 
+    def mul_line_pair(self, accumulator, proof_line, delta_line):
+        # Both products stay in one residue block. The first line's limbs
+        # are below 3Q² and the accumulator limbs below Q. Its product has
+        # at most three terms per Fp2 coefficient, with factors of at most
+        # 5 from xi and 6 from Fp2 multiplication. Even the sums of two
+        # product limbs fit the paired Forth formula's 1152-bit interval.
+        return self._fp12(self._mul_line_pair, accumulator, proof_line, delta_line)
+
+    def _mul_line_pair(self, accumulator, proof_line, delta_line):
+        even, odd = self._mul_line(accumulator, proof_line)
+        (c0, zero), c3, c4 = delta_line
+        if zero != 0:
+            raise ValueError("the fixed delta line must have a real first coefficient")
+        # The delta line has support (0, 3, 4), with c0 equal to -C.y in Fp.
+        # Multiply the constant part as a scalar in both Fp6 halves.
+        sparse_odd = c3, c4, ZERO2
+        even_scaled = tuple(self.scale2(pair, c0) for pair in even)
+        odd_product = self.mul6(odd, sparse_odd)
+        odd_scaled = tuple(self.scale2(pair, c0) for pair in odd)
+        even_product = self.mul6(even, sparse_odd)
+        return self.add6(even_scaled, self.mul_v(odd_product)), self.add6(odd_scaled, even_product)
+
     def evaluated_line(self, point, intercept, slope, denominator=ONE2):
         x, y = point
         return self.scale2(denominator, y), self.scale2(slope, self.fp.sub(0, x)), intercept
