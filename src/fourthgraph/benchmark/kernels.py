@@ -18,7 +18,7 @@ from fourthgraph.benchmark.validation import ACTIVATION_HEIGHT, CONTEXT_PIN, Nod
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.bsv.script import asm, encode_num, number
 from fourthgraph.bsv.transaction import Input, Output, Transaction
-from fourthgraph.compiler.stack_schedule import Graph
+from fourthgraph.compiler.script_graph import Graph
 from fourthgraph.compiler.wordsets import push_value
 
 R1_REFERENCE = CHECKOUT / "projects/p2pkh-r1/reference"

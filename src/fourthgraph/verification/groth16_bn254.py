@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 
 from fourthgraph.compiler.stack_peephole import compact_stack_moves
 from fourthgraph.compiler.source import MAX_EXPANSION, PROJECT_NAME, CompileError, SourceCompiler, check_word_expansion, expanded
-from fourthgraph.compiler.stack_schedule import compact_pair_moves
+from fourthgraph.compiler.stack_peephole import compact_pair_moves
 from fourthgraph.compiler.wordsets import Primitive, TYPES
 from fourthgraph.verification import bn254_forth
 from fourthgraph.verification.r1cs import FIELD, scalar

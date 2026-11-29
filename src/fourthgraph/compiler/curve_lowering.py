@@ -10,7 +10,7 @@ from .lowering import BASELINE, DATAFLOW, compile_word
 from .modular_scale import lower_modular_scale
 from .script_builder import ScriptBuilder
 from .source import SourceCompiler
-from .stack_schedule import emit_steps
+from .stack_layout import emit_steps
 from .wordsets import NATIVE_PRIMITIVES, Primitive, script_word
 
 
