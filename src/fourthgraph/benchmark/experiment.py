@@ -19,6 +19,7 @@ from fourthgraph.compiler.formula.search import enumerate_orders
 from fourthgraph.compiler.formula.lowering import FORMULA_PASSES, validate_formula_passes
 from fourthgraph.compiler.formula.rewrites import MAX_DEPTH, RULES, validate_rules
 from fourthgraph.compiler.script.builder import ScriptBuilder
+from .attribution import compare as compare_attribution
 from .fixtures import CALL_SITE_FIXTURES, FIXTURES, SPEND_FIXTURES
 from .spend_fixture import check_spends, spend_profile
 
@@ -59,7 +60,8 @@ def capabilities():
             "call_site_fixtures": {name: {"axis": "call-site", "enumerate": "bindings",
                                           "combination_mode": "binding-combinations"}
                                    for name in CALL_SITE_FIXTURES},
-            "evaluations": {"formula": {"default": True}, "spend": {"fixtures": tuple(SPEND_FIXTURES)}},
+            "evaluations": {"formula": {"default": True},
+                            "spend": {"fixtures": tuple(SPEND_FIXTURES), "attribution": True}},
             "selection_limits": {"max_payload_bytes": "observed fixture main plus alternate stack payload"},
             "plan_sets": pass_sets(), "requires": {"search": ["stack"]},
             "ordered_rules": RULES, "max_rule_depth": MAX_DEPTH, "max_candidates": LIMIT, "max_workers": WORKERS,
@@ -133,6 +135,8 @@ def compile_row(raw, fixture, sources, frozen, trace):
 
 def stable(row):
     fields = ("requested", "id", "source_sha256", "applied", "artifact", "test", "next", "trace", "selection")
+    if "attribution_comparison" in row:
+        fields += ("attribution_comparison",)
     return {**{key: row.get(key) for key in fields},
             "metrics": {key: value for key, value in row.get("metrics", {}).items() if key != "compile_ns"},
             "delta": {key: value for key, value in row.get("delta", {}).items() if not key.endswith("_ns_observed")},
@@ -146,6 +150,8 @@ def report_id(report):
                 report["ranking"], report["winner_including_parents"], [stable(row) for row in report["candidates"]]]
     if "ranking_policy" in request:
         identity.extend((request["ranking_policy"], report["cost_scope"]))
+    if request.get("attribution"):
+        identity.append({"attribution": request["attribution"]})
     return digest(identity)
 
 
@@ -179,11 +185,11 @@ def selectable(row):
     return row["test"]["status"] == "passed" and row.get("selection", {}).get("eligible", True)
 
 
-def evaluate_candidate(fixture, code, *, spend, call_site):
+def evaluate_candidate(fixture, code, *, spend, call_site, attribution=False):
     test = fixture.check(code)
     if not spend:
         return test
-    receipt = check_spends(fixture, code) if test["status"] == "passed" else {"status": "not_run"}
+    receipt = check_spends(fixture, code, attribution=attribution) if test["status"] == "passed" else {"status": "not_run"}
     local = "caller_status" if call_site else "formula_status"
     return {**test, local: test["status"], "spend": receipt,
             "status": "passed" if receipt["status"] == "passed" else "failed"}
@@ -250,10 +256,17 @@ def fixture_for(name):
     return FIXTURES[name]
 
 
+def attribution_enabled(request, spend):
+    enabled = request.get("attribution", False)
+    if type(enabled) is not bool or (enabled and not spend):
+        raise ValueError("attribution must be boolean and requires spend evaluation when enabled")
+    return enabled
+
+
 def run(request, previous=None, *, replaying=False):
     if not isinstance(request, dict) or set(request) - {"fixture","plans","workers","trace","snapshot","parent_run",
                                                         "axis","max_candidates","time_ms","enumerate","depth","terminal",
-                                                        "evaluation", "max_payload_bytes", "ranking_policy"}:
+                                                        "evaluation", "max_payload_bytes", "ranking_policy", "attribution"}:
         raise ValueError("unknown experiment request fields")
     payload_limit = request.get("max_payload_bytes")
     if "max_payload_bytes" in request and (type(payload_limit) is not int or payload_limit < 0):
@@ -271,6 +284,7 @@ def run(request, previous=None, *, replaying=False):
     if evaluation not in ("formula", "spend"):
         raise ValueError("choose formula or spend evaluation")
     spend = evaluation == "spend"
+    attribution = attribution_enabled(request, spend)
     profile = spend_profile(fixture) if spend else None
     frozen, sources = freeze(fixture)
     if spend:
@@ -356,7 +370,7 @@ def run(request, previous=None, *, replaying=False):
     deadline = None if replaying else monotonic() + timeout / 1000
     stop = "exhausted" if limit >= len(unique) and not truncated else "candidate_budget"
     compile_plan = partial(compile_row, fixture=fixture, sources=sources, frozen=frozen, trace=trace)
-    check = partial(evaluate_candidate, fixture, spend=spend, call_site=call_site)
+    check = partial(evaluate_candidate, fixture, spend=spend, call_site=call_site, attribution=attribution)
     rows = evaluate_plans(unique[:limit], compile_plan, check, workers=workers, deadline=deadline)
     if deadline is not None and monotonic() >= deadline:
         stop = "time_budget"
@@ -365,6 +379,14 @@ def run(request, previous=None, *, replaying=False):
     base_size = baseline["bytes"] if baseline else None
 
     base_path = baseline.get("path_bytes") if spend and baseline else None
+    baseline_cases = {}
+    if attribution and baseline:
+        baseline_row = next((row for row in chain(verified, parents.values()) if row["id"] == baseline["id"]), None)
+        if baseline_row:
+            for case in baseline_row["test"]["spend"]["cases"]:
+                if "attribution" in case:
+                    measurement = case["attribution"]
+                    baseline_cases[measurement["case_id"]] = measurement
     for row in verified:
         size = row["artifact"]["bytes"]
         parent = parents.get(row["requested"].get("parent_id"))
@@ -387,6 +409,13 @@ def run(request, previous=None, *, replaying=False):
             row["metrics"]["spend_stack_peaks"] = {"status": "not_measured"}
             row["delta"]["baseline_path_bytes"] = path_bytes(row) - base_path if base_path is not None else None
             row["delta"]["parent_path_bytes"] = path_bytes(row) - path_bytes(parent) if parent else None
+        if attribution:
+            comparisons = []
+            for case in row["test"]["spend"]["cases"]:
+                measurement = case["attribution"]
+                case_id = measurement["case_id"]
+                comparisons.append({"case_id": case_id, **compare_attribution(measurement, baseline_cases.get(case_id))})
+            row["attribution_comparison"] = comparisons
         if parent:
             row["delta"]["parent_main_peak_items"] = row["test"]["main_peak_items"] - parent["test"]["main_peak_items"]
             row["delta"]["parent_alt_peak_items"] = row["test"]["alt_peak_items"] - parent["test"]["alt_peak_items"]
@@ -404,6 +433,8 @@ def run(request, previous=None, *, replaying=False):
         replay["parent_run"] = previous["run_id"]
     if spend:
         replay["evaluation"] = evaluation
+    if attribution:
+        replay["attribution"] = True
     if payload_limit is not None:
         replay["max_payload_bytes"] = payload_limit
     tie_break = "fewer explicit bindings" if call_site else "fewer passes and ordered rules"
@@ -441,6 +472,7 @@ def next_request(report):
             **({"ranking_policy": report["request"]["ranking_policy"]}
                if "ranking_policy" in report["request"] else {}),
             **({"trace": True} if report["request"].get("trace") else {}),
+            **({"attribution": True} if report["request"].get("attribution") else {}),
             **({"evaluation": "spend"} if spend else {})}
 
 
@@ -465,6 +497,7 @@ def pin_candidate(report, candidate):
         raise ValueError("pin requires a verified, eligible candidate from this report")
     request = report["request"]
     spend = request.get("evaluation") == "spend"
+    attribution = attribution_enabled(request, spend)
     fixture, frozen, replayed = _compile_fixed(request["fixture"], selected["requested"], report["snapshot"],
                                                trace=request["trace"], spend=spend)
     for field in ("id", "applied", "artifact", "trace"):
@@ -473,7 +506,7 @@ def pin_candidate(report, candidate):
             if digest(replayed.get(field)) != digest(selected.get(field)):
                 raise ValueError(f"fixed candidate {field} differs from the report")
     test = evaluate_candidate(fixture, bytes.fromhex(replayed["artifact"]["hex"]), spend=spend,
-                              call_site=fixture.name in CALL_SITE_FIXTURES)
+                              call_site=fixture.name in CALL_SITE_FIXTURES, attribution=attribution)
     if test["status"] != "passed" or digest(test) != digest(selected["test"]):
         raise ValueError("fixed candidate did not reproduce its acceptance receipt")
     budget = request.get("max_payload_bytes")
