@@ -88,6 +88,16 @@ class DirectForthCPNTests(unittest.TestCase):
         self.assertIn('script_bytes: 132', stdout.getvalue())
         self.assertIn('status: unsupported', stdout.getvalue())
 
+    def test_compile_does_not_overwrite_existing_output(self):
+        output = self.folder / 'existing.script'
+        output.write_bytes(b'SENTINEL')
+        with redirect_stdout(StringIO()) as report:
+            status = compile_forth_main([str(self.forth), '--target', 'script', '--output', str(output)])
+        self.assertEqual(status, 2)
+        self.assertEqual(output.read_bytes(), b'SENTINEL')
+        self.assertIn('File exists', report.getvalue())
+        self.assertNotIn('status: compiled', report.getvalue())
+
     def test_subset_script_cli_is_opt_in_and_emits_the_shared_place_artifact(self):
         source = ROOT / 'projects/workflow-examples/joint-equations/bivariate-quadratic.fth'
         output = self.folder / 'bivariate.script'

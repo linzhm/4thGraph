@@ -1,5 +1,7 @@
 """CLI-level path, evidence and independent Script replay checks."""
 from copy import deepcopy
+from contextlib import redirect_stdout
+from io import StringIO
 from hashlib import sha256
 import json
 import os
@@ -12,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
-from fourthgraph.workflow.path_verify import PathError, _register_spent_outpoints, check
+from fourthgraph.workflow.path_verify import PathError, _register_spent_outpoints, check, main
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "projects/workflow-examples/spv-path"
@@ -46,6 +48,21 @@ class CPNVerifyPathTests(unittest.TestCase):
         result = subprocess.run(command, cwd=ROOT, env=os.environ.copy(), capture_output=True, text=True)
         self.assertTrue(result.stdout, result.stderr)
         return result.returncode, json.loads(result.stdout)
+
+    @unittest.skipUnless(engine_available(), "requires pinned chain-gang")
+    def test_engine_failure_is_not_reported_as_script_rejection(self):
+        cases = ((RuntimeError('adapter failed'), 'engine_error', 2),
+                 (ValueError('Error evaluating the script `Top of stack is false`'), 'rejected', 1))
+        for failure, expected, code in cases:
+            with self.subTest(status=expected):
+                out = StringIO()
+                with patch('fourthgraph.bsv.chain_gang.validate_at_heights', side_effect=failure), redirect_stdout(out):
+                    actual = main([str(EXAMPLE / 'spec.json'), str(EXAMPLE / 'candidate.json'),
+                                   '--archive', str(ARCHIVE)])
+                report = json.loads(out.getvalue())
+                self.assertEqual(actual, code)
+                self.assertEqual(report['status'], expected)
+                self.assertFalse(report['verified'])
 
     def test_all_input_outpoints_are_registered_across_transactions(self):
         # Opaque labels represent all inputs, including inputs outside CPN ports.

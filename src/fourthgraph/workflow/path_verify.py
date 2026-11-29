@@ -23,6 +23,10 @@ class PathError(ValueError):
     pass
 
 
+class EngineError(RuntimeError):
+    """Script verification could not be completed by the pinned engine."""
+
+
 def _object(value, required, optional=()):
     if not isinstance(value, dict) or set(required) - value.keys() or value.keys() - set(required) - set(optional):
         raise PathError(f"expected object with required {sorted(required)} and optional {sorted(optional)}")
@@ -310,13 +314,17 @@ def _register_spent_outpoints(seen, outpoints):
 
 def _replay_scripts(spec, steps, archive_path):
     from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
-    from fourthgraph.bsv.chain_gang import validate_at_heights
+    from fourthgraph.bsv.differential import is_chain_gang_script_rejection
     from fourthgraph.bsv.script import asm, push
     from fourthgraph.bsv.transaction import Transaction
 
-    metadata = chain_metadata()
-    if metadata.get("commit") != CONTEXT_PIN:
-        raise PathError("chain-gang does not match the required pin")
+    try:
+        metadata = chain_metadata()
+        if metadata.get("commit") != CONTEXT_PIN:
+            raise ValueError("chain-gang does not match the required pin")
+        from fourthgraph.bsv.chain_gang import validate_at_heights
+    except Exception as error:
+        raise EngineError(f"chain-gang unavailable: {error}") from error
     archive = _archive(archive_path, spec["archive_sha256"])
     results, produced, spent = [], {}, set()
     for row in steps:
@@ -356,8 +364,10 @@ def _replay_scripts(spec, steps, archive_path):
             validate_at_heights(tx, tuple(x[0] for x in parents.values()),
                                 spend_height=packet["payment"]["height"], activation_height=2,
                                 utxo_heights=tuple(heights))
-        except (ValueError, RuntimeError) as error:
-            raise PathError(f"chain-gang rejected {transition.name}: {error}") from error
+        except Exception as error:
+            if is_chain_gang_script_rejection(error):
+                raise PathError(f"chain-gang rejected {transition.name}: {error}") from error
+            raise EngineError(f"chain-gang verification failed for {transition.name}: {error}") from error
         evidence_by_input = {input_port: evidence_port for evidence_port, input_port in info["evidence_for"].items()}
         bound_inputs = []
         for port, vin in info["input_vins"].items():
@@ -549,6 +559,8 @@ def main(argv=None):
     try:
         report, code = check(args.spec, args.candidate, archive_path=args.archive,
                              mode=args.mode, simulate_joint=args.simulate_joint, approved_spec_sha256=args.spec_sha256)
+    except EngineError as error:
+        report, code = {"status": "engine_error", "reason": str(error), "verified": False}, 2
     except (PathError, SemanticError, CPNError, CompileError, OSError, ImportError, KeyError, TypeError, ValueError, UnicodeError) as error:
         report, code = {"status": "rejected", "reason": str(error), "verified": False}, 1
     print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))

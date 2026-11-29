@@ -42,6 +42,11 @@ def main(argv=None):
         compiled, mapping = compile_forth_cpn(args.source, target=args.target,
                                               allow_input_subsets=args.allow_input_subsets)
         model, _, _, _, warnings, graph, digest = compiled
+        if mapping['status'] == 'compiled' and mapping['artifact'] is not None and args.output is not None:
+            # Publish the artifact before reporting success. Never replace an
+            # existing file (including a symlink).
+            with args.output.open('xb') as output:
+                output.write(bytes.fromhex(mapping['artifact']['script_hex']))
         print(f"status: {mapping['status']}")
         print(f"target: {args.target}")
         print(f"source_identity: {model['source_identity']}")
@@ -57,8 +62,6 @@ def main(argv=None):
         artifact = mapping['artifact']
         if artifact is not None:
             script = bytes.fromhex(artifact['script_hex'])
-            if args.output is not None:
-                args.output.write_bytes(script)
             print(f"input_place_order: {' '.join(mapping['input_place_order'])}")
             print(f"script_bytes: {artifact['bytes']}")
             print(f"script_sha256: {artifact['sha256']}")
