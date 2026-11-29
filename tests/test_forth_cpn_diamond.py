@@ -371,7 +371,8 @@ class ForthDiamondTests(unittest.TestCase):
         from fourthgraph.workflow import forth_diamond_cli
         destination = self.folder / 'unsupported-platform'
         captured = StringIO()
-        with patch.object(forth_diamond_cli.sys, 'platform', 'unsupported-test-platform'):
+        from fourthgraph.workflow import atomic_publish
+        with patch.object(atomic_publish.sys, 'platform', 'unsupported-test-platform'):
             with redirect_stdout(captured):
                 code = forth_diamond_cli.main([str(self.path), '--output-dir', str(destination)])
         self.assertNotEqual(code, 0)

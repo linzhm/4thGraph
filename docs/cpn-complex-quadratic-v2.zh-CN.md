@@ -93,3 +93,5 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-complex-wi
 Gforth shim 与固定宽整数参考实现从有大小上限的包资源读取，然后由临时字节快照执行。报告摘要对应实际执行字节，不依赖仓库检出目录。
 
 `compile-forth-diamond --output-dir` 要求目标目录尚不存在。该命令先在私有目录准备完整产物，仅在布局编译成功后通过不覆盖目标的目录重命名发布；不支持的布局或发布失败不会修改目标路径。不具备所需不覆盖重命名能力的平台会拒绝发布。
+
+可用 `4thgraph cpn build-forth-quadratic projects/workflow-examples/joint-complex-quadratic/quadratic-calculator.fth --output NEW_DIRECTORY` 构建固定的二次检查包。目标路径必须尚不存在，包括空目录和符号链接。所有包文件先在私有目录准备，再使用同样的不覆盖目标重命名发布；不支持的平台会拒绝发布。序列化验证器依赖记录的 Wasmtime 版本和运行平台，运行前应独立批准清单摘要。该包不提供交易或授权机制。

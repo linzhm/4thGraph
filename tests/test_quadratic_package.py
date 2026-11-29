@@ -54,7 +54,6 @@ class QuadraticPackageTests(unittest.TestCase):
         shutil.copyfile(SOURCE, cls.source)
         shutil.copyfile(FORMULA, cls.source_dir / FORMULA.name)
         cls.package = cls.home / 'package'
-        cls.package.mkdir()
         # Existing direct compiler is the independent byte-for-byte baseline.
         compiled, _ = compile_forth_cpn(cls.source, target='local')
         model, _, variables, params, _, graph, _ = compiled
@@ -399,7 +398,6 @@ with open(os.environ['QUADRATIC_GUARD_MARKER'], 'w') as f:
         import wasmtime
         with TemporaryDirectory(prefix='4thgraph-build-count-') as temp:
             target = Path(temp) / 'out'
-            target.mkdir()
             with patch.object(forth_cpn, 'load_forth_graph', wraps=forth_cpn.load_forth_graph) as graph_load, \
                  patch.object(formula_constraints, 'compile_typed_model',
                               wraps=formula_constraints.compile_typed_model) as typed_compile, \
@@ -418,13 +416,12 @@ with open(os.environ['QUADRATIC_GUARD_MARKER'], 'w') as f:
         import wasmtime
         with TemporaryDirectory(prefix='4thgraph-unapproved-checker-') as temp:
             target = Path(temp) / 'out'
-            target.mkdir()
             # This is a valid empty WASM module, but not the approved checker.
             with patch.object(wasmtime, 'wat2wasm', return_value=b'\x00asm\x01\x00\x00\x00'), \
                  patch.object(wasmtime.Module, '__init__', side_effect=AssertionError('native compile called')):
                 with self.assertRaisesRegex(quadratic_package.UnsupportedPackage, 'approved quadratic verifier'):
                     quadratic_package.build_forth_quadratic(SOURCE, target)
-            self.assertEqual(list(target.iterdir()), [])
+            self.assertFalse(target.exists())
 
     def test_artifact_tampering_is_rejected(self):
         for name in ('candidate.script', 'checker.wasm', 'checker.cwasm'):
@@ -551,23 +548,67 @@ with open(os.environ['QUADRATIC_GUARD_MARKER'], 'w') as f:
         (changed / SOURCE.name).write_bytes(SOURCE.read_bytes() + b'\n\\ identity changed\n')
         shutil.copyfile(FORMULA, changed / FORMULA.name)
         output = self.home / 'changed-output'
-        output.mkdir()
         result = subprocess.run(command + [str(changed / SOURCE.name), '--output', str(output)], cwd=ROOT,
                                 env=self.base_env, capture_output=True, text=True, timeout=60)
         self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
-        self.assertEqual(list(output.iterdir()), [])
+        self.assertFalse(output.exists())
 
 
     def test_failed_publish_preserves_existing_empty_directory(self):
         from fourthgraph.workflow.quadratic_package import build_forth_quadratic
-        with TemporaryDirectory(prefix='4thgraph-failed-publish-') as temporary:
+        with TemporaryDirectory(prefix='4thgraph-existing-publish-') as temporary:
             destination = Path(temporary) / 'existing'
             destination.mkdir()
-            with patch.object(Path, 'rename', side_effect=OSError('injected rename failure')):
-                with self.assertRaisesRegex(OSError, 'injected rename failure'):
-                    build_forth_quadratic(SOURCE, destination)
+            identity = destination.stat().st_ino
+            with self.assertRaisesRegex(ValueError, 'must not already exist'):
+                build_forth_quadratic(SOURCE, destination)
             self.assertTrue(destination.is_dir())
+            self.assertEqual(destination.stat().st_ino, identity)
             self.assertEqual(list(destination.iterdir()), [])
+
+    def test_package_rejects_existing_and_dangling_symlinks(self):
+        from fourthgraph.workflow.quadratic_package import build_forth_quadratic
+        with TemporaryDirectory(prefix='4thgraph-package-links-') as temporary:
+            root = Path(temporary)
+            real = root / 'real'
+            real.mkdir()
+            (real / 'owned').write_bytes(b'caller data')
+            for target in (real, root / 'does-not-exist'):
+                link = root / ('link-' + target.name)
+                link.symlink_to(target, target_is_directory=True)
+                with self.assertRaisesRegex(ValueError, 'must not already exist'):
+                    build_forth_quadratic(SOURCE, link)
+                self.assertTrue(link.is_symlink())
+            self.assertEqual((real / 'owned').read_bytes(), b'caller data')
+            self.assertFalse((root / 'does-not-exist').exists())
+
+    def test_failed_package_rename_leaves_no_partial_destination(self):
+        from fourthgraph.workflow import quadratic_package
+        with TemporaryDirectory(prefix='4thgraph-failed-rename-') as temporary:
+            root = Path(temporary)
+            destination = root / 'new'
+            with patch.object(quadratic_package, '_rename_new_directory', side_effect=OSError('injected failure')):
+                with self.assertRaisesRegex(OSError, 'injected failure'):
+                    quadratic_package.build_forth_quadratic(SOURCE, destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_late_package_destination_collision_is_not_replaced(self):
+        from fourthgraph.workflow import quadratic_package
+        with TemporaryDirectory(prefix='4thgraph-late-collision-') as temporary:
+            root = Path(temporary)
+            destination = root / 'new'
+            original = quadratic_package._rename_new_directory
+            def race(source, target):
+                target.mkdir()
+                (target / 'foreign').write_bytes(b'caller data')
+                return original(source, target)
+            with patch.object(quadratic_package, '_rename_new_directory', side_effect=race):
+                with self.assertRaises(OSError):
+                    quadratic_package.build_forth_quadratic(SOURCE, destination)
+            self.assertEqual((destination / 'foreign').read_bytes(), b'caller data')
+            self.assertEqual({item.name for item in destination.iterdir()}, {'foreign'})
+            self.assertEqual({item.name for item in root.iterdir()}, {'new'})
 
     def test_package_does_not_overwrite_existing_certificate(self):
         path = self.home / 'existing-certificate.json'

@@ -8,12 +8,14 @@ import argparse
 from hashlib import sha256
 from importlib.metadata import version
 import json
+import os
 from pathlib import Path
 import platform
 import re
 import sys
 from tempfile import TemporaryDirectory
 
+from fourthgraph.workflow.atomic_publish import rename_new_directory as _rename_new_directory
 from fourthgraph.workflow.path_verify import PathError, _json, _read
 
 SCHEMA = '4thgraph.forth-quadratic-package/1'
@@ -43,12 +45,9 @@ def build_forth_quadratic(source, output):
     import wasmtime
 
     source = Path(source).resolve(strict=True)
-    requested = Path(output)
-    if requested.is_symlink():
-        raise PathError('output directory must not be a symlink')
-    output = requested.resolve()
-    if output.exists() and (not output.is_dir() or any(output.iterdir())):
-        raise PathError('output directory must be empty')
+    output = Path(output).absolute()
+    if os.path.lexists(output):
+        raise PathError('output directory must not already exist')
     graph, shares, source_id = load_forth_graph(source)
     model, _, variables, parameters, warnings, graph, source_digest = compile_typed_model(
         graph, shares, source_id=source_id, root=source.parent)
@@ -74,7 +73,8 @@ def build_forth_quadratic(source, output):
         raise UnsupportedPackage('compiled checker exceeds package artifact size limit')
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='quadratic-package-', dir=output.parent) as tmp:
-        stage = Path(tmp)
+        stage = Path(tmp) / 'artifacts'
+        stage.mkdir()
         (stage / 'candidate.script').write_bytes(script)
         (stage / 'checker.wasm').write_bytes(wasm)
         (stage / 'checker.cwasm').write_bytes(serialized)
@@ -109,11 +109,9 @@ def build_forth_quadratic(source, output):
         }
         (stage / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n', encoding='utf-8')
         manifest_entry = _entry(stage / 'manifest.json')
-        if output.exists() and (not output.is_dir() or any(output.iterdir())):
-            raise PathError('output directory must remain empty')
-        # Rename over an existing empty directory where the platform permits it.
-        # Never delete the caller's directory first: if rename fails it remains.
-        stage.rename(output)
+        # Publish complete files without replacing any pre-existing or late-created path.
+        # TemporaryDirectory cleans only the private staging parent if this fails.
+        _rename_new_directory(stage, output)
     return {'status': 'built', 'output': str(output), 'manifest_sha256': manifest_entry['sha256'], 'manifest': manifest_entry,
             'artifacts': manifest['artifacts'], 'source': manifest['source'],
             'source_inputs': manifest['source_inputs'],
@@ -202,7 +200,7 @@ def solve_packaged_quadratic(package, coefficients, *, domain='real', certificat
 def build_main(argv=None):
     parser = argparse.ArgumentParser(prog='4thgraph cpn build-forth-quadratic', description=__doc__)
     parser.add_argument('source', type=Path)
-    parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--output', required=True, type=Path, help='publish to a new directory that does not exist')
     args = parser.parse_args(argv)
     try:
         report, code = build_forth_quadratic(args.source, args.output), 0
