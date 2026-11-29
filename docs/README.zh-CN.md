@@ -53,7 +53,7 @@ flowchart LR
 
 递归证明面向**每一步都要验证状态来源、而历史又会不断增长**的应用。已有串行例子让后续花费携带前序交易字节并回查部署根，阶段越多，见证越长。递归方案从可信的初始状态或发行锚开始，由新证明验证前序证明和本次转换，再把前序证明认证的状态绑定到当前输入，并约束下一状态。这让验证者有机会用一份证明检查累积的历史关系，证明成本和链上验证开销仍需针对实际电路测量。交易是否入块、输出是否仍可花费，仍以节点验证的链状态为准。[当前串行验证](language/specification.md#交易声明) · [证明计数器](../projects/proof-counter/README.zh-CN.md)
 
-当前工具链已经支持有界状态关系的证明构建。**递归证明和跨阶段联合选择仍在研究。** 项目希望把交易切分和每阶段的验证后端一起搜索，在授权、数据可用性和隐私要求成立时，再比较证明体积、出证时间、整路交易成本和确认依赖。[路线图](toolchain.md#路线图)
+分阶段 CPN 规划器已能比较受支持的有界工作流布局，以及 Script、透明 R1CS 和 Groth16。通用递归与自动发现切点仍在路线图中。[工作流与验证统一设计](design/README.zh-CN.md) · [路线图](toolchain.md#路线图)
 
 <a name="build-and-measure"></a>
 
@@ -132,6 +132,17 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/spen
 
 花费评估按各向量中「资金交易加花费交易」的最大序列化字节数，对通过验收的候选排名。路径总字节使用同一向量的两笔交易。锁、见证、资金交易和花费交易各自的峰值可能来自不同向量。报告也记录引擎提交、Script 摘要和交易 ID。所报栈峰值来自公式评估，完整花费的栈峰值尚未测量。[工作流复放](toolchain.md#复放与编译) · [Agent skill](../skills/4thgraph/SKILL.md)
 
+在花费请求中加上 `"attribution":true`，可以记录实际锁定脚本中深度检查、编译公式和输出检查三个互不重叠的区间。每个夹具用例还记录见证和资金、结算两笔交易的总字节数，单列 CompactSize 长度前缀和其余序列化字段。总账只计一次锁定脚本。差值要求两份方案有相同夹具用例及明确声明的同名角色。缺少角色时差值为 `null`，缺少用例或基线时标为 `baseline_unavailable`。证明测量和完整花费的栈峰值标为未测。
+
+```sh
+mkdir -p workspace/tuning
+printf '%s\n' '{"fixture":"square","evaluation":"spend","attribution":true,"plans":[{},{"passes":["stack"]}]}' |
+  4thgraph experiment run - > workspace/tuning/square-attribution.json
+4thgraph experiment replay workspace/tuning/square-attribution.json
+```
+
+在固定版引擎上，两份候选各通过了 11 个正向用例和 11 个拒绝用例。第一组用例中，公式从 6 B 缩到 3 B，资金与结算交易合计从 133 B 缩到 130 B。
+
 要把上面的两轮 Bézier 实验接到完整花费上，在第一轮请求中加 `"evaluation":"spend"`。各候选固定同一份 Forth 和交易上下文，跑同一组 625 个向量。链接后的锁同时检查位置和切向量。拒绝用例分别覆盖只改变位置和只改变切向量的情况。花费回执随报告进入 `next` 和 `replay`。
 
 比较终端栈调度时加 `"trace":true`。报告用 `formula_slots` 把最后一份公式快照的节点关联到图槽位。在 `trace.target_stack_plan` 中，`steps` 记录实际选中的执行顺序、操作数排布、每步前后的抽象栈槽和 Script 字节范围。经过栈调整后，`operation_offset` 指向实际操作的起始字节。最后的 `finish` 记录返回值排布和清理。报告标明选中源码顺序还是束搜索顺序。后续请求沿用追踪开关，重放会核对追踪、Script、测试判定、确定性成本和排名。开启追踪会增加所测的编译耗时。
@@ -185,10 +196,10 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/poin
 
 | 目标 | 文档 |
 | --- | --- |
-| 构建第一个合约 | [用 Agent 开始](../README.zh-CN.md#start-with-agent) · [安装 CLI 和 skill](install.md) · [可运行项目](../projects/README.zh-CN.md) |
+| 构建第一个合约 | [用 Agent 开始](../README.zh-CN.md#start-with-agent) · [安装 CLI 和 skill](install.zh-CN.md) · [可运行项目](../projects/README.zh-CN.md) |
 | 选择、验证和复跑优化候选 | [Agent 开发与调优循环](#agent-tuning-loop) |
 | 用 Forth 写 BSV 合约 | [SDL 规范、语法书和标准库](language/README.md) |
-| 编译并复放交易工作流 | [工具链手册](toolchain.md) · [Regtest 环境](infrastructure.md) · [Chronicle 回归测试](chronicle-regression.md) |
+| 编译并复放交易工作流 | [CPN 规划、调优与验证](../skills/4thgraph/references/cpn.zh-CN.md) · [工具链手册](toolchain.md) · [Regtest 环境](infrastructure.md) · [Chronicle 回归测试](chronicle-regression.md) |
 | 检查外部提供的 CPN 路径 | [路径检查与 Script 复放](cpn-path-verification.zh-CN.md) |
 | 编译多方规则并检查绑定缺口 | [多方 Forth 离线夹具](cpn-joint-fixture.zh-CN.md) |
 | 复验双输入见证和输出绑定 | [离线绑定实验](cpn-bound-fixture.zh-CN.md) |
@@ -198,6 +209,7 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/poin
 | 组合绑定源码的复数二次关系 | [V2 复数二次示例](cpn-complex-quadratic-v2.zh-CN.md) · [确定性对照实验](cpn-deterministic-experiment.zh-CN.md) |
 | 用 Forth 求解 Q 线性关系并在 WASM 中独立验证证书 | [Q 求解和完备性证书检查](cpn-linear-q-certificate.zh-CN.md) · [原始 funding 交易复放](cpn-linear-raw-spend.zh-CN.md) |
 | 生成或验证证明 | [证明计数器](../projects/proof-counter/README.zh-CN.md) · [BLS12-381 Groth16](groth16-bls12-381.md) · [Winterfell SHA-256 STARK](../projects/stark-winterfell-sha256/README.zh-CN.md) |
+| 了解交易断言及逐迁移验证 | [工作流与验证统一设计](design/README.zh-CN.md) |
 | 接入钱包和签名器 | [钱包 SDK](../sdk/README.zh-CN.md) |
 | 查阅或复现实测结果 | [项目成果](../showcase/README.md) · [完整交易基准](benchmark.zh-CN.md) |
 | 查找源码、夹具和工作区 | [仓库目录](repository-layout.md) |

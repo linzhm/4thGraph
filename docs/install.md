@@ -1,6 +1,33 @@
 # Install 4thGraph
 
+[简体中文](install.zh-CN.md) · [Documentation index](README.md)
+
 Install the CLI for direct use from a terminal, CI, or a script. Install the Agent Skill in Codex to give it a workflow for authoring Forth, compiling, and checking the result.
+
+## Standalone executable
+
+The native build packages an executable with its runtime and pinned chain-gang. The manual **Build compiler binaries** workflow targets Ubuntu 22.04 x86_64 and macOS 15 arm64, using the same compiler wheel for both. For a same-repository review branch, the `build-compiler-binaries` label requests a build. Each platform's CI artifact contains a tarball, its checksum and a smoke-test receipt. The macOS trial package uses ad hoc signing.
+
+Check the checksum, extract the archive, and use the executable alongside its `_internal` directory.
+
+```sh
+shasum -a 256 -c 4thgraph-*.tar.gz.sha256
+tar -xzf 4thgraph-*.tar.gz
+./4thgraph/4thgraph --version
+./4thgraph/4thgraph inspect contract.fth
+./4thgraph/4thgraph build contract.fth --entry lock --optimize safe
+```
+
+Use `--kind script-builder` for a parameterless Script constructor. `build --request FILE` accepts JSON with schema `4thgraph.build-request/1`, `source`, `entry`, and optional `kind`, `bindings` (hex by name), and `options`. A filename resolves relative to the request file. Pass `-` to read from stdin and resolve filenames from the working directory. JSON requests, experiment reports, and fixed plans reject duplicate keys at any depth. New compiler entry points return one JSON document, with source positions when the frontend identifies them. Python callers can use `fourthgraph.compiler.api.BuildRequest` and `build`.
+
+```sh
+./4thgraph/4thgraph experiment run tuning.json > report.json
+./4thgraph/4thgraph experiment pin report.json --candidate "$CANDIDATE_ID" > selected.json
+./4thgraph/4thgraph build --plan selected.json
+./4thgraph/4thgraph validate-spend spend.json
+```
+
+The `validate-spend` request uses schema `4thgraph.spend-request/1`. Supply `transaction_hex`, `parents` as an array of complete parent transaction hex strings, `utxo_heights` in input order, and integer `spend_height` and `activation_height`. Exit codes are 0 for acceptance, 3 for a script or transaction rejection (such as outputs exceeding inputs), 2 for a request error, and 1 for an engine error (including installation or execution failures). The receipt records the supplied heights and the engine's source commit. Use the regtest tools for node admission and confirmation checks.
 
 ## CLI
 
@@ -35,6 +62,8 @@ Use `--mode fused` to require a single post-deployment spend, or `--mode split` 
 ```
 
 Use the same checkout revision for the CLI and skill. Use `4thgraph-circuit` to emit Circom and `4thgraph-verify` to build a `relation:` declaration. Run funded replay with the checkout's [regtest workflow](toolchain.md#复放与编译), BSV Node, and the pinned chain-gang build. [Syntax book](language/syntax.md) · [Verification paths](language/stdlib.md#verification-paths)
+
+Run `4thgraph cpn --help` for staged work. Use `plan` to compare layouts and stage proof backends, `tune` to compare lowering profiles, and `replay` and `verify` to produce and check a funded-test receipt. [Runnable CPN guide](../skills/4thgraph/references/cpn.md)
 
 Install the Python package from the checkout when developing against the SDK or Python API:
 

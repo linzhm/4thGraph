@@ -12,9 +12,9 @@ from types import MappingProxyType
 
 from fourthgraph.bsv.pushtx import PUBLIC, binding_der
 from fourthgraph.bsv.script import asm, encode_num, is_compressed_public_key, number, push, without_codeseparators
-from fourthgraph.bsv.transaction import CHRONICLE, FORKID, SIGHASH_ALL, Input, Output, Transaction, hash256, preimage_forkid, preimage_otda
+from fourthgraph.bsv.transaction import CHRONICLE, FORKID, SIGHASH_ALL, Input, Outpoint, Output, Transaction, hash256, preimage_forkid, preimage_otda
 
-from fourthgraph.compiler.ranges import NUMERIC_TYPES
+from fourthgraph.compiler.api import word_artifact
 from fourthgraph.compiler.source import (
     GATE_BOUNDARIES, PROJECT_DESCRIPTION, PROJECT_NAME, PROJECT_VERSION, CompileError, ParentOutput, Plan,
     FUSED_PREFIX, SourceCompiler, Template, Workflow, WORKFLOW_CHOICES, availability, evaluate, fused_template, fusion_constraints, gate_constraints,
@@ -22,8 +22,8 @@ from fourthgraph.compiler.source import (
 )
 from fourthgraph.compiler.lowering import BASELINE, OPTIMIZATIONS, compile_word
 from fourthgraph.compiler.pels_language import WORDS as PELS_WORDS
-from fourthgraph.compiler.stack_schedule import Graph
-from fourthgraph.stdlib import capabilities as library_capabilities, describe_export
+from fourthgraph.compiler.script.graph import Graph
+from fourthgraph.stdlib import capabilities as library_capabilities
 from fourthgraph.workflow.transaction_graph import TransactionGraph
 from fourthgraph.workflow.cpn import from_build as transaction_plan, mermaid as plan_mermaid
 from fourthgraph.compiler.wordsets import U32, capabilities, push_value
@@ -249,15 +249,6 @@ def work_lock(index, code, owner, join_code, data_prefix, versions):
                      + push(join_code) + asm("OP_CAT OP_SWAP OP_CAT OP_HASH256"))
     return (begin(versions) + single_input() + push(index.to_bytes(4, "little")) + check_field(CURRENT_OUTPOINT + 32, 4)
             + authorize(owner) + validate_u32() + code + output_vector + check_field(OUTPUTS_HASH) + finish())
-
-
-@dataclass(frozen=True)
-class Outpoint:
-    txid: bytes  # Transaction hash in wire order.
-    vout: int
-
-    def text(self):
-        return f"{self.txid[::-1].hex()}:{self.vout}"
 
 
 @dataclass(frozen=True)
@@ -769,7 +760,7 @@ def estimate_cost(contracts):
     if not workflow and program.gate is not None:
         data[program.gate.input] = 0
     for step in contracts.plan.templates:
-        draft = contracts.prepare(step.name, done) if workflow else contracts._prepare(step.name, done, data, estimate=True)
+        draft = contracts.estimate_draft(step.name, done) if workflow else contracts._prepare(step.name, done, data, estimate=True)
         tx = draft.seal(lambda _: fake_der)
         done[step.name] = tx
         depths[step.name] = 1 + max(depths[ref.step] for ref in step.inputs)
@@ -1010,81 +1001,12 @@ def compile_search(program, keys, task_id, *, source_bytes, mode="auto", gate_bo
     }
 
 
-def main():
-    if sys.argv[1:3] == ["cpn", "build-forth-quadratic"]:
-        from fourthgraph.workflow.quadratic_package import build_main as quadratic_build_main
-        return quadratic_build_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "solve-forth-quadratic"]:
-        from fourthgraph.workflow.forth_quadratic import main as quadratic_main
-        return quadratic_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "solve-forth-bivariate"]:
-        from fourthgraph.workflow.bivariate_quadratic import main as bivariate_main
-        return bivariate_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "build-forth-wasm"]:
-        from fourthgraph.workflow.forth_wasm import main as forth_wasm_main
-        return forth_wasm_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "compile-forth-diamond"]:
-        from fourthgraph.workflow.forth_diamond_cli import main as forth_diamond_main
-        return forth_diamond_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "compile-forth-cpn"]:
-        from fourthgraph.workflow.forth_cpn_compile import main as forth_cpn_main
-        return forth_cpn_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "evaluate-complex-wide"]:
-        from fourthgraph.workflow.complex_wide_reference import main as wide_main
-        return wide_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "verify-complex-quadratic"]:
-        from fourthgraph.workflow.gaussian_certificate import main as quadratic_verify_main
-        return quadratic_verify_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "evaluate-complex-quadratic"]:
-        from fourthgraph.workflow.complex_quadratic import main as quadratic_main
-        return quadratic_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "spend-linear-raw"]:
-        from fourthgraph.workflow.linear_raw_spend import main as raw_spend_main
-        return raw_spend_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "replay-linear-transaction"]:
-        from fourthgraph.workflow.linear_transaction import main as replay_main
-        return replay_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "solve-linear"]:
-        from fourthgraph.workflow.linear_solver import main as solver_main
-        return solver_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "verify-linear-certificate"]:
-        from fourthgraph.workflow.linear_certificate import main as certificate_main
-        return certificate_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "evaluate-linear"]:
-        from fourthgraph.workflow.linear_constraints import main as linear_main
-        return linear_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "evaluate-formulas"]:
-        from fourthgraph.workflow.formula_constraints import main as formulas_main
-        return formulas_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "check-bound-fixture"]:
-        from fourthgraph.workflow.joint_binding import main as binding_main
-        return binding_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "check-joint-fixture"]:
-        from fourthgraph.workflow.joint_fixture import main as joint_main
-        return joint_main(sys.argv[3:])
-    if sys.argv[1:3] == ["cpn", "verify-path"]:
-        from fourthgraph.workflow.path_verify import main as path_main
-        return path_main(sys.argv[3:])
-    if sys.argv[1:2] == ["contract"]:
-        from fourthgraph.workflow.contract_plan import main as contract_main
-        return contract_main(sys.argv[2:])
-    if sys.argv[1:2] == ["script-build"]:
-        from fourthgraph.compiler.script_builder import main as script_build_main
-        return script_build_main(sys.argv[2:])
-    if sys.argv[1:2] == ["curve-multiply"]:
-        from fourthgraph.workflow.curve_cli import main as curve_main
-        return curve_main(sys.argv[2:])
-    if sys.argv[1:2] == ["preimage-constructor"]:
-        from fourthgraph.workflow.preimage_constructor import main as constructor_main
-        return constructor_main(sys.argv[2:])
-    if sys.argv[1:2] == ["pels-witness"]:
-        from fourthgraph.workflow.pels import witness_main
-        return witness_main(sys.argv[2:])
-    cli = argparse.ArgumentParser(prog=PROJECT_NAME, description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: cpn build-forth-quadratic, cpn solve-forth-quadratic, cpn solve-forth-bivariate, cpn build-forth-wasm, cpn compile-forth-diamond, cpn compile-forth-cpn, cpn evaluate-complex-wide, cpn verify-complex-quadratic, cpn evaluate-complex-quadratic, cpn spend-linear-raw, cpn replay-linear-transaction, cpn solve-linear, cpn verify-linear-certificate, cpn evaluate-linear, cpn evaluate-formulas, cpn verify-path, cpn check-joint-fixture, cpn check-bound-fixture, contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
-    if sys.argv[1:2] == ["experiment"]:
-        from fourthgraph.benchmark.experiment import main as experiment_main
-        return experiment_main(sys.argv[2:])
+def legacy_main(argv=None, *, cpn_action=None):
+    cli = argparse.ArgumentParser(prog=f"{PROJECT_NAME} cpn {cpn_action}" if cpn_action else PROJECT_NAME,
+                                  description=PROJECT_DESCRIPTION,
+                                  epilog="Subcommands: inspect, build, cpn, contract, experiment, validate-spend, script-build, "
+                                         "pels-witness, preimage-constructor, curve-multiply."
+                                  if not cpn_action else None)
     cli.add_argument("source", type=Path, nargs="?")
     action = cli.add_mutually_exclusive_group()
     action.add_argument("--capabilities", action="store_true", help="list the supported Forth and BSV words")
@@ -1103,19 +1025,30 @@ def main():
                      default="bip143", help="preimage policy for staged workflows and PELS locks")
     cli.add_argument("--pels-successor-state", metavar="HEX",
                      help="link an --entry state/amount rule to the PELS successor template with this initial state")
-    cli.add_argument("--optimize", choices=OPTIMIZATIONS, default=BASELINE)
+    if cpn_action == "tune":
+        cli.set_defaults(optimize=BASELINE)
+        cli.add_argument("--optimizations", nargs="+", choices=OPTIMIZATIONS, default=(BASELINE, "safe", "stack"),
+                         help="compiler lowering profiles to compare (defaults to baseline, safe, stack)")
+    else:
+        cli.add_argument("--optimize", choices=OPTIMIZATIONS, default=BASELINE)
     cli.add_argument("--join-witness", choices=JOIN_WITNESSES)
     cli.add_argument("--gate-boundary", choices=GATE_BOUNDARIES, default="auto")
     cli.add_argument("--search", action="store_true", help="enumerate permitted transaction boundaries and witness layouts")
     cli.add_argument("--objective", choices=OBJECTIVES)
     cli.add_argument("--max-tx-bytes", type=int, help="maximum estimated serialized transaction size in a staged workflow")
     cli.add_argument("--explain", action="store_true", help="show the candidates and how the plan was chosen")
+    cli.add_argument("--backend-catalog", type=Path, help="stage proof setups and evidence compositions")
+    cli.add_argument("--select-candidate", nargs=2, metavar=("REPORT", "ID"), help="rebuild an exact candidate")
+    cli.add_argument("--max-lock-bytes", type=int, help="maximum deployment or continuation lock in evidence search")
+    cli.add_argument("--max-constraints", type=int, help="maximum constraints per stage circuit")
     cli.add_argument("--keys", type=Path, help="JSON map of role to compressed public key hex")
     cli.add_argument("--task-id", help="32-byte hex data identifier")
     cli.add_argument("--current", type=int, help="initial deployed u32 for a staged workflow")
     cli.add_argument("--available-data", nargs="*")
     cli.add_argument("--available-authorizers", nargs="*")
-    args = cli.parse_args()
+    if cpn_action:
+        cli.set_defaults(search=True, explain=True)
+    args = cli.parse_args(argv)
     if args.objective and not args.search:
         cli.error("--objective requires --search")
     if args.max_tx_bytes is not None and not args.search:
@@ -1131,12 +1064,20 @@ def main():
         if args.optimize != BASELINE or args.assume_input_ranges:
             cli.error("entry optimization and range options do not apply to PELS successor linking")
     if args.capabilities:
-        from fourthgraph.compiler.curve_windows import CURVES, scalar_plans
+        from fourthgraph.compiler.kernels.curve_windows import CURVES, scalar_plans
+        from fourthgraph.workflow.cpn_cli import EXPLORATION_COMMANDS
+        from fourthgraph.workflow.proof_planner import STAGE_BACKENDS
 
         print(json.dumps({"project": PROJECT_NAME, "compiler_version": PROJECT_VERSION, "description": PROJECT_DESCRIPTION,
                           **capabilities(), "libraries": library_capabilities(),
                           "optimizations": OPTIMIZATIONS, "join_witnesses": JOIN_WITNESSES,
                           "topologies": ("parallel", "gated-parallel", "workflow"), "workflow_modes": WORKFLOW_CHOICES,
+                          "cpn": {"commands": ("plan", "tune", "tune-model", "verify-model", "test-keys", "replay", "verify", "workbench",
+                                                "check-model", "lower-model", "design", "inspect-cctp",
+                                                "fixture-workbench", "fixture-declaration", "verify-fixture",
+                                                "inspect-evidence", *EXPLORATION_COMMANDS),
+                                  "stage_backends": STAGE_BACKENDS,
+                                  "nested_proofs": "planning-only", "recursive_lineage": "statement-only"},
                           "workflow_sighash_families": {**{name: f"{flag:02x}" for name, flag in SIGHASH_FAMILIES.items()},
                                                        "both": [f"{flag:02x}" for flag in SIGHASH_FAMILIES.values()]},
                           "pels_sighash_policies": (*SIGHASH_FAMILY_OPTIONS, "auto"),
@@ -1174,7 +1115,7 @@ def main():
             except ValueError:
                 cli.error(f"byte binding {name!r} requires hexadecimal byte pairs")
         if args.pels_successor_state is not None:
-            from fourthgraph.compiler.script_builder import ScriptBuilder
+            from fourthgraph.compiler.script.builder import ScriptBuilder
             from fourthgraph.workflow.pels import compile_successor
 
             try:
@@ -1189,6 +1130,26 @@ def main():
             display_build(build_artifact(result, source_bytes), args)
             return
         source = SourceCompiler(source_bytes.decode(), source_path=args.source, bindings=bindings)
+        evidence_options = (cpn_action is not None or args.backend_catalog is not None or args.select_candidate is not None or
+                            args.max_lock_bytes is not None or args.max_constraints is not None)
+        if any(limit is not None and limit <= 0 for limit in (args.max_tx_bytes, args.max_lock_bytes,
+                                                             args.max_constraints)):
+            cli.error("evidence budgets must be positive")
+        if evidence_options and (args.entry or not source.stages):
+            cli.error("evidence options require a staged workflow")
+        if source.stage_verification_declared and (source.relation or not source.stages):
+            cli.error("stage verification declarations require a staged workflow")
+        if args.select_candidate:
+            from fourthgraph.workflow.proof_planner import rebuild_candidate
+
+            report, identity = args.select_candidate
+            with TemporaryDirectory(prefix="4thgraph-evidence-") as scratch:
+                _, result = rebuild_candidate(source, json.loads(Path(report).read_text()),
+                                              identity, scratch, args.backend_catalog)
+            display_build(result, args)
+            return
+        if source.recursions and not source.stages and not args.entry:
+            cli.error("recursive predicates require a registered workflow verifier")
         if args.entry is not None:
             entry = args.entry.casefold()
             word = source.words.get(entry)
@@ -1204,21 +1165,7 @@ def main():
                 return
             if args.sighash_family != "bip143":
                 cli.error("--sighash-family requires a staged workflow or PELS lock")
-            compiled = compile_word(word, args.optimize, spend_entry=True,
-                                    check_input_ranges=not args.assume_input_ranges)
-            result = {"project": PROJECT_NAME, "compiler_version": PROJECT_VERSION, "schema_version": 1,
-                      "entry": word.name, "takes": word.takes, "gives": word.gives,
-                      "enabled_optional_wordsets": source.optional_wordsets, "optimization": args.optimize,
-                      "script_hex": compiled.script.hex(), **compiled.describe()}
-            if source.library_imports:
-                result["libraries"] = tuple(map(asdict, source.library_imports))
-            if entry in source.imported_words:
-                result["library_export"] = describe_export(*source.imported_words[entry])
-            if word.ranges:
-                result["ranges"] = {item.name: {"base": item.base, "lower": item.lower,
-                                                "upper_exclusive": item.upper} for item in word.ranges}
-            if any(slot.kind in NUMERIC_TYPES for slot in word.slots(word.takes)):
-                result["input_range_checks"] = "assumed" if args.assume_input_ranges else "emitted"
+            result = word_artifact(source, entry, optimize=args.optimize, assume_input_ranges=args.assume_input_ranges)
         else:
             if args.keys is None:
                 cli.error("transaction builds require --keys")
@@ -1247,10 +1194,29 @@ def main():
                 if (args.task_id is not None or args.join_witness or args.gate_boundary != "auto"
                         or args.available_data is not None):
                     cli.error("staged workflows do not accept parallel workflow options")
+                workflow = source.workflow()
+                if workflow.proof_declared or evidence_options:
+                    from fourthgraph.workflow.proof_planner import compile_evidence_plans
+
+                    with TemporaryDirectory(prefix="4thgraph-evidence-") as scratch:
+                        chosen, result = compile_evidence_plans(
+                            source, keys, args.current, scratch, mode=args.mode, target=args.target,
+                            optimization=args.optimize, objective=args.objective or "path-bytes",
+                            available_authorizers=args.available_authorizers, sighash_family=args.sighash_family,
+                            catalog=args.backend_catalog, max_tx_bytes=args.max_tx_bytes,
+                            max_lock_bytes=args.max_lock_bytes, max_constraints=args.max_constraints,
+                            optimizations=getattr(args, "optimizations", None),
+                        )
+                    if chosen is None:
+                        if args.explain and not (args.cpn or args.cpn_plan):
+                            print(json.dumps(result, indent=2, sort_keys=True))
+                        cli.error("no workflow evidence candidate is eligible")
+                    display_build(result, args)
+                    return
                 from fourthgraph.workflow.workflow_contract import compile_workflow
 
                 result, report = compile_workflow(
-                    source.workflow(), keys, args.current, source_bytes=source_bytes, mode=args.mode,
+                    workflow, keys, args.current, source_bytes=source_bytes, mode=args.mode,
                     target=args.target, optimization=args.optimize, available_authorizers=args.available_authorizers,
                     search=args.search, objective=args.objective or "path-bytes", max_tx_bytes=args.max_tx_bytes,
                     sighash_family=args.sighash_family,
@@ -1285,9 +1251,17 @@ def main():
             result = build_artifact(result, source_bytes)
     except CompileError as error:
         cli.error(f"{args.source}: {error}")
-    except (OSError, ValueError) as error:
+    except (KeyError, OSError, ValueError) as error:
         cli.error(str(error))
     display_build(result, args)
+
+
+def main(argv=None, *, cpn_action=None):
+    if cpn_action is not None:
+        return legacy_main(argv, cpn_action=cpn_action)
+    from fourthgraph.cli import main as dispatch
+
+    return dispatch(argv)
 
 
 if __name__ == "__main__":

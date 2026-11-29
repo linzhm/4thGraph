@@ -1,0 +1,1242 @@
+{
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  },
+  "changed_statements": {
+    "changed_public_slot_0": [
+      "10",
+      "16",
+      "25",
+      "36",
+      "49"
+    ],
+    "changed_public_slot_1": [
+      "9",
+      "17",
+      "25",
+      "36",
+      "49"
+    ],
+    "changed_public_slot_2": [
+      "9",
+      "16",
+      "26",
+      "36",
+      "49"
+    ],
+    "changed_public_slot_3": [
+      "9",
+      "16",
+      "25",
+      "37",
+      "49"
+    ],
+    "changed_public_slot_4": [
+      "9",
+      "16",
+      "25",
+      "36",
+      "50"
+    ],
+    "reordered_public_inputs": [
+      "16",
+      "9",
+      "25",
+      "36",
+      "49"
+    ]
+  },
+  "curve": "BLS12-381",
+  "fixture_sha256": "8f3a8a5acae100fe49df73758a34136597ddf0b7c3db217156b4135185407e4a",
+  "fourthgraph": {
+    "artifact_sha256": "1704370ff466db34c9dd1e183e3d423f1a6a24bc641d95d3ea36fc0b8ef56876",
+    "compile_ms": 6473.062,
+    "reference_plan_sha256": "b54e9926677d2968207d7396e2de9b90cc3d62d7f389c72fd8a807c94fe446c0",
+    "witness_layout": "projective-cofactor"
+  },
+  "modulo_threshold_bits": 6400,
+  "nchain_revision": "fc20fb743edbc5bc5aba9d16625d50d1f50a3ef4",
+  "node_version": 101020300,
+  "public_arity": 5,
+  "public_input_max_multipliers": [
+    "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+    "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+    "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+    "52435875175126190479447740508185965837690552500527637822603658699938581184513",
+    "52435875175126190479447740508185965837690552500527637822603658699938581184513"
+  ],
+  "replays": {
+    "4thgraph-projective-cofactor": [
+      {
+        "accepted": {
+          "chain_gang": true,
+          "chain_gang_error": null,
+          "chain_gang_median_ms": 47.317007,
+          "expected": true,
+          "node": {
+            "admission": {
+              "block": "3367ef1e6db4d4a0a701654aa72955a2c4cde829807d13354ffa2bec02b3c6ed",
+              "bytes": 1510,
+              "height": 728,
+              "mempool": true,
+              "mined": true,
+              "txid": "0207ee9666080fe69a844e6810f9cb9773766ab48dc5419e28ae154e63b56bc9"
+            },
+            "input": true,
+            "rpc_median_ms": 129.56327
+          },
+          "spend_bytes": 1510,
+          "spend_txid": "0207ee9666080fe69a844e6810f9cb9773766ab48dc5419e28ae154e63b56bc9",
+          "witness_sha256": "8a9d90f3609aa5a94a8c0c60b4503569275946567a3cab75728a4da66e96887c"
+        },
+        "context": {
+          "activation_height": 1000,
+          "spend_height": 728,
+          "utxo_heights": [
+            727
+          ]
+        },
+        "controls": {
+          "changed_public_slot_0": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 1510,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+                "txid": "a3df2abfb98eef17c1aa1becf30f42255a7e0af21d49f551dd037f9119e2f10e"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 1510,
+            "spend_txid": "a3df2abfb98eef17c1aa1becf30f42255a7e0af21d49f551dd037f9119e2f10e",
+            "witness_sha256": "5c5cc8eb4c6a3f6bb78249ba86d9bd21bb082119c0fc0cea5ae0e92fd80d1e72"
+          },
+          "changed_public_slot_1": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 1510,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+                "txid": "edf299644e1b068f2de60bd18c8c3d22acb33198be299756a67ce78640a56b1a"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 1510,
+            "spend_txid": "edf299644e1b068f2de60bd18c8c3d22acb33198be299756a67ce78640a56b1a",
+            "witness_sha256": "1735a0c53a20ef6261ba9cdee0780c52af2793cfd43c7b30add2738a1cd12c72"
+          },
+          "changed_public_slot_2": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 1510,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+                "txid": "f80d858ecd7af1aef3f7233aff9c4309fe50d29854521b0558de0a3ab53f1fb5"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 1510,
+            "spend_txid": "f80d858ecd7af1aef3f7233aff9c4309fe50d29854521b0558de0a3ab53f1fb5",
+            "witness_sha256": "66e1e94753b8200e4f663380c8327a209d2bbbdc51a6b9843802832b1b6229df"
+          },
+          "changed_public_slot_3": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 1510,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+                "txid": "2d10b5a15eb8f901d05f904f088e718f0a699071ce5aa98ccc523618c2c4599a"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 1510,
+            "spend_txid": "2d10b5a15eb8f901d05f904f088e718f0a699071ce5aa98ccc523618c2c4599a",
+            "witness_sha256": "47bc362e0e1f87aa3c6d3e4d38ce193d33ec8966e6dd1033df92f5a716195bba"
+          },
+          "changed_public_slot_4": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 1510,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+                "txid": "f1f0421d939bf69dada86ddd070352a29588f5d8b9fb2dcc4231d3e706cbc491"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 1510,
+            "spend_txid": "f1f0421d939bf69dada86ddd070352a29588f5d8b9fb2dcc4231d3e706cbc491",
+            "witness_sha256": "6c8ceab45c465571ebde667d7d66057af32ef1cfe4cf894c37f7239ca3f18e2c"
+          },
+          "crossed_statement": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 1510,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+                "txid": "f902afca5969ffccdefc7edc829629d6109cfcee8f530d35b07d75e151891497"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 1510,
+            "spend_txid": "f902afca5969ffccdefc7edc829629d6109cfcee8f530d35b07d75e151891497",
+            "witness_sha256": "c6f24d70ffd75876b12dfa5c389b8106018b719068067632795aac65503357d5"
+          },
+          "reordered_public_inputs": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 1510,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+                "txid": "f903b1ca70cce4d0670c7d09c90299962fd82a9880df935ab36771e32e7d596b"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 1510,
+            "spend_txid": "f903b1ca70cce4d0670c7d09c90299962fd82a9880df935ab36771e32e7d596b",
+            "witness_sha256": "1622d2604e3a3469f0c187edb87e72f8bbcc197dc8e387e89832bcdcb0bc8b5a"
+          }
+        },
+        "deployment": {
+          "block": "52c5e10be50d0541ab84944269dfb3ba45d8db5a4ef4ca2e86d2f9801d200dea",
+          "bytes": 411219,
+          "height": 727,
+          "mempool": true,
+          "mined": true,
+          "txid": "5b52cf34dddbc1173093685ff29d0b330ffc84f58f259e1439c8b44d78c9cf02"
+        },
+        "deployment_bytes": 411219,
+        "deployment_txid": "5b52cf34dddbc1173093685ff29d0b330ffc84f58f259e1439c8b44d78c9cf02",
+        "lock_bytes": 411083,
+        "lock_sha256": "7415ea69b40240e5f9a2762d25630905f59039140f525bba35b214c9c33ffaf6",
+        "proof_sha256": "5847e21aae812e59e0a3c9eb372a71ea6fea8f6a672126baf61bd2fc2ff66e2c",
+        "public": [
+          "9",
+          "16",
+          "25",
+          "36",
+          "49"
+        ],
+        "script_fields_bytes": 412504,
+        "stack": {
+          "alt_items": 2,
+          "combined_payload_bytes": 35898,
+          "main_items": 611,
+          "source": "4thGraph development evaluator"
+        },
+        "total_tx_bytes": 412729,
+        "witness_bytes": 1413
+      },
+      {
+        "accepted": {
+          "chain_gang": true,
+          "chain_gang_error": null,
+          "chain_gang_median_ms": 47.102093,
+          "expected": true,
+          "node": {
+            "admission": {
+              "block": "7bc65415fc278040c4d3640e72c553b50507a56300da135cb5e0d9d206f87846",
+              "bytes": 1510,
+              "height": 832,
+              "mempool": true,
+              "mined": true,
+              "txid": "f9b1d3469f2b8c4698c218634022aadda509fb76ea87301e27125fa5f2adca2c"
+            },
+            "input": true,
+            "rpc_median_ms": 145.240233
+          },
+          "spend_bytes": 1510,
+          "spend_txid": "f9b1d3469f2b8c4698c218634022aadda509fb76ea87301e27125fa5f2adca2c",
+          "witness_sha256": "b60965196180a5a241c8e86938ec721844c324a62bad540567527a45858baffa"
+        },
+        "context": {
+          "activation_height": 1000,
+          "spend_height": 832,
+          "utxo_heights": [
+            831
+          ]
+        },
+        "controls": {
+          "crossed_statement": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 1510,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+                "txid": "fd7e13c58f5a4f3302e417b3b82c040e42425008eb0db4b2fc6cb98024ffb184"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 1510,
+            "spend_txid": "fd7e13c58f5a4f3302e417b3b82c040e42425008eb0db4b2fc6cb98024ffb184",
+            "witness_sha256": "ccb49f1fe1a7d6e24e9431a00f4f956ace22586a8749d8ed15a0e46e97ca51d8"
+          }
+        },
+        "deployment": {
+          "block": "7c8a3994af2f3c2f99d8155ee1d2ef6976d73304609d07a8cf57db7a8de88a9c",
+          "bytes": 411220,
+          "height": 831,
+          "mempool": true,
+          "mined": true,
+          "txid": "b3ca0cd130c229e51395ea555b0b5e099a6a2f3c9f2ebb36528d7dad664238ac"
+        },
+        "deployment_bytes": 411220,
+        "deployment_txid": "b3ca0cd130c229e51395ea555b0b5e099a6a2f3c9f2ebb36528d7dad664238ac",
+        "lock_bytes": 411083,
+        "lock_sha256": "7415ea69b40240e5f9a2762d25630905f59039140f525bba35b214c9c33ffaf6",
+        "proof_sha256": "0245714f0fdb3bd672fef69e462509258bed801c506c8ddd9cfed584b52e6c2f",
+        "public": [
+          "64",
+          "81",
+          "100",
+          "121",
+          "144"
+        ],
+        "script_fields_bytes": 412504,
+        "stack": {
+          "alt_items": 2,
+          "combined_payload_bytes": 35910,
+          "main_items": 611,
+          "source": "4thGraph development evaluator"
+        },
+        "total_tx_bytes": 412730,
+        "witness_bytes": 1413
+      }
+    ],
+    "affine-lock-gradients": [
+      {
+        "accepted": {
+          "chain_gang": true,
+          "chain_gang_error": null,
+          "chain_gang_median_ms": 146.178466,
+          "expected": true,
+          "node": {
+            "admission": {
+              "block": "71dbaf311466861e81f7197fa152bb0c324d9cc2164f89bd4d3f5a8ffbe231de",
+              "bytes": 10648,
+              "height": 104,
+              "mempool": true,
+              "mined": true,
+              "txid": "d9db6208cffb2d2de6e238bcc52f01676a06ea1f3ca0a3d8a04d14a94771efb2"
+            },
+            "input": true,
+            "rpc_median_ms": 289.82318
+          },
+          "spend_bytes": 10648,
+          "spend_txid": "d9db6208cffb2d2de6e238bcc52f01676a06ea1f3ca0a3d8a04d14a94771efb2",
+          "witness_sha256": "32b6cfb73d466058aaf29fd995d7247b7eb2bec3c3340f377d52910199fe3208"
+        },
+        "context": {
+          "activation_height": 1000,
+          "spend_height": 104,
+          "utxo_heights": [
+            103
+          ]
+        },
+        "controls": {
+          "changed_public_slot_0": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 10649,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "24051302843b2259271311ec4528eb1eed38613edc9e451ae8496d03c24fa433"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 10649,
+            "spend_txid": "24051302843b2259271311ec4528eb1eed38613edc9e451ae8496d03c24fa433",
+            "witness_sha256": "eac206fe73913bcf2c6eb31d4bd9b01fe0d6ae76f0a6ddab7adaf9e4bf62e241"
+          },
+          "changed_public_slot_1": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 10697,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "2e237c789424e401c0b2d2f8619188e0dcb97b8a19fa81a22901783df72f7c6f"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 10697,
+            "spend_txid": "2e237c789424e401c0b2d2f8619188e0dcb97b8a19fa81a22901783df72f7c6f",
+            "witness_sha256": "f820f35bff15129d76b8835493765bcf90edbdaed0f5d9efd8ee9854100141ff"
+          },
+          "changed_public_slot_2": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 10649,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "cf880040bed7eb3329e7409a830a9005e66f19539422a9311e02cd1a923d95b8"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 10649,
+            "spend_txid": "cf880040bed7eb3329e7409a830a9005e66f19539422a9311e02cd1a923d95b8",
+            "witness_sha256": "6d318af65af89106839464dd194e9275cbf0a590d579d3cbf559b8769676be2d"
+          },
+          "changed_public_slot_3": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 10697,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "ef0ed4a93208419101994221e3f36819765d110023cd08cc33f4c4eb3c8d81fb"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 10697,
+            "spend_txid": "ef0ed4a93208419101994221e3f36819765d110023cd08cc33f4c4eb3c8d81fb",
+            "witness_sha256": "293697bd1f3d5156b617c2c3531627d35e83557ede8f9dfc384bfa5126c45bc2"
+          },
+          "changed_public_slot_4": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 10649,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "20123f84f34ac6802de11662339f80a2edd96f1a2ecf8ac5ff8e6b7f40da5d9f"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 10649,
+            "spend_txid": "20123f84f34ac6802de11662339f80a2edd96f1a2ecf8ac5ff8e6b7f40da5d9f",
+            "witness_sha256": "a7ab708e0ad8193926bc36d643e98766f506a92ac759b521c5cc30cab3004885"
+          },
+          "crossed_statement": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 11293,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "abc2ca9e3ff43dfdf12a3b7205182592d0f6c94efe77f85a7cc55433a0ffd458"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 11293,
+            "spend_txid": "abc2ca9e3ff43dfdf12a3b7205182592d0f6c94efe77f85a7cc55433a0ffd458",
+            "witness_sha256": "fb98ff56d09453f31126f431261cd15f6f60b688cf0de60b54af38aaf1b32563"
+          },
+          "reordered_public_inputs": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 10649,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "dc6b10d55399e34d178016d17a303040bbb3b19f68f3275176d0b40655f67d7b"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 10649,
+            "spend_txid": "dc6b10d55399e34d178016d17a303040bbb3b19f68f3275176d0b40655f67d7b",
+            "witness_sha256": "cbbf18a438696f84e9839ca1bd993ee4a9cd30c4f6f3cb72ec1ff5a1ce9f7b97"
+          }
+        },
+        "deployment": {
+          "block": "4e5079068c45b861aa1c028a3a6bf0f8d0190760aa1081f12f0c7cae57138fd8",
+          "bytes": 493823,
+          "height": 103,
+          "mempool": true,
+          "mined": true,
+          "txid": "66dad5b41608166a0903ec9ef8241f93777170f6b5f05b13af50a417926fada3"
+        },
+        "deployment_bytes": 493823,
+        "deployment_txid": "66dad5b41608166a0903ec9ef8241f93777170f6b5f05b13af50a417926fada3",
+        "lock_bytes": 493686,
+        "lock_sha256": "9b9966748ac6bec93bf0471b2c79b3f94de6bec01d64ff169ee7b56d4717a03a",
+        "proof_sha256": "5847e21aae812e59e0a3c9eb372a71ea6fea8f6a672126baf61bd2fc2ff66e2c",
+        "public": [
+          "9",
+          "16",
+          "25",
+          "36",
+          "49"
+        ],
+        "script_fields_bytes": 504245,
+        "stack": {
+          "alt_items": 17,
+          "combined_payload_bytes": 67883,
+          "main_items": 1490,
+          "source": "4thGraph development evaluator"
+        },
+        "total_tx_bytes": 504471,
+        "witness_bytes": 10551
+      },
+      {
+        "accepted": {
+          "chain_gang": true,
+          "chain_gang_error": null,
+          "chain_gang_median_ms": 135.909617,
+          "expected": true,
+          "node": {
+            "admission": {
+              "block": "11f5e55ba0d2927670b34f9b49ad0888dc382fae3eef341c9adac08aca941b69",
+              "bytes": 11294,
+              "height": 208,
+              "mempool": true,
+              "mined": true,
+              "txid": "d70a82e12bef1b42ff447e6f7a2f1ab0dc2eec3102cacc1013c0b595a7e41ffc"
+            },
+            "input": true,
+            "rpc_median_ms": 274.808901
+          },
+          "spend_bytes": 11294,
+          "spend_txid": "d70a82e12bef1b42ff447e6f7a2f1ab0dc2eec3102cacc1013c0b595a7e41ffc",
+          "witness_sha256": "56e55115bf57f8f08bcd648529f87abdc1a46bcbb6a93277a6a331aed3d3bbed"
+        },
+        "context": {
+          "activation_height": 1000,
+          "spend_height": 208,
+          "utxo_heights": [
+            207
+          ]
+        },
+        "controls": {
+          "crossed_statement": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 10649,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "9584b2c283ee512377686315078658daafb9d44b551f427a93e1cfa3a7e75313"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 10649,
+            "spend_txid": "9584b2c283ee512377686315078658daafb9d44b551f427a93e1cfa3a7e75313",
+            "witness_sha256": "37eb7c305eaf67eac27a99828b80c3e351edb78e0084505848402af51dd39b88"
+          }
+        },
+        "deployment": {
+          "block": "37d1526c43ed7f0c85994002b443e915214077bbb306f6d3ea2ad079d9225e42",
+          "bytes": 493822,
+          "height": 207,
+          "mempool": true,
+          "mined": true,
+          "txid": "61aee7f79a380dd4ba67213590cb990c3e707871ee501a8f1d49b1109e12a081"
+        },
+        "deployment_bytes": 493822,
+        "deployment_txid": "61aee7f79a380dd4ba67213590cb990c3e707871ee501a8f1d49b1109e12a081",
+        "lock_bytes": 493686,
+        "lock_sha256": "9b9966748ac6bec93bf0471b2c79b3f94de6bec01d64ff169ee7b56d4717a03a",
+        "proof_sha256": "0245714f0fdb3bd672fef69e462509258bed801c506c8ddd9cfed584b52e6c2f",
+        "public": [
+          "64",
+          "81",
+          "100",
+          "121",
+          "144"
+        ],
+        "script_fields_bytes": 504891,
+        "stack": {
+          "alt_items": 17,
+          "combined_payload_bytes": 67881,
+          "main_items": 1513,
+          "source": "4thGraph development evaluator"
+        },
+        "total_tx_bytes": 505116,
+        "witness_bytes": 11197
+      }
+    ],
+    "affine-witness-gradients": [
+      {
+        "accepted": {
+          "chain_gang": true,
+          "chain_gang_error": null,
+          "chain_gang_median_ms": 137.179951,
+          "expected": true,
+          "node": {
+            "admission": {
+              "block": "0e80916e216bfed71c4c0582d9cf3a9f6991bc128cac9f3cb186bc9dc4b16766",
+              "bytes": 23971,
+              "height": 312,
+              "mempool": true,
+              "mined": true,
+              "txid": "1c2de390bbb802974ed0ae058d18e3415c46222aa385ff6953aef75ad524b85e"
+            },
+            "input": true,
+            "rpc_median_ms": 276.919256
+          },
+          "spend_bytes": 23971,
+          "spend_txid": "1c2de390bbb802974ed0ae058d18e3415c46222aa385ff6953aef75ad524b85e",
+          "witness_sha256": "f02ce5dd27932d0490b7ca4295e56a8aa808056ed7192cfcc17d282fdfe3175f"
+        },
+        "context": {
+          "activation_height": 1000,
+          "spend_height": 312,
+          "utxo_heights": [
+            311
+          ]
+        },
+        "controls": {
+          "changed_public_slot_0": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 23972,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "74358c1a102042bcf188d44ea53e505f923f929b09a575f9bcfd4702161dfa39"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 23972,
+            "spend_txid": "74358c1a102042bcf188d44ea53e505f923f929b09a575f9bcfd4702161dfa39",
+            "witness_sha256": "0107eb75d2b077f944d3b6790e8419ed3769ab343e414336fa860bb76a181cd9"
+          },
+          "changed_public_slot_1": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 24020,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "713f92bc8d4e7e2137b9ca702b3d9a5de26605e745a3138f490fb237d8326c20"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 24020,
+            "spend_txid": "713f92bc8d4e7e2137b9ca702b3d9a5de26605e745a3138f490fb237d8326c20",
+            "witness_sha256": "02d84dfab15ac6b7406bcbbff0b50c091f7556523243dd75b0b953efca5afec2"
+          },
+          "changed_public_slot_2": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 23972,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "a26dc1af59dd798191bf0c0933a3df3db159bf456df0d0b5c70bf221db18c3ae"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 23972,
+            "spend_txid": "a26dc1af59dd798191bf0c0933a3df3db159bf456df0d0b5c70bf221db18c3ae",
+            "witness_sha256": "c2d255ada1fa0331217248614c27e3f2ab4e9403a22285fc5ba0d65d3d65c81e"
+          },
+          "changed_public_slot_3": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 24020,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "600f17edeadfdc2d282fb309779dd0034250aa9c70e2debdc45e83066b38c855"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 24020,
+            "spend_txid": "600f17edeadfdc2d282fb309779dd0034250aa9c70e2debdc45e83066b38c855",
+            "witness_sha256": "30ab08a847b121035a04346845b5709b5b22812887247fde75dc4fb178fc51e9"
+          },
+          "changed_public_slot_4": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 23972,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "0ca1325be6b64340c34383f5e0d75963fe1ffb38b3aeca759acb446e5e4632ee"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 23972,
+            "spend_txid": "0ca1325be6b64340c34383f5e0d75963fe1ffb38b3aeca759acb446e5e4632ee",
+            "witness_sha256": "b39c3e2168788c52d2c894098a32b877817ee9324026cb68abf52d0f13b615d0"
+          },
+          "crossed_statement": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 24616,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "2e6896d32f23bc3d8f2eaef629ea869570f29f5ab9f64a701a3839e91914415d"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 24616,
+            "spend_txid": "2e6896d32f23bc3d8f2eaef629ea869570f29f5ab9f64a701a3839e91914415d",
+            "witness_sha256": "07da293039e2075a517c69598e2532ba3b4e05164df8ef1fe9307b6f14e9890a"
+          },
+          "reordered_public_inputs": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 23972,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "2f91a6a6faef30d2bca48b9302764fa491043ca89131db9af855512e41b47701"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 23972,
+            "spend_txid": "2f91a6a6faef30d2bca48b9302764fa491043ca89131db9af855512e41b47701",
+            "witness_sha256": "5492d064f27672b3c938cce24787473261eb5c3ecc2e9f15a7f7c09e21393ee1"
+          }
+        },
+        "deployment": {
+          "block": "11456884c53be409563f44d2fdc66b20a2a8e54ebbf48d0c1228a935c4761b8d",
+          "bytes": 481576,
+          "height": 311,
+          "mempool": true,
+          "mined": true,
+          "txid": "3401d2ec7de072d8b6c91ea26e9879dfc4cbb64ef873b13bc936853cbd8e999b"
+        },
+        "deployment_bytes": 481576,
+        "deployment_txid": "3401d2ec7de072d8b6c91ea26e9879dfc4cbb64ef873b13bc936853cbd8e999b",
+        "lock_bytes": 481440,
+        "lock_sha256": "3356032a12c0ebba35334be78ad17d790da91248c2677d4e2767ead209964f8c",
+        "proof_sha256": "5847e21aae812e59e0a3c9eb372a71ea6fea8f6a672126baf61bd2fc2ff66e2c",
+        "public": [
+          "9",
+          "16",
+          "25",
+          "36",
+          "49"
+        ],
+        "script_fields_bytes": 505322,
+        "stack": {
+          "alt_items": 17,
+          "combined_payload_bytes": 80550,
+          "main_items": 1762,
+          "source": "4thGraph development evaluator"
+        },
+        "total_tx_bytes": 505547,
+        "witness_bytes": 23874
+      },
+      {
+        "accepted": {
+          "chain_gang": true,
+          "chain_gang_error": null,
+          "chain_gang_median_ms": 136.602599,
+          "expected": true,
+          "node": {
+            "admission": {
+              "block": "7180b0933a699296a8f14443999a6ac002e7492a5c7a3074ed5e14370133d5ed",
+              "bytes": 24617,
+              "height": 416,
+              "mempool": true,
+              "mined": true,
+              "txid": "84c30e7e20013e5792e613c1ad2120f84319edb6659481ecad924b1b093db5cb"
+            },
+            "input": true,
+            "rpc_median_ms": 268.78882
+          },
+          "spend_bytes": 24617,
+          "spend_txid": "84c30e7e20013e5792e613c1ad2120f84319edb6659481ecad924b1b093db5cb",
+          "witness_sha256": "cefa350747390aedaf687bcd11e4854e1603a56bf5c3a9076841f0fbb2caef74"
+        },
+        "context": {
+          "activation_height": 1000,
+          "spend_height": 416,
+          "utxo_heights": [
+            415
+          ]
+        },
+        "controls": {
+          "crossed_statement": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 23972,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "0fd085c5dbab9a945ab689f0be4a8f180eef14e43841d297a8cfabd52f4f3bde"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 23972,
+            "spend_txid": "0fd085c5dbab9a945ab689f0be4a8f180eef14e43841d297a8cfabd52f4f3bde",
+            "witness_sha256": "073ba970b1febd3756cebe8d0a4e8f1d125a98a72dd405e2d7252e7100376e13"
+          }
+        },
+        "deployment": {
+          "block": "202eb5d219ace279785ee71384564b667c2d902f85b547d5d8926c30d76f7547",
+          "bytes": 481577,
+          "height": 415,
+          "mempool": true,
+          "mined": true,
+          "txid": "e53e094df736df1b9fc603a6fc674d76c36474cc654aee5a1ce5cbcd60484679"
+        },
+        "deployment_bytes": 481577,
+        "deployment_txid": "e53e094df736df1b9fc603a6fc674d76c36474cc654aee5a1ce5cbcd60484679",
+        "lock_bytes": 481440,
+        "lock_sha256": "3356032a12c0ebba35334be78ad17d790da91248c2677d4e2767ead209964f8c",
+        "proof_sha256": "0245714f0fdb3bd672fef69e462509258bed801c506c8ddd9cfed584b52e6c2f",
+        "public": [
+          "64",
+          "81",
+          "100",
+          "121",
+          "144"
+        ],
+        "script_fields_bytes": 505968,
+        "stack": {
+          "alt_items": 17,
+          "combined_payload_bytes": 80548,
+          "main_items": 1785,
+          "source": "4thGraph development evaluator"
+        },
+        "total_tx_bytes": 506194,
+        "witness_bytes": 24520
+      }
+    ],
+    "projective": [
+      {
+        "accepted": {
+          "chain_gang": true,
+          "chain_gang_error": null,
+          "chain_gang_median_ms": 124.660077,
+          "expected": true,
+          "node": {
+            "admission": {
+              "block": "619af3fc89a785c0bb67fd1e8083ad0e77ba43802e56ab23e6fc4fc5fa59adbb",
+              "bytes": 2421,
+              "height": 520,
+              "mempool": true,
+              "mined": true,
+              "txid": "e1a31274e1734dddc459bcc62b02b04fbff318b0088e38d8d617c13d09420331"
+            },
+            "input": true,
+            "rpc_median_ms": 278.731895
+          },
+          "spend_bytes": 2421,
+          "spend_txid": "e1a31274e1734dddc459bcc62b02b04fbff318b0088e38d8d617c13d09420331",
+          "witness_sha256": "b09174fb6551130220f76521c4f2846f92e279d523ac71fb6200a35e943f53fc"
+        },
+        "context": {
+          "activation_height": 1000,
+          "spend_height": 520,
+          "utxo_heights": [
+            519
+          ]
+        },
+        "controls": {
+          "changed_public_slot_0": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 2422,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "acec629c2e97985de4a499d5ad918b6e6e7754d295636bdee5466d12e3d65984"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 2422,
+            "spend_txid": "acec629c2e97985de4a499d5ad918b6e6e7754d295636bdee5466d12e3d65984",
+            "witness_sha256": "1443714807fa853295268bb8438c02930ddd23487b4e6aa6abda849f427077df"
+          },
+          "changed_public_slot_1": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 2421,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "5eb6a5f9037f81ca9491a76f1580b428647433c2d70b5ef95d3db700d177357e"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 2421,
+            "spend_txid": "5eb6a5f9037f81ca9491a76f1580b428647433c2d70b5ef95d3db700d177357e",
+            "witness_sha256": "918e43ee608ea52f231702443bd6d17a88c53d8d67510cd2fc7f5d7e67207332"
+          },
+          "changed_public_slot_2": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 2422,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "a99318b5576bc8af771f46b967ff797e8851ab655db6515fb3cbf8f2a08a4a70"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 2422,
+            "spend_txid": "a99318b5576bc8af771f46b967ff797e8851ab655db6515fb3cbf8f2a08a4a70",
+            "witness_sha256": "25c4c11cf27b1506e6a0aef8cdf994c83ab83a6256765014842338e307747138"
+          },
+          "changed_public_slot_3": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 2421,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "0a8f42871bf43a66a534e3d7d464479231d4308e926e45aeb65767a12a491838"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 2421,
+            "spend_txid": "0a8f42871bf43a66a534e3d7d464479231d4308e926e45aeb65767a12a491838",
+            "witness_sha256": "0e21aa6a00948f7ad41382d7741bc235266f86ef580dee974c14a49783c2f233"
+          },
+          "changed_public_slot_4": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 2422,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "e745318bb75cdba139eaf73ec09b9434fba9cb2869494afa2255d2d74b7d7600"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 2422,
+            "spend_txid": "e745318bb75cdba139eaf73ec09b9434fba9cb2869494afa2255d2d74b7d7600",
+            "witness_sha256": "a73205dba60a52e7928ffc6f37df3b69e6f3ccb1e39f2acaa3a088815f50c81e"
+          },
+          "crossed_statement": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 2431,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "af6a022b1fcc1216d10f9a7824f3213d820374ef92a3565560d3a2bf4c3fabbf"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 2431,
+            "spend_txid": "af6a022b1fcc1216d10f9a7824f3213d820374ef92a3565560d3a2bf4c3fabbf",
+            "witness_sha256": "035bdf744d8a7daeb208cf9a93e9e532edb45cfb9771f4452d75e1ed3e2e46bc"
+          },
+          "reordered_public_inputs": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 2422,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "6899bf1040994d84527648310c1e3234b4ebbfe7bfb8741e4bf6133e00d91a84"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 2422,
+            "spend_txid": "6899bf1040994d84527648310c1e3234b4ebbfe7bfb8741e4bf6133e00d91a84",
+            "witness_sha256": "391bc93f487cebc1a89466eb46909b802898824a5c58e6f4fe4c9e09a7c04b46"
+          }
+        },
+        "deployment": {
+          "block": "68d2c4217e040cc30059501af5c6adcd5f47028d027f301642b7406e28741426",
+          "bytes": 629690,
+          "height": 519,
+          "mempool": true,
+          "mined": true,
+          "txid": "b06e05350b0e6aca059e25d52f28626d64df0f730c4b15ad865edbf5041a1ea9"
+        },
+        "deployment_bytes": 629690,
+        "deployment_txid": "b06e05350b0e6aca059e25d52f28626d64df0f730c4b15ad865edbf5041a1ea9",
+        "lock_bytes": 629554,
+        "lock_sha256": "f41d9fed36af3bad16417612142dec3d06ff975022793053c108623777376084",
+        "proof_sha256": "5847e21aae812e59e0a3c9eb372a71ea6fea8f6a672126baf61bd2fc2ff66e2c",
+        "public": [
+          "9",
+          "16",
+          "25",
+          "36",
+          "49"
+        ],
+        "script_fields_bytes": 631886,
+        "stack": {
+          "alt_items": 18,
+          "combined_payload_bytes": 39824,
+          "main_items": 1324,
+          "source": "4thGraph development evaluator"
+        },
+        "total_tx_bytes": 632111,
+        "witness_bytes": 2324
+      },
+      {
+        "accepted": {
+          "chain_gang": true,
+          "chain_gang_error": null,
+          "chain_gang_median_ms": 124.257402,
+          "expected": true,
+          "node": {
+            "admission": {
+              "block": "3edace2f341083fd235943f05ad11a123bcc3ef127ce62be13b435255bc264bf",
+              "bytes": 2431,
+              "height": 624,
+              "mempool": true,
+              "mined": true,
+              "txid": "ee87d702682dbdd44d48a2fb6fecf3bb702f6619c11d2e3ff6b7de54bf96f5a2"
+            },
+            "input": true,
+            "rpc_median_ms": 285.36068
+          },
+          "spend_bytes": 2431,
+          "spend_txid": "ee87d702682dbdd44d48a2fb6fecf3bb702f6619c11d2e3ff6b7de54bf96f5a2",
+          "witness_sha256": "4d5a782f157e6ea2e2fce9d902671c0131fa072dabcbeead1c0965c9b0d90b97"
+        },
+        "context": {
+          "activation_height": 1000,
+          "spend_height": 624,
+          "utxo_heights": [
+            623
+          ]
+        },
+        "controls": {
+          "crossed_statement": {
+            "chain_gang": false,
+            "chain_gang_error": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+            "chain_gang_median_ms": null,
+            "expected": false,
+            "node": {
+              "admission": {
+                "bytes": 2421,
+                "mempool": false,
+                "mined": false,
+                "rpc_code": -26,
+                "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)",
+                "txid": "a5b39fbee49e56fbbb67e815e3853e58ff1ed81755c2fe303d5482458f10c521"
+              },
+              "input": false,
+              "rpc_median_ms": null
+            },
+            "spend_bytes": 2421,
+            "spend_txid": "a5b39fbee49e56fbbb67e815e3853e58ff1ed81755c2fe303d5482458f10c521",
+            "witness_sha256": "af80ed675e45d8540d288b11aeeaeefa5e12eea549c5e6757273e9e898ee8ded"
+          }
+        },
+        "deployment": {
+          "block": "1dbc64eae3a2c9d8516316437865f3bea4cd70bc8e95517370505d24a42d524d",
+          "bytes": 629691,
+          "height": 623,
+          "mempool": true,
+          "mined": true,
+          "txid": "548de9eac36cd48339143c8a7dd8e14a8efb44735f656a4384fa018648283a8b"
+        },
+        "deployment_bytes": 629691,
+        "deployment_txid": "548de9eac36cd48339143c8a7dd8e14a8efb44735f656a4384fa018648283a8b",
+        "lock_bytes": 629554,
+        "lock_sha256": "f41d9fed36af3bad16417612142dec3d06ff975022793053c108623777376084",
+        "proof_sha256": "0245714f0fdb3bd672fef69e462509258bed801c506c8ddd9cfed584b52e6c2f",
+        "public": [
+          "64",
+          "81",
+          "100",
+          "121",
+          "144"
+        ],
+        "script_fields_bytes": 631896,
+        "stack": {
+          "alt_items": 18,
+          "combined_payload_bytes": 39756,
+          "main_items": 1334,
+          "source": "4thGraph development evaluator"
+        },
+        "total_tx_bytes": 632122,
+        "witness_bytes": 2334
+      }
+    ]
+  },
+  "samples": 7,
+  "script_era": "genesis",
+  "vk_sha256": "1a61b5dee6b664393faf66e3f90fea0ccc2023ae75ad868d1a04111e3a7101c4"
+}

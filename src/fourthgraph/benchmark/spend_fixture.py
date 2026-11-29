@@ -2,10 +2,12 @@
 
 from hashlib import sha256
 from importlib.metadata import PackageNotFoundError
+import json
 
 from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import asm, number
-from fourthgraph.bsv.transaction import Input, Output, Transaction
+from fourthgraph.bsv.transaction import Input, Output, Transaction, compact
+from .attribution import ranges
 from .fixtures import SPEND_FIXTURES
 from .formula_fixture import DOT_MAX, MATRIX_MAX
 from .validation import CONTEXT_PIN, chain_metadata
@@ -54,6 +56,10 @@ def _check_outputs(expected, encode):
     return checks + encode(expected[0]) + asm("OP_EQUAL")
 
 
+def _depth_guard(operand_count):
+    return asm("OP_DEPTH") + number(operand_count) + asm("OP_NUMEQUALVERIFY")
+
+
 def spend_profile(fixture):
     if fixture.name not in SPEND_FIXTURES:
         raise ValueError(f"{fixture.name} has no registered spend fixture")
@@ -81,7 +87,7 @@ def linked_spends(fixture, script):
     encode = getattr(fixture, "encode", number)
     result_checks = getattr(fixture, "result_checks", None)
     for operands, expected in fixture.vectors():
-        depth = asm("OP_DEPTH") + number(len(operands)) + asm("OP_NUMEQUALVERIFY")
+        depth = _depth_guard(len(operands))
         checks = result_checks(expected) if result_checks else _check_outputs(expected, encode)
         lock = depth + script + checks
         parent = Transaction((Input(bytes(32), 0),), (Output(10_000, lock),), version=TX_VERSION)
@@ -98,7 +104,36 @@ def linked_spends(fixture, script):
         yield case, parent, spend, rejected_spend
 
 
-def check_spends(fixture, script):
+def spend_attribution(fixture_name, case, parent, spend, script, sizes):
+    lock = parent.outputs[0].script
+    witness = spend.inputs[0].script
+    depth = _depth_guard(len(case["operands"]) if "operands" in case else 1)
+    if not lock.startswith(depth + script):
+        raise ValueError("fixture lock does not match its declared components")
+    guard_end, script_end = len(depth), len(depth) + len(script)
+    parts = [("lock.depth-guard", 0, guard_end), ("lock.formula", guard_end, script_end),
+             ("lock.output-check", script_end, len(lock))]
+    lock_prefix, witness_prefix = len(compact(len(lock))), len(compact(len(witness)))
+    parent_size, spend_size = sizes["funding_transaction_bytes"], sizes["transaction_bytes"]
+    ledger = {
+        "funding.lock": len(lock), "funding.lock_length_prefix": lock_prefix,
+        "funding.other_serialized": parent_size - len(lock) - lock_prefix,
+        "settlement.witness": len(witness), "settlement.witness_length_prefix": witness_prefix,
+        "settlement.other_serialized": spend_size - len(witness) - witness_prefix,
+        "funding.total": parent_size, "settlement.total": spend_size, "bundle.total": sizes["path_bytes"],
+    }
+    if min(ledger.values()) < 0 or parent_size + spend_size != sizes["path_bytes"]:
+        raise ValueError("fixture transaction sizes do not reconcile")
+    case_id = sha256(json.dumps([fixture_name, case], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return {
+        "fixture": fixture_name, "case_id": case_id, "lock": ranges(lock, parts),
+        "witness": {"bytes": len(witness), "sha256": sha256(witness).hexdigest()},
+        "ledger": ledger, "ledger_scope": "fixture funding plus settlement",
+        "proof": {"status": "not_measured"}, "complete_spend_stack": {"status": "not_measured"},
+    }
+
+
+def check_spends(fixture, script, *, attribution=False):
     from fourthgraph.bsv.chain_gang import validate_at_heights
 
     cases = []
@@ -117,7 +152,10 @@ def check_spends(fixture, script):
                  "path_bytes": parent_bytes + spend_bytes}
         for name, size in sizes.items():
             max_bytes[name] = max(max_bytes.get(name, 0), size)
-        cases.append({**case, "lock_sha256": sha256(parent.outputs[0].script).hexdigest(),
-                      "parent_txid": parent.txid(), "accepted_txid": spend.txid(),
-                      "rejected_txid": rejected_spend.txid(), "bytes": sizes})
+        evidence = {**case, "lock_sha256": sha256(parent.outputs[0].script).hexdigest(),
+                    "parent_txid": parent.txid(), "accepted_txid": spend.txid(),
+                    "rejected_txid": rejected_spend.txid(), "bytes": sizes}
+        if attribution:
+            evidence["attribution"] = spend_attribution(fixture.name, case, parent, spend, script, sizes)
+        cases.append(evidence)
     return {"status": "passed", "accepted": len(cases), "rejected": len(cases), "max_bytes": max_bytes, "cases": cases}

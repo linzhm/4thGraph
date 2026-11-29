@@ -1,5 +1,6 @@
 # Working on 4thGraph
 
+- Use the [contribution and PR guide](CONTRIBUTING.md) to choose the branch, scope and base before starting work. Keep unrelated changes out of the PR and use the repository PR template.
 - Keep script projects self-contained under `projects/<name>/`. Put reusable compiler code and Forth libraries under `src/fourthgraph/`, SDK clients under `sdk/`, and developer launchers under `tools/`.
 - Keep each project's compiler entry and Forth modules in standalone `.fth` files. Put project Forth modules under `forth/` when grouping them. Host code loads the files, supplies parameters and compiler primitives, and handles signing or replay.
 - Start new projects with Copier using the [project scaffold](projects/template/README.md). Edit `manifest.yaml` and regenerate both READMEs when the project introduction or selected release changes.

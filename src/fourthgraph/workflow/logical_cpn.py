@@ -1,8 +1,11 @@
-"""Logical CPN document parser, adapted from #147 commit 11f51b3.
+"""Typed logical CPNs and bounded, token-count-only reachability analysis.
 
-This parser describes a graph; it does not search or validate transactions.
+This module models an application's graph independently of transaction layouts.
+Token colours, predicates, authorizations and timing are intentionally not
+interpreted by the reachability analysis.
 """
 
+from collections import deque
 from dataclasses import dataclass, field
 import json
 import math
@@ -321,3 +324,77 @@ def validate_document(document):
         return {"ok": True, "model": parse_net(document).describe(), "diagnostics": []}
     except CPNError as error:
         return {"ok": False, "model": None, "diagnostics": [error.diagnostic()]}
+
+
+def analyze(net, *, max_states=1000, max_tokens_per_place=16):
+    """Enumerate a bounded over-approximation of markings by token counts."""
+    _integer(max_states, "$.max_states", 1)
+    _integer(max_tokens_per_place, "$.max_tokens_per_place", 0)
+    names = tuple(place.name for place in net.places)
+    indexes = {name: i for i, name in enumerate(names)}
+    initial = tuple(place.initial for place in net.places)
+    if any(value > max_tokens_per_place for value in initial):
+        raise CPNError("initial_exceeds_bound", "$.max_tokens_per_place",
+                       "initial marking exceeds the analysis token bound")
+    states, seen, queue = [initial], {initial: 0}, deque([0])
+    edges, deadlocks, cutoffs, enabled_transitions = [], [], [], set()
+    while queue:
+        index = queue.popleft()
+        marking = states[index]
+        has_firing = False
+        for transition in net.transitions:
+            if any(marking[indexes[arc.place]] < arc.count for arc in transition.inputs):
+                continue
+            result = list(marking)
+            for arc in transition.inputs:
+                result[indexes[arc.place]] -= arc.count
+            for arc in transition.outputs:
+                result[indexes[arc.place]] += arc.count
+            if any(place.capacity is not None and result[i] > place.capacity for i, place in enumerate(net.places)):
+                continue
+            has_firing = True
+            enabled_transitions.add(transition.name)
+            if any(value > max_tokens_per_place for value in result):
+                cutoffs.append({"state": index, "transition": transition.name, "reason": "token_bound"})
+                continue
+            successor = tuple(result)
+            if successor not in seen:
+                if len(states) >= max_states:
+                    cutoffs.append({"state": index, "transition": transition.name, "reason": "state_budget"})
+                    continue
+                seen[successor] = len(states)
+                states.append(successor)
+                queue.append(seen[successor])
+            edges.append({"from": index, "to": seen[successor], "transition": transition.name})
+        if not has_firing:
+            deadlocks.append(index)
+    complete = not cutoffs
+    incoming = [0] * len(states)
+    following = [[] for _ in states]
+    for edge in edges:
+        incoming[edge["to"]] += 1
+        following[edge["from"]].append(edge["to"])
+    pending = deque(i for i, degree in enumerate(incoming) if not degree)
+    removed = 0
+    while pending:
+        current = pending.popleft()
+        removed += 1
+        for target in following[current]:
+            incoming[target] -= 1
+            if not incoming[target]:
+                pending.append(target)
+    cycle = removed != len(states)
+    return {
+        "schema_version": 1,
+        "abstraction": "token-count-overapproximation",
+        "ignored": ["token values", "guards", "authorizations", "timing", "transaction validity", "metadata constraints and evidence"],
+        "bounds": {"max_states": max_states, "max_tokens_per_place": max_tokens_per_place},
+        "complete": complete,
+        "states": [{"id": i, "marking": dict(zip(names, marking, strict=True))}
+                   for i, marking in enumerate(states)],
+        "edges": edges,
+        "deadlocks": deadlocks,
+        "may_cycle": True if cycle else False if complete else None,
+        "never_enabled": sorted({item.name for item in net.transitions} - enabled_transitions) if complete else None,
+        "cutoffs": cutoffs,
+    }

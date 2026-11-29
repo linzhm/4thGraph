@@ -53,7 +53,7 @@ If the contract declares a timeout refund, the ordinary path and the refund can 
 
 Recursive proofs address applications that must **authenticate the origin of each new state as its history grows**. The existing serial example carries prior transaction bytes and traces them back to the deployment root. Its witness grows with the number of stages. A recursive construction would start from a trusted initial state or issuance anchor. The next proof would verify the preceding proof and the current transition, with the authenticated previous state bound to the input being spent and the next state constrained. A verifier could check the accumulated history relation with one proof. Measuring proving cost and on-chain verification requires the actual circuit. Node-validated chain state still determines whether the transaction is included and whether the output remains spendable. [Current serial verification](language/specification.md#交易声明) · [Proof counter](../projects/proof-counter/README.md)
 
-The toolchain supports proof builds for bounded state relations today. **Recursive proofs and joint selection across stages remain research.** The goal is to search transaction boundaries and per-stage verification backends together, satisfy authorization, data availability, and privacy requirements, then compare proof size, proving time, total transaction bytes, and confirmation dependencies. [Roadmap](toolchain.md#路线图)
+The staged CPN planner compares layouts and Script, transparent R1CS, and Groth16 for supported bounded workflows. General recursion and automatic cut discovery remain roadmap items. [Workflow and verification design](design/README.md) · [Roadmap](toolchain.md#路线图)
 
 <a name="build-and-measure"></a>
 
@@ -132,6 +132,17 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/spen
 
 Spend evaluation ranks passing candidates by the maximum serialized funding-plus-spend bytes across the vectors. The path total adds both transactions from the same vector. The individual maxima for lock, witness, funding, and spend can come from different vectors. The report records the engine pin, Script hashes, and transaction IDs. The reported stack peaks describe the formula evaluation. Complete-spend stack peaks are unmeasured for these fixtures. [Workflow replay](toolchain.md#复放与编译) · [Agent skill](../skills/4thgraph/SKILL.md)
 
+Set `"attribution":true` on a spend request to record the depth guard, compiled formula and output check as disjoint ranges of the actual lock. Each fixture case also records the witness bytes and the totals for the funding and settlement transactions, with separate CompactSize lengths and remaining serialized fields. The ledger counts the lock once. Deltas require the same fixture case and an explicit role in both plans. Missing roles have a null delta, and a missing case or baseline is marked `baseline_unavailable`. Proof measurements and complete-spend stack peaks are recorded as unmeasured.
+
+```sh
+mkdir -p workspace/tuning
+printf '%s\n' '{"fixture":"square","evaluation":"spend","attribution":true,"plans":[{},{"passes":["stack"]}]}' |
+  4thgraph experiment run - > workspace/tuning/square-attribution.json
+4thgraph experiment replay workspace/tuning/square-attribution.json
+```
+
+Both candidates pass 11 positive and 11 rejection cases on the pinned engine. For the first case, the formula shrinks from 6 B to 3 B and funding plus settlement shrinks from 133 B to 130 B.
+
 To run the two Bézier batches above through the same spend check, add `"evaluation":"spend"` to the first request. All 625 vectors run with the same Forth and transaction context across candidates. The linked lock checks both position and tangent. The rejection set includes cases where only the position changes and cases where only the tangent changes. The report carries those spend receipts into `next` and `replay`.
 
 Add `"trace":true` when comparing terminal schedules. The report links the final formula snapshot to graph slots through `formula_slots`. Under `trace.target_stack_plan`, `steps` lists the selected execution order, actual operand order, abstract stack slots before and after each step, and exact spans in the emitted Script. `operation_offset` marks where the operation starts after stack rearrangement. `finish` records return placement and cleanup. The schedule records whether source order or a beam-search order won. Follow-up requests preserve tracing, and replay checks the trace, Script, test verdicts, deterministic costs, and ranking. Trace collection adds work to observed compile times.
@@ -188,7 +199,7 @@ All three plans pass the same 13 accepted and 13 rejected spends. The byte-ranke
 | Build a first contract | [Start with an Agent](../README.md#start-with-agent) · [Install the CLI and skill](install.md) · [Runnable projects](../projects/README.md) |
 | Compare and replay optimization candidates | [Agent development and tuning loop](#agent-tuning-loop) |
 | Write Forth for BSV | [SDL specification, syntax, and standard library](language/README.md) |
-| Compile and replay a transaction workflow | [Toolchain guide](toolchain.md) · [Regtest infrastructure](infrastructure.md) · [Chronicle regression](chronicle-regression.md) |
+| Compile and replay a transaction workflow | [CPN plan, tune and verify](../skills/4thgraph/references/cpn.md) · [Toolchain guide](toolchain.md) · [Regtest infrastructure](infrastructure.md) · [Chronicle regression](chronicle-regression.md) |
 | Check an externally supplied CPN path | [Path checking and Script replay](cpn-path-verification.md) |
 | Compile party rules and inspect binding gaps | [Multi-party Forth offline fixture](cpn-joint-fixture.md) |
 | Replay two-input witness and output binding | [Offline binding experiment](cpn-bound-fixture.md) |
@@ -198,6 +209,7 @@ All three plans pass the same 13 accepted and 13 rejected spends. The byte-ranke
 | Compose a source-bound complex quadratic relation | [V2 complex quadratic example](cpn-complex-quadratic-v2.md) · [Determinism experiment](cpn-deterministic-experiment.md) |
 | Solve Q linear relations in Forth and independently verify certificates in WASM | [Q solving and completeness certificate checking](cpn-linear-q-certificate.md) · [Raw funding transaction replay](cpn-linear-raw-spend.md) |
 | Generate or verify a proof | [Proof counter](../projects/proof-counter/README.md) · [BLS12-381 Groth16](groth16-bls12-381.md) · [Winterfell SHA-256 STARK](../projects/stark-winterfell-sha256/README.md) |
+| Understand transaction assertions and stage verification | [Workflow and verification design](design/README.md) |
 | Connect a wallet and signer | [Wallet SDK](../sdk/README.md) |
 | Review or reproduce measurements | [Showcase](../showcase/README.md) · [Transaction benchmarks](benchmark.md) |
 | Find source, fixtures, and workspaces | [Repository layout](repository-layout.md) |

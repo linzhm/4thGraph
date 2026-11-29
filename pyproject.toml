@@ -9,7 +9,7 @@ description = "A Forth compiler for BSV Script and multi-transaction workflows"
 requires-python = ">=3.11"
 
 [project.scripts]
-4thgraph = "fourthgraph.workflow.protocol:main"
+4thgraph = "fourthgraph.cli:main"
 4thgraph-report = "fourthgraph.reporting:main"
 4thgraph-circuit = "fourthgraph.verification.circuit_backend:main"
 4thgraph-verify = "fourthgraph.verification.plan:main"
@@ -21,8 +21,8 @@ where = ["src"]
 version = {attr = "fourthgraph.PROJECT_VERSION"}
 
 [tool.setuptools.package-data]
-"fourthgraph.compiler" = ["*.fth"]
+"fourthgraph.compiler.kernels" = ["*.fth"]
 "fourthgraph.stdlib" = ["*.fth", "wallet/*.fth", "math/*.fth"]
-"fourthgraph.workflow" = ["*.fs", "*.fth", "*.mjs"]
+"fourthgraph.workflow" = ["*.fs", "*.fth", "*.mjs", "workbench/*.css", "workbench/*.html", "workbench/*.js"]
 "fourthgraph.verification" = ["*.go", "runar/*.go", "runar/*.patch", "runar/LICENSE"]
 "fourthgraph.benchmark" = ["formulas/*.fth", "fixtures/*.fth"]

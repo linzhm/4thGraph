@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from fourthgraph.cli import main
 from fourthgraph.compiler.source import CompileError
 from fourthgraph.workflow import forth_cpn
 from fourthgraph.workflow.forth_cpn_compile import compile_forth_cpn, main as compile_forth_main
@@ -82,9 +83,10 @@ class DirectForthCPNTests(unittest.TestCase):
         with no_json(), redirect_stdout(stdout):
             compiled, mapping = compile_forth_cpn(self.forth)
             self.assertEqual(compiled[-1], mapping['source_model_sha256'])
-            self.assertEqual(compile_forth_main([str(self.forth), '--target', 'script', '--output', str(output)]), 0)
+            command = ['cpn', 'compile-forth-cpn', str(self.forth)]
+            self.assertEqual(main([*command, '--target', 'script', '--output', str(output)]), 0)
             self.assertEqual(output.read_bytes(), bytes.fromhex(mapping['artifact']['script_hex']))
-            self.assertEqual(compile_forth_main([str(self.forth), '--target', 'chain']), 2)
+            self.assertEqual(main([*command, '--target', 'chain']), 2)
         self.assertIn('script_bytes: 132', stdout.getvalue())
         self.assertIn('status: unsupported', stdout.getvalue())
 

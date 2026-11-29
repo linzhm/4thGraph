@@ -1,0 +1,1735 @@
+{
+  "archive_sha256": "75ac235ab80cf5233a20dc74e41ab6e110bf813f0a89a8849258484d7b9e5f8f",
+  "cases": [
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "eb3df7bb2a2dc24fdd118832e1c61100cbece96e3fa75f4fd8d8384a9f3b835d"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/c_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "bf25a60bd41b9960829fabdd6e771aeec05b0f535944c25ab09c05c7fada6a10"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "473c4baa4fe0323b8de162d949619e97baba149a79c44e479653d1cdd6fc16fd"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/changed_residue_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "845d838167476eb46aa5747bc6183712c066d3311c5800b22c67fafc0b365934"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/claim_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "5e50370d4bb0c29a394f8de475e9bbac9c18b5f3b7d4daa76f3f8059df922b53"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/empty_unlock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "21f56c191752c874fb0d449b7f94d1e22640bc9a73223eccfd5453df06da927c"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/extra_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "a6e3876a6de05bcb1ac7249c58d4b728bb6cc597dd1be33286d39dd787a1b231"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/extra_stack_item",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "5bb9a2e504c1a5b5ecc4242ee55a579e90fda98f63a9e4c08db1a707635517d3"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/first_proof_with_second_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "b5470b31abb477d1c03192cb1b43ed5f9fdd71debc745a669e2e8717c6c0df79"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/g1_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "669ea8e8165a1d227ddc858a47c543a56e9cd96402ad4de328e067bf60100606"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/g2_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "5eb11857ba90e33081eb131fe97de0ec0410a70198aa7c629d0a7a5f0cc423e7"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/missing_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "d7eee51c02f5c0ac7ebe8b018ece2ff54f0bfd672c468b2a16c5ec9034497bcf"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/off_curve_b",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "ce1273e672d9619583964ff69cf3195801b60cdeec6300a58a0133d49d46efe5"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/off_curve_c",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "b4dfbb23f48056413d6d5c353a5b59eb2ab855c12e347ad0373922d1a628a5b0"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/off_curve_g1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "5d1357b3f40d0734f8c9d2d2551cd22606b50f8a7dac57b14c462e1b5ea0b3e7"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/proof_coordinate_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "8a173f76b5dbece15b00902e39f57b90c7ed7beda2a50ad5713872777dbef1ad"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/public_scalar_at_fr_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "bc18f32c67e8970c73a60ea320f3622955f641605fecb4731a610478e782bdfd"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/public_value_with_unmatched_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "7945e7f9dcb21ccad59fa7f8bc4912c64a863b68366a6d94db37b325824a7fda"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/second_proof_with_first_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "aa7f923d7e862c6bbe2201c6e31010d048ad2220a5c6b27d5dd856012663c2ac"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/truncated_packet",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "12c1ace3006ead51626f7fbcbe5ba265bd987df70c29d6887a3f5f2723351b47"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/wrong_key_proof_with_correct_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "b1c99b8133bcd471c5d7a20e530b7bb80fcf6dcfb4647adea4c069e59e4c9a55"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/zero_affine_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "9472086071014602c5f1e98eb7a1e5e1e17952dc1f370bbf6e53bd0a8e745eea"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-first/zero_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "ed906ce8e4801114f334d341c098a14dcffd2a57f50ac960075ea03ff57bb1dd"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-vk-second/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "3ad928c788ddcd339bec720c2d1c07eb9d3d4a76015e45a7e4f6a49a41d12729"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-statement/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "b5adfee4ca12f29d919f963393e29158c21f9335a24e7bef1eec5ea9fdf3edd5"
+    },
+    {
+      "id": "377-1-baseline/377-fixed-statement/fixed_statement_crossed",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "a0cf3c18ba306edc67f016743e4ce7a9b109ffae2f8f70c63a5f5849bcddb015"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "8a8701a13ce8157649b00fba7e7221fdaa3bbe326753be12882b5eea20ad4812"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/c_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "51ab7ca864f9c85933b864bdf372d6bd2ed2abcf24293682be6389c8fc2662c3"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f2e298737ab81339efd387a42feb793b3c1690d3f11adc162cfd6acc5e05faab"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/changed_residue_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "74294531f6f7b3aa939ba5d9dccf02018c48a4fe033d39031f4ecc7ae6b78341"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/claim_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "82b62098b90ac079897a4e319e94d8ac9ad49b428a6922b3142edab09a9ff24b"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/empty_unlock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "eab3f5bc86f7be4451de7d7b0895c8e3e891bff2b4293734dc32cab313f05bea"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/extra_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "643a8a61f7941e73f060a48f0acfa3a3e9218c1d51057829f06b842712ab6847"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/extra_stack_item",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "0f2311cbaa5fc9a0b09f1c83737dd87748490b00b5320cbf7e7055c98852113e"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/first_proof_with_second_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "e0bf29ee0ab5b6c2211da0c014eb9bd6b2def2043f13ee68aeb4e6a2b6f9527a"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/g1_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "6133388aa4341148cce4d88e1bc5b845a21124471fe11d678a7a7fe5d295907a"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/g2_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "19ce12911f388913595116baa2e6e178f6c912fcf1d8a91295605e41015bd36e"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/missing_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "43d3ae0c71aaa1b601b65df6b77adac77e5f2827a10846c84bafb19b3ed3d9df"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/off_curve_b",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "336d9a76d4d853269a1f2f82bdeea898d9ad3dc8302e8eecfd28c5b291113a98"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/off_curve_c",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "513b78578be25a8f3e57e5a3fd011b8d79c975d7b2a83ccff2f9d2d3267b8740"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/off_curve_g1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "b4c5837327d6cb47f8c906b3526da6c89ea2de9cec360ab0d0565736127e51e2"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/proof_coordinate_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "927aacd8a104e909a9676cf743e89e33de28bbf83695cc51357e3d1b3f9cf7c2"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/public_scalar_at_fr_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f407eeaa52065c8d0d1ef27ef18270cce30ddae8a1139f0b2e1218991ebc231d"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/public_value_with_unmatched_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "7bf0f0ab6bd7aa670eff39d46f9534be13c433c750e935cfa1079085cd1d0760"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/second_proof_with_first_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "0a6537d14dc0d11fccd909c2d9e87f4ba41dd285b015b521a70334ec72c4fc52"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/truncated_packet",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "eff37038406a90f82d19fd1a755b48367d841ea0e812ae8e94cfc30c2fac20f8"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/wrong_key_proof_with_correct_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "56cbf4bd4f1bc1abba4493673d2cb1def4a9812b4c7e514c54db478bd849f3ff"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/zero_affine_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "ab842bcb12a403b7100dcaedabd6c656184e9edcb899ebb0e6bc7333af35c076"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-first/zero_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "58445e91b10136252bb9e13c46ab255b28aeaf4f257001c2716e8969b95628b3"
+    },
+    {
+      "id": "377-1-compact/377-fixed-vk-second/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "ba591065a1eef2523fc38c0e5c7ac5c7d4688bfce2a1aaf15412bc4d1015966c"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "3bcecd3b1c42e5ae1c7ac03b50323a9ad77dddad5e1e7ace4270a0a0caf49dbf"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/c_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "b411574b01136c3d9614e68f36da9a8bb0f4c7004476afa48220e6a083171d6c"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "a7627e48364abea7ae59356e5f93e34e585c1ced3a6acbdec243eb80f3ec9f75"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/changed_residue_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "0d441c2a0495888468bdbf0529efc74f6c4afc80be0bcf8086a647bd5481a21d"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/claim_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f783c2bcca828fdd569737f14000b383fd92197601e66355560cedb9eef1527c"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/empty_unlock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "beac75bb3a7a4b389013b9e047b20063001b1d0a766cc77ebbd5f7d11a6f6201"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/extra_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "f3b799c6fd7ac3796000dde9f59d110aac217ddf86e85d131c8eba78389d5553"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/extra_stack_item",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "1c743b3ab54f86671ff141e1113a3bcf5a1b953f6f4076b2f839eda347571ed2"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/first_proof_with_second_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "b86bfe505247b152ba564294242a4d90281639994c2e6845c3be388d2a993c7d"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/g1_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "1cf0944abb2e64a4f8c909a2cefa8bf6b08872399097eb349c504b12e2e80513"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/g2_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "3346768445b50177fcc13da6cdeea5443d45cb2ad95ce37293ee5a8dd1f1a0e5"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/missing_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "2d01e3bcf6e890d7a143152458320ab87b3e0723e2b597763cddeef067032800"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/off_curve_b",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "04956de6cdd5745b93a20757cd4e04e0dc15fe063952852097ecb14e669de2a6"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/off_curve_c",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "7524b9a3cfbf872d98d7aa4dc9b8461c6b5fc22caeeb800793b8009eb01a9a01"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/off_curve_g1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "751f61a664b0958d5433659e9da3caad9d509acdd89ed491129ce10955db22ba"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/proof_coordinate_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "ebdde064f4563b4a9912ba0897e2ab62e65aeac8e5609e18a0cb05d1f9eb7fc9"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/public_scalar_at_fr_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "4a61b53bfee65016276a4047cc258e3794a356591394ca8adce29d3a1b4a95a3"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/public_value_with_unmatched_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "ec6f66d5ae271e447ac0fccba5f95109c79a3fb1841c62d8c85a8d4490000380"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/second_proof_with_first_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "63a014e09cd9ba6f8ad45a54c8c5306c410ebdf70d8996e24f8d2bf1bfe81c0e"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/truncated_packet",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "5d1d4e67e225b7d8f32fa853636151299a2fde9decf9b6f26bf468a18afb58bf"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/wrong_key_proof_with_correct_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "16d7ef47107ff122595669ef66c8618489dbd373ead3ce8d2b5e2a021150637a"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/zero_affine_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "3b080c2d8dc1766d585e04bbfcda02fa6bcb8c8f1e8e043a1732dc9a546e24fb"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-first/zero_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "5c4008df61ad7e31f8dcf571809d0ac4aa9a6a6202229504726c885b2c2212f0"
+    },
+    {
+      "id": "377-1-compact-fused/377-fixed-vk-second/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "f9a0eb4198d5aa4f527eb05b6cc28ed191806176f68ddb1543c3301654ac75d9"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "9d4ebd05321d6a0dfaea9017e502ae782b2756feba23067e15ad2b629218271f"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/c_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "a0be2e7e6e084e26833c42dca332ec467f9033311ce1f33a5975c6f7a1e05ee0"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "94fb047910066600012292ba72e4330ca77a501b20a22f7db649d3b6341e8946"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/changed_public_slot_1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "66a109be1e1742380d8f121b0edfbd4b7778504052fd69b9c519450a7dc569ae"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/changed_public_slot_2",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "da219353b07c17fd1ac4e8ea8c4833e67a03e3fc6e07e98174ffdd0b3ef91698"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/changed_public_slot_3",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "5ac520485c81f12101eaa7b64b200a50ecef6d4265a3c0fa3c35aa5f0d810414"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/changed_public_slot_4",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "792ebbc8f100eaf925fcc147863cc0ca0ef57636af092cbacfd0664670eb5ef5"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/changed_residue_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "3a83c9cf1b5d82f1ea13b3be2a963bfdc578213c3782082c7dee77d428aad4f8"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/claim_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "3d4766a08cab4b2561bc426453a93db0db6026c9dd21882b355d1d426d30722b"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/empty_unlock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "ea4776657ebe16cc32dc8e5ce0ee8de3fb4f53b2a137c1f3728e8298be2735a1"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/extra_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "545bdf819782486fa088917ecf26de66b2b00f6a9f621b0c785397c821636f55"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/extra_stack_item",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "80582e859c2c8d6ae3221789bd0fcd17108693348d320c04a7fee1c11905d9fb"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/first_proof_with_second_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "96566d59a3a1a00ec6092384fa37318d8b10cf4d90b7eda276800bb0a623fd66"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/g1_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "34ebe43dd18f064374ddf7de57f10a623cf125de66baee60a69cf68e42a513f2"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/g2_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "bb60be94da86e8f73b9f0d5da6a15fef1ad9326588a0dd6e01420162c959c6f2"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/missing_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "d55a782b41e76dacd5a2f12e758aba7e4ca4fc5eee36168b69c8a7cc5fb6cb05"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/off_curve_b",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "9a2ac5fe5727e601bf3a0687c8a1dfd006eae3cb66e92f1e5fe15ae7e337108a"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/off_curve_c",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f13582d6a4ed0d60236b2f2413f81b948f51e10f04006fe285bacf915ed922c7"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/off_curve_g1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "c2dcb43ce5c027a683c6a1d761067ddd7431268946fb5dcc01aa9239e4427b84"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/proof_coordinate_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "2a8f99ba1beaa11f8e8fa57b44a53abc0b9dd12bc181ee2f268c143ef0d8bcf0"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/public_scalar_at_fr_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "8a16d24766e1111a37cb9699e7c97b0e26e13f40b3f5078b819ef427dbbd1dc1"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/public_value_with_unmatched_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "c84afcbf897c0e50dce66cfd2365b4b7abcd464accd226ebbe87e9bc65660850"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/reordered_public_inputs",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "9f9e33469ca2bd7e3655d881b16ec7190f9d3ba42115f3fa03e70fa66cb8a252"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/second_proof_with_first_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "3110fe80a9b1d4a310f38af27f537812b887f6388fc403f1579194b16ff9d6df"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/truncated_packet",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "46fe2b4890fa8e2ca2c47729f22cccb1d6f0146ae292de8be04af835691b475d"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/wrong_key_proof_with_correct_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "1fa595f87506cd3d171292ed0c5cd685ed0e3d91fcff4b86791f45845710f633"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/zero_affine_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "2c9e1780528cdc1be3cb982f2e5693dd64846f88db5151372c5adc369b460683"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-first/zero_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "e14646d030f23e26fb6656cff1ca624914d79e3ad2bf79f89a22e76324b23d41"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-vk-second/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "8f6e1b790f91f5f67091af11f5c155efe1230779690d7319d88219fe8d653793"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-statement/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "54d343709d45e7d3e1095338bc9082e1eb8ad207facb0fc33702f3e16ebb5d5f"
+    },
+    {
+      "id": "377-5-baseline/377-fixed-statement/fixed_statement_crossed",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "ec035c45d2e5b1966fc3f9e6d3f0e92db5aa0b80ca58988957c2ef0086c9855c"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "b8de58c58de1a6e50dc557e894ec75679dbd8cc1e4cca40a44e668ccda07bfde"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/c_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "cbbfceac572ff2e41dd1f61892944d9795ac08a1813134524c0693d380cda004"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "1e3d5da42ec40435e307cc34fa8ebcfd3174369e984323c419f3d016388b1928"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/changed_public_slot_1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "7749cdb6a091dd98c6ea6fdef0d6996021a482f9785d65685b2805b404996ee2"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/changed_public_slot_2",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "8b53c77b94a0d082aeee180e4fb20a09b364d6955045d863b9999e5422750fd9"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/changed_public_slot_3",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "27b79af8442c12c4d7248a9082dbe0d422c96a7770fef2afbfe136f21d616ef9"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/changed_public_slot_4",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "7c57a39ac7ba5dd494dbab187c6cdbe503d03def85dcba76018a5a0f7fc8e429"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/changed_residue_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "daaef122dcc13da526ea1e9e2b3bb3ca8648908b3c3ca548e88b5abb05c5c9db"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/claim_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "4bcbf9b6e3d84d25a053925bd4d7f50872d57debc6f936655f9ead5de50ef2a6"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/empty_unlock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "efedf17d53ebaa7d8b8d2e9e164b8ffc2f8616857d61c97e83147eaf235d7ba8"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/extra_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "7d3471ca9c4e786fab444d7ef6d6536541ad9191c5eac3f176b0bee8e3ae3caf"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/extra_stack_item",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "50600a411dca278f7f866be63ca450fdb8f6785cec6c2587164fc3c9bcba5cce"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/first_proof_with_second_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "e829b8fda34797a19e3dcf6e6a5e40172ca2cbced1c4cf4f1923ea6b35d07ea7"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/g1_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "7848844ff1812ff9ded39f37746c5ad2eb8a915674970ad81796ecd00f10d13a"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/g2_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "81cf802baceb6577bd4d8c5d15da98f37e5dc73126a8dab07d71b476d1d1e8f2"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/missing_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "ea81475755164f46446e0daa03cdf7250d8ed7cd2d0bda9f2d1ff35c9f4b5aa9"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/off_curve_b",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f02abdf792e4035a93867724da3b1185fd3690eef583ef21faebd9febd0e2476"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/off_curve_c",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "e2b7323423d3ee61c1d8910adc21d7d8afeb11f2858e936fdda4f965e3824650"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/off_curve_g1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "404ac2c22f8a838111e9f6776286077b647848d82e66e0c70a946c89d9d94043"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/proof_coordinate_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "85a0ce0b78e2d509c5e2e77e89f117cf5f549508c998decf63afdce5a70e798c"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/public_scalar_at_fr_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "5f2b925651e5fbb7313f917cb7c8c35bd84af5d287a0b19df880de52029db6ad"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/public_value_with_unmatched_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "77932f21111234902789947581e9e307bea2a8d5a64de3898365859f86ac668d"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/reordered_public_inputs",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "4c18f0d3698802370923c7121e994272b400d378a439ac524c7d2f57e090ddd2"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/second_proof_with_first_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "5cb13cc7b47c67115d5f237f3854ba178314ac6a813d75b32baf551919cb84b5"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/truncated_packet",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "4c19a8534eeeaef7a04625b35376a8966e4a639a650616605e702db1a72d2e0e"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/wrong_key_proof_with_correct_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "112719902d36ca5a4bb09fa6a7add077284f29e48300da4dfd6b87b5fa4e0169"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/zero_affine_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "a8969f931da59f13563e065e590b92ef6d98c8ae6fb4a766e96731c415350fe9"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-first/zero_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "8a0f5c0118a2695ea03584eaa34f8af5199cc1ccd4286dd84d56477e51950ac6"
+    },
+    {
+      "id": "377-5-compact/377-fixed-vk-second/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "a08903b21a15084cf59d60f531cabe5e1b215a53ea18d0855ea67b24d965596b"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "be581967b71a44f42eaf6e1c0f39fa82737891058f6738222c52b34aa7c6745a"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/c_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "1bf96d5fec7e5fd6f5f61f6cc83885be1e4fc6a3d35aeaab1993ef475db3f312"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f2bbcf7bf56d367f679f87896c76a674e70a140f3d1e1eb55ee7986072da44b7"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/changed_public_slot_1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "899645f087b00ea68b23cfd88ff6fd456eef367c937765ba72b3f844176e01b5"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/changed_public_slot_2",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f53390b82429d38f9af71dc8dcb014fbcfa05d0330c8d0994391f7772904a4a8"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/changed_public_slot_3",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "1ffa6bb51039ab75f0be8063df4a82b574b13961fe9e04a100cbca3c3a67f8c6"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/changed_public_slot_4",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "66eb937b03011dccfb36dbef5a597adb916ae75c637bc3c2d442ff80ade5f46b"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/changed_residue_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "1f64552cb146e7c1edd1075a1511cf12f5bb180f0ce1731b9f8be58c4e47f742"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/claim_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "be5947baa47d57203f5c99ab5270153e12abdcc48ce595eb6c0864231e94f6d6"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/empty_unlock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "97b51d5725d4996603c70e8434e0db1c1f240019b6a40eb6e9fc0655ac2188e6"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/extra_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "7d391c0c8d970100d3be88bf43c909e6df0e75c18a44bb4fa3db210d843847e7"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/extra_stack_item",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "56528b96fec553a90cbe2ab881249cad6ca4471ccea7f799e5f747711bb30f87"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/first_proof_with_second_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "1a08ea8997b32f13f4eb5d6d0418feffce8a62345265203c831b29b81f1fe689"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/g1_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "8cc05e2d49c8c9eeb3a882c67a9528fdab34aee7ea725b0dd0dd6b6196b8c93f"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/g2_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "07df207439ca5feb76a754c2cad248e14f706e88a7b18fffc7c179be7817c2f3"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/missing_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "293924bbbbdf51840086fc19cc72b13a54532e0eebc8ecbf1c806b88df74cd8c"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/off_curve_b",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "60eb262c1daa4d27b2a6fd5430a5a94fc89bbe6586898173084b35a5f895c7d9"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/off_curve_c",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "4673868a8874192190837d5d09bf605c89f889eb53ee65ffd07756d1982a1415"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/off_curve_g1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "3e8ed0c022533dd3a7a5b440775549cf64911dd4b6e1a42581890a37e7121e30"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/proof_coordinate_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "e6f42eee6ed5f7f5a5f7c6992860d9efc6ac2083bc84b872d930666f95337bb0"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/public_scalar_at_fr_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "19486c6fbfded92e8ad41cd7ca467fc7ac7cf555bdb700eaf10247fda3b5f7dd"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/public_value_with_unmatched_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "6e2dc4bf3560c7f3c779a87e9bca79cc6c5b9855c9500e5660c49225b23afd6b"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/reordered_public_inputs",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "123dce866038adee82490f8858d45c85ea5dbf715cc8d67cc1a0659d0d0633cd"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/second_proof_with_first_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "015a8501f4a872a9700be36403d44cb183724e6fb7904500b6d83d8dbf555082"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/truncated_packet",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "28ff05e576ca0d35f24dd2ba30a4ad713141176a8aaac7ba2c7e942ed77f6ac3"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/wrong_key_proof_with_correct_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "c659fcc617db67f68c572ad6feb67800df9fc850460db1a70832ffdbd0da0c25"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/zero_affine_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "d90c3e7f6deed535d84921b03234907f3fed7cf7ddba4e87be01ded21fa65697"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-first/zero_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f3f9cb62878da695b1d2953f54a1a02732dc5be896e34ae35a4cc85aa1279a3b"
+    },
+    {
+      "id": "377-5-compact-fused/377-fixed-vk-second/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "ea64fdb5c82ceafe64b05a9d5cc3daee8c5db146fb4c0743086cb64f005df687"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "0fff004db6291ab29ab2d90a57b81e5d9b38c8d3d4e7035c036a10eb13200b22"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/c_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "c42b2c10b41f27748114ed94ac9c94c410d0f69a665b942ecc0cb26989192c08"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "94000bdb5b66266217cb757e5508b9803bd506ab740b87de1e7a247f7afb072b"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_public_slot_1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "13659d6d090b23ce6f70f94dd4d9b6218793159d93371954ac7b506701294c7f"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_public_slot_2",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "21d4c92533dc8e066785833b787303fa876b99dbe2cb005ecbf777e926ce622c"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_public_slot_3",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "10ae238ca7b9b876c65b0c3fa0612f42ae02591ef21c516872f71c1a5179d916"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_public_slot_4",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "3ec1c0de1fa7af9427f90af4335f9897b9a54694a1ea250d6f9a3101bd67a839"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_public_slot_5",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "4b3a25835e94dec9b491e7d0ec2a504df9bcb0fed902c174b3e3009d31a6f272"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_public_slot_6",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "02b993a12018d853d1a4110a26a75fdf54a895aa55165928d12c5ee115954e7c"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_public_slot_7",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "669487ba891c41d13934f88c228059ee6b00df1b410ce77cd975784e7f234ac2"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/changed_residue_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "6c1050645cbc1cee55d38a13a443319e84d4476d81d497a528e10ec438bfa6ea"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/claim_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "4448772c2314a9f4dd84fb51a78bf796a33f4efa01857af8b6783271233159a8"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/empty_unlock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "3322f894b300003e3dbeef2daf4f36adc6ad9768691b36c12e1aa2e8f082b282"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/extra_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "b5256598b0c930504f49b0a7709c5908ad9e6b5823319e6c0f1efba79e93d866"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/extra_stack_item",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "2f86713758fe2a39cc02d00ad615ba9e407b074653f004f67d9899775335688d"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/first_proof_with_second_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "53bfec1ec908db1f478765ce3f78a499bd600b64b8e78e09e86aa06f8b965e04"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/g1_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "4e1a7d1378eaa46f0ac84ef4c911e9fcdbce8deb351a688acd49cc94b3f499a5"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/g2_outside_subgroup",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "b679e19eed248a3a4fd57a29779194ba6a0be7fadbdfe1119ff50cde88d3b94a"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/missing_public_scalar",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "f3fdab5ad529fddefe34629736f9a0beb0e50e43198436bc8abf996e8acccaf6"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/off_curve_b",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "ba8d4779076ad6953f1bf6cb88cab0602af93ad85ab293bed6d087e7ca07b720"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/off_curve_c",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "7e92a5e80ac1c8d54e657ccfcdeed608c0917ddb86f647b32ca72f42dc65a2d8"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/off_curve_g1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "dcacd0b5b97fb323d536231516bac04a1f1617fd16379edb53687d379361a753"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/proof_coordinate_at_fp_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "fdee6e6309a9e9f60df77a0a43bd403cabda330038159eebd1b803d59f723768"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/public_scalar_at_fr_modulus",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "106dc204b2886f272ee0bd0dd5e516e49f784bb89a53e7f58f4aef397fbd02f5"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/public_value_with_unmatched_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "4763e38fc3891ecee4cacc90d777a91a93ffdf828798f0522360be5ba5e67def"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/reordered_public_inputs",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "a449c44fc4fe96a72cda88c4bbe9acf5e39732718a95c3f6b23c105a47e1a1e7"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/second_proof_with_first_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "17c1bca51f170ae3bd5c4dc76d4f86a5e397d530968e501dae10f4f8151a1927"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/truncated_packet",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "4fd6715092e757bb184362f5b846a9b0d1d9cc755054c15f11f2d46ec3d980eb"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/wrong_key_proof_with_correct_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "166549edc9ed3ef988c915621509383970fb32c3dc2530acec2cee38811aafa6"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/zero_affine_claim",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "c0d7ecb1755f7a88a6d088a5c280de1b6f3a40c18a5a8375a4fd1fb634be1a3d"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-first/zero_hint",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "f492ecc5cba4fdede88e86c83d3699c1e78e2c6c0f0839c303e44c6ce446461d"
+    },
+    {
+      "id": "377-8-compact-fused/377-fixed-vk-second/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "cdfacf9b1da79c22e04b7c01c214470b8769ed7a6881c3e9db99a9c5193d7d79"
+    },
+    {
+      "id": "377-replacement-context/5-input-witness-on-1-input-lock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "299650e74492a73371712164f1e74d330fdf9290ed455cc8ea27885e5021e682"
+    },
+    {
+      "id": "377-replacement-context/1-input-witness-on-5-input-lock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "39a1f4022cbd0a169c769d6dd043fe995170c35fb25b8af8fad88af8c7809797"
+    },
+    {
+      "id": "377-replacement-context/8-input-witness-on-5-input-lock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "af15704f4bf743dca1ad818df10f610f90bf805edad660ed2f74552bc06e5309"
+    },
+    {
+      "id": "377-replacement-context/5-input-witness-on-8-input-lock",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `Numbers are not equal`",
+      "spend_txid": "10cf0d45743ec837fabe57a5be4ed212af1a0f0496dd3064d3d6f14a20a78cec"
+    },
+    {
+      "id": "377-replacement-context/before-chronicle",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `disabled pre-Chronicle opcode`",
+      "spend_txid": "be581967b71a44f42eaf6e1c0f39fa82737891058f6738222c52b34aa7c6745a"
+    },
+    {
+      "id": "377-replacement-context/pre-chronicle-prevout",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `disabled pre-Chronicle opcode`",
+      "spend_txid": "be581967b71a44f42eaf6e1c0f39fa82737891058f6738222c52b34aa7c6745a"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-0/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "aeb24ee3c27b4157ec59c8d9e503a392bf8a98c34dd08053b58fbd6514dc66df"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-0/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "d6aada48345f54d58e6a62d9b16887b57ebd63dd64d0e105aff7653bfab701b3"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-0/changed_public_slot_1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "139094878ec30a1c6348c6137f9be673b65b87e6284d8ae7400e316ee4d7b43c"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-0/changed_public_slot_2",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "5f059b0325594db9da5c37d1eb52f26dfcd208d382baa41f343c172bc3f670c9"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-0/changed_public_slot_3",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "28314c063bcff6695c95b67bec11748a77cb00a1b2a43c2d68d642c459dd9b92"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-0/changed_public_slot_4",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "8fc03f08a8edefb69f1edae3cf1a92f6c3d82f826306ca45657a05fd38c2b22c"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-0/crossed_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "7090da446076434f7caff0a6b3bc055a6687b09d274d8c9d66445f42b1e10215"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-0/reordered_public_inputs",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "00dc52973c074a4b57beebfd037111a28f6ef62f5f79ac7083a30d056cfad835"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-1/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "76e3aa2500b2ff2d62116f798beab24fc405e2da213a0041bbf77104b93beabd"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-lock-gradients-1/crossed_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "6a7d796824b1514e81154d2a1feb9df03b3ba0a9c0521e4ed9ee370037ef303f"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-0/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "1370ae9cf3a8bfb3160484aef218c7c35f535725daf0d4a0954b0ededb9661e3"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-0/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "27c47b6fdeb219fc00aaa091d059615298caa74bf9063b6ad8345aaf4a8dc0f7"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-0/changed_public_slot_1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "f8209eaffe5cdc643ac2a6f62328e417c45bc8bd04e018be254f89a40f63214b"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-0/changed_public_slot_2",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "dc85ec218d26e3681a8c08086511ae55d7ac430d44e243a591c1699b230e2802"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-0/changed_public_slot_3",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "cd99f278f692081994ce66ce162d95222ace94a5d56b12ef6738aa1fae83aee0"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-0/changed_public_slot_4",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "26fc478e3161195f06400b8cfc4410be1671bc735a327069d7ae6d3d5675bb04"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-0/crossed_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "ef1692fe4f1a9a9d66ecb57301eec17a96da47330b60b2e0ecc89a7c41c2b1a1"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-0/reordered_public_inputs",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "e7fc5d2391e9d40f28515768dd1b088fc4b0c713ee62a7efa39837fdca106abe"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-1/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "16ad0b2c9a417680d703c31c083eac4902c5b1d4ef21064da434bbad5528e8f5"
+    },
+    {
+      "id": "381-nchain-parity/nchain-affine-witness-gradients-1/crossed_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "a9cf01ad19ff72f70a6e3b3f4d082d6229a0845d3d8279d09d1f2b76ac497d30"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-0/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "98f3961dd7ca04f3738b4746cf929e7114273b0b02e148e76663e6cd344a2ff4"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-0/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "2b96d5d4e2b3d64e25fa065a9a319734e95daa569d3ea83d768305a5ccb3ccb8"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-0/changed_public_slot_1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "354f308af2b94162af0ce044487008ab928c9d031d33d89be88160bde6d72a08"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-0/changed_public_slot_2",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "93111be24bc04876cd3b6bee5eb2e070f5c26e6bac87f0411a05b4c004802444"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-0/changed_public_slot_3",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "b9fa9ea5d98c718215f47cd18dbfd3aa017251dc4320e5fa11c0db942a678be8"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-0/changed_public_slot_4",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "8183d488bad2d234892aa620d48d4bebe16dff4e40fbb8df09eaf085ec8987fb"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-0/crossed_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "bfba3fecc908e15d908e8ed05d78a187a71006addf259dec1eb6af94a13f6446"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-0/reordered_public_inputs",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "e2d6eb6f8b706de771f8e64c917103c9e8126c13b5545e034137b5f2eb32897a"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-1/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "0fd1d3d2feb97df1d26c6e66dcd36f0c9f98d01538f820df22356d0882bb962d"
+    },
+    {
+      "id": "381-nchain-parity/nchain-projective-1/crossed_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "spend_txid": "1a241f014891a98abbea48cc93a2b47ff3842fb09f0bfa17cb61e958b8df7b32"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-0/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "872b83d4557719753f7e1e6f9ec50ee40ef381dabab962efd619fb3ef14ca0d5"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-0/changed_public_slot_0",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "9a1038653f384b64ad8bc24c6aaae6d70f57e19cc84029241426cb320827faaa"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-0/changed_public_slot_1",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "8f1faac1c2f7db33656ec51c9c489df2f3bbf12d6a68c6cc9b11c56286eb5de5"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-0/changed_public_slot_2",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "44ce113a6e260dc24c29d46a1542101b34cab4abb6310f7e6001a2e8ff8b1b58"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-0/changed_public_slot_3",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "99463d11b243990b70c8c64259077520d8f8928cd23d6354968f36539cf3f60f"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-0/changed_public_slot_4",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "34c1562191f4cf448cd1e58842aeb18d0ea9c5b795104be7c74d1ac8e6ff1dc0"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-0/crossed_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "cfe2c80c8758290278704d6d005636080e790d47288101a018c940abe564dad0"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-0/reordered_public_inputs",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "6be7ec35a0f17bd5be49adc5170ab3ed1d17acc7b04c8d7e40b38b04862c7af9"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-1/accepted",
+      "median_ms": null,
+      "observed": "accepted",
+      "reason": null,
+      "spend_txid": "1a806db8948c252b53cf257db31591a419d30a13c059b868f8ef7edd63f2f6b4"
+    },
+    {
+      "id": "381-nchain-parity/4thgraph-381-1/crossed_statement",
+      "median_ms": null,
+      "observed": "rejected",
+      "reason": "Error evaluating the script `OP_VERIFY failed`",
+      "spend_txid": "b0f1c1a38f6ce112d3bfa90f3807f737747273d73b5d72be4ffdbfe9073bf12a"
+    }
+  ],
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  },
+  "samples": 0,
+  "suites": {
+    "377-1-baseline": {
+      "accepted": 3,
+      "rejected": 23
+    },
+    "377-1-compact": {
+      "accepted": 2,
+      "rejected": 22
+    },
+    "377-1-compact-fused": {
+      "accepted": 2,
+      "rejected": 22
+    },
+    "377-5-baseline": {
+      "accepted": 3,
+      "rejected": 28
+    },
+    "377-5-compact": {
+      "accepted": 2,
+      "rejected": 27
+    },
+    "377-5-compact-fused": {
+      "accepted": 2,
+      "rejected": 27
+    },
+    "377-8-compact-fused": {
+      "accepted": 2,
+      "rejected": 30
+    },
+    "377-replacement-context": {
+      "accepted": 0,
+      "rejected": 6
+    },
+    "381-nchain-parity": {
+      "accepted": 8,
+      "rejected": 32
+    }
+  }
+}
