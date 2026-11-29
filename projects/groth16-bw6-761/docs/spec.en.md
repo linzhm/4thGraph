@@ -2,9 +2,19 @@
 
 [简体中文](spec.zh-CN.md) · [Project](../README.md) · [Build and replay](verification.en.md)
 
-## Supported profile
+## Reusable statement profile in v0.4.0
 
-`groth16-bw6-761-fixed-1-no-commitments-v1` binds a conventional Groth16 verification key and one fixed public scalar to the locking script. The key has finite affine points `alpha`, `beta`, `gamma`, `delta`, `ic0` and `ic1`. The scalar is a 48-byte unsigned big-endian integer in `[0,r)`. The key coordinates are 96-byte unsigned big-endian integers in `[0,p)`. The JSON spec uses lowercase hexadecimal for both. The compiler rejects extra fields and every other profile.
+The `groth16-bw6-761-runtime-1-no-commitments-v1` profile fixes a conventional Groth16 verification key at compile time. The published descriptor commits to the profile, Chronicle Script era, release, VK, core hash and exact public input order `signal_0`. Anchor the descriptor's template ID and exact locking Script to the issuance policy. The recognizer checks the canonical Script bytes against the artifact selected by that ID. The earlier `groth16-bw6-761-fixed-1-no-commitments-v1` profile still commits to a fixed statement in its own descriptor.
+
+The sole stack item entering the verifier is a payload of 624 bytes. It consists of a 48-byte unsigned little-endian scalar `s` with `0 ≤ s < r`, followed by `Ax, Ay, Bx, By, Cx, Cy`, each encoded as a 96-byte unsigned little-endian field element. The locking Script checks the exact depth and widths, checks point encodings and subgroups, computes `VK_x = IC0 + [s] IC1`, and verifies the pairing equation for that value. The identity `VK_x` contributes a neutral gamma pairing. The build checks all six fixed key points and precomputes only the statement-independent alpha/beta factor. The short signed Miller schedule uses the BW6-761 loop relation and twist Frobenius, followed by the same Frobenius-window final check as v0.3.0. [BW6 curve and pairing construction](https://eprint.iacr.org/2021/1359)
+
+The three WASM exports require `profile` and `template_id`. `construct_lock` takes no statement and returns the compiled lock. `recognize` takes `lock` and checks exact bytes. `assemble_unlock` takes `lock`, `public_input` and `proof` as lowercase hexadecimal and serializes the single push. `Assembled` reports encoding success. Algebraic validity comes from Script execution.
+
+The verifier authenticates the scalar in the Groth16 statement. The calling application must enforce how that scalar represents the actual transaction, outputs or application state. A transfer recipient must obtain the authorized template commitment from issuance policy and validate the application-specific binding separately. [Descriptor](../versions/v0.4.0/contract/descriptor.json)
+
+## Fixed statement profile in v0.1.0–v0.3.0
+
+`groth16-bw6-761-fixed-1-no-commitments-v1` binds a conventional Groth16 verification key and one fixed public scalar to the locking script. The key has finite affine points `alpha`, `beta`, `gamma`, `delta`, `ic0` and `ic1`. The scalar is a 48-byte unsigned big-endian integer in `[0,r)`. The key coordinates are 96-byte unsigned big-endian integers in `[0,p)`. The JSON spec uses lowercase hexadecimal for both. This build profile rejects extra fields.
 
 The unlock pushes one 576-byte packet in the order `Ax Ay Bx By Cx Cy`. Each coordinate is a fixed-width 96-byte unsigned little-endian integer and must be below `p`. Script checks the exact input stack depth, packet length, and every coordinate range before pairing. The proof is a bearer authorization for the fixed statement. A proof for that statement may be presented to another output with the same lock.
 

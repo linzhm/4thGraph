@@ -4,21 +4,21 @@ title:
   en: BW6-761 Groth16 verifier
   zh-CN: BW6-761 Groth16 验证器
 summary:
-  en: Compile a Forth Groth16 verifier for one fixed public input and package the exact Bitcoin Script template in a WASI reactor.
-  zh-CN: 将固定一个公开输入的 Groth16 Forth 验证器编译为 Bitcoin Script，并封装其精确模板到 WASI 模块。
+  en: Compile a fixed-key Forth Groth16 verifier for one runtime public input and package the exact Bitcoin Script template in a WASI reactor.
+  zh-CN: 将固定验证密钥、支持花费时提供一个公开输入的 Groth16 Forth 验证器编译为 Bitcoin Script，并将精确模板封装到 WASI 模块。
 entry_points:
   - name: construct_lock
     description:
-      en: Return the locking bytes for the selected template ID and fixed scalar.
-      zh-CN: 返回指定模板 ID 和固定标量对应的锁定脚本。
+      en: Return the exact locking bytes for the selected template ID.
+      zh-CN: 返回指定模板 ID 对应的精确锁定脚本。
   - name: recognize
     description:
       en: Match a previous output's locking script byte for byte.
       zh-CN: 逐字节匹配上一输出的锁定脚本。
   - name: assemble_unlock
     description:
-      en: Encode the proof as a canonical unlocking push for the recognized template.
-      zh-CN: 将证明编码为已识别模板的规范解锁压栈。
+      en: Encode the public input and proof as a canonical unlocking push for the recognized template.
+      zh-CN: 将公开输入和证明编码为已识别模板的规范解锁压栈。
 sections:
   algorithm:
     en:
@@ -35,19 +35,21 @@ sections:
       - |-
         | Fixture | Lock bytes | Unlock bytes | Parent and spend bytes |
         | --- | ---: | ---: | ---: |
+        | BW6-761 v0.4.0, runtime input | 591,101 | 627 | 591,855 |
         | BW6-761 v0.3.0 | 606,690 | 579 | 607,396 |
         | BW6-761 v0.2.0 | 786,123 | 579 | 786,829 |
         | BW6-761 v0.1.0 | 1,462,832 | 579 | 1,463,538 |
         | Matched BLS12-381 | 172,798 | 1,155 | 174,080 |
 
-        The layouts use the same circuit and one fixed public input. [Final-power comparison](versions/v0.3.0/final-power-comparison.json) · [Dual-engine replay](versions/v0.3.0/measurements.json)
+        The BW6 samples use the same circuit and verification key. The runtime-input release also accepts a second statement under the same exact lock. [Runtime replay](versions/v0.4.0/measurements.json) · [Fixed-statement replay](versions/v0.3.0/measurements.json)
     zh-CN:
       - |-
         | 夹具 | 锁定字节 | 解锁字节 | 上游与花费交易总字节 |
         | --- | ---: | ---: | ---: |
+        | BW6-761 v0.4.0，花费时提供输入 | 591,101 | 627 | 591,855 |
         | BW6-761 v0.3.0 | 606,690 | 579 | 607,396 |
         | BW6-761 v0.2.0 | 786,123 | 579 | 786,829 |
         | BW6-761 v0.1.0 | 1,462,832 | 579 | 1,463,538 |
         | 同电路 BLS12-381 | 172,798 | 1,155 | 174,080 |
 
-        各布局使用同一电路和一个固定公开输入。[末幂调度对照](versions/v0.3.0/final-power-comparison.json) · [双引擎复验](versions/v0.3.0/measurements.json)
+        BW6 夹具使用同一电路和验证密钥。可复用声明版本还接受同一个锁下的第二个声明。[可复用声明复验](versions/v0.4.0/measurements.json) · [固定声明复验](versions/v0.3.0/measurements.json)

@@ -1,8 +1,38 @@
-# Build and replay BW6-761 Groth16 v0.3.0
+# Build and replay BW6-761 Groth16
 
 [简体中文](verification.zh-CN.md) · [Specification](spec.en.md) · [Project](../README.md)
 
-## Build and verify
+## Rebuild the v0.4.0 reusable statement profile
+
+Use Python 3.11 or newer, Go 1.25.14, Node.js with WASI Preview 1, and chain-gang at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Run from the repository root with the pinned chain-gang interpreter on the Python path.
+
+```sh
+PROJECT=projects/groth16-bw6-761
+RELEASE="$PROJECT/versions/v0.4.0"
+FIXED="$PROJECT/versions/v0.3.0/contract"
+REBUILD="$PROJECT/workspace/rebuild-v0.4.0"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
+cmp "$RELEASE/contract/template.script" "$REBUILD/template.script"
+cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json"
+bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
+  "$PROJECT/reference/runtime_replay.py" "$REBUILD" --fixed "$FIXED"
+```
+
+The runtime replay checks two synthetic previous outputs with identical locks and distinct outpoints. Their canonical witnesses prove public results 9 and 16 under the same VK. It checks all three WASM exports and compares costs with the fixed statement at 9. The BSV Node evidence uses `verifyscript` with explicit previous outputs in isolated regtest. To replay the archived WASM, pass `"$RELEASE/contract"` in place of `"$REBUILD"`. [Published replay](../versions/v0.4.0/measurements.json)
+
+Use the native generator to exercise an independent test VK with four public results, including zero and `2^376`. Its output is public fixture material. The generator keeps the disposable proving keys and private inputs in process. [Fresh-key replay](../versions/v0.4.0/fresh-key-replay.json)
+
+```sh
+FRESH="$PROJECT/workspace/runtime-fresh"
+go -C "$PROJECT/reference/fixture" run . "$PWD/$FRESH" --runtime-boundaries
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); json.dump({"profile":"groth16-bw6-761-runtime-1-no-commitments-v1","verification_key":d["verification_key"]},sys.stdout)' \
+  "$FRESH/public-9.json" > "$FRESH/template-input.json"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$FRESH/template-input.json" "$FRESH/contract"
+bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
+  "$PROJECT/reference/runtime_replay.py" "$FRESH/contract" --fixtures "$FRESH"
+```
+
+## Rebuild the v0.3.0 fixed statement profile
 
 Use Python 3.11 or newer, Go 1.25.14, Node.js with WASI Preview 1, and chain-gang at commit `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Run from the repository root in that Python environment. The newer SDK rebuilds the same lock and descriptor with a distinct WASM digest. The original pinned source tree reproduces the archived WASM bytes. [Archived build source](https://github.com/linzhm/4thGraph/tree/2b122f17d69d7622d5c7ee70156301bd6bc43e7e)
 

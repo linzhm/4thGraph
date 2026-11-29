@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"slices"
@@ -81,15 +82,15 @@ func write(dir, name string, value any) {
 }
 
 func main() {
-	if len(os.Args) != 2 && (len(os.Args) != 3 || os.Args[2] != "--comparison-only") {
-		panic("usage: go run . FIXTURE_DIR [--comparison-only]")
+	if len(os.Args) != 2 && (len(os.Args) != 3 || (os.Args[2] != "--comparison-only" && os.Args[2] != "--runtime-boundaries")) {
+		panic("usage: go run . FIXTURE_DIR [--comparison-only|--runtime-boundaries]")
 	}
 	dir := os.Args[1]
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		panic(err)
 	}
 	writeComparison(dir)
-	if len(os.Args) == 3 {
+	if len(os.Args) == 3 && os.Args[2] == "--comparison-only" {
 		return
 	}
 	field := ecc.BW6_761.ScalarField()
@@ -139,8 +140,25 @@ func main() {
 	write(dir, "public-9", statement(vk, 9))
 	write(dir, "public-16", statement(vk, 16))
 	write(dir, "other-vk", statement(secondVK, 9))
-	write(dir, "proofs", map[string]string{
+	proofs := map[string]string{
 		"public-9": proof(p9), "public-9-second": proof(p9b), "public-16": proof(p16),
 		"other-vk": proof(pOther), "wrong-c": proof(&wrong),
-	})
+	}
+	if len(os.Args) == 3 {
+		for name, root := range map[string]*big.Int{
+			"public-0": new(big.Int), "public-top-bit": new(big.Int).Lsh(big.NewInt(1), 188),
+		} {
+			value := new(big.Int).Mul(root, root)
+			witness := must(frontend.NewWitness(&square{Root: root, Result: value}, field))
+			p := must(groth16.Prove(circuit, pk, witness)).(*native.Proof)
+			if err := groth16.Verify(p, vk, must(witness.Public())); err != nil {
+				panic(err)
+			}
+			input := statement(vk, 0)
+			input.Public = fmt.Sprintf("%096x", value)
+			write(dir, name, input)
+			proofs[name] = proof(p)
+		}
+	}
+	write(dir, "proofs", proofs)
 }
