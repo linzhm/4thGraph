@@ -17,8 +17,8 @@ entry_points:
       zh-CN: 逐字节匹配上一输出的锁定脚本。
   - name: assemble_unlock
     description:
-      en: Encode the public input and proof as a canonical unlocking push for the recognized template.
-      zh-CN: 将公开输入和证明编码为已识别模板的规范解锁压栈。
+      en: Encode the public input, proof and profile-specific residue witness as a canonical unlocking push.
+      zh-CN: 将公开输入、证明和配置要求的剩余类见证编码为规范解锁压栈。
 sections:
   algorithm:
     en:
@@ -35,21 +35,23 @@ sections:
       - |-
         | Fixture | Lock bytes | Unlock bytes | Parent and spend bytes |
         | --- | ---: | ---: | ---: |
+        | BW6-761 v0.5.0, runtime input with residue | 432,869 | 1,203 | 434,199 |
         | BW6-761 v0.4.0, runtime input | 591,101 | 627 | 591,855 |
         | BW6-761 v0.3.0 | 606,690 | 579 | 607,396 |
         | BW6-761 v0.2.0 | 786,123 | 579 | 786,829 |
         | BW6-761 v0.1.0 | 1,462,832 | 579 | 1,463,538 |
         | Matched BLS12-381 | 172,798 | 1,155 | 174,080 |
 
-        The BW6 samples use the same circuit and verification key. The runtime-input release also accepts a second statement under the same exact lock. [Runtime replay](versions/v0.4.0/measurements.json) · [Fixed-statement replay](versions/v0.3.0/measurements.json)
+        The BW6 samples use the same circuit and verification key. The runtime-input releases also accept a second statement under the same exact lock. [Residue replay and comparison](versions/v0.5.0/measurements.json) · [Fixed-statement replay](versions/v0.3.0/measurements.json)
     zh-CN:
       - |-
         | 夹具 | 锁定字节 | 解锁字节 | 上游与花费交易总字节 |
         | --- | ---: | ---: | ---: |
+        | BW6-761 v0.5.0，动态声明与剩余类见证 | 432,869 | 1,203 | 434,199 |
         | BW6-761 v0.4.0，花费时提供输入 | 591,101 | 627 | 591,855 |
         | BW6-761 v0.3.0 | 606,690 | 579 | 607,396 |
         | BW6-761 v0.2.0 | 786,123 | 579 | 786,829 |
         | BW6-761 v0.1.0 | 1,462,832 | 579 | 1,463,538 |
         | 同电路 BLS12-381 | 172,798 | 1,155 | 174,080 |
 
-        BW6 夹具使用同一电路和验证密钥。可复用声明版本还接受同一个锁下的第二个声明。[可复用声明复验](versions/v0.4.0/measurements.json) · [固定声明复验](versions/v0.3.0/measurements.json)
+        BW6 夹具使用同一电路和验证密钥。可复用声明版本还接受同一个锁下的第二个声明。[剩余类见证复验与对照](versions/v0.5.0/measurements.json) · [固定声明复验](versions/v0.3.0/measurements.json)

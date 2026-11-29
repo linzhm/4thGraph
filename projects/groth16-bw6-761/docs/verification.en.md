@@ -2,6 +2,22 @@
 
 [简体中文](verification.zh-CN.md) · [Specification](spec.en.md) · [Project](../README.md)
 
+## Rebuild the v0.5.0 runtime residue profile
+
+Use the same Python, Go, Node.js and pinned chain-gang versions as v0.4.0.
+
+```sh
+PROJECT=projects/groth16-bw6-761
+RELEASE="$PROJECT/versions/v0.5.0"
+REBUILD="$PROJECT/workspace/rebuild-v0.5.0"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
+diff -qr "$RELEASE/contract" "$REBUILD"
+bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
+  "$PROJECT/reference/runtime_replay.py" "$RELEASE/contract" --baseline "$PROJECT/versions/v0.4.0/contract"
+```
+
+For a standalone witness, run `PYTHONPATH=src:. python3 "$PROJECT/reference/prepare_residue.py" "$RELEASE/contract" "$PUBLIC_INPUT_HEX" "$PROOF_HEX"`. Pass its lowercase hex output as `residue` to WASM `assemble_unlock`. The helper is a compiler-emitted Forth fragment evaluated off chain. Its execution cost is recorded separately from Script validation, and its bytes are absent from the transactions. The replay measures actual synthetic parent and spend serialization and uses BSV regtest `verifyscript`. It exercises swapped statements with recomputed residues, wrong VK, malformed points and altered residues. For the independent VK run, use the fresh-key commands below with the v0.5.0 profile string and a new output path. [Matched comparison](../versions/v0.5.0/measurements.json) · [Fresh-key replay](../versions/v0.5.0/fresh-key-replay.json)
+
 ## Rebuild the v0.4.0 reusable statement profile
 
 Use Python 3.11 or newer, Go 1.25.14, Node.js with WASI Preview 1, and chain-gang at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Run from the repository root with the pinned chain-gang interpreter on the Python path.
