@@ -2,8 +2,6 @@
 
 from hashlib import sha256
 
-from .script_builder import SCRIPT_WORDS
-
 
 def normalize_bindings(bindings):
     if not isinstance(bindings, list):
@@ -52,9 +50,6 @@ def emit_bound_calls(builder, entry, bindings, operations):
     sites = []
 
     def bind(instruction, token, args):
-        if instruction is SCRIPT_WORDS["bsv-cat-code"]:
-            left, right = args
-            return (left + right,)
         lower = handlers.get(id(instruction))
         if lower is None:
             return instruction.run(*args)
