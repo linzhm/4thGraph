@@ -9,7 +9,8 @@ from importlib.resources import files
 from fourthgraph.bsv.script import asm
 from fourthgraph.compiler.formula_experiment import enumerate_orders
 from fourthgraph.compiler.script_builder import ScriptBuilder
-from fourthgraph.compiler.stack_schedule import Graph, ResidueBlock
+from fourthgraph.compiler.script_formula import select_polynomial_formula
+from fourthgraph.compiler.stack_schedule import Graph
 
 U = 0xd201000000010000  # Absolute value of the negative BLS12-381 seed.
 R = U**4 - U**2 + 1
@@ -118,29 +119,29 @@ class ScriptField:
             return self.op("OP_2MUL", a)
         return self.op("OP_MUL", a, b)
 
-    def _inline_fp2(self, rules, limbs):
-        formula, _ = fp2_kernel(rules)
+    def inline_fp2(self, formula, limbs):
         operations = {"int+": self.add, "int-": self.sub, "int*": self.mul}
         return formula.inline(limbs, lambda name, *args: operations[name](*args))
 
-    def multiply2(self, *limbs):
-        if self.fp2_selection == "uniform":
-            return self._inline_fp2(self.fp2_rules, limbs)
+    def select_fp2(self, candidates, limbs):
         active = self.graph
 
-        def inline(rules, graph):
+        def inline(formula, graph):
             self.graph = graph
             try:
-                return self._inline_fp2(rules, limbs)
+                return self.inline_fp2(formula, limbs)
             finally:
                 self.graph = active
 
-        # The Fp2 formulas contain only polynomial operations, so a trial
-        # graph can use the same definitions as the active residue block.
-        graph = active.graph if isinstance(active, ResidueBlock) else active
-        rules, results = graph.select_expansion(fp2_alternatives(self.fp2_rules), inline)
-        self.fp2_choices[rules] += 1
+        choice, results = select_polynomial_formula(active, candidates, inline)
+        self.fp2_choices[choice] += 1
         return results
+
+    def multiply2(self, *limbs):
+        if self.fp2_selection == "uniform":
+            return self.inline_fp2(fp2_kernel(self.fp2_rules)[0], limbs)
+        candidates = ((rules, fp2_kernel(rules)[0]) for rules in fp2_alternatives(self.fp2_rules))
+        return self.select_fp2(candidates, limbs)
 
     def half_digit(self, digit):
         # MSM digits are nonnegative and occupy at most two bits.

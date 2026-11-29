@@ -8,10 +8,11 @@ from fourthgraph.bsv.script import asm, number
 
 from .source import identifier, named_token, required
 from .ranges import Slot, primitive_outputs
-from .stack_schedule import Graph
+from .stack_schedule import Graph, ResidueBlock
 from .wordsets import PRIMITIVES, cell_literal
 
-ARITHMETIC = {"int+", "int-", "int*", "int-rem"}
+POLYNOMIAL = {"int+", "int-", "int*"}
+ARITHMETIC = POLYNOMIAL | {"int-rem"}
 SYNTAX = ARITHMETIC | {"let", "int-from-bottom"}
 GENESIS_NUM_BYTES = 750_000
 FORMULA_PASSES = ("rewrite", "share", "stack", "search")
@@ -139,6 +140,31 @@ class Formula:
             "selected": selected, "candidates": {name: len(result[0]) for name, result in candidates.items()},
             "rewrites": rules, "max_magnitude_bits": magnitude_bits(self.steps),
         }
+
+
+    @cached_property
+    def polynomial_contract(self):
+        """Declared stack contract for a closed polynomial over Script integers."""
+        if any(step.operation not in POLYNOMIAL | {"input", "literal"}
+               or step.bounds.kind != "script-int" or step.bounds.bounds is None for step in self.steps):
+            raise ValueError("polynomial selection requires closed integer arithmetic with finite bounds")
+        return (tuple(step.bounds for step in self.steps[:self.input_count]),
+                tuple(self.steps[index].bounds for index in self.returns))
+
+
+def select_polynomial_formula(graph, candidates, inline):
+    """Trial equivalent typed polynomials at a call site and keep the shortest expansion.
+
+    Supply variants of one formula from proven IR rewrites. Every variant
+    uses the caller's arithmetic lowering, including the same modulus.
+    """
+    formulas = dict(candidates)
+    contracts = {formula.polynomial_contract for formula in formulas.values()}
+    if len(contracts) != 1:
+        raise ValueError("polynomial candidates must have the same typed stack contract")
+    # Polynomial candidates never use a remainder inside the active block.
+    target = graph.graph if isinstance(graph, ResidueBlock) else graph
+    return target.select_expansion(formulas, lambda name, trial: inline(formulas[name], trial))
 
 
 def magnitude_bits(steps):
