@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "inputs": [
+    {
+      "port": "input_b",
+      "parent": "primary",
+      "vout": 1,
+      "witness": [
+        5,
+        4
+      ]
+    },
+    {
+      "port": "input_c",
+      "parent": "primary",
+      "vout": 2,
+      "witness": [
+        5,
+        5
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "amount": 9000,
+      "lock": "dead-end",
+      "state": [
+        5,
+        4
+      ]
+    }
+  ]
+}

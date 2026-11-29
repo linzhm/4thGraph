@@ -198,6 +198,7 @@ All three plans pass the same 13 accepted and 13 rejected spends. The byte-ranke
 | Compare and replay optimization candidates | [Agent development and tuning loop](#agent-tuning-loop) |
 | Write Forth for BSV | [SDL specification, syntax, and standard library](language/README.md) |
 | Evaluate or certify a bounded linear relation | [Linear relation model](cpn-linear-v1.md) · [Forth solver and WASM certificate checker](cpn-linear-q-certificate.md) |
+| Replay offline sibling binding or linear transactions | [Binding fixture](cpn-bound-fixture.md) · [Linear replay](cpn-linear-transaction.md) · [Raw funding replay](cpn-linear-raw-spend.md) |
 | Compile and replay a transaction workflow | [CPN plan, tune and verify](../skills/4thgraph/references/cpn.md) · [Toolchain guide](toolchain.md) · [Regtest infrastructure](infrastructure.md) · [Chronicle regression](chronicle-regression.md) |
 | Generate or verify a proof | [Proof counter](../projects/proof-counter/README.md) · [BLS12-381 Groth16](groth16-bls12-381.md) · [Winterfell SHA-256 STARK](../projects/stark-winterfell-sha256/README.md) |
 | Understand transaction assertions and stage verification | [Workflow and verification design](design/README.md) |

@@ -7,6 +7,15 @@ from pathlib import Path
 
 def main(argv):
     # Explicit lazy imports make these independently usable in native bundles.
+    if argv and argv[0] == "check-bound-fixture":
+        from fourthgraph.workflow.joint_binding import main as run_bound_fixture
+        return run_bound_fixture(argv[1:])
+    if argv and argv[0] == "replay-linear-transaction":
+        from fourthgraph.workflow.linear_transaction import main as run_linear_transaction
+        return run_linear_transaction(argv[1:])
+    if argv and argv[0] == "spend-linear-raw":
+        from fourthgraph.workflow.linear_raw_spend import main as run_linear_raw
+        return run_linear_raw(argv[1:])
     if argv and argv[0] == "evaluate-linear":
         from fourthgraph.workflow.linear_constraints import main as run_linear
         return run_linear(argv[1:])
@@ -27,6 +36,9 @@ def main(argv):
         return run_formulas(argv[1:])
     cli = argparse.ArgumentParser(prog="4thgraph cpn", description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("check-bound-fixture", help="replay a synthetic sibling-input binding fixture")
+    commands.add_parser("replay-linear-transaction", help="replay a solver-derived synthetic linear transaction")
+    commands.add_parser("spend-linear-raw", help="offline-check a raw funding transaction against linear rules")
     commands.add_parser("evaluate-linear", help="evaluate source-bound linear constraints")
     commands.add_parser("verify-linear-certificate", help="verify a bounded rational linear certificate")
     commands.add_parser("solve-linear", help="solve a bounded rational linear system and verify its certificate")
