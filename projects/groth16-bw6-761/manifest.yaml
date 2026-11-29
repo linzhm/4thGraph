@@ -19,6 +19,11 @@ entry_points:
     description:
       en: Encode the public input, proof and profile-specific residue witness as a canonical unlocking push.
       zh-CN: 将公开输入、证明和配置要求的剩余类见证编码为规范解锁压栈。
+setup:
+  en:
+    - Run from the repository root with an unused `workspace/rebuild-v0.5.0` path under the project. Continue to the comparisons and replay once the build succeeds.
+  zh-CN:
+    - 从仓库根目录运行，确保项目下的 `workspace/rebuild-v0.5.0` 路径尚不存在。构建成功后再比对并回放。
 sections:
   algorithm:
     en:
@@ -27,7 +32,7 @@ sections:
       - Script 检查点编码、曲线和子群成员资格，并以六次扩域上的约化 Tate 配对验证 Groth16 等式。[协议规范](docs/spec.zh-CN.md)
   reproduction:
     en:
-      - Compare the checked-in package with a fresh build, run the WASM operations, and validate complete transactions with pinned chain-gang. [Build and replay](docs/verification.en.md)
+      - Compare the rebuilt locking Script, descriptor and residue helper with the published copies. Replay the rebuilt WASM and check complete transactions with pinned chain-gang and BSV Node. [Build and replay](docs/verification.en.md)
       - |-
         ### Trusted setup and circuit size
 
@@ -35,7 +40,7 @@ sections:
 
         The verifier uses the exact circuit-specific verification key (VK) and ordered public inputs. Replaying these fixtures does not require a ceremony or establish production key provenance. For deployment, verify the Phase 1 transcript and parameter digest, run and verify Phase 2 for the exact circuit, and pin its VK and lock template. A new VK requires a new lock.
     zh-CN:
-      - 比对已发布包和重新构建的字节，调用 WASM 导出方法，并使用固定版本的 chain-gang 验证完整交易。[构建与复验](docs/verification.zh-CN.md)
+      - 逐字节比对重建和已发布的锁定脚本、描述符与剩余类见证辅助程序。回放重建的 WASM，并用固定版本的 chain-gang 和 BSV Node 验证完整交易。[构建与复验](docs/verification.zh-CN.md)
       - |-
         ### 可信设置与电路规模
 

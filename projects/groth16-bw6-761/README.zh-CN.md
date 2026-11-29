@@ -22,12 +22,21 @@ Script 检查点编码、曲线和子群成员资格，并以六次扩域上的�
 
 ## 复现方法
 
+从仓库根目录运行，确保项目下的 `workspace/rebuild-v0.5.0` 路径尚不存在。构建成功后再比对并回放。
+
 ```sh
 PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/build.py projects/groth16-bw6-761/versions/v0.5.0/template-input.json projects/groth16-bw6-761/workspace/rebuild-v0.5.0
-bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/runtime_replay.py projects/groth16-bw6-761/versions/v0.5.0/contract --baseline projects/groth16-bw6-761/versions/v0.4.0/contract
+PROJECT=projects/groth16-bw6-761
+RELEASE="$PROJECT/versions/v0.5.0"
+REBUILD="$PROJECT/workspace/rebuild-v0.5.0"
+cmp "$RELEASE/contract/template.script" "$REBUILD/template.script" &&
+cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json" &&
+cmp "$RELEASE/contract/prepare-residue.script" "$REBUILD/prepare-residue.script" &&
+bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
+  "$PROJECT/reference/runtime_replay.py" "$REBUILD" --baseline "$PROJECT/versions/v0.4.0/contract"
 ```
 
-比对已发布包和重新构建的字节，调用 WASM 导出方法，并使用固定版本的 chain-gang 验证完整交易。[构建与复验](docs/verification.zh-CN.md)
+逐字节比对重建和已发布的锁定脚本、描述符与剩余类见证辅助程序。回放重建的 WASM，并用固定版本的 chain-gang 和 BSV Node 验证完整交易。[构建与复验](docs/verification.zh-CN.md)
 
 ### 可信设置与电路规模
 

@@ -30,7 +30,7 @@
     "versions/v0.1.0/fixtures/public-16.json",
     "versions/v0.1.0/fixtures/public-9.json"
   ],
-  "verify": "bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/runtime_replay.py projects/groth16-bw6-761/versions/v0.5.0/contract --baseline projects/groth16-bw6-761/versions/v0.4.0/contract",
+  "verify": "PROJECT=projects/groth16-bw6-761\nRELEASE=\"$PROJECT/versions/v0.5.0\"\nREBUILD=\"$PROJECT/workspace/rebuild-v0.5.0\"\ncmp \"$RELEASE/contract/template.script\" \"$REBUILD/template.script\" &&\ncmp \"$RELEASE/contract/descriptor.json\" \"$REBUILD/descriptor.json\" &&\ncmp \"$RELEASE/contract/prepare-residue.script\" \"$REBUILD/prepare-residue.script\" &&\nbash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \\\n  \"$PROJECT/reference/runtime_replay.py\" \"$REBUILD\" --baseline \"$PROJECT/versions/v0.4.0/contract\"",
   "version": "0.5.0",
   "wasm_toolchain": "go1.25.14 linux/amd64"
 }
