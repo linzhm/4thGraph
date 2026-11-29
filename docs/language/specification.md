@@ -130,13 +130,13 @@ relation: <transition-word> <route-word> ;
 
 `stack-local-operand-scheduling` 在同一个基本块中尝试复用栈顶最后使用的值以及成对取栈。它只对完整字节码为一个可交换操作码的二元运算比较两个操作数顺序。记录的 `basis` 给出总性、剩余引用数和输出顺序条件，`script_bytes` 给出改写前后的字节数。
 
-共享栈调度器还可以从操作数位置和剩余引用数识别 `OP_TUCK`。当二元操作数已按顺序位于栈顶、左值即将用完而右值仍有后续用途时，`OP_TUCK` 先在有序操作数下方留下右值。紧凑顺序发码也识别仅含一个数字推入操作码的定义，把其中无需直接返回的常量推迟到每次使用时推入。这两条规则直接读取编译器的操作和引用信息。[共享栈调度器](../../src/fourthgraph/compiler/stack_schedule.py)
+共享栈调度器还可以从操作数位置和剩余引用数识别 `OP_TUCK`。当二元操作数已按顺序位于栈顶、左值即将用完而右值仍有后续用途时，`OP_TUCK` 先在有序操作数下方留下右值。紧凑顺序发码也识别仅含一个数字推入操作码的定义，把其中无需直接返回的常量推迟到每次使用时推入。这两条规则直接读取编译器的操作和引用信息。[共享栈调度器](../../src/fourthgraph/compiler/script/layout.py)
 
 对包含断言的算术图，后端可用 `emit_assertions(..., reorder=True)` 让编译器按实际 Script 字节数比较源码顺序和依赖顺序。后端须保证各运算在声明范围内总能完成，且只观察显式操作数。依赖顺序保留断言的相对顺序，并将每项计算推迟到首次需要它的断言。[Groth16 用法](../groth16-bls12-381.md#forth-词)
 
-后端可用 `Graph.packet_slice` 声明已验证边界的定长字节切片。解码程序仅消费切出的字段并返回一个值。紧凑断言发码对每种候选顺序检查字节包的所有仍需执行的用法。如果它们都是按偏移递增且互不重叠的切片，调度器逐次切分字节包，只把未读后缀传给下一次读取。其他用法采用原偏移读取。[共享栈调度器](../../src/fourthgraph/compiler/stack_schedule.py)
+后端可用 `Graph.packet_slice` 声明已验证边界的定长字节切片。解码程序仅消费切出的字段并返回一个值。紧凑断言发码对每种候选顺序检查字节包的所有仍需执行的用法。如果它们都是按偏移递增且互不重叠的切片，调度器逐次切分字节包，只把未读后缀传给下一次读取。其他用法采用原偏移读取。[共享栈调度器](../../src/fourthgraph/compiler/script/graph.py)
 
-后端可用 `Graph.select_expansion` 在具体调用点比较已经证明等价且满足范围约束的展开。每个候选共享调用方已有的公共子表达式，并在隔离的子图中构建新增定义。编译器把依赖的已有值作为局部栈输入发码，按局部字节数选出一个候选，再把胜出的定义加入调用方。完整程序的字节数由最终调度决定。[共享栈调度器](../../src/fourthgraph/compiler/stack_schedule.py)
+后端可用 `Graph.select_expansion` 在具体调用点比较已经证明等价且满足范围约束的展开。每个候选共享调用方已有的公共子表达式，并在隔离的子图中构建新增定义。编译器把依赖的已有值作为局部栈输入发码，按局部字节数选出一个候选，再把胜出的定义加入调用方。完整程序的字节数由最终调度决定。[共享栈调度器](../../src/fourthgraph/compiler/script/graph.py)
 
 `--optimize baseline` 使用原有字节码后端。`--optimize safe` 在带类型的栈表示上做范围分析和分支指令选择。输出的 `rewrites` 记录规则、源码行列及触发规则的栈类型和范围。单独导出的词遵循 `takes` 中的数值范围，交易模板在进入计算前检查外部输入范围。
 
@@ -232,4 +232,4 @@ assertion-graph: check-pair compact {: packet :}
 ;
 ```
 
-`ordered` 使用原顺序调度和有序字节切片。`compact` 再比较相邻操作数成组搬运，以及仅供断言使用的数值比较融合。它以完整发码字节数选择结果。用 `4thgraph script-build SOURCE --entry verify-pair --output lock.bin` 可编译一个无构建参数的 Forth 入口。 [编译器源码](../../src/fourthgraph/compiler/graph_source.py) · [通用回归用例](../../tests/test_stack_schedule.py) · [STARK 迭代实测](../optimization-paths.zh-CN.md#stark-验证器迭代)
+`ordered` 使用原顺序调度和有序字节切片。`compact` 再比较相邻操作数成组搬运，以及仅供断言使用的数值比较融合。它以完整发码字节数选择结果。用 `4thgraph script-build SOURCE --entry verify-pair --output lock.bin` 可编译一个无构建参数的 Forth 入口。 [编译器源码](../../src/fourthgraph/compiler/script/source.py) · [通用回归用例](../../tests/test_stack_schedule.py) · [STARK 迭代实测](../optimization-paths.zh-CN.md#stark-验证器迭代)

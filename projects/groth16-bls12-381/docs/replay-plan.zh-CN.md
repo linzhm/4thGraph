@@ -29,3 +29,14 @@ REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile raised -- \
 ```
 
 产物按 Script 时代写入 `projects/groth16-bls12-381/workspace/build/pinned-v0.9.0/`。入金回放另写含计划摘要的 `replay.json`。
+
+## 离线比较固定版本的验证器布局
+
+以下命令使用同一固定验证密钥和两组夹具声明，重新编译 v0.14.0 的两种 Forth 验证器布局，再以固定版 chain-gang 回放生成的锁和对应见证：
+
+```sh
+PYTHONPATH=src:. python3 projects/groth16-bls12-381/reference/compare_layouts.py \
+  --era chronicle --output projects/groth16-bls12-381/workspace/build/layout-comparison.json
+```
+
+可用 `--era genesis` 比较 Genesis 版本。报告包含锁和见证的字节数与摘要、合成花费大小、单次构建与验证时间，以及拒绝的声明／子群／承诺负例；夹具、密钥、公开输入配置、Forth 源或交易策略不同时拒绝比较。锁与见证字段大小包含 CompactSize 编码，不包含资金祖先、其他输入、费用或节点接收；时间仅为单次本机观测。合成父交易未被独立注资或确认。该入口构建并测试已有 BLS12-381 布局，不实现 BLS12-377 或 BW6-761 Script 验证器。

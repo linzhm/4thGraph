@@ -11,7 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from fourthgraph.bsv.artifacts import ANCHORS, script_listing
-from fourthgraph.workflow.project_contract import ABI
+from fourthgraph.workflow.project_contract import ABI, validated_template_slots
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,6 +30,14 @@ def build(project, output):
     if policy is not None:
         spec["paths"] = policy["paths"]
         linker_flags += " -X main.compiledPolicy=" + json.dumps(policy, sort_keys=True).encode().hex()
+    generated = None
+    if "build_lock" in spec.get("optional_exports", ()):
+        declared = validated_template_slots(spec["parameters"], len(script))
+        provided = validated_template_slots(inputs.get("template_parameters"), len(script))
+        if provided != declared:
+            raise ValueError("compiled template parameters differ from the project declaration")
+        generated = {"template": spec["profile"] + "@" + spec["template_version"],
+                     "script": script.hex(), "slots": declared}
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as scratch:
@@ -50,8 +58,16 @@ def build(project, output):
                "GOWORK":"off", "GOPROXY":"off"}
         env.setdefault("GOCACHE", str(ROOT/"workspace/go-cache"))
         go = os.environ.get("GO", "go")
-        subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared", "-ldflags=" + linker_flags,
-                        "-o", str(module), str(config/"main.go")], cwd=ROOT/"sdk/go", env=env, check=True)
+        with TemporaryDirectory(dir=dest) as build_scratch:
+            main = config / "main.go"
+            if generated is not None:
+                staged = Path(build_scratch)
+                shutil.copyfile(main, staged / main.name)
+                main = staged / main.name
+                (staged / "lock-template.json").write_text(
+                    json.dumps(generated, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+            subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared", "-ldflags=" + linker_flags,
+                            "-o", str(module), str(main)], cwd=ROOT/"sdk/go", env=env, check=True)
         fixtures = dest/"cases.json"
         shutil.copyfile(config/"cases.json", fixtures)
         manifest = {"abi":ABI, **spec, "script":describe(raw), "anchors":anchors, "listing":describe(listing),

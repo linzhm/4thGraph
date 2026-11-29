@@ -59,9 +59,9 @@ def main(argv):
     verify_fixture = commands.add_parser("verify-fixture", help="revalidate a fixed-parent CCTP fixture bundle")
     verify_fixture.add_argument("bundle", type=Path)
     if argv[:1] in (["plan"], ["tune"]):
-        from fourthgraph.workflow.protocol import main as compiler_main
+        from fourthgraph.workflow.protocol import legacy_main
 
-        return compiler_main(argv[1:], cpn_action=argv[0])
+        return legacy_main(argv[1:], cpn_action=argv[0])
     if argv[:1] == ["tune-model"]:
         from fourthgraph.workflow.tune_model import main as tune_model_main
 

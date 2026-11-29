@@ -4,16 +4,14 @@ import argparse
 from pathlib import Path
 from shutil import copytree, ignore_patterns
 from tempfile import TemporaryDirectory
+import tomllib
 import zipapp
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "src" / "fourthgraph"
-COMMANDS = {
-    "4thgraph": "fourthgraph.workflow.protocol:main",
-    "4thgraph-report": "fourthgraph.reporting:main",
-    "4thgraph-circuit": "fourthgraph.verification.circuit_backend:main",
-    "4thgraph-verify": "fourthgraph.verification.plan:main",
-}
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "src/fourthgraph"
+COMMANDS = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
+
 
 
 def install(prefix):
@@ -29,8 +27,12 @@ def install(prefix):
         bundle = staging / "bundle"
         copytree(SOURCE, bundle / "fourthgraph", ignore=ignore_patterns("__pycache__", "*.pyc"))
         for command, entry in COMMANDS.items():
-            zipapp.create_archive(bundle, staging / command, interpreter="/usr/bin/env python3",
-                                  main=entry, compressed=True)
+            module, function = entry.split(":", maxsplit=1)
+            # Propagate exit codes as the wheel's console scripts do.
+            (bundle / "__main__.py").write_text(
+                f"import {module}\n\nraise SystemExit({module}.{function}())\n", encoding="utf-8",
+            )
+            zipapp.create_archive(bundle, staging / command, interpreter="/usr/bin/env python3", compressed=True)
         for command in COMMANDS:
             (staging / command).replace(bin_dir / command)
     return bin_dir

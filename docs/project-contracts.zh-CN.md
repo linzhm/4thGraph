@@ -50,6 +50,10 @@ ABI 标识为 `4thgraph.project-contract/1`。请求与回应用 UTF-8 JSON，�
 
 `prevout.amount` 必须显式传入整数，0 聪写为 `0`。省略该字段或传入 `null` 时，模块返回 `MissingContext`。
 
+### 可选的输出构造
+
+`build_lock` 接收获准的 `profile@template_version` 和定宽十六进制参数。已批准的清单在 `optional_exports` 中声明该入口。仓库构建器核对编译产物的槽位元数据，并生成供模块嵌入的 `lock-template.json`。宿主独立填充清单中的槽位，并逐字节核对模块返回的完整 Script。清单未声明或模块未导出时返回 `UnsupportedCapability`。后续花费仍通过必需的 `prepare_spend` 绑定真实上一输出与候选交易。[WASI 辅助函数](../sdk/go/contractabi/template_wasip1.go)
+
 宿主从本地认可的 manifest 摘要起步，检查模块与模板的精确摘要、参数槽和签名锚点。钱包程序从真实父交易取输出，按输入的 outpoint 对齐。宿主独立序列化候选、计算签名覆盖，签名回调可以查看完整父交易、候选、序号、路径与摘要。宿主只替换获准输入的见证，最后由独立验证器复核。收到未知模板时，`NoMatch` 表示这个钱包缺少匹配的项目包，链上有效性由交易验证决定。[宿主](../src/fourthgraph/workflow/project_contract.py)
 
 功能 Profile 选择本地理解的项目，模板版本固定具体的 Script、布局与 WASM。单次签署候选用精确交易字节绑定。模板字节升级要保留旧包以花费旧 UTXO。多步流程逐笔引用已构造并验证的父输出。PELS 归属标准库模板族。此处的 `pels-counter` 实例选用单输入、单后继、固定费用及保留代码的 `advance` 路径，计数按模 2³² 递增。R1 包支持 v0.6.0 的 `ordinary-all` 路径，MESA 签名槽对签后逆元的支持仍待单独评审。
