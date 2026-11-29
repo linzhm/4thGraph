@@ -1,0 +1,150 @@
+{
+  "artifacts": {
+    "descriptor.json": {
+      "bytes": 3459,
+      "sha256": "78ccf30f871f171864902051dfd8b7582c1bba94357d7d332c58a449f805ef71"
+    },
+    "template.script": {
+      "bytes": 591101,
+      "sha256": "240c223fef9e8a90b1cf087af4c32dfba23e0bd209411873254c4e326aa74433"
+    },
+    "verifier.wasm": {
+      "bytes": 3910280,
+      "sha256": "b8ad95636dbb1f15877054d87f1b8dcc7b669da12c69ccd88d1414a0e06c47ec"
+    }
+  },
+  "formulas": {
+    "curve-residual": {
+      "candidate_bytes": {
+        "baseline": 38,
+        "rewrite-and-schedule": 18,
+        "schedule": 18
+      },
+      "selected": "schedule"
+    },
+    "fp6-canonical": {
+      "candidate_bytes": {
+        "baseline": 125,
+        "rewrite-and-schedule": 55,
+        "schedule": 48
+      },
+      "selected": "schedule"
+    },
+    "fp6-conjugate": {
+      "candidate_bytes": {
+        "baseline": 63,
+        "rewrite-and-schedule": 23,
+        "schedule": 23
+      },
+      "selected": "schedule"
+    },
+    "fp6-frobenius-coefficients": {
+      "candidate_bytes": {
+        "baseline": 147,
+        "rewrite-and-schedule": 45,
+        "schedule": 42
+      },
+      "selected": "schedule"
+    },
+    "fp6-mul": {
+      "candidate_bytes": {
+        "baseline": 712,
+        "rewrite-and-schedule": 251,
+        "schedule": 250
+      },
+      "selected": "schedule"
+    },
+    "fp6-mul-line": {
+      "candidate_bytes": {
+        "baseline": 390,
+        "rewrite-and-schedule": 137,
+        "schedule": 133
+      },
+      "selected": "schedule"
+    },
+    "fp6-square": {
+      "candidate_bytes": {
+        "baseline": 526,
+        "rewrite-and-schedule": 175,
+        "schedule": 180
+      },
+      "selected": "rewrite-and-schedule"
+    },
+    "fp6-square-mul-line": {
+      "candidate_bytes": {
+        "baseline": 821,
+        "rewrite-and-schedule": 286,
+        "schedule": 291
+      },
+      "selected": "rewrite-and-schedule"
+    },
+    "jac-double": {
+      "candidate_bytes": {
+        "baseline": 177,
+        "rewrite-and-schedule": 54,
+        "schedule": 62
+      },
+      "selected": "rewrite-and-schedule"
+    },
+    "jac-mixed-add": {
+      "candidate_bytes": {
+        "baseline": 224,
+        "rewrite-and-schedule": 72,
+        "schedule": 72
+      },
+      "selected": "schedule"
+    },
+    "jac-mixed-differences": {
+      "candidate_bytes": {
+        "baseline": 95,
+        "rewrite-and-schedule": 28,
+        "schedule": 27
+      },
+      "selected": "schedule"
+    },
+    "jac-opposite-residuals": {
+      "candidate_bytes": {
+        "baseline": 69,
+        "rewrite-and-schedule": 27,
+        "schedule": 25
+      },
+      "selected": "schedule"
+    },
+    "pairing-evaluation-point": {
+      "candidate_bytes": {
+        "baseline": 72,
+        "rewrite-and-schedule": 28,
+        "schedule": 27
+      },
+      "selected": "schedule"
+    },
+    "short-affine-frobenius": {
+      "candidate_bytes": {
+        "baseline": 34,
+        "rewrite-and-schedule": 9,
+        "schedule": 9
+      },
+      "selected": "schedule"
+    },
+    "tate-chord": {
+      "candidate_bytes": {
+        "baseline": 469,
+        "rewrite-and-schedule": 161,
+        "schedule": 158
+      },
+      "selected": "schedule"
+    },
+    "tate-tangent": {
+      "candidate_bytes": {
+        "baseline": 451,
+        "rewrite-and-schedule": 151,
+        "schedule": 149
+      },
+      "selected": "schedule"
+    }
+  },
+  "lock_bytes": 591101,
+  "optimized": true,
+  "script_sha256": "240c223fef9e8a90b1cf087af4c32dfba23e0bd209411873254c4e326aa74433",
+  "template_id": "a4d1a034e93d8a512b4f71e841ea17f28398dba7154ec9d34306732f25069ee4"
+}

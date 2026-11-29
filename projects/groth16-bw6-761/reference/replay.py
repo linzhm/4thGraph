@@ -32,8 +32,8 @@ def read_json(path):
     return json.loads(path.read_bytes())
 
 
-def make_transactions(lock, unlock):
-    parent = Transaction((Input(b"\x77" * 32, 0),), (Output(100_000, lock),), version=2)
+def make_transactions(lock, unlock, funding_txid=b"\x77" * 32):
+    parent = Transaction((Input(funding_txid, 0),), (Output(100_000, lock),), version=2)
     spend = Transaction((Input(parent.txid_wire(), 0, unlock),), (Output(99_000, b"\x51"),), version=2)
     return parent, spend
 
