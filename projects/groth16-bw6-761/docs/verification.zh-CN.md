@@ -52,6 +52,16 @@ bash tools/verify_node.sh --profile long-script -- python3 "$PROJECT/reference/a
 
 入块用例部署两份相同锁，分别用 `9` 和 `16` 的有效证明花费。错配证明先由内存池拒绝，再提交有效花费。单条路径的部署与花费交易合计低于 500,000 字节。报告分别记录模拟脚本用例和实际区块高度及交易大小。本次验收覆盖隔离 regtest 的单运行时标量配置，交易或 Token 状态绑定由应用提供。[验收入口](../reference/acceptance.py) · [验收记录](../versions/v0.5.0/acceptance.json)
 
+### BW6-761 发布验收标准
+
+发布验收以 BW6-761 功能定义和通用 Groth16 合同为准。v0.5.0 已记录的证据覆盖固定 VK、单公开输入、无 commitments 的配置，证明夹具使用 gnark v0.14.0 和 gnark-crypto v0.19.0。[BW6-761 #165](https://github.com/linzhm/4thGraph/issues/165) · [通用合同 #164](https://github.com/linzhm/4thGraph/issues/164) · [夹具依赖](../reference/fixture/go.mod)
+
+- **五个公开输入。** 构建固定 VK、明确五槽顺序的配置，用两组不同的完整向量独立生成证明，并在字节完全一致的锁上回放。构建时拒绝公开输入系数数量不匹配的 VK。回放负例覆盖逐槽替换、不同值换序、错误 VK 和畸形向量。已有单输入回放提供另一种 arity 的基线。
+- **项目合约 v1。** 已记录的夹具使用 `4thgraph.groth16-template/1`。完整验收要求两种 arity 走 `4thgraph.project-contract/1` 的 `build_lock`、`recognize`、`prepare_spend` 和 `assemble_unlock`，并声明授权数组的槽位顺序与编码。修改交给装配的候选交易后应返回 `CandidateMismatch`。已有错误 txid 和越界 vout 用例覆盖的是 Script 回放的上一输出上下文。
+- **构建与度量。** 当前描述符记录 VK、配置和 Script 承诺。通用合同还要求明确的电路标识、规范 VK 摘要和可重现的 ASM 产物。单输入匹配夹具的锁为 432,869 B，解锁为 1,203 B，开发解释器中的两栈载荷峰值为 7,170 B。公开输入为 `9` 时，参考解释器离线生成剩余类见证耗时 1,328.214 ms，chain-gang 验证中位数为 87.140 ms。模拟部署与花费合计 434,199 B，实际 regtest 入块路径各为 434,306 B。五输入配置需要独立测量交易、栈、见证生成与验证成本，并分别记录各回放环境的结果。[同夹具度量](../versions/v0.5.0/measurements.json) · [入块记录](../versions/v0.5.0/acceptance.json)
+
+递归互操作与 SPV Token 交易绑定各有独立的验收范围。[BW6-761 #165](https://github.com/linzhm/4thGraph/issues/165)
+
 ## 重建 v0.4.0 可复用声明配置
 
 使用 Python 3.11 或更新版本、Go 1.25.14、支持 WASI Preview 1 的 Node.js，以及固定在提交 `74676b9c002c452e7f21a9ed9265f4972bef03f6` 的 chain-gang。在该 Python 环境中从仓库根目录执行。
