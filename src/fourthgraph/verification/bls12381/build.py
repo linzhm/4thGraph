@@ -193,7 +193,7 @@ class VerifierSource(SourceCompiler):
 
 class ForthVerifier(ScriptVerifier):
     def __init__(self, verification_key, source, *, witness_layout="projective", script_era="genesis", entry=None,
-                 source_path=None, plan=None):
+                 source_path=None, plan=None, fp2_source=None):
         super().__init__(verification_key)
         if witness_layout not in LAYOUTS:
             raise ValueError(f"unknown witness layout {witness_layout!r}")
@@ -218,6 +218,7 @@ class ForthVerifier(ScriptVerifier):
         self.witness_layout = witness_layout
         self.script_era = script_era
         self.source = source
+        self.fp2_source = fp2_source
         self.plan = plan
         self.msm = plan.msm if plan is not None else MSM_STRATEGIES[0]
         frontend = VerifierSource(source.decode(), vocabulary=VOCABULARY, stack_types=STACK_TYPES,
@@ -254,7 +255,7 @@ class ForthVerifier(ScriptVerifier):
         plan = self.plan if self.plan is not None else ArithmeticPlan()
         options = dict(chronicle=chronicle, optimize=compact, fp2_rules=plan.fp2_rules,
                        fp2_selection=plan.fp2_selection, pair_g1_doubles=plan.g1_reductions == "paired-doubles",
-                       g1_z_batch=plan.g1_z_batch, compact_booleans=plan.compact_booleans)
+                       g1_z_batch=plan.g1_z_batch, compact_booleans=plan.compact_booleans, fp2_source=self.fp2_source)
         if self.witness_layout == "projective":
             stages = VerifierStages(self.key, sources, **options)
         elif self.witness_layout == "projective-cofactor":
@@ -302,11 +303,12 @@ class ForthVerifier(ScriptVerifier):
         result["stack_schedule"] = "compact" if compact else "baseline"
         if compact:
             rules = self.plan.fp2_rules if self.plan is not None else FP2_RULES
-            _, kernel_digest = fp2_kernel(rules)
+            _, kernel_digest = fp2_kernel(rules, source=self.fp2_source)
             result["fp2_kernel"] = {"entry": FP2_ENTRY, "source_sha256": kernel_digest,
                                     "ordered_rules": rules}
             if self.plan is not None and self.plan.fp2_selection == "callsite":
-                result["fp2_kernel"].update(selection="callsite", candidates=fp2_alternatives(rules))
+                result["fp2_kernel"].update(selection="callsite",
+                                            candidates=fp2_alternatives(rules, source=self.fp2_source))
         if self.plan is not None:
             result["arithmetic_plan"] = self.plan.document()
         result["forth_entry"] = self.entry

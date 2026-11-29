@@ -20,17 +20,22 @@ FP2_ENTRY = "bls-fp2-product"
 FP2_RULES = ("expand-cross-products",)
 
 
+def read_fp2_source():
+    return files("fourthgraph.stdlib").joinpath("bls12-381-fp2.fth").read_bytes()
+
+
 @cache
-def fp2_kernel(rules=FP2_RULES):
-    source = files("fourthgraph.stdlib").joinpath("bls12-381-fp2.fth").read_bytes()
+def fp2_kernel(rules=FP2_RULES, *, source=None):
+    if source is None:
+        source = read_fp2_source()
     builder = ScriptBuilder(source.decode("utf-8"), formula_passes=("stack",), experimental_rules=rules)
     return builder.formula_ir[FP2_ENTRY], sha256(source).hexdigest()
 
 
 @cache
-def fp2_alternatives(preferred):
-    source, _ = fp2_kernel(())
-    return tuple(dict.fromkeys((preferred, *enumerate_orders(source))))
+def fp2_alternatives(preferred, *, source=None):
+    formula, _ = fp2_kernel((), source=source)
+    return tuple(dict.fromkeys((preferred, *enumerate_orders(formula))))
 
 
 class HostField:
@@ -60,13 +65,14 @@ class ScriptField:
     """Signed residues are sufficient at arithmetic boundaries inside Script."""
 
     def __init__(self, inputs, *, chronicle=False, assert_checks=False, fp2_rules=FP2_RULES, fp2_selection="uniform",
-                 compact_booleans=False):
+                 compact_booleans=False, fp2_source=None):
         self.graph = Graph(inputs, compact_booleans=compact_booleans)
         self.valid = 1
         self.checks = set() if assert_checks else None
         self.chronicle = chronicle
         self.fp2_rules = fp2_rules
         self.fp2_selection = fp2_selection
+        self.fp2_source = fp2_source
         self.fp2_choices = Counter()
 
     def value(self, a):
@@ -111,7 +117,7 @@ class ScriptField:
         return self.op("OP_MUL", a, b)
 
     def _inline_fp2(self, rules, limbs):
-        formula, _ = fp2_kernel(rules)
+        formula, _ = fp2_kernel(rules, source=self.fp2_source)
         operations = {"int+": self.add, "int-": self.sub, "int*": self.mul}
         return formula.inline(limbs, lambda name, *args: operations[name](*args))
 
@@ -130,7 +136,8 @@ class ScriptField:
         # The Fp2 formulas contain only polynomial operations, so a trial
         # graph can use the same definitions as the active residue block.
         graph = active.graph if isinstance(active, ResidueBlock) else active
-        rules, results = graph.select_expansion(fp2_alternatives(self.fp2_rules), inline)
+        alternatives = fp2_alternatives(self.fp2_rules, source=self.fp2_source)
+        rules, results = graph.select_expansion(alternatives, inline)
         self.fp2_choices[rules] += 1
         return results
 

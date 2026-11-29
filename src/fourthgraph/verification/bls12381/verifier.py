@@ -498,7 +498,7 @@ class VerifierStages:
 
     def __init__(self, key, sources, *, chronicle=False, optimize=False, extra_inputs=None, fp2_rules=FP2_RULES,
                  fp2_selection="uniform", pair_g1_doubles=False, g1_z_batch=1, compact_booleans=False,
-                 proof_elements=PACKET_BYTES // FIELD_BYTES):
+                 proof_elements=PACKET_BYTES // FIELD_BYTES, fp2_source=None):
         self.pair_g1_doubles = pair_g1_doubles
         self.g1_z_batch = g1_z_batch
         self.key, self.sources = key, sources
@@ -509,7 +509,7 @@ class VerifierStages:
             extra_inputs = 2 if self.slots else 0  # Projective VK_x claim.
         self.field = ScriptField(self.proof_elements + len(self.slots) + extra_inputs,
                                  chronicle=chronicle, assert_checks=optimize, fp2_rules=fp2_rules,
-                                 fp2_selection=fp2_selection, compact_booleans=compact_booleans)
+                                 fp2_selection=fp2_selection, compact_booleans=compact_booleans, fp2_source=fp2_source)
         self.tower = Tower(self.field, sparse=optimize, defer_reductions=optimize,
                            mul2_kernel=self.field.multiply2 if optimize else None)
         self.setup = b""

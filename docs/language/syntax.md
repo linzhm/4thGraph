@@ -233,7 +233,7 @@ lock: p2pkh ( signature:bytes public-key:bytes )
 
 `script-build --link-groth16 CONFIG` 为选定 Forth 入口提供构建期词 `bsv-groth16-verify ( script -- script )`。编译器在该位置下沉配置的 Groth16 Forth 入口并追加验证代码。验证器消费配置所需的运行时证明及公开输入包，留下成功值；外围 Forth 仍须维持预期栈并强制完整交易策略。此接口本身不检查链状态、不生成证明，也不自动认证交易声明。
 
-`CONFIG` 是 JSON 对象，须且仅须包含 `source`、`source_sha256`、`libraries`、`entry`、`verification_key`、`verification_key_sha256`、`public_inputs`、`script_era`、`witness_layout` 和 `arithmetic_plan`。路径相对于配置文件。`libraries` 将所有加载的 Groth16 Forth 模块名映射到 SHA-256；模块有变更、缺失或增加时编译器拒绝。公开输入使用既有 Groth16 输入来源编码，如 `{ "bits": 128 }`。编译器核验密钥、输入数量、源文件摘要、时代以及算术和布局配置，并报告配置与编译组件摘要。选定入口必须使用该链接。配置只是构建输入，不能替代对 VK、运行时见证布局、声明绑定和策略的审查。[通用配置测试](../../tests/test_verifier_link.py)
+`CONFIG` 是 JSON 对象，须且仅须包含 `source`、`source_sha256`、`libraries`、`fp2_kernel_sha256`、`entry`、`verification_key`、`verification_key_sha256`、`public_inputs`、`script_era`、`witness_layout` 和 `arithmetic_plan`。路径相对于配置文件。`libraries` 将通过 `REQUIRE` 加载的 Forth 模块名映射到 SHA-256。模块有变更、缺失或增加时，编译器拒绝构建。`fp2_kernel_sha256` 固定随工具包提供的 `bls12-381-fp2.fth` 原始字节，紧凑验证器在编译时内联其中的公式。可使用可信的独立验证器构建清单中的 `fp2_kernel.source_sha256`。公开输入使用既有 Groth16 输入来源编码，如 `{ "bits": 128 }`。编译器核验密钥、输入数量、源文件摘要、时代以及算术和布局配置，并报告 Fp2 公式、配置与编译组件摘要。选定入口必须使用该链接。配置只是构建输入，不能替代对 VK、运行时见证布局、声明绑定和策略的审查。[通用配置测试](../../tests/test_verifier_link.py)
 
 `script-build` 也可重复使用 `--bind-bytes-file NAME=PATH`，为声明的 `bytes-param:` 绑定文件中的原始字节，而非十六进制文本。输出写入前会检查声明长度及未知、重复或缺失的绑定。这是构建期接口，不提供签名器、不验证字节的业务含义，也不是 WASM 运行时见证构造器。
 

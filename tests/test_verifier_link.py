@@ -1,21 +1,25 @@
 """Generic ScriptBuilder/Groth16 composition, independent of Token contracts."""
+from contextlib import redirect_stderr
 from hashlib import sha256
 from importlib.util import find_spec
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fourthgraph.bsv.script import asm
-from fourthgraph.compiler.script_builder import ScriptBuilder, build_word
+from fourthgraph.compiler.script_builder import ScriptBuilder, build_word, main as script_build
 from fourthgraph.compiler.verifier_link import Groth16Link
 from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier
 from fourthgraph.verification.bls12381.verifier import input_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'projects/groth16-bls12-381/forth/verifier.fth'
+FP2_SOURCE = ROOT / 'src/fourthgraph/stdlib/bls12-381-fp2.fth'
 FIXTURE = ROOT / 'projects/proof-counter/versions/v0.1.0/bls12381-counter.json'
 
 
@@ -37,6 +41,7 @@ class VerifierLinkTests(unittest.TestCase):
         cls.config = {
             'source': str(SOURCE), 'source_sha256': sha256(source).hexdigest(),
             'libraries': {item.name: item.sha256 for item in verifier.libraries},
+            'fp2_kernel_sha256': sha256(FP2_SOURCE.read_bytes()).hexdigest(),
             'entry': 'verify-proof', 'verification_key': str(cls.key),
             'verification_key_sha256': sha256(key).hexdigest(),
             'public_inputs': [{'bits': 32}, {'bits': 1}, {'bits': 32}, {'bits': 2}, {'bits': 2}],
@@ -59,10 +64,12 @@ class VerifierLinkTests(unittest.TestCase):
         builder = ScriptBuilder(self.wrapper, vocabulary={
             'bsv-groth16-verify': build_word('script', 'script', link.append),
         })
-        compiled = builder.emit('demo')
+        with patch('fourthgraph.verification.bls12381.field.files', side_effect=AssertionError('Fp2 source reloaded')):
+            compiled = builder.emit('demo')
         component = self.verifier.compile(input_sources(json.dumps(self.config['public_inputs'])), compact=True)
         self.assertEqual(compiled, asm('OP_NOP') + component + asm('OP_VERIFY OP_1'))
         self.assertEqual(link.describe()['script_sha256'], sha256(component).hexdigest())
+        self.assertEqual(link.describe()['fp2_kernel_sha256'], self.config['fp2_kernel_sha256'])
         self.assertTrue(link.used)
 
     @unittest.skipUnless(find_spec('tx_engine'), 'requires chain-gang')
@@ -87,12 +94,35 @@ class VerifierLinkTests(unittest.TestCase):
         for change, message in (({'source_sha256': '0' * 64}, 'source SHA256'),
                                 ({'verification_key_sha256': '0' * 64}, 'key SHA256'),
                                 ({'libraries': {}}, 'library SHA256'),
+                                ({'fp2_kernel_sha256': '0' * 64}, 'Fp2 kernel SHA256'),
                                 ({'public_inputs': [{'bits': 2}]}, 'public sources')):
             with self.subTest(change=change):
                 path = self.path.parent / 'invalid.json'
                 path.write_text(json.dumps({**self.config, **change}))
                 with self.assertRaisesRegex(ValueError, message):
                     Groth16Link(path)
+
+    def test_missing_fp2_digest_is_rejected(self):
+        config = self.config.copy()
+        del config['fp2_kernel_sha256']
+        path = self.path.parent / 'unpinned-fp2.json'
+        path.write_text(json.dumps(config))
+        with self.assertRaisesRegex(ValueError, 'fp2_kernel_sha256'):
+            Groth16Link(path)
+
+    def test_changed_fp2_source_is_rejected(self):
+        replacement = self.path.parent / FP2_SOURCE.name
+        replacement.write_bytes(FP2_SOURCE.read_bytes() + b'\n')
+        source = self.path.parent / 'linked.fth'
+        source.write_text(self.wrapper)
+        output = self.path.parent / 'linked.script'
+        stderr = StringIO()
+        with patch('fourthgraph.verification.bls12381.field.files', return_value=replacement.parent):
+            with redirect_stderr(stderr), self.assertRaises(SystemExit) as failure:
+                script_build([str(source), '--entry', 'demo', '--link-groth16', str(self.path), '--output', str(output)])
+        self.assertEqual(failure.exception.code, 2)
+        self.assertIn('Fp2 kernel SHA256 does not match', stderr.getvalue())
+        self.assertFalse(output.exists())
 
     def test_build_time_link_rejects_bytes_instead_of_script(self):
         link = Groth16Link(self.path)
