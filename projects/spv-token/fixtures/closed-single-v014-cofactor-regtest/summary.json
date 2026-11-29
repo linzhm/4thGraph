@@ -1,0 +1,368 @@
+{
+  "scope": "Groth16 regtest",
+  "payments": [
+    {
+      "generation": 1,
+      "txid": "0404c1511755c21bdaeef9ddfe373d82ffa9b783ed97e17b0c164ed40eb1b258",
+      "input_outpoint_wire": "23cdd8ebdf0027e7cab4a2a5101b992454aab8e814657771ac60f3e5b5b1e10f00000000",
+      "bundle": {
+        "groups": {
+          "companion": [
+            {
+              "txid": "88d8edd18f90e78b31f9b0e3b1310bbd31be01fc5ccf03c071a07230444b6ad1",
+              "bytes": 1454,
+              "locking_bytes": 1320,
+              "unlocking_bytes": 72,
+              "non_script_bytes": 62,
+              "input_script_bytes": [
+                72
+              ],
+              "output_script_bytes": [
+                1320
+              ]
+            }
+          ],
+          "verifier": [
+            {
+              "txid": "efc994e4a7bca5ff71e836ef95e2fc399a4d4ad3f69741f407ed81aca870f3d9",
+              "bytes": 256771,
+              "locking_bytes": 256635,
+              "unlocking_bytes": 72,
+              "non_script_bytes": 64,
+              "input_script_bytes": [
+                72
+              ],
+              "output_script_bytes": [
+                256635
+              ]
+            }
+          ],
+          "settlement": [
+            {
+              "txid": "0404c1511755c21bdaeef9ddfe373d82ffa9b783ed97e17b0c164ed40eb1b258",
+              "bytes": 139746,
+              "locking_bytes": 854,
+              "unlocking_bytes": 138731,
+              "non_script_bytes": 161,
+              "input_script_bytes": [
+                132975,
+                3170,
+                2586
+              ],
+              "output_script_bytes": [
+                69,
+                785
+              ]
+            }
+          ]
+        },
+        "total": {
+          "bytes": 397971,
+          "locking_bytes": 258809,
+          "unlocking_bytes": 138875,
+          "non_script_bytes": 287
+        }
+      },
+      "parent_private_bytes": 919,
+      "parent_claim_bytes": 37,
+      "public_statement": "4253562f5350562d746f6b656e2f636c6f7365642d73696e676c652f763100cfa7cd82b58ccc8bf5cfad1b7097ccabb0ccb334f2ee4ce38a76e463baa7841f6cfdd3e67ffd46fc48ecc6413311b4fe9e69dc0d2def79e1dc1a655bd68b926023cdd8ebdf0027e7cab4a2a5101b992454aab8e814657771ac60f3e5b5b1e10f000000002c0100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "r1cs_checked_rows": 3788519,
+      "recipient": "02fe8d1eb1bcb3432b1db5833ff5f2226d9cb5e65cee430558c18ed3a3c86ce1af",
+      "units": 300,
+      "witness_with_write_seconds": 0.778402250027284,
+      "prove_seconds": 146.58763149997685,
+      "node_timings": {
+        "chain_gang_seconds": 0.05256616708356887,
+        "node_submission_seconds": 0.3315564999356866,
+        "node_mining_and_confirmation_seconds": 0.009855624986812472
+      },
+      "checkpoint_processed_bytes": 132544,
+      "proof_witness_bytes": 1251,
+      "binding_unlocking_bytes": 137480,
+      "verifier_lock_bytes": 256635
+    },
+    {
+      "generation": 2,
+      "txid": "0dc5fa6a4bc9844f834492af312a1aa75231d6e91473d247ffaf407e21b56f35",
+      "input_outpoint_wire": "58b2b10ed44e160c7be197ed83b7a9ff823d37feddf9eeda1bc2551751c1040401000000",
+      "bundle": {
+        "groups": {
+          "companion": [
+            {
+              "txid": "bda516c79a8834a11f400b451aa5ea5f739cf0bc7075a04dfb36a4dcd450dfec",
+              "bytes": 1454,
+              "locking_bytes": 1320,
+              "unlocking_bytes": 72,
+              "non_script_bytes": 62,
+              "input_script_bytes": [
+                72
+              ],
+              "output_script_bytes": [
+                1320
+              ]
+            }
+          ],
+          "verifier": [
+            {
+              "txid": "f7dd0b235411c1d489c3fd7ae9ae217c87872928e77ed20996196db363cb507f",
+              "bytes": 256771,
+              "locking_bytes": 256635,
+              "unlocking_bytes": 72,
+              "non_script_bytes": 64,
+              "input_script_bytes": [
+                72
+              ],
+              "output_script_bytes": [
+                256635
+              ]
+            }
+          ],
+          "settlement": [
+            {
+              "txid": "0dc5fa6a4bc9844f834492af312a1aa75231d6e91473d247ffaf407e21b56f35",
+              "bytes": 139746,
+              "locking_bytes": 854,
+              "unlocking_bytes": 138731,
+              "non_script_bytes": 161,
+              "input_script_bytes": [
+                132975,
+                3170,
+                2586
+              ],
+              "output_script_bytes": [
+                69,
+                785
+              ]
+            }
+          ]
+        },
+        "total": {
+          "bytes": 397971,
+          "locking_bytes": 258809,
+          "unlocking_bytes": 138875,
+          "non_script_bytes": 287
+        }
+      },
+      "parent_private_bytes": 7202,
+      "parent_claim_bytes": 37,
+      "public_statement": "4253562f5350562d746f6b656e2f636c6f7365642d73696e676c652f763100cfa7cd82b58ccc8bf5cfad1b7097ccabb0ccb334f2ee4ce38a76e463baa7841f6cfdd3e67ffd46fc48ecc6413311b4fe9e69dc0d2def79e1dc1a655bd68b926058b2b10ed44e160c7be197ed83b7a9ff823d37feddf9eeda1bc2551751c10404010000002c0100000000000001e863f8e14a69e87344a8bb43d809938bd4d50006b05e8ea72b92effe360e1481c0050200d16a4b443072a071c003cf5cfc01be31bd0b31b1e3b0f9318be7908fd1edd88800000000",
+      "r1cs_checked_rows": 3788519,
+      "recipient": "03d528ecd9b696b54c907a9ed045447a79bb408ec39b68df504bb51f459bc3ffc9",
+      "units": 300,
+      "witness_with_write_seconds": 0.7277979999780655,
+      "prove_seconds": 149.4220455000177,
+      "node_timings": {
+        "chain_gang_seconds": 0.05644004209898412,
+        "node_submission_seconds": 0.31753062491770834,
+        "node_mining_and_confirmation_seconds": 0.010046500014141202
+      },
+      "checkpoint_processed_bytes": 132544,
+      "proof_witness_bytes": 1251,
+      "binding_unlocking_bytes": 137480,
+      "verifier_lock_bytes": 256635
+    }
+  ],
+  "rejections": {
+    "foreign-mint-root": "unsatisfied R1CS row 2",
+    "extra-output": "EQUALVERIFY at byte 1186 (EQUALVERIFY)",
+    "parent-txid": "unsatisfied R1CS row 1",
+    "parent-vout": "unsatisfied R1CS row 1",
+    "quantity": "unsatisfied R1CS row 106",
+    "prefix-state": "unsatisfied R1CS row 1",
+    "processed-length": "unsatisfied R1CS row 1",
+    "companion-vout": "unsatisfied R1CS row 936",
+    "companion-outpoint": "EQUALVERIFY at byte 105 (EQUALVERIFY)",
+    "node-wrong-holder": "sendrawtransaction: {'code': -26, 'message': '16: mandatory-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)'}",
+    "node-inflation": "sendrawtransaction: {'code': -26, 'message': '16: mandatory-script-verify-flag-failed (Script failed an OP_NUMEQUALVERIFY operation)'}",
+    "node-extra-output": "sendrawtransaction: {'code': -26, 'message': '16: mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY operation)'}",
+    "node-shared-template-original": {
+      "txid": "0dc5fa6a4bc9844f834492af312a1aa75231d6e91473d247ffaf407e21b56f35",
+      "vins": [
+        0,
+        1,
+        2
+      ],
+      "results": [
+        {
+          "result": "ok",
+          "flags": 4014123
+        },
+        {
+          "result": "ok",
+          "flags": 4014123
+        },
+        {
+          "result": "ok",
+          "flags": 4014123
+        }
+      ]
+    },
+    "node-other-verifier-valid-funding": {
+      "txid": "4a6b632de8c1516ae8b5f43e2ed06a41afb61e195e5daa14170b01043376cecb",
+      "vins": [
+        0,
+        1
+      ],
+      "results": [
+        {
+          "result": "ok",
+          "flags": 4014123
+        },
+        {
+          "result": "ok",
+          "flags": 4014123
+        }
+      ]
+    },
+    "node-other-verifier-stale-funding": {
+      "txid": "4d61b7f2d47059792b7671ef9486f9e7c45e87078b0247377f044cc21460088e",
+      "vins": [
+        0,
+        1
+      ],
+      "results": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_EQUALVERIFY operation",
+          "flags": 4014123
+        },
+        {
+          "result": "ok",
+          "flags": 4014123
+        }
+      ]
+    },
+    "node-other-real-parent-midstate": {
+      "txid": "5a237ed51fea1c32729b2c7fe8310dd7f5996746b70256635e0c32f8b2744a0a",
+      "vins": [
+        0,
+        1
+      ],
+      "results": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_EQUALVERIFY operation",
+          "flags": 4014123
+        },
+        {
+          "result": "error",
+          "description": "Script failed an OP_EQUALVERIFY operation",
+          "flags": 4014123
+        }
+      ]
+    },
+    "node-other-real-parent-opening": {
+      "txid": "da72c936086abbe669694188234514a3b72239c42ca9e71233bd32337ef6a9e6",
+      "vins": [
+        0,
+        1
+      ],
+      "results": [
+        {
+          "result": "ok",
+          "flags": 4014123
+        },
+        {
+          "result": "error",
+          "description": "Script failed an OP_VERIFY operation",
+          "flags": 4014123
+        }
+      ]
+    },
+    "node-wrong-parent-vout": {
+      "txid": "b52fd5fadeb50a140598f1e92b733074421bb54eb16cc155d3a84f802ead0fd0",
+      "vins": [
+        0,
+        1
+      ],
+      "results": [
+        {
+          "result": "ok",
+          "flags": 4014123
+        },
+        {
+          "result": "error",
+          "description": "Script failed an OP_VERIFY operation",
+          "flags": 4014123
+        }
+      ]
+    }
+  },
+  "checkpoint_program_bytes": 132465,
+  "constraints": 3788519,
+  "required_power": 22,
+  "optimized": true,
+  "shared_template": true,
+  "template_codec": "insert",
+  "verifier_layout": "projective-cofactor",
+  "verifier_revision": "71774e95baa6e42ae1b83c89cc8646a34146c6bc",
+  "verification_key_profile": "Matching zkey",
+  "zero_history_growth": 0,
+  "node_evidence": {
+    "node": "/Bitcoin SV:1.2.3/",
+    "transactions": {
+      "setup": {
+        "txid": "5088da6dc6883d72ba3ac8919a8796840a24e4bed389d0dfe60556cefbd11d02",
+        "blockhash": "5eef2c721b3ace39ddc1ebdaa92e706d76b5cd807ae0ce2223c554d9a002700c",
+        "height": 102,
+        "bytes": 221
+      },
+      "issuer": {
+        "txid": "1f84a7ba63e4768ae34ceef234b3ccb0abcc97701badcff58bcc8cb582cda7cf",
+        "blockhash": "629b40fadbeb3e82afb1df82d8db1397434cf70b9cce28e0c40f31c14bc34135",
+        "height": 103,
+        "bytes": 95
+      },
+      "mint": {
+        "txid": "0fe1b1b5e5f360ac71776514e8b8aa5424991b10a5a2b4cae72700dfebd8cd23",
+        "blockhash": "4abfc04dd5efa3cac2117c631e9708a805e4ee9cfb6c9b2f651437ce222b1d63",
+        "height": 104,
+        "bytes": 919
+      },
+      "sponsor": {
+        "txid": "9d7524429f8e8c2790f3968469b88adf169743212ab380ea91bca9f26c42375c",
+        "blockhash": "5d40e7021192cbe93708f2973a9fb3199e6bb0cb3ffb0a373bd1d23ee612e0b0",
+        "height": 105,
+        "bytes": 227
+      },
+      "1-companion": {
+        "txid": "88d8edd18f90e78b31f9b0e3b1310bbd31be01fc5ccf03c071a07230444b6ad1",
+        "blockhash": "54332c30c0dbafb4abdfacec3ff09fe49bbb218fcb65dea72a399861bd3ed9a8",
+        "height": 106,
+        "bytes": 1454
+      },
+      "1-verifier": {
+        "txid": "efc994e4a7bca5ff71e836ef95e2fc399a4d4ad3f69741f407ed81aca870f3d9",
+        "blockhash": "6560d9e37c45f14117797019a60b0c2d687927ee1eff6eb549315a39dbd6f9ec",
+        "height": 107,
+        "bytes": 256771
+      },
+      "1-payment": {
+        "txid": "0404c1511755c21bdaeef9ddfe373d82ffa9b783ed97e17b0c164ed40eb1b258",
+        "blockhash": "634f4cb7ca3e54d7087cc415d4df4578a9052efbcbd9159f06570b9e0e48a67a",
+        "height": 108,
+        "bytes": 139746
+      },
+      "2-companion": {
+        "txid": "bda516c79a8834a11f400b451aa5ea5f739cf0bc7075a04dfb36a4dcd450dfec",
+        "blockhash": "0e9456d8139234c5e98a1ddbdbf2e003a17ff3b1c0412630b535e0c3303c2235",
+        "height": 110,
+        "bytes": 1454
+      },
+      "2-verifier": {
+        "txid": "f7dd0b235411c1d489c3fd7ae9ae217c87872928e77ed20996196db363cb507f",
+        "blockhash": "443f667cc8282362a4a4be9fb801ee34eb0a9617017bee86334f5ee770c45502",
+        "height": 111,
+        "bytes": 256771
+      },
+      "2-payment": {
+        "txid": "0dc5fa6a4bc9844f834492af312a1aa75231d6e91473d247ffaf407e21b56f35",
+        "blockhash": "2b2bed958bd952c1bfc9ea9c3ecaf62408f49773354b50603359ea32433cdf3a",
+        "height": 112,
+        "bytes": 139746
+      }
+    }
+  },
+  "r1cs_sha256": "45ac61909f50ca368c497493b9f0855dd8df0c77356d9866aa875dd7691280a4",
+  "device": "Apple M1 Max"
+}
