@@ -426,11 +426,15 @@ def unpack_packet(elements=PACKET_BYTES // FIELD_BYTES, *, modulus=Q):
 
 
 def unpack_public(slots):
-    code = asm("OP_SIZE") + number(sum(source.width for _, source in slots)) + asm("OP_NUMEQUALVERIFY")
-    for offset, (_, source) in enumerate(slots):
+    return unpack_unsigned_slots(tuple((source.width, source.limit) for _, source in slots))
+
+
+def unpack_unsigned_slots(slots):
+    code = asm("OP_SIZE") + number(sum(width for width, _ in slots)) + asm("OP_NUMEQUALVERIFY")
+    for offset, (width, limit) in enumerate(slots):
         if offset < len(slots) - 1:
-            code += number(source.width) + asm("OP_SPLIT OP_SWAP")
-        code += push(b"\x00") + asm("OP_CAT OP_BIN2NUM OP_DUP") + number(source.limit)
+            code += number(width) + asm("OP_SPLIT OP_SWAP")
+        code += push(b"\x00") + asm("OP_CAT OP_BIN2NUM OP_DUP") + number(limit)
         code += asm("OP_LESSTHAN OP_VERIFY")
         if offset < len(slots) - 1:
             code += asm("OP_SWAP")
@@ -457,16 +461,20 @@ def add_complete(curve, point, affine):
 
 
 def msm_claim(tower, key, sources, values, claim):
-    """Check the claimed affine VK point without an inversion in Script."""
-    f, curve, host = tower.fp, Curve(tower), Curve(HOST)
-    fixed = fold_msm(key, sources)
+    terms = ((scalar, key.ic[index + 1], source.bits)
+             for (index, source), scalar in zip(dynamic_slots(sources), values, strict=True))
+    return require_fixed_msm_claim(Curve(tower), Curve(HOST), fold_msm(key, sources), terms, claim)
+
+
+def require_fixed_msm_claim(curve, host, fixed, terms, claim):
+    """Check an affine fixed-base MSM claim with unsigned, range-checked scalars."""
+    f = curve.tower.fp
     acc = INFINITY if fixed is None else (*fixed, 1)
-    for (index, source), scalar in zip(dynamic_slots(sources), values, strict=True):
-        base = key.ic[index + 1]
+    for scalar, base, bits in terms:
         if base is None:
             continue
-        for offset in range(0, source.bits, 2):
-            remaining = source.bits - offset
+        for offset in range(0, bits, 2):
+            remaining = bits - offset
             quotient = f.op("OP_DIV", scalar, 4) if remaining > 2 else 0
             digit = f.sub(scalar, f.mul(quotient, 4))
             point = base
