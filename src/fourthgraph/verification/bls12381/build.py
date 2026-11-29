@@ -17,7 +17,9 @@ from fourthgraph.verification.bls12381.verifier import (
     public_signals,
 )
 from fourthgraph.compiler.formula.rewrites import validate_rules
-from fourthgraph.compiler.source import MAX_EXPANSION, PROJECT_VERSION, CompileError, Shuffle, SourceCompiler, check_word_expansion, expanded
+from fourthgraph.compiler.source import (
+    MAX_EXPANSION, PROJECT_VERSION, CompileError, Shuffle, SourceCompiler, Word, check_word_expansion, expanded,
+)
 from fourthgraph.workflow.protocol import build_artifact
 from fourthgraph.bsv.script import asm, push
 from fourthgraph.bsv.transaction import compact as compact_size
@@ -232,7 +234,7 @@ class ForthVerifier(ScriptVerifier):
         else:
             entry_name = entry.casefold()
             word = frontend.words.get(entry_name)
-        if word is None:
+        if not isinstance(word, Word):
             raise CompileError(f"undefined Groth16 entry {entry_name!r}")
         if (word.takes, word.gives) != ((), ("groth16-verified",)):
             raise frontend.definitions[word.name].error(f"{word.name} requires the stack effect -- groth16-verified")

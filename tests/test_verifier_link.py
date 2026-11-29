@@ -130,6 +130,25 @@ class VerifierLinkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'duplicate Groth16 link field'):
             Groth16Link(path)
 
+    def test_invalid_verifier_entries_return_cli_diagnostics(self):
+        source = self.path.parent / 'entry-check.fth'
+        source.write_text(self.wrapper)
+        path = self.path.parent / 'invalid-entry.json'
+        cmd = [sys.executable, '-m', 'fourthgraph.cli', 'build', str(source), '--kind', 'script-builder',
+               '--entry', 'demo', '--link-groth16', str(path)]
+        cases = [(entry, 'invalid_request', 'entry must be a non-empty string') for entry in (None, 1, [], {}, '', ' ')]
+        cases.append(('bls12-381-require-nonzero', 'compile_error', 'undefined Groth16 entry'))
+        for entry, code, message in cases:
+            with self.subTest(entry=entry):
+                path.write_text(json.dumps({**self.config, 'entry': entry}))
+                result = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stderr, '')
+                receipt = json.loads(result.stdout)
+                self.assertEqual(receipt['status'], 'failed')
+                self.assertEqual(receipt['diagnostic']['code'], code)
+                self.assertIn(message, receipt['diagnostic']['message'])
+
     def test_build_time_link_rejects_bytes_instead_of_script(self):
         link = Groth16Link(self.path)
         with self.assertRaisesRegex(ValueError, "expected stack suffix.*script"):

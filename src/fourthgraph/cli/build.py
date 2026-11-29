@@ -11,9 +11,10 @@ def _cli_request(args):
     kinds = ("optimize", "passes", "rules", "trace", "assume_input_ranges")
     options = {key: getattr(args, key) for key in kinds if getattr(args, key, None) is not None}
     if args.request is not None:
+        if getattr(args, "link_groth16", None) is not None:
+            raise ValueError("--link-groth16 requires explicit source arguments")
         if args.source is not None or args.bind_bytes or args.kind or args.entry or options:
             raise ValueError("file requests and plans take their source, kind, entry and options from the document")
-    if args.request is not None:
         raw, directory = read_document(args.request)
         return BuildRequest.read(raw, directory=directory)
     if args.source is None:
@@ -64,8 +65,6 @@ def command(mode, argv):
         else:
             request = _cli_request(args)
             if mode == "build" and args.link_groth16 is not None:
-                if args.request is not None:
-                    raise ValueError("--link-groth16 requires explicit source arguments")
                 from fourthgraph.compiler.verifier_link import groth16_link
                 try:
                     linker = groth16_link(args.link_groth16)

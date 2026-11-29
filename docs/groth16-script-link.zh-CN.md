@@ -19,4 +19,6 @@ PYTHONPATH=src:. python3 -m unittest -v tests.test_verifier_link
 
 `link.json` 只包含 `source`、`source_sha256`、`libraries`（库名到 SHA-256）、`entry`、`verification_key`、`verification_key_sha256`、`public_inputs`、`script_era`、`witness_layout` 和 `arithmetic_plan`。源码及密钥路径相对于配置文件解析。编译器在发码前核对其摘要、导入库集合及公开输入数量和范围；`details.linked_groth16` 记录配置、源码、密钥和发码组件身份。重复 JSON 字段、缺失或长度错误的字节绑定、未使用或仅作为数据推入的组件会被拒绝。独立构造的配置与真实证明夹具见 `tests/test_verifier_link.py`。
 
+`entry` 必须是非空字符串，指向验证器源码或其导入库中定义的 Forth 词，且该词的栈效应为 `( -- groth16-verified )`。
+
 此检查确认组件出现在 Script 指令边界，不能证明所有可能分支都会执行它或其结果不会被忽略。应用须强制使用验真结果，并将声明绑定到自己的交易和策略；还须按对应 Script 时代独立验证完整花费。本选项目前仅支持显式 CLI 构建，build-request 和固定 plan 尚不包含连接配置；它也不生成 WASM 或见证构造器。

@@ -31,6 +31,9 @@ class Groth16Link:
             raise ValueError('Groth16 link configuration requires exactly the documented fields')
         if not isinstance(config['libraries'], dict):
             raise ValueError('Groth16 libraries must be a name-to-SHA256 map')
+        entry = config['entry']
+        if not isinstance(entry, str) or not entry.strip():
+            raise ValueError('Groth16 entry must be a non-empty string')
         source = (path.parent / config['source']).resolve()
         key = (path.parent / config['verification_key']).resolve()
         source_bytes, key_bytes = source.read_bytes(), key.read_bytes()
@@ -38,7 +41,7 @@ class Groth16Link:
             raise ValueError('Groth16 Forth source SHA256 does not match configuration')
         if sha256(key_bytes).hexdigest() != config['verification_key_sha256']:
             raise ValueError('Groth16 verification key SHA256 does not match configuration')
-        self.verifier = ForthVerifier(key_bytes, source_bytes, source_path=source, entry=config['entry'],
+        self.verifier = ForthVerifier(key_bytes, source_bytes, source_path=source, entry=entry,
                                       script_era=config['script_era'], witness_layout=config['witness_layout'],
                                       plan=ArithmeticPlan(**config['arithmetic_plan']))
         imports = {item.name: item.sha256 for item in self.verifier.libraries}
@@ -50,7 +53,7 @@ class Groth16Link:
         self.config_digest = sha256(raw).hexdigest()
         self.key_digest = config['verification_key_sha256']
         self.source_digest = config['source_sha256']
-        self.entry = config['entry']
+        self.entry = entry
         self.public_inputs = config['public_inputs']
         self.era = config['script_era']
         self.layout = config['witness_layout']
