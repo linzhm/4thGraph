@@ -24,7 +24,15 @@ MULTI = '''DECIMAL
   4G-ACCEPT-FLAG S" holder" 4G-AUTHORIZE ;
 '''
 
-
+TWO_INPUTS = '''DECIMAL
+: COMBINE ( left right -- value flag ) SWAP 10 * + -1 ;
+: CONTRACT ( -- contract )
+  ['] COMBINE 4G-CONTRACT
+  S" left" 4G-U32 S" left-state" 4G-PUBLIC 4G-CONSUME
+  S" right" 4G-U32 S" right-state" 4G-PUBLIC 4G-CONSUME
+  S" next" 4G-U32 S" end" 4G-PUBLIC 4G-PRODUCE
+  4G-ACCEPT-FLAG S" holder" 4G-AUTHORIZE ;
+'''
 
 class ContractPlanTests(unittest.TestCase):
     @classmethod
@@ -96,6 +104,55 @@ class ContractPlanTests(unittest.TestCase):
         for transitions, error in edits:
             with self.subTest(error=error), self.assertRaisesRegex(SemanticError, error):
                 simulate(contract, replace(net, transitions=transitions), [9], ["holder"])
+
+    def test_simulation_preserves_named_inputs_when_arcs_are_reordered(self):
+        for source in (TWO_INPUTS, TWO_INPUTS.replace('S" right-state"', 'S" left-state"')):
+            contract, net, _ = plan(source, "CONTRACT")
+            transition, = net.transitions
+            left, right = transition.inputs
+            with self.subTest(shared_place=left.place == right.place):
+                original = simulate(contract, net, [3, 7], ["holder"])
+                self.assertEqual(original["outputs"][0]["value"], 37)
+                edited = replace(net, transitions=(replace(transition, inputs=(right, left)),))
+                result = simulate(contract, edited, [3, 7], ["holder"])
+                self.assertEqual(result["status"], "accepted")
+                self.assertFalse(result["graph_matches_contract"])
+                self.assertEqual(result["outputs"][0]["value"], 73)
+
+    def test_simulation_pairs_renamed_inputs_by_place_after_reserving_named_inputs(self):
+        for source in (TWO_INPUTS, TWO_INPUTS.replace('S" right-state"', 'S" left-state"')):
+            contract, net, _ = plan(source, "CONTRACT")
+            transition, = net.transitions
+            left, right = transition.inputs
+            shared_place = left.place == right.place
+            cases = (
+                ((replace(right, port="renamed-right"), left), 73),
+                ((replace(right, port="renamed-right"), replace(left, port="renamed-left")),
+                 37 if shared_place else 73),
+            )
+            for inputs, expected in cases:
+                with self.subTest(shared_place=shared_place, ports=tuple(arc.port for arc in inputs)):
+                    edited = replace(net, transitions=(replace(transition, inputs=inputs),))
+                    self.assertEqual(simulate(contract, edited, [3, 7], ["holder"])["outputs"][0]["value"],
+                                     expected)
+
+    def test_simulation_rejects_renamed_inputs_without_a_token_at_their_place(self):
+        contract, net, _ = plan(TWO_INPUTS, "CONTRACT")
+        transition, = net.transitions
+        left, right = transition.inputs
+        inputs = (left, replace(right, port="renamed-right", place=left.place))
+        edited = replace(net, transitions=(replace(transition, inputs=inputs),))
+        with self.assertRaisesRegex(SemanticError, "no unmatched input token at 'left-state'"):
+            simulate(contract, edited, [3, 7], ["holder"])
+
+    def test_simulation_binds_a_renamed_intermediate_input_at_its_edited_place(self):
+        contract, net, _ = plan(MULTI, "CONTRACT")
+        first, second, last = net.transitions
+        first = replace(first, outputs=(replace(first.outputs[0], place="rerouted"),))
+        second = replace(second, inputs=(replace(second.inputs[0], port="renamed", place="rerouted"),))
+        edited = replace(net, places=(*net.places, Place("rerouted", "value", "cell")),
+                         transitions=(first, second, last))
+        self.assertEqual(simulate(contract, edited, [9], ["holder"])["outputs"][0]["value"], 20)
 
     def test_simulation_reports_actual_final_arcs_and_produced_tokens(self):
         multi, multi_net, _ = plan(MULTI, "CONTRACT")

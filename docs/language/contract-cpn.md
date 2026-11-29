@@ -21,4 +21,6 @@ Business calls keep the dictionary binding visible at their definition. A call t
 
 When simulating an edited graph, keep the contract's transition names and order, port counts, and acceptance flags. The simulator uses the edited arcs and roles and reports the port names and destinations of the tokens actually produced by the final transition. [Simulation tests](../../tests/test_contract_plan.py)
 
+Input ports that keep their names retain their original token bindings. For each renamed port in edited arc order, the simulator takes the first unmatched input token at that arc's place in original port order. Simulation raises an error if no such token is available. The Forth word receives the bound values in edited arc order.
+
 When the source uses `REQUIRE stdlib/contract.fth`, the frontend checks the packaged library against the pinned digest and reports that digest as a dependency. The graph identity includes the source bytes, that library digest when used, and compiler version; it is not a complete fingerprint of every compiler dependency. Gforth is only needed to execute the bundled library as host Forth; it is not needed for static parsing or the CLI simulation, and it is not a sandbox.

@@ -1,6 +1,7 @@
 """Read an exploratory contract and build a logical, non-transactional CPN."""
 
 import argparse
+from collections import defaultdict, deque
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -83,6 +84,27 @@ def plan(source, entry, *, source_path=None):
     }
 
 
+def _bind_inputs(original_arcs, edited_arcs, tokens):
+    """Reserve named tokens first, then pair the remaining inputs by place and order."""
+    edited_ports = {arc.port for arc in edited_arcs}
+    bindings = {}
+    remaining = defaultdict(deque)
+    for arc, token in zip(original_arcs, tokens, strict=True):
+        if arc.port in edited_ports:
+            bindings[arc.port] = token.id
+        else:
+            remaining[token.place].append(token.id)
+
+    for arc in edited_arcs:
+        if arc.port in bindings:
+            continue
+        candidates = remaining[arc.place]
+        if not candidates:
+            raise SemanticError(f"renamed port {arc.port!r} has no unmatched input token at {arc.place!r}")
+        bindings[arc.port] = candidates.popleft()
+    return bindings
+
+
 def simulate(contract, net, values, roles):
     """Simulate a user-supplied graph with calculations from the bound contract.
 
@@ -112,24 +134,24 @@ def simulate(contract, net, values, roles):
     tokens = tuple(Token(f"input-{i}", port.place, value)
                    for i, (port, value) in enumerate(zip(contract.inputs, values, strict=True)))
     marking = Marking(tokens)
-    token_ids = tuple(token.id for token in tokens)
     roles = frozenset(roles)
     try:
-        for index, (transition, word) in enumerate(zip(net.transitions, words, strict=True)):
-            bindings = {arc.port: token_id for arc, token_id in zip(transition.inputs, token_ids, strict=True)}
-            token_ids = tuple(f"output-{index}-{i}" for i in range(len(transition.outputs)))
-            marking = net.fire(marking, transition.name, bindings, token_ids,
+        for index, (transition, expected, word) in enumerate(zip(net.transitions, source_net.transitions,
+                                                                words, strict=True)):
+            bindings = _bind_inputs(expected.inputs, transition.inputs, tokens)
+            output_ids = tuple(f"output-{index}-{i}" for i in range(len(transition.outputs)))
+            marking = net.fire(marking, transition.name, bindings, output_ids,
                                lambda _transition, data, word=word: evaluate(word, *data), roles=roles)
+            by_id = {token.id: token for token in marking.tokens}
+            tokens = tuple(by_id[token_id] for token_id in output_ids)
     except NotEnabled as error:
         return result_record("waiting", reason=str(error))
     except Rejected as error:
         return result_record("rejected", reason=str(error))
 
-    by_id = {token.id: token for token in marking.tokens}
-    produced = (by_id[token_id] for token_id in token_ids)
     return result_record("accepted", outputs=[
         {"port": arc.port, "place": token.place, "value": token.value}
-        for arc, token in zip(net.transitions[-1].outputs, produced, strict=True)
+        for arc, token in zip(net.transitions[-1].outputs, tokens, strict=True)
     ])
 
 
