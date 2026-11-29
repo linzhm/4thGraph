@@ -18,7 +18,7 @@ The fixture uses a test-only key and two statements. Both valid spends mined on 
 
 ## Stack scheduling result
 
-The compiler replaces two equal-depth moves with one pair operation. The wrap lock fell from 539,934 B to 505,179 B at the same 64 B reduction threshold. Across the two fixtures it makes 1,291 replacements with `OP_2OVER`, 809 with `OP_2SWAP`, and 9,485 with `OP_2ROT` per lock. Each replacement saves three bytes. The wrap witness prefix is 6,765 B and the combined stack payload peaks at 8,872 B. The measured script path, including the full unlock and both CompactSize prefixes, is 512,024 B. [Compiler pass](../../../src/fourthgraph/compiler/stack_schedule.py) · [v0.4.0 measurements](../versions/v0.4.0/measurements.json)
+The compiler replaces two equal-depth moves with one pair operation. The wrap lock fell from 539,934 B to 505,179 B at the same 64 B reduction threshold. Across the two fixtures it makes 1,291 replacements with `OP_2OVER`, 809 with `OP_2SWAP`, and 9,485 with `OP_2ROT` per lock. Each replacement saves three bytes. The wrap witness prefix is 6,765 B and the combined stack payload peaks at 8,872 B. The measured script path, including the full unlock and both CompactSize prefixes, is 512,024 B. [Compiler pass](../../../src/fourthgraph/compiler/stack_peephole.py) · [v0.4.0 measurements](../versions/v0.4.0/measurements.json)
 
 The v0.5.0 Forth entry selects a compiler pass that combines removals of stack items and shortens copy and rotation sequences at literal depths. The pass runs before deployment and spend signing. It preserves the final stack and required input depth of each window. The witness hashes and arithmetic schedules match v0.4.0. [Stack compaction](../../../src/fourthgraph/compiler/stack_peephole.py)
 
