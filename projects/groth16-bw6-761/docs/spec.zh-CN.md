@@ -2,7 +2,17 @@
 
 [English](spec.en.md) · [项目](../README.zh-CN.md) · [构建与复验](verification.zh-CN.md)
 
-## 支持的配置
+## v0.4.0 可复用声明配置
+
+`groth16-bw6-761-runtime-1-no-commitments-v1` 在编译时固定常规 Groth16 的验证密钥。发布描述符承诺配置、Chronicle Script 时代、发布版本、VK、验证核心哈希和公开输入顺序 `signal_0`。发行策略应承诺描述符中的模板 ID 和精确锁定脚本。识别器逐字节核对该 ID 对应的模板。此前的固定声明配置有独立描述符和模板 ID。
+
+进入验证器时只能有一个 624 B 的栈项。前 48 B 是无符号小端标量 `s`，范围为 `0 ≤ s < r`。随后按 `Ax, Ay, Bx, By, Cx, Cy` 排列六个无符号小端坐标，每个 96 B。Script 检查栈深、长度、点编码和子群，计算 `VK_x = IC0 + [s] IC1`，并在配对等式中使用该结果。若 `VK_x` 为无穷远点，gamma 配对贡献单位元。构建时检查六个固定公钥点，只预计算与声明无关的 alpha/beta 因子。短有符号 Miller 循环使用 BW6-761 的标量关系与扭曲曲线 Frobenius，随后执行 v0.3.0 的 Frobenius 窗口末幂检查。[BW6 曲线与配对构造](https://eprint.iacr.org/2021/1359)
+
+三个 WASM 接口都接收 `profile` 和 `template_id`。`construct_lock` 直接返回编译产物。`recognize` 接收 `lock` 并逐字节比较。`assemble_unlock` 接收小写十六进制的 `lock`、`public_input` 和 `proof`，再序列化为一次压栈。`Assembled` 表示编码成功，证明有效性由 Script 执行判定。
+
+验证器认证 Groth16 声明中的标量。调用应用还须强制约束该标量如何对应实际交易、输出或应用状态。收款方需要从发行策略取得授权的模板承诺，并单独验证应用层绑定。[模板描述符](../versions/v0.4.0/contract/descriptor.json)
+
+## v0.1.0–v0.3.0 固定声明配置
 
 `groth16-bw6-761-fixed-1-no-commitments-v1` 将常规 Groth16 验证密钥和一个固定公开标量写入锁定脚本。验证密钥包含六个有限仿射点 `alpha`、`beta`、`gamma`、`delta`、`ic0` 和 `ic1`。标量是 48 字节无符号大端整数，范围为 `[0,r)`。密钥坐标是 96 字节无符号大端整数，范围为 `[0,p)`。JSON 配置统一使用小写十六进制。编译器拒绝额外字段和其他配置。
 

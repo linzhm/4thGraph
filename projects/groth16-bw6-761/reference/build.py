@@ -19,6 +19,8 @@ PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parents[1]
 FORTH = PROJECT / "forth"
 PROFILE = "groth16-bw6-761-fixed-1-no-commitments-v1"
+RUNTIME_PROFILE = "groth16-bw6-761-runtime-1-no-commitments-v1"
+RUNTIME_RELEASE = "0.4.0"
 ABI = "4thgraph.groth16-template/1"
 POINTS = ("alpha", "beta", "gamma", "delta", "ic0", "ic1")
 BASE_LAYOUT = "tate"
@@ -144,16 +146,7 @@ def validate_final_power(compiler, p, r):
         raise ValueError("joint hard power has the wrong kernel")
 
 
-def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER):
-    if layout not in LAYOUTS:
-        raise ValueError(f"unknown arithmetic layout {layout!r}")
-    if final_power not in FINAL_POWERS or (layout == BASE_LAYOUT and final_power != BASE_FINAL_POWER):
-        raise ValueError(f"unsupported final power {final_power!r} for {layout!r}")
-    if not isinstance(spec, dict) or set(spec) != {"profile", "verification_key", "public_input"}:
-        raise ValueError("expected a profile, verification_key, and fixed public_input")
-    if spec["profile"] != PROFILE:
-        raise ValueError(f"unsupported profile {spec['profile']!r}")
-    vk = spec["verification_key"]
+def key_bindings(vk):
     if not isinstance(vk, dict) or set(vk) != set(POINTS):
         raise ValueError("expected the six affine points of a conventional one-input Groth16 VK")
     bindings = {}
@@ -163,6 +156,104 @@ def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT, final_power=BAS
             raise ValueError(f"expected affine coordinates for {name}")
         for axis, coord in zip(("x", "y"), coords, strict=True):
             bindings[f"{name}-{axis}"] = decode_hex(coord, 96)
+    return bindings
+
+
+def validate_short_schedule(compiler, p, r):
+    def constant(name):
+        return evaluate(compiler.words[name])[0]
+
+    seed = 9586122913090633729
+    n, m = seed + 1, seed**3 - seed**2 - seed
+    encoded = constant("short-seed-digits")
+    if len(encoded) != 188 or int.from_bytes(constant("short-frobenius-x"), "big") != pow(
+        int.from_bytes(constant("bw6-rho1"), "big"), -2, p
+    ):
+        raise ValueError("unexpected short Miller schedule or twist coefficient")
+    # The leading digit is +3 and the omitted terminal vertical is -3.
+    encoded += bytes((1,))
+    a, b = 0, 1
+    for i, code in enumerate(encoded):
+        digit = code - 4
+        if digit not in (-3, -1, 0, 1, 3):
+            raise ValueError("invalid short Miller digit")
+        a, b = 2 * a, 2 * b
+        doubled = (a + p * b) % r
+        step = (digit if abs(digit) == 1 else (digit // 3) * p) % r
+        if not doubled or (step and doubled == step):
+            raise ValueError("exceptional short Miller tangent or chord")
+        if bool(step and (doubled + step) % r == 0) != (i == len(encoded) - 1):
+            raise ValueError("unexpected short Miller vertical line")
+        if abs(digit) == 1:
+            a += digit
+        elif digit:
+            b += digit // 3
+    quotient, remainder = divmod(n + p * m, r)
+    # Nondegeneracy of h(T)=n+mT on the Frobenius-p subgroup, with k=6.
+    multiplier = 6 * pow(p, 5, r) * quotient - ((p**6 - 1) // r) * m
+    if (a, b) != (n, m) or remainder or gcd(multiplier, r) != 1:
+        raise ValueError("degenerate short pairing relation")
+
+
+def compile_runtime_template(spec, *, optimize):
+    if set(spec) != {"profile", "verification_key"}:
+        raise ValueError("runtime-input build takes a verification_key and no public statement")
+    bindings = key_bindings(spec["verification_key"])
+    compiler = ScriptBuilder.from_file(
+        FORTH / "runtime-input.fth", optimize=optimize,
+        # The imported fixed-statement words declare this slot. This profile never emits them.
+        bindings=bindings | {"public-scalar": bytes(48)},
+        vocabulary=VOCABULARY | {"bytes-at": build_word("bytes cell", "cell", lambda raw, index: raw[index])},
+    )
+    prime, = evaluate(compiler.words["bw6-prime"])
+    r_minus_one, = evaluate(compiler.words["bw6-r-minus-one"])
+    p = int.from_bytes(prime, "big")
+    r = int.from_bytes(r_minus_one, "big") + 1
+    if any(int.from_bytes(raw, "big") >= p for raw in bindings.values()):
+        raise InvalidFixedKey("verification-key coordinate is outside the base field")
+    validate_short_schedule(compiler, p, r)
+    validate_final_power(compiler, p, r)
+    try:
+        coords, alt = evaluate_script(compiler.emit("runtime-fixed-factor"))
+    except ScriptError as error:
+        raise InvalidFixedKey("fixed VK failed curve or subgroup validation") from error
+    values = [decode_num(coord) for coord in coords]
+    if len(values) != 6 or alt or not any(values) or any(not 0 <= v < p for v in values):
+        raise RuntimeError("invalid Forth fixed pairing output")
+    core = compiler.emit("runtime-proof-pairings")
+    for value in values:
+        core = compiler.emit("push-fixed-coefficient", core, value.to_bytes(96, "big"))
+    core = compiler.emit("folded-window-finish", core)
+    semantics = {
+        "abi": ABI, **spec, "release": RUNTIME_RELEASE, "script_era": "chronicle",
+        "arithmetic_layout": "short-seed-tate", "final_power": "frobenius-window2",
+        "public_input_arity": 1, "public_input_order": ["signal_0"],
+        "public_input_encoding": "unsigned-fixed-width-48-byte-le",
+        "scalar_field_modulus": r.to_bytes(48, "big").hex(), "base_field_modulus": prime.hex(),
+        "proof_encoding": "ax-ay-bx-by-cx-cy/fixed-width-96-byte-le",
+        "witness_layout": "single-push/public-input-then-proof", "core_sha256": digest(core),
+    }
+    template_id = digest(canonical(semantics))
+    lock = compiler.emit("bind-template", core, bytes.fromhex(template_id))
+    return lock, {
+        **semantics, "template_id": template_id, "script_sha256": digest(lock), "script_bytes": len(lock),
+    }, compiler.formulas
+
+
+def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER):
+    if isinstance(spec, dict) and spec.get("profile") == RUNTIME_PROFILE:
+        if (layout, final_power) != (BASE_LAYOUT, BASE_FINAL_POWER):
+            raise ValueError("runtime-input profile fixes the arithmetic schedule")
+        return compile_runtime_template(spec, optimize=optimize)
+    if layout not in LAYOUTS:
+        raise ValueError(f"unknown arithmetic layout {layout!r}")
+    if final_power not in FINAL_POWERS or (layout == BASE_LAYOUT and final_power != BASE_FINAL_POWER):
+        raise ValueError(f"unsupported final power {final_power!r} for {layout!r}")
+    if not isinstance(spec, dict) or set(spec) != {"profile", "verification_key", "public_input"}:
+        raise ValueError("expected a profile, verification_key, and fixed public_input")
+    if spec["profile"] != PROFILE:
+        raise ValueError(f"unsupported profile {spec['profile']!r}")
+    bindings = key_bindings(spec["verification_key"])
     scalar = decode_hex(spec["public_input"], 48)
     bindings["public-scalar"] = scalar
     if final_power != BASE_FINAL_POWER:
@@ -217,7 +308,8 @@ def build(spec, output, *, optimize=True, script_only=False, layout=BASE_LAYOUT,
         (scratch / "template.script").write_bytes(lock)
         (scratch / "descriptor.json").write_bytes(canonical(descriptor))
         if not script_only:
-            (scratch / "main.go").write_bytes((PROJECT / "contract/main.go").read_bytes())
+            source = "runtime/main.go" if spec["profile"] == RUNTIME_PROFILE else "main.go"
+            (scratch / "main.go").write_bytes((PROJECT / "contract" / source).read_bytes())
             env = dict(os.environ, GOOS="wasip1", GOARCH="wasm", CGO_ENABLED="0", GOTOOLCHAIN="local",
                        GOWORK="off", GOPROXY="off")
             env.setdefault("GOCACHE", str(ROOT / "workspace/go-cache"))

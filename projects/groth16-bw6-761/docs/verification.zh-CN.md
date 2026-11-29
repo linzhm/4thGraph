@@ -1,8 +1,27 @@
-# 构建与复验 BW6-761 Groth16 v0.3.0
+# 构建与复验 BW6-761 Groth16
 
 [English](verification.en.md) · [协议规范](spec.zh-CN.md) · [项目](../README.zh-CN.md)
 
-## 构建与验证
+## 重建 v0.4.0 可复用声明配置
+
+使用 Python 3.11 或更新版本、Go 1.25.14、支持 WASI Preview 1 的 Node.js，以及固定在提交 `74676b9c002c452e7f21a9ed9265f4972bef03f6` 的 chain-gang。在该 Python 环境中从仓库根目录执行。
+
+```sh
+PROJECT=projects/groth16-bw6-761
+RELEASE="$PROJECT/versions/v0.4.0"
+FIXED="$PROJECT/versions/v0.3.0/contract"
+REBUILD="$PROJECT/workspace/rebuild-v0.4.0"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
+diff -qr "$RELEASE/contract" "$REBUILD"
+bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
+  "$PROJECT/reference/runtime_replay.py" "$RELEASE/contract" --fixed "$FIXED"
+```
+
+复验使用两个锁字节一致、outpoint 不同的模拟上游输出，两份规范解锁见证分别证明同一 VK 下的公开结果 9 和 16。它覆盖三个 WASM 接口，并与公开结果固定为 9 的版本对照。BSV Node 在隔离 regtest 中通过 `verifyscript` RPC 接收显式上一输出。[发布包复验](../versions/v0.4.0/measurements.json)
+
+原生生成器还可换一套独立测试 VK，覆盖四种公开结果，其中包括零与 `2^376`。它只输出公开夹具，一次性证明密钥与私有输入留在进程内。完整命令见英文指南。[新密钥复验](../versions/v0.4.0/fresh-key-replay.json) · [命令](verification.en.md#rebuild-the-v040-reusable-statement-profile)
+
+## 重建 v0.3.0 固定声明配置
 
 使用 Python 3.11 或更新版本、Go 1.25.14、支持 WASI Preview 1 的 Node.js，以及固定在提交 `74676b9c002c452e7f21a9ed9265f4972bef03f6` 的 chain-gang。Go 版本用于重现已发布的 WASM 字节。复验脚本通过 pip 安装记录核对 chain-gang 的提交。在该 Python 环境中从仓库根目录执行。
 
