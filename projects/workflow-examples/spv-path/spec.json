@@ -255,13 +255,8 @@
         "place": "carol-received",
         "outpoint": "8df78099484fa3091e06451ca12728128b38115c9fa91a7e131e388131ab96ef:0",
         "state": {
-          "profile": "spv-token-prepared-lifecycle-v1",
-          "kind": 1,
-          "units": 350,
-          "nonce": 0,
-          "owner": "032fa2104d6b38d11b0230010559879124e42ab8dfeff5ff29dc9cdadd4ecacc3f",
-          "lock_sha256": "5dd33e144f274d0cae7acfabb00e4d00f99005b1ca19c473ed155634b371dc48",
-          "amount_sats": 1000
+          "amount_sats": 1000,
+          "lock_sha256": "5dd33e144f274d0cae7acfabb00e4d00f99005b1ca19c473ed155634b371dc48"
         }
       }
     ]

@@ -206,17 +206,9 @@ def _spec(raw, base):
             raise PathError("target must identify a UTXO place")
         _outpoint(target["outpoint"])
         if "state" in target:
-            state = _object(target["state"], ("profile", "kind", "units", "nonce", "owner", "amount_sats", "lock_sha256"))
-            if state["profile"] != "spv-token-prepared-lifecycle-v1" or type(state["kind"]) is not int or state["kind"] != 1:
-                raise PathError("unsupported target state profile or kind")
-            if any(type(state[key]) is not int or not 0 <= state[key] < 2**64 for key in ("units", "nonce")):
-                raise PathError("target units and nonce must be u64")
-            if state["units"] == 0 or state["nonce"] != 0:
-                raise PathError("target active state requires positive units and zero nonce")
+            state = _object(target["state"], ("amount_sats", "lock_sha256"))
             if type(state["amount_sats"]) is not int or not 0 <= state["amount_sats"] <= 2100000000000000:
                 raise PathError("target satoshi amount is out of range")
-            if not isinstance(state["owner"], str) or not re.fullmatch(r"0[23][0-9a-f]{64}", state["owner"]):
-                raise PathError("target owner must be a compressed public key")
             _hash(state["lock_sha256"])
     if not requirements["targets"]:
         raise PathError("at least one target is required")
@@ -315,7 +307,6 @@ def _register_spent_outpoints(seen, outpoints):
 def _replay_scripts(spec, steps, archive_path):
     from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
     from fourthgraph.bsv.differential import is_chain_gang_script_rejection
-    from fourthgraph.bsv.script import asm, push
     from fourthgraph.bsv.transaction import Transaction
 
     try:
@@ -381,18 +372,13 @@ def _replay_scripts(spec, steps, archive_path):
                         "output_ports": [{"port": port, "vout": vout, "outpoint": step["outputs"][port]}
                                          for port, vout in info["output_vouts"].items()]})
     checked_targets = []
-    head = push(b"BSV/CCTP/lifecycle-token/v1\0") + asm("OP_DROP") + bytes([50])
     for target in spec["requirements"]["targets"]:
         if "state" not in target:
             continue
         output = produced.get(target["outpoint"])
-        if output is None or not output.script.startswith(head) or len(output.script) < len(head) + 50:
+        if output is None:
             raise PathError("target state is not an output of the selected archived path")
-        state = output.script[len(head):len(head) + 50]
-        actual = {"profile": "spv-token-prepared-lifecycle-v1", "kind": state[0],
-                  "units": int.from_bytes(state[1:9], "little"), "nonce": int.from_bytes(state[9:17], "little"),
-                  "owner": state[17:50].hex(), "amount_sats": output.value,
-                  "lock_sha256": sha256(output.script).hexdigest()}
+        actual = {"amount_sats": output.value, "lock_sha256": sha256(output.script).hexdigest()}
         if actual != target["state"]:
             raise PathError(f"target state differs from actual output at {target['place']}")
         checked_targets.append({"place": target["place"], "outpoint": target["outpoint"],

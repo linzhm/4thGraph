@@ -103,7 +103,6 @@ class CPNVerifyPathTests(unittest.TestCase):
         self.assertFalse(result["path"]["all_graph_paths_checked"])
         self.assertEqual(result["script"]["status"], "passed")
         self.assertEqual(result["path"]["target_state"], "matched_archived_output")
-        self.assertEqual(result["script"]["target_states"][0]["state"]["units"], 350)
         self.assertEqual(result["script"]["target_states"][0]["state"]["amount_sats"], 1000)
         self.assertEqual([row["inputs"] for row in result["script"]["transitions"]], [4, 4])
         parents = result["script"]["transitions"][1]["input_ports"]
@@ -256,21 +255,27 @@ class CPNVerifyPathTests(unittest.TestCase):
 
     @unittest.skipUnless(engine_available(), "requires pinned chain-gang")
     def test_target_state_is_checked_against_actual_archived_output(self):
-        for field, wrong in (("units", 351), ("nonce", 1), ("amount_sats", 999),
-                             ("owner", "02" + "00" * 32), ("lock_sha256", "00" * 32)):
+        for field, wrong in (("amount_sats", 999), ("lock_sha256", "00" * 32)):
             spec = deepcopy(self.spec)
             spec["requirements"]["targets"][0]["state"][field] = wrong
             with self.subTest(field=field):
                 code, result = self.run_path(spec, mode="scripts")
                 self.assertEqual(code, 1)
-                self.assertIn("target active state" if field == "nonce" else "target state differs", result["reason"])
+                self.assertIn("target state differs", result["reason"])
         spec = deepcopy(self.spec)
-        spec["requirements"]["targets"][0]["state"]["units"] = 351
+        spec["requirements"]["targets"][0]["state"]["amount_sats"] = 999
         code, result = self.run_path(spec, mode="simulate")
         self.assertEqual(code, 0)
         self.assertEqual(result["status"], "simulation_only")
         self.assertEqual(result["path"]["target_state"], "declared_not_checked")
         self.assertFalse(result["verified"])
+        # Application-specific semantic claims are never silently accepted.
+        spec = deepcopy(self.spec)
+        spec["requirements"]["targets"][0]["state"]["units"] = 350
+        code, result = self.run_path(spec, mode="simulate")
+        self.assertEqual(code, 1)
+        self.assertFalse(result["verified"])
+        self.assertIn("expected object", result["reason"])
 
 
 if __name__ == "__main__":
