@@ -1,0 +1,649 @@
+{
+  "bundle": {
+    "abi": "fourthgraph-proof-template-v1",
+    "go_version": "go version go1.25.14 linux/amd64",
+    "module": {
+      "bytes": 3607688,
+      "file": "verifier.wasm",
+      "sha256": "58785ff4f4ba5f310e2181667258ccf0f3a626426ec26b42ab30096b54ad2535"
+    },
+    "script": {
+      "bytes": 270152,
+      "file": "template.script",
+      "sha256": "7c7c19471b417f201bdcf273bea631a3905ef0cdad636c2ab420410ed1718b91"
+    },
+    "template": {
+      "bytes": 1386,
+      "file": "template.json",
+      "sha256": "bd1c55944663e0560df36f606458e171b27d9ea3b6f794e9acdada29312ac81a"
+    },
+    "template_id": "dd6837cc7776760f503dea9cab245ceaae407fd64f2a6e41756384951282a813",
+    "wasm_sources": {
+      "projects/groth16-bls12-377/contract/public/main.go": "abab4df7a0ba454964de951ea7cb319188e66650cc2ead1deae880d64f141b8b",
+      "sdk/go/contractabi/contract.go": "037876c2f42c84197484850b3736b989a53acddb0066ef4a27b42e884f33895e",
+      "sdk/go/contractabi/reactor_wasip1.go": "d9574514227534f9d4ade6551ae647071439d4e1b7855e64acfbf444452fd9dd"
+    }
+  },
+  "bundle_build_ms": 243.069,
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  },
+  "changed_statements": {
+    "changed_public_slot_0": [
+      "10"
+    ]
+  },
+  "compile_ms": 6383.663,
+  "fixed_statement_comparison": {
+    "accepted": {
+      "chain_gang": true,
+      "chain_gang_error": null,
+      "chain_gang_median_ms": 25.35023,
+      "expected": true,
+      "node": {
+        "admission": {
+          "block": "711151b4909b0e625d09765d6fbadee94c60d017764e1c41f4f70a4a2c683e24",
+          "bytes": 1060,
+          "height": 312,
+          "mempool": true,
+          "mined": true,
+          "txid": "920c5d7282db43188aa2063fcb102575f6c4875f9c4b8a0cc568bae9d15c7fa3"
+        },
+        "input": true,
+        "rpc_median_ms": 74.943808
+      },
+      "spend_bytes": 1060,
+      "spend_txid": "920c5d7282db43188aa2063fcb102575f6c4875f9c4b8a0cc568bae9d15c7fa3",
+      "witness_sha256": "d2f1f7a34a6235c873a7debc8477ae1d853d9f53104daa5a2ca1109c8a5e6693"
+    },
+    "compile_ms": 4147.042,
+    "context": {
+      "activation_height": 2,
+      "spend_height": 312,
+      "utxo_heights": [
+        311
+      ]
+    },
+    "controls": {},
+    "deployment": {
+      "block": "3f152bd7bd401cc5ab32bcdc9d9b62b5b9527aba52af809cf4ef8a4869d23057",
+      "bytes": 190672,
+      "height": 311,
+      "mempool": true,
+      "mined": true,
+      "txid": "7661f586ecba9a84f55929b138152868facdf99552f3cc7f9b47a2d51c29c4ec"
+    },
+    "deployment_bytes": 190672,
+    "deployment_txid": "7661f586ecba9a84f55929b138152868facdf99552f3cc7f9b47a2d51c29c4ec",
+    "lock_bytes": 190535,
+    "lock_sha256": "0c82d93f0132fdf337a6bdf078a1790fbaf054c54e5f3da6d38baa4213d911aa",
+    "script_fields_bytes": 191506,
+    "stack": {
+      "alt_items": 1,
+      "combined_payload_bytes": 36185,
+      "main_items": 642,
+      "source": "4thGraph development evaluator"
+    },
+    "template_id": "e4a19fda2b502b493fdd81edbd41d6cfc654c68fa57282c9b12d5396b59389fd",
+    "total_tx_bytes": 191732,
+    "witness_bytes": 963
+  },
+  "fixture_sha256": "88c9ed21545b5206dfec9dbd392ec7c20566a6423295cc67294a1b3c95c2c303",
+  "node_version": 101020300,
+  "samples": 7,
+  "statements": [
+    {
+      "accepted": {
+        "chain_gang": true,
+        "chain_gang_error": null,
+        "chain_gang_median_ms": 34.86534,
+        "expected": true,
+        "node": {
+          "admission": {
+            "block": "6cd4d878b28472626fd882124931d9b30928be276af60e87b92d9aeadda1ec2f",
+            "bytes": 1188,
+            "height": 104,
+            "mempool": true,
+            "mined": true,
+            "txid": "8860388a18a98dc6edfacd8709903f466f91e7260e75b4e5e4ae041ab33c975c"
+          },
+          "input": true,
+          "rpc_median_ms": 101.143667
+        },
+        "spend_bytes": 1188,
+        "spend_txid": "8860388a18a98dc6edfacd8709903f466f91e7260e75b4e5e4ae041ab33c975c",
+        "witness_sha256": "971d6e5faf1e1cc1c7dcb2387805b1b540197149a9bbfabfec69f9504bbcc0d7"
+      },
+      "context": {
+        "activation_height": 2,
+        "spend_height": 104,
+        "utxo_heights": [
+          103
+        ]
+      },
+      "controls": {
+        "changed_public_slot_0": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "8dfa5735e671c8ff4c50059fc55864764f2ccb10f0968417519f546bfd020281"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "8dfa5735e671c8ff4c50059fc55864764f2ccb10f0968417519f546bfd020281",
+          "witness_sha256": "2fad25c5e8d26d67343ef8937cd942098a9db40e245a5dd9d0a0d22b752851d2"
+        },
+        "claim_at_fp_modulus": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "8cc98f041683a5ac82f0f3a3500ef3c677f93e9ba9c426c849e4c68946ffa4ff"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "8cc98f041683a5ac82f0f3a3500ef3c677f93e9ba9c426c849e4c68946ffa4ff",
+          "witness_sha256": "9e2a12ec7ef05452aba5198b32a7276c62f6ac19b526116d7a5da64f5a21ed96"
+        },
+        "extra_public_scalar": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `Numbers are not equal`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1220,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_NUMEQUALVERIFY operation)",
+              "txid": "6e9917e912ab87364e704118dbf4dbc963f2ed12c69155931ffaf52489237f4e"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1220,
+          "spend_txid": "6e9917e912ab87364e704118dbf4dbc963f2ed12c69155931ffaf52489237f4e",
+          "witness_sha256": "3e2ffff35d91e4029edbd531a946ba6ef8dfbc25152f4349a0103a002fc19bba"
+        },
+        "extra_stack_item": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `Numbers are not equal`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1189,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_NUMEQUALVERIFY operation)",
+              "txid": "702859ca62fd7f466cae6a55c2336aed4d949b6f64210d83c1fb2017c0872ab4"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1189,
+          "spend_txid": "702859ca62fd7f466cae6a55c2336aed4d949b6f64210d83c1fb2017c0872ab4",
+          "witness_sha256": "949ef9c3bbc12d0af81294a498d98465197ea278f2478dc390a29cc2d8990bbb"
+        },
+        "first_proof_with_second_statement": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "2ea2cf8a5e3c7fdd8a6312b08b9025380698c492f75e27ad366c566242d5eb2e"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "2ea2cf8a5e3c7fdd8a6312b08b9025380698c492f75e27ad366c566242d5eb2e",
+          "witness_sha256": "8b84ec88f3c7af88a384fb9c0698291139607cbd92a7d519b2f754fd6e5148c0"
+        },
+        "g1_outside_subgroup": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "549e4ee374d4985d739c0bf4d4673cc335d60c13312f18bc964713fc1b2a7da4"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "549e4ee374d4985d739c0bf4d4673cc335d60c13312f18bc964713fc1b2a7da4",
+          "witness_sha256": "5aab75e8e46e76d5316c7c0f5b7e6a57d3463715c2694484dd86b55cae31052d"
+        },
+        "g2_outside_subgroup": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "b449a8021d8625e1f4dccd768a571dbbf43a36b159d7c305aee895f2fa38c75f"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "b449a8021d8625e1f4dccd768a571dbbf43a36b159d7c305aee895f2fa38c75f",
+          "witness_sha256": "2ce201b8a7993d36e055889f1ba7e689b90769eb198385c205c92f229bdaefcb"
+        },
+        "missing_public_scalar": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `Numbers are not equal`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1156,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_NUMEQUALVERIFY operation)",
+              "txid": "fb8d3cd102cc8ad627ad37d7b1da46f4847f6150521000527617acc0e4ef9c92"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1156,
+          "spend_txid": "fb8d3cd102cc8ad627ad37d7b1da46f4847f6150521000527617acc0e4ef9c92",
+          "witness_sha256": "45943222d5be295d7e372a34481d7f1fbdf99111f09aa3f738e8907f87bc66ef"
+        },
+        "off_curve_g1": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "64f978b0fe28a36c1505c76f685582668440b37f87798e7c68cb11630cddadd0"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "64f978b0fe28a36c1505c76f685582668440b37f87798e7c68cb11630cddadd0",
+          "witness_sha256": "f3c332e5258e786b8dd62b50f76d788ac487acbb71ccfb239ddb92e17d4cc3d5"
+        },
+        "public_scalar_at_fr_modulus": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "ca452a473a7eb1a44a09678b3693145fa42c5707fa9f82d06941b28817a8580a"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "ca452a473a7eb1a44a09678b3693145fa42c5707fa9f82d06941b28817a8580a",
+          "witness_sha256": "e3fed033fe5cee5f07026d8437b506cf9b625066f14380dfa93b6117d757eb1b"
+        },
+        "public_value_with_unmatched_claim": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "2d85477e249ed2f3ff33eac9f94cf02b53a5b750d309b476f4cc78230f7f0c42"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "2d85477e249ed2f3ff33eac9f94cf02b53a5b750d309b476f4cc78230f7f0c42",
+          "witness_sha256": "0ab9af199b26e605af076e171fd8025607e4da773b74b1767dd7787237808d12"
+        },
+        "second_proof_with_first_statement": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "51e2868ff9af2473c45ff2b5350bb0116ddaa6b0a1b30972fef6e4be26c2c3c5"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "51e2868ff9af2473c45ff2b5350bb0116ddaa6b0a1b30972fef6e4be26c2c3c5",
+          "witness_sha256": "435062eee5799bac4b2d8c2cfe63bce97d1192d3e008eeb2046daa4a2278feae"
+        },
+        "truncated_packet": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `Numbers are not equal`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1187,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_NUMEQUALVERIFY operation)",
+              "txid": "8fa70f0fc0363d5b9c3f242bae735a248ddbd9da9b0eb9c39f241b58225fa9b9"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1187,
+          "spend_txid": "8fa70f0fc0363d5b9c3f242bae735a248ddbd9da9b0eb9c39f241b58225fa9b9",
+          "witness_sha256": "a3bb05f04c6e51a0ff89eed29ec75bfa2193635d8d6e7fa788ef20735717dcba"
+        },
+        "wrong_key_proof_with_correct_claim": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "888b35ce39f9fa40b30c09bdeec401a3de9a95f60c4b0f28c734fb9c20f172df"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "888b35ce39f9fa40b30c09bdeec401a3de9a95f60c4b0f28c734fb9c20f172df",
+          "witness_sha256": "4d98d6ac98dabb1f8b04f96dc98fc09dd7f32453ad58930719f4a9fe6d2a1567"
+        },
+        "zero_affine_claim": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "a7f06771f34cf3efa3c0d2effb12a2f316334f1827b28e796cc88e681eeeeeba"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "a7f06771f34cf3efa3c0d2effb12a2f316334f1827b28e796cc88e681eeeeeba",
+          "witness_sha256": "72f03ee07398cc5db03aed8f9a5ecf4ece2b9ab35d5b4ede1a70cb974f97c118"
+        },
+        "zero_hint": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": {
+            "admission": {
+              "bytes": 1188,
+              "mempool": false,
+              "mined": false,
+              "rpc_code": -26,
+              "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_VERIFY operation)",
+              "txid": "5f03ef3a47303f2c114c538acc35dd48ca19422ab775c17bc53fdd99a7f5705d"
+            },
+            "input": false,
+            "rpc_median_ms": null
+          },
+          "spend_bytes": 1188,
+          "spend_txid": "5f03ef3a47303f2c114c538acc35dd48ca19422ab775c17bc53fdd99a7f5705d",
+          "witness_sha256": "c7622d36fee0a7052b315df13c864aa290521052c037577bb314c618c02fb984"
+        }
+      },
+      "deployment": {
+        "block": "0745bf87e8e55ac5be158d2b63c82a5234477233d86ca3c2a55182c62fd383e7",
+        "bytes": 270288,
+        "height": 103,
+        "mempool": true,
+        "mined": true,
+        "txid": "2a46c0734066a4934580ebcaca78d2293ba75f570d2740e87523d84edd992a61"
+      },
+      "deployment_bytes": 270288,
+      "deployment_txid": "2a46c0734066a4934580ebcaca78d2293ba75f570d2740e87523d84edd992a61",
+      "lock_bytes": 270152,
+      "lock_sha256": "7c7c19471b417f201bdcf273bea631a3905ef0cdad636c2ab420410ed1718b91",
+      "public": [
+        "9"
+      ],
+      "script_fields_bytes": 271251,
+      "stack": {
+        "alt_items": 2,
+        "combined_payload_bytes": 37495,
+        "main_items": 644,
+        "source": "4thGraph development evaluator"
+      },
+      "total_tx_bytes": 271476,
+      "witness_bytes": 1091
+    },
+    {
+      "accepted": {
+        "chain_gang": true,
+        "chain_gang_error": null,
+        "chain_gang_median_ms": 35.331152,
+        "expected": true,
+        "node": {
+          "admission": {
+            "block": "073c3894f19ad602b9b1df6012f12f8e8e58c4273beef1a9e3f4925eb6c191d1",
+            "bytes": 1188,
+            "height": 208,
+            "mempool": true,
+            "mined": true,
+            "txid": "87bf1baf7094322b97f97f44239566151331f7c9aceecbed77f235d7ec3770a3"
+          },
+          "input": true,
+          "rpc_median_ms": 102.517728
+        },
+        "spend_bytes": 1188,
+        "spend_txid": "87bf1baf7094322b97f97f44239566151331f7c9aceecbed77f235d7ec3770a3",
+        "witness_sha256": "8f7b412acae062d12d85c5df343bc157192862a7e32c33d89373885a7df2fa22"
+      },
+      "context": {
+        "activation_height": 2,
+        "spend_height": 208,
+        "utxo_heights": [
+          207
+        ]
+      },
+      "controls": {},
+      "deployment": {
+        "block": "70cbd1e54e2f5564bb7af6ca482a303bedba4ed1c5dd35b7a071300a8be3e91d",
+        "bytes": 270289,
+        "height": 207,
+        "mempool": true,
+        "mined": true,
+        "txid": "a0ad50b1ef0a266ff742097df5f4fabd394aa488fcbb53ede6b5b20bd9db5c44"
+      },
+      "deployment_bytes": 270289,
+      "deployment_txid": "a0ad50b1ef0a266ff742097df5f4fabd394aa488fcbb53ede6b5b20bd9db5c44",
+      "lock_bytes": 270152,
+      "lock_sha256": "7c7c19471b417f201bdcf273bea631a3905ef0cdad636c2ab420410ed1718b91",
+      "public": [
+        "16"
+      ],
+      "script_fields_bytes": 271251,
+      "stack": {
+        "alt_items": 2,
+        "combined_payload_bytes": 37466,
+        "main_items": 644,
+        "source": "4thGraph development evaluator"
+      },
+      "total_tx_bytes": 271477,
+      "witness_bytes": 1091
+    }
+  ],
+  "template": {
+    "abi": "fourthgraph-proof-template-v1",
+    "body_sha256": "7b0d70f12308b0f831f471fd5bc31f5849e9c66b0f265feb4fe4f8b0ee0fa464",
+    "compiler": "0.2.7",
+    "entry": "verify-bls377-public",
+    "forth_sha256": {
+      "fp2": "8ec0b393255c3db6a298e1e56fcdf57edccc28855f9b91cc3a2d8e7be7621888",
+      "imports": {
+        "std/bsv": "92f4510c9d3e8e0371d9b41d08f9f7e639324c9795e6d0a1c3f9779e9179b404",
+        "verifier.fth": "cfd0e938968b93627aa5ce23ea6d1975752e7551b50ce6fdc8d14ad0d1966739"
+      },
+      "verifier": "698eb99b4364600840bd5a9043fcfc6cd334332d49bdaf9a410b858ca04e82b3"
+    },
+    "fp2_choices": {
+      "direct-cross-products": 3911
+    },
+    "fp2_input_bits": 2304,
+    "fp2_kernel": "auto",
+    "fp_modulus_le": "0100000000c0088500000030445d0b17004809ba2f62f31e8f13f500f3d9221a3b49a16cc0053bc6ea10c517463aae01",
+    "fr_modulus_le": "010000000080110a010000d0fe76aa5901b0375c1e4db46056a52c9a5e65ab12",
+    "lock_bytes": 270152,
+    "lock_sha256": "7c7c19471b417f201bdcf273bea631a3905ef0cdad636c2ab420410ed1718b91",
+    "miller_kernel": "homogeneous-zero-rounds",
+    "packet_bytes": 1088,
+    "profile": "groth16-bls12-377-fixed-vk-chronicle-v1",
+    "proof_profile": "groth16-bls12-377-fixed-statement-chronicle-v1",
+    "public_arity": 1,
+    "public_codec": "unsigned-fr-le32",
+    "public_plan": "compact-fused",
+    "release": "0.6.0",
+    "script_era": "chronicle",
+    "stack_schedule": "compact",
+    "template_id": "dd6837cc7776760f503dea9cab245ceaae407fd64f2a6e41756384951282a813",
+    "vk_sha256": "cbc1161963a8a7ea98b7cab0fca5fb23faab419d36867b6e0680a68ea65b2d1b"
+  },
+  "wasm": {
+    "assemble_other_lock": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 103.769
+    },
+    "assemble_other_statement": {
+      "status": "Assembled",
+      "wall_ms_including_node_startup": 117.433
+    },
+    "assemble_target": {
+      "status": "Assembled",
+      "wall_ms_including_node_startup": 151.18
+    },
+    "claim_at_fp_modulus": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 114.761
+    },
+    "construct": {
+      "status": "Constructed",
+      "wall_ms_including_node_startup": 91.085
+    },
+    "duplicate_binding": {
+      "status": "InvalidRequest",
+      "wall_ms_including_node_startup": 76.045
+    },
+    "extra_public_scalar": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 131.176
+    },
+    "fixed_statement_lock": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 109.996
+    },
+    "missing_public_scalar": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 121.855
+    },
+    "mutated_body_same_tag": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 117.549
+    },
+    "previous_fixed_vk_id": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 67.237
+    },
+    "previous_fixed_vk_lock": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 114.971
+    },
+    "public_scalar_at_fr_modulus": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 147.527
+    },
+    "recognize": {
+      "status": "Match",
+      "wall_ms_including_node_startup": 126.656
+    },
+    "truncated_packet": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 115.897
+    },
+    "wrong_id": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 130.943
+    },
+    "wrong_key": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 73.546
+    }
+  }
+}

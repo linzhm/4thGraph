@@ -1,0 +1,22 @@
+{
+  "version": "0.3.0",
+  "previous": "0.2.0",
+  "artifacts": [
+    "contract/manifest.json",
+    "contract/template.json",
+    "contract/template.script",
+    "contract/verifier.wasm"
+  ],
+  "fixtures": [],
+  "evidence": [
+    "measurements.json"
+  ],
+  "integration": "docs/verification.en.md",
+  "build": "project=projects/groth16-bls12-377\nout=workspace/bls12-377-v0.3.0\nmkdir -p \"$out\"\njq '.bls12_377.vk' \"$project/versions/v0.1.0/fixture.json\" > \"$out/vk.json\"\njq '.bls12_377.target.public' \"$project/versions/v0.1.0/fixture.json\" > \"$out/public.json\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --verification-key \"$out/vk.json\" \\\n  --miller-kernel homogeneous-paired --fp2-kernel auto --public \"$out/public.json\" --output \"$out/bundle\"",
+  "verify": "REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \\\n  python3 projects/groth16-bls12-377/reference/replay.py --miller-kernel homogeneous-paired --fp2-kernel auto --node --samples 7 \\\n  --output workspace/bls12-377-v0.3-regtest",
+  "shared_data": [
+    "versions/v0.1.0/fixture.json",
+    "versions/v0.1.0/proof.packet",
+    "versions/v0.1.0/unlock.script"
+  ]
+}

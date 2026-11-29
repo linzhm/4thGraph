@@ -1,0 +1,507 @@
+{
+  "bundle": {
+    "abi": "fourthgraph-proof-template-v1",
+    "go_version": "go version go1.25.14 linux/amd64",
+    "module": {
+      "bytes": 3983270,
+      "file": "verifier.wasm",
+      "sha256": "b8eace115e923ef7cb9ed93aea857cb101cce3efa5293ab763af24c7c2c7dc26"
+    },
+    "script": {
+      "bytes": 645765,
+      "file": "template.script",
+      "sha256": "d9856e15510864057821c08451d455803b53f0ceba11cf1e3b0b58402acb2eef"
+    },
+    "template": {
+      "bytes": 1356,
+      "file": "template.json",
+      "sha256": "0a3a98ecff2d6eb9ce91f95f83b71436e078b44333224c6b57c2d82a65c5e81e"
+    },
+    "template_id": "ac95a3ea2ffc57689e7b2028622357881e2425c30580029b3c8b6aa70a2b4190",
+    "wasm_sources": {
+      "projects/groth16-bls12-377/contract/public/main.go": "abab4df7a0ba454964de951ea7cb319188e66650cc2ead1deae880d64f141b8b",
+      "sdk/go/contractabi/contract.go": "037876c2f42c84197484850b3736b989a53acddb0066ef4a27b42e884f33895e",
+      "sdk/go/contractabi/reactor_wasip1.go": "d9574514227534f9d4ade6551ae647071439d4e1b7855e64acfbf444452fd9dd"
+    }
+  },
+  "bundle_build_ms": 188.283,
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  },
+  "changed_statements": {
+    "changed_public_slot_0": [
+      "10",
+      "16",
+      "25",
+      "36",
+      "49"
+    ],
+    "changed_public_slot_1": [
+      "9",
+      "17",
+      "25",
+      "36",
+      "49"
+    ],
+    "changed_public_slot_2": [
+      "9",
+      "16",
+      "26",
+      "36",
+      "49"
+    ],
+    "changed_public_slot_3": [
+      "9",
+      "16",
+      "25",
+      "37",
+      "49"
+    ],
+    "changed_public_slot_4": [
+      "9",
+      "16",
+      "25",
+      "36",
+      "50"
+    ],
+    "reordered_public_inputs": [
+      "16",
+      "9",
+      "25",
+      "36",
+      "49"
+    ]
+  },
+  "compile_ms": 8157.964,
+  "fixed_statement_comparison": {
+    "accepted": {
+      "chain_gang": true,
+      "chain_gang_error": null,
+      "chain_gang_median_ms": 26.656372,
+      "expected": true,
+      "node": null,
+      "spend_bytes": 1026,
+      "spend_txid": "54d343709d45e7d3e1095338bc9082e1eb8ad207facb0fc33702f3e16ebb5d5f",
+      "witness_sha256": "691ce19a3f82e7a8fb54442906d2f68edfcd759e496d7687faffa76b60a2dada"
+    },
+    "compile_ms": 4755.204,
+    "context": {
+      "activation_height": 2,
+      "spend_height": 4,
+      "utxo_heights": [
+        3
+      ]
+    },
+    "controls": {},
+    "deployment": null,
+    "deployment_bytes": 190593,
+    "deployment_txid": "b5f0925ee85335e42993aaf008385cc8d739877468c63768a98c1670c39a1837",
+    "lock_bytes": 190529,
+    "lock_sha256": "f7ed8068952874fc2147f8afe251a9aae3baaf0a45d0073654316b4c4d6d3f07",
+    "script_fields_bytes": 191500,
+    "stack": {
+      "alt_items": 1,
+      "combined_payload_bytes": 36176,
+      "main_items": 642,
+      "source": "4thGraph development evaluator"
+    },
+    "template_id": "28bb6c48f8cf2341ae4c1847c98c2aa93518db16897564d6156db98400f1c93b",
+    "total_tx_bytes": 191619,
+    "witness_bytes": 963
+  },
+  "fixture_sha256": "79962d6068b597c26004eea44efd8dd74cdbf3b753350443cdb49af1dede3481",
+  "node_version": null,
+  "samples": 7,
+  "statements": [
+    {
+      "accepted": {
+        "chain_gang": true,
+        "chain_gang_error": null,
+        "chain_gang_median_ms": 63.098313,
+        "expected": true,
+        "node": null,
+        "spend_bytes": 1282,
+        "spend_txid": "9d4ebd05321d6a0dfaea9017e502ae782b2756feba23067e15ad2b629218271f",
+        "witness_sha256": "69508259c1c0671fac3ddf9b89e80613031279e691fc6ba10b23d5e8f383a6ed"
+      },
+      "context": {
+        "activation_height": 2,
+        "spend_height": 4,
+        "utxo_heights": [
+          3
+        ]
+      },
+      "controls": {
+        "changed_public_slot_0": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "94fb047910066600012292ba72e4330ca77a501b20a22f7db649d3b6341e8946",
+          "witness_sha256": "bf5f8607d2b8b40e657c60732cacccca6ed25c704b7dce1ded669966329ecf97"
+        },
+        "changed_public_slot_1": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "66a109be1e1742380d8f121b0edfbd4b7778504052fd69b9c519450a7dc569ae",
+          "witness_sha256": "d120f9cdb46437aac0e0ec43b65c0d472dd418787b42c2fc859f3f299553b895"
+        },
+        "changed_public_slot_2": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "da219353b07c17fd1ac4e8ea8c4833e67a03e3fc6e07e98174ffdd0b3ef91698",
+          "witness_sha256": "8a6554795eb5aaa33351d77204d774ef05fa3e48c670a981eaf84ef025d9b8e8"
+        },
+        "changed_public_slot_3": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "5ac520485c81f12101eaa7b64b200a50ecef6d4265a3c0fa3c35aa5f0d810414",
+          "witness_sha256": "d2d59c71991c714c1350f64a4613def81723932238adf6d1becf537938ea1345"
+        },
+        "changed_public_slot_4": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "792ebbc8f100eaf925fcc147863cc0ca0ef57636af092cbacfd0664670eb5ef5",
+          "witness_sha256": "ca71f5a4b94a6ae7eb80e4f0e1e998bfcbd1c851d23cb84e506caa84f4d8e742"
+        },
+        "claim_at_fp_modulus": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "3d4766a08cab4b2561bc426453a93db0db6026c9dd21882b355d1d426d30722b",
+          "witness_sha256": "2bd05ba137f51d39c6a4c2a5becc48e99707b0f16329bd3f1d42861ede0eb74a"
+        },
+        "extra_public_scalar": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `Numbers are not equal`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1314,
+          "spend_txid": "545bdf819782486fa088917ecf26de66b2b00f6a9f621b0c785397c821636f55",
+          "witness_sha256": "06c723819940f5f235d9936083785b62eaa1478b061b203ce5d59a0658d74170"
+        },
+        "extra_stack_item": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `Numbers are not equal`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1283,
+          "spend_txid": "80582e859c2c8d6ae3221789bd0fcd17108693348d320c04a7fee1c11905d9fb",
+          "witness_sha256": "ef857f58719d75c80c9b5ceb4413a86662109a3426153d3862a189beeffe4814"
+        },
+        "first_proof_with_second_statement": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "96566d59a3a1a00ec6092384fa37318d8b10cf4d90b7eda276800bb0a623fd66",
+          "witness_sha256": "5f150e555c8901cce4aef843b99c5c7af20e08b15c94195d45e1e66686f1a6e1"
+        },
+        "g1_outside_subgroup": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "34ebe43dd18f064374ddf7de57f10a623cf125de66baee60a69cf68e42a513f2",
+          "witness_sha256": "b73add1195a646796156a5fd490311c885f5878b7f0bb9513080c84e2bb65ea7"
+        },
+        "g2_outside_subgroup": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "bb60be94da86e8f73b9f0d5da6a15fef1ad9326588a0dd6e01420162c959c6f2",
+          "witness_sha256": "048d6c661c02fbdcfe654e97e90cd1a9c69c097fa2fa258aca9ad65d601dee45"
+        },
+        "missing_public_scalar": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `Numbers are not equal`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1250,
+          "spend_txid": "d55a782b41e76dacd5a2f12e758aba7e4ca4fc5eee36168b69c8a7cc5fb6cb05",
+          "witness_sha256": "2111ad420eefec2fa02e205f5687980d3b1b97019e310c3d195736dfc7f1e0f4"
+        },
+        "off_curve_g1": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "c2dcb43ce5c027a683c6a1d761067ddd7431268946fb5dcc01aa9239e4427b84",
+          "witness_sha256": "3a266cb635d5bdb4deca77761af2872ac592eddae7d42d63d72b77c68f37c9dd"
+        },
+        "public_scalar_at_fr_modulus": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "8a16d24766e1111a37cb9699e7c97b0e26e13f40b3f5078b819ef427dbbd1dc1",
+          "witness_sha256": "b30d200fd3adf02c45ce286bc4e5278b5d4946dc28ef57013d41119a0cf61581"
+        },
+        "public_value_with_unmatched_claim": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "c84afcbf897c0e50dce66cfd2365b4b7abcd464accd226ebbe87e9bc65660850",
+          "witness_sha256": "5e1bab41bf7f1362a040ea1e680e346df43011083097f133620351616aa80ed5"
+        },
+        "reordered_public_inputs": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "9f9e33469ca2bd7e3655d881b16ec7190f9d3ba42115f3fa03e70fa66cb8a252",
+          "witness_sha256": "5c472dfba646cddbb92e141333832af55481a7ae328e1dbee2d47769362bc7cb"
+        },
+        "second_proof_with_first_statement": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "3110fe80a9b1d4a310f38af27f537812b887f6388fc403f1579194b16ff9d6df",
+          "witness_sha256": "9542282ce21e9438b8ac9077524b610b1cbf8a19b4ff2b9abbcfeecb8b8421b6"
+        },
+        "truncated_packet": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `Numbers are not equal`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1281,
+          "spend_txid": "46fe2b4890fa8e2ca2c47729f22cccb1d6f0146ae292de8be04af835691b475d",
+          "witness_sha256": "8f6d91c320836cd4d8b2e7dba79a29e701a9b01ae5a1245578304c6455597ba1"
+        },
+        "wrong_key_proof_with_correct_claim": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "1fa595f87506cd3d171292ed0c5cd685ed0e3d91fcff4b86791f45845710f633",
+          "witness_sha256": "7e2992ad054e2129c986467236a749aa9fc77ba94a1cfe76dd625342f0371048"
+        },
+        "zero_affine_claim": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "2c9e1780528cdc1be3cb982f2e5693dd64846f88db5151372c5adc369b460683",
+          "witness_sha256": "32f09851425541eb3037207c80906bd2c7561e42ecd81bdbe1d51c9bedd5c7e5"
+        },
+        "zero_hint": {
+          "chain_gang": false,
+          "chain_gang_error": "Error evaluating the script `OP_VERIFY failed`",
+          "chain_gang_median_ms": null,
+          "expected": false,
+          "node": null,
+          "spend_bytes": 1282,
+          "spend_txid": "e14646d030f23e26fb6656cff1ca624914d79e3ad2bf79f89a22e76324b23d41",
+          "witness_sha256": "dc6aa0f4b65fc48dd39a6a02c0837a2ddd1bd91ef9a9f40766b7b68446ce947d"
+        }
+      },
+      "deployment": null,
+      "deployment_bytes": 645829,
+      "deployment_txid": "9213a2b9a3c3fcdf5ce9b204f1ff09209ff984c6d8a15e6fcf94322705c60e35",
+      "lock_bytes": 645765,
+      "lock_sha256": "d9856e15510864057821c08451d455803b53f0ceba11cf1e3b0b58402acb2eef",
+      "public": [
+        "9",
+        "16",
+        "25",
+        "36",
+        "49"
+      ],
+      "script_fields_bytes": 646992,
+      "stack": {
+        "alt_items": 2,
+        "combined_payload_bytes": 36550,
+        "main_items": 644,
+        "source": "4thGraph development evaluator"
+      },
+      "total_tx_bytes": 647111,
+      "witness_bytes": 1219
+    },
+    {
+      "accepted": {
+        "chain_gang": true,
+        "chain_gang_error": null,
+        "chain_gang_median_ms": 52.592329,
+        "expected": true,
+        "node": null,
+        "spend_bytes": 1282,
+        "spend_txid": "8f6e1b790f91f5f67091af11f5c155efe1230779690d7319d88219fe8d653793",
+        "witness_sha256": "fb8026ce51aac3ee18c35d3fc815035315f51ac36ed68b0d17deef6387ab25f0"
+      },
+      "context": {
+        "activation_height": 2,
+        "spend_height": 4,
+        "utxo_heights": [
+          3
+        ]
+      },
+      "controls": {},
+      "deployment": null,
+      "deployment_bytes": 645829,
+      "deployment_txid": "f39103a076ec297ad27e9264c6c42d03a14fbef10dc1c42973f97f64eb15c850",
+      "lock_bytes": 645765,
+      "lock_sha256": "d9856e15510864057821c08451d455803b53f0ceba11cf1e3b0b58402acb2eef",
+      "public": [
+        "64",
+        "81",
+        "100",
+        "121",
+        "144"
+      ],
+      "script_fields_bytes": 646992,
+      "stack": {
+        "alt_items": 2,
+        "combined_payload_bytes": 36537,
+        "main_items": 644,
+        "source": "4thGraph development evaluator"
+      },
+      "total_tx_bytes": 647111,
+      "witness_bytes": 1219
+    }
+  ],
+  "template": {
+    "abi": "fourthgraph-proof-template-v1",
+    "body_sha256": "bdeed0a5d7884e748905c0cb9f0c40411fd90775d0847354dceef033e695ed90",
+    "compiler": "0.2.7",
+    "entry": "verify-bls377-public",
+    "forth_sha256": {
+      "fp2": "8ec0b393255c3db6a298e1e56fcdf57edccc28855f9b91cc3a2d8e7be7621888",
+      "imports": {
+        "std/bsv": "92f4510c9d3e8e0371d9b41d08f9f7e639324c9795e6d0a1c3f9779e9179b404",
+        "verifier.fth": "cfd0e938968b93627aa5ce23ea6d1975752e7551b50ce6fdc8d14ad0d1966739"
+      },
+      "verifier": "698eb99b4364600840bd5a9043fcfc6cd334332d49bdaf9a410b858ca04e82b3"
+    },
+    "fp2_choices": {
+      "direct-cross-products": 3497
+    },
+    "fp2_input_bits": 1568,
+    "fp2_kernel": "auto",
+    "fp_modulus_le": "0100000000c0088500000030445d0b17004809ba2f62f31e8f13f500f3d9221a3b49a16cc0053bc6ea10c517463aae01",
+    "fr_modulus_le": "010000000080110a010000d0fe76aa5901b0375c1e4db46056a52c9a5e65ab12",
+    "lock_bytes": 645765,
+    "lock_sha256": "d9856e15510864057821c08451d455803b53f0ceba11cf1e3b0b58402acb2eef",
+    "miller_kernel": "homogeneous-zero-rounds",
+    "packet_bytes": 1216,
+    "profile": "groth16-bls12-377-fixed-vk-chronicle-v1",
+    "proof_profile": "groth16-bls12-377-fixed-statement-chronicle-v1",
+    "public_arity": 5,
+    "public_codec": "unsigned-fr-le32",
+    "release": "0.5.0",
+    "script_era": "chronicle",
+    "stack_schedule": "compact",
+    "template_id": "ac95a3ea2ffc57689e7b2028622357881e2425c30580029b3c8b6aa70a2b4190",
+    "vk_sha256": "a66e51b4538f9372a570018b001045595286f40167e77c985478a6667fbcb752"
+  },
+  "wasm": {
+    "assemble_other_lock": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 213.791
+    },
+    "assemble_other_statement": {
+      "status": "Assembled",
+      "wall_ms_including_node_startup": 163.756
+    },
+    "assemble_target": {
+      "status": "Assembled",
+      "wall_ms_including_node_startup": 182.172
+    },
+    "claim_at_fp_modulus": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 171.164
+    },
+    "construct": {
+      "status": "Constructed",
+      "wall_ms_including_node_startup": 118.983
+    },
+    "duplicate_binding": {
+      "status": "InvalidRequest",
+      "wall_ms_including_node_startup": 94.952
+    },
+    "extra_public_scalar": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 162.796
+    },
+    "fixed_statement_lock": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 135.657
+    },
+    "missing_public_scalar": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 176.059
+    },
+    "mutated_body_same_tag": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 214.969
+    },
+    "public_scalar_at_fr_modulus": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 170.408
+    },
+    "recognize": {
+      "status": "Match",
+      "wall_ms_including_node_startup": 178.314
+    },
+    "truncated_packet": {
+      "status": "InvalidWitnessEncoding",
+      "wall_ms_including_node_startup": 158.72
+    },
+    "wrong_id": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 75.574
+    },
+    "wrong_key": {
+      "status": "TemplateMismatch",
+      "wall_ms_including_node_startup": 74.086
+    }
+  }
+}
