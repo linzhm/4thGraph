@@ -18,6 +18,16 @@ bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 
 
 For a standalone witness, run `PYTHONPATH=src:. python3 "$PROJECT/reference/prepare_residue.py" "$RELEASE/contract" "$PUBLIC_INPUT_HEX" "$PROOF_HEX"`. Pass its lowercase hex output as `residue` to WASM `assemble_unlock`. The helper is a compiler-emitted Forth fragment evaluated off chain. Its execution cost is recorded separately from Script validation, and its bytes are absent from the transactions. The replay measures actual synthetic parent and spend serialization and uses BSV regtest `verifyscript`. It exercises swapped statements with recomputed residues, wrong VK, malformed points and altered residues. For the independent VK run, use the fresh-key commands below with the v0.5.0 profile string and a new output path. [Matched comparison](../versions/v0.5.0/measurements.json) · [Fresh-key replay](../versions/v0.5.0/fresh-key-replay.json)
 
+### Runtime input regression fixtures with chain-gang
+
+With the pinned chain-gang build installed, run the test module from the repository root. It needs Python and chain-gang. The independent VK test compiles its Script and witness helper from Forth.
+
+```sh
+PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/test_runtime_chain_gang.py -v
+```
+
+The fixtures replay serialized parent and spend pairs. They cover multiple runtime values under identical locking bytes, swapped statements with residues recomputed for the supplied input, exact stack and field encodings, malformed and small-order proof points, and residue changes. Valid inputs at zero and `2^376` use a frozen independent test VK and public gnark proofs. The `r+9` and `r` aliases retain the valid proof and residue for `9` and `0`, respectively, so their rejection exercises the scalar range check. [Tests](../reference/test_runtime_chain_gang.py) · [Boundary proof fixtures](../versions/v0.5.0/fixtures/runtime-boundary-proofs.json)
+
 ## Rebuild the v0.4.0 reusable statement profile
 
 Use Python 3.11 or newer, Go 1.25.14, Node.js with WASI Preview 1, and chain-gang at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Run from the repository root with the pinned chain-gang interpreter on the Python path.

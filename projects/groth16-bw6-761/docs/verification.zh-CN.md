@@ -18,6 +18,16 @@ bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 
 
 可单独运行 `PYTHONPATH=src:. python3 "$PROJECT/reference/prepare_residue.py" "$RELEASE/contract" "$PUBLIC_INPUT_HEX" "$PROOF_HEX"`，然后将输出作为 `residue` 字段传给 WASM `assemble_unlock`。辅助程序由 Forth 编译，在线下执行，耗时单独记录，辅助程序字节无需写入交易。复验统计模拟部署与花费交易的实际序列化字节，并使用 BSV regtest 的 `verifyscript`。负例覆盖换声明后重新计算见证、换 VK、非法点和见证篡改。[同夹具对照](../versions/v0.5.0/measurements.json) · [新密钥复验](../versions/v0.5.0/fresh-key-replay.json)
 
+### 用 chain-gang 运行动态参数回归夹具
+
+安装固定版本的 chain-gang 后，在仓库根目录执行。测试使用 Python 和 chain-gang，独立 VK 的用例从 Forth 编译锁定脚本和见证辅助程序。
+
+```sh
+PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/test_runtime_chain_gang.py -v
+```
+
+用例回放序列化的上游与花费交易，覆盖同一锁下的不同调用值、错配声明后重新计算见证、栈形状和字段编码、非法及小阶证明点、以及剩余类见证变更。用固化的独立测试 VK 和 gnark 公开证明复验 `0` 与 `2^376`。`r+9` 与 `r` 的负例分别保留 `9` 与 `0` 的有效证明和见证，专门检测标量范围检查。[测试入口](../reference/test_runtime_chain_gang.py) · [边界证明夹具](../versions/v0.5.0/fixtures/runtime-boundary-proofs.json)
+
 ## 重建 v0.4.0 可复用声明配置
 
 使用 Python 3.11 或更新版本、Go 1.25.14、支持 WASI Preview 1 的 Node.js，以及固定在提交 `74676b9c002c452e7f21a9ed9265f4972bef03f6` 的 chain-gang。在该 Python 环境中从仓库根目录执行。

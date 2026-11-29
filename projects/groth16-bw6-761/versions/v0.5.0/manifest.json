@@ -17,6 +17,7 @@
   ],
   "final_power": "residue",
   "fixtures": [
+    "fixtures/runtime-boundary-proofs.json",
     "template-input.json"
   ],
   "integration": "docs/spec.en.md",
