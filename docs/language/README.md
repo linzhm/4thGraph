@@ -1,5 +1,9 @@
 # 4thGraph Forth 基线 · Forth baseline
 
+[Bounded exact trigonometry](exact-trig.md) · [有界精确三角函数](exact-trig.zh-CN.md)
+
+[Bounded exact exponential and logarithm](exact-exp.md) · [有界精确指数与对数](exact-exp.zh-CN.md)
+
 4thGraph SDL 以 Forth 2012 的词和栈语义为基础，描述 BSV 锁定脚本、验证关系和多笔交易的依赖。工具链检查栈效果与数值范围，并按所选目标生成 Script、交易计划或电路。
 
 基线由以下三份文档系列组成。复跑时记录仓库提交、编译器版本和 `4thgraph --capabilities`，用实际版本定位支持范围。
