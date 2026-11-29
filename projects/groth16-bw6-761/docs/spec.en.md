@@ -10,13 +10,19 @@ The unlock pushes one 576-byte packet in the order `Ax Ay Bx By Cx Cy`. Each coo
 
 ## Script verification
 
-The base curve has equation `y² = x³ − 1` and the twist has equation `y² = x³ + 4`. Both groups use the same prime scalar order `r`. Script checks both curve equations and verifies that the finite Jacobian result of multiplying each input point by `r−1` equals its affine opposite. If an exceptional intermediate double or add produces `Z=0`, all later steps retain `Z=0` and the finite-result check rejects it. All intermediate scalar multiples of a nonzero order-`r` point in this check are finite. The same checks cover the key points. [BW6-761 curve and field parameters in gnark-crypto v0.19.0](https://github.com/Consensys/gnark-crypto/blob/v0.19.0/ecc/bw6-761/bw6-761.go)
+The base curve has equation `y² = x³ − 1` and the twist has equation `y² = x³ + 4`. Both groups use the same prime scalar order `r`. Script checks both curve equations and verifies that the finite Jacobian result of multiplying each input point by `r−1` equals its affine opposite. If an exceptional intermediate double or add produces `Z=0`, all later steps retain `Z=0` and the finite-result check rejects it. All intermediate scalar multiples of a nonzero order-`r` point in this check are finite. The same checks cover the key points. The direct layout executes key checks on each spend, and the folded layouts execute the Forth-compiled checks during template construction. [BW6-761 curve and field parameters in gnark-crypto v0.19.0](https://github.com/Consensys/gnark-crypto/blob/v0.19.0/ecc/bw6-761/bw6-761.go)
 
 Script evaluates `e(A,B) · e(−alpha,beta) · e(−(IC₀+[s]IC₁),gamma) · e(−C,delta) = 1`. It computes the public-input linear combination in Jacobian coordinates. If the sum is infinity, its pairing contributes one.
 
 The reduced Tate pairing uses the degree-six field with polynomial basis `1,v,…,v⁵` and `v⁶=−4`. The twist maps into the base curve over the extension by dividing its affine coordinates by `v²` and `v³`. The Miller loop runs over the twisted point and evaluates its lines at the base-curve point. Vertical lines live in the cubic subfield, and projective line factors live in the base field. The final exponent kills both. The loop ends at `r−1` because the final step to `r` contributes only a vertical line. Twist points lie in the other Frobenius eigenspace from the base-field subgroup, so this reduced Tate pairing tests the same Groth16 product identity as the native pairing.
 
 The verifier multiplies the four Miller accumulators and requires their product `f` to be nonzero. It computes `g = (f · fᵖ)^h`, with `h=(p²−p+1)/r`. The final exponent factors as `(p³−1)(p+1)h`, so the check is exactly that `g` lies in the cubic subfield. The odd coefficients must all vanish. [Forth verification entry](../forth/verifier.fth) · [Tate and final-power code](../forth/tate.fth) · [Degree-six arithmetic](../forth/extension.fth)
+
+## Folded Miller layouts
+
+With one fixed public scalar, the two pairings involving `alpha` and `IC₀+[s]IC₁` are constant. The build runs the Forth-compiled key checks and the two fixed Miller computations over the supplied public key and scalar, then encodes the resulting six coefficients in the lock. The build derives the factor from those inputs. The two proof-dependent pairings still run in Script, and `A`, `B` and `C` still receive the original curve and subgroup checks. The fixed factor uses the same loop scalar, line convention and final exponent predicate as the proof-dependent factors. [Folded Forth source](../forth/folded.fth)
+
+The shared layouts apply one accumulator square per round, then multiply by both tangent lines and any chord lines. The signed layouts use the non-adjacent form of `r−1`. A negative digit adds the opposite of the base point. Its extra Miller factor is an inverse vertical line in the cubic subfield, so it vanishes under the existing final exponent. The fused variant reduces the six coefficients after the first tangent multiplication of the round. This retains the proof packet format. [Fused formula](../forth/square-line.fth)
 
 ## Template and WASM ABI
 

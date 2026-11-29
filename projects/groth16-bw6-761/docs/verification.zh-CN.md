@@ -1,4 +1,4 @@
-# 构建与复验 BW6-761 Groth16 v0.1.0
+# 构建与复验 BW6-761 Groth16 v0.2.0
 
 [English](verification.en.md) · [协议规范](spec.zh-CN.md) · [项目](../README.zh-CN.md)
 
@@ -8,13 +8,15 @@
 
 ```sh
 PROJECT=projects/groth16-bw6-761
-RELEASE="$PROJECT/versions/v0.1.0"
-PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/fixtures/public-9.json" "$PROJECT/workspace/rebuild"
-diff -qr "$RELEASE/contract" "$PROJECT/workspace/rebuild"
+RELEASE="$PROJECT/versions/v0.2.0"
+FIXTURES="$PROJECT/versions/v0.1.0/fixtures"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$FIXTURES/public-9.json" "$PROJECT/workspace/rebuild-v0.2.0" \
+  --layout folded-shared-signed-fused-tate
+diff -qr "$RELEASE/contract" "$PROJECT/workspace/rebuild-v0.2.0"
 PYTHONPATH=src:. python3 "$PROJECT/reference/replay.py" "$RELEASE/contract"
 ```
 
-构建需要尚未使用的输出目录。仓库中的包包含锁定脚本、描述符和 WASM 二进制。构建报告列出 4thGraph 的公式调度和候选字节数。使用 `--baseline --script-only` 可生成未优化的锁。[构建报告](../versions/v0.1.0/build.json)
+构建需要尚未使用的输出目录。仓库中的包包含锁定脚本、描述符和 WASM 二进制。构建报告列出 4thGraph 的公式调度和候选字节数。使用 `--layout tate` 可逐字节重建 v0.1.0 的描述符和锁。对指定布局使用 `--baseline --script-only` 可关闭公式优化。[构建报告](../versions/v0.2.0/build.json)
 
 在具有 Rust 的 Python 环境中，可执行 `python3 -m pip install 'git+https://github.com/linzhm/chain-gang.git@74676b9c002c452e7f21a9ed9265f4972bef03f6'` 安装固定版本。执行以下命令可在同一环境中启动隔离的 BSV Node regtest，对明确指定的上一输出调用 `verifyscript`。
 
@@ -22,6 +24,24 @@ PYTHONPATH=src:. python3 "$PROJECT/reference/replay.py" "$RELEASE/contract"
 bash tools/verify_node.sh --profile long-script -- python3 "$PROJECT/reference/replay.py" "$RELEASE/contract" --with-bsv-node
 ```
 
-复验使用完整序列化的上游和花费交易，交易版本为 2，Chronicle 激活高度为 2，上一输出高度为 3，花费高度为 4。夹具构造一笔包含证明授权输出的上游交易。针对已发布模板的两个正例使用 WASM 返回的锁和解锁脚本。复验同时覆盖错误声明、错误证明、错误密钥、离曲线点、小阶点、越界编码和错误模板。[复验与度量](../versions/v0.1.0/measurements.json)
+复验使用完整序列化的上游和花费交易，交易版本为 2，Chronicle 激活高度为 2，上一输出高度为 3，花费高度为 4。夹具构造一笔包含证明授权输出的上游交易。针对已发布模板的两个正例使用 WASM 返回的锁和解锁脚本。复验同时覆盖错误声明、错误证明、错误密钥、离曲线点、小阶点、越界编码和错误模板。[复验与度量](../versions/v0.2.0/measurements.json)
 
 原生 gnark 夹具生成程序使用关系 `Root² = Result`，公开结果为 9 或 16。临时设置只在生成进程中使用，输出仅包含公开证明和验证密钥。BLS12-381 对照在相同电路和固定声明上复用已有的 Chronicle projective-cofactor 后端，并使用独立夹具。以 `go -C "$PROJECT/reference/fixture" run . "$PWD/$PROJECT/workspace/fresh"` 可在工作区生成一套新夹具。每次生成的证明和密钥不同。[夹具源码](../reference/fixture/main.go) · [BLS12-381 对照夹具](../versions/v0.1.0/fixtures/bls12-381-comparison.json)
+
+## Miller 布局对照
+
+BN254 的固定声明构建折叠两项固定配对并使用有符号 Miller 调度。BLS12-381 的实验用同一证明比较直接稀疏内核和归约检查点，同时测量交易字节与栈载荷。BW6-761 v0.2.0 按顺序试验这些改动，沿用同一验证等式、证明包和固定夹具。[BN254 固定声明构建](../../groth16-bn254/docs/verification.zh-CN.md) · [BLS12-381 v0.11.0 实测](../../groth16-bls12-381/versions/v0.11.0/measurements.json)
+
+| 相对上一行的改动 | 锁定字节 | 上游与花费交易总字节 | 验证时间中位数 | 两栈载荷峰值 |
+| --- | ---: | ---: | ---: | ---: |
+| v0.1.0 直接 Tate | 1,462,832 | 1,463,538 | 318.520 ms | 3,924 B |
+| 折叠两项固定 Miller 因子 | 860,934 | 861,640 | 173.051 ms | 3,822 B |
+| 共用累加器平方 | 813,164 | 813,870 | 166.809 ms | 3,923 B |
+| 使用有符号 Miller 数位 | 794,417 | 795,123 | 158.597 ms | 3,922 B |
+| 融合平方和第一条切线乘法 | 786,123 | 786,829 | 157.430 ms | 3,922 B |
+
+各布局使用相同的 579 字节解锁脚本。有符号调度包含 377 轮倍点和 96 轮割线，其中 44 轮为负数位。二进制调度包含 376 轮倍点和 133 轮割线。chain-gang 对各候选都接受两个有效证明，拒绝不同声明、不同密钥、篡改证明和两种小阶点。计时交替遍历各候选，共采样七次。栈峰值来自开发解释器。最后一步归约融合省下 8,294 字节，两个布局的耗时样本范围重叠。[候选测量数据](../versions/v0.2.0/layout-comparison.json)
+
+```sh
+PYTHONPATH=src:. python3 "$PROJECT/reference/compare_layouts.py"
+```

@@ -1,0 +1,180 @@
+{
+  "baseline": "tate",
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "samples": 7,
+  "fixture_sha256": {
+    "public-9.json": "5be447903d3c7b0b06f498d7bfe952bad41d4ca99773dbfe010e038d22017c01",
+    "proofs.json": "e1296c218f6b3f1acdbee762b4e8a02393abfea6baa7051972159d65991c62e2"
+  },
+  "candidates": {
+    "tate": {
+      "template_id": "8e8161abc99b81bcd880c8d6865799fd8ccc3bbb2dd2ccf367ccc43fac388dee",
+      "lock_sha256": "a59613e092012244fed546de457dd83e0b9fcfcee0d4642d9d413bc88729890f",
+      "lock_bytes": 1462832,
+      "unlock_bytes": 579,
+      "transaction_total_bytes": 1463538,
+      "build_ms": 14076.114,
+      "chain_gang": {
+        "other-vk": false,
+        "public-16": false,
+        "public-9": true,
+        "public-9-second": true,
+        "wrong-c": false,
+        "g1-order-two": false,
+        "g2-order-three": false
+      },
+      "validation_median_ms": 318.52,
+      "validation_sample_ms": [
+        347.036,
+        318.52,
+        310.986,
+        329.839,
+        353.977,
+        303.301,
+        299.424
+      ],
+      "stack": {
+        "source": "development evaluator; native CHECKSIG modeled as true",
+        "main_items": 29,
+        "alt_items": 12,
+        "combined_payload_bytes": 3924
+      }
+    },
+    "folded-tate": {
+      "template_id": "3ab415edcea416ae90bce11aaa02aff367fb2389db588cceafdabf23e1d60d38",
+      "lock_sha256": "631d2d62cc88aafbaf7902ea809e9752271d282893ed853c45f665b1ec6f256a",
+      "lock_bytes": 860934,
+      "unlock_bytes": 579,
+      "transaction_total_bytes": 861640,
+      "build_ms": 20041.044,
+      "chain_gang": {
+        "other-vk": false,
+        "public-16": false,
+        "public-9": true,
+        "public-9-second": true,
+        "wrong-c": false,
+        "g1-order-two": false,
+        "g2-order-three": false
+      },
+      "validation_median_ms": 173.051,
+      "validation_sample_ms": [
+        209.132,
+        197.557,
+        170.605,
+        184.917,
+        173.051,
+        170.09,
+        166.313
+      ],
+      "stack": {
+        "source": "development evaluator; native CHECKSIG modeled as true",
+        "main_items": 29,
+        "alt_items": 12,
+        "combined_payload_bytes": 3822
+      }
+    },
+    "folded-shared-tate": {
+      "template_id": "0404b5e6b3f968042fc6618d007450cf26cd66f3414e3a84be5835f84fcec43a",
+      "lock_sha256": "55a4221fc1dd25be1558c35a73d6152bcd368319ba365c3937164420ddbff15c",
+      "lock_bytes": 813164,
+      "unlock_bytes": 579,
+      "transaction_total_bytes": 813870,
+      "build_ms": 19703.05,
+      "chain_gang": {
+        "other-vk": false,
+        "public-16": false,
+        "public-9": true,
+        "public-9-second": true,
+        "wrong-c": false,
+        "g1-order-two": false,
+        "g2-order-three": false
+      },
+      "validation_median_ms": 166.809,
+      "validation_sample_ms": [
+        162.963,
+        190.672,
+        159.07,
+        169.617,
+        168.072,
+        166.809,
+        160.29
+      ],
+      "stack": {
+        "source": "development evaluator; native CHECKSIG modeled as true",
+        "main_items": 33,
+        "alt_items": 8,
+        "combined_payload_bytes": 3923
+      }
+    },
+    "folded-shared-signed-tate": {
+      "template_id": "ac2e10b50c8a09b2ae7a6f073b55629458ddfd824dcb7749184a9bfbc215c068",
+      "lock_sha256": "14f62cd19f06e5d49883c8eef7c162396f67c29723ba509dda643ebbfd8a933a",
+      "lock_bytes": 794417,
+      "unlock_bytes": 579,
+      "transaction_total_bytes": 795123,
+      "build_ms": 19842.243,
+      "chain_gang": {
+        "other-vk": false,
+        "public-16": false,
+        "public-9": true,
+        "public-9-second": true,
+        "wrong-c": false,
+        "g1-order-two": false,
+        "g2-order-three": false
+      },
+      "validation_median_ms": 158.597,
+      "validation_sample_ms": [
+        151.593,
+        162.617,
+        159.441,
+        158.597,
+        164.244,
+        150.805,
+        148.75
+      ],
+      "stack": {
+        "source": "development evaluator; native CHECKSIG modeled as true",
+        "main_items": 33,
+        "alt_items": 9,
+        "combined_payload_bytes": 3922
+      }
+    },
+    "folded-shared-signed-fused-tate": {
+      "template_id": "dc007beaf1537cf62f89b9189335aa76c28ed886d5454ce99e73f0a103893542",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "lock_bytes": 786123,
+      "unlock_bytes": 579,
+      "transaction_total_bytes": 786829,
+      "build_ms": 20355.436,
+      "chain_gang": {
+        "other-vk": false,
+        "public-16": false,
+        "public-9": true,
+        "public-9-second": true,
+        "wrong-c": false,
+        "g1-order-two": false,
+        "g2-order-three": false
+      },
+      "validation_median_ms": 157.43,
+      "validation_sample_ms": [
+        157.43,
+        160.524,
+        158.193,
+        160.282,
+        150.866,
+        154.021,
+        150.534
+      ],
+      "stack": {
+        "source": "development evaluator; native CHECKSIG modeled as true",
+        "main_items": 34,
+        "alt_items": 9,
+        "combined_payload_bytes": 3922
+      }
+    }
+  },
+  "selected_layout": "folded-shared-signed-fused-tate"
+}

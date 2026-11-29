@@ -1,0 +1,325 @@
+{
+  "arithmetic_layout": "folded-shared-signed-fused-tate",
+  "bls12_381_comparison": {
+    "arithmetic_plan_sha256": "b54e9926677d2968207d7396e2de9b90cc3d62d7f389c72fd8a807c94fe446c0",
+    "build_ms": 3670.211,
+    "fixture_sha256": "41dca6b4f67baa983dc4eaf740374c149dd6dfdbf66143749eb62b43a6b5e3f5",
+    "layout": "projective-cofactor",
+    "lock_bytes": 172798,
+    "lock_sha256": "e3e6319783d2c7d4a21f323a44edb52a7988671756d6fa1d1b3d3425571442ee",
+    "parent_bytes": 172862,
+    "script_total_bytes": 173953,
+    "source_sha256": "9117b329603338b96be824390c9a9b29246d2a9fe43035d5c83c40b467f36fcb",
+    "spend_bytes": 1218,
+    "stack": {
+      "alt_items": 1,
+      "combined_payload_bytes": 33202,
+      "main_items": 608,
+      "source": "development evaluator; native CHECKSIG modeled as true"
+    },
+    "transaction_total_bytes": 174080,
+    "unlock_bytes": 1155,
+    "unlock_sha256": "4b18b7b342dee0addf7ccfd700bce28674058373f69c9e655f11f548b00b6006",
+    "validation_median_ms": 20.549533,
+    "validation_samples": 5,
+    "witness_generation_ms": 253.834
+  },
+  "bsv_node": {
+    "verdicts": {
+      "coordinate-equals-p": false,
+      "empty-unlock": false,
+      "extra-stack-item": false,
+      "g1-infinity-encoding": false,
+      "g1-off-curve": false,
+      "g1-order-two": false,
+      "g2-infinity-encoding": false,
+      "g2-off-curve": false,
+      "g2-order-three": false,
+      "original-proof-under-other-statement": false,
+      "original-proof-under-other-vk": false,
+      "other-statement-positive-control": true,
+      "other-vk": false,
+      "other-vk-positive-control": true,
+      "out-of-range-sign-bit": false,
+      "public-16": false,
+      "second-valid-proof": true,
+      "short-proof": false,
+      "v0.1.0-valid": true,
+      "valid": true,
+      "wrong-c": false
+    },
+    "version": 101020300
+  },
+  "build_rejections": {
+    "off-curve-vk": true,
+    "small-order-vk": true
+  },
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  },
+  "heights": {
+    "chronicle_activation": 2,
+    "spend": 4,
+    "utxo": 3
+  },
+  "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+  "optimized": {
+    "build_ms": 19533.742,
+    "lock_bytes": 786123,
+    "parent_bytes": 786187,
+    "script_total_bytes": 786702,
+    "spend_bytes": 642,
+    "stack": {
+      "alt_items": 9,
+      "combined_payload_bytes": 3922,
+      "main_items": 34,
+      "source": "development evaluator; native CHECKSIG modeled as true"
+    },
+    "transaction_total_bytes": 786829,
+    "unlock_bytes": 579,
+    "validation_median_ms": 157.687683,
+    "validation_samples": 5
+  },
+  "replay": {
+    "coordinate-equals-p": {
+      "accepted": false,
+      "elapsed_ms": 1.18,
+      "error": "Error evaluating the script `OP_VERIFY failed`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "48cc62364dfea61e8f3db82b5aa79009f1119f0eeff9c86844e4f0828f2150c0",
+      "unlock_sha256": "094876b557a60dfe776811c1d8d4537f7c2e23342e0e6839b2ca983ea4e48c17"
+    },
+    "empty-unlock": {
+      "accepted": false,
+      "elapsed_ms": 1.244,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "ca3bfd05bd74ec871eb5d0c3df4f5b1f9318e53c1221bac45c27146a0bdc03d7",
+      "unlock_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "extra-stack-item": {
+      "accepted": false,
+      "elapsed_ms": 1.319,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "6f23cf6029152a4e067366a45fda4b3c714e48e198f665bec7a2822337dccb23",
+      "unlock_sha256": "d2fb32e13fc1a83092d20d352fc0df79ceb1840508d61d9ba8b05327d5973fee"
+    },
+    "g1-infinity-encoding": {
+      "accepted": false,
+      "elapsed_ms": 19.133,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "19fbe37a3f75dd39a2e843ef10fd6057b14f7ae58c4fff899401ac3467766f9b",
+      "unlock_sha256": "dc062718f51941d61eb5ad7a3d34f6bd60f564e4bf8f789b2b31bae4920d9071"
+    },
+    "g1-off-curve": {
+      "accepted": false,
+      "elapsed_ms": 19.462,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "90d7e42701ca17d0315fc9984fc84b658b7f8fbed994654a380435bec301e498",
+      "unlock_sha256": "a3ad7d41366f3fb6306d2e39acff6a0c2cb0d848cf2e84f0ab921b96dc77a1a0"
+    },
+    "g1-order-two": {
+      "accepted": false,
+      "elapsed_ms": 19.992,
+      "error": "Error evaluating the script `OP_VERIFY failed`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "2760e19fd154452a022001aa0f96bbb9a4a5ae69e0e7ff8b4263b25b3ea82725",
+      "unlock_sha256": "ff621809c9bde02e8384cc0b7f205d733e58127c5d086bf8f155210e99403faa"
+    },
+    "g2-infinity-encoding": {
+      "accepted": false,
+      "elapsed_ms": 10.74,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "47df369020b32b8e9200ea4b3a8bf24882bdc5b96984e124f7cc47fb71093bcb",
+      "unlock_sha256": "f01a7fda64ef706f2232d8fb2bcdce8023814a28964b61af192e45b90d45be25"
+    },
+    "g2-off-curve": {
+      "accepted": false,
+      "elapsed_ms": 10.837,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "c15dbf76483405eada70f885eaaca61edb5d34f016eb466039b237d399980544",
+      "unlock_sha256": "7e58cbbbe5426bfabfca3c25e67ada46df338683e38ebadde5a834ccbcace744"
+    },
+    "g2-order-three": {
+      "accepted": false,
+      "elapsed_ms": 11.624,
+      "error": "Error evaluating the script `OP_VERIFY failed`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "198c12af3971f02d17820775f13533371318e8cb5d2c4c27f8a364ed469dd26f",
+      "unlock_sha256": "54b46f36dd5c036fd6ec894fd6315b8f5976ac0fa80249c56d3c29903b7bd139"
+    },
+    "original-proof-under-other-statement": {
+      "accepted": false,
+      "elapsed_ms": 170.034,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "1b80937562967b40b51ef9e009b066aa579af37e1d146698571d586669273489",
+      "parent_txid": "c8ee05fc1cdcefdbe66dfa8c86669f4f25521bd34b3c6611d7cfd037cffe96c6",
+      "spend_txid": "023e4a6363e35d38290c1a5da3e6c287f77a30926980aa2d73752ee78dbd0ccf",
+      "unlock_sha256": "c7d85e5b2701c698cb1175eaad82d2975af1e5661d2de8ac4840ff67775885c6"
+    },
+    "original-proof-under-other-vk": {
+      "accepted": false,
+      "elapsed_ms": 181.664,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "51099c39871b0ea5741ec5a193ec078d5f9fc0943105cb6ab63476f47495e0d2",
+      "parent_txid": "cf51b74786a2608b08bebdaba64b085395e1e677e2142b754a09b4a229f3cb3c",
+      "spend_txid": "bd56ed592e735a9cbf70fbfd52267e39862fa14e53202eacd75aa4dd1c5bc993",
+      "unlock_sha256": "c7d85e5b2701c698cb1175eaad82d2975af1e5661d2de8ac4840ff67775885c6"
+    },
+    "other-statement-positive-control": {
+      "accepted": true,
+      "elapsed_ms": 156.577,
+      "error": null,
+      "lock_sha256": "1b80937562967b40b51ef9e009b066aa579af37e1d146698571d586669273489",
+      "parent_txid": "c8ee05fc1cdcefdbe66dfa8c86669f4f25521bd34b3c6611d7cfd037cffe96c6",
+      "spend_txid": "27ad50b40665dc50bc36dd73bcd7115cc49b1cb03d963f0b92ba37c565caffe9",
+      "unlock_sha256": "c5f080605996b35edc931551c9ad07bf0ee6b9b9ad8b85c671b7d77e5193e593"
+    },
+    "other-vk": {
+      "accepted": false,
+      "elapsed_ms": 153.846,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "90ea24a33b8a0d54c6bb51f11cc208c8174d7ffedd2b83064a9f0009c0d68ced",
+      "unlock_sha256": "90278b1d4dd9350aaf159ba37aabac48a101f3b1487a5c65d145477d8d850f4b"
+    },
+    "other-vk-positive-control": {
+      "accepted": true,
+      "elapsed_ms": 164.029,
+      "error": null,
+      "lock_sha256": "51099c39871b0ea5741ec5a193ec078d5f9fc0943105cb6ab63476f47495e0d2",
+      "parent_txid": "cf51b74786a2608b08bebdaba64b085395e1e677e2142b754a09b4a229f3cb3c",
+      "spend_txid": "5bf35bb105339a6af3c9191a5c50bf88c9aeb40ac9cea3dc7cfbdb8b2a97a6f4",
+      "unlock_sha256": "90278b1d4dd9350aaf159ba37aabac48a101f3b1487a5c65d145477d8d850f4b"
+    },
+    "out-of-range-sign-bit": {
+      "accepted": false,
+      "elapsed_ms": 1.377,
+      "error": "Error evaluating the script `OP_VERIFY failed`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "e4815d3001426a85f6b2b262befeb923c5877888922ff7fad0cf1f0b0691af34",
+      "unlock_sha256": "23c3856fb9395a5fb2cf1021831e50a31c113af821e8592e1f06a88915a0a8e3"
+    },
+    "public-16": {
+      "accepted": false,
+      "elapsed_ms": 166.324,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "5b758b8e46f619749e217abd40e49cdea31999fbeeee211c25025030afab9135",
+      "unlock_sha256": "c5f080605996b35edc931551c9ad07bf0ee6b9b9ad8b85c671b7d77e5193e593"
+    },
+    "second-valid-proof": {
+      "accepted": true,
+      "elapsed_ms": 155.16,
+      "error": null,
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "79353a7d4475cc8881e9d10ce86dd4f0b65a6c0c9eb66cd42772fb3cc467f6ce",
+      "unlock_sha256": "0f738beb2badaa66026f291b526da8e1a7aa360339154232bbfda9c82754cb7c"
+    },
+    "short-proof": {
+      "accepted": false,
+      "elapsed_ms": 1.208,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "bd421e756a1c61cfc15f689a6f2c9461dc6db3c359ace0d11eb104e84937217e",
+      "unlock_sha256": "2c37cc553b7c51349806aa8a3036ff9993a782a754836db8f49d22cbd7a916fc"
+    },
+    "v0.1.0-valid": {
+      "accepted": true,
+      "elapsed_ms": 303.273,
+      "error": null,
+      "lock_sha256": "a59613e092012244fed546de457dd83e0b9fcfcee0d4642d9d413bc88729890f",
+      "parent_txid": "1de82da6801cf70a04517473a3eadf673f9e3b86f32dbf2143fd5d56ff77339d",
+      "spend_txid": "82bdb09bc067037254c90cec88532ad5e0ec61579fb6b47b31a9cc353643478c",
+      "unlock_sha256": "c7d85e5b2701c698cb1175eaad82d2975af1e5661d2de8ac4840ff67775885c6"
+    },
+    "valid": {
+      "accepted": true,
+      "elapsed_ms": 152.45,
+      "error": null,
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "59e85c75b434ad8201f52227534d69eb1bfe4d738580f91e39607438333ed203",
+      "unlock_sha256": "c7d85e5b2701c698cb1175eaad82d2975af1e5661d2de8ac4840ff67775885c6"
+    },
+    "wrong-c": {
+      "accepted": false,
+      "elapsed_ms": 160.771,
+      "error": "Error evaluating the script `Numbers are not equal`",
+      "lock_sha256": "7fbb0b10280e8c319e97f7dde1f5eb781a09d9ab5687a702d4851b6958b63a4c",
+      "parent_txid": "f362ee1c701352fb2f0381c0224daf9d050ca3c07758749ca15c4400b32aed40",
+      "spend_txid": "a8d27cc1902993e8e2f70cac26efa9e6bc38c1af042e3fedccde62ccdffde3e0",
+      "unlock_sha256": "65153dcf974c148d0445ea3057e76ecb07a826a11ad1b3b9e181c1139e655282"
+    }
+  },
+  "template_id": "dc007beaf1537cf62f89b9189335aa76c28ed886d5454ce99e73f0a103893542",
+  "transaction_version": 2,
+  "v0.1.0": {
+    "build_ms": 13822.731,
+    "lock_bytes": 1462832,
+    "parent_bytes": 1462896,
+    "script_total_bytes": 1463411,
+    "spend_bytes": 642,
+    "stack": {
+      "alt_items": 12,
+      "combined_payload_bytes": 3924,
+      "main_items": 29,
+      "source": "development evaluator; native CHECKSIG modeled as true"
+    },
+    "transaction_total_bytes": 1463538,
+    "unlock_bytes": 579,
+    "validation_median_ms": 331.424504,
+    "validation_samples": 5
+  },
+  "wasm": {
+    "assemble-g1-infinity-encoding": "Assembled",
+    "assemble-g1-off-curve": "Assembled",
+    "assemble-g1-order-two": "Assembled",
+    "assemble-g2-infinity-encoding": "Assembled",
+    "assemble-g2-off-curve": "Assembled",
+    "assemble-g2-order-three": "Assembled",
+    "assemble-other-statement": "NoMatch",
+    "assemble-other-vk": "NoMatch",
+    "assemble-public-16": "Assembled",
+    "assemble-second-valid": "Assembled",
+    "assemble-v0.1.0": "NoMatch",
+    "assemble-valid": "Assembled",
+    "assemble-wrong-c": "Assembled",
+    "construct": "Constructed",
+    "coordinate-equals-p": "InvalidProofEncoding",
+    "lock-byte-mutation": "NoMatch",
+    "noncanonical-proof-hex": "InvalidProofEncoding",
+    "out-of-range-sign-bit": "InvalidProofEncoding",
+    "recognize": "Match",
+    "recognize-other-statement": "NoMatch",
+    "recognize-other-vk": "NoMatch",
+    "recognize-v0.1.0": "NoMatch",
+    "short-proof": "InvalidProofEncoding",
+    "wrong-profile": "UnsupportedProfile",
+    "wrong-statement-assembly": "StatementMismatch",
+    "wrong-statement-construction": "StatementMismatch",
+    "wrong-template-id": "NoMatch"
+  },
+  "wasm_bytes": 4103976,
+  "wasm_sha256": "1814cb093f6a91945723293ce4ed2ec5e3db52fb7393ce38595eebc2330685d3"
+}
