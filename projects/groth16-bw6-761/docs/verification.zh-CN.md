@@ -4,16 +4,19 @@
 
 ## 构建与验证
 
-使用 Python 3.11 或更新版本、Go 1.25.14、支持 WASI Preview 1 的 Node.js，以及固定在提交 `74676b9c002c452e7f21a9ed9265f4972bef03f6` 的 chain-gang。Go 版本用于重现已发布的 WASM 字节。复验脚本通过 pip 安装记录核对 chain-gang 的提交。在该 Python 环境中从仓库根目录执行。
+使用 Python 3.11 或更新版本、Go 1.25.14、支持 WASI Preview 1 的 Node.js，以及固定在提交 `74676b9c002c452e7f21a9ed9265f4972bef03f6` 的 chain-gang。在该 Python 环境中从仓库根目录执行。新版 SDK 重建相同的锁和描述符，生成的 WASM 有独立摘要。原固定源码树可以逐字节重建存档 WASM。[存档构建源码](https://github.com/linzhm/4thGraph/tree/2b122f17d69d7622d5c7ee70156301bd6bc43e7e)
 
 ```sh
 PROJECT=projects/groth16-bw6-761
 RELEASE="$PROJECT/versions/v0.3.0"
 FIXTURES="$PROJECT/versions/v0.1.0/fixtures"
-PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$FIXTURES/public-9.json" "$PROJECT/workspace/rebuild-v0.3.0" \
+REBUILD="$PROJECT/workspace/rebuild-v0.3.0"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$FIXTURES/public-9.json" "$REBUILD" \
   --layout folded-shared-signed-fused-tate --final-power frobenius-window2
-diff -qr "$RELEASE/contract" "$PROJECT/workspace/rebuild-v0.3.0"
+cmp "$RELEASE/contract/template.script" "$REBUILD/template.script"
+cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json"
 PYTHONPATH=src:. python3 "$PROJECT/reference/replay.py" "$RELEASE/contract"
+PYTHONPATH=src:. python3 "$PROJECT/reference/replay.py" "$REBUILD"
 ```
 
 构建需要尚未使用的输出目录。仓库中的包包含锁定脚本、描述符和 WASM 二进制。构建报告列出 4thGraph 的公式调度和候选字节数。使用 `--layout tate --final-power binary` 可重建 v0.1.0。使用 `--layout folded-shared-signed-fused-tate --final-power binary` 可重建 v0.2.0。对指定布局使用 `--baseline --script-only` 可关闭公式优化。[构建报告](../versions/v0.3.0/build.json)

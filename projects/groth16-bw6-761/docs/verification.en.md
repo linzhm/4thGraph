@@ -4,16 +4,19 @@
 
 ## Build and verify
 
-Use Python 3.11 or newer, Go 1.25.14 to reproduce the published WASM bytes, Node.js with WASI Preview 1, and chain-gang at commit `74676b9c002c452e7f21a9ed9265f4972bef03f6`. The replay checks the installed chain-gang revision via its pip VCS metadata. Run from the repository root in that Python environment.
+Use Python 3.11 or newer, Go 1.25.14, Node.js with WASI Preview 1, and chain-gang at commit `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Run from the repository root in that Python environment. The newer SDK rebuilds the same lock and descriptor with a distinct WASM digest. The original pinned source tree reproduces the archived WASM bytes. [Archived build source](https://github.com/linzhm/4thGraph/tree/2b122f17d69d7622d5c7ee70156301bd6bc43e7e)
 
 ```sh
 PROJECT=projects/groth16-bw6-761
 RELEASE="$PROJECT/versions/v0.3.0"
 FIXTURES="$PROJECT/versions/v0.1.0/fixtures"
-PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$FIXTURES/public-9.json" "$PROJECT/workspace/rebuild-v0.3.0" \
+REBUILD="$PROJECT/workspace/rebuild-v0.3.0"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$FIXTURES/public-9.json" "$REBUILD" \
   --layout folded-shared-signed-fused-tate --final-power frobenius-window2
-diff -qr "$RELEASE/contract" "$PROJECT/workspace/rebuild-v0.3.0"
+cmp "$RELEASE/contract/template.script" "$REBUILD/template.script"
+cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json"
 PYTHONPATH=src:. python3 "$PROJECT/reference/replay.py" "$RELEASE/contract"
+PYTHONPATH=src:. python3 "$PROJECT/reference/replay.py" "$REBUILD"
 ```
 
 The build expects an unused output directory. The checked-in package contains the script, descriptor and WASM binary. Build diagnostics list the 4thGraph formula schedules and the byte count for each candidate. `--layout tate --final-power binary` rebuilds v0.1.0. Use `--layout folded-shared-signed-fused-tate --final-power binary` to rebuild v0.2.0. `--baseline --script-only` disables formula optimization for a chosen layout. [Build diagnostics](../versions/v0.3.0/build.json)
