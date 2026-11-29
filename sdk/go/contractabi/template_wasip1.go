@@ -2,7 +2,6 @@ package contractabi
 
 import (
 	"bytes"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"unsafe"
@@ -30,12 +29,13 @@ type templateResult struct {
 	Lock   *Bytes `json:"lock,omitempty"`
 }
 
+var lockOutput []byte
+
 // BuildLock is an optional v1 operation; it does not alter Run's three methods.
-func BuildLock(configHex string, length uint32) uint64 {
+func BuildLock(raw []byte, length uint32) uint64 {
 	result := templateResult{Status: "InvalidRequest", Detail: "invalid JSON request"}
 	var config TemplateConfig
-	raw, err := hex.DecodeString(configHex)
-	if err != nil || json.Unmarshal(raw, &config) != nil || config.Template == "" || config.Script == nil {
+	if json.Unmarshal(raw, &config) != nil || config.Template == "" || config.Script == nil {
 		result = templateResult{Status: "InvalidTemplate", Detail: "missing generated template configuration"}
 	} else if length == uint32(len(input)) && length > 0 {
 		var request templateRequest
@@ -45,7 +45,7 @@ func BuildLock(configHex string, length uint32) uint64 {
 			switch {
 			case request.Template != config.Template:
 				result = templateResult{Status: "UnknownTemplate", Detail: "unapproved template"}
-			case len(request.Params) != len(config.Slots):
+			case request.Params == nil || len(request.Params) != len(config.Slots):
 				result = templateResult{Status: "InvalidParameters", Detail: "expected exactly the declared fields"}
 			default:
 				lock := append(Bytes(nil), config.Script...)
@@ -69,6 +69,6 @@ func BuildLock(configHex string, length uint32) uint64 {
 			}
 		}
 	}
-	output, _ = json.Marshal(result)
-	return uint64(uintptr(unsafe.Pointer(unsafe.SliceData(output))))<<32 | uint64(len(output))
+	lockOutput, _ = json.Marshal(result)
+	return uint64(uintptr(unsafe.Pointer(unsafe.SliceData(lockOutput))))<<32 | uint64(len(lockOutput))
 }

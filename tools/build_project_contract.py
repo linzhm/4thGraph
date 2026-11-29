@@ -27,6 +27,7 @@ def build(project, output):
     script, inputs = runpy.run_path(str(config/"build_script.py"))["build"]()
     policy = inputs.get("settlement_policy")
     linker_flags = "-s -w -buildid="
+    generated = None
     if policy is not None:
         spec["paths"] = policy["paths"]
         linker_flags += " -X main.compiledPolicy=" + json.dumps(policy, sort_keys=True).encode().hex()
@@ -44,7 +45,6 @@ def build(project, output):
             end = start + size
         generated = {"template": spec["profile"] + "@" + spec["template_version"],
                      "script": script.hex(), "slots": slots}
-        linker_flags += " -X main.compiledTemplate=" + json.dumps(generated, sort_keys=True, separators=(",", ":")).encode().hex()
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as scratch:
@@ -65,8 +65,17 @@ def build(project, output):
                "GOWORK":"off", "GOPROXY":"off"}
         env.setdefault("GOCACHE", str(ROOT/"workspace/go-cache"))
         go = os.environ.get("GO", "go")
-        subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared", "-ldflags=" + linker_flags,
-                        "-o", str(module), str(config/"main.go")], cwd=ROOT/"sdk/go", env=env, check=True)
+        with TemporaryDirectory() as build_dir:
+            main = config / "main.go"
+            if generated is not None:
+                staged = Path(build_dir)
+                shutil.copyfile(main, staged / main.name)
+                main = staged / main.name
+                (staged / "lock-template.json").write_text(
+                    json.dumps(generated, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+            subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared",
+                            "-ldflags=" + linker_flags, "-o", str(module), str(main)],
+                           cwd=ROOT/"sdk/go", env=env, check=True)
         fixtures = dest/"cases.json"
         shutil.copyfile(config/"cases.json", fixtures)
         manifest = {"abi":ABI, **spec, "script":describe(raw), "anchors":anchors, "listing":describe(listing),

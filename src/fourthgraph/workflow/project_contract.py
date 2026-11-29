@@ -85,6 +85,8 @@ class ProjectContract:
     def build_lock(self, template, params):
         """Invoke the module's optional builder and independently verify its slots."""
         result = self.call("build_lock", {"template": template, "params": params})
+        if not isinstance(result, dict):
+            raise ContractError("InvalidResult", "build_lock must return a JSON object")
         if result.get("status") != "Built":
             raise ContractError(result.get("status", "InvalidResult"), result.get("detail", "build_lock failed"))
         identifier = self.package["profile"] + "@" + self.package["template_version"]
