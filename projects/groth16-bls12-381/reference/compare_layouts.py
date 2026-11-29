@@ -8,6 +8,7 @@ from time import perf_counter
 from replay_plan import PROJECT, build
 from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.chain_gang import validate_at_heights
+from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import asm
 from fourthgraph.bsv.transaction import Input, Output, Transaction, blob
 from fourthgraph.replay.bls12381_verifier import SOURCES, fixture, witness_controls
@@ -36,16 +37,19 @@ def run(era):
     packets = [public_packet(SOURCES, signals) for signals, _ in cases]
     rows = []
     for layout, plan in zip(LAYOUTS, plans, strict=True):
+        if plan["witness_layout"] != layout:
+            raise ValueError(f"replay plan does not describe {layout}")
+        version = plan["transaction_version"]
         start = perf_counter()
         artifact, witnesses = build(plan, era)
         build_seconds = perf_counter() - start
         lock = bytes.fromhex(artifact["script_hex"])
-        funding = Transaction((Input(bytes([42]) * 32, 0),), (Output(1000, lock),), version=2)
+        funding = Transaction((Input(bytes([42]) * 32, 0),), (Output(1000, lock),), version=version)
         rows_for_layout = []
         encoded = list(witnesses.values())
         for index, (name, witness) in enumerate(witnesses.items()):
             draft = Transaction((Input(funding.txid_wire(), 0, witness),),
-                                (Output(500, asm("OP_1")),), version=2)
+                                (Output(500, asm("OP_1")),), version=version)
             def validate(tx):
                 validate_at_heights(tx, (funding,), spend_height=1001 if era == "chronicle" else 101,
                                     activation_height=1000, utxo_heights=(1001 if era == "chronicle" else 3,))
@@ -57,9 +61,11 @@ def run(era):
             for control, raw in controls.items():
                 try:
                     validate(draft.with_script(0, raw))
-                except (RuntimeError, ValueError):
-                    continue
-                raise ValueError(f"{layout} {name}: {control} unexpectedly accepted")
+                except ValueError as error:
+                    if not is_chain_gang_script_rejection(error):
+                        raise
+                else:
+                    raise ValueError(f"{layout} {name}: {control} unexpectedly accepted")
             rows_for_layout.append({"fixture": name, "witness_bytes": len(witness),
                                     "witness_sha256": sha256(witness).hexdigest(),
                                     "lock_and_witness_fields_bytes": len(blob(lock)) + len(blob(witness)),
@@ -69,6 +75,7 @@ def run(era):
         rows.append({"layout": layout, "lock_bytes": len(lock), "lock_sha256": sha256(lock).hexdigest(),
                      "build_seconds_single": build_seconds, "cases": rows_for_layout})
     return {"schema": "4thgraph.verifier-layout-comparison/1", "era": era,
+            "transaction_version": plans[0]["transaction_version"],
             "engine": engine, "fixture_sha256": plans[0]["fixture_sha256"],
             "verification_key_sha256": plans[0]["verification_key_sha256"],
             "scope": "synthetic complete-input Script replay; no funding ancestry or on-chain admission",
