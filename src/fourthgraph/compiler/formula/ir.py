@@ -11,6 +11,23 @@ from fourthgraph.compiler.wordsets import PRIMITIVES
 POLYNOMIAL = {"int+", "int-", "int*"}
 ARITHMETIC = POLYNOMIAL | {"int-rem"}
 GENESIS_NUM_BYTES = 750_000
+MAX_POLYNOMIAL_STEPS = 128
+MAX_POLYNOMIAL_TERMS = 256
+MAX_POLYNOMIAL_DEGREE = 16
+MAX_POLYNOMIAL_COEFFICIENT_BITS = 4096
+MAX_POLYNOMIAL_WORK = 16_384
+
+
+def _add_polynomial_term(terms, monomial, coefficient):
+    coefficient += terms.get(monomial, 0)
+    if len(monomial) > MAX_POLYNOMIAL_DEGREE or coefficient.bit_length() > MAX_POLYNOMIAL_COEFFICIENT_BITS:
+        raise ValueError("polynomial equivalence limit exceeded")
+    if coefficient:
+        terms[monomial] = coefficient
+        if len(terms) > MAX_POLYNOMIAL_TERMS:
+            raise ValueError("polynomial equivalence limit exceeded")
+    else:
+        terms.pop(monomial, None)
 
 
 @dataclass(frozen=True)
@@ -128,6 +145,35 @@ class Formula:
             raise ValueError("polynomial selection requires closed integer arithmetic with finite bounds")
         return (tuple(step.bounds for step in self.steps[:self.input_count]),
                 tuple(self.steps[index].bounds for index in self.returns))
+
+    @cached_property
+    def polynomial_outputs(self):
+        """Expand ordered returns over Z with input slots as independent variables."""
+        self.polynomial_contract
+        if len(self.steps) > MAX_POLYNOMIAL_STEPS:
+            raise ValueError("polynomial equivalence limit exceeded")
+        values = {index: {(index,): 1} for index in range(self.input_count)}
+        remaining_work = MAX_POLYNOMIAL_WORK
+        for index, step in self._inline_steps:
+            terms = {}
+            if step.operation == "literal":
+                _add_polynomial_term(terms, (), step.immediate)
+            else:
+                left, right = (values[arg] for arg in step.args)
+                if step.operation == "int*":
+                    remaining_work -= len(left) * len(right)
+                    if remaining_work < 0:
+                        raise ValueError("polynomial equivalence limit exceeded")
+                    for a, x in left.items():
+                        for b, y in right.items():
+                            _add_polynomial_term(terms, tuple(sorted(a + b)), x * y)
+                else:
+                    terms.update(left)
+                    sign = -1 if step.operation == "int-" else 1
+                    for monomial, coefficient in right.items():
+                        _add_polynomial_term(terms, monomial, sign * coefficient)
+            values[index] = terms
+        return tuple(tuple(sorted(values[index].items())) for index in self.returns)
 
 
 def magnitude_bits(steps):

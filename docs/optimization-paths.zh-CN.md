@@ -63,6 +63,8 @@
 
 `expand-cross-products` 在检查新中间量的范围后，将 `(a+b)(c+d)-ac-bd` 改写为 `ad+bc`。Groth16 用 `ScriptBuilder` 对 Fp2 公式应用这条规则，再把结果内联到整个验证器的算术图。栈调度器可以安排相邻运算共享的值。[Fp2 公式](../src/fourthgraph/stdlib/bls12-381-fp2.fth) · [验证器项目](../projects/groth16-bls12-381/README.zh-CN.md)
 
+调用点选择器核对候选的输入和输出区间，并逐项比较精确整数多项式。它以输入槽为独立变量展开有效结果的系数，通过等价检查后才比较成本。对于非多项式或超出证明预算的候选，选择器会拒绝。预算为 128 个 IR 步骤、每个值 256 项、最高 16 次、系数 4,096 位、每个候选 16,384 次项乘积。[选择器](../src/fourthgraph/compiler/formula/search.py)
+
 ## 批量换序与重复常量
 
 `byte-layout` 对一个 32 字节字段和一组打包的六个字段分别做换序和掩码运算。编译器为两种换序绑定生成相同的精确宽度检查。批量方案复用 BIP340 的六字段内核并保留字段顺序。编译器根据固定常量能否递归拆成相同的两半选择展开方式。192 字节掩码用 3 字节种子和六次 `OP_DUP OP_CAT` 生成。单字段与非重复掩码调用各走通用实现。[调用方源码](../src/fourthgraph/benchmark/fixtures/byte-layout.fth) · [字节库](../src/fourthgraph/stdlib/byte-layout.fth)
