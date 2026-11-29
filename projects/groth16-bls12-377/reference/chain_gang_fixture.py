@@ -88,7 +88,7 @@ def build_fixture(output, edge_fixture, scripts, nchain_fixture):
             baseline_witnesses = None
             for plan in plans:
                 suite = f"377-{arity}-{plan}"
-                report = replay_public(fixture, directory / suite, None, 0, plan=plan,
+                report = replay_public(fixture, directory / suite, None, 0, plan=plan, abi_v1=False,
                                        capture=corpus.capture(suite, include_legacy=plan == PUBLIC_BASELINE))
                 if report["template"]["public_arity"] != arity:
                     raise ValueError(f"unexpected fixture arity for {suite}")

@@ -5,6 +5,8 @@ from itertools import chain
 import json
 from pathlib import Path
 from random import Random
+import shutil
+import subprocess
 import unittest
 
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
@@ -25,6 +27,7 @@ from fourthgraph.verification.bls12377.template import (
 
 
 PROJECT = Path(__file__).resolve().parents[1] / "projects/groth16-bls12-377"
+SHARED_RUNTIME = PROJECT.parents[1] / "src/fourthgraph/workflow/contract_runtime.mjs"
 
 
 class BLS12377Tests(unittest.TestCase):
@@ -32,6 +35,29 @@ class BLS12377Tests(unittest.TestCase):
     def setUpClass(cls):
         raw = (PROJECT / "versions/v0.1.0/fixture.json").read_bytes()
         cls.fixture = json.loads(raw)["bls12_377"]
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node WASI")
+    def test_archived_legacy_reactor_requires_the_project_runner(self):
+        bundle = PROJECT / "versions/v0.6.0/contract-fused"
+        manifest = json.loads((bundle / "manifest.json").read_bytes())
+        module = manifest["module"]
+        descriptor = json.loads((bundle / "template.json").read_bytes())
+        params = {name: descriptor[name] for name in ("profile", "template_id", "vk_sha256")}
+
+        def call(runner, operation, request):
+            return subprocess.run(
+                ["node", "--no-warnings", str(runner), str(bundle / module["file"]), module["sha256"], operation],
+                input=canonical_json(request), capture_output=True, timeout=15,
+            )
+
+        direct = call(PROJECT / "reference/legacy_runtime.mjs", "construct_lock", params)
+        self.assertEqual(direct.returncode, 0, direct.stderr.decode())
+        response = json.loads(direct.stdout)
+        self.assertEqual(response["status"], "Constructed")
+        self.assertEqual(bytes.fromhex(response["lock"]), (bundle / "template.script").read_bytes())
+        shared = call(SHARED_RUNTIME, "recognize", {})
+        self.assertNotEqual(shared.returncode, 0)
+        self.assertIn(b"missing required contract ABI export", shared.stderr)
 
     def test_parameters_match_gnark_crypto_v019(self):
         self.assertEqual(SEED, 9586122913090633729)

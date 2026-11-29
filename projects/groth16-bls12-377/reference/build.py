@@ -26,9 +26,11 @@ def describe(path):
     return {"file": path.name, "bytes": path.stat().st_size, "sha256": sha256(path.read_bytes()).hexdigest()}
 
 
-def build_bundle(output, script, descriptor, *, abi_v1=False):
+def build_bundle(output, script, descriptor, *, abi_v1=False, script_only=False):
     if abi_v1 and descriptor["profile"] != PUBLIC_PROFILE:
         raise ValueError("the project ABI is available for fixed-VK templates")
+    if abi_v1 and script_only:
+        raise ValueError("the project ABI package requires a WASM reactor")
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     go = os.environ.get("GO", "go")
@@ -40,27 +42,30 @@ def build_bundle(output, script, descriptor, *, abi_v1=False):
         bundle.mkdir()
         lock = bundle / "template.script"
         template = bundle / "template.json"
-        wasm = bundle / "verifier.wasm"
         lock.write_bytes(script)
         template.write_bytes(canonical_json(descriptor) + b"\n")
-        for path in (lock, template):
-            shutil.copyfile(path, work / path.name)
-        sources = [PROJECT / "contract/main.go"]
-        if descriptor["profile"] == PUBLIC_PROFILE:
-            public = PROJECT / "contract/public"
-            sources = [public / "main.go", public / ("v1.go" if abi_v1 else "legacy.go")]
-        for path in sources:
-            shutil.copyfile(path, work / path.name)
-        subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared",
-                        "-ldflags=-s -w -buildid=", "-o", str(wasm), *[str(work / p.name) for p in sources]],
-                       env=env, cwd=ROOT / "sdk/go", check=True)
         manifest = {
-            "abi": descriptor["abi"], "template_id": descriptor["template_id"],
-            "template": describe(template), "script": describe(lock), "module": describe(wasm),
-            "go_version": subprocess.check_output([go, "version"], text=True).strip(),
-            "wasm_sources": {str(path.relative_to(ROOT)): describe(path)["sha256"]
-                             for path in [*sources, *sorted((ROOT / "sdk/go/contractabi").glob("*.go"))]},
+            "template_id": descriptor["template_id"], "template": describe(template), "script": describe(lock),
         }
+        if not script_only:
+            wasm = bundle / "verifier.wasm"
+            sources = [PROJECT / "contract/main.go"]
+            if descriptor["profile"] == PUBLIC_PROFILE:
+                public = PROJECT / "contract/public"
+                sources = [public / "main.go", public / ("v1.go" if abi_v1 else "legacy.go")]
+            if not abi_v1:
+                sources.append(PROJECT / "contract/legacy_wire.go")
+            for path in (lock, template, *sources):
+                shutil.copyfile(path, work / path.name)
+            subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared",
+                            "-ldflags=-s -w -buildid=", "-o", str(wasm), *[str(work / p.name) for p in sources]],
+                           env=env, cwd=ROOT / "sdk/go", check=True)
+            manifest.update(
+                abi=descriptor["abi"], module=describe(wasm),
+                go_version=subprocess.check_output([go, "version"], text=True).strip(),
+                wasm_sources={str(path.relative_to(ROOT)): describe(path)["sha256"]
+                              for path in [*sources, *sorted((ROOT / "sdk/go/contractabi").glob("*.go"))]},
+            )
         if abi_v1:
             listing = bundle / "template.asm"
             with listing.open("w", encoding="utf-8") as stream:
@@ -94,7 +99,9 @@ def main():
     parser.add_argument("--verification-key", type=Path, required=True)
     parser.add_argument("--public", type=Path)
     parser.add_argument("--dynamic-public", action="store_true", help="compile a fixed VK with spend-time inputs")
-    parser.add_argument("--abi-v1", action="store_true", help="package the fixed VK for the common project ABI")
+    artifact = parser.add_mutually_exclusive_group()
+    artifact.add_argument("--abi-v1", action="store_true", help="package the fixed VK for the common project ABI")
+    artifact.add_argument("--script-only", action="store_true", help="compile Script and descriptor without Go or WASM")
     parser.add_argument("--public-plan", choices=PUBLIC_PLANS, help="arithmetic plan for --dynamic-public")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--miller-kernel", choices=MILLER_KERNELS)
@@ -128,7 +135,8 @@ def main():
                                               miller_kernel=args.miller_kernel or JACOBIAN,
                                               fp2_kernel=args.fp2_kernel or KARATSUBA,
                                               stack_schedule=args.stack_schedule)
-    print(canonical_json(build_bundle(args.output, script, descriptor, abi_v1=args.abi_v1)).decode())
+    print(canonical_json(build_bundle(args.output, script, descriptor, abi_v1=args.abi_v1,
+                                      script_only=args.script_only)).decode())
     if packet is not None:
         args.packet_output.write_bytes(packet)
 

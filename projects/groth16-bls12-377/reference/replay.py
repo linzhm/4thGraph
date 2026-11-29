@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 from time import perf_counter
 
-from build import PROJECT, ROOT, build_bundle
+from build import PROJECT, build_bundle
 from fourthgraph.benchmark.admission import submit_and_mine
 from fourthgraph.benchmark.validation import CONTEXT_PIN, Node, chain_metadata, stack_profile, timed
 from fourthgraph.bsv.chain_gang import validate_at_heights
@@ -28,7 +28,7 @@ from fourthgraph.verification.bls12377.template import (
 
 FIXTURE = PROJECT / "versions/v0.1.0/fixture.json"
 SOURCE = PROJECT / "forth/verifier.fth"
-RUNTIME = ROOT / "src/fourthgraph/workflow/contract_runtime.mjs"
+LEGACY_RUNTIME = Path(__file__).with_name("legacy_runtime.mjs")
 CONTEXT = {"spend_height": 4, "activation_height": 2, "utxo_heights": (3,)}
 
 
@@ -42,10 +42,10 @@ def measured(operation, *args, **kwargs):
     return result, round((perf_counter() - start) * 1000, 3)
 
 
-def call_wasm(bundle, manifest, entry, request, expected):
+def call_legacy_wasm(bundle, manifest, entry, request, expected):
     module = bundle / manifest["module"]["file"]
     response, elapsed = measured(subprocess.run, [
-        "node", "--disable-warning=ExperimentalWarning", str(RUNTIME), str(module),
+        "node", "--disable-warning=ExperimentalWarning", str(LEGACY_RUNTIME), str(module),
         manifest["module"]["sha256"], entry,
     ], input=request if isinstance(request, bytes) else canonical_json(request), capture_output=True, check=True)
     result = json.loads(response.stdout)
@@ -89,7 +89,7 @@ def exercise_wasm(bundle, manifest, desc, packet, lock, other_lock, previous_tem
         })
     report, results = {}, {}
     for label, (entry, request, expected) in calls.items():
-        response, elapsed = call_wasm(bundle, manifest, entry, request, expected)
+        response, elapsed = call_legacy_wasm(bundle, manifest, entry, request, expected)
         if "template" in response and response["template"] != desc:
             raise ValueError("WASM returned a different compiler descriptor")
         report[label] = {"status": expected, "wall_ms_including_node_startup": elapsed}

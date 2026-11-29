@@ -112,8 +112,8 @@ def run(scripts, fixture_path, node, samples, *, compare_fourthgraph, capture=No
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scripts", type=Path, required=True, help="output of prepare_nchain.py")
-    parser.add_argument("--fixture", type=Path, required=True, help="BLS12-381 fixture supplied to prepare_nchain.py")
+    parser.add_argument("--scripts", type=Path, required=True, help="output of prepare_nchain_baseline.py")
+    parser.add_argument("--fixture", type=Path, required=True, help="BLS12-381 fixture supplied to prepare_nchain_baseline.py")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--samples", type=int, default=7)
     parser.add_argument("--compare-fourthgraph", action="store_true", help="also replay the same proof objects with 4thGraph BLS12-381")

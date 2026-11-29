@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from build import PROJECT, build_bundle
-from replay import FIXTURE, SOURCE, call_wasm, digest, measured, read_case, replay, replace_limb, transactions
+from replay import FIXTURE, SOURCE, call_legacy_wasm, digest, measured, read_case, replay, replace_limb, transactions
 from fourthgraph.benchmark.validation import CONTEXT_PIN, Node, chain_metadata
 from fourthgraph.bsv.script import push
 from fourthgraph.verification.bls12377.build import (
@@ -18,12 +18,12 @@ from fourthgraph.verification.bls12377.template import (
     CLAIM_PACKET_BYTES, FIELD_BYTES, PACKET_BYTES, SCALAR_BYTES, canonical_json, g1, g2,
     encode_limbs, linear_combination, public_proof_packet, read_key,
 )
-from fourthgraph.workflow.project_contract import ProjectContract
+from fourthgraph.workflow.project_contract import ABI as PROJECT_ABI, ProjectContract, checked_file
 
 PUBLIC_SOURCE = PROJECT / "forth/verifier-public.fth"
 
 
-def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, legacy_lock, previous_public=None):
+def exercise_legacy_wasm(bundle, manifest, descriptor, script, packets, malformed, legacy_lock, previous_public=None):
     binding = {"profile": descriptor["profile"], "template_id": descriptor["template_id"]}
     key = {**binding, "vk_sha256": descriptor["vk_sha256"]}
     spend = {**binding, "lock": script.hex()}
@@ -52,7 +52,7 @@ def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, lega
 
     report, results = {}, {}
     for label, (export, payload, status) in calls.items():
-        response, elapsed = call_wasm(bundle, manifest, export, payload, status)
+        response, elapsed = call_legacy_wasm(bundle, manifest, export, payload, status)
         if status in {"Match", "Constructed", "Assembled"} and response.get("template") != descriptor:
             raise ValueError("WASM returned a different compiler descriptor")
         results[label] = response
@@ -65,9 +65,7 @@ def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, lega
     return constructed, witnesses, report
 
 
-def exercise_project_wasm(bundle, descriptor, script, packets, malformed, controls, node):
-    manifest = bundle / "manifest.json"
-    host = ProjectContract(manifest, digest(manifest.read_bytes()))
+def exercise_project_wasm(host, descriptor, script, packets, malformed, controls, node):
     identity = descriptor["profile"] + "@" + descriptor["template_id"]
     lock, build_ms = measured(host.build_lock, identity, {})
     if lock != script:
@@ -144,7 +142,23 @@ def bind_control_statement(key, packet, public):
     return packet[:PACKET_BYTES] + encode_limbs((0, 0) if claim is None else claim) + scalars
 
 
-def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, abi_v1=False):
+def load_approved_bundle(bundle, approved_digest, lock, descriptor, *, abi_v1):
+    raw = (bundle / "manifest.json").read_bytes()
+    if digest(raw) != approved_digest:
+        raise ValueError("bundle manifest does not match the approved SHA-256")
+    manifest = json.loads(raw)
+    abi = PROJECT_ABI if abi_v1 else descriptor["abi"]
+    if manifest["abi"] != abi or manifest["template_id"] != descriptor["template_id"]:
+        raise ValueError("bundle ABI or template ID differs from the selected profile")
+    if (checked_file(bundle, manifest["script"]).read_bytes() != lock
+            or json.loads(checked_file(bundle, manifest["template"]).read_bytes()) != descriptor):
+        raise ValueError("bundle lock or descriptor differs from the compiled fixture")
+    checked_file(bundle, manifest["module"])
+    return manifest
+
+
+def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, abi_v1=True,
+        bundle=None, approved_digest=None):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
         raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
@@ -172,8 +186,15 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, a
     )
     if legacy_descriptor["template_id"] == descriptor["template_id"] or lock == legacy_lock:
         raise ValueError("the fixed statement and fixed-VK profiles must have distinct locks and IDs")
-    bundle = output / "bundle"
-    manifest, bundle_ms = measured(build_bundle, bundle, lock, descriptor, abi_v1=abi_v1)
+    if bundle is None:
+        bundle = output / "bundle"
+        manifest, bundle_ms = measured(build_bundle, bundle, lock, descriptor, abi_v1=abi_v1)
+        approved_digest = digest((bundle / "manifest.json").read_bytes())
+    else:
+        bundle = bundle.resolve()
+        manifest = load_approved_bundle(bundle, approved_digest, lock, descriptor, abi_v1=abi_v1)
+        bundle_ms = None
+        output.mkdir(parents=True, exist_ok=True)
     malformed = {
         "missing_public_scalar": a[:-SCALAR_BYTES],
         "extra_public_scalar": a + bytes(SCALAR_BYTES),
@@ -207,11 +228,12 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, a
         )
     candidates = {}
     if abi_v1:
-        lock, witnesses, wasm, candidates = exercise_project_wasm(bundle, descriptor, lock, packets, malformed,
+        host = ProjectContract(bundle / "manifest.json", approved_digest)
+        lock, witnesses, wasm, candidates = exercise_project_wasm(host, descriptor, lock, packets, malformed,
                                                                  controls, node)
     else:
-        lock, witnesses, wasm = exercise_wasm(bundle, manifest, descriptor, lock, packets, malformed,
-                                             legacy_lock, previous_public)
+        lock, witnesses, wasm = exercise_legacy_wasm(bundle, manifest, descriptor, lock, packets, malformed,
+                                                    legacy_lock, previous_public)
     controls = {name: push(packet) for name, packet in controls.items()}
     controls["extra_stack_item"] = b"\x51" + witnesses["target"]
     if capture is not None:
@@ -230,6 +252,7 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, a
         "fixture_sha256": digest(raw), "samples": samples, "chain_gang": engine,
         "node_version": node.version if node else None, "template": descriptor, "bundle": manifest,
         "compile_ms": compile_ms, "bundle_build_ms": bundle_ms, "wasm": wasm,
+        "approved_manifest_sha256": approved_digest,
         "proof_packet_ms": packet_ms,
         "changed_statements": {name: list(map(str, public)) for name, public in statement_controls.items()},
         "statements": [{"public": list(map(str, signals)), **evidence}
@@ -245,15 +268,24 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--public-plan", choices=PUBLIC_PLANS, default=PUBLIC_BASELINE)
-    parser.add_argument("--abi-v1", action="store_true", help="assemble the actual candidates with the project ABI")
+    abi = parser.add_mutually_exclusive_group()
+    abi.add_argument("--abi-v1", action="store_true", default=True,
+                     help="assemble the actual candidates with the project ABI (default)")
+    abi.add_argument("--legacy", action="store_false", dest="abi_v1",
+                     help="explicitly replay the historical BLS12-377 reactor")
+    parser.add_argument("--bundle", type=Path, help="use an extracted, approved package without rebuilding WASM")
+    parser.add_argument("--approved-manifest-sha256", help="trusted manifest digest for --bundle")
     parser.add_argument("--node", action="store_true", help="fund and mine on an isolated BSV regtest node")
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be positive")
+    if bool(args.bundle) != bool(args.approved_manifest_sha256):
+        parser.error("--bundle and --approved-manifest-sha256 must be supplied together")
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
     if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
         raise ValueError("the replay requires fresh peerless regtest")
-    report = run(args.fixture, args.output, node, args.samples, plan=args.public_plan, abi_v1=args.abi_v1)
+    report = run(args.fixture, args.output, node, args.samples, plan=args.public_plan, abi_v1=args.abi_v1,
+                 bundle=args.bundle, approved_digest=args.approved_manifest_sha256)
     path = args.output / "replay.json"
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(path)

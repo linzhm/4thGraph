@@ -28,9 +28,9 @@ sections:
       - '通用项目合约 ABI 识别并重建精确锁字节，将准备材料绑定到实际花费候选，并装配证明包。Script 验证证明和按序排列的公开输入。 [ABI 与复现](docs/verification.zh-CN.md#通用项目合约-abi) · [v1 包与回执](versions/v0.6.0/project-abi-v1/index.json) · [旧包](versions/v0.6.0/manifest.json)'
   reproduction:
     en:
-      - Run from the checkout root with Python 3.11+, Go 1.25+, Node.js, jq, ecdsa, and the Chronicle-pinned chain-gang binding. [Toolchain setup](docs/verification.en.md#reproduce) · [Raw chain-gang acceptance fixture](docs/verification.en.md#raw-chain-gang-acceptance-fixture)
+      - Compile Script and proof packets with Python. Use Node.js to run an approved WASM package and pinned chain-gang for acceptance. Go is used to rebuild WASM from source or optionally generate native gnark fixtures. [Toolchain setup](docs/verification.en.md#reproduce) · [Raw chain-gang acceptance fixture](docs/verification.en.md#raw-chain-gang-acceptance-fixture)
     zh-CN:
-      - 从仓库根目录运行。依赖 Python 3.11+、Go 1.25+、Node.js、jq、ecdsa 和固定版本的 Chronicle chain-gang。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)
+      - 用 Python 编译 Script 和生成证明包，用 Node.js 运行已批准的 WASM，并用固定版本的 chain-gang 验收。Go 用于源码重建 WASM，也可用于可选的原生 gnark 夹具生成。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)
   transactions:
     en:
       - |-

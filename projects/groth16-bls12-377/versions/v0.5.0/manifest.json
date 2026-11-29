@@ -25,7 +25,7 @@
   ],
   "integration": "docs/verification.en.md",
   "build": "project=projects/groth16-bls12-377\nout=workspace/bls12-377-v0.5.0\nmkdir -p \"$out\"\njq '.bls12_377.vk' \"$project/versions/v0.1.0/fixture.json\" > \"$out/vk.json\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --dynamic-public --verification-key \"$out/vk.json\" --output \"$out/bundle\"",
-  "verify": "PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \\\n  python3 projects/groth16-bls12-377/reference/replay_public.py --node --samples 7 \\\n  --output workspace/bls12-377-v0.5-regtest",
+  "verify": "PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \\\n  python3 projects/groth16-bls12-377/reference/replay_public.py --legacy --node --samples 7 \\\n  --output workspace/bls12-377-v0.5-regtest",
   "shared_data": [
     "versions/v0.1.0/fixture.json"
   ]

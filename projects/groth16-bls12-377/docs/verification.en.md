@@ -30,7 +30,7 @@ jq '.bls12_377.vk' "$project/versions/v0.1.0/fixture.json" > "$out/vk.json"
 PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public \
   --verification-key "$out/vk.json" --output "$out/bundle"
 PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-  python3 "$project/reference/replay_public.py" --node --samples 7 \
+  python3 "$project/reference/replay_public.py" --legacy --node --samples 7 \
   --output workspace/bls12-377-v0.5-regtest
 ```
 
@@ -40,21 +40,47 @@ For witness generation supply `--proof`, `--public`, and `--packet-output` along
 
 The v1 packages expose `build_lock`, `recognize`, `prepare_spend`, and `assemble_unlock` via `4thgraph.project-contract/1`. The v0.6.0 fused Script and its template ID are byte-identical across the legacy and v1 adapters. Approve each v1 manifest by its own digest. Call `build_lock` with `template = profile + "@" + template_id` and `params = {}`. The manifest commits the VK, Forth sources, Chronicle era, input codec and arity through the compiler descriptor. The peer supplies the complete ordered public vector in the proof packet, with unsigned 32-byte little-endian scalars. Slot `i` corresponds to the coefficient `IC[i+1]`.
 
-Pass the actual parent outpoint, amount and lock to `recognize`. Use path `verify` and the unsigned candidate in `prepare_spend`. The SDK checks the returned candidate digest and preimage independently and rechecks them when assembling. Pass one proof packet in `authorizations` to `assemble_unlock`. The packet is 8 base-field limbs for proof A/B/C, 12 for the residue hint, 2 for the affine `VK_x` claim, then the ordered scalars. Each base-field limb is 48 bytes, unsigned little-endian. The reference adapter generates the hint and claim from gnark v0.14.0 / gnark-crypto v0.19.0 fixture data. The WASM checks packet shape and canonical limbs. Script checks the points, auxiliary claims and pairing equation. The ForkID preimage binds the SDK's preparation to a candidate. The proof-only Script authenticates the public vector. Applications supply any link between the vector and transaction or business state. [v1 lock and replay digests](../versions/v0.6.0/project-abi-v1/index.json) · [Common ABI](../../../docs/project-contracts.md)
+Pass the actual parent outpoint, amount and lock to `recognize`. Use path `verify` and the unsigned candidate in `prepare_spend`. The SDK checks the returned candidate digest and preimage independently and rechecks them when assembling. Pass one proof packet in `authorizations` to `assemble_unlock`. The packet is 8 base-field limbs for proof A/B/C, 12 for the residue hint, 2 for the affine `VK_x` claim, then the ordered scalars. Each base-field limb is 48 bytes, unsigned little-endian. The Python adapter generates the hint and claim from canonical JSON. Native gnark produced the archived fixture data. The WASM checks packet shape and canonical limbs. Script checks the points, auxiliary claims and pairing equation. The ForkID preimage binds the SDK's preparation to a candidate. The proof-only Script authenticates the public vector. Applications supply any link between the vector and transaction or business state. [v1 lock and replay digests](../versions/v0.6.0/project-abi-v1/index.json) · [Common ABI](../../../docs/project-contracts.md)
 
-From the repository root, run the one-input fixture by omitting `--fixture`, or pass the five-input fixture as shown below. Remove the node wrapper and `--node` for offline chain-gang replay. The direct build reproduces all six package files with Go 1.25.14. Use a fresh output directory.
+Use the published package for routine assembly and acceptance. Python prepares the witness from canonical VK, proof and public-scalar JSON. Node runs the approved WASM with the common v1 runtime. For the one-input run, unpack `one-input.zip`, read manifest entry `profiles["1"]`, and omit `--fixture`. Use fresh output directories.
 
 ```sh
 export PYTHONPATH=src:.
 project=projects/groth16-bls12-377
+release="$project/versions/v0.6.0/project-abi-v1"
 fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
-mkdir -p workspace/377-v1
-jq '.bls12_377.vk' "$fixture" > workspace/377-v1/vk.json
-python3 "$project/reference/build.py" --dynamic-public --abi-v1 --public-plan compact-fused \
-  --verification-key workspace/377-v1/vk.json --output workspace/377-v1/bundle
+out=workspace/377-v1
+mkdir -p "$out"
+unzip "$release/five-input.zip" -d "$out/approved"
+approved=$(jq -r '.profiles["5"].manifest_sha256' "$release/index.json")
+python3 "$project/reference/replay_public.py" --public-plan compact-fused \
+  --fixture "$fixture" --bundle "$out/approved" --approved-manifest-sha256 "$approved" \
+  --samples 3 --output "$out/offline"
 REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-  python3 "$project/reference/replay_public.py" --abi-v1 --public-plan compact-fused \
-  --fixture "$fixture" --node --samples 3 --output workspace/377-v1/five-regtest
+  python3 "$project/reference/replay_public.py" --public-plan compact-fused \
+  --fixture "$fixture" --bundle "$out/approved" --approved-manifest-sha256 "$approved" \
+  --node --samples 3 --output "$out/regtest"
+```
+
+### Toolchain dependencies
+
+| Task | Tools |
+| --- | --- |
+| Compile the Forth lock and encode a packet | Python 3.11+ and the 4thGraph compiler. Use `--script-only` to emit Script, the descriptor and their manifest, plus an optional packet. |
+| Assemble from an approved package or replay the archived fixture end to end | Python and Node.js with WASI. The replay command takes `--bundle` and a digest from a trusted release index or local approval. Independent Script validation uses the pinned chain-gang Python binding. Add the isolated BSV Node wrapper for node verification and mining. |
+| Replay the raw transaction corpus | Python and pinned chain-gang. |
+| Produce new WASM from source | Go 1.25.14 at build time, via the 4thGraph Go WASI SDK. The WASM source build uses only the SDK and Go standard library. |
+| Generate new disposable proof/VK fixtures or cross-check with gnark | Optional native Go command in `reference/gnark`, with pinned gnark v0.14.0 and gnark-crypto v0.19.0. |
+
+Forth defines the verifier and Python compiles it, validates the proof/VK encodings and calculates the auxiliary witness. The reusable 4thGraph contract tooling generates WASI reactors with the Go SDK today. For a new VK that needs a full v1 package, use the build command below with `--abi-v1` in place of `--script-only`. The 4thGraph Forth/Python path produces Script and packets. The approved package path supplies a prebuilt reactor for its pinned VK. Use commit `490a77977643033ca2a400a1860de97e3baae492` to reproduce the original v1 WASM and manifest bytes. The current source rebuild has a different SDK source digest.
+
+```sh
+jq '.bls12_377.vk' "$fixture" > "$out/vk.json"
+jq '.bls12_377.target.public' "$fixture" > "$out/public.json"
+jq '.bls12_377.target.proof' "$fixture" > "$out/proof.json"
+python3 "$project/reference/build.py" --dynamic-public --script-only --public-plan compact-fused \
+  --verification-key "$out/vk.json" --proof "$out/proof.json" --public "$out/public.json" \
+  --packet-output "$out/target.packet" --output "$out/python-build"
 ```
 
 BSV Node 1.2.3 mined two spends per arity. Median times are per spend from three samples. Stack payload was measured in the development evaluator. `prepare_spend` rejected a mismatched outpoint and assembly rejected stale preparations and noncanonical packets. Encodable wrong-key, swapped-statement and invalid-point packets assembled and failed independent Script verification. [One-input receipt](../versions/v0.6.0/project-abi-v1/one-regtest.json) · [Five-input receipt](../versions/v0.6.0/project-abi-v1/five-regtest.json)
@@ -64,7 +90,7 @@ BSV Node 1.2.3 mined two spends per arity. Median times are per spend from three
 | 1 | 270,152 B | 1,091 B | 271,476–271,477 B | 37,495 B | 36.51–38.43 ms | 100.07–119.90 ms | 416.06–429.68 ms |
 | 5 | 423,151 B | 1,219 B | 424,603–424,604 B | 37,492 B | 49.62–49.94 ms | 140.48–143.48 ms | 418.95–545.73 ms |
 
-The legacy v0.6.0 package remains archived under its original identity. Use commit `296d5363483ddbdea3a04754bc3bb6bc9ae2847e` to rebuild the original legacy WASM, which predates the v1 SDK integration.
+For legacy fixed-VK packages, select `replay_public.py --legacy` and pass the legacy package directory and approved manifest digest. Its project-local runner requires the historical `construct_lock` export. The shared v1 runtime requires `prepare_spend`. The v0.6.0 legacy package retains its original identity and can be rebuilt from the release commit `296d5363483ddbdea3a04754bc3bb6bc9ae2847e`.
 
 ## Fixed-VK compression in v0.6.0
 
@@ -121,13 +147,13 @@ Repeat the 377 checks from the repository root. The checked-in fixture reproduce
 export PYTHONPATH=src:.
 project=projects/groth16-bls12-377
 fixture="$PWD/$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
-python3 "$project/reference/replay_public.py" --fixture "$fixture" --samples 7 \
+python3 "$project/reference/replay_public.py" --legacy --fixture "$fixture" --samples 7 \
   --output workspace/fixed-vk-arity-five-offline
 REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-  python3 "$project/reference/replay_public.py" --fixture "$fixture" --node --samples 7 \
+  python3 "$project/reference/replay_public.py" --legacy --fixture "$fixture" --node --samples 7 \
   --output workspace/fixed-vk-arity-five-regtest
 REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-  python3 "$project/reference/replay_public.py" --node --samples 7 \
+  python3 "$project/reference/replay_public.py" --legacy --node --samples 7 \
   --output workspace/fixed-vk-arity-one-regtest
 out="$PWD/workspace/fixed-vk-arity-inputs"
 mkdir -p "$out"
@@ -142,7 +168,7 @@ jq '.bls12_381_comparison | {verification_key:.vk,wrap:{public,proof},other:.oth
   "$fixture" > "$out/five-nchain.json"
 (
   cd workspace/nchain-baseline
-  PYTHONPATH=src:. .venv/bin/python "$root/projects/groth16-bls12-381/reference/prepare_nchain.py" \
+  PYTHONPATH=src:. .venv/bin/python "$root/projects/groth16-bls12-377/reference/prepare_nchain_baseline.py" \
     "$out/nchain-scripts.json" --fixture "$out/five-nchain.json"
 )
 REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile long-script -- \
@@ -164,7 +190,7 @@ jq --slurpfile checks "$project/versions/v0.5.0/arity-evidence/five-input-regtes
   "$fixture" > "$out/five-nchain-controls.json"
 (
   cd workspace/nchain-baseline
-  PYTHONPATH=src:. .venv/bin/python "$root/projects/groth16-bls12-381/reference/prepare_nchain.py" \
+  PYTHONPATH=src:. .venv/bin/python "$root/projects/groth16-bls12-377/reference/prepare_nchain_baseline.py" \
     "$out/nchain-scripts-controls.json" --fixture "$out/five-nchain-controls.json"
 )
 REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile long-script -- \

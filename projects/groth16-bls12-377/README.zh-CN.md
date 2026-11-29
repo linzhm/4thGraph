@@ -27,22 +27,23 @@ fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
 out=workspace/bls12-377-v0.6.0
 mkdir -p "$out"
 jq '.bls12_377.vk' "$fixture" > "$out/vk.json"
-PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public --public-plan compact --verification-key "$out/vk.json" --output "$out/bundle"
-PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public --public-plan compact-fused --verification-key "$out/vk.json" --output "$out/bundle-fused"
+PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public --script-only --public-plan compact --verification-key "$out/vk.json" --output "$out/bundle"
+PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public --script-only --public-plan compact-fused --verification-key "$out/vk.json" --output "$out/bundle-fused"
+export PYTHONPATH=src:.
 project=projects/groth16-bls12-377
+release="$project/versions/v0.6.0/project-abi-v1"
 fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
-for plan in compact compact-fused
-do
-  PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-    python3 "$project/reference/replay_public.py" --fixture "$fixture" --public-plan "$plan" --node --samples 7 \
-    --output "workspace/fixed-vk-five-$plan"
-done
-PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-  python3 "$project/reference/replay_public.py" --public-plan compact-fused --node --samples 7 \
-  --output workspace/fixed-vk-one-compact-fused
+out=workspace/bls12-377-acceptance
+mkdir -p "$out"
+unzip "$release/five-input.zip" -d "$out/approved"
+approved=$(jq -r '.profiles["5"].manifest_sha256' "$release/index.json")
+python3 "$project/reference/replay_public.py" --public-plan compact-fused \
+  --fixture "$fixture" --bundle "$out/approved" --approved-manifest-sha256 "$approved" \
+  --output "$out/replay"
+python3 "$project/reference/chain_gang_fixture.py" run --output "$out/raw-chain-gang.json"
 ```
 
-从仓库根目录运行。依赖 Python 3.11+、Go 1.25+、Node.js、jq、ecdsa 和固定版本的 Chronicle chain-gang。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)
+用 Python 编译 Script 和生成证明包，用 Node.js 运行已批准的 WASM，并用固定版本的 chain-gang 验收。Go 用于源码重建 WASM，也可用于可选的原生 gnark 夹具生成。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)
 
 ## 开发和钱包接入
 

@@ -36,14 +36,6 @@ func EncodeResult(result any) uint64 {
 	return uint64(uintptr(unsafe.Pointer(unsafe.SliceData(output))))<<32 | uint64(len(output))
 }
 
-// RunJSON serves typed requests used by historical template reactors.
-func RunJSON[Req, Res any](length uint32, request Req, invalid Res, handle func(Req) Res) uint64 {
-	if !DecodeRequest(length, &request) {
-		return EncodeResult(invalid)
-	}
-	return EncodeResult(handle(request))
-}
-
 type Project interface {
 	Recognize(Request) Result
 	Prepare(Request) Result
