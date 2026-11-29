@@ -28,6 +28,8 @@ For status `1`, the value is `(p + sign × sqrt(radicand)) / result-denominator`
 
 **Compare status explicitly with `1` before using the value.** Both `-1` and `-2` are nonzero and therefore true to Forth `IF` and Script truth tests; treating status directly as a Boolean accepts errors. For example, `dup 1 =` produces the success flag while preserving status for the caller to handle.
 
+Bounds and status apply to values that the execution backend can decode as cells. For example, a Script number that is too large or violates the target node's numeric encoding rules may abort execution before the word can return `-2`.
+
 The units and input bounds are part of the interface:
 
 | Suffix | Angle | Accepted input bounds | Exact cases |
