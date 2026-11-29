@@ -45,6 +45,12 @@ python3 "$project/reference/chain_gang_fixture.py" run --output "$out/raw-chain-
 
 用 Python 编译 Script 和生成证明包，用 Node.js 运行已批准的 WASM，并用固定版本的 chain-gang 验收。Go 用于源码重建 WASM，也可用于可选的原生 gnark 夹具生成。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)
 
+### 可信设置与电路规模
+
+[Aleo 第一阶段审计](https://leastauthority.com/static/publications/LeastAuthority_Aleo_Trusted_Setup_Phase_1_Final_Audit_Report.pdf) 所列 BLS12-377 Groth16 Inner 仪式为 P19。本项目尚未核实可下载且兼容的 P23 参数。Aleo 的 P30 Universal 仪式面向 Marlin，其 KZG 导出不能直接用作 Groth16 第一阶段。Cardano 的参数对应 BLS12-381，不能用于本验证器。
+
+验证器使用与电路绑定的验证密钥（VK）及按序排列的公开输入。回放这些夹具不需要举行仪式，也不能证明生产密钥的来源。正式部署应核验第一阶段记录和参数摘要，为确切电路执行并验证第二阶段，并固定其 VK 和锁模板。换 VK 就要换锁。
+
 ## 开发和钱包接入
 
 通用项目合约 ABI 识别并重建精确锁字节，将准备材料绑定到实际花费候选，并装配证明包。Script 验证证明和按序排列的公开输入。 [ABI 与复现](docs/verification.zh-CN.md#通用项目合约-abi) · [v1 包与回执](versions/v0.6.0/project-abi-v1/index.json) · [旧包](versions/v0.6.0/manifest.json)

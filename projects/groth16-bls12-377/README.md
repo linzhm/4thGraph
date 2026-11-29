@@ -45,6 +45,12 @@ python3 "$project/reference/chain_gang_fixture.py" run --output "$out/raw-chain-
 
 Compile Script and proof packets with Python. Use Node.js to run an approved WASM package and pinned chain-gang for acceptance. Go is used to rebuild WASM from source or optionally generate native gnark fixtures. [Toolchain setup](docs/verification.en.md#reproduce) · [Raw chain-gang acceptance fixture](docs/verification.en.md#raw-chain-gang-acceptance-fixture)
 
+### Trusted setup and circuit size
+
+[Aleo's Phase 1 audit](https://leastauthority.com/static/publications/LeastAuthority_Aleo_Trusted_Setup_Phase_1_Final_Audit_Report.pdf) scoped the BLS12-377 Groth16 Inner setup at P19. We have not verified a downloadable, compatible BLS12-377 Groth16 Phase 1 artifact at P23. Aleo's P30 Universal ceremony was for Marlin; its KZG export is not a drop-in Groth16 Phase 1 file. Cardano's prepared parameters are for BLS12-381 and cannot be used with this verifier.
+
+The verifier uses the exact circuit-specific verification key (VK) and ordered public inputs. Replaying these fixtures does not require a ceremony or establish production key provenance. For deployment, verify the Phase 1 transcript and parameter digest, run and verify Phase 2 for the exact circuit, and pin its VK and lock template. A new VK requires a new lock.
+
 ## Developer and wallet integration
 
 The common project contract ABI recognizes the exact lock, rebuilds it, binds preparation to the actual spend candidate and assembles the proof packet. Script verifies the proof and its ordered public inputs. [ABI and reproduction](docs/verification.en.md#common-project-contract-abi) · [v1 packages and receipts](versions/v0.6.0/project-abi-v1/index.json) · [Legacy packages](versions/v0.6.0/manifest.json)

@@ -71,3 +71,9 @@ REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile raised -- \
 ```
 
 当前锁定计划在输出产物前校验 Forth 模块摘要、锁脚本和两份见证。入金回放将有效花费打包入块，并拒绝互换公开声明和 G1 点不在子群内的用例。[验证与复现指南](docs/verification.zh-CN.md) · [nChain 与 sCrypt 对照](docs/verification.zh-CN.md#nchain-与-scrypt-对照)
+
+### 可信设置与电路规模
+
+[Cardano Powers of Tau 发布表](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files) 列出最高 P23 的 BLS12-381 第一阶段参数（`pot23_final_23.ptau`，8,388,608 个点，约 13.5 GB）。P22 是较小的参数档，不是曲线上限。应按实际出证后端计算域尺寸，计入公开输入和填充。公开 P23 文件是 SPV Token 的实验候选，不代表完整电路已经装得下或已成功出证。
+
+验证器使用与电路绑定的验证密钥（VK）及按序排列的公开输入。回放这些夹具不需要举行仪式，也不能证明生产密钥的来源。正式部署应核验第一阶段记录和参数摘要，为确切电路执行并验证第二阶段，并固定其 VK 和锁模板。换 VK 就要换锁。
