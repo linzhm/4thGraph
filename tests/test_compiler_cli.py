@@ -6,10 +6,12 @@ from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fourthgraph.benchmark.experiment import build_pinned_plan, digest, pin_candidate, run, select_candidates
+from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
 from fourthgraph.bsv.script import asm
 from fourthgraph.bsv.transaction import Input, Output, Transaction
@@ -32,15 +34,39 @@ class CompilerCliTests(unittest.TestCase):
             (root / "local.fth").write_text(": inc ( cell -- cell ) 1+ ;\n")
             source.write_text("REQUIRE local.fth\n: lockme ( cell -- cell ) inc ;\n")
             request = root / "request.json"
-            request.write_text(json.dumps({"schema": BUILD_REQUEST, "source": "locks.fth", "entry": "lockme",
-                                           "options": {"optimize": "safe"}}))
+            document = {"schema": BUILD_REQUEST, "source": source.name, "entry": "lockme",
+                        "options": {"optimize": "safe"}}
+            request.write_text(json.dumps(document))
             cli = invoke(["build", str(source), "--entry", "lockme", "--optimize", "safe"])
             self.assertEqual(cli, invoke(["build", "--request", str(request)]))
+            with patch("sys.stdin", StringIO(json.dumps({**document, "source": str(source)}))):
+                self.assertEqual(cli, invoke(["build", "--request", "-"]))
             self.assertEqual(cli[0], 0)
             self.assertEqual(cli[1]["libraries"][0]["name"], "local.fth")
             legacy = invoke([str(source), "--entry", "lockme", "--optimize", "safe"])[1]
             self.assertEqual(legacy["script_hex"], cli[1]["artifact"]["script_hex"])
             self.assertEqual(invoke(["build", "--request", str(request), "--entry", "another"])[0], 2)
+
+    def test_duplicate_keys_fail_in_build_requests_and_fixed_plans(self):
+        with TemporaryDirectory() as temporary:
+            plan = Path(temporary) / "plan.json"
+            plan.write_text('{"requested": {"trace": false, "trace": false}}')
+            with patch("sys.stdin", StringIO('{"source":"lock.fth","source":"lock.fth"}')):
+                status, receipt = invoke(["inspect", "--request", "-"])
+            self.assertEqual(status, 2)
+            self.assertEqual(receipt["diagnostic"]["code"], "invalid_request")
+            self.assertEqual(receipt["diagnostic"]["message"], "duplicate JSON key 'source'")
+            status, receipt = invoke(["build", "--plan", str(plan)])
+            self.assertEqual(status, 2)
+            self.assertEqual(receipt["diagnostic"]["message"], "duplicate JSON key 'trace'")
+
+    def test_experiment_rejects_duplicate_keys_in_objects_inside_arrays(self):
+        source = StringIO('{"fixture":"square","plans":[{"passes":[],"passes":[]}]}')
+        out = StringIO()
+        with patch("sys.stdin", source), redirect_stdout(out), self.assertRaises(SystemExit) as error:
+            main(["experiment", "run", "-"])
+        self.assertEqual(error.exception.code, 2)
+        self.assertEqual(json.loads(out.getvalue())["diagnostic"], "duplicate JSON key 'passes'")
 
     def test_inspect_shows_a_missing_binding_with_source_location(self):
         with TemporaryDirectory() as temporary:
@@ -101,4 +127,44 @@ class OfflineSpendTests(unittest.TestCase):
 
     def test_engine_mismatch_is_distinct_from_a_script_verdict(self):
         with patch("fourthgraph.bsv.spend_validation.chain_metadata", return_value={"version": "0.13.2", "commit": None}):
-            self.assertEqual(validate_spend(self.request)["status"], "engine_error")
+            with patch("sys.stdin", StringIO(json.dumps(self.request))):
+                status, receipt = invoke(["validate-spend", "-"])
+        self.assertEqual((status, receipt["status"]), (1, "engine_error"))
+
+    def test_engine_execution_errors_keep_their_diagnostics(self):
+        errors = (ValueError("A provided data is not valid `utxo not found`"),
+                  RuntimeError("Error evaluating the script `native call failed`"),
+                  OSError("native library unavailable"))
+        metadata = {"version": "0.13.2", "commit": CONTEXT_PIN}
+        for error in errors:
+            engine = SimpleNamespace(validate_at_heights=Mock(side_effect=error))
+            with self.subTest(error=error), patch.dict("sys.modules", {"fourthgraph.bsv.chain_gang": engine}), \
+                    patch("fourthgraph.bsv.spend_validation.chain_metadata", return_value=metadata):
+                receipt = validate_spend(self.request)
+                self.assertEqual((receipt["status"], receipt["diagnostic"]), ("engine_error", str(error)))
+
+    def test_duplicate_spend_keys_are_request_errors(self):
+        duplicate = json.dumps(self.request)[:-1] + ', "spend_height": 4}'
+        with patch("sys.stdin", StringIO(duplicate)):
+            status, receipt = invoke(["validate-spend", "-"])
+        self.assertEqual((status, receipt["status"]), (2, "request_error"))
+        self.assertEqual(receipt["diagnostic"], "duplicate JSON key 'spend_height'")
+
+    def test_pinned_engine_distinguishes_valid_and_rejected_spends(self):
+        try:
+            metadata = chain_metadata()
+        except ImportError:
+            self.skipTest("pinned chain-gang is not installed")
+        if metadata["commit"] != CONTEXT_PIN:
+            self.skipTest("pinned chain-gang is not installed")
+
+        overdrawn = replace(self.spend, outputs=(Output(1001, asm("OP_1")),))
+        cases = ((self.spend, 0, "accepted", None), (overdrawn, 3, "rejected", "Output total exceeds input"))
+        for spend, status, verdict, diagnostic in cases:
+            request = {**self.request, "transaction_hex": spend.serialize().hex()}
+            with self.subTest(verdict=verdict), patch("sys.stdin", StringIO(json.dumps(request))):
+                code, receipt = invoke(["validate-spend", "-"])
+                self.assertEqual((code, receipt["status"]), (status, verdict))
+                self.assertEqual(receipt["engine"]["commit"], CONTEXT_PIN)
+                if diagnostic:
+                    self.assertIn(diagnostic, receipt["diagnostic"])

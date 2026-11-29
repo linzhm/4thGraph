@@ -18,7 +18,7 @@ tar -xzf 4thgraph-*.tar.gz
 ./4thgraph/4thgraph build contract.fth --entry lock --optimize safe
 ```
 
-Use `--kind script-builder` for a parameterless Script constructor. `build --request FILE` accepts JSON with schema `4thgraph.build-request/1`, `source`, `entry`, and optional `kind`, `bindings` (hex by name), and `options`. A filename resolves relative to the request file. Pass `-` to read from stdin and resolve filenames from the working directory. New compiler entry points return one JSON document, with source positions when the frontend identifies them. Python callers can use `fourthgraph.compiler.api.BuildRequest` and `build`.
+Use `--kind script-builder` for a parameterless Script constructor. `build --request FILE` accepts JSON with schema `4thgraph.build-request/1`, `source`, `entry`, and optional `kind`, `bindings` (hex by name), and `options`. A filename resolves relative to the request file. Pass `-` to read from stdin and resolve filenames from the working directory. JSON requests, experiment reports, and fixed plans reject duplicate keys at any depth. New compiler entry points return one JSON document, with source positions when the frontend identifies them. Python callers can use `fourthgraph.compiler.api.BuildRequest` and `build`.
 
 ```sh
 ./4thgraph/4thgraph experiment run tuning.json > report.json
@@ -27,7 +27,7 @@ Use `--kind script-builder` for a parameterless Script constructor. `build --req
 ./4thgraph/4thgraph validate-spend spend.json
 ```
 
-The `validate-spend` request uses schema `4thgraph.spend-request/1`. Supply `transaction_hex`, `parents` as an array of complete parent transaction hex strings, `utxo_heights` in input order, and integer `spend_height` and `activation_height`. Exit codes are 0 for acceptance, 3 for script rejection, 2 for a request error, and 1 for an engine error. The receipt records the supplied heights and the engine's source commit. Use the regtest tools for node admission and confirmation checks.
+The `validate-spend` request uses schema `4thgraph.spend-request/1`. Supply `transaction_hex`, `parents` as an array of complete parent transaction hex strings, `utxo_heights` in input order, and integer `spend_height` and `activation_height`. Exit codes are 0 for acceptance, 3 for a script or transaction rejection (such as outputs exceeding inputs), 2 for a request error, and 1 for an engine error (including installation or execution failures). The receipt records the supplied heights and the engine's source commit. Use the regtest tools for node admission and confirmation checks.
 
 ## CLI
 

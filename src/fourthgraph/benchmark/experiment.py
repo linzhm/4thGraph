@@ -7,14 +7,13 @@ from functools import partial
 from hashlib import sha256
 from itertools import chain, combinations, islice, product
 import json
-from pathlib import Path
 import platform
-import sys
 from time import monotonic, perf_counter_ns
 
 from fourthgraph import PROJECT_VERSION
 from fourthgraph.provenance import source_fingerprint
 from fourthgraph.bsv.artifacts import describe_script
+from fourthgraph.cli.io import read_document
 from fourthgraph.compiler.kernels.call_sites import normalize_bindings
 from fourthgraph.compiler.formula.search import enumerate_orders
 from fourthgraph.compiler.formula.lowering import FORMULA_PASSES, validate_formula_passes
@@ -521,7 +520,8 @@ def build_pinned_plan(plan):
 
 
 def read(path):
-    return json.loads(Path(path).read_text() if path != "-" else sys.stdin.read())
+    document, _ = read_document(path)
+    return document
 
 
 def main(argv=None):

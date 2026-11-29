@@ -27,8 +27,12 @@ def install(prefix):
         bundle = staging / "bundle"
         copytree(SOURCE, bundle / "fourthgraph", ignore=ignore_patterns("__pycache__", "*.pyc"))
         for command, entry in COMMANDS.items():
-            zipapp.create_archive(bundle, staging / command, interpreter="/usr/bin/env python3",
-                                  main=entry, compressed=True)
+            module, function = entry.split(":", maxsplit=1)
+            # Propagate exit codes as the wheel's console scripts do.
+            (bundle / "__main__.py").write_text(
+                f"import {module}\n\nraise SystemExit({module}.{function}())\n", encoding="utf-8",
+            )
+            zipapp.create_archive(bundle, staging / command, interpreter="/usr/bin/env python3", compressed=True)
         for command in COMMANDS:
             (staging / command).replace(bin_dir / command)
     return bin_dir

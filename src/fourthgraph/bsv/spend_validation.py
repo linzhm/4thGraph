@@ -6,6 +6,16 @@ from fourthgraph.bsv.transaction import Transaction
 REQUEST_SCHEMA = "4thgraph.spend-request/1"
 SCHEMA = "4thgraph.spend-validation/1"
 
+# The pinned binding exposes several Rust error variants as ValueError. Match
+# the exact BadData verdicts so context or adapter failures stay engine errors.
+_REJECTION_DIAGNOSTICS = {
+    "A provided data is not valid `Output total exceeds input`",
+    "A provided data is not valid `Total in exceeds max satoshis`",
+    "A provided data is not valid `Total out exceeds max satoshis`",
+    "A provided data is not valid `P2SH sunsetted`",
+    "A provided data is not valid `Unlock script must be push-only`",
+}
+
 
 def _transaction(raw):
     if not isinstance(raw, str):
@@ -69,16 +79,14 @@ def validate_spend(request):
         if engine["commit"] != CONTEXT_PIN:
             raise ValueError(f"offline verification requires chain-gang {CONTEXT_PIN}")
         from fourthgraph.bsv.chain_gang import validate_at_heights
-    except (ImportError, OSError, ValueError) as error:
+    except Exception as error:
         return {**receipt, "status": "engine_error", "diagnostic": str(error)}
     try:
         validate_at_heights(spend, parents, **context)
-    except (ValueError, RuntimeError, AssertionError) as error:
+    except Exception as error:
         reason = str(error)
-        # The pinned native binding wraps script failures in this variant.
         rejected = isinstance(error, ValueError) and (
-            reason.startswith("Error evaluating the script `")
-            or reason == "A provided data is not valid `Unlock script must be push-only`"
+            reason.startswith("Error evaluating the script `") or reason in _REJECTION_DIAGNOSTICS
         )
         return {**receipt, "status": "rejected" if rejected else "engine_error", "diagnostic": reason}
     return {**receipt, "status": "accepted"}
