@@ -8,7 +8,7 @@ import unittest
 
 from fourthgraph.compiler.source import CompileError
 from fourthgraph.workflow.contract_plan import main, plan, simulate
-from fourthgraph.workflow.semantic_cpn import SemanticError
+from fourthgraph.workflow.semantic_cpn import Place, SemanticError
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "projects/workflow-examples/contract-counter.fth"
@@ -81,6 +81,44 @@ class ContractPlanTests(unittest.TestCase):
                 self.assertIn("contract-bound Forth", result["calculation_source"])
         edited = replace(self.net, transitions=(replace(transition, roles=()),))
         self.assertEqual(simulate(self.contract, edited, [1], [])["status"], "accepted")
+
+    def test_simulation_rejects_transitions_without_the_original_bindings(self):
+        contract, net, _ = plan(MULTI, "CONTRACT")
+        first, second, last = net.transitions
+        edits = (
+            ((first, second), "transition count"),
+            ((first,), "transition count"),
+            ((first, second, last, replace(last, name="extra")), "transition count"),
+            ((second, first, last), "contract order"),
+            ((first, second, replace(last, accept_flag=False)), "acceptance flag"),
+            ((replace(first, inputs=()), second, last), "port counts"),
+        )
+        for transitions, error in edits:
+            with self.subTest(error=error), self.assertRaisesRegex(SemanticError, error):
+                simulate(contract, replace(net, transitions=transitions), [9], ["holder"])
+
+    def test_simulation_reports_actual_final_arcs_and_produced_tokens(self):
+        multi, multi_net, _ = plan(MULTI, "CONTRACT")
+        for contract, net, value, expected in ((self.contract, self.net, 4, 5), (multi, multi_net, 9, 20)):
+            with self.subTest(stages=len(net.transitions)):
+                earlier, last = net.transitions[:-1], net.transitions[-1]
+                input_arc, = last.inputs
+                output_arc, = last.outputs
+                last = replace(last, outputs=(replace(output_arc, port="changed", place="alternate"),))
+                edited = replace(net, places=(*net.places, Place("alternate", "resource", "u32")),
+                                 transitions=(*earlier, last))
+                result = simulate(contract, edited, [value], ["holder"])
+                expected_outputs = [{"port": "changed", "place": "alternate", "value": expected}]
+                self.assertEqual(result["status"], "accepted")
+                self.assertFalse(result["graph_matches_contract"])
+                self.assertEqual(result["outputs"], expected_outputs)
+
+                # A read arc leaves an earlier token in the final marking.
+                read = replace(last, inputs=(replace(input_arc, port="renamed-input", mode="read"),))
+                places = tuple(replace(place, kind="value") if place.name == input_arc.place else place
+                               for place in edited.places)
+                with_read = replace(edited, places=places, transitions=(*earlier, read))
+                self.assertEqual(simulate(contract, with_read, [value], ["holder"])["outputs"], expected_outputs)
 
     def test_unsupported_dynamic_builder_is_rejected(self):
         source = self.source.replace("4G-PUBLIC 4G-CONSUME", "4G-PUBLIC UNKNOWN 4G-CONSUME")

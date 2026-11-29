@@ -64,11 +64,21 @@ class ContractFrontendTests(unittest.TestCase):
         contract = parse_contract(MULTI, entry="contract", source_path=Path("multi.fth"))
         stages = linear_stages(contract)
         self.assertEqual(tuple(stage.name for stage in stages), ("inc@0", "double@1", "finish@2"))
-        self.assertEqual(tuple(stage.source.line for stage in stages), (5, 5, 5))
+        self.assertEqual([(stage.source.line, stage.source.column) for stage in stages],
+                         [(5, 24), (5, 28), (5, 35)])
         self.assertTrue(all(stage.source.module == "multi.fth" for stage in stages))
         self.assertEqual(evaluate(stages[0].word, 9), (10,))
         self.assertEqual(evaluate(contract.word, 9), (20, -1))
         self.assertFalse(contract.allow_split)
+
+    def test_coordinates_survive_same_line_definitions_and_multiline_effects(self):
+        source = MULTI.replace(";\n: FLOW ( x -- y flag )", ";  : FLOW ( initial\n  -- next ok )")
+        contract = parse_contract(source, entry="contract")
+        flow_line = source.splitlines()[3]
+        self.assertEqual((contract.word_source.line, contract.word_source.column),
+                         (4, flow_line.index("FLOW") + 1))
+        self.assertEqual([(stage.source.line, stage.source.column) for stage in linear_stages(contract)],
+                         [(5, 16), (5, 20), (5, 27)])
 
     def test_split_permission_is_explicit_and_single(self):
         with_split = MULTI.replace('S" holder" 4G-AUTHORIZE',
@@ -116,6 +126,25 @@ class ContractFrontendTests(unittest.TestCase):
         self.assertEqual(evaluate(contract.word, 10), (11, -1))
         newer = source + '\n: ADVANCE? ( x -- y flag ) 2 + -1 ;\n'
         self.assertEqual(evaluate(parse_contract(newer, entry="counter").word, 10), (11, -1))
+
+    def test_builder_shadowing_respects_business_bindings_in_source_order(self):
+        entry = SOURCE[SOURCE.index(": COUNTER"):]
+        prefix = (
+            ": PICK ( -- y ) 7 ;\n"
+            ": ORIGINAL ( x -- y flag ) PICK 7 = ;\n"
+            + entry.replace(": COUNTER", ": PICK").replace("['] ADVANCE?", "['] ORIGINAL")
+        )
+        before = parse_contract(prefix + entry.replace("['] ADVANCE?", "['] ORIGINAL"), entry="counter")
+        self.assertEqual(evaluate(before.word, 10), (10, -1))
+        with self.assertRaisesRegex(CompileError, "business word must be deployable Script"):
+            parse_contract(prefix + ": ADVANCE? ( x -- y flag ) PICK 7 = ;\n" + entry, entry="counter")
+        with self.assertRaisesRegex(CompileError, "undefined business word"):
+            parse_contract(prefix + entry.replace("['] ADVANCE?", "['] PICK"), entry="counter")
+        restored = parse_contract(
+            prefix + ": PICK ( -- y ) 8 ;\n: ADVANCE? ( x -- y flag ) PICK 8 = ;\n" + entry,
+            entry="counter",
+        )
+        self.assertEqual(evaluate(restored.word, 10), (10, -1))
 
     def test_helper_stack_comments_are_checked_individually(self):
         source = '''DECIMAL

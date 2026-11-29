@@ -87,41 +87,49 @@ def simulate(contract, net, values, roles):
     """Simulate a user-supplied graph with calculations from the bound contract.
 
     The graph controls routing and role availability; its relation identifiers
-    do not load or execute code. Report deviations rather than prohibiting edits.
+    do not load or execute code. Each ordered transition must still match the
+    name, arity and flag convention of its bound calculation.
     """
-    matches_source = net == build_net(contract)
+    source_net = build_net(contract)
+
     def result_record(status, **data):
-        return {"status": status, "graph_matches_contract": matches_source,
+        return {"status": status, "graph_matches_contract": net == source_net,
                 "calculation_source": "contract-bound Forth words; graph relation identifiers are not executed",
                 **data}
+
     if len(values) != len(contract.inputs):
         raise SemanticError("one value is required for each contract input")
+    if len(net.transitions) != len(source_net.transitions):
+        raise SemanticError("simulation requires the contract's transition count")
+    for actual, expected in zip(net.transitions, source_net.transitions, strict=True):
+        if (actual.name != expected.name or len(actual.inputs) != len(expected.inputs)
+                or len(actual.outputs) != len(expected.outputs) or actual.accept_flag != expected.accept_flag):
+            raise SemanticError(f"simulation requires transition {expected.name!r} in contract order "
+                                "with its original port counts and acceptance flag")
+
+    words = ((contract.word,) if len(source_net.transitions) == 1
+             else tuple(stage.word for stage in linear_stages(contract)))
     tokens = tuple(Token(f"input-{i}", port.place, value)
                    for i, (port, value) in enumerate(zip(contract.inputs, values, strict=True)))
     marking = Marking(tokens)
-    bindings = {port.name: token.id for port, token in zip(contract.inputs, tokens, strict=True)}
+    token_ids = tuple(token.id for token in tokens)
+    roles = frozenset(roles)
     try:
-        if len(net.transitions) == 1:
-            result = net.fire(marking, contract.name, bindings,
-                              tuple(f"output-{i}" for i in range(len(contract.outputs))),
-                              lambda _transition, data: evaluate(contract.word, *data), roles=roles)
-        else:
-            stages = linear_stages(contract)
-            result = marking
-            current = tokens[0].id
-            for index, stage in enumerate(stages):
-                transition = net.transitions[index]
-                output_id = f"stage-{index}"
-                result = net.fire(result, transition.name, {transition.inputs[0].port: current},
-                                  (output_id,), lambda _transition, data: evaluate(stage.word, *data), roles=roles)
-                current = output_id
+        for index, (transition, word) in enumerate(zip(net.transitions, words, strict=True)):
+            bindings = {arc.port: token_id for arc, token_id in zip(transition.inputs, token_ids, strict=True)}
+            token_ids = tuple(f"output-{index}-{i}" for i in range(len(transition.outputs)))
+            marking = net.fire(marking, transition.name, bindings, token_ids,
+                               lambda _transition, data, word=word: evaluate(word, *data), roles=roles)
     except NotEnabled as error:
         return result_record("waiting", reason=str(error))
     except Rejected as error:
         return result_record("rejected", reason=str(error))
+
+    by_id = {token.id: token for token in marking.tokens}
+    produced = (by_id[token_id] for token_id in token_ids)
     return result_record("accepted", outputs=[
-        {"port": port.name, "place": port.place, "value": token.value}
-        for port, token in zip(contract.outputs, result.tokens, strict=True)
+        {"port": arc.port, "place": token.place, "value": token.value}
+        for arc, token in zip(net.transitions[-1].outputs, produced, strict=True)
     ])
 
 

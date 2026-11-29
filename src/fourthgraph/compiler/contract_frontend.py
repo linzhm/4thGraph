@@ -11,7 +11,7 @@ from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
 
-from fourthgraph.compiler.source import CompileError, SourceCompiler, Word
+from fourthgraph.compiler.source import CONTROL, CompileError, SourceCompiler, Token, Tokens, Word
 from fourthgraph.compiler.forth_lex import _tokens
 
 
@@ -91,29 +91,29 @@ def _effect(comment):
     before, after = terms[:split], terms[split + 1:]
     if any(item in {"(", ")"} for item in terms):
         raise comment.error("invalid stack-effect comment")
-    return before, after
+    return ("cell",) * len(before), ("cell",) * len(after)
 
 
-def _business_source(source, definitions):
-    """Give the existing checker cell signatures inferred only from comment arity.
+def _compile_business_words(source, definitions):
+    """Check business words in source order without rewriting their tokens.
 
-    The checker validates the resulting body and every helper's own arity.  The
-    comments' names are informational and are not interpreted as types.
+    A builder leaves a host record address. Keep its dictionary binding so
+    later words cannot resolve to an older business definition or primitive.
     """
-    result = []
-    previous_line = 1
-    for start, name, comment, end in definitions:
-        before, after = _effect(comment)
-        if result and start.line == previous_line:
-            result.append(" ")
-        result.append("\n" * (start.line - previous_line))
-        result.append(" " * (start.column - 1))
-        result.append(source[start.start:comment.start])
-        result.append("( " + " ".join([*("cell" for _ in before), "--", *("cell" for _ in after)]) + " )")
-        result.append("\n" * source[comment.start:comment.end].count("\n"))
-        result.append(source[comment.end:end.end])
-        previous_line = end.line
-    return "".join(result)
+    frontend = SourceCompiler("")
+    frontend.tokens = Tokens(source)
+    for start, name, stack_effect in definitions:
+        if stack_effect is None:
+            declared = Token(name.text, name.line, name.column, name.module)
+            frontend.words[name.name] = Word((), ("cell",), (), "host", host_uses=(declared,), name=name.name)
+            continue
+        frontend.tokens.offset = start.start
+        at = next(frontend.tokens)
+        try:
+            frontend.define(at, stack_effect=stack_effect)
+        except RecursionError as error:
+            raise at.error("conditional nesting exceeds the compiler's recursion limit") from error
+    return frontend
 
 
 def _label(token, what):
@@ -261,8 +261,7 @@ def parse_contract(source: str, *, entry: str, source_path: Path | str | None = 
             raise name.error("redefinition of a contract builder word is not supported")
         if pos >= len(items) or items[pos].kind != "comment":
             raise name.error("expected a stack-effect comment")
-        comment = items[pos]
-        _effect(comment)
+        stack_effect = _effect(items[pos])
         pos += 1
         body_start = pos
         while pos < len(items) and not (items[pos].kind == "word" and items[pos].text == ";"):
@@ -271,20 +270,22 @@ def parse_contract(source: str, *, entry: str, source_path: Path | str | None = 
             pos += 1
         if pos == len(items):
             raise name.error("unterminated Forth definition")
-        end = items[pos]
         body = items[body_start:pos]
         pos += 1
         meaningful = [item for item in body if item.kind != "comment"]
         is_builder = bool(meaningful and meaningful[0].kind == "word" and meaningful[0].name == "[']")
         if is_builder:
+            if name.name in CONTROL or name.name == "i":
+                raise name.error("redefinition of a control word as a contract builder is not supported")
             saw_builder = True
             if name.name == entry.casefold():
                 selected = (name, tuple(definitions), _read_contract(body, name, business))
             business.discard(name.name)
+            definitions.append((at, name, None))
         else:
             if any(item.kind == "string" for item in body):
                 raise name.error("business S-strings are not supported")
-            definitions.append((at, name, comment, end))
+            definitions.append((at, name, stack_effect))
             business.add(name.name)
             if name.name == entry.casefold():
                 selected = None
@@ -292,7 +293,7 @@ def parse_contract(source: str, *, entry: str, source_path: Path | str | None = 
         raise CompileError(f"undefined contract builder {entry!r}")
     contract_name, visible_defs, parsed = selected
     name, inputs, outputs, roles, allow_split = parsed
-    frontend = SourceCompiler(_business_source(normalized, visible_defs), source_path=source_path)
+    frontend = _compile_business_words(normalized, visible_defs)
     word = frontend.words.get(name)
     if word is None or name not in frontend.definitions:
         raise contract_name.error(f"undefined business word {name!r}")
