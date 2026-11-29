@@ -1,14 +1,15 @@
 """Formula values, source provenance and integer range proofs."""
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from fourthgraph.compiler.ranges import Slot, primitive_outputs
 from fourthgraph.compiler.wordsets import PRIMITIVES
 
 
-ARITHMETIC = {"int+", "int-", "int*", "int-rem"}
+POLYNOMIAL = {"int+", "int-", "int*"}
+ARITHMETIC = POLYNOMIAL | {"int-rem"}
 GENESIS_NUM_BYTES = 750_000
 
 
@@ -97,10 +98,36 @@ class Formula:
                        *origins[self.input_count:])
         return Formula(inputs, tuple(steps), tuple(slots[index] for index in self.returns), origins)
 
+    def with_polynomial_input_interval(self, low, high):
+        """Recompute bounds for inlining with a caller-proven input interval."""
+        if type(low) is not int or type(high) is not int or low > high:
+            raise ValueError("expected a finite polynomial input interval")
+        self.polynomial_contract
+        inputs = Slot("script-int", (low, high))
+        steps = [replace(step, bounds=inputs) for step in self.steps[:self.input_count]]
+        for step in self.steps[self.input_count:]:
+            if step.args:
+                bounds, = primitive_outputs(PRIMITIVES[step.operation], tuple(steps[arg].bounds for arg in step.args))
+                step = replace(step, bounds=bounds)
+            steps.append(step)
+        if magnitude_bits(steps) >= GENESIS_NUM_BYTES * 8:
+            raise ValueError("polynomial operands exceed the Script integer bound")
+        return replace(self, steps=tuple(steps))
+
     def lower(self, *, optimize=False, specialized=False, passes=None, trace=None):
         from fourthgraph.compiler.formula.lowering import lower_formula
 
         return lower_formula(self, optimize=optimize, specialized=specialized, passes=passes, trace=trace)
+
+
+    @cached_property
+    def polynomial_contract(self):
+        """Declared stack contract for a closed polynomial over Script integers."""
+        if any(step.operation not in POLYNOMIAL | {"input", "literal"}
+               or step.bounds.kind != "script-int" or step.bounds.bounds is None for step in self.steps):
+            raise ValueError("polynomial selection requires closed integer arithmetic with finite bounds")
+        return (tuple(step.bounds for step in self.steps[:self.input_count]),
+                tuple(self.steps[index].bounds for index in self.returns))
 
 
 def magnitude_bits(steps):

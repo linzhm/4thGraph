@@ -4,6 +4,23 @@
 from fourthgraph.compiler.formula.rewrites import (
     MAX_DEPTH, RULES, factored_product, redundant_remainder, snapshot, transform, validate_rules,
 )
+from fourthgraph.compiler.script.graph import ResidueBlock
+
+
+def select_polynomial_formula(graph, candidates, inline):
+    """Trial equivalent typed polynomials at a call site and keep the shortest expansion.
+
+    Supply variants of one formula from proven IR rewrites. Every variant
+    uses the caller's arithmetic lowering, including the same modulus.
+    """
+    formulas = dict(candidates)
+    contracts = {formula.polynomial_contract for formula in formulas.values()}
+    if len(contracts) != 1:
+        raise ValueError("polynomial candidates must have the same typed stack contract")
+    # Polynomial candidates never use a remainder inside the active block.
+    target = graph.graph if isinstance(graph, ResidueBlock) else graph
+    return target.select_expansion(formulas, lambda name, trial: inline(formulas[name], trial))
+
 
 
 def enumerate_orders(formula, depth=MAX_DEPTH):

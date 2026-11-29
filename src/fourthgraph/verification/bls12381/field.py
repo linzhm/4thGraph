@@ -7,9 +7,9 @@ from hashlib import sha256
 from importlib.resources import files
 
 from fourthgraph.bsv.script import asm
-from fourthgraph.compiler.formula.search import enumerate_orders
+from fourthgraph.compiler.formula.search import enumerate_orders, select_polynomial_formula
 from fourthgraph.compiler.script.builder import ScriptBuilder
-from fourthgraph.compiler.script.graph import Graph, ResidueBlock
+from fourthgraph.compiler.script.graph import Graph
 
 U = 0xd201000000010000  # Absolute value of the negative BLS12-381 seed.
 R = U**4 - U**2 + 1
@@ -34,21 +34,23 @@ def fp2_alternatives(preferred):
 
 
 class HostField:
-    @staticmethod
-    def add(a, b):
-        return (a + b) % Q
+    modulus = Q
 
-    @staticmethod
-    def sub(a, b):
-        return (a - b) % Q
+    @classmethod
+    def add(cls, a, b):
+        return (a + b) % cls.modulus
 
-    @staticmethod
-    def mul(a, b):
-        return a * b % Q
+    @classmethod
+    def sub(cls, a, b):
+        return (a - b) % cls.modulus
 
-    @staticmethod
-    def reduce(a):
-        return a % Q
+    @classmethod
+    def mul(cls, a, b):
+        return a * b % cls.modulus
+
+    @classmethod
+    def reduce(cls, a):
+        return a % cls.modulus
 
 
 @cache
@@ -58,6 +60,8 @@ def opcode(name):
 
 class ScriptField:
     """Signed residues are sufficient at arithmetic boundaries inside Script."""
+
+    host = HostField
 
     def __init__(self, inputs, *, chronicle=False, assert_checks=False, fp2_rules=FP2_RULES, fp2_selection="uniform",
                  compact_booleans=False):
@@ -69,6 +73,10 @@ class ScriptField:
         self.fp2_selection = fp2_selection
         self.fp2_choices = Counter()
 
+    @property
+    def modulus(self):
+        return self.host.modulus
+
     def value(self, a):
         return self.graph.integer(a) if type(a) is int else a
 
@@ -77,7 +85,7 @@ class ScriptField:
 
     def add(self, a, b):
         if type(a) is type(b) is int:
-            return HostField.add(a, b)
+            return self.host.add(a, b)
         if a == 0:
             return b
         if b == 0:
@@ -86,7 +94,7 @@ class ScriptField:
 
     def sub(self, a, b):
         if type(a) is type(b) is int:
-            return HostField.sub(a, b)
+            return self.host.sub(a, b)
         if a == b:
             return 0
         if b == 0:
@@ -97,7 +105,7 @@ class ScriptField:
 
     def mul(self, a, b):
         if type(a) is type(b) is int:
-            return HostField.mul(a, b)
+            return self.host.mul(a, b)
         if a == 0 or b == 0:
             return 0
         if a == 1:
@@ -110,29 +118,29 @@ class ScriptField:
             return self.op("OP_2MUL", a)
         return self.op("OP_MUL", a, b)
 
-    def _inline_fp2(self, rules, limbs):
-        formula, _ = fp2_kernel(rules)
+    def inline_fp2(self, formula, limbs):
         operations = {"int+": self.add, "int-": self.sub, "int*": self.mul}
         return formula.inline(limbs, lambda name, *args: operations[name](*args))
 
-    def multiply2(self, *limbs):
-        if self.fp2_selection == "uniform":
-            return self._inline_fp2(self.fp2_rules, limbs)
+    def select_fp2(self, candidates, limbs):
         active = self.graph
 
-        def inline(rules, graph):
+        def inline(formula, graph):
             self.graph = graph
             try:
-                return self._inline_fp2(rules, limbs)
+                return self.inline_fp2(formula, limbs)
             finally:
                 self.graph = active
 
-        # The Fp2 formulas contain only polynomial operations, so a trial
-        # graph can use the same definitions as the active residue block.
-        graph = active.graph if isinstance(active, ResidueBlock) else active
-        rules, results = graph.select_expansion(fp2_alternatives(self.fp2_rules), inline)
-        self.fp2_choices[rules] += 1
+        choice, results = select_polynomial_formula(active, candidates, inline)
+        self.fp2_choices[choice] += 1
         return results
+
+    def multiply2(self, *limbs):
+        if self.fp2_selection == "uniform":
+            return self.inline_fp2(fp2_kernel(self.fp2_rules)[0], limbs)
+        candidates = ((rules, fp2_kernel(rules)[0]) for rules in fp2_alternatives(self.fp2_rules))
+        return self.select_fp2(candidates, limbs)
 
     def half_digit(self, digit):
         # MSM digits are nonnegative and occupy at most two bits.
@@ -140,13 +148,13 @@ class ScriptField:
 
     def reduce(self, a):
         if type(a) is int:
-            return a % Q
-        return self.graph.remainder(a, self.value(Q), reuse=self.checks is not None)
+            return a % self.modulus
+        return self.graph.remainder(a, self.value(self.modulus), reuse=self.checks is not None)
 
     @contextmanager
     def residue_block(self):
         graph = self.graph
-        self.graph = graph.residue_block(Q)
+        self.graph = graph.residue_block(self.modulus)
         try:
             yield
         finally:
@@ -172,16 +180,22 @@ class ScriptField:
     def nonzero(self, a):
         return self.op("OP_0NOTEQUAL", self.reduce(a))
 
-    def compile(self, *, compact=False):
+    def compile(self, *, compact=False, reorder=True):
         if self.checks is None:
             return self.graph.emit((self.value(self.valid),), compact=compact)
         # Packet setup checks lengths before the graph runs. Its fixed-slice
         # reads and arithmetic have no dependency on the surrounding stack.
-        return self.graph.emit_assertions(self.checks, compact=compact, reorder=compact)
+        return self.graph.emit_assertions(self.checks, compact=compact, reorder=compact and reorder)
 
 
 class Tower:
-    """Fp2 = Fp[i], i² = -1, Fp6 = Fp2[v], v³ = 1+i, Fp12 = Fp6[w], w² = v."""
+    """BLS12 tower with v³ = xi and w² = v. The defaults are BLS12-381."""
+
+    quadratic_nonresidue = -1
+
+    @property
+    def frobenius_factors(self):
+        return FROBENIUS
 
     def __init__(self, field, *, sparse=False, defer_reductions=False, mul2_kernel=None, direct_lines=False):
         self.fp = field
@@ -213,14 +227,28 @@ class Tower:
         f = self.fp
         ac, bd = f.mul(a[0], b[0]), f.mul(a[1], b[1])
         cross = f.mul(f.add(*a), f.add(*b))
-        return self.reduce2((f.sub(ac, bd), f.sub(f.sub(cross, ac), bd)))
+        real = f.sub(ac, bd) if self.quadratic_nonresidue == -1 else f.add(ac, f.mul(self.quadratic_nonresidue, bd))
+        return self.reduce2((real, f.sub(f.sub(cross, ac), bd)))
 
     def square2(self, a):
         f = self.fp
-        return self.reduce2((f.mul(f.add(*a), f.sub(*a)), f.mul(2, f.mul(*a))))
+        if self.quadratic_nonresidue == -1:
+            real = f.mul(f.add(*a), f.sub(*a))
+        else:
+            ar, ai = a
+            real = f.add(f.mul(ar, ar), f.mul(self.quadratic_nonresidue, f.mul(ai, ai)))
+        return self.reduce2((real, f.mul(2, f.mul(*a))))
 
     def xi(self, a):
         return self.fp.sub(*a), self.fp.add(*a)
+
+    def normalize_fixed_line(self, line):
+        """Scale a fixed affine line by a nonzero Fp factor at build time."""
+        intercept, slope = line
+        if intercept[1] == 0:
+            return intercept, slope, 1
+        factor = pow(intercept[1], -1, self.fp.modulus)
+        return self.scale2(intercept, factor), self.scale2(slope, factor), factor
 
     def conjugate2(self, a):
         return a[0], self.fp.sub(0, a[1])
@@ -331,7 +359,7 @@ class Tower:
 
     def frobenius12(self, a):
         return tuple(
-            tuple(self.mul2(self.conjugate2(coefficient), FROBENIUS[2 * index + parity])
+            tuple(self.mul2(self.conjugate2(coefficient), self.frobenius_factors[2 * index + parity])
                   for index, coefficient in enumerate(part))
             for parity, part in enumerate(a)
         )
@@ -349,11 +377,15 @@ HOST = Tower(HostField())
 
 
 def power2(value, exponent):
+    return tower_power2(HOST, value, exponent)
+
+
+def tower_power2(tower, value, exponent):
     result = ONE2
     for bit in bin(exponent)[2:]:
-        result = HOST.square2(result)
+        result = tower.square2(result)
         if bit == "1":
-            result = HOST.mul2(result, value)
+            result = tower.mul2(result, value)
     return result
 
 

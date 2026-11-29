@@ -1,5 +1,6 @@
 """Same-source differential checks for the formula builder's public pass options."""
 
+from dataclasses import replace
 from itertools import product
 from operator import add, mul, sub
 from pathlib import Path
@@ -9,6 +10,8 @@ import unittest
 from fourthgraph.bsv.evaluate import evaluate
 from fourthgraph.bsv.script import asm, encode_num
 from fourthgraph.compiler.script_builder import ScriptBuilder
+from fourthgraph.compiler.formula.search import select_polynomial_formula
+from fourthgraph.compiler.stack_schedule import Graph
 from fourthgraph.compiler.source import CompileError
 
 
@@ -58,6 +61,46 @@ formula: product ( limb limb limb limb -- wide wide )
             self.assertEqual(calls, ["int*", "int*", "int-", "int*", "int*", "int+"])
         with self.assertRaisesRegex(ValueError, "outside its input interval"):
             kernel.inline((10, 0, 0, 0), lower)
+
+    def test_same_source_fp2_products_match_independent_integer_arithmetic(self):
+        root = Path(__file__).resolve().parents[1]
+        source = root / "src/fourthgraph/stdlib/bls12-381-fp2.fth"
+        entry = "bls-fp2-product"
+        original = ScriptBuilder.from_file(source, formula_passes=("stack",))
+        expanded = ScriptBuilder.from_file(
+            source, formula_passes=("stack",), experimental_rules=("expand-cross-products",),
+        )
+        old, new = original.formula_ir[entry], expanded.formula_ir[entry]
+        self.assertEqual(old.polynomial_contract, new.polynomial_contract)
+        self.assertNotEqual(old.returns, new.returns)
+        for a, b, c, d in product((-(1 << 374), 0, 1 << 374), repeat=4):
+            stack = list(map(encode_num, (a, b, c, d)))
+            expected = list(map(encode_num, (a*c - b*d, a*d + b*c)))
+            for builder in (original, expanded):
+                self.assertEqual(evaluate(builder.emit(entry, b""), stack), (expected, []))
+
+    def test_polynomial_selection_requires_matching_contracts_and_closed_arithmetic(self):
+        formula = ScriptBuilder(SOURCE, formula_passes=("stack",)).formula_ir[ENTRY]
+        different_contract = formula.bind_input(0, 1)
+        non_polynomial = replace(formula, steps=(*formula.steps[:-1], replace(formula.steps[-1], operation="int-rem")))
+        for candidate, error in ((different_contract, "same typed stack contract"),
+                                 (non_polynomial, "closed integer arithmetic")):
+            with self.assertRaisesRegex(ValueError, error):
+                select_polynomial_formula(Graph(formula.input_count), ((0, formula), (1, candidate)), self.fail)
+
+    def test_polynomial_input_interval_recomputes_bounds_without_changing_the_expression(self):
+        original = ScriptBuilder(SOURCE, formula_passes=("stack",)).formula_ir[ENTRY]
+        widened = original.with_polynomial_input_interval(-1000, 1000)
+        self.assertEqual(original.returns, widened.returns)
+        self.assertEqual([(step.operation, step.args) for step in original.steps],
+                         [(step.operation, step.args) for step in widened.steps])
+        self.assertNotEqual(original.polynomial_contract, widened.polynomial_contract)
+        operands = (1000, -1000, 1000, 1000)
+        expected = coordinate_and_tangent(*operands)
+        operations = {"int+": add, "int-": sub, "int*": mul}
+        self.assertEqual(widened.inline(operands, lambda name, *args: operations[name](*args)), expected)
+        with self.assertRaisesRegex(ValueError, "outside its input interval"):
+            original.inline(operands, self.fail)
 
     def test_passes_preserve_exact_signed_results_and_both_stacks(self):
         values = (-128, -1, 0, 1, 127)
