@@ -1,15 +1,33 @@
 """Formula values, source provenance and integer range proofs."""
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from fourthgraph.compiler.ranges import Slot, primitive_outputs
 from fourthgraph.compiler.wordsets import PRIMITIVES
 
 
-ARITHMETIC = {"int+", "int-", "int*", "int-rem"}
+POLYNOMIAL = {"int+", "int-", "int*"}
+ARITHMETIC = POLYNOMIAL | {"int-rem"}
 GENESIS_NUM_BYTES = 750_000
+MAX_POLYNOMIAL_STEPS = 128
+MAX_POLYNOMIAL_TERMS = 256
+MAX_POLYNOMIAL_DEGREE = 16
+MAX_POLYNOMIAL_COEFFICIENT_BITS = 4096
+MAX_POLYNOMIAL_WORK = 16_384
+
+
+def _add_polynomial_term(terms, monomial, coefficient):
+    coefficient += terms.get(monomial, 0)
+    if len(monomial) > MAX_POLYNOMIAL_DEGREE or coefficient.bit_length() > MAX_POLYNOMIAL_COEFFICIENT_BITS:
+        raise ValueError("polynomial equivalence limit exceeded")
+    if coefficient:
+        terms[monomial] = coefficient
+        if len(terms) > MAX_POLYNOMIAL_TERMS:
+            raise ValueError("polynomial equivalence limit exceeded")
+    else:
+        terms.pop(monomial, None)
 
 
 @dataclass(frozen=True)
@@ -97,10 +115,65 @@ class Formula:
                        *origins[self.input_count:])
         return Formula(inputs, tuple(steps), tuple(slots[index] for index in self.returns), origins)
 
+    def with_polynomial_input_interval(self, low, high):
+        """Recompute bounds for inlining with a caller-proven input interval."""
+        if type(low) is not int or type(high) is not int or low > high:
+            raise ValueError("expected a finite polynomial input interval")
+        self.polynomial_contract
+        inputs = Slot("script-int", (low, high))
+        steps = [replace(step, bounds=inputs) for step in self.steps[:self.input_count]]
+        for step in self.steps[self.input_count:]:
+            if step.args:
+                bounds, = primitive_outputs(PRIMITIVES[step.operation], tuple(steps[arg].bounds for arg in step.args))
+                step = replace(step, bounds=bounds)
+            steps.append(step)
+        if magnitude_bits(steps) >= GENESIS_NUM_BYTES * 8:
+            raise ValueError("polynomial operands exceed the Script integer bound")
+        return replace(self, steps=tuple(steps))
+
     def lower(self, *, optimize=False, specialized=False, passes=None, trace=None):
         from fourthgraph.compiler.formula.lowering import lower_formula
 
         return lower_formula(self, optimize=optimize, specialized=specialized, passes=passes, trace=trace)
+
+
+    @cached_property
+    def polynomial_contract(self):
+        """Declared stack contract for a closed polynomial over Script integers."""
+        if any(step.operation not in POLYNOMIAL | {"input", "literal"}
+               or step.bounds.kind != "script-int" or step.bounds.bounds is None for step in self.steps):
+            raise ValueError("polynomial selection requires closed integer arithmetic with finite bounds")
+        return (tuple(step.bounds for step in self.steps[:self.input_count]),
+                tuple(self.steps[index].bounds for index in self.returns))
+
+    @cached_property
+    def polynomial_outputs(self):
+        """Expand ordered returns over Z with input slots as independent variables."""
+        self.polynomial_contract
+        if len(self.steps) > MAX_POLYNOMIAL_STEPS:
+            raise ValueError("polynomial equivalence limit exceeded")
+        values = {index: {(index,): 1} for index in range(self.input_count)}
+        remaining_work = MAX_POLYNOMIAL_WORK
+        for index, step in self._inline_steps:
+            terms = {}
+            if step.operation == "literal":
+                _add_polynomial_term(terms, (), step.immediate)
+            else:
+                left, right = (values[arg] for arg in step.args)
+                if step.operation == "int*":
+                    remaining_work -= len(left) * len(right)
+                    if remaining_work < 0:
+                        raise ValueError("polynomial equivalence limit exceeded")
+                    for a, x in left.items():
+                        for b, y in right.items():
+                            _add_polynomial_term(terms, tuple(sorted(a + b)), x * y)
+                else:
+                    terms.update(left)
+                    sign = -1 if step.operation == "int-" else 1
+                    for monomial, coefficient in right.items():
+                        _add_polynomial_term(terms, monomial, sign * coefficient)
+            values[index] = terms
+        return tuple(tuple(sorted(values[index].items())) for index in self.returns)
 
 
 def magnitude_bits(steps):

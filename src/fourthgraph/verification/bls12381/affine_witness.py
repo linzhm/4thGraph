@@ -1,6 +1,5 @@
 """Affine Groth16 layouts with checked slopes and optional committed pairing lines."""
 
-from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import sha256
 from itertools import chain
@@ -12,12 +11,11 @@ from .verifier import (
     proof_stack, public_packet, read_proof, require_affine, unpack_packet, unpack_public,
 )
 from fourthgraph.bsv.script import asm, number, push
-from fourthgraph.compiler.kernels.curve_windows import SignedRadix4Window, double_from_affine_slope, signed_radix4
+from fourthgraph.verification.msm import MSM_TABLES, MsmWindow, signed_msm_points, signed_msm_windows
 
 AFFINE_LAYOUTS = ("affine-inline", "affine-witness")
 LAYOUTS = ("projective", *AFFINE_LAYOUTS, "projective-cofactor")
 MSM_STRATEGIES = ("unsigned-radix4", "signed-radix4")
-MSM_TABLES = ("points", "doubling-slopes", "deferred-doubling-slopes")
 MILLER_REDUCTIONS = ("per-operation", "per-step", "per-round", "split-chord", "split-chord-residue")
 MILLER_KERNELS = ("cross-products", "direct-normalized")
 IDENTITY = (0, 0)
@@ -28,14 +26,6 @@ def encode_fields(values):
     return b"".join(value.to_bytes(FIELD_BYTES, "little") for value in values)
 
 
-@dataclass(frozen=True)
-class MsmWindow:
-    index: int
-    bit: int
-    points: tuple
-    signed: SignedRadix4Window | None = None
-
-
 def msm_windows(key, sources, *, strategy=MSM_STRATEGIES[0]):
     """Fixed-base tables shared by the compiler and witness generator."""
     curve = Curve(HOST)
@@ -44,14 +34,7 @@ def msm_windows(key, sources, *, strategy=MSM_STRATEGIES[0]):
         if base is None:
             continue
         if strategy == "signed-radix4":
-            for window, digits in enumerate(signed_radix4(source.limit - 1)):
-                if digits.maximum_magnitude == 1:
-                    yield MsmWindow(index, window * 2, (base,), digits)
-                else:
-                    twice = curve.add_host(base, base)
-                    yield MsmWindow(index, window * 2, (base, twice), digits)
-                    if digits.carry:
-                        base = curve.add_host(twice, twice)
+            yield from signed_msm_windows(curve, index, base, source.limit - 1)
             continue
         for bit in range(0, source.bits, 2):
             if source.bits - bit == 1:
@@ -209,57 +192,6 @@ def checked_normalized_b_line(curve, point, other, slope, *, doubling):
     return (nx, curve.reduce(ny)), (intercept, slope)
 
 
-def double_msm_point(field, point, trusted_point, *, defer_reductions):
-    host = Curve(HOST)
-    _, (_, slope) = host.affine_line(trusted_point, trusted_point, doubling=True)
-    # Give the compiler the slope as a shared Script value. A constant-folded
-    # square here would materialize a second full-width field literal.
-    slope = field.value(slope)
-    if defer_reductions:
-        # A full public scalar needs at most 256 table doublings. The x
-        # recurrence increases by at most one bit per doubling after the
-        # slope square, and y uses only a constant times x plus its old value.
-        with field.residue_block():
-            return double_from_affine_slope(field, point, slope)
-    return double_from_affine_slope(field, point, slope)
-
-
-def signed_msm_points(f, slots, public, windows, *, table):
-    scalars = {index: value for (index, _), value in zip(slots, public, strict=True)}
-    derive = table != "points"
-    defer_reductions = table == "deferred-doubling-slopes"
-    bases = {}
-
-    def divmod_script(value, radix):
-        return f.op("OP_DIV", value, radix), f.op("OP_MOD", value, radix)
-
-    for window in windows:
-        index, points, step = window.index, window.points, window.signed
-        shifted = defer_reductions and step.carry
-        digit, scalars[index] = step.split(scalars[index], add=f.add, sub=f.sub, divide=divmod_script,
-                                          shifted=shifted)
-        point = points[0]
-        if derive:
-            point = bases.get(index)
-            if point is None:
-                point = tuple(map(f.value, points[0]))
-        if len(points) == 2:
-            twice = f.op("OP_NUMEQUAL", digit, 3 if shifted else 2)
-            doubled = (double_msm_point(f, point, points[0], defer_reductions=defer_reductions)
-                       if derive else points[1])
-            px, py = (f.select(twice, high, low) for low, high in zip(point, doubled, strict=True))
-            if derive and step.carry:
-                # The next radix-4 window's base is four times this base.
-                bases[index] = double_msm_point(f, doubled, points[1], defer_reductions=defer_reductions)
-            if shifted:
-                py = f.op("OP_IF OP_NEGATE OP_ENDIF", py, f.op("OP_NOT", digit))
-            elif step.carry:
-                negative = f.op("OP_LESSTHAN", digit, 0)
-                py = f.select(negative, f.sub(0, py), py)
-            point = px, py
-        yield digit, point, shifted
-
-
 class AffineStages(VerifierStages):
     def __init__(self, key, sources, *, lines_in_witness, chronicle=False, optimize=False, fp2_rules=FP2_RULES,
                  fp2_selection="uniform", msm=MSM_STRATEGIES[0], msm_table=MSM_TABLES[0],
@@ -320,7 +252,8 @@ class AffineStages(VerifierStages):
         f = self.field
         acc = fold_msm(self.key, self.sources) or IDENTITY
         defer_reductions = self.msm_table == "deferred-doubling-slopes"
-        points = signed_msm_points(f, self.slots, public, self.windows, table=self.msm_table)
+        scalars = ((index, value) for (index, _), value in zip(self.slots, public, strict=True))
+        points = signed_msm_points(f, Curve(HOST), scalars, self.windows, table=self.msm_table)
         for offset, (digit, point, shifted) in enumerate(points):
             acc = add_msm_window(f, acc, point, digit, self.trace.read(offset), bounded=True,
                                  defer_reductions=defer_reductions, shifted=shifted)
