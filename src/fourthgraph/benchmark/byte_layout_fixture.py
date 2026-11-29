@@ -1,10 +1,10 @@
 """Exercise independent and combined byte-layout bindings against a byte oracle."""
 
-from pathlib import Path
+from importlib.resources import files
 from random import Random
 
 from fourthgraph.bsv.script import push
-from fourthgraph.compiler.byte_layout import ByteLayoutBuilder
+from fourthgraph.compiler.kernels.byte_layout import ByteLayoutBuilder
 from .formula_fixture import check_outputs
 
 
@@ -17,7 +17,7 @@ class ByteLayoutFixture:
     def source(implementation):
         if implementation != ByteLayoutFixture.name:
             raise ValueError("byte-layout has one frozen caller")
-        return (Path(__file__).with_name("fixtures") / "byte-layout.fth").read_bytes()
+        return (files(__package__).joinpath("fixtures") / "byte-layout.fth").read_bytes()
 
     @staticmethod
     def builder(source):

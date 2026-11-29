@@ -43,6 +43,11 @@ class InstallTests(unittest.TestCase):
             self.assertEqual(build["input_range_checks"], "emitted")
             self.assertEqual(build["rewrites"][0]["rule"], "integer-remainder-in-range")
             self.assertTrue(bytes.fromhex(build["script_hex"]))
+            failed = subprocess.run([sys.executable, "-I", str(compiler), "build", "--request", "-"],
+                                    input='{"options":{"optimize":"safe","optimize":"safe"}}',
+                                    text=True, capture_output=True, **options)
+            self.assertEqual(failed.returncode, 2)
+            self.assertEqual(json.loads(failed.stdout)["diagnostic"]["message"], "duplicate JSON key 'optimize'")
             help_text = subprocess.check_output([sys.executable, "-I", str(report), "--help"], **options)
             self.assertIn(b"--output-dir", help_text)
 

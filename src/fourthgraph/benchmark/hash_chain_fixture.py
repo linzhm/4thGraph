@@ -1,10 +1,10 @@
 """Compare SHA-256 repetition plans against the Python hash oracle."""
 
 from hashlib import sha256, shake_256
-from pathlib import Path
+from importlib.resources import files
 
 from fourthgraph.bsv.script import push
-from fourthgraph.compiler.hash_chain import HashChainBuilder
+from fourthgraph.compiler.kernels.hash_chain import HashChainBuilder
 from .formula_fixture import check_outputs
 
 
@@ -17,7 +17,7 @@ class HashChainFixture:
     def source(implementation):
         if implementation != HashChainFixture.name:
             raise ValueError("hash-chain has one frozen caller")
-        return (Path(__file__).with_name("fixtures") / "hash-chain.fth").read_bytes()
+        return (files(__package__).joinpath("fixtures") / "hash-chain.fth").read_bytes()
 
     @staticmethod
     def builder(source):
