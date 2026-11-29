@@ -93,6 +93,76 @@ class CPNVerifyPathTests(unittest.TestCase):
         self.assertFalse(set(batches[0]) & set(batches[1]))
 
     @unittest.skipUnless(engine_available(), "requires pinned chain-gang")
+    def test_archived_replay_rejects_unmapped_spends_of_graph_utxos(self):
+        for step_index, place in ((0, "alice-300"), (1, "bob-received")):
+            with self.subTest(place=place):
+                spec, candidate = deepcopy(self.spec), deepcopy(self.candidate)
+                transition = spec["graph"]["transitions"][step_index]
+                step = candidate["steps"][step_index]
+                transition["inputs"] = [arc for arc in transition["inputs"]
+                                        if arc["name"] not in ("input_a", "opening_a")]
+                del transition["metadata"]["input_vins"]["input_a"]
+                del transition["metadata"]["evidence_for"]["opening_a"]
+                spend = step["openings"].pop("opening_a")
+                spec["requirements"]["targets"].append({"place": place, "outpoint": spend["outpoint"]})
+                spec["joint_relations"] = []
+                candidate["joint_results"] = []
+                code, result = self.run_path(spec, candidate, mode="simulate")
+                self.assertEqual(code, 0, result)
+                self.assertTrue(result["path"]["reached"])
+                code, result = self.run_path(spec, candidate, mode="scripts")
+                self.assertEqual(code, 1, result)
+                self.assertIn(f'undeclared spend of CPN outpoint {spend["outpoint"]}', result["reason"])
+
+    def test_firing_respects_capacity_of_final_target_place(self):
+        spec = deepcopy(self.spec)
+        target = next(place for place in spec["graph"]["places"] if place["name"] == "carol-received")
+        target["initial"] = 1
+        target["metadata"]["outpoint"] = "11" * 32 + ":0"
+        code, result = self.run_path(spec)
+        self.assertEqual(code, 1, result)
+        self.assertIn("t2 exceeds capacity of place carol-received", result["reason"])
+
+    def test_firing_can_refill_a_place_it_consumes_from(self):
+        spec = deepcopy(self.spec)
+        first, second = spec["graph"]["transitions"]
+        first["outputs"][0]["place"] = "alice-300"
+        second["inputs"][0]["place"] = "alice-300"
+        code, result = self.run_path(spec)
+        self.assertEqual(code, 0, result)
+        self.assertTrue(result["path"]["reached"])
+
+    def test_chronicle_height_is_required_for_scripts_and_validated_when_supplied(self):
+        spec = deepcopy(self.spec)
+        del spec["chronicle_activation_height"]
+        code, result = self.run_path(spec, mode="simulate")
+        self.assertEqual(code, 0, result)
+        code, result = self.run_path(spec, mode="scripts")
+        self.assertEqual(code, 1, result)
+        self.assertIn("script replay requires chronicle_activation_height", result["reason"])
+
+        for invalid in (None, True, "2", -1, 2**64):
+            with self.subTest(height=invalid):
+                spec["chronicle_activation_height"] = invalid
+                code, result = self.run_path(spec, mode="scripts")
+                self.assertEqual(code, 1, result)
+                self.assertIn("chronicle_activation_height must be an unsigned 64-bit integer", result["reason"])
+
+    @unittest.skipUnless(engine_available(), "requires pinned chain-gang")
+    def test_replay_uses_author_declared_chronicle_height_for_each_transaction(self):
+        from fourthgraph.bsv.chain_gang import validate_at_heights
+
+        spec = deepcopy(self.spec)
+        spec["chronicle_activation_height"] = 100
+        spec_path = self.folder / "spec.json"
+        spec_path.write_text(json.dumps(spec))
+        with patch("fourthgraph.bsv.chain_gang.validate_at_heights", wraps=validate_at_heights) as validate:
+            result, code = check(spec_path, EXAMPLE / "candidate.json", archive_path=ARCHIVE)
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["script"]["chronicle_activation_height"], 100)
+        self.assertEqual([call.kwargs["activation_height"] for call in validate.call_args_list], [100, 100])
+
+    @unittest.skipUnless(engine_available(), "requires pinned chain-gang")
     def test_real_two_transfer_path_and_separate_parent_ports(self):
         code, result = self.run_path(mode="scripts")
         self.assertEqual(code, 0, result)
@@ -102,6 +172,7 @@ class CPNVerifyPathTests(unittest.TestCase):
         self.assertTrue(result["path"]["required_coverage"])
         self.assertFalse(result["path"]["all_graph_paths_checked"])
         self.assertEqual(result["script"]["status"], "passed")
+        self.assertEqual(result["script"]["chronicle_activation_height"], 2)
         self.assertEqual(result["path"]["target_state"], "matched_archived_output")
         self.assertEqual(result["script"]["target_states"][0]["state"]["amount_sats"], 1000)
         self.assertEqual([row["inputs"] for row in result["script"]["transitions"]], [4, 4])

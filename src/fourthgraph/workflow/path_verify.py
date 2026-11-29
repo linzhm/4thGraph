@@ -5,6 +5,7 @@ The author-supplied spec is the trust policy; archive inclusion and current
 unspent status are outside this check.
 """
 import argparse
+from collections import Counter
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -145,10 +146,15 @@ def _domains(rows, base):
 
 
 def _spec(raw, base):
-    spec = _object(_json(raw), ("schema_version", "graph", "requirements", "domains", "joint_relations", "archive_sha256"))
+    spec = _object(_json(raw), ("schema_version", "graph", "requirements", "domains", "joint_relations", "archive_sha256"),
+                   ("chronicle_activation_height",))
     if type(spec["schema_version"]) is not int or spec["schema_version"] != 1:
         raise PathError("unsupported path spec version")
     _hash(spec["archive_sha256"])
+    if "chronicle_activation_height" in spec:
+        activation = spec["chronicle_activation_height"]
+        if type(activation) is not int or not 0 <= activation < 2**64:
+            raise PathError("chronicle_activation_height must be an unsigned 64-bit integer")
     net = parse_net(spec["graph"])
     domains = _domains(spec["domains"], base)
     places = {place.name: place for place in net.places}
@@ -304,11 +310,12 @@ def _register_spent_outpoints(seen, outpoints):
     seen.update(current)
 
 
-def _replay_scripts(spec, steps, archive_path):
+def _replay_scripts(spec, steps, archive_path, tracked_outpoints):
     from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
     from fourthgraph.bsv.differential import is_chain_gang_script_rejection
-    from fourthgraph.bsv.transaction import Transaction
+    from fourthgraph.bsv.transaction import Outpoint, Transaction
 
+    activation = spec["chronicle_activation_height"]
     try:
         metadata = chain_metadata()
         if metadata.get("commit") != CONTEXT_PIN:
@@ -333,7 +340,8 @@ def _replay_scripts(spec, steps, archive_path):
             if parsed.txid_wire() in parents:
                 raise PathError("duplicate archived parent transaction")
             parents[parsed.txid_wire()] = (parsed, parent["height"], parent["index"])
-        _register_spent_outpoints(spent, (item.outpoint() for item in tx.inputs))
+        input_outpoints = [Outpoint(item.txid, item.vout).text() for item in tx.inputs]
+        _register_spent_outpoints(spent, input_outpoints)
         heights = []
         for item in tx.inputs:
             if item.txid not in parents or item.vout >= len(parents[item.txid][0].outputs):
@@ -345,15 +353,19 @@ def _replay_scripts(spec, steps, archive_path):
         if set(parents) != {item.txid for item in tx.inputs}:
             raise PathError("archive has an unrelated parent")
         for port, vin in info["input_vins"].items():
-            if vin >= len(tx.inputs) or values[port] != f"{tx.inputs[vin].txid[::-1].hex()}:{tx.inputs[vin].vout}":
+            if vin >= len(input_outpoints) or values[port] != input_outpoints[vin]:
                 raise PathError(f"actual prevout mismatch at {transition.name}:{port}")
+        mapped_vins = set(info["input_vins"].values())
+        for vin, outpoint in enumerate(input_outpoints):
+            if vin not in mapped_vins and outpoint in tracked_outpoints:
+                raise PathError(f"undeclared spend of CPN outpoint {outpoint} at {transition.name} vin {vin}")
         for port, vout in info["output_vouts"].items():
             if vout >= len(tx.outputs) or step["outputs"][port] != f"{tx.txid()}:{vout}":
                 raise PathError(f"actual output mismatch at {transition.name}:{port}")
             produced[step["outputs"][port]] = tx.outputs[vout]
         try:
             validate_at_heights(tx, tuple(x[0] for x in parents.values()),
-                                spend_height=packet["payment"]["height"], activation_height=2,
+                                spend_height=packet["payment"]["height"], activation_height=activation,
                                 utxo_heights=tuple(heights))
         except Exception as error:
             if is_chain_gang_script_rejection(error):
@@ -384,6 +396,7 @@ def _replay_scripts(spec, steps, archive_path):
         checked_targets.append({"place": target["place"], "outpoint": target["outpoint"],
                                 "status": "matched_archived_output", "state": actual})
     return {"status": "passed", "engine": metadata, "transitions": results, "target_states": checked_targets,
+            "chronicle_activation_height": activation,
             "scope": "complete input Script replay with archived parent bytes and recorded heights"}
 
 
@@ -398,6 +411,8 @@ def check(spec_path, candidate_path, *, archive_path=None, mode="scripts", simul
         raise PathError("unsupported candidate version")
     if mode not in ("scripts", "simulate"):
         raise PathError("unsupported verification mode")
+    if mode == "scripts" and "chronicle_activation_height" not in spec:
+        raise PathError("script replay requires chronicle_activation_height in the author-supplied spec")
     model = _semantic(graph)
     places = {p.name: p for p in graph.places}
     transitions = {t.name: t for t in graph.transitions}
@@ -442,6 +457,9 @@ def check(spec_path, candidate_path, *, archive_path=None, mode="scripts", simul
         output_ids = [f"{call}:{arc.name}" for arc in transition.outputs]
         marking = model.fire(marking, name, bindings, output_ids,
                              lambda _transition, _inputs: tuple(x.encode() for x in values) + (1,))
+        for place, count in Counter(token.place for token in marking.tokens).items():
+            if count > places[place].capacity:
+                raise PathError(f"transition {name} exceeds capacity of place {place}")
         visited.append(name)
         records.append({"transition": transition, "step": step, "values": selected})
     reached = all(any(t.place == x["place"] and t.value.decode() == x["outpoint"] for t in marking.tokens)
@@ -524,7 +542,7 @@ def check(spec_path, candidate_path, *, archive_path=None, mode="scripts", simul
     if mode == "scripts":
         if archive_path is None:
             raise PathError("script replay requires an archive")
-        report["script"] = _replay_scripts(spec, records, archive_path)
+        report["script"] = _replay_scripts(spec, records, archive_path, seen_values)
         if report["script"]["target_states"]:
             report["path"]["target_state"] = "matched_archived_output"
     report["status"] = "simulation_only" if required_simulated or mode == "simulate" else "partial"
