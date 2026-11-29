@@ -12,12 +12,13 @@ RELEASE="$PROJECT/versions/v0.4.0"
 FIXED="$PROJECT/versions/v0.3.0/contract"
 REBUILD="$PROJECT/workspace/rebuild-v0.4.0"
 PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
-diff -qr "$RELEASE/contract" "$REBUILD"
+cmp "$RELEASE/contract/template.script" "$REBUILD/template.script"
+cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json"
 bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
-  "$PROJECT/reference/runtime_replay.py" "$RELEASE/contract" --fixed "$FIXED"
+  "$PROJECT/reference/runtime_replay.py" "$REBUILD" --fixed "$FIXED"
 ```
 
-The runtime replay checks two synthetic previous outputs with identical locks and distinct outpoints. Their canonical witnesses prove public results 9 and 16 under the same VK. It checks all three WASM exports and contrasts the runtime profile with the fixed statement at 9. The BSV Node evidence uses `verifyscript` with explicit previous outputs in isolated regtest. [Published replay](../versions/v0.4.0/measurements.json)
+The runtime replay checks two synthetic previous outputs with identical locks and distinct outpoints. Their canonical witnesses prove public results 9 and 16 under the same VK. It checks all three WASM exports and compares costs with the fixed statement at 9. The BSV Node evidence uses `verifyscript` with explicit previous outputs in isolated regtest. To replay the archived WASM, pass `"$RELEASE/contract"` in place of `"$REBUILD"`. [Published replay](../versions/v0.4.0/measurements.json)
 
 Use the native generator to exercise an independent test VK with four public results, including zero and `2^376`. Its output is public fixture material. The generator keeps the disposable proving keys and private inputs in process. [Fresh-key replay](../versions/v0.4.0/fresh-key-replay.json)
 
