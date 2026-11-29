@@ -610,6 +610,49 @@ with open(os.environ['QUADRATIC_GUARD_MARKER'], 'w') as f:
             self.assertEqual({item.name for item in destination.iterdir()}, {'foreign'})
             self.assertEqual({item.name for item in root.iterdir()}, {'new'})
 
+    def test_late_empty_directory_preserves_identity(self):
+        from fourthgraph.workflow import quadratic_package
+        with TemporaryDirectory(prefix='4thgraph-late-empty-') as temporary:
+            root = Path(temporary)
+            destination = root / 'new'
+            identity = []
+            original = quadratic_package._rename_new_directory
+            def race(source, target):
+                target.mkdir()
+                identity.append(target.stat().st_ino)
+                return original(source, target)
+            with patch.object(quadratic_package, '_rename_new_directory', side_effect=race):
+                with self.assertRaises(OSError):
+                    quadratic_package.build_forth_quadratic(SOURCE, destination)
+            self.assertTrue(destination.is_dir())
+            self.assertEqual(destination.stat().st_ino, identity[0])
+            self.assertEqual(list(destination.iterdir()), [])
+            self.assertEqual({item.name for item in root.iterdir()}, {'new'})
+
+    def test_late_symlink_is_not_replaced_or_followed(self):
+        from fourthgraph.workflow import quadratic_package
+        with TemporaryDirectory(prefix='4thgraph-late-link-') as temporary:
+            root = Path(temporary)
+            real = root / 'real'
+            real.mkdir()
+            (real / 'sentinel').write_bytes(b'caller data')
+            original = quadratic_package._rename_new_directory
+            for link_target in (real, root / 'missing'):
+                with self.subTest(target=link_target.name):
+                    destination = root / ('new-' + link_target.name)
+                    def race(source, target):
+                        target.symlink_to(link_target, target_is_directory=True)
+                        return original(source, target)
+                    with patch.object(quadratic_package, '_rename_new_directory', side_effect=race):
+                        with self.assertRaises(OSError):
+                            quadratic_package.build_forth_quadratic(SOURCE, destination)
+                    self.assertTrue(destination.is_symlink())
+                    self.assertEqual(destination.readlink(), link_target)
+            self.assertFalse((root / 'missing').exists())
+            self.assertEqual((real / 'sentinel').read_bytes(), b'caller data')
+            self.assertEqual({item.name for item in real.iterdir()}, {'sentinel'})
+            self.assertEqual({item.name for item in root.iterdir()}, {'new-real', 'new-missing', 'real'})
+
     def test_package_does_not_overwrite_existing_certificate(self):
         path = self.home / 'existing-certificate.json'
         path.write_text('keep existing', encoding='utf-8')
