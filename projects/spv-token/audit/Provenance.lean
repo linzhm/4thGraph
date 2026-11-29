@@ -1,5 +1,4 @@
 /-
-  UNCHECKED DRAFT. Lean is not available in the authoring environment.
   This finite model is an audit aid, not a proof about compiled Script.
 -/
 namespace TokenProvenance
@@ -25,8 +24,8 @@ inductive Consumes : Outpoint → Outpoint → Prop where
   | issue : Consumes .minted .issuanceAnchor
   | transfer : Consumes .transferred .minted
   | fee : Consumes .feeDescendant .feeChange
-  | mergeLeft : Consumes .merged .minted
-  | mergeRight : Consumes .merged .transferred
+  | mergeLeft : Consumes .merged .transferred
+  | mergeRight : Consumes .merged .feeDescendant
 
 /-- Transaction ancestry alone is indifferent to the asset role of a vout. -/
 inductive BitcoinAncestor : Outpoint → TransactionId → Prop where
@@ -48,10 +47,10 @@ def appearance : Outpoint → Nat × Nat × Nat
 
 theorem identical_appearance : appearance .minted = appearance .feeDescendant := rfl
 
-/-- Only these model transitions have an authenticated creation rule. -/
+/-- These candidate transitions still require provenance for every measured parent. -/
 inductive ApprovedCreation : List Outpoint → Outpoint → Prop where
   | transfer : ApprovedCreation [.minted] .transferred
-  | merge : ApprovedCreation [.minted, .transferred] .merged
+  | merge : ApprovedCreation [.transferred, .feeDescendant] .merged
 
 /-- The issuance root is a single authorized outpoint. Every measured parent
     of an approved transition must already have authenticated asset provenance. -/
@@ -71,5 +70,12 @@ theorem fee_descendant_not_asset : ¬ AssetOrigin .feeDescendant := by
   intro origin
   cases origin with
   | transition rule _ => cases rule
+
+theorem one_authenticated_parent_is_insufficient : ¬ AssetOrigin .merged := by
+  intro origin
+  cases origin with
+  | transition rule allParents =>
+    cases rule
+    exact fee_descendant_not_asset (allParents .feeDescendant (by simp))
 
 end TokenProvenance
