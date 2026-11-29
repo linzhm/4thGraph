@@ -22,7 +22,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn verify-path \
 报告刻意分开以下结果：
 
 - `path.reached`、`required_coverage` 是针对提交引用的图执行结果，终点可达并不代替必经迁移检查；`all_graph_paths_checked` 始终为 `false`。
-- `script.status: passed` 表示归档交易的全部输入 Script 复放通过，并检查对应 outpoint；这不检查区块包含证明或当前 UTXO 集。
+- `script.status: passed` 表示归档交易的全部输入 Script 复放通过，并检查对应 outpoint；复放还会检查所选交易所有输入的 outpoint 是否重复，包括 CPN 业务端口之外的输入。这只检查提供的路径，不证明区块包含或当前 UTXO 状态。
 - `forth.status: references_only` 只检查来源文件摘要和词定义名称，不解析导入、不编译、不执行 Forth，因此不能声称复放的 Script 由这些词编译而来。
 - 联合关系的参与方、域、规则、公开或私有输入、结果和调用/端口引用仅作结构检查。私有引用的摘要不是已验证的承诺；输出引用也不构成密码学绑定。报告中的 `simulated` 不表示实际 MPC、证明、正确性或隐私得到验证。
 - 样例的联合关系是可选的，所以 Script 复放后整体状态为 `partial`、`verified: false`。若规范要求联合结果，则缺失或模拟结果会拒绝；`--simulate-joint` 允许查看模拟结果，但返回码为 2，仍不是验证通过。

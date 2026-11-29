@@ -22,7 +22,7 @@ The example transfers from Alice to Bob and then Carol. Each transaction has fou
 The report separates these results:
 
 - `path.reached` and `required_coverage` describe graph execution over supplied references; reaching the target does not replace checking required transitions. `all_graph_paths_checked` is always `false`.
-- `script.status: passed` means every input Script in the archived transactions passed replay and matching outpoints were checked. Block inclusion and the current UTXO set are not checked.
+- `script.status: passed` means every input Script in the archived transactions passed replay and matching outpoints were checked. The replay rejects repeated outpoints across every input in the selected transactions, including inputs outside CPN business ports. This is a check of the supplied path, not proof of block inclusion or current UTXO status.
 - `forth.status: references_only` checks source digests and definition names only. Imports are not resolved and Forth is not compiled or executed, so the report does not claim those words compiled to the replayed Script.
 - Joint participants, domains, rules, public or private inputs, results and call/port references receive structural checks only. A digest of a private reference is not a verified commitment, and an output reference does not establish cryptographic binding. `simulated` does not mean actual MPC, proof, correctness or privacy was verified.
 - The example's joint relation is optional, so successful Script replay has overall `partial` and `verified: false`. If the spec requires a joint result, a missing or simulated result is rejected. `--simulate-joint` permits displaying a simulation with exit code 2; it is still not verified.

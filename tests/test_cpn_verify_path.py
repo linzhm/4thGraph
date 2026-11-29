@@ -9,8 +9,10 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
+from fourthgraph.workflow.path_verify import PathError, _register_spent_outpoints, check
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "projects/workflow-examples/spv-path"
@@ -44,6 +46,34 @@ class CPNVerifyPathTests(unittest.TestCase):
         result = subprocess.run(command, cwd=ROOT, env=os.environ.copy(), capture_output=True, text=True)
         self.assertTrue(result.stdout, result.stderr)
         return result.returncode, json.loads(result.stdout)
+
+    def test_all_input_outpoints_are_registered_across_transactions(self):
+        # Opaque labels represent all inputs, including inputs outside CPN ports.
+        seen = set()
+        _register_spent_outpoints(seen, iter((b"business-a:0", b"fee-a:0")))
+        _register_spent_outpoints(seen, iter((b"business-a:1", b"fee-b:0")))
+        self.assertEqual(len(seen), 4)
+        with self.assertRaisesRegex(PathError, "across multiple transactions"):
+            _register_spent_outpoints(seen, iter((b"business-b:0", b"fee-a:0")))
+        self.assertNotIn(b"business-b:0", seen)
+        with self.assertRaisesRegex(PathError, "transaction consumes a duplicate outpoint"):
+            _register_spent_outpoints(set(), iter((b"same:0", b"same:0")))
+
+    @unittest.skipUnless(engine_available(), "requires pinned chain-gang")
+    def test_archived_replay_registers_every_input_not_just_cpn_ports(self):
+        batches = []
+
+        def capture(seen, outpoints):
+            batch = list(outpoints)
+            batches.append(batch)
+            _register_spent_outpoints(seen, batch)
+
+        with patch("fourthgraph.workflow.path_verify._register_spent_outpoints", side_effect=capture):
+            result, code = check(EXAMPLE / "spec.json", EXAMPLE / "candidate.json", archive_path=ARCHIVE)
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["script"]["status"], "passed")
+        self.assertEqual([len(batch) for batch in batches], [4, 4])
+        self.assertFalse(set(batches[0]) & set(batches[1]))
 
     @unittest.skipUnless(engine_available(), "requires pinned chain-gang")
     def test_real_two_transfer_path_and_separate_parent_ports(self):

@@ -297,6 +297,17 @@ def _archive(path, expected):
     return _json(decoded)
 
 
+def _register_spent_outpoints(seen, outpoints):
+    """Reject input reuse across the selected transactions, not just CPN ports."""
+    inputs = list(outpoints)
+    current = set(inputs)
+    if len(current) != len(inputs):
+        raise PathError("transaction consumes a duplicate outpoint")
+    if current & seen:
+        raise PathError("selected path consumes an outpoint across multiple transactions")
+    seen.update(current)
+
+
 def _replay_scripts(spec, steps, archive_path):
     from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
     from fourthgraph.bsv.chain_gang import validate_at_heights
@@ -307,7 +318,7 @@ def _replay_scripts(spec, steps, archive_path):
     if metadata.get("commit") != CONTEXT_PIN:
         raise PathError("chain-gang does not match the required pin")
     archive = _archive(archive_path, spec["archive_sha256"])
-    results, produced = [], {}
+    results, produced, spent = [], {}, set()
     for row in steps:
         transition, step, values = row["transition"], row["step"], row["values"]
         info = transition.metadata
@@ -323,8 +334,7 @@ def _replay_scripts(spec, steps, archive_path):
             if parsed.txid_wire() in parents:
                 raise PathError("duplicate archived parent transaction")
             parents[parsed.txid_wire()] = (parsed, parent["height"], parent["index"])
-        if len({item.outpoint() for item in tx.inputs}) != len(tx.inputs):
-            raise PathError("transaction consumes a duplicate outpoint")
+        _register_spent_outpoints(spent, (item.outpoint() for item in tx.inputs))
         heights = []
         for item in tx.inputs:
             if item.txid not in parents or item.vout >= len(parents[item.txid][0].outputs):
