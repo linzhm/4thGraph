@@ -36,6 +36,36 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 
 For witness generation supply `--proof`, `--public`, and `--packet-output` alongside `--dynamic-public`. To regenerate disposable gnark inputs, run `go run . /absolute/path/to/fixture.json` from `reference/gnark` and pass that path as `--fixture` to `reference/replay_public.py`. See [toolchain setup](#reproduce).
 
+## Common project contract ABI
+
+The v1 packages expose `build_lock`, `recognize`, `prepare_spend`, and `assemble_unlock` via `4thgraph.project-contract/1`. The v0.6.0 fused Script and its template ID are byte-identical across the legacy and v1 adapters. Approve each v1 manifest by its own digest. Call `build_lock` with `template = profile + "@" + template_id` and `params = {}`. The manifest commits the VK, Forth sources, Chronicle era, input codec and arity through the compiler descriptor. The peer supplies the complete ordered public vector in the proof packet, with unsigned 32-byte little-endian scalars. Slot `i` corresponds to the coefficient `IC[i+1]`.
+
+Pass the actual parent outpoint, amount and lock to `recognize`. Use path `verify` and the unsigned candidate in `prepare_spend`. The SDK checks the returned candidate digest and preimage independently and rechecks them when assembling. Pass one proof packet in `authorizations` to `assemble_unlock`. The packet is 8 base-field limbs for proof A/B/C, 12 for the residue hint, 2 for the affine `VK_x` claim, then the ordered scalars. Each base-field limb is 48 bytes, unsigned little-endian. The reference adapter generates the hint and claim from gnark v0.14.0 / gnark-crypto v0.19.0 fixture data. The WASM checks packet shape and canonical limbs. Script checks the points, auxiliary claims and pairing equation. The ForkID preimage binds the SDK's preparation to a candidate. The proof-only Script authenticates the public vector. Applications supply any link between the vector and transaction or business state. [v1 lock and replay digests](../versions/v0.6.0/project-abi-v1/index.json) · [Common ABI](../../../docs/project-contracts.md)
+
+From the repository root, run the one-input fixture by omitting `--fixture`, or pass the five-input fixture as shown below. Remove the node wrapper and `--node` for offline chain-gang replay. The direct build reproduces all six package files with Go 1.25.14. Use a fresh output directory.
+
+```sh
+export PYTHONPATH=src:.
+project=projects/groth16-bls12-377
+fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
+mkdir -p workspace/377-v1
+jq '.bls12_377.vk' "$fixture" > workspace/377-v1/vk.json
+python3 "$project/reference/build.py" --dynamic-public --abi-v1 --public-plan compact-fused \
+  --verification-key workspace/377-v1/vk.json --output workspace/377-v1/bundle
+REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$project/reference/replay_public.py" --abi-v1 --public-plan compact-fused \
+  --fixture "$fixture" --node --samples 3 --output workspace/377-v1/five-regtest
+```
+
+BSV Node 1.2.3 mined two spends per arity. Median times are per spend from three samples. Stack payload was measured in the development evaluator. `prepare_spend` rejected a mismatched outpoint and assembly rejected stale preparations and noncanonical packets. Encodable wrong-key, swapped-statement and invalid-point packets assembled and failed independent Script verification. [One-input receipt](../versions/v0.6.0/project-abi-v1/one-regtest.json) · [Five-input receipt](../versions/v0.6.0/project-abi-v1/five-regtest.json)
+
+| Arity | Lock | Witness | Deployment + spend | Peak stack payload | chain-gang | Node Script RPC | Generate packet |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 270,152 B | 1,091 B | 271,476–271,477 B | 37,495 B | 36.51–38.43 ms | 100.07–119.90 ms | 416.06–429.68 ms |
+| 5 | 423,151 B | 1,219 B | 424,603–424,604 B | 37,492 B | 49.62–49.94 ms | 140.48–143.48 ms | 418.95–545.73 ms |
+
+The legacy v0.6.0 package remains archived under its original identity. Use commit `296d5363483ddbdea3a04754bc3bb6bc9ae2847e` to rebuild the original legacy WASM, which predates the v1 SDK integration.
+
 ## Fixed-VK compression in v0.6.0
 
 Select `--dynamic-public --public-plan compact` for the signed radix-4 MSM with deferred affine doubling slopes and direct sparse Fp6 products. The signed windows and mixed homogeneous addition are shared with BLS12-381. Each table starts from a VK point already checked to be in G1. The additions stay in the odd prime-order subgroup, where two operands cannot differ by a two-torsion point. The Script still binds the affine claim to the full ordered vector. [Shared MSM lowering](../../../src/fourthgraph/verification/msm.py)

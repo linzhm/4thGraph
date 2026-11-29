@@ -36,6 +36,36 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 
 构建见证时与 `--dynamic-public` 一起指定 `--proof`、`--public` 和 `--packet-output`。要用一次性 gnark 密钥生成新夹具，可在 `reference/gnark` 目录运行 `go run . /absolute/path/to/fixture.json`，再调用 `reference/replay_public.py --fixture` 指定生成的文件。 [依赖环境](verification.en.md#reproduce)
 
+## 通用项目合约 ABI
+
+v1 包通过 `4thgraph.project-contract/1` 提供 `build_lock`、`recognize`、`prepare_spend` 和 `assemble_unlock`。旧适配器和 v1 适配器共用同一份 v0.6.0 融合版锁脚本及模板 ID，分别按清单摘要批准。调用 `build_lock` 时传入 `template = profile + "@" + template_id` 和 `params = {}`。清单通过编译器描述承诺 VK、Forth 源码、Chronicle 规则、编解码和输入个数。公开向量按声明顺序放进证明包，每项为 32 字节无符号小端编码，第 `i` 项对应 `IC[i+1]`。
+
+向 `recognize` 提供真实 prevout 的 outpoint、金额和锁。使用 `verify` 路径和实际待装配交易调用 `prepare_spend`。SDK 重新计算候选交易摘要和预映像，装配时再次核对。向 `assemble_unlock` 的 `authorizations` 传一个证明包，顺序为 A/B/C 的 8 个基域坐标、12 个余数提示分量、2 个仿射 `VK_x` 声明分量，再接按序排列的公开标量。每个基域分量为 48 字节无符号小端。参考适配器使用 gnark v0.14.0 / gnark-crypto v0.19.0 的夹具生成提示和声明。WASM 检查结构与规范编码，Script 检查点、辅助声明和配对等式。ForkID 预映像用于 SDK 候选绑定。公开向量与真实交易或业务状态的关系由应用定义。 [v1 包和回执摘要](../versions/v0.6.0/project-abi-v1/index.json) · [通用 ABI](../../../docs/project-contracts.zh-CN.md)
+
+从仓库根目录运行。省略 `--fixture` 使用一元夹具。去掉节点启动命令和 `--node` 可独立跑 chain-gang。直接构建用 Go 1.25.14 重建包中六个文件，请使用新的输出目录。
+
+```sh
+export PYTHONPATH=src:.
+project=projects/groth16-bls12-377
+fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
+mkdir -p workspace/377-v1
+jq '.bls12_377.vk' "$fixture" > workspace/377-v1/vk.json
+python3 "$project/reference/build.py" --dynamic-public --abi-v1 --public-plan compact-fused \
+  --verification-key workspace/377-v1/vk.json --output workspace/377-v1/bundle
+REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$project/reference/replay_public.py" --abi-v1 --public-plan compact-fused \
+  --fixture "$fixture" --node --samples 3 --output workspace/377-v1/five-regtest
+```
+
+一元和五元各两笔花费在 BSV Node 1.2.3 出块。下表中位耗时对每笔花费采样三次，栈载荷由开发求值器计量。准备阶段拒绝错 outpoint，装配阶段拒绝过期准备材料和非规范包。能编码的错 VK、交换声明与无效点通过装配，随后被独立 Script 引擎拒绝。 [一元回执](../versions/v0.6.0/project-abi-v1/one-regtest.json) · [五元回执](../versions/v0.6.0/project-abi-v1/five-regtest.json)
+
+| 输入数 | 锁 | 见证 | 部署 + 花费 | 栈载荷峰值 | chain-gang | 节点 Script RPC | 生成证明包 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 270,152 B | 1,091 B | 271,476–271,477 B | 37,495 B | 36.51–38.43 ms | 100.07–119.90 ms | 416.06–429.68 ms |
+| 5 | 423,151 B | 1,219 B | 424,603–424,604 B | 37,492 B | 49.62–49.94 ms | 140.48–143.48 ms | 418.95–545.73 ms |
+
+旧版 v0.6.0 包保留原有标识。要逐字节重建 v1 SDK 接入前的旧 WASM，请使用提交 `296d5363483ddbdea3a04754bc3bb6bc9ae2847e`。
+
 ## v0.6.0 固定 VK 压缩
 
 用 `--dynamic-public --public-plan compact` 选择有符号基 4、延迟约减的仿射倍点斜率表和稀疏 Fp6 直接乘法。窗口和混合齐次点加法与 BLS12-381 共用。表的起点取自已经检查过的 VK 子群点，累加中的点位于奇数素数阶子群。Script 仍将仿射声明绑定到完整的有序公开向量。 [共享 MSM 实现](../../../src/fourthgraph/verification/msm.py)

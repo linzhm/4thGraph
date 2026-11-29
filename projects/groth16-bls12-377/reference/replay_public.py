@@ -1,12 +1,13 @@
 """Replay two ordered gnark statements against one compiled fixed-VK BLS12-377 lock."""
 
 import argparse
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
 
 from build import PROJECT, build_bundle
-from replay import FIXTURE, SOURCE, call_wasm, digest, measured, read_case, replay, replace_limb
+from replay import FIXTURE, SOURCE, call_wasm, digest, measured, read_case, replay, replace_limb, transactions
 from fourthgraph.benchmark.validation import CONTEXT_PIN, Node, chain_metadata
 from fourthgraph.bsv.script import push
 from fourthgraph.verification.bls12377.build import (
@@ -17,6 +18,7 @@ from fourthgraph.verification.bls12377.template import (
     CLAIM_PACKET_BYTES, FIELD_BYTES, PACKET_BYTES, SCALAR_BYTES, canonical_json, g1, g2,
     encode_limbs, linear_combination, public_proof_packet, read_key,
 )
+from fourthgraph.workflow.project_contract import ProjectContract
 
 PUBLIC_SOURCE = PROJECT / "forth/verifier-public.fth"
 
@@ -63,6 +65,66 @@ def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, lega
     return constructed, witnesses, report
 
 
+def exercise_project_wasm(bundle, descriptor, script, packets, malformed, controls, node):
+    manifest = bundle / "manifest.json"
+    host = ProjectContract(manifest, digest(manifest.read_bytes()))
+    identity = descriptor["profile"] + "@" + descriptor["template_id"]
+    lock, build_ms = measured(host.build_lock, identity, {})
+    if lock != script:
+        raise ValueError("build_lock differs from the compiler output")
+    report = {"manifest_sha256": host.digest, "build_lock": {"status": "Built", "wall_ms": build_ms}}
+
+    def check(label, method, request, status):
+        result, elapsed = measured(host.call, method, request)
+        if result["status"] != status:
+            raise ValueError(f"{label} returned {result['status']}, expected {status}")
+        report[label] = {"status": status, "wall_ms": elapsed}
+        return result
+
+    check("wrong_template_id", "build_lock", {"template": descriptor["profile"] + "@" + "00" * 32,
+                                               "params": {}}, "UnknownTemplate")
+    check("runtime_vk", "build_lock", {"template": identity, "params": {"vk": "00"}}, "InvalidParameters")
+    witnesses, candidates = {}, {}
+    for name, packet in packets.items():
+        label = "first" if name == "target" else "second"
+        candidate = transactions(f"377-v1-{label}", lock, node)
+        parent, draft, _, _ = candidate
+        candidates[name] = candidate
+        request = host.request(parent, draft, 0, "verify")
+        check(f"recognize_{name}", "recognize", {"prevout": request["prevout"]}, "Match")
+        prep, elapsed = measured(host.prepare, parent, draft, 0, "verify")
+        report[f"prepare_{name}"] = {"status": "Prepared", "wall_ms": elapsed, "candidate": prep["candidate"]}
+        assemble = {**request, "prepared": prep, "authorizations": [packet.hex()]}
+        result = check(f"assemble_{name}", "assemble_unlock", assemble, "Assembled")
+        witnesses[name] = bytes.fromhex(result["unlock"])
+        if witnesses[name] != push(packet):
+            raise ValueError("assemble_unlock changed the canonical witness bytes")
+        if name != "target":
+            continue
+        bad_prevout = {**request["prevout"], "lock": (lock + b"\x61").hex()}
+        check("mutated_lock", "recognize", {"prevout": bad_prevout}, "NoMatch")
+        check("missing_prevout_amount", "recognize", {"prevout": {**request["prevout"], "amount": None}},
+              "MissingContext")
+        mutated = host.request(parent, replace(draft, locktime=draft.locktime + 1), 0, "verify")
+        check("stale_candidate", "assemble_unlock", {**assemble, "transaction": mutated["transaction"]},
+              "CandidateMismatch")
+        check("stale_prevout_amount", "assemble_unlock", {**assemble, "prevout": {
+            **request["prevout"], "amount": request["prevout"]["amount"] + 1}}, "CandidateMismatch")
+        check("wrong_outpoint", "prepare_spend", {**request, "prevout": {
+            **request["prevout"], "outpoint": "00" * 36}}, "CandidateMismatch")
+        check("extra_authorization", "assemble_unlock", {**assemble, "authorizations": [packet.hex()] * 2},
+              "InvalidWitnessEncoding")
+        for control, data in malformed.items():
+            check(control, "assemble_unlock", {**assemble, "authorizations": [data.hex()]}, "InvalidWitnessEncoding")
+        for control, data in controls.items():
+            if control in malformed:
+                continue
+            result = check(control, "assemble_unlock", {**assemble, "authorizations": [data.hex()]}, "Assembled")
+            if bytes.fromhex(result["unlock"]) != push(data):
+                raise ValueError(f"WASM modified Script control {control}")
+    return lock, witnesses, report, candidates
+
+
 def changed_statements(public):
     statements = {}
     for index, scalar in enumerate(public):
@@ -82,7 +144,7 @@ def bind_control_statement(key, packet, public):
     return packet[:PACKET_BYTES] + encode_limbs((0, 0) if claim is None else claim) + scalars
 
 
-def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None):
+def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, abi_v1=False):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
         raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
@@ -96,7 +158,9 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None):
         raise ValueError("fixture must exercise two statements and a second VK for the first statement")
     statement_controls = changed_statements(first)
 
-    packets = {name: public_proof_packet(key, *cases[name]) for name in ("target", "other_statement")}
+    packets, packet_ms = {}, {}
+    for name in ("target", "other_statement"):
+        packets[name], packet_ms[name] = measured(public_proof_packet, key, *cases[name])
     wrong_vk_packet = public_proof_packet(wrong_key, *cases["other_key"])
     a, b = packets.values()
     if a == b:
@@ -109,7 +173,7 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None):
     if legacy_descriptor["template_id"] == descriptor["template_id"] or lock == legacy_lock:
         raise ValueError("the fixed statement and fixed-VK profiles must have distinct locks and IDs")
     bundle = output / "bundle"
-    manifest, bundle_ms = measured(build_bundle, bundle, lock, descriptor)
+    manifest, bundle_ms = measured(build_bundle, bundle, lock, descriptor, abi_v1=abi_v1)
     malformed = {
         "missing_public_scalar": a[:-SCALAR_BYTES],
         "extra_public_scalar": a + bytes(SCALAR_BYTES),
@@ -117,9 +181,6 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None):
         "claim_at_fp_modulus": replace_limb(a, PACKET_BYTES // FIELD_BYTES, Q),
         "truncated_packet": a[:-1],
     }
-    lock, witnesses, wasm = exercise_wasm(bundle, manifest, descriptor, lock, packets, malformed,
-                                         legacy_lock, previous_public)
-
     g2x, g2y = g2(record["g2_outside_subgroup"])
     controls = {
         # Keep the valid claim for the other statement so the mismatch reaches the pairing check.
@@ -144,12 +205,21 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None):
             proof_coordinate_at_fp_modulus=replace_limb(a, 0, Q),
             changed_residue_hint=replace_limb(a, 8, (int.from_bytes(a[8 * FIELD_BYTES:9 * FIELD_BYTES], "little") + 1) % Q),
         )
+    candidates = {}
+    if abi_v1:
+        lock, witnesses, wasm, candidates = exercise_project_wasm(bundle, descriptor, lock, packets, malformed,
+                                                                 controls, node)
+    else:
+        lock, witnesses, wasm = exercise_wasm(bundle, manifest, descriptor, lock, packets, malformed,
+                                             legacy_lock, previous_public)
     controls = {name: push(packet) for name, packet in controls.items()}
     controls["extra_stack_item"] = b"\x51" + witnesses["target"]
     if capture is not None:
         controls["empty_unlock"] = b""
-    one = replay("377-fixed-vk-first", lock, witnesses["target"], controls, node, samples, capture=capture)
-    two = replay("377-fixed-vk-second", lock, witnesses["other_statement"], {}, node, samples, capture=capture)
+    one = replay("377-fixed-vk-first", lock, witnesses["target"], controls, node, samples, capture=capture,
+                 candidate=candidates.get("target"))
+    two = replay("377-fixed-vk-second", lock, witnesses["other_statement"], {}, node, samples, capture=capture,
+                 candidate=candidates.get("other_statement"))
     legacy_controls = {"fixed_statement_crossed": push(b[:PACKET_BYTES])} if capture is not None else {}
     legacy = replay("377-fixed-statement", legacy_lock, push(a[:PACKET_BYTES]), legacy_controls,
                     node, samples, capture=capture)
@@ -160,6 +230,7 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None):
         "fixture_sha256": digest(raw), "samples": samples, "chain_gang": engine,
         "node_version": node.version if node else None, "template": descriptor, "bundle": manifest,
         "compile_ms": compile_ms, "bundle_build_ms": bundle_ms, "wasm": wasm,
+        "proof_packet_ms": packet_ms,
         "changed_statements": {name: list(map(str, public)) for name, public in statement_controls.items()},
         "statements": [{"public": list(map(str, signals)), **evidence}
                        for signals, evidence in zip((first, second), (one, two), strict=True)],
@@ -174,6 +245,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--public-plan", choices=PUBLIC_PLANS, default=PUBLIC_BASELINE)
+    parser.add_argument("--abi-v1", action="store_true", help="assemble the actual candidates with the project ABI")
     parser.add_argument("--node", action="store_true", help="fund and mine on an isolated BSV regtest node")
     args = parser.parse_args()
     if args.samples < 1:
@@ -181,7 +253,7 @@ def main():
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
     if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
         raise ValueError("the replay requires fresh peerless regtest")
-    report = run(args.fixture, args.output, node, args.samples, plan=args.public_plan)
+    report = run(args.fixture, args.output, node, args.samples, plan=args.public_plan, abi_v1=args.abi_v1)
     path = args.output / "replay.json"
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(path)

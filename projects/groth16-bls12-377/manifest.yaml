@@ -23,9 +23,9 @@ sections:
       - Script 验证公开输入与固定 IC 点的线性组合，再验证 Groth16 配对等式。编译器与 BLS12-381 共用有符号窗口 MSM，支持融合 γ 线。 [Forth 入口](forth/verifier-public.fth) · [验证说明](docs/verification.zh-CN.md)
   integration:
     en:
-      - 'The WASM module exports `recognize`, `construct_lock`, and `assemble_unlock` for the exact compiler descriptor. The calling application supplies transaction or state binding when needed. [WASM ABI](docs/verification.en.md#fixed-vk-and-spend-time-public-inputs) · [Package manifest](versions/v0.6.0/contract/manifest.json) · [WASM](versions/v0.6.0/contract/verifier.wasm) · [Lock](versions/v0.6.0/contract/template.script) · [Fused package](versions/v0.6.0/contract-fused/manifest.json)'
+      - 'The common project contract ABI recognizes the exact lock, rebuilds it, binds preparation to the actual spend candidate and assembles the proof packet. Script verifies the proof and its ordered public inputs. [ABI and reproduction](docs/verification.en.md#common-project-contract-abi) · [v1 packages and receipts](versions/v0.6.0/project-abi-v1/index.json) · [Legacy packages](versions/v0.6.0/manifest.json)'
     zh-CN:
-      - 'WASM 的 `recognize`、`construct_lock` 和 `assemble_unlock` 共用编译器生成的精确模板描述。交易或状态绑定由调用应用实现。 [WASM ABI](docs/verification.zh-CN.md) · [包清单](versions/v0.6.0/contract/manifest.json) · [WASM](versions/v0.6.0/contract/verifier.wasm) · [锁脚本](versions/v0.6.0/contract/template.script) · [融合版清单](versions/v0.6.0/contract-fused/manifest.json)'
+      - '通用项目合约 ABI 识别并重建精确锁字节，将准备材料绑定到实际花费候选，并装配证明包。Script 验证证明和按序排列的公开输入。 [ABI 与复现](docs/verification.zh-CN.md#通用项目合约-abi) · [v1 包与回执](versions/v0.6.0/project-abi-v1/index.json) · [旧包](versions/v0.6.0/manifest.json)'
   reproduction:
     en:
       - Run from the checkout root with Python 3.11+, Go 1.25+, Node.js, jq, ecdsa, and the Chronicle-pinned chain-gang binding. [Toolchain setup](docs/verification.en.md#reproduce) · [Raw chain-gang acceptance fixture](docs/verification.en.md#raw-chain-gang-acceptance-fixture)

@@ -46,7 +46,7 @@ Run from the checkout root with Python 3.11+, Go 1.25+, Node.js, jq, ecdsa, and 
 
 ## Developer and wallet integration
 
-The WASM module exports `recognize`, `construct_lock`, and `assemble_unlock` for the exact compiler descriptor. The calling application supplies transaction or state binding when needed. [WASM ABI](docs/verification.en.md#fixed-vk-and-spend-time-public-inputs) · [Package manifest](versions/v0.6.0/contract/manifest.json) · [WASM](versions/v0.6.0/contract/verifier.wasm) · [Lock](versions/v0.6.0/contract/template.script) · [Fused package](versions/v0.6.0/contract-fused/manifest.json)
+The common project contract ABI recognizes the exact lock, rebuilds it, binds preparation to the actual spend candidate and assembles the proof packet. Script verifies the proof and its ordered public inputs. [ABI and reproduction](docs/verification.en.md#common-project-contract-abi) · [v1 packages and receipts](versions/v0.6.0/project-abi-v1/index.json) · [Legacy packages](versions/v0.6.0/manifest.json)
 
 ## Complete transactions and stack measurements
 

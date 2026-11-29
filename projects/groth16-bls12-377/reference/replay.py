@@ -25,8 +25,6 @@ from fourthgraph.verification.bls12377.template import (
     FIELD_BYTES, PACKET_BYTES, canonical_json, encode_limbs, g1, g2, proof_packet,
     read_key, read_proof, read_public,
 )
-from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier, SOURCE as SOURCE381
-from fourthgraph.verification.bls12381.verifier import PACKET_BYTES as PACKET_BYTES381, public_signals
 
 FIXTURE = PROJECT / "versions/v0.1.0/fixture.json"
 SOURCE = PROJECT / "forth/verifier.fth"
@@ -161,8 +159,9 @@ def verdict(witness, parent, draft, context, node, expected, samples=0):
     }
 
 
-def replay(label, lock, unlock, controls, node, samples, *, capture=None, offline_context=None):
-    parent, draft, context, admission = transactions(label, lock, node, offline_context=offline_context)
+def replay(label, lock, unlock, controls, node, samples, *, capture=None, offline_context=None, candidate=None):
+    parent, draft, context, admission = (candidate if candidate is not None else
+                                         transactions(label, lock, node, offline_context=offline_context))
     negative = {name: verdict(witness, parent, draft, context, node, False) for name, witness in controls.items()}
     accepted = verdict(unlock, parent, draft, context, node, True, samples=samples)
     if capture is not None:
@@ -274,6 +273,9 @@ def run(output, node, samples, *, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA,
         ))
     compact = replay("377-compact", lock, unlock, controls, node, samples)
     baseline_report = replay("377-baseline", baseline, unlock, {}, node, samples)
+
+    from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier, SOURCE as SOURCE381
+    from fourthgraph.verification.bls12381.verifier import PACKET_BYTES as PACKET_BYTES381, public_signals
 
     match381 = fixture["bls12_381_comparison"]
     fixed381 = public_signals(canonical_json(match381["public"]))

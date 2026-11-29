@@ -46,7 +46,7 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 
 ## 开发和钱包接入
 
-WASM 的 `recognize`、`construct_lock` 和 `assemble_unlock` 共用编译器生成的精确模板描述。交易或状态绑定由调用应用实现。 [WASM ABI](docs/verification.zh-CN.md) · [包清单](versions/v0.6.0/contract/manifest.json) · [WASM](versions/v0.6.0/contract/verifier.wasm) · [锁脚本](versions/v0.6.0/contract/template.script) · [融合版清单](versions/v0.6.0/contract-fused/manifest.json)
+通用项目合约 ABI 识别并重建精确锁字节，将准备材料绑定到实际花费候选，并装配证明包。Script 验证证明和按序排列的公开输入。 [ABI 与复现](docs/verification.zh-CN.md#通用项目合约-abi) · [v1 包与回执](versions/v0.6.0/project-abi-v1/index.json) · [旧包](versions/v0.6.0/manifest.json)
 
 ## 完整交易与栈测量
 

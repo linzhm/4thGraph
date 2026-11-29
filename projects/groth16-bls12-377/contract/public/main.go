@@ -107,6 +107,11 @@ func validLimbs(data, modulus []byte) bool {
 	return true
 }
 
+func validPacket(packet []byte) bool {
+	return len(packet) == desc.PacketBytes && validLimbs(packet[:claimBytes], fpModulus) &&
+		validLimbs(packet[claimBytes:], frModulus)
+}
+
 func recognize(r request) result {
 	if !r.only("profile", "template_id", "lock") {
 		return result{Status: "InvalidRequest"}
@@ -137,27 +142,11 @@ func assemble(r request) result {
 		return result{Status: "TemplateMismatch"}
 	}
 	packet, ok := canonicalHex(r["packet"])
-	if !ok || len(packet) != desc.PacketBytes || !validLimbs(packet[:claimBytes], fpModulus) ||
-		!validLimbs(packet[claimBytes:], frModulus) {
+	if !ok || !validPacket(packet) {
 		return result{Status: "InvalidWitnessEncoding"}
 	}
 	witness := contractabi.Push(packet)
 	return result{Status: "Assembled", Template: template, Unlock: &witness}
-}
-
-//go:wasmexport recognize
-func recognizeABI(length uint32) uint64 {
-	return contractabi.RunJSON(length, request{}, result{Status: "InvalidRequest"}, recognize)
-}
-
-//go:wasmexport construct_lock
-func constructABI(length uint32) uint64 {
-	return contractabi.RunJSON(length, request{}, result{Status: "InvalidRequest"}, construct)
-}
-
-//go:wasmexport assemble_unlock
-func assembleABI(length uint32) uint64 {
-	return contractabi.RunJSON(length, request{}, result{Status: "InvalidRequest"}, assemble)
 }
 
 func init() {

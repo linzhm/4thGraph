@@ -1,0 +1,22 @@
+{
+  "abi": "4thgraph.project-contract/1",
+  "script_release": "0.6.0",
+  "profiles": {
+    "1": {
+      "archive": "one-input.zip",
+      "archive_sha256": "3f82cfdf7d3edc7d2040f82fe3b669dce98158be62168644ba8f8ff1384598a8",
+      "manifest_sha256": "3e4ba718e5f086916c29bb6d18f13be6550d9b5cd6aed7f385183c5fbe08b2c0",
+      "template_id": "dd6837cc7776760f503dea9cab245ceaae407fd64f2a6e41756384951282a813",
+      "replay": "one-regtest.json",
+      "replay_sha256": "e6a3a6e17404cbc005ca33c5a9e947b72ea2f107e18ccdd9df3e5f72f225d70b"
+    },
+    "5": {
+      "archive": "five-input.zip",
+      "archive_sha256": "83a9f9aacdd039d1e51fa32e01eb690031aae069e707b005efc81ad7b6285ef7",
+      "manifest_sha256": "5c16e1ddded670a8b63173f87ce2cc52b33d0e0ef19910eb4a4b0c7dfa382f7d",
+      "template_id": "65c0927ded4beace9a4d10f48eed1bbe7b607e4706d798f60266ce54144a4193",
+      "replay": "five-regtest.json",
+      "replay_sha256": "c06660f4a513312e55091b714abab2e0c68f997d25c03b08c6f2dd4b62ac6cb5"
+    }
+  }
+}
