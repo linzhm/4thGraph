@@ -28,6 +28,30 @@ PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/test_runtime_chain_g
 
 The fixtures replay serialized parent and spend pairs. They cover multiple runtime values under identical locking bytes, swapped statements with residues recomputed for the supplied input, exact stack and field encodings, malformed and small-order proof points, and residue changes. Valid inputs at zero and `2^376` use a frozen independent test VK and public gnark proofs. The `r+9` and `r` aliases retain the valid proof and residue for `9` and `0`, respectively, so their rejection exercises the scalar range check. [Tests](../reference/test_runtime_chain_gang.py) · [Boundary proof fixtures](../versions/v0.5.0/fixtures/runtime-boundary-proofs.json)
 
+### Acceptance across the public interfaces
+
+Run from the repository root with the same pinned toolchain as above. The chain-gang run checks all three WASM exports, replays complete transactions, and rebuilds every release through v0.5.0 byte for byte.
+
+```sh
+PROJECT=projects/groth16-bw6-761
+PYTHONPATH=src:. python3 "$PROJECT/reference/acceptance.py" --chain-gang-only
+```
+
+| Interface | Acceptance cases |
+| --- | --- |
+| `recognize` | Exact lock bytes, changed or extended lock, mismatched ID, noncanonical hex, legacy lock, and a different VK under the same profile |
+| `construct_lock` | Same bytes for different statements, independently compiled VK, incorrect ID, and unexpected caller-supplied lock, scalar or proof |
+| `assemble_unlock` | Exact witness bytes, proof and residue widths and field ranges, incorrect lock or profile, and the independent VK's valid `0` and `2^376` proofs |
+| Transaction validation | Statement and proof swaps, point and subgroup checks, legacy witness formats, two outputs of one parent, and distinct missing-txid and invalid-vout errors |
+
+For independent BSV Node `verifyscript` checks and funded mining, install `ecdsa` in the same Python environment and use the isolated `long-script` regtest launcher.
+
+```sh
+bash tools/verify_node.sh --profile long-script -- python3 "$PROJECT/reference/acceptance.py"
+```
+
+The funded run deploys the same lock twice, mines spends for `9` and `16`, and checks that the mempool rejects a swapped proof before the valid spend. Each path stays below 500,000 bytes including its deployment and spend transactions. The report records their block heights and sizes separately from synthetic Script cases. This evidence covers the single-runtime-scalar profile in isolated regtest. Applications supply any required transaction or token state binding. [Acceptance runner](../reference/acceptance.py) · [Recorded results](../versions/v0.5.0/acceptance.json)
+
 ## Rebuild the v0.4.0 reusable statement profile
 
 Use Python 3.11 or newer, Go 1.25.14, Node.js with WASI Preview 1, and chain-gang at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Run from the repository root with the pinned chain-gang interpreter on the Python path.

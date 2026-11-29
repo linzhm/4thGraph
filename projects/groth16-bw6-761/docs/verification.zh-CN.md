@@ -28,6 +28,30 @@ PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/test_runtime_chain_g
 
 用例回放序列化的上游与花费交易，覆盖同一锁下的不同调用值、错配声明后重新计算见证、栈形状和字段编码、非法及小阶证明点、以及剩余类见证变更。用固化的独立测试 VK 和 gnark 公开证明复验 `0` 与 `2^376`。`r+9` 与 `r` 的负例分别保留 `9` 与 `0` 的有效证明和见证，专门检测标量范围检查。[测试入口](../reference/test_runtime_chain_gang.py) · [边界证明夹具](../versions/v0.5.0/fixtures/runtime-boundary-proofs.json)
 
+### 按公开接口验收
+
+从仓库根目录使用上述固定工具链执行。chain-gang 验收覆盖三个 WASM 接口，回放完整交易，并逐字节核对截至 v0.5.0 的全部版本产物。
+
+```sh
+PROJECT=projects/groth16-bw6-761
+PYTHONPATH=src:. python3 "$PROJECT/reference/acceptance.py" --chain-gang-only
+```
+
+| 接口 | 验收用例 |
+| --- | --- |
+| `recognize` | 精确锁定字节、修改或追加字节、错误模板 ID、非规范十六进制、旧版本锁、同配置下不同 VK 的锁 |
+| `construct_lock` | 不同声明共用锁、独立编译的 VK、错误模板 ID、调用方额外传入锁、标量或证明 |
+| `assemble_unlock` | 精确见证字节、证明与剩余类见证的长度和字段范围、错误的锁或配置、独立 VK 下 `0` 和 `2^376` 的有效证明 |
+| 交易验证 | 错配声明与证明、曲线与子群检查、旧版见证格式、同一上一交易的两个输出，以及找不到 txid 和 vout 越界两类上下文错误 |
+
+如需用独立 BSV Node 的 `verifyscript` 复验并实际入块，在同一 Python 环境安装 `ecdsa`，再启动隔离的 `long-script` regtest。
+
+```sh
+bash tools/verify_node.sh --profile long-script -- python3 "$PROJECT/reference/acceptance.py"
+```
+
+入块用例部署两份相同锁，分别用 `9` 和 `16` 的有效证明花费。错配证明先由内存池拒绝，再提交有效花费。单条路径的部署与花费交易合计低于 500,000 字节。报告分别记录模拟脚本用例和实际区块高度及交易大小。本次验收覆盖隔离 regtest 的单运行时标量配置，交易或 Token 状态绑定由应用提供。[验收入口](../reference/acceptance.py) · [验收记录](../versions/v0.5.0/acceptance.json)
+
 ## 重建 v0.4.0 可复用声明配置
 
 使用 Python 3.11 或更新版本、Go 1.25.14、支持 WASI Preview 1 的 Node.js，以及固定在提交 `74676b9c002c452e7f21a9ed9265f4972bef03f6` 的 chain-gang。在该 Python 环境中从仓库根目录执行。
