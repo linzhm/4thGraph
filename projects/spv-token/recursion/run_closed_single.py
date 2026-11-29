@@ -420,6 +420,12 @@ def main():
     group = (args.zkey, args.ntt_shader, args.cookie, args.node_url)
     if any(group) and not all(group):
         parser.error("mining requires the matching zkey, shader, node URL and cookie")
+    if args.verified_zkey_sha256 is not None:
+        if args.zkey is None:
+            parser.error("--verified-zkey-sha256 requires --zkey")
+        with args.zkey.open("rb") as stream:
+            if file_digest(stream, "sha256").hexdigest() != args.verified_zkey_sha256:
+                parser.error("proving key differs from the verified ceremony artifact")
     if args.zkey:
         from python_prover import MetalNtt, ZKey
 

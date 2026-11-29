@@ -24,3 +24,5 @@ python projects/spv-token/recursion/run_closed_single.py --replay \
 ```
 
 Fresh proving additionally requires the matching circuit `.r1cs` and `.sym`, the verified snarkjs `.zkey` whose SHA-256 is recorded in the fixture, and the matching Metal NTT shader. These large artifacts are provisioned separately. The main entry point accepts `--emit --shared-template --fourthgraph "$FOURTHGRAPH_V014" --verifier-layout projective-cofactor` to generate the Circom source. Compile with `--prime bls12381 --O1 --r1cs --sym`. Run the fresh regtest with `--shared-template --template-codec insert --fourthgraph "$FOURTHGRAPH_V014" --verifier-layout projective-cofactor --payments 2` and matching `--build`, `--zkey`, `--verified-zkey-sha256`, `--ntt-shader`, `--node-url`, and `--cookie` arguments. Use test-only keys and an isolated Chronicle-enabled node.
+
+When supplied, the verified key fingerprint is checked before the output directory is created or the regtest node is contacted.
