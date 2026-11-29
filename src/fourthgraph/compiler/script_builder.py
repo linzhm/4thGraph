@@ -173,8 +173,8 @@ def main(argv=None):
             linked = groth16_link(args.link_groth16)
             vocabulary["bsv-groth16-verify"] = build_word("script", "script", linked.append)
         script = ScriptBuilder.from_file(args.source, vocabulary=vocabulary, bindings=bindings).emit(args.entry)
-        if linked is not None and not linked.used:
-            raise ValueError("configured Groth16 verifier is not used by the selected Forth entry")
+        if linked is not None and not linked.in_script(script):
+            raise ValueError("configured Groth16 verifier is not used in the emitted Script")
         args.output.write_bytes(script)
     except (OSError, ValueError, TypeError, KeyError) as error:
         parser.error(str(error))

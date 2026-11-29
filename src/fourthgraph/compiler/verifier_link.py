@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from fourthgraph.bsv.script import script_operations
 from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier
 from fourthgraph.verification.bls12381.verifier import input_sources
 
@@ -52,6 +53,16 @@ class Groth16Link:
             self.component = self.verifier.compile(self.inputs, compact=True)
         self.used = True
         return script + self.component
+
+    def in_script(self, script):
+        if not self.component:
+            return False
+        offset = 0
+        for operation in script_operations(script):
+            if script.startswith(self.component, offset):
+                return True
+            offset += len(operation)
+        return False
 
     def describe(self):
         return {'configuration_sha256': self.config_digest, 'source_sha256': self.source_digest,

@@ -121,6 +121,23 @@ class VerifierLinkTests(unittest.TestCase):
         self.assertIn('not used', result.stderr)
         self.assertFalse(out.exists())
 
+    def test_discarded_or_pushed_verifier_is_not_a_linked_script(self):
+        from fourthgraph.bsv.script import push
+
+        link = Groth16Link(self.path)
+        verifier = link.append(b'')
+        self.assertTrue(link.in_script(asm('OP_NOP') + verifier))
+        self.assertFalse(link.in_script(push(verifier) + asm('OP_DROP OP_1')))
+        source = self.path.parent / 'discarded.fth'
+        source.write_text(': demo ( -- script ) bsv-empty bsv-groth16-verify drop bsv-empty op-1 ;\n')
+        out = self.path.parent / 'discarded.script'
+        result = subprocess.run([sys.executable, '-m', 'fourthgraph.workflow.protocol', 'script-build', str(source),
+                                 '--entry', 'demo', '--link-groth16', str(self.path), '--output', str(out)],
+                                cwd=ROOT, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('not used in the emitted Script', result.stderr)
+        self.assertFalse(out.exists())
+
 
 if __name__ == '__main__':
     unittest.main()
