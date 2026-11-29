@@ -181,12 +181,12 @@ class ScriptField:
     def nonzero(self, a):
         return self.op("OP_0NOTEQUAL", self.reduce(a))
 
-    def compile(self, *, compact=False):
+    def compile(self, *, compact=False, reorder=True):
         if self.checks is None:
             return self.graph.emit((self.value(self.valid),), compact=compact)
         # Packet setup checks lengths before the graph runs. Its fixed-slice
         # reads and arithmetic have no dependency on the surrounding stack.
-        return self.graph.emit_assertions(self.checks, compact=compact, reorder=compact)
+        return self.graph.emit_assertions(self.checks, compact=compact, reorder=compact and reorder)
 
 
 class Tower:
@@ -242,6 +242,14 @@ class Tower:
 
     def xi(self, a):
         return self.fp.sub(*a), self.fp.add(*a)
+
+    def normalize_fixed_line(self, line):
+        """Scale a fixed affine line by a nonzero Fp factor at build time."""
+        intercept, slope = line
+        if intercept[1] == 0:
+            return intercept, slope, 1
+        factor = pow(intercept[1], -1, self.fp.modulus)
+        return self.scale2(intercept, factor), self.scale2(slope, factor), factor
 
     def conjugate2(self, a):
         return a[0], self.fp.sub(0, a[1])

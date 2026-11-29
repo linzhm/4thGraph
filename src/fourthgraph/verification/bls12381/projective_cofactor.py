@@ -90,20 +90,12 @@ def g2_add_line(curve, point, affine):
 
 
 def evaluated_fixed_line(tower, point, line):
-    intercept, slope = line
-    imaginary = intercept[1]
-    if imaginary == 0:
+    intercept, slope, factor = HOST.normalize_fixed_line(line)
+    if line[0][1] == 0:
         return evaluated_line(tower, point, line)
-    # The residue predicate is in Fp12*/Fp6*. A fixed line can be scaled by
-    # a nonzero Fp scalar. Make the imaginary intercept limb one while the
-    # third coefficient stays real, omitting a field product in each Fp2 use.
-    inverse = pow(imaginary, -1, Q)
+    # The nonzero Fp scale cancels in Fp12*/Fp6*. The line packing here is M-twist specific.
     x, y = point
-    return (
-        HOST.scale2(intercept, inverse),
-        tower.scale2(HOST.scale2(slope, inverse), tower.fp.sub(0, x)),
-        (tower.fp.mul(y, inverse), 0),
-    )
+    return intercept, tower.scale2(slope, tower.fp.sub(0, x)), (tower.fp.mul(y, factor), 0)
 
 
 class CofactorStages(VerifierStages):

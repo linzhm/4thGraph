@@ -1,7 +1,7 @@
 """Compile straight-line Forth formulas over bounded Script integers."""
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 
 from fourthgraph.bsv.script import asm, number
@@ -111,6 +111,22 @@ class Formula:
             origins = (*origins[:index], *origins[index+1:self.input_count], origins[index],
                        *origins[self.input_count:])
         return Formula(inputs, tuple(steps), tuple(slots[index] for index in self.returns), origins)
+
+    def with_polynomial_input_interval(self, low, high):
+        """Recompute bounds for inlining with a caller-proven input interval."""
+        if type(low) is not int or type(high) is not int or low > high:
+            raise ValueError("expected a finite polynomial input interval")
+        self.polynomial_contract
+        inputs = Slot("script-int", (low, high))
+        steps = [replace(step, bounds=inputs) for step in self.steps[:self.input_count]]
+        for step in self.steps[self.input_count:]:
+            if step.args:
+                bounds, = primitive_outputs(PRIMITIVES[step.operation], tuple(steps[arg].bounds for arg in step.args))
+                step = replace(step, bounds=bounds)
+            steps.append(step)
+        if magnitude_bits(steps) >= GENESIS_NUM_BYTES * 8:
+            raise ValueError("polynomial operands exceed the Script integer bound")
+        return replace(self, steps=tuple(steps))
 
     def lower(self, *, optimize=False, specialized=False, passes=None, trace=None):
         args = self.input_count, self.steps, self.returns

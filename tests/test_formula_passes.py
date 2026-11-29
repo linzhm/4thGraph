@@ -92,6 +92,20 @@ formula: product ( limb limb limb limb -- wide wide )
             with self.assertRaisesRegex(ValueError, error):
                 select_polynomial_formula(Graph(formula.input_count), ((0, formula), (1, candidate)), self.fail)
 
+    def test_polynomial_input_interval_recomputes_bounds_without_changing_the_expression(self):
+        original = ScriptBuilder(SOURCE, formula_passes=("stack",)).formula_ir[ENTRY]
+        widened = original.with_polynomial_input_interval(-1000, 1000)
+        self.assertEqual(original.returns, widened.returns)
+        self.assertEqual([(step.operation, step.args) for step in original.steps],
+                         [(step.operation, step.args) for step in widened.steps])
+        self.assertNotEqual(original.polynomial_contract, widened.polynomial_contract)
+        operands = (1000, -1000, 1000, 1000)
+        expected = coordinate_and_tangent(*operands)
+        operations = {"int+": add, "int-": sub, "int*": mul}
+        self.assertEqual(widened.inline(operands, lambda name, *args: operations[name](*args)), expected)
+        with self.assertRaisesRegex(ValueError, "outside its input interval"):
+            original.inline(operands, self.fail)
+
     def test_passes_preserve_exact_signed_results_and_both_stacks(self):
         values = (-128, -1, 0, 1, 127)
         prefix = b"\x81"
