@@ -1,8 +1,40 @@
 # BLS12-377 Groth16 验证
 
-[English](verification.en.md) · [项目](../README.zh-CN.md) · [回放实测](../versions/v0.4.0/measurements.json)
+[English](verification.en.md) · [项目](../README.zh-CN.md) · [回放实测](../versions/v0.5.0/measurements.json)
 
-首个配置在编译时固定验证密钥和全部公开输入。锁使用 BSV Chronicle 操作码，检查无承诺 Groth16 的有限仿射 A、B、C 点与配对方程。花费条件只要求证明与算术提示。需要控制收款人、绑定交易或追加所有权验证时，由应用组装对应的锁定条件。
+v0.1.0 至 v0.4.0 的固定声明配置在编译时固定验证密钥和全部公开输入。v0.5.0 增加固定 VK、花费时提供公开输入的配置。两种配置都使用 BSV Chronicle 操作码，检查无承诺 Groth16 的有限仿射 A、B、C 点与配对方程。持有有效见证即可花费独立验证器输出。交易绑定、状态绑定和所有权条件由调用应用实现。
+
+## 固定 VK 与动态公开输入
+
+`groth16-bls12-377-fixed-vk-chronicle-v1` 的模板 ID 绑定规范 VK 摘要、发布版本、证明配置、Chronicle Script 时代、精确锁定脚本和输入编码。输入数量从 VK 的有序 IC 向量得出。该版本支持 1 至 8 个有序公开输入，每一项对应的 IC 点须为非单位元。该配置使用一个固定的编译方案。同一 VK 下的各个公开声明共用相同的锁脚本和 WASM 包。 [模板描述符](../versions/v0.5.0/contract/template.json)
+
+解锁脚本将下面的证明包按顺序编码为一条规范压栈指令。
+
+| 字段 | 长度 | 编码 |
+| --- | ---: | --- |
+| 证明和算术提示 | 960 字节 | 20 个 48 字节无符号 Fp 小端分量 |
+| 仿射 $VK_x$ 声明 | 96 字节 | 两个 Fp 分量，单位元用 `(0,0)` 表示 |
+| 公开输入 | 每项 32 字节 | 定长无符号小端整数，严格小于 BLS12-377 标量域模数 |
+
+Script 检查证明包长度和数值范围，用固定基点乘法计算 $IC_0+\sum s_i IC_i$，再以射影坐标检查它是否等于见证里提供的仿射点。仿射点避免了 Script 内求逆。Miller 循环在 $-VK_x$ 处求值固定的 $\gamma$ 线，再检查与固定声明配置相同的配对余数条件。$(-\alpha, \beta)$ 对应的因子仍可在编译期折叠。 [Forth 入口](../forth/verifier-public.fth) · [编译器实现](../../../src/fourthgraph/verification/bls12377/build.py)
+
+固定 VK 配置的 `construct_lock` 请求包含 `profile`、`template_id` 和 `vk_sha256`。`assemble_unlock` 使用同一配置和 ID，提交原始输出的 `lock` 字节及该声明的证明包。`recognize` 比较锁的完整字节。WASM 返回编码结果，证明有效性由 Script 裁决。应用须确认识别出的描述符和实际输出匹配其批准使用的验证器。 [WASM 包清单](../versions/v0.5.0/contract/manifest.json)
+
+归档夹具使用同一个电路和 VK 下独立生成的两份 gnark 证明，公开结果分别为 `9` 和 `16`。固定版本的 chain-gang 与 BSV Node 1.2.3 均接受，两笔花费在本地 Chronicle regtest 出块。双引擎拒绝了 15 个对照用例，包括互换声明、使用另一个密钥的证明、篡改仿射点和错误编码。另外用新生成的一次性测试密钥和证明再次通过 chain-gang 回放。 [带出块的回放](../versions/v0.5.0/measurements.json) · [新夹具](../versions/v0.5.0/fresh-fixture.json) · [新夹具回放](../versions/v0.5.0/fresh-chain-gang.json)
+
+```sh
+project=projects/groth16-bls12-377
+out=workspace/bls12-377-v0.5.0
+mkdir -p "$out"
+jq '.bls12_377.vk' "$project/versions/v0.1.0/fixture.json" > "$out/vk.json"
+PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public \
+  --verification-key "$out/vk.json" --output "$out/bundle"
+PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$project/reference/replay_public.py" --node --samples 7 \
+  --output workspace/bls12-377-v0.5-regtest
+```
+
+构建见证时与 `--dynamic-public` 一起指定 `--proof`、`--public` 和 `--packet-output`。要用一次性 gnark 密钥生成新夹具，可在 `reference/gnark` 目录运行 `go run . /absolute/path/to/fixture.json`，再调用 `reference/replay_public.py --fixture` 指定生成的文件。 [依赖环境](verification.en.md#reproduce)
 
 BLS12-377 使用正种子 `0x8508c00000000001`、D 型扭曲和二次非剩余 `-5`。Miller 循环中的线函数位于 Fp12 的第 0、3、4 项。脚本分别检查 G1 的曲线及子群约束，并使用 Miller 循环计算的 B 点倍数与扭曲 Frobenius 像比较。配对余数检查接受 Fp6 和其唯一的二阶陪集，且要求结果非零。英文说明给出了方程与完备性推导。 [Forth 入口](../forth/verifier.fth) · [英文推导](verification.en.md#curve-and-pairing)
 
@@ -23,6 +55,8 @@ v0.4.0 选择 `--miller-kernel homogeneous-zero-rounds`。编译器将可归一�
 紧凑版主夹具的锁为 190,535 字节，两组夹具的栈载荷峰值为 36,185 字节。`--stack-schedule source-order` 按源码顺序发码，主夹具的锁为 202,669 字节，峰值为 10,586 字节。回放参数 `--max-fixture-stack-bytes 32000` 用开发求值器测量两种调度，在符合两组夹具栈预算的候选中选择锁和见证字段合计最小的一种。用 `reference/build.py` 构建锁时可明确选择调度。每种调度有自己的模板 ID 和配套 WASM 包。 [紧凑版回放](../versions/v0.4.0/measurements.json) · [栈预算回放](../versions/v0.4.0/stack-budget.json)
 
 ## WASM 与回放
+
+以下 WASM 构建与回放命令用于固定声明配置。固定 VK 配置的命令见上文。
 
 同一次构建产出 `template.script`、`template.json`、`verifier.wasm` 和包含摘要的 `manifest.json`。模板 ID 绑定编译输出、密钥摘要、公开输入和配置。WASM 的 `recognize` 比对锁的完整字节，`construct_lock` 按绑定参数返回锁，`assemble_unlock` 对之前输出的锁与 960 字节证明包进行编码检查并返回一条压栈指令。该指令的花费有效性由链上脚本验证。 [WASM ABI](verification.en.md#wasm-package)
 

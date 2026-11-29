@@ -1,4 +1,4 @@
-"""Strict fixed-statement Groth16 input and witness encoding."""
+"""Strict BLS12-377 Groth16 input and witness encoding."""
 
 from functools import lru_cache
 from itertools import chain
@@ -10,6 +10,12 @@ from fourthgraph.verification.bls12381.verifier import FIELD_BYTES, PACKET_BYTES
 from .field import HOST, ONE12, Q, R, SEED, SEED_BITS, Curve377
 
 PROFILE = "groth16-bls12-377-fixed-statement-chronicle-v1"
+PUBLIC_PROFILE = "groth16-bls12-377-fixed-vk-chronicle-v1"
+PUBLIC_RELEASE = "0.5.0"
+PUBLIC_CODEC = "unsigned-fr-le32"
+SCALAR_BYTES = (R.bit_length() + 7) // 8
+CLAIM_PACKET_BYTES = PACKET_BYTES + 2 * FIELD_BYTES
+MAX_PUBLIC_INPUTS = 8
 QUOTIENT_ORDER = Q**6 + 1
 # The positive seed gives an extra factor of two here. Test in the quotient
 # by the unique order-two coset w*Fp6 as well; r is odd so the r-part survives.
@@ -89,7 +95,7 @@ def read_proof(raw):
 def read_public(raw):
     value = json.loads(raw)
     if not isinstance(value, list):
-        raise ValueError("expected an ordered array of fixed public scalars")
+        raise ValueError("expected an ordered array of public scalars")
     return tuple(element(x, R) for x in value)
 
 
@@ -130,21 +136,48 @@ def miller_product(pairs):
     return accumulator
 
 
-@lru_cache(maxsize=8)
-def prepare_key(key, public):
+def linear_combination(key, public):
     if len(key.ic) != len(public) + 1 or any(type(x) is not int or not 0 <= x < R for x in public):
-        raise ValueError("fixed public inputs do not match verification key IC")
+        raise ValueError("public inputs do not match verification key IC")
+    vk_x = key.ic[0]
+    for scalar, point in zip(public, key.ic[1:], strict=True):
+        vk_x = G1.add_host(vk_x, G1.mul_host(point, scalar))
+    return vk_x
+
+
+@lru_cache(maxsize=8)
+def validate_key(key):
     for point in (key.alpha, *key.ic):
         if point is not None:
             G1.require_host(point)
     for point in (key.beta, key.gamma, key.delta):
         G2.require_host(point)
-    vk_x = key.ic[0]
-    for scalar, point in zip(public, key.ic[1:], strict=True):
-        vk_x = G1.add_host(vk_x, G1.mul_host(point, scalar))
+
+
+@lru_cache(maxsize=8)
+def prepare_key(key, public):
+    validate_key(key)
+    vk_x = linear_combination(key, public)
     minus_vk_x = None if vk_x is None else G1.negate(vk_x)
     fixed = miller_product(((G1.negate(key.alpha), key.beta), (minus_vk_x, key.gamma)))
     return fixed, affine_lines(key.delta)
+
+
+def public_arity(key):
+    arity = len(key.ic) - 1
+    if not 1 <= arity <= MAX_PUBLIC_INPUTS:
+        raise ValueError(f"fixed-VK profile requires 1 to {MAX_PUBLIC_INPUTS} ordered public inputs")
+    if any(point is None for point in key.ic[1:]):
+        raise ValueError("fixed-VK profile requires a nonidentity IC point for each public input")
+    return arity
+
+
+@lru_cache(maxsize=8)
+def prepare_public_key(key):
+    public_arity(key)
+    validate_key(key)
+    fixed = miller_product(((G1.negate(key.alpha), key.beta),))
+    return fixed, affine_lines(key.delta), affine_lines(key.gamma)
 
 
 def encode_limbs(limbs):
@@ -163,6 +196,15 @@ def proof_packet(key, public, proof):
     factor = HOST.mul12(HOST.power12(hint, SEED), HOST.conjugate12(HOST.frobenius12(hint)))
     even, odd = HOST.mul12(product, factor)
     if bool(any(chain.from_iterable(odd))) == bool(any(chain.from_iterable(even))):
-        raise ValueError("Groth16 proof does not match the fixed BLS12-377 statement")
+        raise ValueError("Groth16 proof does not match the BLS12-377 statement")
     return encode_limbs((*proof.a, *proof.b[0], *proof.b[1], *proof.c,
                          *chain.from_iterable(chain.from_iterable(hint))))
+
+
+def public_proof_packet(key, public, proof):
+    """Append the affine MSM claim and the ordered canonical Fr scalars."""
+    public_arity(key)
+    packet = proof_packet(key, public, proof)
+    claim = linear_combination(key, public)
+    scalars = b"".join(value.to_bytes(SCALAR_BYTES, "little") for value in public)
+    return packet + encode_limbs((0, 0) if claim is None else claim) + scalars

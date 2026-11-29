@@ -1,5 +1,6 @@
 """Targeted checks of the new curve parameters, residue predicate and canonical format."""
 
+from dataclasses import replace
 from itertools import chain
 import json
 from pathlib import Path
@@ -10,14 +11,15 @@ from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.bsv.script import asm, encode_num
 from fourthgraph.verification.bls12377.build import (
     COMPACT_STACK, HOMOGENEOUS_PAIRED, HOMOGENEOUS_ZERO_ROUNDS, JACOBIAN, SOURCE_ORDER, ZERO_ROUND_FP2_BITS,
-    Stages377, compile_template,
+    PublicStages377, Stages377, compile_public_template, compile_template,
 )
 from fourthgraph.verification.bls12377.field import (
     AUTO_FP2, DIRECT_CROSS_PRODUCTS, HOST, KARATSUBA, Q, R, SEED, PSI_X, PSI_Y, ScriptField377, Tower377,
     fp2_formula,
 )
 from fourthgraph.verification.bls12377.template import (
-    FIELD_BYTES, canonical_json, encode_limbs, read_key, read_proof, read_public,
+    FIELD_BYTES, MAX_PUBLIC_INPUTS, PACKET_BYTES, SCALAR_BYTES, canonical_json, encode_limbs, linear_combination,
+    public_arity, public_proof_packet, read_key, read_proof, read_public,
 )
 
 
@@ -120,6 +122,54 @@ class BLS12377Tests(unittest.TestCase):
         self.assertEqual(forced["body_sha256"], archived["body_sha256"])
         self.assertEqual(forced["forth_sha256"], archived["forth_sha256"])
         self.assertGreater(archived["fp2_choices"][DIRECT_CROSS_PRODUCTS], 0)
+
+    def test_public_profile_rebuilds_and_authenticates_both_fixture_statements(self):
+        key = read_key(canonical_json(self.fixture["vk"]))
+        script, descriptor = compile_public_template(key, PROJECT / "forth/verifier-public.fth")
+        release = PROJECT / "versions/v0.5.0"
+        self.assertEqual(script, (release / "contract/template.script").read_bytes())
+        self.assertEqual(descriptor, json.loads((release / "contract/template.json").read_bytes()))
+        packets = []
+        for name in ("target", "other_statement"):
+            case = self.fixture[name]
+            public = read_public(canonical_json(case["public"]))
+            proof = read_proof(canonical_json(case["proof"]))
+            packet = public_proof_packet(key, public, proof)
+            self.assertEqual(packet, (release / f"{name}.packet").read_bytes())
+            self.assertEqual(evaluate(script, [packet]), ([b"\x01"], []))
+            packets.append(packet)
+        first, second = packets
+        with self.assertRaises(ScriptError):
+            evaluate(script, [first[:PACKET_BYTES] + second[PACKET_BYTES:]])
+
+    def test_public_msm_enforces_slot_order_range_and_identity(self):
+        key = read_key(canonical_json(self.fixture["vk"]))
+        key = replace(key, ic=(None, key.ic[1], key.alpha))
+        formula = fp2_formula((PROJECT / "forth/fp2-paired.fth").read_bytes())
+        stages = PublicStages377(key, None, formula, compact=True)
+        stages.check_public(None)
+        script = stages.compile(compact=True)
+
+        def packet(claim, values):
+            return (bytes(PACKET_BYTES) + encode_limbs((0, 0) if claim is None else claim)
+                    + b"".join(value.to_bytes(SCALAR_BYTES, "little") for value in values))
+
+        values = (R - 1, 1)
+        claim = linear_combination(key, values)
+        self.assertIsNotNone(claim)
+        for data in (packet(claim, values), packet(None, (0, 0))):
+            self.assertEqual(evaluate(script, [data]), ([b"\x01"], []))
+        for data in (packet(claim, values[::-1]), packet(claim, (R, 1)), packet(None, values),
+                     packet(claim, (0, 0)), packet(claim, (1,))):
+            with self.subTest(data=data[-2*SCALAR_BYTES:].hex()), self.assertRaises(ScriptError):
+                evaluate(script, [data])
+
+    def test_public_profile_requires_bounded_arity_and_live_ic_terms(self):
+        key = read_key(canonical_json(self.fixture["vk"]))
+        self.assertEqual(public_arity(replace(key, ic=(key.ic[0],) + (key.ic[1],) * MAX_PUBLIC_INPUTS)), MAX_PUBLIC_INPUTS)
+        for ic in ((key.ic[0],), (key.ic[0], None), key.ic + (key.ic[1],) * MAX_PUBLIC_INPUTS):
+            with self.assertRaises(ValueError):
+                public_arity(replace(key, ic=ic))
 
     def test_documents_reject_unsupported_and_noncanonical_inputs(self):
         proof = self.fixture["target"]["proof"]

@@ -1,0 +1,145 @@
+"""Replay two gnark statements against one compiled fixed-VK BLS12-377 lock."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+
+from build import PROJECT, build_bundle
+from replay import FIXTURE, SOURCE, call_wasm, digest, measured, read_case, replay, replace_limb
+from fourthgraph.benchmark.validation import CONTEXT_PIN, Node, chain_metadata
+from fourthgraph.bsv.script import push
+from fourthgraph.verification.bls12377.build import HOMOGENEOUS_ZERO_ROUNDS, compile_public_template, compile_template
+from fourthgraph.verification.bls12377.field import AUTO_FP2, Q, R
+from fourthgraph.verification.bls12377.template import (
+    CLAIM_PACKET_BYTES, FIELD_BYTES, PACKET_BYTES, SCALAR_BYTES, canonical_json, g1, g2,
+    encode_limbs, public_proof_packet, read_key,
+)
+
+PUBLIC_SOURCE = PROJECT / "forth/verifier-public.fth"
+
+
+def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, legacy_lock):
+    binding = {"profile": descriptor["profile"], "template_id": descriptor["template_id"]}
+    key = {**binding, "vk_sha256": descriptor["vk_sha256"]}
+    spend = {**binding, "lock": script.hex()}
+    mutated = script[:-1] + bytes([script[-1] ^ 1])
+    calls = {
+        "recognize": ("recognize", spend, "Match"),
+        "construct": ("construct_lock", key, "Constructed"),
+        "wrong_key": ("construct_lock", {**key, "vk_sha256": "00" * 32}, "TemplateMismatch"),
+        "wrong_id": ("construct_lock", {**key, "template_id": "00" * 32}, "TemplateMismatch"),
+        "mutated_body_same_tag": ("recognize", {**spend, "lock": mutated.hex()}, "TemplateMismatch"),
+        "fixed_statement_lock": ("recognize", {"lock": legacy_lock.hex()}, "TemplateMismatch"),
+        "assemble_other_lock": ("assemble_unlock", {**spend, "lock": mutated.hex(), "packet": packets["target"].hex()},
+                                "TemplateMismatch"),
+        "duplicate_binding": ("construct_lock", b'{"profile":"wrong",' + canonical_json(key)[1:], "InvalidRequest"),
+    }
+    for name, packet in packets.items():
+        calls[f"assemble_{name}"] = "assemble_unlock", {**spend, "packet": packet.hex()}, "Assembled"
+    for name, packet in malformed.items():
+        calls[name] = "assemble_unlock", {**spend, "packet": packet.hex()}, "InvalidWitnessEncoding"
+
+    report, results = {}, {}
+    for label, (export, payload, status) in calls.items():
+        response, elapsed = call_wasm(bundle, manifest, export, payload, status)
+        if status in {"Match", "Constructed", "Assembled"} and response.get("template") != descriptor:
+            raise ValueError("WASM returned a different compiler descriptor")
+        results[label] = response
+        report[label] = {"status": status, "wall_ms_including_node_startup": elapsed}
+
+    constructed = bytes.fromhex(results["construct"]["lock"])
+    witnesses = {name: bytes.fromhex(results[f"assemble_{name}"]["unlock"]) for name in packets}
+    if constructed != script or any(witnesses[name] != push(packet) for name, packet in packets.items()):
+        raise ValueError("WASM failed to reproduce the lock or canonical witness bytes")
+    return constructed, witnesses, report
+
+
+def run(fixture, output, node, samples):
+    engine = chain_metadata()
+    if engine["commit"] != CONTEXT_PIN:
+        raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
+    raw = fixture.read_bytes()
+    record = json.loads(raw)["bls12_377"]
+    key = read_key(canonical_json(record["vk"]))
+    wrong_key = read_key(canonical_json(record["other_vk"]))
+    cases = {name: read_case(record[name]) for name in ("target", "other_statement", "other_key")}
+    first, second = cases["target"][0], cases["other_statement"][0]
+    if first == second or cases["other_key"][0] != first or wrong_key == key:
+        raise ValueError("fixture must exercise two statements and a second VK for the first statement")
+
+    packets = {name: public_proof_packet(key, *cases[name]) for name in ("target", "other_statement")}
+    wrong_vk_packet = public_proof_packet(wrong_key, *cases["other_key"])
+    a, b = packets.values()
+    if a == b:
+        raise ValueError("the two statements must produce distinct witnesses")
+    (lock, descriptor), compile_ms = measured(compile_public_template, key, PUBLIC_SOURCE)
+    (legacy_lock, legacy_descriptor), legacy_compile_ms = measured(
+        compile_template, key, first, SOURCE, miller_kernel=HOMOGENEOUS_ZERO_ROUNDS, fp2_kernel=AUTO_FP2,
+    )
+    if legacy_descriptor["template_id"] == descriptor["template_id"] or lock == legacy_lock:
+        raise ValueError("the fixed statement and fixed-VK profiles must have distinct locks and IDs")
+    bundle = output / "bundle"
+    manifest, bundle_ms = measured(build_bundle, bundle, lock, descriptor)
+    malformed = {
+        "missing_public_scalar": a[:-SCALAR_BYTES],
+        "extra_public_scalar": a + bytes(SCALAR_BYTES),
+        "public_scalar_at_fr_modulus": a[:CLAIM_PACKET_BYTES] + R.to_bytes(SCALAR_BYTES, "little") + a[CLAIM_PACKET_BYTES + SCALAR_BYTES:],
+        "claim_at_fp_modulus": replace_limb(a, PACKET_BYTES // FIELD_BYTES, Q),
+        "truncated_packet": a[:-1],
+    }
+    lock, witnesses, wasm = exercise_wasm(bundle, manifest, descriptor, lock, packets, malformed, legacy_lock)
+
+    g2x, g2y = g2(record["g2_outside_subgroup"])
+    controls = {
+        # Keep the valid claim for the other statement so the mismatch reaches the pairing check.
+        "first_proof_with_second_statement": a[:PACKET_BYTES] + b[PACKET_BYTES:],
+        "second_proof_with_first_statement": b[:PACKET_BYTES] + a[PACKET_BYTES:],
+        "wrong_key_proof_with_correct_claim": wrong_vk_packet[:PACKET_BYTES] + a[PACKET_BYTES:],
+        "public_value_with_unmatched_claim": a[:CLAIM_PACKET_BYTES] + b[CLAIM_PACKET_BYTES:],
+        "zero_affine_claim": a[:PACKET_BYTES] + bytes(2 * FIELD_BYTES) + a[CLAIM_PACKET_BYTES:],
+        "off_curve_g1": bytes(2 * FIELD_BYTES) + a[2 * FIELD_BYTES:],
+        "g1_outside_subgroup": encode_limbs(g1(record["g1_outside_subgroup"])) + a[2 * FIELD_BYTES:],
+        "g2_outside_subgroup": a[:2 * FIELD_BYTES] + encode_limbs((*g2x, *g2y)) + a[6 * FIELD_BYTES:],
+        "zero_hint": a[:8 * FIELD_BYTES] + bytes(12 * FIELD_BYTES) + a[PACKET_BYTES:],
+        **malformed,
+    }
+    controls = {name: push(packet) for name, packet in controls.items()}
+    controls["extra_stack_item"] = b"\x51" + witnesses["target"]
+    one = replay("377-fixed-vk-first", lock, witnesses["target"], controls, node, samples)
+    two = replay("377-fixed-vk-second", lock, witnesses["other_statement"], {}, node, samples)
+    legacy = replay("377-fixed-statement", legacy_lock, push(a[:PACKET_BYTES]), {}, node, samples)
+    for name, packet in packets.items():
+        (output / f"{name}.packet").write_bytes(packet)
+        (output / f"{name}.unlock.script").write_bytes(witnesses[name])
+    return {
+        "fixture_sha256": digest(raw), "samples": samples, "chain_gang": engine,
+        "node_version": node.version if node else None, "template": descriptor, "bundle": manifest,
+        "compile_ms": compile_ms, "bundle_build_ms": bundle_ms, "wasm": wasm,
+        "statements": [{"public": list(map(str, signals)), **evidence}
+                       for signals, evidence in zip((first, second), (one, two), strict=True)],
+        "fixed_statement_comparison": {"template_id": legacy_descriptor["template_id"],
+                                       "compile_ms": legacy_compile_ms, **legacy},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixture", type=Path, default=FIXTURE)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--samples", type=int, default=3)
+    parser.add_argument("--node", action="store_true", help="fund and mine on an isolated BSV regtest node")
+    args = parser.parse_args()
+    if args.samples < 1:
+        parser.error("--samples must be positive")
+    node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
+    if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
+        raise ValueError("the replay requires fresh peerless regtest")
+    report = run(args.fixture, args.output, node, args.samples)
+    path = args.output / "replay.json"
+    path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(path)
+
+
+if __name__ == "__main__":
+    main()

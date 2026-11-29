@@ -5,7 +5,7 @@ from hashlib import sha256
 from itertools import chain
 from pathlib import Path
 
-from fourthgraph.bsv.script import asm, push
+from fourthgraph.bsv.script import asm, number, push
 from fourthgraph.compiler.source import (
     MAX_EXPANSION, PROJECT_VERSION, CompileError, check_word_expansion, expanded,
 )
@@ -13,16 +13,20 @@ from fourthgraph.compiler.wordsets import TYPES
 from fourthgraph.verification.bls12381.build import Stage, VerifierSource
 from fourthgraph.verification.bls12381.projective_cofactor import g2_add_line
 from fourthgraph.verification.bls12381.verifier import (
-    check_g1, proof_stack, require_affine, unpack_packet,
+    check_g1, proof_stack, require_affine, require_fixed_msm_claim, unpack_packet, unpack_unsigned_slots,
 )
 
 from .field import (
-    AUTO_FP2, BETA, DIRECT_CROSS_PRODUCTS, FP2_KERNELS, FP2_RULES, HOST, KARATSUBA, PSI_X, PSI_Y, Q, SEED, SEED_BITS,
+    AUTO_FP2, BETA, DIRECT_CROSS_PRODUCTS, FP2_KERNELS, FP2_RULES, HOST, KARATSUBA, PSI_X, PSI_Y, Q, R, SEED, SEED_BITS,
     Curve377, ScriptField377, Tower377, fp2_formula,
 )
-from .template import FIELD_BYTES, PACKET_BYTES, PROFILE, canonical_json, canonical_key, prepare_key
+from .template import (
+    CLAIM_PACKET_BYTES, FIELD_BYTES, G1, PACKET_BYTES, PROFILE, PUBLIC_CODEC, PUBLIC_PROFILE, PUBLIC_RELEASE,
+    SCALAR_BYTES, canonical_json, canonical_key, prepare_key, prepare_public_key, public_arity,
+)
 
 ENTRY = "verify-bls377-proof"
+PUBLIC_ENTRY = "verify-bls377-public"
 ABI = "fourthgraph-proof-template-v1"
 DOMAIN = b"4thGraph proof template v1\x00"
 PACKET_LIMBS = PACKET_BYTES // FIELD_BYTES
@@ -60,6 +64,10 @@ VOCABULARY = {
     "bls377-require-nonzero-fp6-coset": stage("fp12-residue", "groth16-verified", "require_fp6_coset"),
 }
 STACK_TYPES = TYPES | {kind for word in VOCABULARY.values() for kind in (*word.takes, *word.gives)}
+PUBLIC_WORDS = {
+    "bls377-check-public": stage("checked-curve", "checked-public", "check_public"),
+    "bls377-miller-begin-public": stage("checked-public", "miller-ready", "begin_public"),
+}
 
 
 @dataclass
@@ -72,21 +80,25 @@ class MillerState:
     accumulator: tuple
     steps: int = 0
     proof_line: tuple | None = None
+    gamma: tuple | None = None
 
 
 class Stages377:
     homogeneous = False
+    input_count = PACKET_LIMBS
 
     def __init__(self, key, public, formula, *, compact, fp2_candidates=()):
-        self.fixed, self.delta = prepare_key(key, public)
-        self.field = ScriptField377(PACKET_LIMBS, formula, compact=compact, fp2_candidates=fp2_candidates)
+        self.fixed, self.delta = self.prepare_pairings(key, public)
+        self.field = ScriptField377(self.input_count, formula, compact=compact, fp2_candidates=fp2_candidates)
         self.tower = Tower377(self.field, sparse=compact, defer_reductions=compact,
                               mul2_kernel=self.field.multiply2)
         self.g1 = Curve377(self.tower)
         self.g2 = Curve377(self.tower, twist=True)
 
     def read_witness(self):
-        return proof_stack(self.field.graph.inputs)
+        return proof_stack(self.field.graph.inputs[:PACKET_LIMBS])
+
+    prepare_pairings = staticmethod(prepare_key)
 
     def check_g1_point(self, proof, index):
         check_g1(self.tower, proof[index], pair_doubles=self.tower.defer_reductions,
@@ -172,8 +184,11 @@ class Stages377:
             nonzero.append(result)
         self.field.all((self.field.op("OP_NUMNOTEQUAL", *nonzero),))
 
+    def unpack(self):
+        return unpack_packet(PACKET_LIMBS, modulus=Q)
+
     def compile(self, *, compact, reorder=True):
-        return (asm("OP_DEPTH OP_1 OP_NUMEQUALVERIFY") + unpack_packet(PACKET_LIMBS, modulus=Q)
+        return (asm("OP_DEPTH OP_1 OP_NUMEQUALVERIFY") + self.unpack()
                 + self.field.compile(compact=compact, reorder=reorder)
                 + asm("OP_1" if compact else "OP_VERIFY OP_1"))
 
@@ -247,8 +262,63 @@ class ZeroRoundStages377(HomogeneousStages377):
         return state
 
 
+class PublicStages377(ZeroRoundStages377):
+    """Authenticate the public MSM, then evaluate the fixed gamma lines at -VK_x."""
+
+    def __init__(self, key, public, formula, *, compact, fp2_candidates=()):
+        self.arity = public_arity(key)
+        self.input_count = PACKET_LIMBS + 2 + self.arity
+        self.key = key
+        super().__init__(key, public, formula, compact=compact, fp2_candidates=fp2_candidates)
+
+    def prepare_pairings(self, key, public):
+        fixed, delta, gamma = prepare_public_key(key)
+        self.gamma_lines = tuple(tuple(self.normalize_delta(line) for line in lines) for lines in gamma)
+        return fixed, delta
+
+    def unpack(self):
+        return (number(CLAIM_PACKET_BYTES) + asm("OP_SPLIT OP_TOALTSTACK")
+                + unpack_packet(PACKET_LIMBS + 2, modulus=Q)
+                + asm("OP_FROMALTSTACK") + unpack_unsigned_slots(((SCALAR_BYTES, R),) * self.arity))
+
+    def check_public(self, proof):
+        gx, gy, *values = self.field.graph.inputs[PACKET_LIMBS:]
+        terms = ((value, point, R.bit_length()) for value, point in zip(values, self.key.ic[1:], strict=True))
+        finite = require_fixed_msm_claim(self.g1, G1, self.key.ic[0], terms, (gx, gy))
+        return proof, (self.g1.negate((gx, gy)), finite)
+
+    def begin_public(self, checked):
+        proof, gamma = checked
+        state = self.begin(proof)
+        state.gamma = gamma
+        return state
+
+    def delta_line(self, state, index):
+        state = super().delta_line(state, index)
+        point, finite = state.gamma
+        intercept, slope, factor = self.gamma_lines[state.steps][index]
+        line = self.tower.evaluated_line(point, intercept, slope, factor)
+        # At infinity the checked (0,0) coordinates leave intercept*w^3,
+        # which vanishes in the quotient by Fp6* and w*Fp6*. If that
+        # intercept is zero, use the multiplicative identity instead.
+        if intercept == (0, 0):
+            line = ((self.field.select(finite, line[0][0], 1), 0), *line[1:])
+        state.accumulator = self.tower.mul_line(state.accumulator, line)
+        return state
+
+
+def compile_public_template(key, source_path):
+    return _compile_template(key, None, source_path, compact=True, miller_kernel=HOMOGENEOUS_ZERO_ROUNDS,
+                             fp2_kernel=AUTO_FP2, stack_schedule=COMPACT_STACK, dynamic=True)
+
+
 def compile_template(key, public, source_path, *, compact=True, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA,
                      stack_schedule=COMPACT_STACK):
+    return _compile_template(key, public, source_path, compact=compact, miller_kernel=miller_kernel,
+                             fp2_kernel=fp2_kernel, stack_schedule=stack_schedule, dynamic=False)
+
+
+def _compile_template(key, public, source_path, *, compact, miller_kernel, fp2_kernel, stack_schedule, dynamic):
     if miller_kernel not in MILLER_KERNELS:
         raise ValueError(f"unknown BLS12-377 Miller kernel {miller_kernel!r}")
     if stack_schedule not in STACK_SCHEDULES or (not compact and stack_schedule != COMPACT_STACK):
@@ -261,17 +331,20 @@ def compile_template(key, public, source_path, *, compact=True, miller_kernel=JA
     source = source_path.read_bytes()
     formula_name = "fp2.fth" if miller_kernel == JACOBIAN else "fp2-paired.fth"
     formula_source = source_path.with_name(formula_name).read_bytes()
-    frontend = VerifierSource(source.decode(), vocabulary=VOCABULARY, stack_types=STACK_TYPES,
-                              backend=PROFILE, source_path=source_path)
-    word = frontend.words.get(ENTRY)
+    entry, profile = (PUBLIC_ENTRY, PUBLIC_PROFILE) if dynamic else (ENTRY, PROFILE)
+    vocabulary = VOCABULARY | PUBLIC_WORDS if dynamic else VOCABULARY
+    stack_types = STACK_TYPES | {"checked-public"} if dynamic else STACK_TYPES
+    frontend = VerifierSource(source.decode(), vocabulary=vocabulary, stack_types=stack_types,
+                              backend=profile, source_path=source_path)
+    word = frontend.words.get(entry)
     if word is None or (word.takes, word.gives) != ((), ("groth16-verified",)):
-        raise CompileError(f"{ENTRY} requires stack effect -- groth16-verified")
+        raise CompileError(f"{entry} requires stack effect -- groth16-verified")
     check_word_expansion(word, MAX_EXPANSION)
     stages_type = {
         JACOBIAN: Stages377,
         HOMOGENEOUS_PAIRED: HomogeneousStages377,
         HOMOGENEOUS_ZERO_ROUNDS: ZeroRoundStages377,
-    }[miller_kernel]
+    }[miller_kernel] if not dynamic else PublicStages377
     input_bits = ZERO_ROUND_FP2_BITS if miller_kernel == HOMOGENEOUS_ZERO_ROUNDS else None
     rules = FP2_RULES if fp2_kernel == DIRECT_CROSS_PRODUCTS else ()
     formula = fp2_formula(formula_source, rules, input_bits=input_bits)
@@ -293,18 +366,24 @@ def compile_template(key, public, source_path, *, compact=True, miller_kernel=JA
     body = stages.compile(compact=compact, reorder=stack_schedule == COMPACT_STACK)
     descriptor = {
         "abi": ABI,
-        "profile": PROFILE,
+        "profile": profile,
         "compiler": PROJECT_VERSION,
-        "entry": ENTRY,
+        "entry": entry,
         "script_era": "chronicle",
         "stack_schedule": stack_schedule if compact else "baseline",
         "vk_sha256": sha256(canonical_key(key)).hexdigest(),
-        "public": list(map(str, public)),
         "forth_sha256": {"verifier": sha256(source).hexdigest(), "fp2": sha256(formula_source).hexdigest()},
         "body_sha256": sha256(body).hexdigest(),
         "packet_bytes": PACKET_BYTES,
         "fp_modulus_le": Q.to_bytes(FIELD_BYTES, "little").hex(),
     }
+    if dynamic:
+        descriptor.update(release=PUBLIC_RELEASE, proof_profile=PROFILE, public_arity=stages.arity,
+                          public_codec=PUBLIC_CODEC, fr_modulus_le=R.to_bytes(SCALAR_BYTES, "little").hex(),
+                          packet_bytes=CLAIM_PACKET_BYTES + stages.arity * SCALAR_BYTES)
+        descriptor["forth_sha256"]["imports"] = {item.name: item.sha256 for item in frontend.library_imports}
+    else:
+        descriptor["public"] = list(map(str, public))
     if miller_kernel != JACOBIAN:
         descriptor["miller_kernel"] = miller_kernel
     if input_bits is not None:

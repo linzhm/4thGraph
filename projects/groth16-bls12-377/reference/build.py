@@ -9,10 +9,11 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from fourthgraph.verification.bls12377.build import (
-    COMPACT_STACK, FP2_KERNELS, JACOBIAN, KARATSUBA, MILLER_KERNELS, STACK_SCHEDULES, compile_template,
+    COMPACT_STACK, FP2_KERNELS, JACOBIAN, KARATSUBA, MILLER_KERNELS, STACK_SCHEDULES,
+    compile_public_template, compile_template,
 )
 from fourthgraph.verification.bls12377.template import (
-    canonical_json, proof_packet, read_key, read_proof, read_public,
+    PUBLIC_PROFILE, canonical_json, proof_packet, public_proof_packet, read_key, read_proof, read_public,
 )
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -41,6 +42,8 @@ def build_bundle(output, script, descriptor):
         for path in (lock, template):
             shutil.copyfile(path, work / path.name)
         source = PROJECT / "contract/main.go"
+        if descriptor["profile"] == PUBLIC_PROFILE:
+            source = PROJECT / "contract/public/main.go"
         shutil.copyfile(source, work / source.name)
         subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared",
                         "-ldflags=-s -w -buildid=", "-o", str(wasm), str(work / source.name)],
@@ -67,22 +70,35 @@ def build_bundle(output, script, descriptor):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verification-key", type=Path, required=True)
-    parser.add_argument("--public", type=Path, required=True)
+    parser.add_argument("--public", type=Path)
+    parser.add_argument("--dynamic-public", action="store_true", help="compile a fixed VK with spend-time inputs")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--miller-kernel", choices=MILLER_KERNELS, default=JACOBIAN)
-    parser.add_argument("--fp2-kernel", choices=FP2_KERNELS, default=KARATSUBA)
+    parser.add_argument("--miller-kernel", choices=MILLER_KERNELS)
+    parser.add_argument("--fp2-kernel", choices=FP2_KERNELS)
     parser.add_argument("--stack-schedule", choices=STACK_SCHEDULES, default=COMPACT_STACK)
     parser.add_argument("--proof", type=Path)
     parser.add_argument("--packet-output", type=Path)
     args = parser.parse_args()
     if bool(args.proof) != bool(args.packet_output):
         parser.error("--proof and --packet-output must be supplied together")
+    if args.public is None and (not args.dynamic_public or args.proof):
+        parser.error("--public is required for a fixed statement or when building a witness")
+    if args.dynamic_public:
+        if args.miller_kernel or args.fp2_kernel or args.stack_schedule != COMPACT_STACK:
+            parser.error("--dynamic-public uses the fixed-VK profile's built-in arithmetic plan")
+        if args.public and not args.proof:
+            parser.error("--public is used only when building a witness in the fixed-VK profile")
     key = read_key(args.verification_key.read_bytes())
-    public = read_public(args.public.read_bytes())
-    packet = proof_packet(key, public, read_proof(args.proof.read_bytes())) if args.proof else None
-    script, descriptor = compile_template(key, public, PROJECT / "forth/verifier.fth",
-                                          miller_kernel=args.miller_kernel, fp2_kernel=args.fp2_kernel,
-                                          stack_schedule=args.stack_schedule)
+    public = read_public(args.public.read_bytes()) if args.public is not None else None
+    encode = public_proof_packet if args.dynamic_public else proof_packet
+    packet = encode(key, public, read_proof(args.proof.read_bytes())) if args.proof else None
+    if args.dynamic_public:
+        script, descriptor = compile_public_template(key, PROJECT / "forth/verifier-public.fth")
+    else:
+        script, descriptor = compile_template(key, public, PROJECT / "forth/verifier.fth",
+                                              miller_kernel=args.miller_kernel or JACOBIAN,
+                                              fp2_kernel=args.fp2_kernel or KARATSUBA,
+                                              stack_schedule=args.stack_schedule)
     print(canonical_json(build_bundle(args.output, script, descriptor)).decode())
     if packet is not None:
         args.packet_output.write_bytes(packet)

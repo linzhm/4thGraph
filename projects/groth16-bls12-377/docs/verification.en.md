@@ -1,8 +1,40 @@
 # BLS12-377 Groth16 verification
 
-[简体中文](verification.zh-CN.md) · [Project](../README.md) · [Measured replay](../versions/v0.4.0/measurements.json)
+[简体中文](verification.zh-CN.md) · [Project](../README.md) · [Measured replay](../versions/v0.5.0/measurements.json)
 
-The first profile fixes the verification key and every public scalar at compile time. It accepts finite affine Groth16 proof points A, B and C for a circuit without commitments. The output uses the BSV Chronicle opcode set. Spending this output requires only the proof and its arithmetic hint, so any party with the witness can spend it. Applications that require ownership or transaction binding must compose their own spending conditions.
+The fixed-statement profile in v0.1.0 through v0.4.0 fixes the verification key and every public scalar at compile time. v0.5.0 adds a fixed-VK profile with spend-time public inputs. Both accept finite affine Groth16 proof points A, B and C for circuits without commitments and use the BSV Chronicle opcode set. Anyone with a valid witness can spend a standalone verifier output. The calling application must enforce any required transaction, state, or ownership binding.
+
+## Fixed VK and spend-time public inputs
+
+`groth16-bls12-377-fixed-vk-chronicle-v1` binds the canonical VK digest, release, proof profile, Chronicle Script era, exact Script and input codec in one template ID. The required public arity is derived from the VK's ordered IC vector. This release supports 1–8 inputs with a nonidentity IC point per slot. The compiler uses one arithmetic plan for the profile. The same VK compiles to the same Script bytes and WASM bundle for every ordered statement with that arity. [Template descriptor](../versions/v0.5.0/contract/template.json)
+
+The unlock is one canonical push of a packet with these fields in order.
+
+| Field | Size | Encoding |
+| --- | ---: | --- |
+| Proof and residue hint | 960 bytes | Twenty unsigned 48-byte little-endian Fp limbs |
+| Affine $VK_x$ claim | 96 bytes | Two Fp limbs, with `(0,0)` representing the identity |
+| Public inputs | 32 bytes per input | Fixed-width unsigned little-endian scalars strictly below the BLS12-377 scalar modulus |
+
+Script checks the packet length and ranges, recomputes $IC_0+\sum s_i IC_i$ with fixed-base G1 multiplication, and checks its equality to the supplied affine claim in projective coordinates. The claim avoids a Script inversion. The Miller loop evaluates the fixed $\gamma$ lines at $-VK_x$, then checks the same residue equation as the fixed-statement profile. The $(-\alpha, \beta)$ term can still be folded at build time. [Forth entry](../forth/verifier-public.fth) · [Compiler lowering](../../../src/fourthgraph/verification/bls12377/build.py)
+
+The fixed-VK `construct_lock` request contains `profile`, `template_id`, and `vk_sha256`. Each `assemble_unlock` request supplies the same profile, ID and actual `lock` bytes, with the packet for the chosen statement. `recognize` compares the complete lock, including its body. The WASM reports encoding status and the Script is responsible for proof validity. Clients must compare the recognized descriptor and actual output against the verifier approved for their application. [WASM package](../versions/v0.5.0/contract/manifest.json)
+
+The archived fixture uses independent gnark proofs of the same circuit under one VK, for public results `9` and `16`. Pinned chain-gang and BSV Node 1.2.3 accepted both spends and the node mined them on a local Chronicle regtest chain. The 15 Script controls include swapped statements, a proof under another key with the correct affine claim for the approved key, a changed claim, and malformed encodings. A second fixture was generated from fresh disposable gnark keys and replayed against independently pinned chain-gang. [Funded replay](../versions/v0.5.0/measurements.json) · [Fresh fixture](../versions/v0.5.0/fresh-fixture.json) · [Fresh chain-gang replay](../versions/v0.5.0/fresh-chain-gang.json)
+
+```sh
+project=projects/groth16-bls12-377
+out=workspace/bls12-377-v0.5.0
+mkdir -p "$out"
+jq '.bls12_377.vk' "$project/versions/v0.1.0/fixture.json" > "$out/vk.json"
+PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public \
+  --verification-key "$out/vk.json" --output "$out/bundle"
+PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$project/reference/replay_public.py" --node --samples 7 \
+  --output workspace/bls12-377-v0.5-regtest
+```
+
+For witness generation supply `--proof`, `--public`, and `--packet-output` alongside `--dynamic-public`. To regenerate disposable gnark inputs, run `go run . /absolute/path/to/fixture.json` from `reference/gnark` and pass that path as `--fixture` to `reference/replay_public.py`. See [toolchain setup](#reproduce).
 
 ## Curve and pairing
 
@@ -38,6 +70,8 @@ The compact schedule yields a 190,535-byte lock and peaks at 36,185 stack payloa
 
 ## WASM package
 
+The fixed-statement ABI below reproduces the v0.1.0 through v0.4.0 bundles. The v0.5.0 request differences are listed under [Fixed VK and spend-time public inputs](#fixed-vk-and-spend-time-public-inputs).
+
 The compiler emits `template.script`, `template.json`, `verifier.wasm`, and a package `manifest.json` containing their hashes. The descriptor commits to the canonical VK digest, ordered public scalars, exact Script body digest, Forth source digests, compiler version, optimization and packet profile. The template ID is SHA-256 of the UTF-8 bytes of `4thGraph proof template v1`, a zero byte, and the sorted compact ASCII JSON descriptor before adding the ID and full lock metadata. The locking Script starts with a push of that ID followed by `OP_DROP`. The WASM module embeds the same descriptor and full Script bytes.
 
 The module uses the existing project WASI preview1 JSON framing via `abi_buffer`. Requests supply lowercase hex for byte strings and canonical decimal strings for public scalars. Each successful operation returns the same compiler descriptor under `template`.
@@ -68,6 +102,6 @@ REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
   --max-fixture-stack-bytes 32000 --output workspace/bls12-377-v0.4-budget-regtest
 ```
 
-Use `reference/build.py --miller-kernel homogeneous-zero-rounds --fp2-kernel auto` to compile a separate fixed statement given a VK and the ordered public inputs. Add `--stack-schedule source-order` for the low-stack bundle. Supply `--proof` and `--packet-output` to encode a witness for that statement. The VK format has exact fields `profile`, `alpha`, `beta`, `gamma`, `delta`, and `ic`. The proof has `profile`, `a`, `b`, and `c`. Coordinates are canonical decimal strings with affine arrays `[x,y]` and nested Fp2 coefficient arrays `[real,imaginary]`. An IC identity uses JSON `null`. The only profile is `groth16-bls12-377-fixed-statement-chronicle-v1`.
+Use `reference/build.py --miller-kernel homogeneous-zero-rounds --fp2-kernel auto` to compile a separate fixed statement given a VK and the ordered public inputs. Add `--stack-schedule source-order` for the low-stack bundle. Supply `--proof` and `--packet-output` to encode a witness for that statement. For both builds the input VK has exact fields `profile`, `alpha`, `beta`, `gamma`, `delta`, and `ic`. The proof has `profile`, `a`, `b`, and `c`. Coordinates are canonical decimal strings with affine arrays `[x,y]` and nested Fp2 coefficient arrays `[real,imaginary]`. An IC identity uses JSON `null`. These input documents retain the original `groth16-bls12-377-fixed-statement-chronicle-v1` identifier so that either profile can use the same gnark fixtures.
 
 The checked-in WASM uses Go 1.25.14. The native Go reference generated and verified one-public-input proofs of a private square, using disposable keys held in memory. Its BLS12-381 comparison uses the same circuit, fixed statement, Script era and transaction shape. Stack measurement comes from the 4thGraph development evaluator. The engine report records pinned chain-gang, BSV Node Script, and local mining results. [Fixture](../versions/v0.1.0/fixture.json) · [Reference generator](../reference/gnark/main.go) · [Replay measurements](../versions/v0.4.0/measurements.json)
