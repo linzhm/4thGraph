@@ -40,6 +40,7 @@ def command(mode, argv):
     if mode == "build":
         document.add_argument("--plan", metavar="FILE|-")
         parser.add_argument("--entry")
+        parser.add_argument("--link-groth16", type=Path, help="link a pinned BLS12-381 verifier configuration")
         parser.add_argument("--optimize")
         parser.add_argument("--assume-input-ranges", action="store_true", default=None)
         parser.add_argument("--pass", dest="passes", action="append")
@@ -55,14 +56,24 @@ def command(mode, argv):
         if getattr(args, "plan", None) is not None:
             from fourthgraph.benchmark.experiment import build_pinned_plan
 
-            if args.source is not None or args.bind_bytes or args.kind or args.entry or any(
+            if args.source is not None or args.bind_bytes or args.kind or args.entry or args.link_groth16 or any(
                     getattr(args, key) is not None for key in ("optimize", "passes", "rules", "trace", "assume_input_ranges")):
                 raise ValueError("--plan takes all build options from the document")
             document, _ = read_document(args.plan)
             result = build_pinned_plan(document)
         else:
             request = _cli_request(args)
-            result = (build if mode == "build" else inspect)(request)
+            if mode == "build" and args.link_groth16 is not None:
+                if args.request is not None:
+                    raise ValueError("--link-groth16 requires explicit source arguments")
+                from fourthgraph.compiler.verifier_link import groth16_link
+                try:
+                    linker = groth16_link(args.link_groth16)
+                except (KeyError, TypeError) as error:
+                    raise ValueError(f"invalid Groth16 link configuration: {error}") from error
+                result = build(request, linked_verifier=linker)
+            else:
+                result = (build if mode == "build" else inspect)(request)
     except (CompileError, ValueError, OSError) as error:
         code = getattr(error, "code", "compile_error" if isinstance(error, CompileError) else
                        "io_error" if isinstance(error, OSError) else "invalid_request")
