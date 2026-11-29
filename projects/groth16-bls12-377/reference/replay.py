@@ -12,6 +12,7 @@ from build import PROJECT, ROOT, build_bundle
 from fourthgraph.benchmark.admission import submit_and_mine
 from fourthgraph.benchmark.validation import CONTEXT_PIN, Node, chain_metadata, stack_profile, timed
 from fourthgraph.bsv.chain_gang import validate_at_heights
+from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Input, Output, Transaction, blob
 from fourthgraph.replay.groth16_bn254 import FLAG, LOCK_VALUE, SPEND_FEE, fund
@@ -132,7 +133,9 @@ def verdict(witness, parent, draft, context, node, expected, samples=0):
     def chain_check():
         try:
             validate_at_heights(tx, (parent,), **context)
-        except (ValueError, RuntimeError) as error:
+        except ValueError as error:
+            if not is_chain_gang_script_rejection(error):
+                raise
             return False, str(error)
         return True, None
 
