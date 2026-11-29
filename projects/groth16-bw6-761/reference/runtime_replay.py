@@ -207,7 +207,8 @@ def replay(bundle, fixtures, nodejs, bsv_node, samples, fixed, baseline=None):
         "chain_gang": chain, "bsv_node_verifyscript_version": bsv_node.version if bsv_node else None,
         "heights": {"chronicle_activation": ACTIVATION_HEIGHT, "utxo": UTXO_HEIGHT, "spend": SPEND_HEIGHT},
         **({"public_witness_helper_ms": preparation_ms} if with_residue else {}),
-        "note": "Synthetic parent and spend pairs, checked by chain-gang and the BSV Node verifyscript RPC.",
+        "note": ("Synthetic parent and spend pairs, checked by chain-gang and the BSV Node verifyscript RPC."
+                 if bsv_node else "Synthetic parent and spend pairs, checked by chain-gang."),
     }
 
 

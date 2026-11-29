@@ -13,7 +13,8 @@
   "evidence": [
     "build.json",
     "measurements.json",
-    "fresh-key-replay.json"
+    "fresh-key-replay.json",
+    "acceptance.json"
   ],
   "final_power": "residue",
   "fixtures": [

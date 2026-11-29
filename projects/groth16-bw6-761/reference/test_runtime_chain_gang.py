@@ -19,6 +19,8 @@ def scalar_bytes(value):
 
 
 class RuntimeChainGangTests(unittest.TestCase):
+    node = None
+
     @classmethod
     def setUpClass(cls):
         engine = chain_metadata()
@@ -48,6 +50,8 @@ class RuntimeChainGangTests(unittest.TestCase):
         parent, spend = make_transactions(lock, unlock, bytes.fromhex(digest(name.encode())))
         rejection = chain_check(parent, spend)
         self.assertEqual(rejection is None, accepted, f"{name}: {rejection or 'unexpected acceptance'}")
+        if self.node is not None:
+            self.assertEqual(self.node.verdicts(spend, [parent], timeout_us=8_000_000), [accepted], name)
         return parent, spend
 
     def assert_rejected_payloads(self, cases):
