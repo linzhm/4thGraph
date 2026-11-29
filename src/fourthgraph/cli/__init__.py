@@ -15,6 +15,9 @@ def main(argv=None):
     if command == "experiment":
         from fourthgraph.benchmark.experiment import main as run_experiment
         return run_experiment(args[1:])
+    if command == "cpn":
+        from fourthgraph.workflow.cpn_cli import main as run_cpn
+        return run_cpn(args[1:])
     if command == "script-build":
         from fourthgraph.compiler.script.builder import main as run_builder
         return run_builder(args[1:])

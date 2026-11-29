@@ -1,0 +1,42 @@
+{
+  "version": "0.6.0",
+  "previous": "0.5.0",
+  "artifacts": [
+    "contract/manifest.json",
+    "contract/template.json",
+    "contract/template.script",
+    "contract/verifier.wasm",
+    "contract-fused/manifest.json",
+    "contract-fused/template.json",
+    "contract-fused/template.script",
+    "contract-fused/verifier.wasm",
+    "project-abi-v1/index.json",
+    "project-abi-v1/one-input.zip",
+    "project-abi-v1/five-input.zip"
+  ],
+  "fixtures": [
+    "target.packet",
+    "target.unlock.script",
+    "other_statement.packet",
+    "other_statement.unlock.script",
+    "eight-input-edge-fixture.json",
+    "chain-gang-acceptance.zip"
+  ],
+  "evidence": [
+    "compact-regtest.json",
+    "fused-regtest.json",
+    "one-input-fused-regtest.json",
+    "nchain-equivalence-381.json",
+    "chain-gang-acceptance-results.json",
+    "project-abi-v1/one-regtest.json",
+    "project-abi-v1/five-regtest.json"
+  ],
+  "integration": "docs/verification.en.md",
+  "build": "project=projects/groth16-bls12-377\nfixture=\"$project/versions/v0.5.0/arity-evidence/five-input-fixture.json\"\nout=workspace/bls12-377-v0.6.0\nmkdir -p \"$out\"\njq '.bls12_377.vk' \"$fixture\" > \"$out/vk.json\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --dynamic-public --script-only --public-plan compact --verification-key \"$out/vk.json\" --output \"$out/bundle\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --dynamic-public --script-only --public-plan compact-fused --verification-key \"$out/vk.json\" --output \"$out/bundle-fused\"",
+  "verify": "export PYTHONPATH=src:.\nproject=projects/groth16-bls12-377\nrelease=\"$project/versions/v0.6.0/project-abi-v1\"\nfixture=\"$project/versions/v0.5.0/arity-evidence/five-input-fixture.json\"\nout=workspace/bls12-377-acceptance\nmkdir -p \"$out\"\nunzip \"$release/five-input.zip\" -d \"$out/approved\"\napproved=$(jq -r '.profiles[\"5\"].manifest_sha256' \"$release/index.json\")\npython3 \"$project/reference/replay_public.py\" --public-plan compact-fused \\\n  --fixture \"$fixture\" --bundle \"$out/approved\" --approved-manifest-sha256 \"$approved\" \\\n  --output \"$out/replay\"\npython3 \"$project/reference/chain_gang_fixture.py\" run --output \"$out/raw-chain-gang.json\"",
+  "shared_data": [
+    "versions/v0.5.0/arity-evidence/five-input-fixture.json",
+    "versions/v0.1.0/fixture.json"
+  ],
+  "project_abi_v1": "project-abi-v1/index.json"
+}
