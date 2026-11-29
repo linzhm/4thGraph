@@ -10,6 +10,7 @@
 | [Transaction workflows](workflow-examples/README.md) | Compare parallel, joined, and serial transaction plans, including Gforth input |
 | [Proof counter](proof-counter/README.md) | Build a public state transition with Script, Circom, or a proof backend |
 | [BLS12-381 Groth16](groth16-bls12-381/README.md) | Compile the modular Forth verifier and replay funded proof spends |
+| [BW6-761 Groth16](groth16-bw6-761/README.md) | Compile a fixed-statement Forth verifier, construct its lock and witness through WASM, and replay the spend |
 | [BN254 Groth16](groth16-bn254/README.md) | Build the fixed-statement Forth verifier and replay on Chronicle |
 | [Winterfell BLAKE3 STARK](stark-counter/README.md) | Prove and replay the public counter with the reference hash profile |
 | [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.md) | Build the SHA-256 profile and compare compiled trace openings on BSV |
@@ -31,7 +32,7 @@
 
 ## Transaction tests
 
-The transaction runner builds and validates complete payment and workflow transactions. Payment examples cover funding, turnover, and exit. Deferred R1 also covers activation with a sponsor input. The PELS counter advances twice, the serial workflow runs in both BIP143 ALL and OTDA ALL, and the proof counter spends through its direct Script backend. The Groth16 projects provide their own funded replays. [Transaction runner](../tests/project_transactions.py) · [BLS12-381 replay](groth16-bls12-381/docs/verification.en.md) · [BN254 replay](groth16-bn254/docs/verification.en.md)
+The transaction runner builds and validates complete payment and workflow transactions. Payment examples cover funding, turnover, and exit. Deferred R1 also covers activation with a sponsor input. The PELS counter advances twice, the serial workflow runs in both BIP143 ALL and OTDA ALL, and the proof counter spends through its direct Script backend. The Groth16 projects provide their own transaction replays. [Transaction runner](../tests/project_transactions.py) · [BLS12-381 replay](groth16-bls12-381/docs/verification.en.md) · [BN254 replay](groth16-bn254/docs/verification.en.md) · [BW6-761 replay](groth16-bw6-761/docs/verification.en.md)
 
 From the repository root, use a Python environment with chain-gang, `ecdsa`, `coincurve` and `cryptography`. The ML-DSA fixture signer requires OpenSSL 3.5 or later. Pass a project directory name to run just that project.
 
