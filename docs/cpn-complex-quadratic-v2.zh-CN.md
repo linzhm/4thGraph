@@ -91,3 +91,5 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn evaluate-complex-wi
 
 这是本地关系和证书实验。CPN 接线、本地模型摘要或完备性证书都不构成交易授权，也不证明 UTXO 来源或未花费状态。候选编码不是通用复数 Script ABI；本地开发 Script 求值器也不是 BSV Node 共识证据。本示例不提供部署、网络结算、持有人签名、隐私声明或 MPC 协议。
 Gforth shim 与固定宽整数参考实现从有大小上限的包资源读取，然后由临时字节快照执行。报告摘要对应实际执行字节，不依赖仓库检出目录。
+
+`compile-forth-diamond --output-dir` 要求目标目录尚不存在。该命令先在私有目录准备完整产物，仅在布局编译成功后通过不覆盖目标的目录重命名发布；不支持的布局或发布失败不会修改目标路径。不具备所需不覆盖重命名能力的平台会拒绝发布。

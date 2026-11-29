@@ -3,13 +3,16 @@
 The synthetic transactions below are not broadcast. In particular, separate
 successful script executions are not a proof that a Next join is authorized.
 """
+from contextlib import redirect_stdout
 from hashlib import sha256
+from io import StringIO
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fourthgraph.workflow.cpn_diamond import compile_forth_diamond
 from fourthgraph.workflow.forth_cpn import load_forth_graph
@@ -279,14 +282,13 @@ class ForthDiamondTests(unittest.TestCase):
                          [(r.stdout, r.stderr) for r in outcomes])
         self.assertIn('status: unsupported', outcomes[2].stdout)
         self.assertIn('split_binding_unsupported', outcomes[2].stdout)
-        actual = [merged_dir / 'merged.script', plain_dir / 'merged.script',
-                  split_dir / 'part-1.script', split_dir / 'part-2.script']
-        self.assertEqual([len(path.read_bytes()) for path in actual], [57, 64, 40, 44])
+        actual = [merged_dir / 'merged.script', plain_dir / 'merged.script']
+        self.assertEqual([len(path.read_bytes()) for path in actual], [57, 64])
         merged = compile_forth_diamond(self.path)
-        split = compile_forth_diamond(self.path, layout='split')
         self.assertEqual(actual[0].read_bytes(), script(merged['artifact']))
-        self.assertEqual([p.read_bytes() for p in actual[2:]],
-                         [script(part['artifact']) for part in split['parts']])
+        # Split is unsupported for cross-transaction binding; do not publish
+        # partial diagnostic scripts under a delivery output directory.
+        self.assertFalse(split_dir.exists())
 
 
     def test_cli_does_not_overwrite_existing_script(self):
@@ -299,7 +301,124 @@ class ForthDiamondTests(unittest.TestCase):
                    '--output-dir', str(directory)]
         run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(run.returncode, 0, (run.stdout, run.stderr))
+        self.assertNotIn('status: compiled', run.stdout)
         self.assertEqual(destination.read_bytes(), b'keep existing')
+        self.assertEqual({entry.name for entry in directory.iterdir()}, {'merged.script'})
+
+
+    def test_split_collision_never_publishes_a_partial_result(self):
+        directory = self.folder / 'split-occupied'
+        directory.mkdir()
+        sentinel = directory / 'part-2.script'
+        sentinel.write_bytes(b'owned by caller')
+        command = [sys.executable, '-m', 'fourthgraph.workflow.protocol', 'cpn',
+                   'compile-forth-diamond', str(self.path), '--layout', 'split',
+                   '--output-dir', str(directory)]
+        run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(run.returncode, 0, (run.stdout, run.stderr))
+        self.assertNotIn('status: compiled', run.stdout)
+        self.assertEqual(sentinel.read_bytes(), b'owned by caller')
+        self.assertEqual({entry.name for entry in directory.iterdir()}, {'part-2.script'})
+
+    def test_symlink_destination_is_untouched(self):
+        real = self.folder / 'symlink-target'
+        real.mkdir()
+        sentinel = real / 'keep'
+        sentinel.write_bytes(b'caller data')
+        link = self.folder / 'linked-output'
+        link.symlink_to(real, target_is_directory=True)
+        from fourthgraph.workflow import forth_diamond_cli
+        captured = StringIO()
+        with redirect_stdout(captured):
+            code = forth_diamond_cli.main([str(self.path), '--output-dir', str(link)])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('status: compiled', captured.getvalue())
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(sentinel.read_bytes(), b'caller data')
+        self.assertEqual({entry.name for entry in real.iterdir()}, {'keep'})
+
+    def test_late_destination_collision_is_not_replaced(self):
+        from fourthgraph.workflow import forth_diamond_cli
+        destination = self.folder / 'late-collision'
+        original = forth_diamond_cli._rename_new_directory
+        def race(source, target):
+            target.mkdir()
+            (target / 'foreign').write_bytes(b'external')
+            return original(source, target)
+        captured = StringIO()
+        with patch.object(forth_diamond_cli, '_rename_new_directory', side_effect=race):
+            with redirect_stdout(captured):
+                code = forth_diamond_cli.main([str(self.path), '--output-dir', str(destination)])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('status: compiled', captured.getvalue())
+        self.assertEqual((destination / 'foreign').read_bytes(), b'external')
+        self.assertEqual({entry.name for entry in destination.iterdir()}, {'foreign'})
+        self.assertFalse(list(self.folder.glob('4thgraph-diamond-*')))
+
+    def test_failed_publication_leaves_no_partial_directory(self):
+        from fourthgraph.workflow import forth_diamond_cli
+        destination = self.folder / 'unpublished'
+        captured = StringIO()
+        with patch.object(forth_diamond_cli, '_rename_new_directory', side_effect=OSError('injected failure')):
+            with redirect_stdout(captured):
+                code = forth_diamond_cli.main([str(self.path), '--output-dir', str(destination)])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('status: compiled', captured.getvalue())
+        self.assertFalse(destination.exists())
+        self.assertFalse(list(self.folder.glob('4thgraph-diamond-*')))
+
+    def test_unsupported_platform_fails_closed(self):
+        from fourthgraph.workflow import forth_diamond_cli
+        destination = self.folder / 'unsupported-platform'
+        captured = StringIO()
+        with patch.object(forth_diamond_cli.sys, 'platform', 'unsupported-test-platform'):
+            with redirect_stdout(captured):
+                code = forth_diamond_cli.main([str(self.path), '--output-dir', str(destination)])
+        self.assertNotEqual(code, 0)
+        self.assertIn('unsupported on this platform', captured.getvalue())
+        self.assertNotIn('status: compiled', captured.getvalue())
+        self.assertFalse(destination.exists())
+
+
+    def test_compiled_report_missing_artifact_is_not_published(self):
+        from fourthgraph.workflow import forth_diamond_cli
+        report = compile_forth_diamond(self.path, layout='merged')
+        self.assertEqual(report['status'], 'compiled')
+        report['artifact'] = None
+        destination = self.folder / 'missing-artifact'
+        captured = StringIO()
+        with patch.object(forth_diamond_cli, 'compile_forth_diamond', return_value=report):
+            with redirect_stdout(captured):
+                code = forth_diamond_cli.main([str(self.path), '--output-dir', str(destination)])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('status: compiled', captured.getvalue())
+        self.assertFalse(destination.exists())
+
+    def test_all_artifacts_publish_together_to_new_directory(self):
+        from fourthgraph.workflow.forth_diamond_cli import _publish_artifacts
+        destination = self.folder / 'published-pair'
+        _publish_artifacts(destination, [('part-1.script', b'one'), ('part-2.script', b'two')])
+        self.assertEqual((destination / 'part-1.script').read_bytes(), b'one')
+        self.assertEqual((destination / 'part-2.script').read_bytes(), b'two')
+        self.assertEqual({entry.name for entry in destination.iterdir()},
+                         {'part-1.script', 'part-2.script'})
+
+
+    def test_compiled_report_with_unsupported_part_is_not_published(self):
+        from fourthgraph.workflow import forth_diamond_cli
+        report = compile_forth_diamond(self.path, layout='split')
+        self.assertEqual(len(report['parts']), 2)
+        report['status'] = 'compiled'
+        report['parts'][1]['status'] = 'unsupported'
+        destination = self.folder / 'unsupported-required-part'
+        captured = StringIO()
+        with patch.object(forth_diamond_cli, 'compile_forth_diamond', return_value=report):
+            with redirect_stdout(captured):
+                code = forth_diamond_cli.main([str(self.path), '--layout', 'split',
+                                                '--output-dir', str(destination)])
+        self.assertNotEqual(code, 0)
+        self.assertNotIn('status: compiled', captured.getvalue())
+        self.assertFalse(destination.exists())
 
 
 if __name__ == '__main__':
