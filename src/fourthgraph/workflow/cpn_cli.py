@@ -27,11 +27,51 @@ _FORTH_CPN_COMMANDS = {
 }
 
 
+def _forth_command(module, name):
+    """Resolve supported commands lazily with imports visible to bundlers."""
+    if module == "quadratic_package":
+        import fourthgraph.workflow.quadratic_package as target
+    elif module == "forth_quadratic":
+        import fourthgraph.workflow.forth_quadratic as target
+    elif module == "bivariate_quadratic":
+        import fourthgraph.workflow.bivariate_quadratic as target
+    elif module == "forth_diamond_cli":
+        import fourthgraph.workflow.forth_diamond_cli as target
+    elif module == "forth_cpn_compile":
+        import fourthgraph.workflow.forth_cpn_compile as target
+    elif module == "complex_wide_reference":
+        import fourthgraph.workflow.complex_wide_reference as target
+    elif module == "gaussian_certificate":
+        import fourthgraph.workflow.gaussian_certificate as target
+    elif module == "complex_quadratic":
+        import fourthgraph.workflow.complex_quadratic as target
+    elif module == "linear_raw_spend":
+        import fourthgraph.workflow.linear_raw_spend as target
+    elif module == "linear_transaction":
+        import fourthgraph.workflow.linear_transaction as target
+    elif module == "linear_solver":
+        import fourthgraph.workflow.linear_solver as target
+    elif module == "linear_certificate":
+        import fourthgraph.workflow.linear_certificate as target
+    elif module == "linear_constraints":
+        import fourthgraph.workflow.linear_constraints as target
+    elif module == "formula_constraints":
+        import fourthgraph.workflow.formula_constraints as target
+    elif module == "joint_binding":
+        import fourthgraph.workflow.joint_binding as target
+    elif module == "joint_fixture":
+        import fourthgraph.workflow.joint_fixture as target
+    elif module == "path_verify":
+        import fourthgraph.workflow.path_verify as target
+    else:
+        raise ValueError(f"unsupported Forth CPN module: {module}")
+    return getattr(target, name)
+
+
 def main(argv):
     if argv and argv[0] in _FORTH_CPN_COMMANDS:
-        from importlib import import_module
         module, name = _FORTH_CPN_COMMANDS[argv[0]]
-        return getattr(import_module(f"fourthgraph.workflow.{module}"), name)(argv[1:])
+        return _forth_command(module, name)(argv[1:])
     cli = argparse.ArgumentParser(prog="4thgraph cpn", description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
     for name in _FORTH_CPN_COMMANDS:
