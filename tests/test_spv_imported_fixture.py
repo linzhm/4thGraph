@@ -11,7 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from fourthgraph.bsv.transaction import Transaction
+from fourthgraph.bsv.transaction import Input, Transaction
 from fourthgraph.compiler.script_builder import ScriptBuilder, build_word
 from fourthgraph.compiler.verifier_link import Groth16Link
 
@@ -59,11 +59,15 @@ class ImportedFixtureTests(unittest.TestCase):
                 subprocess.run([sys.executable, str(PROJECT / f'reference/extract_{kind}_fields.py'),
                                 '--output', str(fields / kind)], check=True, cwd=ROOT, env=env,
                                capture_output=True, text=True)
+            previous_token = None
             for generation, token in (('1', first), ('2', second)):
                 with self.subTest(generation=generation):
                     packet = payments[generation]
                     tx, *parents = [Transaction.parse(bytes.fromhex(row['raw'])) for row in packet]
                     self.assertEqual(tx.outputs[1].script, token)
+                    if previous_token is not None:
+                        self.assertEqual(tx.inputs[2].outpoint(), previous_token)
+                    previous_token = Input(tx.txid_wire(), 1).outpoint()
                     expected_locks = (companion, verifier, mint_parent if generation == '1' else first)
                     self.assertEqual(tuple(parent.outputs[tx.inputs[i].vout].script for i, parent in enumerate(parents)), expected_locks)
                     inputs = list(tx.inputs)
