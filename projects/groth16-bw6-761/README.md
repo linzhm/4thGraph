@@ -22,12 +22,21 @@ Script checks point encodings, curve membership, and subgroup membership, then e
 
 ## Reproduce the checks
 
+Run from the repository root with an unused `workspace/rebuild-v0.5.0` path under the project. Continue to the comparisons and replay once the build succeeds.
+
 ```sh
 PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/build.py projects/groth16-bw6-761/versions/v0.5.0/template-input.json projects/groth16-bw6-761/workspace/rebuild-v0.5.0
-bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/runtime_replay.py projects/groth16-bw6-761/versions/v0.5.0/contract --baseline projects/groth16-bw6-761/versions/v0.4.0/contract
+PROJECT=projects/groth16-bw6-761
+RELEASE="$PROJECT/versions/v0.5.0"
+REBUILD="$PROJECT/workspace/rebuild-v0.5.0"
+cmp "$RELEASE/contract/template.script" "$REBUILD/template.script" &&
+cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json" &&
+cmp "$RELEASE/contract/prepare-residue.script" "$REBUILD/prepare-residue.script" &&
+bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
+  "$PROJECT/reference/runtime_replay.py" "$REBUILD" --baseline "$PROJECT/versions/v0.4.0/contract"
 ```
 
-Compare the checked-in package with a fresh build, run the WASM operations, and validate complete transactions with pinned chain-gang. [Build and replay](docs/verification.en.md)
+Compare the rebuilt locking Script, descriptor and residue helper with the published copies. Replay the rebuilt WASM and check complete transactions with pinned chain-gang and BSV Node. [Build and replay](docs/verification.en.md)
 
 ### Trusted setup and circuit size
 

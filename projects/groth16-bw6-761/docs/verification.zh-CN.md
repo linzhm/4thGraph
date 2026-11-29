@@ -10,10 +10,10 @@
 PROJECT=projects/groth16-bw6-761
 RELEASE="$PROJECT/versions/v0.5.0"
 REBUILD="$PROJECT/workspace/rebuild-v0.5.0"
-PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
-for artifact in template.script descriptor.json prepare-residue.script; do
-  cmp "$RELEASE/contract/$artifact" "$REBUILD/$artifact"
-done
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD" &&
+cmp "$RELEASE/contract/template.script" "$REBUILD/template.script" &&
+cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json" &&
+cmp "$RELEASE/contract/prepare-residue.script" "$REBUILD/prepare-residue.script" &&
 bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
   "$PROJECT/reference/runtime_replay.py" "$REBUILD" --baseline "$PROJECT/versions/v0.4.0/contract"
 ```
@@ -73,9 +73,9 @@ PROJECT=projects/groth16-bw6-761
 RELEASE="$PROJECT/versions/v0.4.0"
 FIXED="$PROJECT/versions/v0.3.0/contract"
 REBUILD="$PROJECT/workspace/rebuild-v0.4.0"
-PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
-cmp "$RELEASE/contract/template.script" "$REBUILD/template.script"
-cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json"
+PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD" &&
+cmp "$RELEASE/contract/template.script" "$REBUILD/template.script" &&
+cmp "$RELEASE/contract/descriptor.json" "$REBUILD/descriptor.json" &&
 bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
   "$PROJECT/reference/runtime_replay.py" "$REBUILD" --fixed "$FIXED"
 ```
