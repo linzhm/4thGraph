@@ -12,6 +12,8 @@ Record the repository revision, compiler version, and `4thgraph --capabilities` 
 | [中文语法](syntax.md) · [English syntax](syntax.en.md) | 词法、词定义、导入和交易声明。 Tokens, definitions, imports, and transaction declarations. |
 | [标准库](stdlib.zh-CN.md) · [Standard library](stdlib.md) | 公共模块、栈签名和使用前提。 Public modules, stack signatures, and preconditions. |
 
+[Contract Forth to a logical CPN](contract-cpn.md) · [合约 Forth 与逻辑 CPN](contract-cpn.zh-CN.md) describe the experimental source-to-graph profile and its simulation limits.
+
 源码候选和编译器变换在编译期比较，并以同一业务约束和验收夹具核对。组装器使用所选构建产物。[中文架构](../architecture.zh-CN.md) · [编译与复放](../toolchain.md)
 
 Compare source variants and compiler transformations at compile time under the same business contract and acceptance fixtures. The assembler consumes the selected build. [Architecture](../architecture.md) · [Workflow examples](../../projects/workflow-examples/README.md)

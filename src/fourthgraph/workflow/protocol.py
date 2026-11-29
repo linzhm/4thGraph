@@ -1004,7 +1004,7 @@ def compile_search(program, keys, task_id, *, source_bytes, mode="auto", gate_bo
 def legacy_main(argv=None, *, cpn_action=None):
     cli = argparse.ArgumentParser(prog=f"{PROJECT_NAME} cpn {cpn_action}" if cpn_action else PROJECT_NAME,
                                   description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: inspect, build, cpn, experiment, validate-spend, script-build, "
+                                  epilog="Subcommands: inspect, build, cpn, contract, experiment, validate-spend, script-build, "
                                          "pels-witness, preimage-constructor, curve-multiply."
                                   if not cpn_action else None)
     cli.add_argument("source", type=Path, nargs="?")
