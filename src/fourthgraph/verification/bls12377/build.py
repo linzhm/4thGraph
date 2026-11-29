@@ -17,7 +17,7 @@ from fourthgraph.verification.bls12381.verifier import (
 )
 
 from .field import (
-    AUTO_FP2, BETA, DIRECT_CROSS_PRODUCTS, FP2_KERNELS, FP2_RULES, KARATSUBA, PSI_X, PSI_Y, Q, SEED, SEED_BITS,
+    AUTO_FP2, BETA, DIRECT_CROSS_PRODUCTS, FP2_KERNELS, FP2_RULES, HOST, KARATSUBA, PSI_X, PSI_Y, Q, SEED, SEED_BITS,
     Curve377, ScriptField377, Tower377, fp2_formula,
 )
 from .template import FIELD_BYTES, PACKET_BYTES, PROFILE, canonical_json, canonical_key, prepare_key
@@ -28,7 +28,12 @@ DOMAIN = b"4thGraph proof template v1\x00"
 PACKET_LIMBS = PACKET_BYTES // FIELD_BYTES
 JACOBIAN = "jacobian"
 HOMOGENEOUS_PAIRED = "homogeneous-paired"
-MILLER_KERNELS = (JACOBIAN, HOMOGENEOUS_PAIRED)
+HOMOGENEOUS_ZERO_ROUNDS = "homogeneous-zero-rounds"
+MILLER_KERNELS = (JACOBIAN, HOMOGENEOUS_PAIRED, HOMOGENEOUS_ZERO_ROUNDS)
+COMPACT_STACK = "compact"
+SOURCE_ORDER = "source-order"
+STACK_SCHEDULES = (COMPACT_STACK, SOURCE_ORDER)
+ZERO_ROUND_FP2_BITS = 1568
 
 
 def stage(takes, gives, method, argument=None):
@@ -167,9 +172,10 @@ class Stages377:
             nonzero.append(result)
         self.field.all((self.field.op("OP_NUMNOTEQUAL", *nonzero),))
 
-    def compile(self, *, compact):
+    def compile(self, *, compact, reorder=True):
         return (asm("OP_DEPTH OP_1 OP_NUMEQUALVERIFY") + unpack_packet(PACKET_LIMBS, modulus=Q)
-                + self.field.compile(compact=compact) + asm("OP_1" if compact else "OP_VERIFY OP_1"))
+                + self.field.compile(compact=compact, reorder=reorder)
+                + asm("OP_1" if compact else "OP_VERIFY OP_1"))
 
 
 class HomogeneousStages377(Stages377):
@@ -210,16 +216,50 @@ class HomogeneousStages377(Stages377):
         return state
 
 
-def compile_template(key, public, source_path, *, compact=True, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA):
+class ZeroRoundStages377(HomogeneousStages377):
+    """Fuse the accumulator square and both tangents in rounds with seed bit zero."""
+
+    def __init__(self, key, public, formula, *, compact, fp2_candidates=()):
+        super().__init__(key, public, formula, compact=compact, fp2_candidates=fp2_candidates)
+        self.delta = tuple(tuple(self.normalize_delta(line) for line in lines) for lines in self.delta)
+
+    @staticmethod
+    def normalize_delta(line):
+        # A nonzero Fp factor preserves the final coset in Fp12*/Fp6*.
+        intercept, slope, factor = HOST.normalize_fixed_line(line)
+        return intercept, slope, (factor, 0)
+
+    @staticmethod
+    def zero_round(state):
+        return SEED_BITS[state.steps:state.steps + 1] == "0"
+
+    def square(self, state):
+        if self.zero_round(state):
+            return state
+        return super().square(state)
+
+    def delta_line(self, state, index):
+        if not self.zero_round(state):
+            return super().delta_line(state, index)
+        line = self.evaluated_delta_line(state, index)
+        state.accumulator = self.tower.square_mul_line_pair(state.accumulator, state.proof_line, line)
+        state.proof_line = None
+        return state
+
+
+def compile_template(key, public, source_path, *, compact=True, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA,
+                     stack_schedule=COMPACT_STACK):
     if miller_kernel not in MILLER_KERNELS:
         raise ValueError(f"unknown BLS12-377 Miller kernel {miller_kernel!r}")
-    if miller_kernel == HOMOGENEOUS_PAIRED and not compact:
-        raise ValueError("the homogeneous-paired Miller kernel requires the compact stack schedule")
+    if stack_schedule not in STACK_SCHEDULES or (not compact and stack_schedule != COMPACT_STACK):
+        raise ValueError(f"unsupported BLS12-377 stack schedule {stack_schedule!r}")
+    if miller_kernel != JACOBIAN and not compact:
+        raise ValueError("homogeneous Miller kernels require compact arithmetic lowering")
     if fp2_kernel not in FP2_KERNELS:
         raise ValueError(f"unknown BLS12-377 Fp2 kernel {fp2_kernel!r}")
     source_path = Path(source_path)
     source = source_path.read_bytes()
-    formula_name = "fp2-paired.fth" if miller_kernel == HOMOGENEOUS_PAIRED else "fp2.fth"
+    formula_name = "fp2.fth" if miller_kernel == JACOBIAN else "fp2-paired.fth"
     formula_source = source_path.with_name(formula_name).read_bytes()
     frontend = VerifierSource(source.decode(), vocabulary=VOCABULARY, stack_types=STACK_TYPES,
                               backend=PROFILE, source_path=source_path)
@@ -227,12 +267,18 @@ def compile_template(key, public, source_path, *, compact=True, miller_kernel=JA
     if word is None or (word.takes, word.gives) != ((), ("groth16-verified",)):
         raise CompileError(f"{ENTRY} requires stack effect -- groth16-verified")
     check_word_expansion(word, MAX_EXPANSION)
-    stages_type = HomogeneousStages377 if miller_kernel == HOMOGENEOUS_PAIRED else Stages377
+    stages_type = {
+        JACOBIAN: Stages377,
+        HOMOGENEOUS_PAIRED: HomogeneousStages377,
+        HOMOGENEOUS_ZERO_ROUNDS: ZeroRoundStages377,
+    }[miller_kernel]
+    input_bits = ZERO_ROUND_FP2_BITS if miller_kernel == HOMOGENEOUS_ZERO_ROUNDS else None
     rules = FP2_RULES if fp2_kernel == DIRECT_CROSS_PRODUCTS else ()
-    formula = fp2_formula(formula_source, rules)
+    formula = fp2_formula(formula_source, rules, input_bits=input_bits)
     fp2_candidates = ()
     if fp2_kernel == AUTO_FP2:
-        fp2_candidates = ((KARATSUBA, formula), (DIRECT_CROSS_PRODUCTS, fp2_formula(formula_source, FP2_RULES)))
+        expanded_fp2 = fp2_formula(formula_source, FP2_RULES, input_bits=input_bits)
+        fp2_candidates = ((KARATSUBA, formula), (DIRECT_CROSS_PRODUCTS, expanded_fp2))
     stages = stages_type(key, public, formula, compact=compact, fp2_candidates=fp2_candidates)
     stack = []
     for instruction, token in expanded(word.body):
@@ -244,14 +290,14 @@ def compile_template(key, public, source_path, *, compact=True, miller_kernel=JA
             args.append(instruction.argument)
         result = getattr(stages, instruction.method)(*args)
         stack[start:] = (result,)
-    body = stages.compile(compact=compact)
+    body = stages.compile(compact=compact, reorder=stack_schedule == COMPACT_STACK)
     descriptor = {
         "abi": ABI,
         "profile": PROFILE,
         "compiler": PROJECT_VERSION,
         "entry": ENTRY,
         "script_era": "chronicle",
-        "stack_schedule": "compact" if compact else "baseline",
+        "stack_schedule": stack_schedule if compact else "baseline",
         "vk_sha256": sha256(canonical_key(key)).hexdigest(),
         "public": list(map(str, public)),
         "forth_sha256": {"verifier": sha256(source).hexdigest(), "fp2": sha256(formula_source).hexdigest()},
@@ -261,6 +307,8 @@ def compile_template(key, public, source_path, *, compact=True, miller_kernel=JA
     }
     if miller_kernel != JACOBIAN:
         descriptor["miller_kernel"] = miller_kernel
+    if input_bits is not None:
+        descriptor["fp2_input_bits"] = input_bits
     if fp2_kernel != KARATSUBA:
         descriptor["fp2_kernel"] = fp2_kernel
     if fp2_kernel == AUTO_FP2:

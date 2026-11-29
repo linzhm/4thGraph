@@ -9,10 +9,12 @@ import unittest
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.bsv.script import asm, encode_num
 from fourthgraph.verification.bls12377.build import (
-    HOMOGENEOUS_PAIRED, JACOBIAN, Stages377, compile_template,
+    COMPACT_STACK, HOMOGENEOUS_PAIRED, HOMOGENEOUS_ZERO_ROUNDS, JACOBIAN, SOURCE_ORDER, ZERO_ROUND_FP2_BITS,
+    Stages377, compile_template,
 )
 from fourthgraph.verification.bls12377.field import (
-    AUTO_FP2, DIRECT_CROSS_PRODUCTS, KARATSUBA, Q, R, SEED, PSI_X, PSI_Y, ScriptField377, Tower377, fp2_formula,
+    AUTO_FP2, DIRECT_CROSS_PRODUCTS, HOST, KARATSUBA, Q, R, SEED, PSI_X, PSI_Y, ScriptField377, Tower377,
+    fp2_formula,
 )
 from fourthgraph.verification.bls12377.template import (
     FIELD_BYTES, canonical_json, encode_limbs, read_key, read_proof, read_public,
@@ -53,8 +55,8 @@ class BLS12377Tests(unittest.TestCase):
             with self.assertRaises(ScriptError):
                 evaluate(script, [packet(even, odd)])
 
-    def test_paired_line_lowering_agrees_with_individually_reduced_products(self):
-        formula = fp2_formula((PROJECT / "forth/fp2-paired.fth").read_bytes())
+    def test_fused_zero_round_agrees_with_individually_reduced_products(self):
+        formula = fp2_formula((PROJECT / "forth/fp2-paired.fth").read_bytes(), input_bits=ZERO_ROUND_FP2_BITS)
         field = ScriptField377(23, formula, compact=True)
         tower = Tower377(field, sparse=True, defer_reductions=True, mul2_kernel=field.multiply2)
         *limbs, scalar = field.graph.inputs
@@ -62,10 +64,10 @@ class BLS12377Tests(unittest.TestCase):
         accumulator = pairs[:3], pairs[3:6]
         proof_line = pairs[6:9]
         delta_line = ((scalar, 0), *pairs[9:])
-        paired = tower.mul_line_pair(accumulator, proof_line, delta_line)
-        separate = tower.mul_line(tower.mul_line(accumulator, proof_line), delta_line)
+        fused = tower.square_mul_line_pair(accumulator, proof_line, delta_line)
+        separate = tower.mul_line(tower.mul_line(tower.square12(accumulator), proof_line), delta_line)
         field.all(field.equal(a, b) for a, b in zip(
-            chain.from_iterable(chain.from_iterable(paired)),
+            chain.from_iterable(chain.from_iterable(fused)),
             chain.from_iterable(chain.from_iterable(separate)),
             strict=True,
         ))
@@ -79,19 +81,33 @@ class BLS12377Tests(unittest.TestCase):
         for values in vectors:
             self.assertEqual(evaluate(script, list(map(encode_num, values))), ([b"\x01"], []))
 
+    def test_normalization_scales_every_d_twist_coefficient(self):
+        point = (3, 5)
+        for line in (((11, 0), (13, 17)), ((11, 7), (13, 17))):
+            intercept, slope, factor = HOST.normalize_fixed_line(line)
+            original = HOST.evaluated_line(point, *line)
+            scaled = HOST.evaluated_line(point, intercept, slope, (factor, 0))
+            self.assertEqual(scaled, tuple(HOST.scale2(pair, factor) for pair in original))
+            self.assertEqual(intercept[1], int(line[0][1] != 0))
+            self.assertNotEqual(factor, 0)
+
     def test_rebuild_archived_arithmetic_plans_byte_for_byte(self):
         key = read_key(canonical_json(self.fixture["vk"]))
         public = read_public(canonical_json(self.fixture["target"]["public"]))
         source = PROJECT / "forth/verifier.fth"
         releases = (
-            (JACOBIAN, KARATSUBA, "0.1.0"),
-            (HOMOGENEOUS_PAIRED, KARATSUBA, "0.2.0"),
-            (HOMOGENEOUS_PAIRED, AUTO_FP2, "0.3.0"),
+            (JACOBIAN, KARATSUBA, COMPACT_STACK, "0.1.0", "contract"),
+            (HOMOGENEOUS_PAIRED, KARATSUBA, COMPACT_STACK, "0.2.0", "contract"),
+            (HOMOGENEOUS_PAIRED, AUTO_FP2, COMPACT_STACK, "0.3.0", "contract"),
+            (HOMOGENEOUS_ZERO_ROUNDS, AUTO_FP2, COMPACT_STACK, "0.4.0", "contract"),
+            (HOMOGENEOUS_ZERO_ROUNDS, AUTO_FP2, SOURCE_ORDER, "0.4.0", "contract-source-order"),
         )
-        for miller, fp2, version in releases:
-            with self.subTest(version=version):
-                lock, descriptor = compile_template(key, public, source, miller_kernel=miller, fp2_kernel=fp2)
-                contract = PROJECT / "versions" / f"v{version}" / "contract"
+        for miller, fp2, schedule, version, artifact in releases:
+            with self.subTest(version=version, schedule=schedule):
+                lock, descriptor = compile_template(
+                    key, public, source, miller_kernel=miller, fp2_kernel=fp2, stack_schedule=schedule,
+                )
+                contract = PROJECT / "versions" / f"v{version}" / artifact
                 self.assertEqual(lock, (contract / "template.script").read_bytes())
                 self.assertEqual(descriptor, json.loads((contract / "template.json").read_bytes()))
 

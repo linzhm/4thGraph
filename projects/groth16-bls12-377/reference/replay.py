@@ -16,7 +16,10 @@ from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Input, Output, Transaction, blob
 from fourthgraph.replay.groth16_bn254 import FLAG, LOCK_VALUE, SPEND_FEE, fund
-from fourthgraph.verification.bls12377.build import FP2_KERNELS, JACOBIAN, KARATSUBA, MILLER_KERNELS, compile_template
+from fourthgraph.verification.bls12377.build import (
+    COMPACT_STACK, FP2_KERNELS, HOMOGENEOUS_PAIRED, HOMOGENEOUS_ZERO_ROUNDS, JACOBIAN, KARATSUBA,
+    MILLER_KERNELS, STACK_SCHEDULES, compile_template,
+)
 from fourthgraph.verification.bls12377.field import Q
 from fourthgraph.verification.bls12377.template import (
     FIELD_BYTES, PACKET_BYTES, canonical_json, encode_limbs, g1, g2, proof_packet,
@@ -180,7 +183,36 @@ def read_case(row):
     return read_public(canonical_json(row["public"])), read_proof(canonical_json(row["proof"]))
 
 
-def run(output, node, samples, *, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA):
+def compile_statements(key, cases, kernels, stack_schedule, stack_limit):
+    schedules = STACK_SCHEDULES if stack_limit is not None else (stack_schedule,)
+    candidates, metrics = {}, {}
+    for schedule in schedules:
+        (public, packet), (other_public, other_packet) = cases
+        (lock, descriptor), elapsed = measured(compile_template, key, public, SOURCE, stack_schedule=schedule, **kernels)
+        other_lock, _ = compile_template(key, other_public, SOURCE, stack_schedule=schedule, **kernels)
+        candidates[schedule] = (lock, descriptor, elapsed, other_lock)
+        if stack_limit is not None:
+            pairs = ((lock, push(packet)), (other_lock, push(other_packet)))
+            stacks = [stack_profile(script, unlock) for script, unlock in pairs]
+            for peak in stacks:
+                if "unavailable" in peak:
+                    raise ValueError(peak["unavailable"])
+            metrics[schedule] = {
+                "script_fields_bytes": max(len(blob(script)) + len(blob(unlock)) for script, unlock in pairs),
+                "stack_payload_bytes": max(peak["combined_payload_bytes"] for peak in stacks),
+            }
+    budget = None
+    if stack_limit is not None:
+        eligible = [name for name in schedules if metrics[name]["stack_payload_bytes"] <= stack_limit]
+        if not eligible:
+            raise ValueError(f"no stack schedule fits the {stack_limit}-byte fixture budget")
+        stack_schedule = min(eligible, key=lambda name: metrics[name]["script_fields_bytes"])
+        budget = {"max_fixture_stack_bytes": stack_limit, "selected": stack_schedule, "schedules": metrics}
+    return candidates[stack_schedule], budget
+
+
+def run(output, node, samples, *, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA,
+        stack_schedule=COMPACT_STACK, max_fixture_stack_bytes=None):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
         raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
@@ -196,18 +228,20 @@ def run(output, node, samples, *, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA):
     other_statement = proof_packet(key, other_public, other_proof)
     other_vk = proof_packet(other_key, public, wrong_key_proof)
     kernels = {"miller_kernel": miller_kernel, "fp2_kernel": fp2_kernel}
-    (lock, desc), build_ms = measured(compile_template, key, public, SOURCE, **kernels)
+    (lock, desc, build_ms, other_lock), budget = compile_statements(
+        key, ((public, packet), (other_public, other_statement)), kernels, stack_schedule, max_fixture_stack_bytes,
+    )
     (baseline, _), baseline_ms = measured(compile_template, key, public, SOURCE, compact=False)
-    other_lock, _ = compile_template(key, other_public, SOURCE, **kernels)
     if len(lock) >= len(baseline):
         raise ValueError("compact schedule does not improve lock size on the selected fixture")
     previous_template = None
     if fp2_kernel != KARATSUBA or miller_kernel != JACOBIAN:
-        previous_miller = miller_kernel if fp2_kernel != KARATSUBA else JACOBIAN
-        previous_template, previous_build_ms = measured(
-            compile_template, key, public, SOURCE, miller_kernel=previous_miller,
-        )
-        if len(lock) >= len(previous_template[0]):
+        if miller_kernel == HOMOGENEOUS_ZERO_ROUNDS:
+            previous_kernels = {"miller_kernel": HOMOGENEOUS_PAIRED, "fp2_kernel": fp2_kernel}
+        else:
+            previous_kernels = {"miller_kernel": miller_kernel if fp2_kernel != KARATSUBA else JACOBIAN}
+        previous_template, previous_build_ms = measured(compile_template, key, public, SOURCE, **previous_kernels)
+        if desc["stack_schedule"] == COMPACT_STACK and len(lock) >= len(previous_template[0]):
             raise ValueError("the selected kernels do not improve lock size on the selected fixture")
     bundle = output / "bundle"
     manifest, bundle_ms = measured(build_bundle, bundle, lock, desc)
@@ -269,6 +303,8 @@ def run(output, node, samples, *, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA):
         "bls12_381_matched": {**comparison, "compile_ms": build381_ms, "hint_ms": hint381_ms},
         "bls12_377_second_statement": second_statement,
     }
+    if budget is not None:
+        report["stack_budget"] = budget
     if previous_template is not None:
         previous = replay("377-previous-compact", previous_template[0], unlock, {}, node, samples)
         report["bls12_377_previous_compact"] = {**previous, "compile_ms": previous_build_ms}
@@ -288,14 +324,20 @@ def main():
     cli.add_argument("--samples", default=3, type=int)
     cli.add_argument("--miller-kernel", choices=MILLER_KERNELS, default=JACOBIAN)
     cli.add_argument("--fp2-kernel", choices=FP2_KERNELS, default=KARATSUBA)
+    stack = cli.add_mutually_exclusive_group()
+    stack.add_argument("--stack-schedule", choices=STACK_SCHEDULES, default=COMPACT_STACK)
+    stack.add_argument("--max-fixture-stack-bytes", type=int, help="choose the shortest path within this fixture budget")
     cli.add_argument("--node", action="store_true", help="also fund and mine on isolated local BSV regtest")
     args = cli.parse_args()
     if args.samples < 1:
         cli.error("--samples must be positive")
+    if args.max_fixture_stack_bytes is not None and args.max_fixture_stack_bytes < 1:
+        cli.error("--max-fixture-stack-bytes must be positive")
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
     if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
         raise ValueError("the replay requires fresh peerless regtest")
-    report = run(args.output, node, args.samples, miller_kernel=args.miller_kernel, fp2_kernel=args.fp2_kernel)
+    report = run(args.output, node, args.samples, miller_kernel=args.miller_kernel, fp2_kernel=args.fp2_kernel,
+                 stack_schedule=args.stack_schedule, max_fixture_stack_bytes=args.max_fixture_stack_bytes)
     (args.output / "replay.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(args.output / "replay.json")
 

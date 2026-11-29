@@ -2,6 +2,7 @@
 
 from functools import cache
 
+from fourthgraph.compiler.formula_experiment import transform, validate_rules
 from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.verification.bls12381.field import (
     ONE12, ONE2, ZERO2, HostField, ScriptField, Tower, tower_power2,
@@ -29,9 +30,15 @@ class HostField377(HostField):
 
 
 @cache
-def fp2_formula(source, rules=()):
-    builder = ScriptBuilder(source.decode(), formula_passes=("stack",), experimental_rules=rules)
-    return builder.formula_ir[FP2_ENTRY]
+def fp2_formula(source, rules=(), *, input_bits=None):
+    builder = ScriptBuilder(source.decode(), formula_passes=("stack",))
+    formula = builder.formula_ir[FP2_ENTRY]
+    if input_bits is not None:
+        limit = 1 << input_bits
+        formula = formula.with_polynomial_input_interval(-limit, limit - 1)
+    for rule in validate_rules(rules):
+        formula = transform(formula, rule)
+    return formula
 
 
 class ScriptField377(ScriptField):
@@ -80,6 +87,16 @@ class Tower377(Tower):
         # 5 from xi and 6 from Fp2 multiplication. Even the sums of two
         # product limbs fit the paired Forth formula's 1152-bit interval.
         return self._fp12(self._mul_line_pair, accumulator, proof_line, delta_line)
+
+    def square_mul_line_pair(self, accumulator, proof_line, delta_line):
+        # With accumulator limbs < Q, squaring yields limbs < 12*25*Q².
+        # A proof line has six Fp coefficients, each < 3Q². Multiplying by
+        # that line introduces at most 6*25 times the product of the bounds.
+        # Sums of two such limbs in the fixed-line multiply fit in 1568 bits.
+        def round_product(value):
+            return self._mul_line_pair(self._square12(value), proof_line, delta_line)
+
+        return self._fp12(round_product, accumulator)
 
     def _mul_line_pair(self, accumulator, proof_line, delta_line):
         even, odd = self._mul_line(accumulator, proof_line)

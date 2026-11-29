@@ -1,6 +1,6 @@
 # BLS12-377 Groth16 verification
 
-[简体中文](verification.zh-CN.md) · [Project](../README.md) · [Measured replay](../versions/v0.3.0/measurements.json)
+[简体中文](verification.zh-CN.md) · [Project](../README.md) · [Measured replay](../versions/v0.4.0/measurements.json)
 
 The first profile fixes the verification key and every public scalar at compile time. It accepts finite affine Groth16 proof points A, B and C for a circuit without commitments. The output uses the BSV Chronicle opcode set. Spending this output requires only the proof and its arithmetic hint, so any party with the witness can spend it. Applications that require ownership or transaction binding must compose their own spending conditions.
 
@@ -28,6 +28,14 @@ Use `--fp2-kernel karatsuba` for the original expression and `--fp2-kernel direc
 
 The fixed-statement BLS12-381 comparison also runs its own unchanged Forth source with expansion disabled, forced and automatic. All three valid spends mined, and both engines rejected the zero hint and off-curve B controls for every configuration. [Cross-curve replay](../versions/v0.3.0/measurements.json)
 
+## Fused zero-bit rounds and stack schedules
+
+v0.4.0 selects `--miller-kernel homogeneous-zero-rounds`. The compiler scales each eligible fixed Δ line by the inverse of its intercept's imaginary limb in Fp, so that limb becomes one. It applies the same factor to the line's denominator, slope and intercept. That scale remains nonzero in Fp through subsequent squarings, preserving the final residue predicate in Fp12*/Fp6*. BLS12-381 uses the same normalization helper with its own M-twist line packing. On each zero bit of the BLS12-377 seed, the compiler fuses the Fp12 accumulator square and the two tangent-line multiplications in one residue block. One-bit rounds retain their existing reduction boundaries. [Miller lowering](../../../src/fourthgraph/verification/bls12377/build.py) · [Field tower](../../../src/fourthgraph/verification/bls12377/field.py)
+
+With reduced accumulator limbs of magnitude below $p$, a squared limb is below $12\cdot25p^2$ and each evaluated proof-line limb is below $3p^2$. In their product each limb is a sum of at most six terms with coefficients of magnitude at most 25. The doubled bound for sums entering the fixed-line Fp2 products fits in 1,568 bits. The compiler recomputes the bounds of the original typed `fp2-paired.fth` operations from that input interval before selecting Fp2 expansions. The descriptor binds the bit bound and the stack schedule. [Fp2 source](../forth/fp2-paired.fth) · [Compact template](../versions/v0.4.0/contract/template.json)
+
+The compact schedule yields a 190,535-byte lock and peaks at 36,185 stack payload bytes across the two replay fixtures. `--stack-schedule source-order` disables graph reordering for a 202,669-byte lock and a 10,586-byte measured peak. The replay flag `--max-fixture-stack-bytes 32000` measures both candidates with the development evaluator and selects the one with the smallest serialized lock and witness fields across those fixtures among those that fit the budget. Choose the explicit schedule in `reference/build.py` when constructing a lock. Each schedule has its own exact template ID and WASM package. [Compact replay](../versions/v0.4.0/measurements.json) · [Stack budget replay](../versions/v0.4.0/stack-budget.json)
+
 ## WASM package
 
 The compiler emits `template.script`, `template.json`, `verifier.wasm`, and a package `manifest.json` containing their hashes. The descriptor commits to the canonical VK digest, ordered public scalars, exact Script body digest, Forth source digests, compiler version, optimization and packet profile. The template ID is SHA-256 of the UTF-8 bytes of `4thGraph proof template v1`, a zero byte, and the sorted compact ASCII JSON descriptor before adding the ID and full lock metadata. The locking Script starts with a push of that ID followed by `OP_DROP`. The WASM module embeds the same descriptor and full Script bytes.
@@ -49,13 +57,17 @@ Install Python 3.11+, Go 1.25+, Node.js, and the pinned chain-gang binding. For 
 ```sh
 python3 -m pip install ecdsa -r tools/requirements-chronicle.txt
 export PYTHONPATH=src:.
-python3 projects/groth16-bls12-377/reference/replay.py --miller-kernel homogeneous-paired --fp2-kernel auto \
-  --output workspace/bls12-377-v0.3-offline
+replay=projects/groth16-bls12-377/reference/replay.py
+python3 "$replay" --miller-kernel homogeneous-zero-rounds --fp2-kernel auto \
+  --output workspace/bls12-377-v0.4-offline
 REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-  python3 projects/groth16-bls12-377/reference/replay.py --miller-kernel homogeneous-paired --fp2-kernel auto --node --samples 7 \
-  --output workspace/bls12-377-v0.3-regtest
+  python3 "$replay" --miller-kernel homogeneous-zero-rounds --fp2-kernel auto --node --samples 7 \
+  --output workspace/bls12-377-v0.4-regtest
+REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$replay" --miller-kernel homogeneous-zero-rounds --fp2-kernel auto --node --samples 7 \
+  --max-fixture-stack-bytes 32000 --output workspace/bls12-377-v0.4-budget-regtest
 ```
 
-Use `reference/build.py --miller-kernel homogeneous-paired --fp2-kernel auto` to compile a separate fixed statement given a VK and the ordered public inputs. Supply `--proof` and `--packet-output` to encode a witness for that statement. The VK format has exact fields `profile`, `alpha`, `beta`, `gamma`, `delta`, and `ic`. The proof has `profile`, `a`, `b`, and `c`. Coordinates are canonical decimal strings with affine arrays `[x,y]` and nested Fp2 coefficient arrays `[real,imaginary]`. An IC identity uses JSON `null`. The only profile is `groth16-bls12-377-fixed-statement-chronicle-v1`.
+Use `reference/build.py --miller-kernel homogeneous-zero-rounds --fp2-kernel auto` to compile a separate fixed statement given a VK and the ordered public inputs. Add `--stack-schedule source-order` for the low-stack bundle. Supply `--proof` and `--packet-output` to encode a witness for that statement. The VK format has exact fields `profile`, `alpha`, `beta`, `gamma`, `delta`, and `ic`. The proof has `profile`, `a`, `b`, and `c`. Coordinates are canonical decimal strings with affine arrays `[x,y]` and nested Fp2 coefficient arrays `[real,imaginary]`. An IC identity uses JSON `null`. The only profile is `groth16-bls12-377-fixed-statement-chronicle-v1`.
 
-The checked-in WASM uses Go 1.25.14. The native Go reference generated and verified one-public-input proofs of a private square, using disposable keys held in memory. Its BLS12-381 comparison uses the same circuit, fixed statement, Script era, projective witness layout and transaction shape. Stack measurement comes from the 4thGraph development evaluator. The engine report separately records pinned chain-gang, BSV Node Script, and local mining results. [Fixture](../versions/v0.1.0/fixture.json) · [Reference generator](../reference/gnark/main.go) · [Replay measurements](../versions/v0.3.0/measurements.json)
+The checked-in WASM uses Go 1.25.14. The native Go reference generated and verified one-public-input proofs of a private square, using disposable keys held in memory. Its BLS12-381 comparison uses the same circuit, fixed statement, Script era and transaction shape. Stack measurement comes from the 4thGraph development evaluator. The engine report records pinned chain-gang, BSV Node Script, and local mining results. [Fixture](../versions/v0.1.0/fixture.json) · [Reference generator](../reference/gnark/main.go) · [Replay measurements](../versions/v0.4.0/measurements.json)
