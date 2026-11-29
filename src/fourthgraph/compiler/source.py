@@ -15,7 +15,7 @@ from fourthgraph.bsv.script import asm, number
 from fourthgraph.compiler import pels_language
 from fourthgraph.compiler.merkle import MAX_MERKLE_DEPTH, MERKLE_ROOT, merkle_sha256_root
 from fourthgraph.compiler.ranges import NUMERIC_TYPES, RangeType, Slot, primitive_outputs, range_bound, script_num_checks
-from fourthgraph.compiler.stack_schedule import emit_steps
+from fourthgraph.compiler.stack_layout import emit_steps
 from fourthgraph.stdlib import (
     LIBRARIES, WALLET_BACKEND, LibraryImport, interface_digest, numeric_stack_vocabulary, read_library, required_source,
 )

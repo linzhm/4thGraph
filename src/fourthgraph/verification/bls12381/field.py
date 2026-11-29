@@ -9,7 +9,7 @@ from importlib.resources import files
 from fourthgraph.bsv.script import asm
 from fourthgraph.compiler.formula_experiment import enumerate_orders
 from fourthgraph.compiler.script_builder import ScriptBuilder
-from fourthgraph.compiler.stack_schedule import Graph, ResidueBlock
+from fourthgraph.compiler.script_graph import Graph, ResidueBlock
 
 U = 0xd201000000010000  # Absolute value of the negative BLS12-381 seed.
 R = U**4 - U**2 + 1

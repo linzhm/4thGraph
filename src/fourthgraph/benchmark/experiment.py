@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from functools import partial
 from hashlib import sha256
 from itertools import chain, combinations, islice, product
 import json
@@ -13,10 +14,11 @@ from time import monotonic, perf_counter_ns
 
 from fourthgraph import PROJECT_VERSION
 from fourthgraph.bsv.artifacts import describe_script
-from fourthgraph.compiler.formula_experiment import MAX_DEPTH, RULES, enumerate_orders, validate_rules
 from fourthgraph.compiler.call_sites import normalize_bindings
+from fourthgraph.compiler.formula_experiment import enumerate_orders
+from fourthgraph.compiler.formula_lowering import FORMULA_PASSES, validate_formula_passes
+from fourthgraph.compiler.formula_rewrites import MAX_DEPTH, RULES, validate_rules
 from fourthgraph.compiler.script_builder import ScriptBuilder
-from fourthgraph.compiler.script_formula import FORMULA_PASSES, validate_formula_passes
 from .fixtures import CALL_SITE_FIXTURES, FIXTURES, SPEND_FIXTURES
 from .spend_fixture import check_spends, spend_profile
 
@@ -174,6 +176,69 @@ def selectable(row):
     return row["test"]["status"] == "passed" and row.get("selection", {}).get("eligible", True)
 
 
+def evaluate_candidate(fixture, code, *, spend, call_site):
+    test = fixture.check(code)
+    if not spend:
+        return test
+    receipt = check_spends(fixture, code) if test["status"] == "passed" else {"status": "not_run"}
+    local = "caller_status" if call_site else "formula_status"
+    return {**test, local: test["status"], "spend": receipt,
+            "status": "passed" if receipt["status"] == "passed" else "failed"}
+
+
+def evaluate_plans(plans, compile_plan, check, *, workers, deadline):
+    """Evaluate artifacts once within this frozen snapshot, retaining every plan."""
+    rows, receipts = [], {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for start in range(0, len(plans), workers):
+            if deadline is not None and monotonic() >= deadline:
+                break
+            batch = list(pool.map(compile_plan, plans[start:start + workers]))
+            for row in batch:
+                if row["compile"]["status"] == "passed":
+                    artifact = row["artifact"]
+                    key = artifact["sha256"]
+                    if key not in receipts:
+                        receipts[key] = check(bytes.fromhex(artifact["hex"]))
+                    row["test"] = receipts[key]
+                rows.append(row)
+    return rows
+
+
+def path_bytes(row):
+    return row["test"]["spend"]["max_bytes"]["path_bytes"]
+
+
+def select_candidates(verified, parents, *, spend):
+    """Rank eligible plans by bytes and report the observed cost frontier."""
+    primary_cost = "path_bytes" if spend else "script_bytes"
+
+    def rank(row):
+        spec = row["applied"]
+        size = path_bytes(row) if spend else row["artifact"]["bytes"]
+        return size, len(spec["passes"]) + len(spec["rules"]) + len(spec.get("bindings", ())), row["id"]
+
+    eligible = [row for row in verified if selectable(row)]
+    order = sorted(eligible, key=rank)
+    frontier_costs = [primary_cost, "main_peak_items", "alt_peak_items"]
+    if eligible and all("peak_payload_bytes" in row["metrics"] for row in eligible):
+        frontier_costs.append("peak_payload_bytes")
+    frontier_costs.append("compile_ns")
+
+    def costs(row):
+        return tuple(row["metrics"][name] for name in frontier_costs)
+    frontier = []
+    for row in eligible:
+        current = costs(row)
+        if not any(costs(other) != current and all(a <= b for a,b in zip(costs(other), current))
+                   for other in eligible):
+            frontier.append(row["id"])
+    incumbents = [row for row in parents.values() if selectable(row)] + eligible
+    winner = min(incumbents, key=rank)["id"] if incumbents else None
+    return {"ranking": [row["id"] for row in order], "winner_including_parents": winner,
+            "observed_frontier": frontier, "frontier_costs": frontier_costs}
+
+
 def run(request, previous=None, *, replaying=False):
     if not isinstance(request, dict) or set(request) - {"fixture","plans","workers","trace","snapshot","parent_run",
                                                         "axis","max_candidates","time_ms","enumerate","depth","terminal",
@@ -271,39 +336,16 @@ def run(request, previous=None, *, replaying=False):
     if axis == "B" and len(compiler_plans) > 1:
         raise ValueError("axis B freezes the compiler plan")
     duplicates = len(plans) - len(unique)
-    plans = unique
-    rows, cache = [], {}
     deadline = None if replaying else monotonic() + timeout / 1000
-    stop = "exhausted" if limit >= len(plans) and not truncated else "candidate_budget"
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for start in range(0, min(limit,len(plans)), workers):
-            if deadline is not None and monotonic() >= deadline:
-                break
-            group = plans[start:min(start+workers,limit)]
-            batch = list(pool.map(lambda p: compile_row(p, fixture, sources, frozen, trace), group))
-            for row in batch:
-                if row["compile"]["status"] == "passed":
-                    artifact = row["artifact"]
-                    key = identity, artifact["sha256"]
-                    if key not in cache:
-                        script = bytes.fromhex(artifact["hex"])
-                        test = fixture.check(script)
-                        if spend:
-                            receipt = check_spends(fixture, script) if test["status"] == "passed" else {"status": "not_run"}
-                            local = "caller_status" if call_site else "formula_status"
-                            test = {**test, local: test["status"], "spend": receipt,
-                                    "status": "passed" if receipt["status"] == "passed" else "failed"}
-                        cache[key] = test
-                    row["test"] = cache[key]
-                rows.append(row)
+    stop = "exhausted" if limit >= len(unique) and not truncated else "candidate_budget"
+    compile_plan = partial(compile_row, fixture=fixture, sources=sources, frozen=frozen, trace=trace)
+    check = partial(evaluate_candidate, fixture, spend=spend, call_site=call_site)
+    rows = evaluate_plans(unique[:limit], compile_plan, check, workers=workers, deadline=deadline)
     if deadline is not None and monotonic() >= deadline:
         stop = "time_budget"
     verified = [r for r in rows if r["test"]["status"] == "passed"]
     baseline = matching_baseline(axis, fixture, verified, parents, previous)
     base_size = baseline["bytes"] if baseline else None
-
-    def path_bytes(row):
-        return row["test"]["spend"]["max_bytes"]["path_bytes"]
 
     base_path = baseline.get("path_bytes") if spend and baseline else None
     for row in verified:
@@ -335,30 +377,7 @@ def run(request, previous=None, *, replaying=False):
         row["next"] = []
         if axis == "A" and "stack" in spec["passes"] and "search" not in spec["passes"]:
             row["next"].append({**spec, "passes": spec["passes"]+["search"], "parent_id":row["id"]})
-    primary_cost = "path_bytes" if spend else "script_bytes"
-
-    def rank(row):
-        spec = row["applied"]
-        size = path_bytes(row) if spend else row["artifact"]["bytes"]
-        return size, len(spec["passes"]) + len(spec["rules"]) + len(spec.get("bindings", ())), row["id"]
-
-    eligible = [row for row in verified if selectable(row)]
-    order = sorted(eligible, key=rank)
-    frontier_costs = [primary_cost, "main_peak_items", "alt_peak_items"]
-    if eligible and all("peak_payload_bytes" in row["metrics"] for row in eligible):
-        frontier_costs.append("peak_payload_bytes")
-    frontier_costs.append("compile_ns")
-
-    def costs(row):
-        return tuple(row["metrics"][name] for name in frontier_costs)
-    frontier = []
-    for row in eligible:
-        current = costs(row)
-        if not any(costs(other) != current and all(a <= b for a,b in zip(costs(other), current))
-                   for other in eligible):
-            frontier.append(row["id"])
-    incumbents = [row for row in parents.values() if selectable(row)] + eligible
-    winner = min(incumbents, key=rank)["id"] if incumbents else None
+    selection = select_candidates(verified, parents, spend=spend)
     # Replays fix the exact admitted sequence, independent of the original wall-clock cutoff.
     replay = {"fixture": fixture.name, "plans": [r["requested"] for r in rows], "axis": axis, "trace": trace,
               "workers": 1, "time_ms": 300_000, "snapshot": identity}
@@ -373,10 +392,11 @@ def run(request, previous=None, *, replaying=False):
     if payload_limit is not None:
         scope += " within the observed payload budget"
     report = {"schema": SCHEMA, "snapshot": identity, "frozen": frozen, "request": replay, "candidates": rows,
-              "baseline": baseline, "baseline_bytes": base_size, "ranking": [r["id"] for r in order],
+              "baseline": baseline, "baseline_bytes": base_size, "ranking": selection["ranking"],
               **({"baseline_path_bytes": base_path} if spend else {}),
               "ranking_scope": f"{scope}, then {tie_break}",
-              "winner_including_parents": winner, "observed_frontier": frontier, "frontier_costs": frontier_costs,
+              "winner_including_parents": selection["winner_including_parents"],
+              "observed_frontier": selection["observed_frontier"], "frontier_costs": selection["frontier_costs"],
               "requested": request, "deduplicated_plans": duplicates, "stop": stop}
     return {**report, "run_id": report_id(report)}
 

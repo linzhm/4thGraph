@@ -22,7 +22,7 @@ from fourthgraph.compiler.source import (
 )
 from fourthgraph.compiler.lowering import BASELINE, OPTIMIZATIONS, compile_word
 from fourthgraph.compiler.pels_language import WORDS as PELS_WORDS
-from fourthgraph.compiler.stack_schedule import Graph
+from fourthgraph.compiler.script_graph import Graph
 from fourthgraph.stdlib import capabilities as library_capabilities, describe_export
 from fourthgraph.workflow.transaction_graph import TransactionGraph
 from fourthgraph.workflow.cpn import from_build as transaction_plan, mermaid as plan_mermaid

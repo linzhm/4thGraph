@@ -19,6 +19,15 @@
 
 分任务验收已覆盖宽整数、重复哈希和曲线调用。[优化路径与重放](optimization-paths.zh-CN.md)
 
+### 编译器优化阶段
+
+1. Forth 前端检查栈效果和范围，并登记编译后的片段。[公式 IR](../src/fourthgraph/compiler/formula_ir.py) 保存源码位置与推导出的区间，[有序规则](../src/fourthgraph/compiler/formula_rewrites.py) 在其上改写。[公式降级](../src/fourthgraph/compiler/formula_lowering.py) 应用选定的规则，按显式指定或自动选中的终端调度输出 Script。
+2. [Script 图](../src/fourthgraph/compiler/script_graph.py) 记录值、依赖和有证明的局部候选。它选择合法的发码顺序，并支持从未读后缀依次读取定长字段。[调用点绑定](../src/fourthgraph/compiler/call_sites.py) 链接满足前提的库片段，并记录片段在合成 Script 中的字节范围。
+3. [栈布局](../src/fourthgraph/compiler/stack_layout.py) 为公式、类型化锁和断言图生成有序操作的字节码，跟踪末次使用、保留的操作数和返回顺序。调用方按自身前提启用调度选项。[字节码局部改写](../src/fourthgraph/compiler/stack_peephole.py) 在已发出的指令上执行，保留数据推入的边界。公式追踪直接记录发码器实际使用的操作数顺序和字节范围。
+4. [实验运行器](../src/fourthgraph/benchmark/experiment.py) 管理候选预算、独立验收和排序。同一个冻结快照内，字节相同的产物可以共享验收回执，各计划保留各自的来历。启用完整花费时，按夹具的资源预算比较入金加花费的总字节。
+
+实验快照包含编译器源码指纹。复放归档报告时使用其记录对应的编译器快照。比较两个编译器版本时，在两个快照上运行同一请求，再核对 Script 字节、源码位置、验收结果和成本。
+
 ### 在调用点选择模块实现
 
 Forth 通过公共词表达要完成的操作。编译器在解析词和输入事实后，按调用点选择一个已登记的实现，再对该实现做图优化、栈调度和链接。同一个词的两个调用点可以绑定不同实现。可用已知常量、范围或坐标表示选择专用内核，在相邻调用之间保留共同表示以省转换，也可在重复调用的区域内比较展开、查表和共用中间量。首个切片聚焦单个调用点的专用内核选择。

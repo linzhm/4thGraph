@@ -3,7 +3,6 @@
 from functools import lru_cache
 
 from fourthgraph.bsv.script import asm, decode_num, number, script_operations
-from fourthgraph.compiler.stack_schedule import compact_pair_moves
 
 
 DROP, DROP2, OVER, DUP2, DUP3, PICK, ROLL, ROT, ROT2, SWAP, SWAP2, TUCK = map(
@@ -18,6 +17,30 @@ STATIC_REWRITES = {
     (SWAP, ROT, SWAP): ROT + ROT,
     (number(2) + PICK, number(2) + PICK): DUP3 + DROP,
 }
+
+
+PAIR_MOVES = {
+    (number(3), asm("OP_PICK")): asm("OP_2OVER"),
+    (number(3), asm("OP_ROLL")): asm("OP_2SWAP"),
+    (number(5), asm("OP_ROLL")): asm("OP_2ROT"),
+}
+
+
+def compact_pair_moves(script):
+    """Replace two equal-depth stack moves with one pair instruction."""
+    operations = tuple(script_operations(script))
+    result = bytearray()
+    index = 0
+    while index < len(operations):
+        operands = operations[index:index + 2]
+        replacement = PAIR_MOVES.get(operands)
+        if replacement is not None and operands == operations[index + 2:index + 4]:
+            result.extend(replacement)
+            index += 4
+        else:
+            result.extend(operations[index])
+            index += 1
+    return bytes(result)
 
 
 def _literal_depth(operation):

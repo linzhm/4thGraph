@@ -4,9 +4,10 @@ from pathlib import Path
 
 from fourthgraph.bsv.script import OPS, number, push, tile_top
 
+from .formula_lowering import compile_formula, validate_formula_passes
 from .graph_source import read_assertion_graph
 from .source import CompileError, Located, SourceCompiler, Word, evaluate, named_token
-from .script_formula import read_formula, validate_formula_passes
+from .script_formula import read_formula
 from fourthgraph.stdlib import WALLET_BACKEND
 from .wordsets import script_word
 
@@ -22,6 +23,13 @@ def append_tile(code, count):
         return code + tile_top(count)
     except ValueError as error:
         raise CompileError(str(error)) from error
+
+
+def concatenate_scripts(left, right):
+    # Use binary dispatch for Script fragments that carry link spans.
+    if isinstance(left, bytes) and isinstance(right, bytes):
+        return left + right
+    return bytes.__add__(left, right)
 
 
 def build_word(takes, gives, run):
@@ -41,7 +49,7 @@ SCRIPT_WORDS = {
     "bsv-num": build_word("script cell", "script", lambda code, value: code + number(value)),
     "bsv-num-be": build_word("script bytes", "script",
                              lambda code, data: code + number(int.from_bytes(data, "big"))),
-    "bsv-cat-code": build_word("script script", "script", bytes.__add__),
+    "bsv-cat-code": build_word("script script", "script", concatenate_scripts),
     "bsv-repeat-code": build_word("script cell", "script", repeat),
     "bsv-tile-top": build_word("script cell", "script", append_tile),
     "script>bytes": build_word("script", "bytes", bytes),
@@ -90,9 +98,7 @@ class ScriptBuilder(SourceCompiler):
                 return fragments[word.name]
 
             code = read_assertion_graph(self.tokens, name, emit_fragment)
-            append = build_word("script", "script", lambda prefix: prefix + code)
-            self.words[name.name] = Word(("script",), ("script",), (Located(append, name),), "build", name=name.name)
-            self.definitions[name.name] = name
+            self._register_script(name, code)
             return
         if token.name != "formula:":
             super().declaration(token)
@@ -100,27 +106,20 @@ class ScriptBuilder(SourceCompiler):
         name, formula = read_formula(self.tokens, token, self.ranges)
         if name.name.startswith("bsv-") or name.name in self.words:
             raise name.error(f"invalid or duplicate formula name {name.text!r}")
-        diagnostics = []
-        if self.experimental_rules or self.formula_snapshots is not None:
-            from .formula_experiment import snapshot, transform, validate_rules
-            states = [snapshot(formula)] if self.formula_snapshots is not None else None
-            for rule in validate_rules(self.experimental_rules):
-                formula = transform(formula, rule, diagnostics=diagnostics)
-                if states is not None:
-                    states.append(snapshot(formula))
-            if states is not None:
-                self.formula_snapshots[name.name] = states
-        plan = {} if self.formula_stack_plans is not None else None
-        code, report = formula.lower(optimize=self.optimize, passes=self.formula_passes, trace=plan)
-        if diagnostics:
-            report["ordered_rules"] = diagnostics
-        if plan is not None:
-            self.formula_stack_plans[name.name] = plan
+        compiled = compile_formula(formula, optimize=self.optimize, passes=self.formula_passes,
+                                   rules=self.experimental_rules, trace=self.formula_snapshots is not None)
+        if compiled.snapshots is not None:
+            self.formula_snapshots[name.name] = compiled.snapshots
+        if compiled.stack_plan is not None:
+            self.formula_stack_plans[name.name] = compiled.stack_plan
+        self._register_script(name, compiled.code)
+        self.formulas[name.name] = compiled.report
+        self.formula_ir[name.name] = compiled.formula
+
+    def _register_script(self, name, code):
         append = build_word("script", "script", lambda prefix: prefix + code)
         self.words[name.name] = Word(("script",), ("script",), (Located(append, name),), "build", name=name.name)
         self.definitions[name.name] = name
-        self.formulas[name.name] = report
-        self.formula_ir[name.name] = formula
 
     def emit(self, entry, *args, build_call=None):
         word = self.words.get(entry.casefold())

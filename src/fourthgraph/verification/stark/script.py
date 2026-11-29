@@ -7,7 +7,7 @@ from fourthgraph.compiler.graph_source import render_assertion_graph
 from fourthgraph.compiler.linear_form import WeightedDifferences
 from fourthgraph.compiler.packed_lookup import PackedLookup
 from fourthgraph.compiler.script_builder import ScriptBuilder
-from fourthgraph.compiler.stack_schedule import Graph
+from fourthgraph.compiler.script_graph import Graph
 
 from .proof import DIGEST, LOG_LDE, LOG_TRACE, QUERIES, Packet, Transcript, read_header
 

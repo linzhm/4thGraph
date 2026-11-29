@@ -3,7 +3,7 @@
 from fourthgraph.bsv.script import OPS, push
 
 from .source import named_token, required
-from .stack_schedule import Graph
+from .script_graph import Graph
 
 GRAPH_SCHEDULES = ("ordered", "compact")
 OP_WORDS = {value: name.lower().replace("_", "-") for name, value in OPS.items()}
