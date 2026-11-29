@@ -99,11 +99,25 @@ class Tower377(Tower):
         return self._fp12(round_product, accumulator)
 
     def _mul_line_pair(self, accumulator, proof_line, delta_line):
-        even, odd = self._mul_line(accumulator, proof_line)
-        (c0, zero), c3, c4 = delta_line
+        return self._mul_fixed_line(self._mul_line(accumulator, proof_line), delta_line)
+
+    def mul_line_triple(self, accumulator, proof_line, delta_line, gamma_line, *, square):
+        # Before the gamma product, the square and the first two lines give
+        # limbs below (12*25)*(6*25*3)*(6*25)*Q^6. The Fp2 operand sums
+        # are below twice that bound, which fits in 2304 bits.
+        def round_product(value):
+            if square:
+                value = self._square12(value)
+            return self._mul_fixed_line(self._mul_line_pair(value, proof_line, delta_line), gamma_line)
+
+        return self._fp12(round_product, accumulator)
+
+    def _mul_fixed_line(self, accumulator, line):
+        even, odd = accumulator
+        (c0, zero), c3, c4 = line
         if zero != 0:
-            raise ValueError("the fixed delta line must have a real first coefficient")
-        # The delta line has support (0, 3, 4), with c0 equal to -C.y in Fp.
+            raise ValueError("a fixed D-twist line must have a real first coefficient")
+        # The line has support (0, 3, 4), with c0 a scalar in Fp.
         # Multiply the constant part as a scalar in both Fp6 halves.
         sparse_odd = c3, c4, ZERO2
         even_scaled = tuple(self.scale2(pair, c0) for pair in even)

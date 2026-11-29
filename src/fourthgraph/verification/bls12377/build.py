@@ -15,6 +15,7 @@ from fourthgraph.verification.bls12381.projective_cofactor import g2_add_line
 from fourthgraph.verification.bls12381.verifier import (
     check_g1, proof_stack, require_affine, require_fixed_msm_claim, unpack_packet, unpack_unsigned_slots,
 )
+from fourthgraph.verification.msm import require_signed_msm_claim, signed_msm_windows
 
 from .field import (
     AUTO_FP2, BETA, DIRECT_CROSS_PRODUCTS, FP2_KERNELS, FP2_RULES, HOST, KARATSUBA, PSI_X, PSI_Y, Q, R, SEED, SEED_BITS,
@@ -38,6 +39,12 @@ COMPACT_STACK = "compact"
 SOURCE_ORDER = "source-order"
 STACK_SCHEDULES = (COMPACT_STACK, SOURCE_ORDER)
 ZERO_ROUND_FP2_BITS = 1568
+FUSED_PUBLIC_FP2_BITS = 2304
+PUBLIC_BASELINE = "baseline"
+PUBLIC_COMPACT = "compact"
+PUBLIC_FUSED = "compact-fused"
+PUBLIC_PLANS = (PUBLIC_BASELINE, PUBLIC_COMPACT, PUBLIC_FUSED)
+OPTIMIZED_PUBLIC_RELEASE = "0.6.0"
 
 
 def stage(takes, gives, method, argument=None):
@@ -283,9 +290,12 @@ class PublicStages377(ZeroRoundStages377):
 
     def check_public(self, proof):
         gx, gy, *values = self.field.graph.inputs[PACKET_LIMBS:]
-        terms = ((value, point, R.bit_length()) for value, point in zip(values, self.key.ic[1:], strict=True))
-        finite = require_fixed_msm_claim(self.g1, G1, self.key.ic[0], terms, (gx, gy))
+        finite = self.require_public_claim(values, (gx, gy))
         return proof, (self.g1.negate((gx, gy)), finite)
+
+    def require_public_claim(self, values, claim):
+        terms = ((value, point, R.bit_length()) for value, point in zip(values, self.key.ic[1:], strict=True))
+        return require_fixed_msm_claim(self.g1, G1, self.key.ic[0], terms, claim)
 
     def begin_public(self, checked):
         proof, gamma = checked
@@ -295,6 +305,10 @@ class PublicStages377(ZeroRoundStages377):
 
     def delta_line(self, state, index):
         state = super().delta_line(state, index)
+        state.accumulator = self.tower.mul_line(state.accumulator, self.evaluated_gamma_line(state, index))
+        return state
+
+    def evaluated_gamma_line(self, state, index):
         point, finite = state.gamma
         intercept, slope, factor = self.gamma_lines[state.steps][index]
         line = self.tower.evaluated_line(point, intercept, slope, factor)
@@ -303,22 +317,47 @@ class PublicStages377(ZeroRoundStages377):
         # intercept is zero, use the multiplicative identity instead.
         if intercept == (0, 0):
             line = ((self.field.select(finite, line[0][0], 1), 0), *line[1:])
-        state.accumulator = self.tower.mul_line(state.accumulator, line)
+        return line
+
+
+class CompactPublicStages377(PublicStages377):
+    def __init__(self, key, public, formula, *, compact, fp2_candidates=()):
+        super().__init__(key, public, formula, compact=compact, fp2_candidates=fp2_candidates)
+        self.tower.direct_lines = True
+
+    def require_public_claim(self, values, claim):
+        # prepare_public_key checked every IC point. The range check in
+        # unpack() proves scalars lie below R, and table points stay in G1.
+        windows = (window for index, base in enumerate(self.key.ic[1:])
+                   for window in signed_msm_windows(G1, index, base, R - 1))
+        return require_signed_msm_claim(self.g1, G1, self.key.ic[0], enumerate(values), windows, claim,
+                                        table="deferred-doubling-slopes")
+
+
+class FusedPublicStages377(CompactPublicStages377):
+    def delta_line(self, state, index):
+        delta = self.evaluated_delta_line(state, index)
+        gamma = self.evaluated_gamma_line(state, index)
+        state.accumulator = self.tower.mul_line_triple(state.accumulator, state.proof_line, delta, gamma,
+                                                       square=self.zero_round(state))
+        state.proof_line = None
         return state
 
 
-def compile_public_template(key, source_path):
+def compile_public_template(key, source_path, *, plan=PUBLIC_BASELINE):
+    if plan not in PUBLIC_PLANS:
+        raise ValueError(f"unknown fixed-VK arithmetic plan {plan!r}")
     return _compile_template(key, None, source_path, compact=True, miller_kernel=HOMOGENEOUS_ZERO_ROUNDS,
-                             fp2_kernel=AUTO_FP2, stack_schedule=COMPACT_STACK, dynamic=True)
+                             fp2_kernel=AUTO_FP2, stack_schedule=COMPACT_STACK, public_plan=plan)
 
 
 def compile_template(key, public, source_path, *, compact=True, miller_kernel=JACOBIAN, fp2_kernel=KARATSUBA,
                      stack_schedule=COMPACT_STACK):
     return _compile_template(key, public, source_path, compact=compact, miller_kernel=miller_kernel,
-                             fp2_kernel=fp2_kernel, stack_schedule=stack_schedule, dynamic=False)
+                             fp2_kernel=fp2_kernel, stack_schedule=stack_schedule, public_plan=None)
 
 
-def _compile_template(key, public, source_path, *, compact, miller_kernel, fp2_kernel, stack_schedule, dynamic):
+def _compile_template(key, public, source_path, *, compact, miller_kernel, fp2_kernel, stack_schedule, public_plan):
     if miller_kernel not in MILLER_KERNELS:
         raise ValueError(f"unknown BLS12-377 Miller kernel {miller_kernel!r}")
     if stack_schedule not in STACK_SCHEDULES or (not compact and stack_schedule != COMPACT_STACK):
@@ -331,6 +370,7 @@ def _compile_template(key, public, source_path, *, compact, miller_kernel, fp2_k
     source = source_path.read_bytes()
     formula_name = "fp2.fth" if miller_kernel == JACOBIAN else "fp2-paired.fth"
     formula_source = source_path.with_name(formula_name).read_bytes()
+    dynamic = public_plan is not None
     entry, profile = (PUBLIC_ENTRY, PUBLIC_PROFILE) if dynamic else (ENTRY, PROFILE)
     vocabulary = VOCABULARY | PUBLIC_WORDS if dynamic else VOCABULARY
     stack_types = STACK_TYPES | {"checked-public"} if dynamic else STACK_TYPES
@@ -344,8 +384,14 @@ def _compile_template(key, public, source_path, *, compact, miller_kernel, fp2_k
         JACOBIAN: Stages377,
         HOMOGENEOUS_PAIRED: HomogeneousStages377,
         HOMOGENEOUS_ZERO_ROUNDS: ZeroRoundStages377,
-    }[miller_kernel] if not dynamic else PublicStages377
+    }[miller_kernel] if not dynamic else {
+        PUBLIC_BASELINE: PublicStages377,
+        PUBLIC_COMPACT: CompactPublicStages377,
+        PUBLIC_FUSED: FusedPublicStages377,
+    }[public_plan]
     input_bits = ZERO_ROUND_FP2_BITS if miller_kernel == HOMOGENEOUS_ZERO_ROUNDS else None
+    if public_plan == PUBLIC_FUSED:
+        input_bits = FUSED_PUBLIC_FP2_BITS
     rules = FP2_RULES if fp2_kernel == DIRECT_CROSS_PRODUCTS else ()
     formula = fp2_formula(formula_source, rules, input_bits=input_bits)
     fp2_candidates = ()
@@ -382,6 +428,8 @@ def _compile_template(key, public, source_path, *, compact, miller_kernel, fp2_k
                           public_codec=PUBLIC_CODEC, fr_modulus_le=R.to_bytes(SCALAR_BYTES, "little").hex(),
                           packet_bytes=CLAIM_PACKET_BYTES + stages.arity * SCALAR_BYTES)
         descriptor["forth_sha256"]["imports"] = {item.name: item.sha256 for item in frontend.library_imports}
+        if public_plan != PUBLIC_BASELINE:
+            descriptor.update(release=OPTIMIZED_PUBLIC_RELEASE, public_plan=public_plan)
     else:
         descriptor["public"] = list(map(str, public))
     if miller_kernel != JACOBIAN:

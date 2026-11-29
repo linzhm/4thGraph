@@ -10,15 +10,16 @@ import unittest
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.bsv.script import asm, encode_num
 from fourthgraph.verification.bls12377.build import (
-    COMPACT_STACK, HOMOGENEOUS_PAIRED, HOMOGENEOUS_ZERO_ROUNDS, JACOBIAN, SOURCE_ORDER, ZERO_ROUND_FP2_BITS,
-    PublicStages377, Stages377, compile_public_template, compile_template,
+    COMPACT_STACK, FUSED_PUBLIC_FP2_BITS, HOMOGENEOUS_PAIRED, HOMOGENEOUS_ZERO_ROUNDS, JACOBIAN, PUBLIC_COMPACT,
+    PUBLIC_FUSED, SOURCE_ORDER, ZERO_ROUND_FP2_BITS, CompactPublicStages377, PublicStages377, Stages377,
+    compile_public_template, compile_template,
 )
 from fourthgraph.verification.bls12377.field import (
     AUTO_FP2, DIRECT_CROSS_PRODUCTS, HOST, KARATSUBA, Q, R, SEED, PSI_X, PSI_Y, ScriptField377, Tower377,
     fp2_formula,
 )
 from fourthgraph.verification.bls12377.template import (
-    FIELD_BYTES, MAX_PUBLIC_INPUTS, PACKET_BYTES, SCALAR_BYTES, canonical_json, encode_limbs, linear_combination,
+    FIELD_BYTES, G1, MAX_PUBLIC_INPUTS, PACKET_BYTES, SCALAR_BYTES, canonical_json, encode_limbs, linear_combination,
     public_arity, public_proof_packet, read_key, read_proof, read_public,
 )
 
@@ -93,6 +94,35 @@ class BLS12377Tests(unittest.TestCase):
             self.assertEqual(intercept[1], int(line[0][1] != 0))
             self.assertNotEqual(factor, 0)
 
+    def test_fused_public_lines_match_separately_reduced_products(self):
+        formula = fp2_formula((PROJECT / "forth/fp2-paired.fth").read_bytes(), input_bits=FUSED_PUBLIC_FP2_BITS)
+        field = ScriptField377(28, formula, compact=True)
+        tower = Tower377(field, sparse=True, defer_reductions=True,
+                         mul2_kernel=field.multiply2, direct_lines=True)
+        inputs = field.graph.inputs
+        pairs = tuple(zip(inputs[:12:2], inputs[1:12:2], strict=True))
+        accumulator = pairs[:3], pairs[3:]
+        proof = inputs[12:14], inputs[14:16], inputs[16:18]
+        delta = (inputs[18], 0), inputs[19:21], inputs[21:23]
+        gamma = (inputs[23], 0), inputs[24:26], inputs[26:28]
+        for square in (False, True):
+            expected = tower.square12(accumulator) if square else accumulator
+            for line in (proof, delta, gamma):
+                expected = tower.mul_line(expected, line)
+            fused = tower.mul_line_triple(accumulator, proof, delta, gamma, square=square)
+            field.all(field.equal(a, b) for a, b in zip(
+                chain.from_iterable(chain.from_iterable(fused)),
+                chain.from_iterable(chain.from_iterable(expected)), strict=True,
+            ))
+        script = field.compile(compact=True) + asm("OP_1")
+        rng = Random(377)
+        limits = [Q] * 12 + [3 * Q**2] * 6 + [Q**2] * 10
+        edge = [bound - 1 if i % 2 else 1 - bound for i, bound in enumerate(limits)]
+        vectors = [edge, [0] * len(limits)]
+        vectors.extend([rng.randrange(1 - bound, bound) for bound in limits] for _ in range(8))
+        for values in vectors:
+            self.assertEqual(evaluate(script, list(map(encode_num, values))), ([b"\x01"], []))
+
     def test_rebuild_archived_arithmetic_plans_byte_for_byte(self):
         key = read_key(canonical_json(self.fixture["vk"]))
         public = read_public(canonical_json(self.fixture["target"]["public"]))
@@ -164,6 +194,19 @@ class BLS12377Tests(unittest.TestCase):
             with self.assertRaises(ScriptError):
                 evaluate(script, [packet[:PACKET_BYTES] + encode_limbs(claim) + scalars])
 
+    def test_rebuild_optimized_public_bundle_locks(self):
+        evidence = PROJECT / "versions/v0.5.0/arity-evidence"
+        fixture = json.loads((evidence / "five-input-fixture.json").read_bytes())["bls12_377"]
+        key = read_key(canonical_json(fixture["vk"]))
+        release = PROJECT / "versions/v0.6.0"
+        for plan, folder in ((PUBLIC_COMPACT, "contract"), (PUBLIC_FUSED, "contract-fused")):
+            with self.subTest(plan=plan):
+                script, descriptor = compile_public_template(key, PROJECT / "forth/verifier-public.fth", plan=plan)
+                self.assertEqual(script, (release / folder / "template.script").read_bytes())
+                self.assertEqual(descriptor, json.loads((release / folder / "template.json").read_bytes()))
+                for name in ("target", "other_statement"):
+                    self.assertEqual(evaluate(script, [(release / f"{name}.packet").read_bytes()]), ([b"\x01"], []))
+
     def test_public_msm_enforces_slot_order_range_and_identity(self):
         key = read_key(canonical_json(self.fixture["vk"]))
         key = replace(key, ic=(None, key.ic[1], key.alpha))
@@ -185,6 +228,26 @@ class BLS12377Tests(unittest.TestCase):
                      packet(claim, (0, 0)), packet(claim, (1,))):
             with self.subTest(data=data[-2*SCALAR_BYTES:].hex()), self.assertRaises(ScriptError):
                 evaluate(script, [data])
+
+    def test_optimized_msm_carries_through_the_full_scalar_range(self):
+        key = read_key(canonical_json(self.fixture["vk"]))
+        base, other = key.ic[1], key.alpha
+        key = replace(key, ic=(G1.add_host(base, G1.negate(other)), base, other))
+        formula = fp2_formula((PROJECT / "forth/fp2-paired.fth").read_bytes())
+        stages = CompactPublicStages377(key, None, formula, compact=True)
+        stages.check_public(None)
+        script = stages.compile(compact=True)
+        rng = Random(377)
+        values = [(0, 0), (1, 1), (R - 1, 1), (1, R - 1), (R - 1, R - 1)]
+        values.extend((rng.randrange(R), rng.randrange(R)) for _ in range(8))
+        self.assertIsNone(linear_combination(key, (R - 1, 1)))
+        for signals in values:
+            claim = linear_combination(key, signals) or (0, 0)
+            scalars = b"".join(value.to_bytes(SCALAR_BYTES, "little") for value in signals)
+            self.assertEqual(evaluate(script, [bytes(PACKET_BYTES) + encode_limbs(claim) + scalars]), ([b"\x01"], []))
+            wrong_claim = ((claim[0] + 1) % Q, claim[1])
+            with self.assertRaises(ScriptError):
+                evaluate(script, [bytes(PACKET_BYTES) + encode_limbs(wrong_claim) + scalars])
 
     def test_public_profile_requires_bounded_arity_and_live_ic_terms(self):
         key = read_key(canonical_json(self.fixture["vk"]))

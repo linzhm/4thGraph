@@ -1,0 +1,33 @@
+{
+  "version": "0.6.0",
+  "previous": "0.5.0",
+  "artifacts": [
+    "contract/manifest.json",
+    "contract/template.json",
+    "contract/template.script",
+    "contract/verifier.wasm",
+    "contract-fused/manifest.json",
+    "contract-fused/template.json",
+    "contract-fused/template.script",
+    "contract-fused/verifier.wasm"
+  ],
+  "fixtures": [
+    "target.packet",
+    "target.unlock.script",
+    "other_statement.packet",
+    "other_statement.unlock.script"
+  ],
+  "evidence": [
+    "compact-regtest.json",
+    "fused-regtest.json",
+    "one-input-fused-regtest.json",
+    "nchain-equivalence-381.json"
+  ],
+  "integration": "docs/verification.en.md",
+  "build": "project=projects/groth16-bls12-377\nfixture=\"$project/versions/v0.5.0/arity-evidence/five-input-fixture.json\"\nout=workspace/bls12-377-v0.6.0\nmkdir -p \"$out\"\njq '.bls12_377.vk' \"$fixture\" > \"$out/vk.json\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --dynamic-public --public-plan compact --verification-key \"$out/vk.json\" --output \"$out/bundle\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --dynamic-public --public-plan compact-fused --verification-key \"$out/vk.json\" --output \"$out/bundle-fused\"",
+  "verify": "project=projects/groth16-bls12-377\nfixture=\"$project/versions/v0.5.0/arity-evidence/five-input-fixture.json\"\nfor plan in compact compact-fused\ndo\n  PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \\\n    python3 \"$project/reference/replay_public.py\" --fixture \"$fixture\" --public-plan \"$plan\" --node --samples 7 \\\n    --output \"workspace/fixed-vk-five-$plan\"\ndone\nPYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \\\n  python3 \"$project/reference/replay_public.py\" --public-plan compact-fused --node --samples 7 \\\n  --output workspace/fixed-vk-one-compact-fused",
+  "shared_data": [
+    "versions/v0.5.0/arity-evidence/five-input-fixture.json",
+    "versions/v0.1.0/fixture.json"
+  ]
+}

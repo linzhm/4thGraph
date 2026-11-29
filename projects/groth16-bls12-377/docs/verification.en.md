@@ -1,6 +1,6 @@
 # BLS12-377 Groth16 verification
 
-[简体中文](verification.zh-CN.md) · [Project](../README.md) · [Measured replay](../versions/v0.5.0/measurements.json)
+[简体中文](verification.zh-CN.md) · [Project](../README.md) · [Measured replay](../versions/v0.6.0/compact-regtest.json)
 
 The fixed-statement profile in v0.1.0 through v0.4.0 fixes the verification key and every public scalar at compile time. v0.5.0 adds a fixed-VK profile with spend-time public inputs. Both accept finite affine Groth16 proof points A, B and C for circuits without commitments and use the BSV Chronicle opcode set. Anyone with a valid witness can spend a standalone verifier output. The calling application must enforce any required transaction, state, or ownership binding.
 
@@ -35,6 +35,16 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 ```
 
 For witness generation supply `--proof`, `--public`, and `--packet-output` alongside `--dynamic-public`. To regenerate disposable gnark inputs, run `go run . /absolute/path/to/fixture.json` from `reference/gnark` and pass that path as `--fixture` to `reference/replay_public.py`. See [toolchain setup](#reproduce).
+
+## Fixed-VK compression in v0.6.0
+
+Select `--dynamic-public --public-plan compact` for the signed radix-4 MSM with deferred affine doubling slopes and direct sparse Fp6 products. The signed windows and mixed homogeneous addition are shared with BLS12-381. Each table starts from a VK point already checked to be in G1. The additions stay in the odd prime-order subgroup, where two operands cannot differ by a two-torsion point. The Script still binds the affine claim to the full ordered vector. [Shared MSM lowering](../../../src/fourthgraph/verification/msm.py)
+
+`--public-plan compact-fused` also includes the gamma line in the proof/Delta residue block. Zero-bit rounds include the square in that block. The compiler widens the typed Fp2 input interval from 1,568 to 2,304 bits. In the square case the two preceding line products leave limbs bounded by $(12\cdot25)(6\cdot25\cdot3)(6\cdot25)p^6$. Twice that bound fits in the widened interval for Fp2 operand sums. [D-twist lowering](../../../src/fourthgraph/verification/bls12377/field.py)
+
+Both plans use the original Forth entry, witness payload and WASM ABI. The v0.6.0 descriptor binds the selected plan and the exact Script body. Select `--public-plan baseline` or omit the option to rebuild v0.5.0. Each v0.6.0 plan builds one lock for both vectors in the same five-input fixture. The fused plan also replayed the archived one-input fixture. [Compact replay](../versions/v0.6.0/compact-regtest.json) · [Fused replay](../versions/v0.6.0/fused-regtest.json) · [One-input replay](../versions/v0.6.0/one-input-fused-regtest.json)
+
+On the five-input fixture the minimum serialized Script path is 424,378 bytes with fusion, down 34.4% from the v0.5.0 path of 646,992 bytes. The compact plan gives a 431,223-byte path and the lower measured stack peak, 35,841 bytes versus 37,492 bytes for fusion. Both plans mined the two valid spends on BSV Node 1.2.3 Chronicle regtest and rejected 21 controls in both engines. The pinned nChain shortest path was 504,245–504,891 bytes for BLS12-381 on Genesis. Each result describes its own curve and Script era. [Build and verification commands](../versions/v0.6.0/manifest.json) · [nChain baseline](../versions/v0.5.0/arity-evidence/nchain-381-regtest.json)
 
 ## Dynamic arity and nChain baseline
 
@@ -77,6 +87,29 @@ jq '.bls12_381_comparison | {verification_key:.vk,wrap:{public,proof},other:.oth
 REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile long-script -- \
   python3 "$project/reference/replay_nchain_baseline.py" --scripts "$out/nchain-scripts.json" \
   --fixture "$out/five-nchain.json" --output workspace/fixed-vk-arity-nchain/replay.json
+```
+
+### Same-curve parity with nChain
+
+For a direct comparison, build 4thGraph's 381 projective-cofactor lock and the three pinned nChain locks from the exact same BLS12-381 VK and proof points. All four check the Groth16 relation $e(A,B)=e(\alpha,\beta)e(VK_x,\gamma)e(C,\delta)$ for the complete ordered public vector. Each verifier encodes its own Script witness from those proof objects. The matched Genesis regtest accepted and mined both valid spends for each layout. Both engines agreed on eight rejection cases per layout, covering crossed statements, every changed slot, and a permutation. [Matched 381 report with proof hashes](../versions/v0.6.0/nchain-equivalence-381.json)
+
+The 4thGraph 381 Script path was 412,504 bytes, about 18.2% smaller than the shortest measured nChain path. This comparison uses the same curve and Script era. The 377 artifacts use 377 proofs and retain the fixed-VK verifier's own byte encoding.
+
+Use the same environment and variables as above to repeat the matched replay.
+
+```sh
+jq --slurpfile checks "$project/versions/v0.5.0/arity-evidence/five-input-regtest.json" \
+  '.bls12_381_comparison | {verification_key:.vk,wrap:{public,proof},other:.other_statement,changed_statements:$checks[0].changed_statements}' \
+  "$fixture" > "$out/five-nchain-controls.json"
+(
+  cd workspace/nchain-baseline
+  PYTHONPATH=src:. .venv/bin/python "$root/projects/groth16-bls12-381/reference/prepare_nchain.py" \
+    "$out/nchain-scripts-controls.json" --fixture "$out/five-nchain-controls.json"
+)
+REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$project/reference/replay_nchain_baseline.py" --compare-fourthgraph \
+  --scripts "$out/nchain-scripts-controls.json" --fixture "$out/five-nchain-controls.json" \
+  --output workspace/fixed-vk-equivalence-381/replay.json
 ```
 
 ## Curve and pairing

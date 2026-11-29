@@ -66,6 +66,7 @@ def main():
     common_key = dict(alpha_beta=curve.pairing([alpha], [beta]).to_list(), minus_gamma=pvk.minus_gamma,
                       minus_delta=pvk.minus_delta, gamma_abc=pvk.gamma_abc)
     statements = []
+    original_proofs = []
     for name in ("wrap", "other"):
         case = fixture[name]
         proof = case["proof"]
@@ -73,7 +74,17 @@ def main():
         signals = list(map(int, case["public"]))
         if len(signals) != len(bounds) or any(not 0 <= value < bound for value, bound in zip(signals, bounds, strict=True)):
             cli.error(f"{name} public signals are outside the configured arity or scalar bounds")
+        original_proofs.append(points)
         statements.append(points.prepare_for_zkscript(prepared, signals))
+
+    changed = {}
+    for name, values in fixture.get("changed_statements", {}).items():
+        signals = list(map(int, values))
+        if len(signals) != len(bounds) or any(not 0 <= value < bound for value, bound in zip(signals, bounds, strict=True)):
+            cli.error(f"{name} control is outside the configured arity or scalar bounds")
+        # Use the first proof with freshly prepared gradients and inverse for
+        # the altered statement, so the control exercises the final equation.
+        changed[name] = original_proofs[0].prepare_for_zkscript(prepared, signals)
 
     options = dict(max_multipliers=bounds, modulo_threshold=THRESHOLD, extractable_inputs=0,
                    check_constant=True, clean_constant=True)
@@ -91,6 +102,10 @@ def main():
             {"witness": unlocking(name, statement, statement, bounds), "crossed": unlocking(name, statement, other, bounds)}
             for statement, other in zip(statements, reversed(statements), strict=True)
         ]}
+        if changed:
+            variants[name]["statements"][0]["controls"] = {
+                label: unlocking(name, statement, statement, bounds) for label, statement in changed.items()
+            }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     evidence = dict(revision=revision, fixture_sha256=sha256(fixture_bytes).hexdigest(), threshold=THRESHOLD,
                     public_input_max_multipliers=list(map(str, bounds)),

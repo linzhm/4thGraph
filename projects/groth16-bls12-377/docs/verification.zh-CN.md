@@ -1,6 +1,6 @@
 # BLS12-377 Groth16 验证
 
-[English](verification.en.md) · [项目](../README.zh-CN.md) · [回放实测](../versions/v0.5.0/measurements.json)
+[English](verification.en.md) · [项目](../README.zh-CN.md) · [回放实测](../versions/v0.6.0/compact-regtest.json)
 
 v0.1.0 至 v0.4.0 的固定声明配置在编译时固定验证密钥和全部公开输入。v0.5.0 增加固定 VK、花费时提供公开输入的配置。两种配置都使用 BSV Chronicle 操作码，检查无承诺 Groth16 的有限仿射 A、B、C 点与配对方程。持有有效见证即可花费独立验证器输出。交易绑定、状态绑定和所有权条件由调用应用实现。
 
@@ -36,6 +36,14 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 
 构建见证时与 `--dynamic-public` 一起指定 `--proof`、`--public` 和 `--packet-output`。要用一次性 gnark 密钥生成新夹具，可在 `reference/gnark` 目录运行 `go run . /absolute/path/to/fixture.json`，再调用 `reference/replay_public.py --fixture` 指定生成的文件。 [依赖环境](verification.en.md#reproduce)
 
+## v0.6.0 固定 VK 压缩
+
+用 `--dynamic-public --public-plan compact` 选择有符号基 4、延迟约减的仿射倍点斜率表和稀疏 Fp6 直接乘法。窗口和混合齐次点加法与 BLS12-381 共用。表的起点取自已经检查过的 VK 子群点，累加中的点位于奇数素数阶子群。Script 仍将仿射声明绑定到完整的有序公开向量。 [共享 MSM 实现](../../../src/fourthgraph/verification/msm.py)
+
+`--public-plan compact-fused` 还把 γ 线乘法并入证明线和 Δ 线的约减块。零位轮的平方也在块内。编译器把类型化 Fp2 操作数的区间从 1,568 位扩到 2,304 位，容纳融合延迟约减后的整数。两种方案共用同一 Forth 入口、见证载荷和 WASM ABI。模板 ID 绑定所选方案。用 `--public-plan baseline` 或省略此选项，可重建 v0.5.0。 [构建与回放命令](../versions/v0.6.0/manifest.json) · [整数界推导](verification.en.md#fixed-vk-compression-in-v060)
+
+同一五输入夹具下，γ 融合版的序列化脚本路径为 **424,378 字节**，较 v0.5.0 缩小 34.4%。紧凑版路径为 431,223 字节，栈载荷峰值为 35,841 字节。融合版的峰值为 37,492 字节。两种方案各有两笔有效花费在 BSV Node 1.2.3 Chronicle regtest 出块，双引擎各拒绝 21 个对照用例。融合版还通过一元回归。 [紧凑版](../versions/v0.6.0/compact-regtest.json) · [融合版](../versions/v0.6.0/fused-regtest.json) · [一元回归](../versions/v0.6.0/one-input-fused-regtest.json)
+
 ## 公开输入数量与 nChain 对照
 
 中立电路对每一项公开输入独立施加平方约束。在 377 和 381 上用同一电路定义分别出证，两组公开向量为 `[9,16,25,36,49]` 和 `[64,81,100,121,144]`。五元是验收档位，输入数量由生成参数决定，并由各自锁的 VK 固定。一元归档和五元锁沿用同一份 v0.5.0 编译器和 WASM 接口。逐槽改值与调换顺序用例都携带改后向量的正确仿射点，让证明在配对检查处被拒绝。 [五元夹具](../versions/v0.5.0/arity-evidence/five-input-fixture.json) · [独立离线回放](../versions/v0.5.0/arity-evidence/five-input-offline.json) · [节点校验与出块](../versions/v0.5.0/arity-evidence/five-input-regtest.json) · [一元兼容回归](../versions/v0.5.0/arity-evidence/one-input-regtest.json)
@@ -43,6 +51,10 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 五元锁为 645,765 字节，两份见证均为 1,219 字节，每组部署加花费共 647,218 字节。两组的 chain-gang 中位耗时分别为 62.27 和 50.98 ms。开发求值器测得的栈载荷最高为 36,550 字节。BSV Node 1.2.3 在隔离的 Chronicle regtest 上打包了两笔有效花费，双引擎拒绝 21 个负向用例。 [入金报告与构建哈希](../versions/v0.5.0/arity-evidence/five-input-regtest.json)
 
 nChain 固定版本 `fc20fb7` 提供 BLS12-381 实现。对照使用同一中立电路和公开向量，在 381 上独立出证，使用 nChain 的完整标量上界、历史 6,400 位约减阈值和 Genesis 规则。三种布局各有两笔花费出块，其中固定梯度写入锁的仿射布局，其序列化脚本路径为 504,245–504,891 字节。曲线、Script 时代和见证布局均影响这些数字。 [历史 nChain 对照](../../groth16-bls12-381/versions/v0.13.0/nchain-comparison.json) · [本次 nChain 回放](../versions/v0.5.0/arity-evidence/nchain-381-regtest.json) · [完整生成与复现命令](verification.en.md#dynamic-arity-and-nchain-baseline)
+
+### 与 nChain 的同曲线验证
+
+4thGraph 381 的射影余因子布局和 nChain 的三种布局均使用同一把 381 VK、同两份证明及完整有序向量，各自从证明对象组装见证。在同一 Genesis regtest 上，每种布局都有两笔花费出块。双引擎对每种布局都拒绝了八个同样的用例，包含互换声明、逐槽改值和调换顺序。4thGraph 的序列化脚本路径为 412,504 字节，较实测 nChain 最短路径小约 18.2%。377 产物验证的是 377 证明，并用自己的见证编码。 [含证明摘要的对照报告](../versions/v0.6.0/nchain-equivalence-381.json) · [复现命令](verification.en.md#same-curve-parity-with-nchain)
 
 ## 曲线与早期版本
 

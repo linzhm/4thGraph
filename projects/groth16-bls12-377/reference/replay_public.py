@@ -9,7 +9,9 @@ from build import PROJECT, build_bundle
 from replay import FIXTURE, SOURCE, call_wasm, digest, measured, read_case, replay, replace_limb
 from fourthgraph.benchmark.validation import CONTEXT_PIN, Node, chain_metadata
 from fourthgraph.bsv.script import push
-from fourthgraph.verification.bls12377.build import HOMOGENEOUS_ZERO_ROUNDS, compile_public_template, compile_template
+from fourthgraph.verification.bls12377.build import (
+    HOMOGENEOUS_ZERO_ROUNDS, PUBLIC_BASELINE, PUBLIC_PLANS, compile_public_template, compile_template,
+)
 from fourthgraph.verification.bls12377.field import AUTO_FP2, Q, R
 from fourthgraph.verification.bls12377.template import (
     CLAIM_PACKET_BYTES, FIELD_BYTES, PACKET_BYTES, SCALAR_BYTES, canonical_json, g1, g2,
@@ -19,7 +21,7 @@ from fourthgraph.verification.bls12377.template import (
 PUBLIC_SOURCE = PROJECT / "forth/verifier-public.fth"
 
 
-def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, legacy_lock):
+def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, legacy_lock, previous_public=None):
     binding = {"profile": descriptor["profile"], "template_id": descriptor["template_id"]}
     key = {**binding, "vk_sha256": descriptor["vk_sha256"]}
     spend = {**binding, "lock": script.hex()}
@@ -39,6 +41,12 @@ def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, lega
         calls[f"assemble_{name}"] = "assemble_unlock", {**spend, "packet": packet.hex()}, "Assembled"
     for name, packet in malformed.items():
         calls[name] = "assemble_unlock", {**spend, "packet": packet.hex()}, "InvalidWitnessEncoding"
+    if previous_public is not None:
+        previous_lock, previous_descriptor = previous_public
+        calls["previous_fixed_vk_lock"] = "recognize", {"lock": previous_lock.hex()}, "TemplateMismatch"
+        calls["previous_fixed_vk_id"] = (
+            "construct_lock", {**key, "template_id": previous_descriptor["template_id"]}, "TemplateMismatch",
+        )
 
     report, results = {}, {}
     for label, (export, payload, status) in calls.items():
@@ -74,7 +82,7 @@ def bind_control_statement(key, packet, public):
     return packet[:PACKET_BYTES] + encode_limbs((0, 0) if claim is None else claim) + scalars
 
 
-def run(fixture, output, node, samples):
+def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
         raise ValueError(f"replay requires chain-gang pinned to {CONTEXT_PIN}")
@@ -93,7 +101,8 @@ def run(fixture, output, node, samples):
     a, b = packets.values()
     if a == b:
         raise ValueError("the two statements must produce distinct witnesses")
-    (lock, descriptor), compile_ms = measured(compile_public_template, key, PUBLIC_SOURCE)
+    (lock, descriptor), compile_ms = measured(compile_public_template, key, PUBLIC_SOURCE, plan=plan)
+    previous_public = compile_public_template(key, PUBLIC_SOURCE) if plan != PUBLIC_BASELINE else None
     (legacy_lock, legacy_descriptor), legacy_compile_ms = measured(
         compile_template, key, first, SOURCE, miller_kernel=HOMOGENEOUS_ZERO_ROUNDS, fp2_kernel=AUTO_FP2,
     )
@@ -108,7 +117,8 @@ def run(fixture, output, node, samples):
         "claim_at_fp_modulus": replace_limb(a, PACKET_BYTES // FIELD_BYTES, Q),
         "truncated_packet": a[:-1],
     }
-    lock, witnesses, wasm = exercise_wasm(bundle, manifest, descriptor, lock, packets, malformed, legacy_lock)
+    lock, witnesses, wasm = exercise_wasm(bundle, manifest, descriptor, lock, packets, malformed,
+                                         legacy_lock, previous_public)
 
     g2x, g2y = g2(record["g2_outside_subgroup"])
     controls = {
@@ -150,6 +160,7 @@ def main():
     parser.add_argument("--fixture", type=Path, default=FIXTURE)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--samples", type=int, default=3)
+    parser.add_argument("--public-plan", choices=PUBLIC_PLANS, default=PUBLIC_BASELINE)
     parser.add_argument("--node", action="store_true", help="fund and mine on an isolated BSV regtest node")
     args = parser.parse_args()
     if args.samples < 1:
@@ -157,7 +168,7 @@ def main():
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
     if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
         raise ValueError("the replay requires fresh peerless regtest")
-    report = run(args.fixture, args.output, node, args.samples)
+    report = run(args.fixture, args.output, node, args.samples, plan=args.public_plan)
     path = args.output / "replay.json"
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(path)

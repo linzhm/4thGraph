@@ -9,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from fourthgraph.verification.bls12377.build import (
-    COMPACT_STACK, FP2_KERNELS, JACOBIAN, KARATSUBA, MILLER_KERNELS, STACK_SCHEDULES,
+    COMPACT_STACK, FP2_KERNELS, JACOBIAN, KARATSUBA, MILLER_KERNELS, PUBLIC_BASELINE, PUBLIC_PLANS, STACK_SCHEDULES,
     compile_public_template, compile_template,
 )
 from fourthgraph.verification.bls12377.template import (
@@ -72,6 +72,7 @@ def main():
     parser.add_argument("--verification-key", type=Path, required=True)
     parser.add_argument("--public", type=Path)
     parser.add_argument("--dynamic-public", action="store_true", help="compile a fixed VK with spend-time inputs")
+    parser.add_argument("--public-plan", choices=PUBLIC_PLANS, help="arithmetic plan for --dynamic-public")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--miller-kernel", choices=MILLER_KERNELS)
     parser.add_argument("--fp2-kernel", choices=FP2_KERNELS)
@@ -83,6 +84,8 @@ def main():
         parser.error("--proof and --packet-output must be supplied together")
     if args.public is None and (not args.dynamic_public or args.proof):
         parser.error("--public is required for a fixed statement or when building a witness")
+    if args.public_plan and not args.dynamic_public:
+        parser.error("--public-plan requires --dynamic-public")
     if args.dynamic_public:
         if args.miller_kernel or args.fp2_kernel or args.stack_schedule != COMPACT_STACK:
             parser.error("--dynamic-public uses the fixed-VK profile's built-in arithmetic plan")
@@ -93,7 +96,8 @@ def main():
     encode = public_proof_packet if args.dynamic_public else proof_packet
     packet = encode(key, public, read_proof(args.proof.read_bytes())) if args.proof else None
     if args.dynamic_public:
-        script, descriptor = compile_public_template(key, PROJECT / "forth/verifier-public.fth")
+        script, descriptor = compile_public_template(key, PROJECT / "forth/verifier-public.fth",
+                                                     plan=args.public_plan or PUBLIC_BASELINE)
     else:
         script, descriptor = compile_template(key, public, PROJECT / "forth/verifier.fth",
                                               miller_kernel=args.miller_kernel or JACOBIAN,

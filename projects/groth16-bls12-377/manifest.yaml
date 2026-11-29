@@ -18,14 +18,14 @@ entry_points:
 sections:
   algorithm:
     en:
-      - Script verifies the public-input linear combination of fixed IC points and checks the Groth16 pairing equation. The two statements in the replay use the same lock. [Forth entry](forth/verifier-public.fth) · [Verification guide](docs/verification.en.md)
+      - Script verifies the public-input linear combination of fixed IC points and checks the Groth16 pairing equation. The compiler shares signed-window MSM with BLS12-381 and offers fused gamma lines. [Forth entry](forth/verifier-public.fth) · [Verification guide](docs/verification.en.md)
     zh-CN:
-      - Script 验证公开输入与固定 IC 点的线性组合，再验证 Groth16 配对等式。回放中的两个声明共用同一份锁脚本。 [Forth 入口](forth/verifier-public.fth) · [验证说明](docs/verification.zh-CN.md)
+      - Script 验证公开输入与固定 IC 点的线性组合，再验证 Groth16 配对等式。编译器与 BLS12-381 共用有符号窗口 MSM，支持融合 γ 线。 [Forth 入口](forth/verifier-public.fth) · [验证说明](docs/verification.zh-CN.md)
   integration:
     en:
-      - 'The WASM module exports `recognize`, `construct_lock`, and `assemble_unlock` for the exact compiler descriptor. The calling application supplies transaction or state binding when needed. [WASM ABI](docs/verification.en.md#fixed-vk-and-spend-time-public-inputs) · [Package manifest](versions/v0.5.0/contract/manifest.json) · [WASM](versions/v0.5.0/contract/verifier.wasm) · [Lock](versions/v0.5.0/contract/template.script)'
+      - 'The WASM module exports `recognize`, `construct_lock`, and `assemble_unlock` for the exact compiler descriptor. The calling application supplies transaction or state binding when needed. [WASM ABI](docs/verification.en.md#fixed-vk-and-spend-time-public-inputs) · [Package manifest](versions/v0.6.0/contract/manifest.json) · [WASM](versions/v0.6.0/contract/verifier.wasm) · [Lock](versions/v0.6.0/contract/template.script) · [Fused package](versions/v0.6.0/contract-fused/manifest.json)'
     zh-CN:
-      - 'WASM 的 `recognize`、`construct_lock` 和 `assemble_unlock` 共用编译器生成的精确模板描述。交易或状态绑定由调用应用实现。 [WASM ABI](docs/verification.zh-CN.md) · [包清单](versions/v0.5.0/contract/manifest.json) · [WASM](versions/v0.5.0/contract/verifier.wasm) · [锁脚本](versions/v0.5.0/contract/template.script)'
+      - 'WASM 的 `recognize`、`construct_lock` 和 `assemble_unlock` 共用编译器生成的精确模板描述。交易或状态绑定由调用应用实现。 [WASM ABI](docs/verification.zh-CN.md) · [包清单](versions/v0.6.0/contract/manifest.json) · [WASM](versions/v0.6.0/contract/verifier.wasm) · [锁脚本](versions/v0.6.0/contract/template.script) · [融合版清单](versions/v0.6.0/contract-fused/manifest.json)'
   reproduction:
     en:
       - Run from the checkout root with Python 3.11+, Go 1.25+, Node.js, jq, ecdsa, and the Chronicle-pinned chain-gang binding. [Toolchain setup](docs/verification.en.md#reproduce)
@@ -34,19 +34,19 @@ sections:
   transactions:
     en:
       - |-
-        | Fixture | Lock | Witness | Deployment + spend | Peak stack payload | chain-gang median |
+        | Five-input plan | Lock | Witness | Serialized Script path | Peak stack payload | chain-gang median |
         | --- | ---: | ---: | ---: | ---: | ---: |
-        | v0.5.0 fixed VK, public input 9 | 322,944 B | 1,091 B | 324,268 B | 36,550 B | 36.75 ms |
-        | v0.5.0 fixed VK, public input 16 | 322,944 B | 1,091 B | 324,268 B | 36,518 B | 33.65 ms |
-        | v0.4.0 fixed statement, public input 9 | 190,535 B | 963 B | 191,732 B | 36,185 B | 25.21 ms |
+        | v0.6.0 compact | 429,996 B | 1,219 B | 431,223 B | 35,841 B | 50.98–54.94 ms |
+        | v0.6.0 compact-fused | 423,151 B | 1,219 B | 424,378 B | 37,492 B | 51.01–53.41 ms |
+        | v0.5.0 baseline | 645,765 B | 1,219 B | 646,992 B | 36,550 B | 50.98–62.27 ms |
 
-        Both v0.5.0 spends mined on BSV Node 1.2.3 regtest using the lock and the two witnesses produced by WASM. The two Script engines rejected 15 altered spends. The stack payload comes from the development evaluator. [Funded replay](versions/v0.5.0/measurements.json)
+        Each plan mined both spends locally on BSV Node 1.2.3 Chronicle regtest with the same key and proofs. Both Script engines rejected 21 altered spends per plan. The development evaluator measured stack payload. [Compact replay](versions/v0.6.0/compact-regtest.json) · [Fused replay](versions/v0.6.0/fused-regtest.json)
     zh-CN:
       - |-
-        | 夹具 | 锁脚本 | 见证 | 部署加花费 | 栈载荷峰值 | chain-gang 中位耗时 |
+        | 五输入方案 | 锁脚本 | 见证 | 序列化脚本路径 | 栈载荷峰值 | chain-gang 中位耗时 |
         | --- | ---: | ---: | ---: | ---: | ---: |
-        | v0.5.0 固定 VK，公开输入 9 | 322,944 B | 1,091 B | 324,268 B | 36,550 B | 36.75 ms |
-        | v0.5.0 固定 VK，公开输入 16 | 322,944 B | 1,091 B | 324,268 B | 36,518 B | 33.65 ms |
-        | v0.4.0 固定声明，公开输入 9 | 190,535 B | 963 B | 191,732 B | 36,185 B | 25.21 ms |
+        | v0.6.0 紧凑版 | 429,996 B | 1,219 B | 431,223 B | 35,841 B | 50.98–54.94 ms |
+        | v0.6.0 γ 融合版 | 423,151 B | 1,219 B | 424,378 B | 37,492 B | 51.01–53.41 ms |
+        | v0.5.0 基线 | 645,765 B | 1,219 B | 646,992 B | 36,550 B | 50.98–62.27 ms |
 
-        两笔 v0.5.0 花费使用 WASM 生成的锁和两份见证，在 BSV Node 1.2.3 regtest 上出块。双引擎拒绝了 15 笔对照花费。栈载荷由开发求值器计量。 [带出块的回放](versions/v0.5.0/measurements.json)
+        各方案使用同一验证密钥和证明，两笔有效花费均在本地 BSV Node 1.2.3 Chronicle regtest 出块。双引擎对每个方案均拒绝了 21 笔对照花费。栈载荷由开发求值器计量。 [紧凑版回放](versions/v0.6.0/compact-regtest.json) · [融合版回放](versions/v0.6.0/fused-regtest.json)
