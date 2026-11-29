@@ -29,6 +29,12 @@ bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 
 
 Compare the checked-in package with a fresh build, run the WASM operations, and validate complete transactions with pinned chain-gang. [Build and replay](docs/verification.en.md)
 
+### Trusted setup and circuit size
+
+[Celo Plumo](https://celo.org/papers/plumo) used Groth16 over BW6-761 and has a [published Phase 1 transcript location](https://console.cloud.google.com/storage/browser/plumoceremonyphase1/chunks). The [public gnark parser](https://raw.githubusercontent.com/Consensys/gnark-ignition-verifier/feat/celo_parser/celo/main.go) exports KZG parameters, not a complete Groth16 Phase 1 object. Reusing the original chunks for a new circuit requires checking their completeness, transcript, domain capacity and backend compatibility. This project has not verified such an import. [Aleo's audit](https://leastauthority.com/static/publications/LeastAuthority_Aleo_Trusted_Setup_Phase_1_Final_Audit_Report.pdf) lists the BW6 Groth16 Outer setup at P20 (then marked TBD), not a verified P23 artifact.
+
+The verifier uses the exact circuit-specific verification key (VK) and ordered public inputs. Replaying these fixtures does not require a ceremony or establish production key provenance. For deployment, verify the Phase 1 transcript and parameter digest, run and verify Phase 2 for the exact circuit, and pin its VK and lock template. A new VK requires a new lock.
+
 ## Script sizes
 
 | Fixture | Lock bytes | Unlock bytes | Parent and spend bytes |
