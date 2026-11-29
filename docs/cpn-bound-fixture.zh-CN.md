@@ -51,7 +51,7 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn check-bound-fixture
 运行完整回归：
 
 ```sh
-PYTHONPATH=src:. python -m unittest tests.test_joint_binding tests.test_joint_fixture tests.test_cpn_verify_path -v
+PYTHONPATH=src:. python -m unittest tests.test_joint_binding tests.test_joint_engine_errors tests.test_cpn_verify_path -v
 ```
 
 固定 chain-gang 版本为提交 `74676b9c002c452e7f21a9ed9265f4972bef03f6`。没有节点入块、UTXO 存在性、发行溯源、正式授权或可持续后继的证据。

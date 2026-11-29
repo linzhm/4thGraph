@@ -51,7 +51,7 @@ Even with the output fixed, adding a third input changes `hashPrevouts`: `two-of
 Run the regression suite:
 
 ```sh
-PYTHONPATH=src:. python -m unittest tests.test_joint_binding tests.test_joint_fixture tests.test_cpn_verify_path -v
+PYTHONPATH=src:. python -m unittest tests.test_joint_binding tests.test_joint_engine_errors tests.test_cpn_verify_path -v
 ```
 
 The pinned chain-gang commit is `74676b9c002c452e7f21a9ed9265f4972bef03f6`. There is no evidence of node inclusion, UTXO existence, issuance provenance, production authorization or a continuing spendable successor.
