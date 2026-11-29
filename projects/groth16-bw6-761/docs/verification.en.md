@@ -11,9 +11,11 @@ PROJECT=projects/groth16-bw6-761
 RELEASE="$PROJECT/versions/v0.5.0"
 REBUILD="$PROJECT/workspace/rebuild-v0.5.0"
 PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
-diff -qr "$RELEASE/contract" "$REBUILD"
+for artifact in template.script descriptor.json prepare-residue.script; do
+  cmp "$RELEASE/contract/$artifact" "$REBUILD/$artifact"
+done
 bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
-  "$PROJECT/reference/runtime_replay.py" "$RELEASE/contract" --baseline "$PROJECT/versions/v0.4.0/contract"
+  "$PROJECT/reference/runtime_replay.py" "$REBUILD" --baseline "$PROJECT/versions/v0.4.0/contract"
 ```
 
 For a standalone witness, run `PYTHONPATH=src:. python3 "$PROJECT/reference/prepare_residue.py" "$RELEASE/contract" "$PUBLIC_INPUT_HEX" "$PROOF_HEX"`. Pass its lowercase hex output as `residue` to WASM `assemble_unlock`. The helper is a compiler-emitted Forth fragment evaluated off chain. Its execution cost is recorded separately from Script validation, and its bytes are absent from the transactions. The replay measures actual synthetic parent and spend serialization and uses BSV regtest `verifyscript`. It exercises swapped statements with recomputed residues, wrong VK, malformed points and altered residues. For the independent VK run, use the fresh-key commands below with the v0.5.0 profile string and a new output path. [Matched comparison](../versions/v0.5.0/measurements.json) · [Fresh-key replay](../versions/v0.5.0/fresh-key-replay.json)
@@ -30,7 +32,7 @@ The fixtures replay serialized parent and spend pairs. They cover multiple runti
 
 ### Acceptance across the public interfaces
 
-Run from the repository root with the same pinned toolchain as above. The chain-gang run checks all three WASM exports, replays complete transactions, and rebuilds every release through v0.5.0 byte for byte.
+Run from the repository root with the same pinned toolchain as above. The chain-gang run checks all three WASM exports and replays complete transactions. It rebuilds the release locks, descriptors and residue helper byte for byte. When the current SDK produces a different WASM digest, the report records both digests and checks the freshly built module alongside the archived one.
 
 ```sh
 PROJECT=projects/groth16-bw6-761

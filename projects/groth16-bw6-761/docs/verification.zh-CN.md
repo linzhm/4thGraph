@@ -11,9 +11,11 @@ PROJECT=projects/groth16-bw6-761
 RELEASE="$PROJECT/versions/v0.5.0"
 REBUILD="$PROJECT/workspace/rebuild-v0.5.0"
 PYTHONPATH=src:. python3 "$PROJECT/reference/build.py" "$RELEASE/template-input.json" "$REBUILD"
-diff -qr "$RELEASE/contract" "$REBUILD"
+for artifact in template.script descriptor.json prepare-residue.script; do
+  cmp "$RELEASE/contract/$artifact" "$REBUILD/$artifact"
+done
 bash tools/verify_node.sh --profile long-script -- env PYTHONPATH=src:. python3 \
-  "$PROJECT/reference/runtime_replay.py" "$RELEASE/contract" --baseline "$PROJECT/versions/v0.4.0/contract"
+  "$PROJECT/reference/runtime_replay.py" "$REBUILD" --baseline "$PROJECT/versions/v0.4.0/contract"
 ```
 
 可单独运行 `PYTHONPATH=src:. python3 "$PROJECT/reference/prepare_residue.py" "$RELEASE/contract" "$PUBLIC_INPUT_HEX" "$PROOF_HEX"`，然后将输出作为 `residue` 字段传给 WASM `assemble_unlock`。辅助程序由 Forth 编译，在线下执行，耗时单独记录，辅助程序字节无需写入交易。复验统计模拟部署与花费交易的实际序列化字节，并使用 BSV regtest 的 `verifyscript`。负例覆盖换声明后重新计算见证、换 VK、非法点和见证篡改。[同夹具对照](../versions/v0.5.0/measurements.json) · [新密钥复验](../versions/v0.5.0/fresh-key-replay.json)
@@ -30,7 +32,7 @@ PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/test_runtime_chain_g
 
 ### 按公开接口验收
 
-从仓库根目录使用上述固定工具链执行。chain-gang 验收覆盖三个 WASM 接口，回放完整交易，并逐字节核对截至 v0.5.0 的全部版本产物。
+从仓库根目录使用上述固定工具链执行。chain-gang 验收覆盖三个 WASM 接口并回放完整交易。各版本的锁和描述符以及剩余类见证辅助程序均逐字节核对。当前 SDK 生成不同的 WASM 摘要时，报告记录两份摘要，并对新模块与存档模块分别验收。
 
 ```sh
 PROJECT=projects/groth16-bw6-761

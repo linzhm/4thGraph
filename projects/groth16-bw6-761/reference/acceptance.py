@@ -54,11 +54,13 @@ def verify_artifacts(release, scratch):
     else:
         spec = read_json(release / "template-input.json")
         options = {}
-    build(spec, rebuilt, **options)
-    check("rebuilt artifact names", {path.name for path in rebuilt.iterdir()}, names)
-    for name in names:
+    rebuilt_artifacts = build(spec, rebuilt, **options)["artifacts"]
+    check("rebuilt artifact names", set(rebuilt_artifacts), names)
+    # The SDK can change the reactor binary independently of the compiled Script.
+    # A rebuilt reactor with a new digest must pass the same ABI and replay tests.
+    for name in names - {"verifier.wasm"}:
         check(f"byte-identical rebuild {release.name}/{name}", (rebuilt / name).read_bytes(), (bundle / name).read_bytes())
-    return descriptor, lock, expected
+    return descriptor, lock, expected, rebuilt_artifacts
 
 
 def wasm_call(bundle, descriptor, module_hash, nodejs, op, status, **fields):
@@ -112,8 +114,7 @@ def script_verdict(tx, parents, expected, node, *, heights=None, spend_height=SP
     return {"txid": tx.txid(), "chain_gang": chain_accepted, "bsv_node_verifyscript": node_result}
 
 
-def accept_legacy(release, descriptor, lock, artifacts, current_lock, nodejs, node, proofs):
-    bundle = release / "contract"
+def accept_legacy(bundle, descriptor, lock, artifacts, current_lock, nodejs, node, proofs):
     wasm = artifacts["verifier.wasm"]["sha256"]
     fixed = descriptor["profile"] == PROFILE
     public_input = descriptor["public_input"] if fixed else scalar_bytes(9).hex()
@@ -271,15 +272,30 @@ def accept(nodejs, node, scratch):
     releases = {}
     for version in index["versions"]:
         directory = versions / f"v{version}"
-        descriptor, code, artifacts = verify_artifacts(directory, scratch)
-        row = {"template_id": descriptor["template_id"], "rebuild": "byte-identical", "artifacts": artifacts}
+        descriptor, code, artifacts, rebuilt = verify_artifacts(directory, scratch)
+        changed_wasm = rebuilt["verifier.wasm"] != artifacts["verifier.wasm"]
+        row = {"template_id": descriptor["template_id"], "artifacts": artifacts,
+               "rebuild": "script-artifacts-byte-identical" if changed_wasm else "byte-identical"}
+        if changed_wasm:
+            row["rebuilt_wasm"] = rebuilt["verifier.wasm"]
         if directory != release:
-            row["compatibility"] = accept_legacy(directory, descriptor, code, artifacts, lock, nodejs, node, proofs)
+            row["compatibility"] = accept_legacy(directory / "contract", descriptor, code, artifacts, lock, nodejs, node, proofs)
+            if changed_wasm:
+                row["rebuilt_compatibility"] = accept_legacy(scratch / directory.name, descriptor, code, rebuilt,
+                                                              lock, nodejs, node, proofs)
         releases[version] = row
 
-    runtime = replay(bundle, DEFAULT_FIXTURES, nodejs, node, 1, None, versions / "v0.4.0/contract")
+    baseline = versions / "v0.4.0/contract"
+    runtime = replay(bundle, DEFAULT_FIXTURES, nodejs, node, 1, None, baseline)
     for name in ("runtime-9", "runtime-16"):
         check(f"{name} size budget", runtime["costs"][name]["parent_and_spend_bytes"] < 500_000, True)
+
+    if "rebuilt_wasm" in releases[index["current"]]:
+        rebuilt_runtime = replay(scratch / release.name, DEFAULT_FIXTURES, nodejs, node, 1, None, baseline)
+        for key in ("template_id", "lock_sha256", "wasm", "transactions"):
+            check(f"rebuilt runtime {key}", rebuilt_runtime[key], runtime[key])
+        releases[index["current"]]["rebuilt_compatibility"] = rebuilt_runtime
+
     class AcceptanceFixtures(RuntimeChainGangTests):
         pass
 
