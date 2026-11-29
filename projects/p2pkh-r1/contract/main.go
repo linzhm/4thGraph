@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	_ "embed"
 	"encoding/hex"
 	"math/big"
 
@@ -14,6 +15,11 @@ import (
 )
 
 type project struct{}
+
+// Populated from validated compiler artifact and slot data by the bundle builder.
+//
+//go:embed lock-template.json
+var compiledTemplate []byte
 
 const fixed = "3f1f0afba36349ab0e2ced42237ea09bf93549c20f1e7d069dee444aeadebec6"
 
@@ -69,5 +75,8 @@ func prepare(n uint32) uint64 { return abi.Run(project{}, "prepare_spend", n) }
 
 //go:wasmexport assemble_unlock
 func assemble(n uint32) uint64 { return abi.Run(project{}, "assemble_unlock", n) }
+
+//go:wasmexport build_lock
+func buildLock(n uint32) uint64 { return abi.BuildLock(compiledTemplate, n) }
 
 func main() {}

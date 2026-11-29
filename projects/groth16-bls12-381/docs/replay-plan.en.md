@@ -29,3 +29,14 @@ REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile raised -- \
 ```
 
 The artifacts are written under `projects/groth16-bls12-381/workspace/build/pinned-v0.9.0/`, with a directory for each Script era. Funded runs also write `replay.json` with the plan digest.
+
+## Compare pinned verifier layouts offline
+
+The following command rebuilds both v0.14.0 Forth verifier layouts against the same pinned key and two fixture statements, then replays the emitted locks and their matching witnesses with the pinned chain-gang:
+
+```sh
+PYTHONPATH=src:. python3 projects/groth16-bls12-381/reference/compare_layouts.py \
+  --era chronicle --output projects/groth16-bls12-381/workspace/build/layout-comparison.json
+```
+
+Use `--era genesis` to compare the Genesis variants. The report records lock and witness bytes and hashes, each synthetic spend's size, individual build and validation times, and rejected statement/subgroup/commitment controls. It refuses mismatched fixture, key, public input configuration, Forth source or transaction policy. The lock-and-witness field size includes CompactSize framing; it excludes funding ancestry, other inputs, fees and node admission. Timings are single local observations, not a benchmark distribution. Synthetic parents are not independently funded or confirmed. This builds and tests existing BLS12-381 layouts; it does not implement a BLS12-377 or BW6-761 Script verifier.

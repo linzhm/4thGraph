@@ -6,7 +6,7 @@
 
 4thGraph 是面向 BSV 的合约描述语言（SDL）和工具链。你可以在同一个项目里定义花费条件、管理 UTXO 状态、构建相互依赖的交易，并为适合在链下完成的计算生成零知识证明，在链上验证结果。
 
-**[用 Agent 开始](#start-with-agent)** · [开发与调优](#develop-and-tune) · [可运行项目](#project-index) · [钱包 SDK](sdk/README.zh-CN.md) · [文档](docs/README.zh-CN.md) · [实测结果](#results)
+**[用 Agent 开始](#start-with-agent)** · [开发与调优](#develop-and-tune) · [可运行项目](#project-index) · [WASM ABI](#wasm-abi) · [钱包 SDK](sdk/README.zh-CN.md) · [文档](docs/README.zh-CN.md) · [实测结果](#results)
 
 ---
 
@@ -124,6 +124,14 @@ PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol experiment capabilitie
 [全部项目成果](showcase/README.md) · [钱包交易成本明细](docs/benchmark.zh-CN.md#transaction-costs)
 
 **BIP143 / OTDA** 表示这里比较的两种 BSV 签名摘要格式。两种格式均设置 `SIGHASH_FORKID`（`0x40`）。BSV 的 BIP143 格式使用交易各部分的哈希，Chronicle OTDA 加设 `0x20` 位，使用原始交易摘要算法。 [BIP143](https://github.com/bitcoin/bips/blob/master/bip-0143.mediawiki) · [Chronicle](https://docs.bsvblockchain.org/network-topology/nodes/sv-node/chronicle-release)
+
+<a name="wasm-abi"></a>
+
+## 用 WASM ABI 组装交易
+
+钱包通过同一套接口调用已批准的合约包。用 `recognize` 识别锁，`prepare_spend` 将实际上一个输出绑定到候选交易，`assemble_unlock` 组装签名或证明数据。支持 `build_lock` 的包也能按声明的参数构造输出。**WASM 负责组装，比特币 Script 决定花费是否有效。** [WASM ABI v1 与回放指南](docs/project-contracts.zh-CN.md)
+
+每个 Groth16 verifier 发布包固定电路、验证密钥与公开输入顺序；新证明和公开值复用同一把锁。[通用 verifier 规范](https://github.com/linzhm/4thGraph/issues/164) · [BLS12-381 开发](https://github.com/linzhm/4thGraph/issues/166) · [BLS12-377 开发](https://github.com/linzhm/4thGraph/issues/167) · [BW6-761 开发](https://github.com/linzhm/4thGraph/issues/165)。这些 issue 跟踪交付，不代表各包均已发布或已支持递归溯源。
 
 <a name="architecture"></a><a name="toolchain"></a>
 
