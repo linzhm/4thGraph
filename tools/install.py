@@ -4,16 +4,14 @@ import argparse
 from pathlib import Path
 from shutil import copytree, ignore_patterns
 from tempfile import TemporaryDirectory
+import tomllib
 import zipapp
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "src" / "fourthgraph"
-COMMANDS = {
-    "4thgraph": "fourthgraph.workflow.protocol:main",
-    "4thgraph-report": "fourthgraph.reporting:main",
-    "4thgraph-circuit": "fourthgraph.verification.circuit_backend:main",
-    "4thgraph-verify": "fourthgraph.verification.plan:main",
-}
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "src/fourthgraph"
+COMMANDS = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
+
 
 
 def install(prefix):

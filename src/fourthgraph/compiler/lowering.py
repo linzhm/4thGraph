@@ -11,8 +11,8 @@ from fourthgraph.compiler.source import (
     entry_range_checks, expanded, lower, plan_lock_block, require_script,
 )
 from fourthgraph.compiler.ranges import PRIMITIVE_NAMES, Slot, primitive_outputs, raw_interval, remainder_is_identity
-from fourthgraph.compiler.script_graph import Graph
-from fourthgraph.compiler.stack_layout import VERIFY_FORMS, emit_steps
+from fourthgraph.compiler.script.graph import Graph
+from fourthgraph.compiler.script.layout import VERIFY_FORMS, emit_steps
 from fourthgraph.compiler.wordsets import NUMERIC_RANGES, PRIMITIVES, SHUFFLES, U32, WRAP_CELL, WRAP_U32, Literal, Primitive
 
 BASELINE = "baseline"

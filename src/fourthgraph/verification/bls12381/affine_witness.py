@@ -12,7 +12,7 @@ from .verifier import (
     proof_stack, public_packet, read_proof, require_affine, unpack_packet, unpack_public,
 )
 from fourthgraph.bsv.script import asm, number, push
-from fourthgraph.compiler.curve_windows import SignedRadix4Window, double_from_affine_slope, signed_radix4
+from fourthgraph.compiler.kernels.curve_windows import SignedRadix4Window, double_from_affine_slope, signed_radix4
 
 AFFINE_LAYOUTS = ("affine-inline", "affine-witness")
 LAYOUTS = ("projective", *AFFINE_LAYOUTS, "projective-cofactor")

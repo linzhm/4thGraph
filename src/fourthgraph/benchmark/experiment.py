@@ -13,20 +13,22 @@ import sys
 from time import monotonic, perf_counter_ns
 
 from fourthgraph import PROJECT_VERSION
+from fourthgraph.provenance import source_fingerprint
 from fourthgraph.bsv.artifacts import describe_script
-from fourthgraph.compiler.call_sites import normalize_bindings
-from fourthgraph.compiler.formula_experiment import enumerate_orders
-from fourthgraph.compiler.formula_lowering import FORMULA_PASSES, validate_formula_passes
-from fourthgraph.compiler.formula_rewrites import MAX_DEPTH, RULES, validate_rules
-from fourthgraph.compiler.script_builder import ScriptBuilder
+from fourthgraph.compiler.kernels.call_sites import normalize_bindings
+from fourthgraph.compiler.formula.search import enumerate_orders
+from fourthgraph.compiler.formula.lowering import FORMULA_PASSES, validate_formula_passes
+from fourthgraph.compiler.formula.rewrites import MAX_DEPTH, RULES, validate_rules
+from fourthgraph.compiler.script.builder import ScriptBuilder
 from .fixtures import CALL_SITE_FIXTURES, FIXTURES, SPEND_FIXTURES
 from .spend_fixture import check_spends, spend_profile
 
 SCHEMA = "4thgraph.formula-experiment/1"
+PLAN_SCHEMA = "4thgraph.optimization-plan/1"
+RANKING = "canonical-plan/1"
 LIMIT = 32
 WORKERS = 4
 TARGET = "bsv-genesis/canonical-bounded-scriptnum"
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def digest(value):
@@ -62,12 +64,11 @@ def capabilities():
             "selection_limits": {"max_payload_bytes": "observed fixture main plus alternate stack payload"},
             "plan_sets": pass_sets(), "requires": {"search": ["stack"]},
             "ordered_rules": RULES, "max_rule_depth": MAX_DEPTH, "max_candidates": LIMIT, "max_workers": WORKERS,
-            "stages": ["formula", "graph", "terminal schedule and emission"], "commands": ["run", "next", "replay"]}
+            "stages": ["formula", "graph", "terminal schedule and emission"], "commands": ["run", "next", "replay", "pin"]}
 
 
 def freeze(fixture):
     # Include actual implementation files and resolved Forth imports, even for a dirty checkout.
-    components = sorted(ROOT.rglob("*.py"))
     sources = {key: fixture.source(key) for key in fixture.implementations}
     source = sources[fixture.name]
     builder = (fixture.builder(source) if fixture.name in CALL_SITE_FIXTURES
@@ -77,7 +78,7 @@ def freeze(fixture):
               "fixture": fixture.name, "entry": fixture.entry, "target": TARGET, "engine": "fourthgraph.bsv.evaluate",
               "sources": {k: sha256(v).hexdigest() for k, v in sources.items()},
               "dependencies": [asdict(lib) for lib in builder.library_imports],
-              "tool_sha256": digest({str(p.relative_to(ROOT)): sha256(p.read_bytes()).hexdigest() for p in components}),
+              "tool_sha256": source_fingerprint(),
               "vectors_sha256": digest(vectors), "vector_count": len(vectors)}
     return frozen, sources
 
@@ -141,9 +142,12 @@ def stable(row):
 
 def report_id(report):
     request = report["request"]
-    return digest([report["snapshot"], request["axis"], request.get("parent_run"), request.get("max_payload_bytes"),
-                   report["baseline"], report["baseline_bytes"], report.get("baseline_path_bytes"),
-                   report["ranking"], report["winner_including_parents"], [stable(row) for row in report["candidates"]]])
+    identity = [report["snapshot"], request["axis"], request.get("parent_run"), request.get("max_payload_bytes"),
+                report["baseline"], report["baseline_bytes"], report.get("baseline_path_bytes"),
+                report["ranking"], report["winner_including_parents"], [stable(row) for row in report["candidates"]]]
+    if "ranking_policy" in request:
+        identity.extend((request["ranking_policy"], report["cost_scope"]))
+    return digest(identity)
 
 
 def matching_baseline(axis, fixture, eligible, parents, previous):
@@ -209,14 +213,16 @@ def path_bytes(row):
     return row["test"]["spend"]["max_bytes"]["path_bytes"]
 
 
-def select_candidates(verified, parents, *, spend):
+def select_candidates(verified, parents, *, spend, canonical=False):
     """Rank eligible plans by bytes and report the observed cost frontier."""
     primary_cost = "path_bytes" if spend else "script_bytes"
 
     def rank(row):
         spec = row["applied"]
         size = path_bytes(row) if spend else row["artifact"]["bytes"]
-        return size, len(spec["passes"]) + len(spec["rules"]) + len(spec.get("bindings", ())), row["id"]
+        complexity = len(spec["passes"]) + len(spec["rules"]) + len(spec.get("bindings", ()))
+        tie_break = json.dumps(spec, sort_keys=True, separators=(",", ":")) if canonical else row["id"]
+        return size, complexity, tie_break
 
     eligible = [row for row in verified if selectable(row)]
     order = sorted(eligible, key=rank)
@@ -239,17 +245,29 @@ def select_candidates(verified, parents, *, spend):
             "observed_frontier": frontier, "frontier_costs": frontier_costs}
 
 
+def fixture_for(name):
+    if name in CALL_SITE_FIXTURES:
+        return CALL_SITE_FIXTURES[name]()
+    return FIXTURES[name]
+
+
 def run(request, previous=None, *, replaying=False):
     if not isinstance(request, dict) or set(request) - {"fixture","plans","workers","trace","snapshot","parent_run",
                                                         "axis","max_candidates","time_ms","enumerate","depth","terminal",
-                                                        "evaluation", "max_payload_bytes"}:
+                                                        "evaluation", "max_payload_bytes", "ranking_policy"}:
         raise ValueError("unknown experiment request fields")
     payload_limit = request.get("max_payload_bytes")
     if "max_payload_bytes" in request and (type(payload_limit) is not int or payload_limit < 0):
         raise ValueError("max_payload_bytes must be a nonnegative integer")
+    inherited_policy = previous["request"].get("ranking_policy") if previous else None
+    ranking_policy = request.get("ranking_policy", inherited_policy if previous or replaying else RANKING)
+    if ranking_policy not in (None, RANKING):
+        raise ValueError("unknown ranking policy")
+    if previous and previous["request"].get("ranking_policy") != ranking_policy:
+        raise ValueError("follow-up must keep the parent's ranking policy")
     name = request["fixture"]
     call_site = name in CALL_SITE_FIXTURES
-    fixture = CALL_SITE_FIXTURES[name]() if call_site else FIXTURES[name]
+    fixture = fixture_for(name)
     evaluation = request.get("evaluation", "formula")
     if evaluation not in ("formula", "spend"):
         raise ValueError("choose formula or spend evaluation")
@@ -377,10 +395,12 @@ def run(request, previous=None, *, replaying=False):
         row["next"] = []
         if axis == "A" and "stack" in spec["passes"] and "search" not in spec["passes"]:
             row["next"].append({**spec, "passes": spec["passes"]+["search"], "parent_id":row["id"]})
-    selection = select_candidates(verified, parents, spend=spend)
+    selection = select_candidates(verified, parents, spend=spend, canonical=ranking_policy == RANKING)
     # Replays fix the exact admitted sequence, independent of the original wall-clock cutoff.
     replay = {"fixture": fixture.name, "plans": [r["requested"] for r in rows], "axis": axis, "trace": trace,
               "workers": 1, "time_ms": 300_000, "snapshot": identity}
+    if ranking_policy is not None:
+        replay["ranking_policy"] = ranking_policy
     if previous:
         replay["parent_run"] = previous["run_id"]
     if spend:
@@ -398,7 +418,14 @@ def run(request, previous=None, *, replaying=False):
               "winner_including_parents": selection["winner_including_parents"],
               "observed_frontier": selection["observed_frontier"], "frontier_costs": selection["frontier_costs"],
               "requested": request, "deduplicated_plans": duplicates, "stop": stop}
+    if ranking_policy is not None:
+        report["cost_scope"] = cost_scope(spend)
     return {**report, "run_id": report_id(report)}
+
+
+def cost_scope(spend):
+    return {"size": {"scope": "funding-and-spend" if spend else "script", "basis": "measured", "unit": "bytes"},
+            "stack_payload": {"scope": "fixture-main-and-alternate", "basis": "observed", "unit": "bytes"}}
 
 
 def next_request(report):
@@ -412,8 +439,85 @@ def next_request(report):
             "snapshot": report["snapshot"], "parent_run": report["run_id"],
             **({"max_payload_bytes": report["request"]["max_payload_bytes"]}
                if "max_payload_bytes" in report["request"] else {}),
+            **({"ranking_policy": report["request"]["ranking_policy"]}
+               if "ranking_policy" in report["request"] else {}),
             **({"trace": True} if report["request"].get("trace") else {}),
             **({"evaluation": "spend"} if spend else {})}
+
+
+def _compile_fixed(fixture_name, requested, snapshot, *, trace, spend):
+    fixture = fixture_for(fixture_name)
+    frozen, sources = freeze(fixture)
+    if spend:
+        frozen["spend"] = spend_profile(fixture)
+    if digest(frozen) != snapshot:
+        raise ValueError("fixed plan snapshot differs from the compiler, source, dependencies or evaluation context")
+    row = compile_row(requested, fixture, sources, frozen, trace)
+    if row["compile"]["status"] != "passed":
+        raise ValueError(row["compile"]["diagnostic"])
+    return fixture, frozen, row
+
+
+def pin_candidate(report, candidate):
+    if report["schema"] != SCHEMA or report["run_id"] != report_id(report):
+        raise ValueError("experiment report identity differs")
+    selected = next((row for row in report["candidates"] if row.get("id") == candidate), None)
+    if selected is None or not selectable(selected):
+        raise ValueError("pin requires a verified, eligible candidate from this report")
+    request = report["request"]
+    spend = request.get("evaluation") == "spend"
+    fixture, frozen, replayed = _compile_fixed(request["fixture"], selected["requested"], report["snapshot"],
+                                               trace=request["trace"], spend=spend)
+    for field in ("id", "applied", "artifact", "trace"):
+        if replayed.get(field) != selected.get(field):
+            # JSON round-trips turn tuples into arrays.
+            if digest(replayed.get(field)) != digest(selected.get(field)):
+                raise ValueError(f"fixed candidate {field} differs from the report")
+    test = evaluate_candidate(fixture, bytes.fromhex(replayed["artifact"]["hex"]), spend=spend,
+                              call_site=fixture.name in CALL_SITE_FIXTURES)
+    if test["status"] != "passed" or digest(test) != digest(selected["test"]):
+        raise ValueError("fixed candidate did not reproduce its acceptance receipt")
+    budget = request.get("max_payload_bytes")
+    observed = test.get("peak_payload_bytes")
+    if budget is not None and (observed is None or observed > budget):
+        raise ValueError("fixed candidate does not meet its observed payload budget")
+    plan = {"schema": PLAN_SCHEMA, "fixture": fixture.name, "entry": fixture.entry, "snapshot": report["snapshot"],
+            "frozen": frozen, "requested": selected["requested"], "applied": selected["applied"],
+            "expected": {key: replayed["artifact"][key] for key in ("sha256", "bytes")}, "trace": request["trace"],
+            "evidence": {"report": report["run_id"], "candidate": candidate, "receipt_sha256": digest(test),
+                         "engine": frozen.get("spend", frozen["engine"]), "cost_scope": cost_scope(spend)}}
+    if budget is not None:
+        plan["evidence"]["max_payload_bytes"] = budget
+    return {**plan, "plan_sha256": digest(plan)}
+
+
+def build_pinned_plan(plan):
+    from fourthgraph.compiler.api import BUILD_SCHEMA, artifact_result
+
+    try:
+        if not isinstance(plan, dict) or plan.get("schema") != PLAN_SCHEMA:
+            raise ValueError(f"expected a {PLAN_SCHEMA} plan")
+        if plan["plan_sha256"] != digest({key: value for key, value in plan.items() if key != "plan_sha256"}):
+            raise ValueError("fixed plan digest differs")
+        if type(plan["trace"]) is not bool:
+            raise ValueError("fixed plan trace must be boolean")
+        fixture, frozen, row = _compile_fixed(plan["fixture"], plan["requested"], plan["snapshot"],
+                                              trace=plan["trace"], spend="spend" in plan["frozen"])
+        if (digest(frozen) != digest(plan["frozen"]) or plan["entry"] != fixture.entry
+                or row["applied"] != plan["applied"] or row["id"] != plan["evidence"]["candidate"]):
+            raise ValueError("fixed plan inputs differ")
+        if any(row["artifact"][key] != plan["expected"][key] for key in ("sha256", "bytes")):
+            raise ValueError("fixed plan emitted different Script bytes")
+    except (KeyError, TypeError) as error:
+        raise ValueError("invalid fixed optimizer plan") from error
+    result = {"schema": BUILD_SCHEMA, "status": "passed", "kind": "experiment", "entry": fixture.entry,
+              "compiler_version": PROJECT_VERSION, "source_sha256": row["source_sha256"],
+              "libraries": frozen["dependencies"], "plan_sha256": plan["plan_sha256"],
+              "artifact": artifact_result(bytes.fromhex(row["artifact"]["hex"])),
+              "details": row["compile"]["lowering"]}
+    if "trace" in row:
+        result["trace"] = row["trace"]
+    return result
 
 
 def read(path):
@@ -429,12 +533,17 @@ def main(argv=None):
         parser.add_argument("file", help="JSON file or - for stdin")
         if name != "next":
             parser.add_argument("--parent", help="previous batch's JSON report")
+    pin = sub.add_parser("pin", help="export one rechecked, eligible candidate as a fixed build plan")
+    pin.add_argument("file", help="JSON report file or - for stdin")
+    pin.add_argument("--candidate", required=True)
     args = cli.parse_args(argv)
     try:
         if args.cmd == "capabilities":
             result = capabilities()
         elif args.cmd == "next":
             result = next_request(read(args.file))
+        elif args.cmd == "pin":
+            result = pin_candidate(read(args.file), args.candidate)
         else:
             data = read(args.file)
             replaying = args.cmd == "replay"

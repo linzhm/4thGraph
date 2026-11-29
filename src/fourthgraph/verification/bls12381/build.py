@@ -16,7 +16,7 @@ from fourthgraph.verification.bls12381.verifier import (
     G1_PREIMAGE_BYTES, PACKET_BYTES, ScriptVerifier, VerifierStages, _FIXED_WITNESS, dynamic_slots, input_sources,
     public_signals,
 )
-from fourthgraph.compiler.formula_rewrites import validate_rules
+from fourthgraph.compiler.formula.rewrites import validate_rules
 from fourthgraph.compiler.source import MAX_EXPANSION, PROJECT_VERSION, CompileError, Shuffle, SourceCompiler, check_word_expansion, expanded
 from fourthgraph.workflow.protocol import build_artifact
 from fourthgraph.bsv.script import asm, push
