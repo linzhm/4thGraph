@@ -145,8 +145,8 @@ class CPNVerifyPathTests(unittest.TestCase):
     def test_reachable_goal_without_required_transitions_is_not_coverage(self):
         spec = deepcopy(self.spec)
         shortcut = {"name": "shortcut", "word": "ORDINARY-TRANSFER-2X2?",
-                    "inputs": [{"name": "in", "place": "alice-300", "type": "token-state"}],
-                    "outputs": [{"name": "out", "place": "carol-received", "type": "token-state"}],
+                    "inputs": [{"name": "in", "place": "alice-300", "type": "utxo-state"}],
+                    "outputs": [{"name": "out", "place": "carol-received", "type": "utxo-state"}],
                     "metadata": {"domains": ["receiver"], "simulation_only": True, "evidence_for": {}}}
         spec["graph"]["transitions"].append(shortcut)
         target = spec["requirements"]["targets"][0]["outpoint"]

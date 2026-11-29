@@ -38,3 +38,5 @@ PYTHONPATH=src:. python -m unittest tests.test_cpn_verify_path -v
 The implementation reuses explicit semantic-CPN firing and the #147 graph parser shape. It does not enumerate the graph, generate proofs, verify recursion, execute Forth or automatically tune an Agent's proposals. Simulated joint relations provide no cryptographic security. A future proof backend must specify the statement, verification key, privacy assumptions and binding to actual transaction inputs and ordered outputs; consistency of these references is insufficient.
 
 An unrecognized Script-engine exception or unavailable pinned engine returns `engine_error`, not a claim that the Script was rejected. In either case the path is not verified.
+
+The example Forth domain words are inert, reference-only stubs. Their presence is not an implementation of construction, validation or authorization.

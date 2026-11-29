@@ -6,7 +6,7 @@
     "places": [
       {
         "name": "alice-300",
-        "type": "token-state",
+        "type": "utxo-state",
         "initial": 1,
         "capacity": 1,
         "metadata": {
@@ -16,7 +16,7 @@
       },
       {
         "name": "alice-200",
-        "type": "token-state",
+        "type": "utxo-state",
         "initial": 1,
         "capacity": 1,
         "metadata": {
@@ -26,7 +26,7 @@
       },
       {
         "name": "bob-150",
-        "type": "token-state",
+        "type": "utxo-state",
         "initial": 1,
         "capacity": 1,
         "metadata": {
@@ -36,7 +36,7 @@
       },
       {
         "name": "bob-received",
-        "type": "token-state",
+        "type": "utxo-state",
         "initial": 0,
         "capacity": 1,
         "metadata": {
@@ -45,7 +45,7 @@
       },
       {
         "name": "alice-change",
-        "type": "token-state",
+        "type": "utxo-state",
         "initial": 0,
         "capacity": 1,
         "metadata": {
@@ -54,7 +54,7 @@
       },
       {
         "name": "carol-received",
-        "type": "token-state",
+        "type": "utxo-state",
         "initial": 0,
         "capacity": 1,
         "metadata": {
@@ -63,7 +63,7 @@
       },
       {
         "name": "bob-change",
-        "type": "token-state",
+        "type": "utxo-state",
         "initial": 0,
         "capacity": 1,
         "metadata": {
@@ -124,12 +124,12 @@
           {
             "name": "input_a",
             "place": "alice-300",
-            "type": "token-state"
+            "type": "utxo-state"
           },
           {
             "name": "input_b",
             "place": "alice-200",
-            "type": "token-state"
+            "type": "utxo-state"
           },
           {
             "name": "opening_a",
@@ -146,12 +146,12 @@
           {
             "name": "output_a",
             "place": "bob-received",
-            "type": "token-state"
+            "type": "utxo-state"
           },
           {
             "name": "output_b",
             "place": "alice-change",
-            "type": "token-state"
+            "type": "utxo-state"
           }
         ],
         "metadata": {
@@ -183,12 +183,12 @@
           {
             "name": "input_a",
             "place": "bob-received",
-            "type": "token-state"
+            "type": "utxo-state"
           },
           {
             "name": "input_b",
             "place": "bob-150",
-            "type": "token-state"
+            "type": "utxo-state"
           },
           {
             "name": "opening_a",
@@ -210,12 +210,12 @@
           {
             "name": "output_a",
             "place": "carol-received",
-            "type": "token-state"
+            "type": "utxo-state"
           },
           {
             "name": "output_b",
             "place": "bob-change",
-            "type": "token-state"
+            "type": "utxo-state"
           }
         ],
         "metadata": {
@@ -266,21 +266,21 @@
       "id": "payer",
       "purpose": "construct",
       "source": "forth/construct.fth",
-      "source_sha256": "e17c825cf4177e94b5a55ff3381274039f6dc6a53ebf37309cb717685ba4f3dd",
+      "source_sha256": "755df5d1d12e46a8e524dc959425ccd06b99fafbb86406ff051458bea713e71e",
       "word": "CONSTRUCT-ORDINARY"
     },
     {
       "id": "receiver",
       "purpose": "validate",
       "source": "forth/validate.fth",
-      "source_sha256": "9e51c1bcb29cb1cabd078cad407401ce16f98880059e9211942566ad4f2dfffc",
+      "source_sha256": "222c84103262e1cd5e84bf069835fcf418de23a16f08d3d7ffd86d1e5dda39a6",
       "word": "ORDINARY-TRANSFER-2X2?"
     },
     {
       "id": "holder",
       "purpose": "authorize",
       "source": "forth/authorize.fth",
-      "source_sha256": "31f1fd8f624245163d8b9b678ef12b3660b01533289ecfe17a885ef375d59244",
+      "source_sha256": "52c4ee8f14b92eef9da692dafff4324b1301e89e23c98bce209fc4321f919b29",
       "word": "AUTHORIZE-ORDINARY"
     }
   ],
