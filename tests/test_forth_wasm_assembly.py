@@ -8,6 +8,7 @@ import struct
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from fourthgraph.bsv.script import asm, number
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 from fourthgraph.workflow.forth_cpn_compile import compile_forth_cpn
@@ -308,6 +309,19 @@ const fs = require('fs');
         self.assertFalse((stage / 'out' / 'contract.wasm').exists())
         self.assertFalse((stage / 'out' / 'template.script').exists())
         self.assertFalse((stage / 'out' / 'manifest.json').exists())
+
+    def test_failed_publication_preserves_existing_empty_directory(self):
+        from fourthgraph.workflow.forth_wasm import build_forth_wasm
+
+        output = self.folder / 'empty-output'
+        output.mkdir()
+        with patch.object(Path, 'rename', side_effect=OSError('publish failed')):
+            with self.assertRaisesRegex(OSError, 'publish failed'):
+                build_forth_wasm(SOURCE, output)
+        self.assertTrue(output.is_dir())
+        self.assertEqual(list(output.iterdir()), [])
+        build_forth_wasm(SOURCE, output)
+        self.assertEqual((output / 'template.script').read_bytes(), self.expected_lock)
 
 
 if __name__ == '__main__':

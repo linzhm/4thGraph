@@ -109,7 +109,6 @@ def build_forth_wasm(source, output):
         if output.exists():
             if not output.is_dir() or any(output.iterdir()):
                 raise PathError('output directory must remain empty')
-            output.rmdir()
         stage.rename(output)
     return {'status': 'built', 'output': str(output), 'script': script_entry, 'module': module_entry,
             'artifact': manifest['artifact'],
