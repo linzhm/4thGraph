@@ -16,4 +16,6 @@ def build():
     lock = read_compiled_template(release, layout).script
     if sha256(lock).hexdigest() != approved["script"]["sha256"]:
         raise ValueError("frozen v0.6.0 lock differs from the approved wallet bundle")
-    return lock, approved["forth_inputs"]
+    slot = layout["owner_hash160"]
+    return lock, {**approved["forth_inputs"], "template_parameters": [
+        {"name": "owner_hash160", "offset": slot["offset"], "length": slot["length"]}] }
