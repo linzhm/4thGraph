@@ -71,3 +71,9 @@ REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile raised -- \
 ```
 
 The current pinned plan checks the Forth module hashes, lock bytes and both witnesses before writing artifacts. The funded replay mines both valid spends and rejects swapped statements and G1 points outside the subgroup. [Verification guide](docs/verification.en.md) · [nChain and sCrypt comparison](docs/verification.en.md#nchain-and-scrypt-comparison)
+
+### Trusted setup and circuit size
+
+The [Cardano Powers of Tau release](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files) lists prepared BLS12-381 Phase 1 parameters through P23 (`pot23_final_23.ptau`, 8,388,608 points, about 13.5 GB). P22 is a smaller parameter set, not the curve limit. Size the domain from the actual proving backend, including public-input and padding overhead. The published P23 file is a candidate for the SPV Token experiment, not evidence that the full circuit fits or has proved.
+
+The verifier uses the exact circuit-specific verification key (VK) and ordered public inputs. Replaying these fixtures does not require a ceremony or establish production key provenance. For deployment, verify the Phase 1 transcript and parameter digest, run and verify Phase 2 for the exact circuit, and pin its VK and lock template. A new VK requires a new lock.

@@ -29,8 +29,20 @@ sections:
   reproduction:
     en:
       - Compile Script and proof packets with Python. Use Node.js to run an approved WASM package and pinned chain-gang for acceptance. Go is used to rebuild WASM from source or optionally generate native gnark fixtures. [Toolchain setup](docs/verification.en.md#reproduce) · [Raw chain-gang acceptance fixture](docs/verification.en.md#raw-chain-gang-acceptance-fixture)
+      - |-
+        ### Trusted setup and circuit size
+
+        [Aleo's Phase 1 audit](https://leastauthority.com/static/publications/LeastAuthority_Aleo_Trusted_Setup_Phase_1_Final_Audit_Report.pdf) scoped the BLS12-377 Groth16 Inner setup at P19. We have not verified a downloadable, compatible BLS12-377 Groth16 Phase 1 artifact at P23. Aleo's P30 Universal ceremony was for Marlin; its KZG export is not a drop-in Groth16 Phase 1 file. Cardano's prepared parameters are for BLS12-381 and cannot be used with this verifier.
+
+        The verifier uses the exact circuit-specific verification key (VK) and ordered public inputs. Replaying these fixtures does not require a ceremony or establish production key provenance. For deployment, verify the Phase 1 transcript and parameter digest, run and verify Phase 2 for the exact circuit, and pin its VK and lock template. A new VK requires a new lock.
     zh-CN:
       - 用 Python 编译 Script 和生成证明包，用 Node.js 运行已批准的 WASM，并用固定版本的 chain-gang 验收。Go 用于源码重建 WASM，也可用于可选的原生 gnark 夹具生成。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)
+      - |-
+        ### 可信设置与电路规模
+
+        [Aleo 第一阶段审计](https://leastauthority.com/static/publications/LeastAuthority_Aleo_Trusted_Setup_Phase_1_Final_Audit_Report.pdf) 所列 BLS12-377 Groth16 Inner 仪式为 P19。本项目尚未核实可下载且兼容的 P23 参数。Aleo 的 P30 Universal 仪式面向 Marlin，其 KZG 导出不能直接用作 Groth16 第一阶段。Cardano 的参数对应 BLS12-381，不能用于本验证器。
+
+        验证器使用与电路绑定的验证密钥（VK）及按序排列的公开输入。回放这些夹具不需要举行仪式，也不能证明生产密钥的来源。正式部署应核验第一阶段记录和参数摘要，为确切电路执行并验证第二阶段，并固定其 VK 和锁模板。换 VK 就要换锁。
   transactions:
     en:
       - |-
