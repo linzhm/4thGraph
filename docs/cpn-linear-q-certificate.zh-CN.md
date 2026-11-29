@@ -32,6 +32,8 @@ WASM 首先从权威残差 `a*x+b*y+c=0` 形成增广行 `[a,b,-c]`，重放可�
 
 在仓库根目录准备 Python 依赖：
 
+可选的 `--certificate-out` 路径必须指向新文件；已有文件不会被覆盖。
+
 ```sh
 python -m pip install -r tools/requirements-linear-wasm.txt
 ```

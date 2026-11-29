@@ -32,6 +32,8 @@ The current internal ABI uses 159 little-endian `i64` slots: 0–10 contain vers
 
 Install the Python dependency from the repository root:
 
+The optional `--certificate-out` path must name a new file; an existing file is never overwritten.
+
 ```sh
 python -m pip install -r tools/requirements-linear-wasm.txt
 ```

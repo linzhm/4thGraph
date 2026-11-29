@@ -112,6 +112,18 @@ class ForthLinearSolverTests(unittest.TestCase):
         self.assertEqual(report['status'], 'unsupported')
         self.assertFalse(output.exists())
 
+    def test_certificate_output_never_replaces_existing_file_or_source(self):
+        sentinel = self.folder / 'existing.json'
+        sentinel.write_bytes(b'preserve this file\n')
+        spec = self.folder / 'two.json'
+        source_before = spec.read_bytes()
+        for output, expected in ((sentinel, b'preserve this file\n'), (spec, source_before)):
+            with self.subTest(output=output.name):
+                code, report = self.solve('two', '--certificate-out', output)
+                self.assertNotEqual(code, 0, report)
+                self.assertEqual(report['status'], 'error')
+                self.assertEqual(output.read_bytes(), expected)
+
     def test_real_forth_output_is_verified_in_wasm(self):
         # The fractions and the additional 4*x rule prevent a solver which
         # only recognizes the original integer example from passing.

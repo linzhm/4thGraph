@@ -113,7 +113,9 @@ def solve(spec_path, expected_model, *, gforth='gforth', checker_sha256=None,
         verification, code = verify(spec_path, certificate_path, expected_model,
                                     checker_sha256=checker_sha256)
     if code == 0 and certificate_out is not None:
-        Path(certificate_out).write_text(json.dumps(certificate, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+        # Never replace a source, approved model, or other existing user file.
+        with Path(certificate_out).open('x', encoding='utf-8', newline='\n') as output:
+            output.write(json.dumps(certificate, indent=2, sort_keys=True) + '\n')
     return {'status': 'solution_verified' if code == 0 else 'certificate_rejected',
             **metadata, 'certificate': certificate, 'verification': verification}, code
 
