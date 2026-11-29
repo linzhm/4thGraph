@@ -1,10 +1,10 @@
 """A neutral two-call-site fixture with an independent affine oracle."""
 
-from pathlib import Path
+from importlib.resources import files
 
 from fourthgraph.bsv.evaluate import evaluate
 from fourthgraph.bsv.script import SECP256K1_FIELD as FIELD, asm, decode_num, encode_num, number
-from fourthgraph.compiler.point_add import PointAddBuilder, fixed_operand
+from fourthgraph.compiler.kernels.point_add import PointAddBuilder, fixed_operand
 from fourthgraph.compiler.source import evaluate as evaluate_forth
 
 
@@ -43,7 +43,7 @@ class PointAddFixture:
     implementations = (name,)
 
     def __init__(self):
-        self.source_bytes = (Path(__file__).with_name("fixtures") / "point-add.fth").read_bytes()
+        self.source_bytes = (files(__package__).joinpath("fixtures") / "point-add.fth").read_bytes()
         builder = self.builder(self.source_bytes)
         encoded, = evaluate_forth(builder.words["fixed-generator"])
         self.generator = fixed_operand(encoded)

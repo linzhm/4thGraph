@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.bsv.script import number, push
-from fourthgraph.compiler.script_builder import ScriptBuilder
+from fourthgraph.compiler.script.builder import ScriptBuilder
 from fourthgraph.compiler.source import PROJECT_VERSION
 
 from .proof import DIGEST, LOG_BLOWUP, LOG_LDE, LOG_TRACE, QUERIES, witness_packet

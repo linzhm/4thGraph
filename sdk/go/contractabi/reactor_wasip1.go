@@ -20,50 +20,62 @@ func Buffer(length uint32) uint32 {
 	return uint32(uintptr(unsafe.Pointer(unsafe.SliceData(input))))
 }
 
+// DecodeRequest reads one JSON request, rejecting unknown fields and trailing data.
+func DecodeRequest(length uint32, request any) bool {
+	if length == 0 || length != uint32(len(input)) {
+		return false
+	}
+	reader := json.NewDecoder(bytes.NewReader(input))
+	reader.DisallowUnknownFields()
+	return reader.Decode(request) == nil && reader.Decode(&struct{}{}) == io.EOF
+}
+
+// EncodeResult packs the result pointer in the high word and byte length in the low word.
+func EncodeResult(result any) uint64 {
+	output, _ = json.Marshal(result)
+	return uint64(uintptr(unsafe.Pointer(unsafe.SliceData(output))))<<32 | uint64(len(output))
+}
+
+// RunJSON serves typed requests used by historical template reactors.
+func RunJSON[Req, Res any](length uint32, request Req, invalid Res, handle func(Req) Res) uint64 {
+	if !DecodeRequest(length, &request) {
+		return EncodeResult(invalid)
+	}
+	return EncodeResult(handle(request))
+}
+
 type Project interface {
 	Recognize(Request) Result
 	Prepare(Request) Result
 	Assemble(Request, *Prepared) Result
 }
 
-// RunJSON decodes a reactor request and publishes the response using the ABI buffer.
-func RunJSON[Req, Res any](length uint32, request Req, invalid Res, handle func(Req) Res) uint64 {
-	result := invalid
-	if length == uint32(len(input)) && length > 0 {
-		reader := json.NewDecoder(bytes.NewReader(input))
-		reader.DisallowUnknownFields()
-		if err := reader.Decode(&request); err == nil && reader.Decode(&struct{}{}) == io.EOF {
-			result = handle(request)
-		}
-	}
-	output, _ = json.Marshal(result)
-	return uint64(uintptr(unsafe.Pointer(unsafe.SliceData(output))))<<32 | uint64(len(output))
-}
-
 // Run binds the prepared data to a fresh recognition and preparation before assembly.
 func Run(project Project, op string, length uint32) uint64 {
-	return RunJSON(length, Request{Index: -1}, Fail("InvalidRequest", "invalid JSON request"), func(r Request) Result {
+	r := Request{Index: -1}
+	result := Fail("InvalidRequest", "invalid JSON request")
+	if DecodeRequest(length, &r) {
 		if len(r.Prevout.Outpoint) != 36 || r.Prevout.Amount == nil || r.Prevout.Lock == nil {
-			return Fail("MissingContext", "actual prevout outpoint, amount, and lock are required")
+			result = Fail("MissingContext", "actual prevout outpoint, amount, and lock are required")
+		} else if op != "recognize" && (r.Index < 0 || len(r.Transaction.Inputs) == 0) {
+			result = Fail("MissingContext", "spend requires a candidate and input index")
+		} else {
+			result = project.Recognize(r)
 		}
-		if op != "recognize" && (r.Index < 0 || len(r.Transaction.Inputs) == 0) {
-			return Fail("MissingContext", "spend requires a candidate and input index")
+		if op != "recognize" && result.Status == "Match" {
+			result = project.Prepare(r)
+			if op == "assemble_unlock" && result.Status == "Prepared" {
+				expected, _ := json.Marshal(result.Prepared)
+				supplied, _ := json.Marshal(r.Prepared)
+				if !bytes.Equal(expected, supplied) {
+					result = Fail("CandidateMismatch", "prepared materials differ from the bound candidate")
+				} else {
+					result = project.Assemble(r, result.Prepared)
+				}
+			}
 		}
-		result := project.Recognize(r)
-		if op == "recognize" || result.Status != "Match" {
-			return result
-		}
-		result = project.Prepare(r)
-		if op != "assemble_unlock" || result.Status != "Prepared" {
-			return result
-		}
-		expected, _ := json.Marshal(result.Prepared)
-		supplied, _ := json.Marshal(r.Prepared)
-		if !bytes.Equal(expected, supplied) {
-			return Fail("CandidateMismatch", "prepared materials differ from the bound candidate")
-		}
-		return project.Assemble(r, result.Prepared)
-	})
+	}
+	return EncodeResult(result)
 }
 
 //go:wasmimport fourthgraph hash160

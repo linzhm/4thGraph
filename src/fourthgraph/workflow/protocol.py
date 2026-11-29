@@ -14,7 +14,7 @@ from fourthgraph.bsv.pushtx import PUBLIC, binding_der
 from fourthgraph.bsv.script import asm, encode_num, is_compressed_public_key, number, push, without_codeseparators
 from fourthgraph.bsv.transaction import CHRONICLE, FORKID, SIGHASH_ALL, Input, Output, Transaction, hash256, preimage_forkid, preimage_otda
 
-from fourthgraph.compiler.ranges import NUMERIC_TYPES
+from fourthgraph.compiler.api import word_artifact
 from fourthgraph.compiler.source import (
     GATE_BOUNDARIES, PROJECT_DESCRIPTION, PROJECT_NAME, PROJECT_VERSION, CompileError, ParentOutput, Plan,
     FUSED_PREFIX, SourceCompiler, Template, Workflow, WORKFLOW_CHOICES, availability, evaluate, fused_template, fusion_constraints, gate_constraints,
@@ -22,8 +22,8 @@ from fourthgraph.compiler.source import (
 )
 from fourthgraph.compiler.lowering import BASELINE, OPTIMIZATIONS, compile_word
 from fourthgraph.compiler.pels_language import WORDS as PELS_WORDS
-from fourthgraph.compiler.stack_schedule import Graph
-from fourthgraph.stdlib import capabilities as library_capabilities, describe_export
+from fourthgraph.compiler.script.graph import Graph
+from fourthgraph.stdlib import capabilities as library_capabilities
 from fourthgraph.workflow.transaction_graph import TransactionGraph
 from fourthgraph.workflow.cpn import from_build as transaction_plan, mermaid as plan_mermaid
 from fourthgraph.compiler.wordsets import U32, capabilities, push_value
@@ -1010,24 +1010,10 @@ def compile_search(program, keys, task_id, *, source_bytes, mode="auto", gate_bo
     }
 
 
-def main():
-    if sys.argv[1:2] == ["script-build"]:
-        from fourthgraph.compiler.script_builder import main as script_build_main
-        return script_build_main(sys.argv[2:])
-    if sys.argv[1:2] == ["curve-multiply"]:
-        from fourthgraph.workflow.curve_cli import main as curve_main
-        return curve_main(sys.argv[2:])
-    if sys.argv[1:2] == ["preimage-constructor"]:
-        from fourthgraph.workflow.preimage_constructor import main as constructor_main
-        return constructor_main(sys.argv[2:])
-    if sys.argv[1:2] == ["pels-witness"]:
-        from fourthgraph.workflow.pels import witness_main
-        return witness_main(sys.argv[2:])
+def legacy_main(argv=None):
     cli = argparse.ArgumentParser(prog=PROJECT_NAME, description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: experiment, script-build, pels-witness, preimage-constructor, curve-multiply.")
-    if sys.argv[1:2] == ["experiment"]:
-        from fourthgraph.benchmark.experiment import main as experiment_main
-        return experiment_main(sys.argv[2:])
+                                  epilog="Subcommands: inspect, build, experiment, validate-spend, script-build, "
+                                         "pels-witness, preimage-constructor, curve-multiply.")
     cli.add_argument("source", type=Path, nargs="?")
     action = cli.add_mutually_exclusive_group()
     action.add_argument("--capabilities", action="store_true", help="list the supported Forth and BSV words")
@@ -1058,7 +1044,7 @@ def main():
     cli.add_argument("--current", type=int, help="initial deployed u32 for a staged workflow")
     cli.add_argument("--available-data", nargs="*")
     cli.add_argument("--available-authorizers", nargs="*")
-    args = cli.parse_args()
+    args = cli.parse_args(argv)
     if args.objective and not args.search:
         cli.error("--objective requires --search")
     if args.max_tx_bytes is not None and not args.search:
@@ -1074,7 +1060,7 @@ def main():
         if args.optimize != BASELINE or args.assume_input_ranges:
             cli.error("entry optimization and range options do not apply to PELS successor linking")
     if args.capabilities:
-        from fourthgraph.compiler.curve_windows import CURVES, scalar_plans
+        from fourthgraph.compiler.kernels.curve_windows import CURVES, scalar_plans
 
         print(json.dumps({"project": PROJECT_NAME, "compiler_version": PROJECT_VERSION, "description": PROJECT_DESCRIPTION,
                           **capabilities(), "libraries": library_capabilities(),
@@ -1117,7 +1103,7 @@ def main():
             except ValueError:
                 cli.error(f"byte binding {name!r} requires hexadecimal byte pairs")
         if args.pels_successor_state is not None:
-            from fourthgraph.compiler.script_builder import ScriptBuilder
+            from fourthgraph.compiler.script.builder import ScriptBuilder
             from fourthgraph.workflow.pels import compile_successor
 
             try:
@@ -1147,21 +1133,7 @@ def main():
                 return
             if args.sighash_family != "bip143":
                 cli.error("--sighash-family requires a staged workflow or PELS lock")
-            compiled = compile_word(word, args.optimize, spend_entry=True,
-                                    check_input_ranges=not args.assume_input_ranges)
-            result = {"project": PROJECT_NAME, "compiler_version": PROJECT_VERSION, "schema_version": 1,
-                      "entry": word.name, "takes": word.takes, "gives": word.gives,
-                      "enabled_optional_wordsets": source.optional_wordsets, "optimization": args.optimize,
-                      "script_hex": compiled.script.hex(), **compiled.describe()}
-            if source.library_imports:
-                result["libraries"] = tuple(map(asdict, source.library_imports))
-            if entry in source.imported_words:
-                result["library_export"] = describe_export(*source.imported_words[entry])
-            if word.ranges:
-                result["ranges"] = {item.name: {"base": item.base, "lower": item.lower,
-                                                "upper_exclusive": item.upper} for item in word.ranges}
-            if any(slot.kind in NUMERIC_TYPES for slot in word.slots(word.takes)):
-                result["input_range_checks"] = "assumed" if args.assume_input_ranges else "emitted"
+            result = word_artifact(source, entry, optimize=args.optimize, assume_input_ranges=args.assume_input_ranges)
         else:
             if args.keys is None:
                 cli.error("transaction builds require --keys")
@@ -1233,5 +1205,11 @@ def main():
     display_build(result, args)
 
 
+def main(argv=None):
+    from fourthgraph.cli import main as dispatch
+
+    return dispatch(argv)
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -130,6 +130,17 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/spen
 
 Spend evaluation ranks passing candidates by the maximum serialized funding-plus-spend bytes across the vectors. The path total adds both transactions from the same vector. The individual maxima for lock, witness, funding, and spend can come from different vectors. The report records the engine pin, Script hashes, and transaction IDs. The reported stack peaks describe the formula evaluation. Complete-spend stack peaks are unmeasured for these fixtures. [Workflow replay](toolchain.md#复放与编译) · [Agent skill](../skills/4thgraph/SKILL.md)
 
+Set `"attribution":true` on a spend request to record the depth guard, compiled formula and output check as disjoint ranges of the actual lock. Each fixture case also records the witness bytes and the totals for the funding and settlement transactions, with separate CompactSize lengths and remaining serialized fields. The ledger counts the lock once. Deltas require the same fixture case and an explicit role in both plans. Missing roles have a null delta, and a missing case or baseline is marked `baseline_unavailable`. Proof measurements and complete-spend stack peaks are recorded as unmeasured.
+
+```sh
+mkdir -p workspace/tuning
+printf '%s\n' '{"fixture":"square","evaluation":"spend","attribution":true,"plans":[{},{"passes":["stack"]}]}' |
+  4thgraph experiment run - > workspace/tuning/square-attribution.json
+4thgraph experiment replay workspace/tuning/square-attribution.json
+```
+
+Both candidates pass 11 positive and 11 rejection cases on the pinned engine. For the first case, the formula shrinks from 6 B to 3 B and funding plus settlement shrinks from 133 B to 130 B.
+
 To run the two Bézier batches above through the same spend check, add `"evaluation":"spend"` to the first request. All 625 vectors run with the same Forth and transaction context across candidates. The linked lock checks both position and tangent. The rejection set includes cases where only the position changes and cases where only the tangent changes. The report carries those spend receipts into `next` and `replay`.
 
 Add `"trace":true` when comparing terminal schedules. The report links the final formula snapshot to graph slots through `formula_slots`. Under `trace.target_stack_plan`, `steps` lists the selected execution order, actual operand order, abstract stack slots before and after each step, and exact spans in the emitted Script. `operation_offset` marks where the operation starts after stack rearrangement. `finish` records return placement and cleanup. The schedule records whether source order or a beam-search order won. Follow-up requests preserve tracing, and replay checks the trace, Script, test verdicts, deterministic costs, and ranking. Trace collection adds work to observed compile times.

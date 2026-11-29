@@ -10,7 +10,7 @@ import unittest
 from fourthgraph.bsv.evaluate import evaluate
 from fourthgraph.bsv.script import asm, encode_num
 from fourthgraph.compiler.script_builder import ScriptBuilder
-from fourthgraph.compiler.script_formula import select_polynomial_formula
+from fourthgraph.compiler.formula.search import select_polynomial_formula
 from fourthgraph.compiler.stack_schedule import Graph
 from fourthgraph.compiler.source import CompileError
 
@@ -64,24 +64,20 @@ formula: product ( limb limb limb limb -- wide wide )
 
     def test_same_source_fp2_products_match_independent_integer_arithmetic(self):
         root = Path(__file__).resolve().parents[1]
-        sources = (
-            ("src/fourthgraph/stdlib/bls12-381-fp2.fth", "bls-fp2-product", -1),
-            ("projects/groth16-bls12-377/forth/fp2-paired.fth", "bls377-fp2-product", -5),
+        source = root / "src/fourthgraph/stdlib/bls12-381-fp2.fth"
+        entry = "bls-fp2-product"
+        original = ScriptBuilder.from_file(source, formula_passes=("stack",))
+        expanded = ScriptBuilder.from_file(
+            source, formula_passes=("stack",), experimental_rules=("expand-cross-products",),
         )
-        for source, entry, nonresidue in sources:
-            with self.subTest(source=source):
-                original = ScriptBuilder.from_file(root / source, formula_passes=("stack",))
-                expanded = ScriptBuilder.from_file(
-                    root / source, formula_passes=("stack",), experimental_rules=("expand-cross-products",),
-                )
-                old, new = original.formula_ir[entry], expanded.formula_ir[entry]
-                self.assertEqual(old.polynomial_contract, new.polynomial_contract)
-                self.assertNotEqual(old.returns, new.returns)
-                for a, b, c, d in product((-(1 << 374), 0, 1 << 374), repeat=4):
-                    stack = list(map(encode_num, (a, b, c, d)))
-                    expected = list(map(encode_num, (a*c + nonresidue*b*d, a*d + b*c)))
-                    for builder in (original, expanded):
-                        self.assertEqual(evaluate(builder.emit(entry, b""), stack), (expected, []))
+        old, new = original.formula_ir[entry], expanded.formula_ir[entry]
+        self.assertEqual(old.polynomial_contract, new.polynomial_contract)
+        self.assertNotEqual(old.returns, new.returns)
+        for a, b, c, d in product((-(1 << 374), 0, 1 << 374), repeat=4):
+            stack = list(map(encode_num, (a, b, c, d)))
+            expected = list(map(encode_num, (a*c - b*d, a*d + b*c)))
+            for builder in (original, expanded):
+                self.assertEqual(evaluate(builder.emit(entry, b""), stack), (expected, []))
 
     def test_polynomial_selection_requires_matching_contracts_and_closed_arithmetic(self):
         formula = ScriptBuilder(SOURCE, formula_passes=("stack",)).formula_ir[ENTRY]

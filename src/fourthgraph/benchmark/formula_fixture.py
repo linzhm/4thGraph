@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from itertools import product
-from pathlib import Path
+from importlib.resources import files
 from random import Random
 
 from fourthgraph.bsv.evaluate import evaluate
@@ -61,7 +61,7 @@ class Fixture:
     def source(self, implementation):
         if implementation not in self.implementations:
             raise ValueError(f"unsupported implementation {implementation!r} for {self.name}")
-        return (Path(__file__).with_name("formulas") / (implementation + ".fth")).read_bytes()
+        return (files(__package__).joinpath("formulas") / (implementation + ".fth")).read_bytes()
 
     def vectors(self):
         if self.name == "square":

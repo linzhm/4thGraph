@@ -2,8 +2,8 @@
 import argparse
 import json
 
-from fourthgraph.compiler.curve_lowering import compile_curve_multiply
-from fourthgraph.compiler.curve_windows import CURVES, JOINT_STRATEGIES
+from fourthgraph.compiler.kernels.curve_lowering import compile_curve_multiply
+from fourthgraph.compiler.kernels.curve_windows import CURVES, JOINT_STRATEGIES
 from fourthgraph.compiler.lowering import OPTIMIZATIONS
 
 
