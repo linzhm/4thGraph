@@ -12,7 +12,7 @@
 
 运行 `4thgraph cpn check-model projects/workflow-examples/token-model.json` 可以检查双输入、双输出的 Token 数量循环，也可传入编辑器导出的模型。有界分析枚举标记中的 Token 数量，报告访问到的状态、迁移、死锁和触及的边界。分析结果是过近似，不求值 Token 内容、Forth、守卫、授权、时序、交易有效性或元数据。Token 模型用于描述设计要求。
 
-当前支持的线性子集可用 `4thgraph cpn lower-model MODEL --source WORDS.fth --output WORKFLOW.fth` 生成分阶段工作流，输出文件须与 Forth 源码位于同一目录。声明一个初始 Token、每个 Place 容量为 1、公开 `u32` 状态以 `route` 结尾、每个迁移一个输入和输出及一个授权角色。无法降级的图或要求会被拒绝。对生成的工作流运行 `4thgraph cpn plan` 或 `tune`，并与导入的 Forth 文件和报告一起保存。
+当前支持的线性子集可用 `4thgraph cpn lower-model MODEL --source WORDS.fth --output WORKFLOW.fth` 生成分阶段工作流，输出路径须指向 Forth 源码同一目录下的新文件。声明一个初始 Token、每个 Place 容量为 1、公开 `u32` 状态以 `route` 结尾、每个迁移一个输入和输出及一个授权角色。无法降级的图或要求会被拒绝。对生成的工作流运行 `4thgraph cpn plan` 或 `tune`，并与导入的 Forth 文件和报告一起保存。
 
 可以用 `4thgraph cpn tune-model MODEL --source WORDS.fth --output WORKFLOW.fth --keys KEYS.json --current 19 > report.json` 一步完成降级和探索。它接受 `cpn tune` 的搜索预算和后端目录，不会覆盖已有工作流；生成的 Forth 注释包含原始模型的 SHA-256，并受到编译器源码摘要保护。请保存模型、生成的工作流、导入和报告；重新运行降级可核对它们的关系。没有合格候选时仍会输出淘汰报告，并以非零状态退出。
 

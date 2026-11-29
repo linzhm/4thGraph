@@ -2,10 +2,25 @@
 
 from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.chain_gang import validate_at_heights
+from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.transaction import Transaction
 from fourthgraph.reporting import control_passed, positive_passed, transaction_from_record
 from fourthgraph.workflow.cpn import apply, check_effect
 from fourthgraph.workflow.proof_planner import planned_build
+
+
+def _check_scripts(tx, parents, context, *, expected):
+    try:
+        validate_at_heights(tx, parents, **context)
+    except (OSError, RuntimeError, ValueError) as error:
+        if not is_chain_gang_script_rejection(error):
+            raise ValueError(f"chain-gang verification failed for {tx.txid()}: {error}") from error
+        if expected:
+            raise ValueError(f"chain-gang rejected {tx.txid()}: {error}") from error
+    else:
+        if not expected:
+            raise ValueError(f"chain-gang accepted control {tx.txid()}")
+    return True
 
 
 def verify_replay(receipt, *, original=None, selected=None):
@@ -32,15 +47,7 @@ def verify_replay(receipt, *, original=None, selected=None):
         if (ctx["activation_height"] != activation or list(ctx["utxo_heights"]) != heights
                 or any(height >= ctx["spend_height"] for height in heights)):
             raise ValueError("inconsistent previous transaction heights")
-        try:
-            validate_at_heights(tx, [parent for parent, _ in actual], **ctx)
-        except (RuntimeError, ValueError) as error:
-            if expected:
-                raise ValueError(f"chain-gang rejected {tx.txid()}: {error}") from error
-        else:
-            if not expected:
-                raise ValueError(f"chain-gang accepted control {tx.txid()}")
-        return True
+        return _check_scripts(tx, [parent for parent, _ in actual], ctx, expected=expected)
 
     rows = (receipt["deployment"], *receipt["spends"])
     for name, row in zip(("deploy", *names), rows, strict=True):

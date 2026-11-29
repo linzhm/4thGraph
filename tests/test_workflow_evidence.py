@@ -6,9 +6,11 @@ from hashlib import sha256
 import json
 import re
 import unittest
+from unittest.mock import patch
 
-from fourthgraph.bsv.transaction import Output
+from fourthgraph.bsv.transaction import Output, Transaction
 from fourthgraph.compiler.source import CompileError, SourceCompiler
+from fourthgraph.replay.cpn_receipt import _check_scripts
 from fourthgraph.replay.workflow import TestKeys
 from fourthgraph.verification.circuit_backend import emit_stage_circuit
 from fourthgraph.verification.lineage import lineage_statement
@@ -17,6 +19,24 @@ from fourthgraph.workflow.proof_planner import compile_evidence_plans, evidence_
 from fourthgraph.workflow.workflow_contract import state_fields
 
 SOURCE = Path(__file__).resolve().parents[1] / "projects/proof-counter/workflow.fth"
+
+
+class ReceiptScriptTests(unittest.TestCase):
+    def test_negative_control_requires_a_script_rejection(self):
+        tx = Transaction((), ())
+        with patch("fourthgraph.replay.cpn_receipt.validate_at_heights") as validate:
+            validate.side_effect = ValueError("Error evaluating the script `OP_VERIFY failed`")
+            self.assertTrue(_check_scripts(tx, [], {}, expected=False))
+            with self.assertRaisesRegex(ValueError, "chain-gang rejected"):
+                _check_scripts(tx, [], {}, expected=True)
+            for error in (RuntimeError("engine unavailable"), ValueError("invalid context")):
+                with self.subTest(error=error):
+                    validate.side_effect = error
+                    with self.assertRaisesRegex(ValueError, "chain-gang verification failed"):
+                        _check_scripts(tx, [], {}, expected=False)
+            validate.side_effect = None
+            with self.assertRaisesRegex(ValueError, "chain-gang accepted control"):
+                _check_scripts(tx, [], {}, expected=False)
 
 
 class WorkflowEvidenceTests(unittest.TestCase):

@@ -28,7 +28,7 @@ def main(argv):
     lower = commands.add_parser("lower-model", help="lower a supported logical CPN to a staged Forth workflow")
     lower.add_argument("model", type=Path)
     lower.add_argument("--source", type=Path, required=True, help="Forth definitions used by the graph")
-    lower.add_argument("--output", type=Path, required=True, help="generated workflow in the source directory")
+    lower.add_argument("--output", type=Path, required=True, help="new generated workflow beside the source")
     archive = commands.add_parser("inspect-cctp", help="inspect an archived CCTP 2-to-2 transaction graph")
     archive.add_argument("archive", type=Path)
     archive.add_argument("--policy", type=Path, help="require a matching recipient-policy JSON")
@@ -93,10 +93,12 @@ def main(argv):
 
             source = args.source.resolve()
             output = args.output.resolve()
-            if output.parent != source.parent or output == source or output == args.model.resolve():
-                raise ValueError("output must be a separate file in the Forth source directory")
-            _, generated = lower_linear(json.loads(args.model.read_bytes()), source.read_text(), source_path=source)
-            output.write_text(generated)
+            if output.parent != source.parent or output in (source, args.model.resolve()):
+                raise ValueError("output must be a separate new file in the Forth source directory")
+            _, generated = lower_linear(json.loads(args.model.read_bytes()), source.read_text(encoding="utf8"),
+                                        source_path=source)
+            with output.open("x", encoding="utf8", newline="\n") as stream:
+                stream.write(generated)
             print(output)
             return
         elif args.command == "inspect-evidence":

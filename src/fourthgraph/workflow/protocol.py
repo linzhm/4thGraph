@@ -1255,7 +1255,9 @@ def legacy_main(argv=None, *, cpn_action=None):
     display_build(result, args)
 
 
-def main(argv=None):
+def main(argv=None, *, cpn_action=None):
+    if cpn_action is not None:
+        return legacy_main(argv, cpn_action=cpn_action)
     from fourthgraph.cli import main as dispatch
 
     return dispatch(argv)
