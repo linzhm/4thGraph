@@ -63,6 +63,8 @@ With the rules combined, the Script has two multiplications and one remainder, d
 
 `expand-cross-products` recognizes `(a+b)(c+d)-ac-bd` and rewrites it as `ad+bc` after checking the new intermediate ranges. For Groth16, `ScriptBuilder` applies this rule to the Fp2 formula and the verifier inlines the result into its full arithmetic graph. This gives the stack scheduler access to values shared with adjacent operations. [Fp2 formula](../src/fourthgraph/stdlib/bls12-381-fp2.fth) · [Verifier project](../projects/groth16-bls12-381/README.md)
 
+The call-site selector checks that candidates have the same input and return intervals and the same ordered, exact integer polynomials. For each live result it expands coefficients over independent input slots before comparing cost. It rejects non-polynomial formulas and expansions outside its proof limits (128 IR steps, 256 terms per value, degree 16, 4,096-bit coefficients, and 16,384 term products per candidate). [Selector](../src/fourthgraph/compiler/formula/search.py)
+
 ## Fixed-width fields and repeating constants
 
 The `byte-layout` caller reverses and masks a single 32-byte field and a packed group of six fields. The compiler emits the same exact-width check for both reversal bindings. The packed binding uses the BIP340 kernel for six fields and preserves their order. The constant binding can store just a seed when the build-time literal is formed by successive copies of identical halves. The 192-byte mask uses a three-byte seed and six `OP_DUP OP_CAT` steps. The single-field and irregular-mask call sites use the general implementations. [Caller](../src/fourthgraph/benchmark/fixtures/byte-layout.fth) · [Library](../src/fourthgraph/stdlib/byte-layout.fth)

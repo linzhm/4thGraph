@@ -73,11 +73,19 @@ formula: product ( limb limb limb limb -- wide wide )
         old, new = original.formula_ir[entry], expanded.formula_ir[entry]
         self.assertEqual(old.polynomial_contract, new.polynomial_contract)
         self.assertNotEqual(old.returns, new.returns)
+        graph = Graph(4)
+        operations = {"int+": "OP_ADD", "int-": "OP_SUB", "int*": "OP_MUL"}
+
+        def inline(candidate, trial):
+            return candidate.inline(graph.inputs, lambda name, *args: trial.define(asm(operations[name]), args))
+
+        _, outputs = select_polynomial_formula(graph, (("original", old), ("direct", new)), inline)
+        candidate_scripts = (original.emit(entry, b""), expanded.emit(entry, b""), graph.emit(outputs))
         for a, b, c, d in product((-(1 << 374), 0, 1 << 374), repeat=4):
             stack = list(map(encode_num, (a, b, c, d)))
             expected = list(map(encode_num, (a*c - b*d, a*d + b*c)))
-            for builder in (original, expanded):
-                self.assertEqual(evaluate(builder.emit(entry, b""), stack), (expected, []))
+            for script in candidate_scripts:
+                self.assertEqual(evaluate(script, stack), (expected, []))
 
     def test_polynomial_selection_requires_matching_contracts_and_closed_arithmetic(self):
         formula = ScriptBuilder(SOURCE, formula_passes=("stack",)).formula_ir[ENTRY]
@@ -87,6 +95,37 @@ formula: product ( limb limb limb limb -- wide wide )
                                  (non_polynomial, "closed integer arithmetic")):
             with self.assertRaisesRegex(ValueError, error):
                 select_polynomial_formula(Graph(formula.input_count), ((0, formula), (1, candidate)), self.fail)
+
+    def test_same_ranges_do_not_make_different_polynomials_equivalent(self):
+        source = """REQUIRE BSV
+range: limb script-int -9 10 ;
+range: difference script-int -18 19 ;
+formula: forward ( limb limb -- difference ) {: a b :} a b int- ;
+formula: backward ( limb limb -- difference ) {: a b :} b a int- ;
+"""
+        formulas = ScriptBuilder(source, formula_passes=("stack",)).formula_ir
+        self.assertEqual(formulas["forward"].polynomial_contract, formulas["backward"].polynomial_contract)
+        graph = Graph(2)
+        with self.assertRaisesRegex(ValueError, "identical ordered outputs"):
+            select_polynomial_formula(graph, formulas.items(), self.fail)
+        self.assertEqual(graph.definitions, {})
+
+    def test_polynomial_equivalence_rejects_expansion_over_the_degree_limit(self):
+        source = """REQUIRE BSV
+range: bit script-int 0 1 ;
+formula: power ( bit -- bit ) {: a :}
+    a a int* let square
+    square square int* let fourth
+    fourth fourth int* let eighth
+    eighth eighth int* let sixteenth
+    sixteenth sixteenth int*
+;
+"""
+        graph = Graph(1)
+        formula = ScriptBuilder(source, formula_passes=("stack",)).formula_ir["power"]
+        with self.assertRaisesRegex(ValueError, "polynomial equivalence limit exceeded"):
+            select_polynomial_formula(graph, (("power", formula),), self.fail)
+        self.assertEqual(graph.definitions, {})
 
     def test_polynomial_input_interval_recomputes_bounds_without_changing_the_expression(self):
         original = ScriptBuilder(SOURCE, formula_passes=("stack",)).formula_ir[ENTRY]

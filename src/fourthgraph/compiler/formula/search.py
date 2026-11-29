@@ -10,13 +10,18 @@ from fourthgraph.compiler.script.graph import ResidueBlock
 def select_polynomial_formula(graph, candidates, inline):
     """Trial equivalent typed polynomials at a call site and keep the shortest expansion.
 
-    Supply variants of one formula from proven IR rewrites. Every variant
-    uses the caller's arithmetic lowering, including the same modulus.
+    Independently check ordered integer polynomials before trying the caller's
+    arithmetic lowering. All variants use that same lowering and modulus.
     """
+    candidates = tuple(candidates)
     formulas = dict(candidates)
+    if len(formulas) != len(candidates):
+        raise ValueError("polynomial candidates must have distinct names")
     contracts = {formula.polynomial_contract for formula in formulas.values()}
     if len(contracts) != 1:
         raise ValueError("polynomial candidates must have the same typed stack contract")
+    if len({formula.polynomial_outputs for formula in formulas.values()}) != 1:
+        raise ValueError("polynomial candidates must compute identical ordered outputs")
     # Polynomial candidates never use a remainder inside the active block.
     target = graph.graph if isinstance(graph, ResidueBlock) else graph
     return target.select_expansion(formulas, lambda name, trial: inline(formulas[name], trial))
