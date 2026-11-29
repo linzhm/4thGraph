@@ -1,0 +1,17 @@
+{
+  "version": "0.1.0",
+  "previous": null,
+  "compiler_revision": "467be2f754c40ce198fae5e7e7dcc4080d50fcba",
+  "compiler_version": "4thGraph 0.2.7",
+  "wasm_toolchain": "go1.25.14 linux/amd64",
+  "artifacts": ["contract/descriptor.json", "contract/template.script", "contract/verifier.wasm"],
+  "fixtures": [
+    "fixtures/bls12-381-comparison.json", "fixtures/other-vk.json", "fixtures/proofs.json",
+    "fixtures/public-9.json", "fixtures/public-16.json"
+  ],
+  "evidence": ["build.json", "measurements.json"],
+  "integration": "docs/spec.en.md",
+  "requires": {"groth16-bls12-381": "0.14.0"},
+  "build": "PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/build.py projects/groth16-bw6-761/versions/v0.1.0/fixtures/public-9.json projects/groth16-bw6-761/workspace/rebuild",
+  "verify": "PYTHONPATH=src:. python3 projects/groth16-bw6-761/reference/replay.py projects/groth16-bw6-761/versions/v0.1.0/contract"
+}

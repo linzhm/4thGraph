@@ -20,6 +20,22 @@ func Buffer(length uint32) uint32 {
 	return uint32(uintptr(unsafe.Pointer(unsafe.SliceData(input))))
 }
 
+// DecodeRequest reads one strict JSON request from the shared ABI buffer.
+func DecodeRequest(length uint32, request any) bool {
+	if length == 0 || length != uint32(len(input)) {
+		return false
+	}
+	reader := json.NewDecoder(bytes.NewReader(input))
+	reader.DisallowUnknownFields()
+	return reader.Decode(request) == nil && reader.Decode(&struct{}{}) == io.EOF
+}
+
+// EncodeResult packs the result pointer in the high word and byte length in the low word.
+func EncodeResult(result any) uint64 {
+	output, _ = json.Marshal(result)
+	return uint64(uintptr(unsafe.Pointer(unsafe.SliceData(output))))<<32 | uint64(len(output))
+}
+
 type Project interface {
 	Recognize(Request) Result
 	Prepare(Request) Result
