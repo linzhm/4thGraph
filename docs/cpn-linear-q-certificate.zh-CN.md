@@ -91,3 +91,4 @@ PYTHONPATH=src:. python -m unittest tests.test_linear_certificate -v
 ```
 
 这些结果不证明 BSV 交易、共识、持有人授权、隐私或有界整数完备性；求解器和 WASM 模块也尚未经过安全审计。
+求解器从有大小上限的包资源读取，并通过临时快照执行；报告的摘要对应 Gforth 实际执行的相同字节。wheel 与 zipapp 均可使用，仍需本地 Gforth 可执行程序。

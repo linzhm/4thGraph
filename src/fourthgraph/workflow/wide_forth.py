@@ -13,11 +13,10 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
-from fourthgraph.workflow.path_verify import PathError, _read
+from fourthgraph.workflow.path_verify import PathError
+from fourthgraph.workflow.forth_resources import read_forth_source
 
 K = 1 << 40
-SOURCE = (Path(__file__).resolve().parents[3] /
-          'projects/workflow-examples/joint-complex-quadratic-wide/wide-reference.fth')
 TRANSITIONS = ('a_real', 'a_imag', 'b_real', 'b_imag')
 DECIMAL = re.compile(r'-?[0-9]+\Z')
 
@@ -31,7 +30,7 @@ def evaluate(x, y, *, gforth=None):
     """
     if any(type(value) is not int or not -K <= value <= K for value in (x, y)):
         raise PathError('unsupported: component must be an integer in [-2^40,2^40]')
-    raw = _read(SOURCE, 1024 * 1024)
+    raw = read_forth_source('wide-reference.fth')
     digest = sha256(raw).hexdigest()
     with TemporaryDirectory(prefix='4thgraph-wide-forth-') as directory:
         snapshot = Path(directory) / 'wide-reference.fth'

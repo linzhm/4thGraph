@@ -13,9 +13,9 @@ from tempfile import TemporaryDirectory
 
 from fourthgraph.compiler.source import Tokens
 from fourthgraph.workflow.formula_constraints import _digest, compile_model
+from fourthgraph.workflow.forth_resources import read_forth_source
 from fourthgraph.workflow.path_verify import PathError, _read
 
-SHIM = Path(__file__).with_name('complex_formula_host.fth')
 WORDS = {'a-real', 'a-imag', 'b-real', 'b-imag'}
 DECIMAL = re.compile(r'-?[0-9]+\Z')
 NAME = re.compile(r'[a-z][a-z0-9_-]*\Z')
@@ -105,7 +105,11 @@ def gforth_check(spec_path, candidate_values, model, *, gforth='gforth'):
             raise PathError('Forth source changed before Gforth execution')
         _source_profile(raw, [rule['formula'] for rule in group])
         snapshots.append((relative, raw, digest))
+    shim_raw = read_forth_source('complex_formula_host.fth')
+    shim_digest = sha256(shim_raw).hexdigest()
     with TemporaryDirectory(prefix='4thgraph-complex-forth-') as directory:
+        shim = Path(directory) / 'complex_formula_host.fth'
+        shim.write_bytes(shim_raw)
         paths = []
         for index, (_, raw, _) in enumerate(snapshots):
             path = Path(directory) / f'source-{index}.fth'
@@ -114,7 +118,7 @@ def gforth_check(spec_path, candidate_values, model, *, gforth='gforth'):
         arguments = ' '.join(f"{candidate_values['z_re']} {candidate_values['z_im']} {name} ." for name in names)
         expression = '." GFORTH-COMPLEX/1 " ' + arguments + ' cr bye'
         try:
-            proc = subprocess.run([gforth, str(SHIM), *paths, '-e', expression], text=True,
+            proc = subprocess.run([gforth, str(shim), *paths, '-e', expression], text=True,
                                   capture_output=True, timeout=10, check=False)
         except subprocess.TimeoutExpired as error:
             raise PathError('Gforth complex formula execution timed out') from error
@@ -133,7 +137,7 @@ def gforth_check(spec_path, candidate_values, model, *, gforth='gforth'):
     if _digest(after) != _digest(model):
         raise PathError('source-bound CPN changed during Gforth execution')
     return {'status': 'executed', 'backend': 'gforth', 'candidate': dict(candidate_values),
-            'source_model_sha256': _digest(model), 'shim_sha256': sha256(SHIM.read_bytes()).hexdigest(),
+            'source_model_sha256': _digest(model), 'shim_sha256': shim_digest,
             'sources': [{'path': relative, 'sha256': digest} for relative, _, digest in snapshots],
             'results': [{'transition': rule['transition'], 'formula': rule['formula'],
                          'residual': residual} for rule, residual in zip(rules, residuals, strict=True)],

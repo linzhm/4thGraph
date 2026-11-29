@@ -12,13 +12,13 @@ import tempfile
 
 from fourthgraph.compiler.source import CompileError
 from fourthgraph.workflow.formula_constraints import _digest
+from fourthgraph.workflow.forth_resources import read_forth_source
 from fourthgraph.workflow.linear_certificate import CERT_SCHEMA, _hex_digest, _i64, verify
 from fourthgraph.workflow.linear_constraints import describe
 from fourthgraph.workflow.logical_cpn import CPNError
 from fourthgraph.workflow.path_verify import PathError
 from fourthgraph.workflow.semantic_cpn import SemanticError
 
-SOLVER = Path(__file__).with_name('Solver.fth')
 KINDS = {1: 'unique', 2: 'empty', 3: 'affine'}
 OPS = {1: 'swap', 2: 'scale', 3: 'add'}
 FORTH_LIMITS = {1: 'Forth cell width is not 64 bits', 2: 'unsupported row count',
@@ -87,17 +87,22 @@ def solve(spec_path, expected_model, *, gforth='gforth', checker_sha256=None,
     padded = inputs + ([[0, 0, 0]] if len(inputs) == 1 else [])
     args = [len(inputs), *padded[0], *padded[1]]
     invocation = ' '.join(str(item) for item in args) + ' solve bye'
-    try:
-        run = subprocess.run([gforth, str(SOLVER), '-e', invocation], text=True,
-                             capture_output=True, timeout=10, check=False)
-    except subprocess.TimeoutExpired as error:
-        raise PathError('Forth solver exceeded its execution timeout') from error
+    solver_raw = read_forth_source('Solver.fth')
+    solver_digest = sha256(solver_raw).hexdigest()
+    with tempfile.TemporaryDirectory(prefix='4thgraph-forth-solver-') as directory:
+        snapshot = Path(directory) / 'Solver.fth'
+        snapshot.write_bytes(solver_raw)
+        try:
+            run = subprocess.run([gforth, str(snapshot), '-e', invocation], text=True,
+                                 capture_output=True, timeout=10, check=False)
+        except subprocess.TimeoutExpired as error:
+            raise PathError('Forth solver exceeded its execution timeout') from error
     if run.returncode:
         raise PathError(f'Forth solver failed ({run.returncode}): {run.stderr.strip()[:1000]}')
     certificate, failure = _transcript(run.stdout, len(rows), model_digest)
     metadata = {'model_sha256': model_digest, 'source_model_sha256': _digest(source),
                 'variable_order': variables, 'input_rows': inputs, 'wiring_warnings': warnings,
-                'solver': {'backend': 'gforth', 'source_sha256': sha256(SOLVER.read_bytes()).hexdigest(),
+                'solver': {'backend': 'gforth', 'source_sha256': solver_digest,
                            'execution': 'offline Forth', 'transcript': run.stdout.strip()}}
     if failure is not None:
         return {'status': 'unsupported', 'reason': FORTH_LIMITS.get(failure, 'unknown Forth solver profile limit'),

@@ -91,3 +91,4 @@ PYTHONPATH=src:. python -m unittest tests.test_linear_certificate -v
 ```
 
 These results do not prove BSV transactions, consensus, holder authorization, privacy or bounded-integer completeness, and the solver and WASM module have not undergone a security audit.
+The solver is loaded from bounded package resources and executed from a temporary snapshot; the reported digest identifies the same bytes that Gforth executes. This works with wheels and zipapps and still requires a local Gforth executable.

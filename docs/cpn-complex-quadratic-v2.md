@@ -90,3 +90,4 @@ The `host_reference_not_independent` report describes a host exact reference, no
 ## Boundaries
 
 This is a local relation and certificate experiment. Neither CPN wiring, a local model digest, nor a completeness certificate authorizes a transaction or proves a UTXO's origin or unspentness. The candidate representation is not a general-purpose complex-number Script ABI. Any local development Script evaluator is not BSV Node consensus evidence. No deployment, network settlement, holder signature, privacy claim or MPC protocol is provided by this example.
+The bundled Gforth shim and fixed wide reference are read as bounded package resources, then executed from temporary byte snapshots. Their reported digests identify the executed bytes; neither requires a repository checkout.
