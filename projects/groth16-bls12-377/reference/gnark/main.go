@@ -3,8 +3,10 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
+	"runtime"
 
 	"github.com/consensys/gnark-crypto/ecc"
 	curve "github.com/consensys/gnark-crypto/ecc/bls12-377"
@@ -20,14 +22,37 @@ import (
 
 const profile = "groth16-bls12-377-fixed-statement-chronicle-v1"
 
-type square struct {
-	Root  frontend.Variable
-	Value frontend.Variable `gnark:",public"`
+type squares struct {
+	Roots  []frontend.Variable
+	Values []frontend.Variable `gnark:",public"`
 }
 
-func (s *square) Define(api frontend.API) error {
-	api.AssertIsEqual(api.Mul(s.Root, s.Root), s.Value)
+func newSquares(arity int) *squares {
+	return &squares{make([]frontend.Variable, arity), make([]frontend.Variable, arity)}
+}
+
+func (s *squares) Define(api frontend.API) error {
+	for i := range s.Roots {
+		api.AssertIsEqual(api.Mul(s.Roots[i], s.Roots[i]), s.Values[i])
+	}
 	return nil
+}
+
+func assignment(arity, firstRoot int) *squares {
+	s := newSquares(arity)
+	for i := range s.Roots {
+		root := firstRoot + i
+		s.Roots[i], s.Values[i] = root, root*root
+	}
+	return s
+}
+
+func publicValues(s *squares) []string {
+	values := make([]string, len(s.Values))
+	for i, value := range s.Values {
+		values[i] = fmt.Sprint(value)
+	}
+	return values
 }
 
 func require(err error) {
@@ -59,35 +84,48 @@ func key(vk *native.VerifyingKey) map[string]any {
 		"gamma": g2(vk.G2.Gamma), "delta": g2(vk.G2.Delta), "ic": ic}
 }
 
-func prove(circuit constraint.ConstraintSystem, curveID ecc.ID, pk groth16.ProvingKey, vk groth16.VerifyingKey, root int) groth16.Proof {
-	witness, err := frontend.NewWitness(&square{Root: root, Value: root * root}, curveID.ScalarField())
+func prove(circuit constraint.ConstraintSystem, curveID ecc.ID, pk groth16.ProvingKey, vk groth16.VerifyingKey, s *squares) groth16.Proof {
+	witness, err := frontend.NewWitness(s, curveID.ScalarField())
 	require(err)
 	proof, err := groth16.Prove(circuit, pk, witness)
 	require(err)
 	public, err := witness.Public()
 	require(err)
 	require(groth16.Verify(proof, vk, public))
-	other, err := frontend.NewWitness(&square{Value: root*root + 1}, curveID.ScalarField(), frontend.PublicOnly())
-	require(err)
-	if groth16.Verify(proof, vk, other) == nil {
-		panic("native verifier accepted wrong statement")
+	other := newSquares(len(s.Values))
+	copy(other.Values, s.Values)
+	reject := func(label string) {
+		bad, err := frontend.NewWitness(other, curveID.ScalarField(), frontend.PublicOnly())
+		require(err)
+		if groth16.Verify(proof, vk, bad) == nil {
+			panic("native verifier accepted " + label)
+		}
+	}
+	for i, value := range s.Values {
+		other.Values[i] = value.(int) + 1
+		reject(fmt.Sprintf("a changed public input at index %d", i))
+		other.Values[i] = value
+	}
+	if len(other.Values) > 1 {
+		other.Values[0], other.Values[1] = other.Values[1], other.Values[0]
+		reject("reordered public inputs")
 	}
 	return proof
 }
 
-func case377(proof groth16.Proof, root int) map[string]any {
+func case377(proof groth16.Proof, s *squares) map[string]any {
 	p := proof.(*native.Proof)
 	if len(p.Commitments) != 0 {
 		panic("fixture proof has commitments")
 	}
 	return map[string]any{
-		"public": []string{fmt.Sprint(root * root)},
+		"public": publicValues(s),
 		"proof":  map[string]any{"profile": profile, "a": g1(p.Ar), "b": g2(p.Bs), "c": g1(p.Krs)},
 	}
 }
 
-func fixture377() map[string]any {
-	circuit, err := frontend.Compile(ecc.BLS12_377.ScalarField(), r1cs.NewBuilder, &square{})
+func fixture377(first, second *squares) map[string]any {
+	circuit, err := frontend.Compile(ecc.BLS12_377.ScalarField(), r1cs.NewBuilder, newSquares(len(first.Values)))
 	require(err)
 	pk, vk, err := groth16.Setup(circuit)
 	require(err)
@@ -108,9 +146,9 @@ func fixture377() map[string]any {
 	}
 	return map[string]any{
 		"vk": key(vk.(*native.VerifyingKey)), "other_vk": key(otherVK.(*native.VerifyingKey)),
-		"target":              case377(prove(circuit, ecc.BLS12_377, pk, vk, 3), 3),
-		"other_statement":     case377(prove(circuit, ecc.BLS12_377, pk, vk, 4), 4),
-		"other_key":           case377(prove(circuit, ecc.BLS12_377, otherPK, otherVK, 3), 3),
+		"target":              case377(prove(circuit, ecc.BLS12_377, pk, vk, first), first),
+		"other_statement":     case377(prove(circuit, ecc.BLS12_377, pk, vk, second), second),
+		"other_key":           case377(prove(circuit, ecc.BLS12_377, otherPK, otherVK, first), first),
 		"g1_outside_subgroup": g1(g1Torsion), "g2_outside_subgroup": g2(torsion),
 	}
 }
@@ -126,15 +164,22 @@ func g2For381(p curve381.G2Affine) [][]string {
 	return [][]string{{p.X.A0.String(), p.X.A1.String()}, {p.Y.A0.String(), p.Y.A1.String()}, {"1", "0"}}
 }
 
-func fixture381() map[string]any {
-	circuit, err := frontend.Compile(ecc.BLS12_381.ScalarField(), r1cs.NewBuilder, &square{})
+func fixture381(first, second *squares) map[string]any {
+	circuit, err := frontend.Compile(ecc.BLS12_381.ScalarField(), r1cs.NewBuilder, newSquares(len(first.Values)))
 	require(err)
 	pk, vk, err := groth16.Setup(circuit)
 	require(err)
-	proof := prove(circuit, ecc.BLS12_381, pk, vk, 3).(*native381.Proof)
 	key := vk.(*native381.VerifyingKey)
-	if len(key.CommitmentKeys) != 0 || len(proof.Commitments) != 0 {
+	if len(key.CommitmentKeys) != 0 || len(key.PublicAndCommitmentCommitted) != 0 {
 		panic("BLS12-381 control has commitments")
+	}
+	makeProof := func(s *squares) map[string]any {
+		proof := prove(circuit, ecc.BLS12_381, pk, vk, s).(*native381.Proof)
+		if len(proof.Commitments) != 0 {
+			panic("BLS12-381 proof has commitments")
+		}
+		return map[string]any{"protocol": "groth16", "curve": "bls12381",
+			"pi_a": g1For381(proof.Ar), "pi_b": g2For381(proof.Bs), "pi_c": g1For381(proof.Krs)}
 	}
 	ic := make([][]string, len(key.G1.K))
 	for i, p := range key.G1.K {
@@ -144,20 +189,31 @@ func fixture381() map[string]any {
 		"vk": map[string]any{"protocol": "groth16", "curve": "bls12381", "nPublic": len(ic) - 1,
 			"vk_alpha_1": g1For381(key.G1.Alpha), "vk_beta_2": g2For381(key.G2.Beta),
 			"vk_gamma_2": g2For381(key.G2.Gamma), "vk_delta_2": g2For381(key.G2.Delta), "IC": ic},
-		"public": []string{"9"},
-		"proof": map[string]any{"protocol": "groth16", "curve": "bls12381",
-			"pi_a": g1For381(proof.Ar), "pi_b": g2For381(proof.Bs), "pi_c": g1For381(proof.Krs)},
+		"public": publicValues(first),
+		"proof":  makeProof(first),
+		"other_statement": map[string]any{
+			"public": publicValues(second), "proof": makeProof(second),
+		},
 	}
 }
 
 func main() {
-	if len(os.Args) != 2 {
-		panic("usage: go run . OUTPUT")
+	inputCount := flag.Int("public-inputs", 1, "number of independent public square outputs (1–8)")
+	flag.Parse()
+	if flag.NArg() != 1 || *inputCount < 1 || *inputCount > 8 {
+		fmt.Fprintln(os.Stderr, "usage: go run . [--public-inputs 1..8] OUTPUT")
+		os.Exit(2)
 	}
-	out, err := os.Create(os.Args[1])
+	first, second := assignment(*inputCount, 3), assignment(*inputCount, 3+*inputCount)
+	fixture := map[string]any{
+		"circuit": map[string]any{"relation": "private_roots[i]^2 = public[i]", "public_arity": *inputCount,
+			"go_version": runtime.Version()},
+		"bls12_377": fixture377(first, second), "bls12_381_comparison": fixture381(first, second),
+	}
+	out, err := os.Create(flag.Arg(0))
 	require(err)
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
-	require(enc.Encode(map[string]any{"bls12_377": fixture377(), "bls12_381_comparison": fixture381()}))
+	require(enc.Encode(fixture))
 	require(out.Close())
 }

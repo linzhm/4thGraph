@@ -31,9 +31,9 @@ def g2(point):
     return curve.g2_curve(*(curve.g2_field.from_list(list(map(int, c))) for c in point[:2]), False)
 
 
-def unlocking(layout, proof, statement):
+def unlocking(layout, proof, statement, bounds):
     kwargs = dict(groth16_model=bls12_381, pub=statement.public_statements, A=proof.a, B=proof.b, C=proof.c,
-                  max_multipliers=BOUNDS, inverse_miller_output=proof.inverse_miller_loop)
+                  max_multipliers=bounds, inverse_miller_output=proof.inverse_miller_loop)
     if layout == "projective":
         key = Groth16ProjUnlockingKey.from_data(**kwargs)
     else:
@@ -49,14 +49,16 @@ def unlocking(layout, proof, statement):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("output", type=Path)
+    cli.add_argument("--fixture", type=Path, help="alternate BLS12-381 key and two statements using full scalar bounds")
     args = cli.parse_args()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if revision != NCHAIN_REVISION or subprocess.check_output(["git", "status", "--porcelain", "-uno"]):
         cli.error(f"run from an unmodified nChain checkout at {NCHAIN_REVISION}")
 
-    fixture_bytes = FIXTURE.read_bytes()
+    fixture_bytes = (args.fixture or FIXTURE).read_bytes()
     fixture = json.loads(fixture_bytes)
     key = fixture["verification_key"]
+    bounds = BOUNDS if args.fixture is None else [bls12_381.r] * (len(key["IC"]) - 1)
     alpha, beta = g1(key["vk_alpha_1"]), g2(key["vk_beta_2"])
     vk = VerifyingKeyBls12381(alpha, beta, g2(key["vk_gamma_2"]), g2(key["vk_delta_2"]), list(map(g1, key["IC"])))
     prepared = vk.prepare()
@@ -68,9 +70,12 @@ def main():
         case = fixture[name]
         proof = case["proof"]
         points = ProofBls12381(g1(proof["pi_a"]), g2(proof["pi_b"]), g1(proof["pi_c"]))
-        statements.append(points.prepare_for_zkscript(prepared, list(map(int, case["public"]))))
+        signals = list(map(int, case["public"]))
+        if len(signals) != len(bounds) or any(not 0 <= value < bound for value, bound in zip(signals, bounds, strict=True)):
+            cli.error(f"{name} public signals are outside the configured arity or scalar bounds")
+        statements.append(points.prepare_for_zkscript(prepared, signals))
 
-    options = dict(max_multipliers=BOUNDS, modulo_threshold=THRESHOLD, extractable_inputs=0,
+    options = dict(max_multipliers=bounds, modulo_threshold=THRESHOLD, extractable_inputs=0,
                    check_constant=True, clean_constant=True)
     locks = {}
     for name, in_lock in (("affine-lock-gradients", True), ("affine-witness-gradients", False)):
@@ -83,11 +88,12 @@ def main():
     variants = {}
     for name, lock in locks.items():
         variants[name] = {"lock": lock.raw_serialize().hex(), "statements": [
-            {"witness": unlocking(name, statement, statement), "crossed": unlocking(name, statement, other)}
+            {"witness": unlocking(name, statement, statement, bounds), "crossed": unlocking(name, statement, other, bounds)}
             for statement, other in zip(statements, reversed(statements), strict=True)
         ]}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     evidence = dict(revision=revision, fixture_sha256=sha256(fixture_bytes).hexdigest(), threshold=THRESHOLD,
+                    public_input_max_multipliers=list(map(str, bounds)),
                     variants=variants)
     args.output.write_text(json.dumps(evidence) + "\n")
 

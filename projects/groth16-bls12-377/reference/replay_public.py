@@ -1,4 +1,4 @@
-"""Replay two gnark statements against one compiled fixed-VK BLS12-377 lock."""
+"""Replay two ordered gnark statements against one compiled fixed-VK BLS12-377 lock."""
 
 import argparse
 import json
@@ -13,7 +13,7 @@ from fourthgraph.verification.bls12377.build import HOMOGENEOUS_ZERO_ROUNDS, com
 from fourthgraph.verification.bls12377.field import AUTO_FP2, Q, R
 from fourthgraph.verification.bls12377.template import (
     CLAIM_PACKET_BYTES, FIELD_BYTES, PACKET_BYTES, SCALAR_BYTES, canonical_json, g1, g2,
-    encode_limbs, public_proof_packet, read_key,
+    encode_limbs, linear_combination, public_proof_packet, read_key,
 )
 
 PUBLIC_SOURCE = PROJECT / "forth/verifier-public.fth"
@@ -55,6 +55,25 @@ def exercise_wasm(bundle, manifest, descriptor, script, packets, malformed, lega
     return constructed, witnesses, report
 
 
+def changed_statements(public):
+    statements = {}
+    for index, scalar in enumerate(public):
+        statements[f"changed_public_slot_{index}"] = (*public[:index], (scalar + 1) % R, *public[index + 1:])
+    swap = next((i for i, scalar in enumerate(public) if scalar != public[0]), None)
+    if swap is not None:
+        reordered = list(public)
+        reordered[0], reordered[swap] = reordered[swap], reordered[0]
+        statements["reordered_public_inputs"] = tuple(reordered)
+    return statements
+
+
+def bind_control_statement(key, packet, public):
+    """Use the correct claim for a changed statement and preserve the original proof and hint."""
+    claim = linear_combination(key, public)
+    scalars = b"".join(value.to_bytes(SCALAR_BYTES, "little") for value in public)
+    return packet[:PACKET_BYTES] + encode_limbs((0, 0) if claim is None else claim) + scalars
+
+
 def run(fixture, output, node, samples):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
@@ -67,6 +86,7 @@ def run(fixture, output, node, samples):
     first, second = cases["target"][0], cases["other_statement"][0]
     if first == second or cases["other_key"][0] != first or wrong_key == key:
         raise ValueError("fixture must exercise two statements and a second VK for the first statement")
+    statement_controls = changed_statements(first)
 
     packets = {name: public_proof_packet(key, *cases[name]) for name in ("target", "other_statement")}
     wrong_vk_packet = public_proof_packet(wrong_key, *cases["other_key"])
@@ -102,6 +122,7 @@ def run(fixture, output, node, samples):
         "g1_outside_subgroup": encode_limbs(g1(record["g1_outside_subgroup"])) + a[2 * FIELD_BYTES:],
         "g2_outside_subgroup": a[:2 * FIELD_BYTES] + encode_limbs((*g2x, *g2y)) + a[6 * FIELD_BYTES:],
         "zero_hint": a[:8 * FIELD_BYTES] + bytes(12 * FIELD_BYTES) + a[PACKET_BYTES:],
+        **{name: bind_control_statement(key, a, public) for name, public in statement_controls.items()},
         **malformed,
     }
     controls = {name: push(packet) for name, packet in controls.items()}
@@ -116,6 +137,7 @@ def run(fixture, output, node, samples):
         "fixture_sha256": digest(raw), "samples": samples, "chain_gang": engine,
         "node_version": node.version if node else None, "template": descriptor, "bundle": manifest,
         "compile_ms": compile_ms, "bundle_build_ms": bundle_ms, "wasm": wasm,
+        "changed_statements": {name: list(map(str, public)) for name, public in statement_controls.items()},
         "statements": [{"public": list(map(str, signals)), **evidence}
                        for signals, evidence in zip((first, second), (one, two), strict=True)],
         "fixed_statement_comparison": {"template_id": legacy_descriptor["template_id"],

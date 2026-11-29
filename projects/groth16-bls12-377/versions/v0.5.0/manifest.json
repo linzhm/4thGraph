@@ -12,11 +12,16 @@
     "target.unlock.script",
     "other_statement.packet",
     "other_statement.unlock.script",
-    "fresh-fixture.json"
+    "fresh-fixture.json",
+    "arity-evidence/five-input-fixture.json"
   ],
   "evidence": [
     "measurements.json",
-    "fresh-chain-gang.json"
+    "fresh-chain-gang.json",
+    "arity-evidence/five-input-offline.json",
+    "arity-evidence/five-input-regtest.json",
+    "arity-evidence/one-input-regtest.json",
+    "arity-evidence/nchain-381-regtest.json"
   ],
   "integration": "docs/verification.en.md",
   "build": "project=projects/groth16-bls12-377\nout=workspace/bls12-377-v0.5.0\nmkdir -p \"$out\"\njq '.bls12_377.vk' \"$project/versions/v0.1.0/fixture.json\" > \"$out/vk.json\"\nPYTHONPATH=src:. python3 \"$project/reference/build.py\" --dynamic-public --verification-key \"$out/vk.json\" --output \"$out/bundle\"",

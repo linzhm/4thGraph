@@ -36,6 +36,16 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 
 构建见证时与 `--dynamic-public` 一起指定 `--proof`、`--public` 和 `--packet-output`。要用一次性 gnark 密钥生成新夹具，可在 `reference/gnark` 目录运行 `go run . /absolute/path/to/fixture.json`，再调用 `reference/replay_public.py --fixture` 指定生成的文件。 [依赖环境](verification.en.md#reproduce)
 
+## 公开输入数量与 nChain 对照
+
+中立电路对每一项公开输入独立施加平方约束。在 377 和 381 上用同一电路定义分别出证，两组公开向量为 `[9,16,25,36,49]` 和 `[64,81,100,121,144]`。五元是验收档位，输入数量由生成参数决定，并由各自锁的 VK 固定。一元归档和五元锁沿用同一份 v0.5.0 编译器和 WASM 接口。逐槽改值与调换顺序用例都携带改后向量的正确仿射点，让证明在配对检查处被拒绝。 [五元夹具](../versions/v0.5.0/arity-evidence/five-input-fixture.json) · [独立离线回放](../versions/v0.5.0/arity-evidence/five-input-offline.json) · [节点校验与出块](../versions/v0.5.0/arity-evidence/five-input-regtest.json) · [一元兼容回归](../versions/v0.5.0/arity-evidence/one-input-regtest.json)
+
+五元锁为 645,765 字节，两份见证均为 1,219 字节，每组部署加花费共 647,218 字节。两组的 chain-gang 中位耗时分别为 62.27 和 50.98 ms。开发求值器测得的栈载荷最高为 36,550 字节。BSV Node 1.2.3 在隔离的 Chronicle regtest 上打包了两笔有效花费，双引擎拒绝 21 个负向用例。 [入金报告与构建哈希](../versions/v0.5.0/arity-evidence/five-input-regtest.json)
+
+nChain 固定版本 `fc20fb7` 提供 BLS12-381 实现。对照使用同一中立电路和公开向量，在 381 上独立出证，使用 nChain 的完整标量上界、历史 6,400 位约减阈值和 Genesis 规则。三种布局各有两笔花费出块，其中固定梯度写入锁的仿射布局，其序列化脚本路径为 504,245–504,891 字节。曲线、Script 时代和见证布局均影响这些数字。 [历史 nChain 对照](../../groth16-bls12-381/versions/v0.13.0/nchain-comparison.json) · [本次 nChain 回放](../versions/v0.5.0/arity-evidence/nchain-381-regtest.json) · [完整生成与复现命令](verification.en.md#dynamic-arity-and-nchain-baseline)
+
+## 曲线与早期版本
+
 BLS12-377 使用正种子 `0x8508c00000000001`、D 型扭曲和二次非剩余 `-5`。Miller 循环中的线函数位于 Fp12 的第 0、3、4 项。脚本分别检查 G1 的曲线及子群约束，并使用 Miller 循环计算的 B 点倍数与扭曲 Frobenius 像比较。配对余数检查接受 Fp6 和其唯一的二阶陪集，且要求结果非零。英文说明给出了方程与完备性推导。 [Forth 入口](../forth/verifier.fth) · [英文推导](verification.en.md#curve-and-pairing)
 
 v0.2.0 的构建命令显式选择 `--miller-kernel homogeneous-paired`。Miller 循环用齐次射影坐标 $(X/Z,Y/Z)$ 更新 G2 点并生成线。固定 Δ 线的第 0 项是 Fp 标量，可直接缩放 Fp12 的两个半部。编译器在同一个余数块里乘入 B 和 Δ 的线，再统一约减。配套 Forth 公式为中间操作数声明了更宽的区间。两次点更新都保持 $Z=0$，因此末尾的有限点与 Frobenius 像比较也排除了各步的零分母。 [Forth 入口](../forth/verifier.fth) · [成对约减用 Fp2 公式](../forth/fp2-paired.fth)

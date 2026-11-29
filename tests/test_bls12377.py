@@ -142,6 +142,28 @@ class BLS12377Tests(unittest.TestCase):
         with self.assertRaises(ScriptError):
             evaluate(script, [first[:PACKET_BYTES] + second[PACKET_BYTES:]])
 
+    def test_public_profile_reuses_one_lock_for_real_multi_input_proofs(self):
+        evidence = PROJECT / "versions/v0.5.0/arity-evidence"
+        fixture = json.loads((evidence / "five-input-fixture.json").read_bytes())["bls12_377"]
+        key = read_key(canonical_json(fixture["vk"]))
+        script, descriptor = compile_public_template(key, PROJECT / "forth/verifier-public.fth")
+        recorded = json.loads((evidence / "five-input-regtest.json").read_bytes())
+        self.assertEqual(descriptor, recorded["template"])
+        self.assertEqual(descriptor["public_arity"], 5)
+        for name in ("target", "other_statement"):
+            case = fixture[name]
+            values = read_public(canonical_json(case["public"]))
+            proof = read_proof(canonical_json(case["proof"]))
+            packet = public_proof_packet(key, values, proof)
+            self.assertEqual(evaluate(script, [packet]), ([b"\x01"], []))
+
+            # Give the reordered values their correct affine claim to reach the pairing check.
+            reordered = (values[1], values[0], *values[2:])
+            claim = linear_combination(key, reordered)
+            scalars = b"".join(value.to_bytes(SCALAR_BYTES, "little") for value in reordered)
+            with self.assertRaises(ScriptError):
+                evaluate(script, [packet[:PACKET_BYTES] + encode_limbs(claim) + scalars])
+
     def test_public_msm_enforces_slot_order_range_and_identity(self):
         key = read_key(canonical_json(self.fixture["vk"]))
         key = replace(key, ic=(None, key.ic[1], key.alpha))

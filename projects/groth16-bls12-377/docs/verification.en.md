@@ -36,6 +36,49 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 
 For witness generation supply `--proof`, `--public`, and `--packet-output` alongside `--dynamic-public`. To regenerate disposable gnark inputs, run `go run . /absolute/path/to/fixture.json` from `reference/gnark` and pass that path as `--fixture` to `reference/replay_public.py`. See [toolchain setup](#reproduce).
 
+## Dynamic arity and nChain baseline
+
+The neutral circuit constrains each public slot independently as the square of a private value. The same circuit definition generates native test proofs on 377 and 381, with public vectors `[9,16,25,36,49]` and `[64,81,100,121,144]`. The arity is a fixture parameter and remains committed by each lock's VK. The same v0.5.0 code and ABI build the five-input lock and the archived one-input lock. The five-input report records rejection for every altered slot and a permutation, alongside the cross-statement, wrong-key, and encoding controls. Those changed statements carry their correct affine claims so that the pairing check must reject them. [Fixture](../versions/v0.5.0/arity-evidence/five-input-fixture.json) · [Independent offline replay](../versions/v0.5.0/arity-evidence/five-input-offline.json) · [Node Script and mined spends](../versions/v0.5.0/arity-evidence/five-input-regtest.json) · [One-input compatibility](../versions/v0.5.0/arity-evidence/one-input-regtest.json)
+
+The v0.5.0 five-input lock is 645,765 bytes. Both witnesses are 1,219 bytes and both deployment-plus-spend paths are 647,218 bytes. Chain-gang medians for the two statements were 62.27 and 50.98 ms. The maximum measured development-evaluator stack payload was 36,550 bytes. BSV Node 1.2.3 mined both spends on isolated Chronicle regtest, and both Script engines rejected 21 controls. [Funded report and package hashes](../versions/v0.5.0/arity-evidence/five-input-regtest.json)
+
+The pinned nChain revision `fc20fb7` has a BLS12-381 implementation. The baseline uses the same neutral circuit and vectors with independent 381 proofs on Genesis, nChain's full scalar bounds, and the historical 6,400-bit reduction threshold. The three layouts each mined two valid spends. The shortest serialized Script path, affine with gradients in the lock, was 504,245–504,891 bytes. Curve, Script era, and witness layout differ from the 377 run, so the two rows establish reference costs for their own configurations. [Historical nChain comparison](../../groth16-bls12-381/versions/v0.13.0/nchain-comparison.json) · [Neutral circuit nChain report](../versions/v0.5.0/arity-evidence/nchain-381-regtest.json)
+
+Repeat the 377 checks from the repository root. The checked-in fixture reproduces the exact template. The optional Go command generates a new disposable fixture and a new VK.
+
+```sh
+export PYTHONPATH=src:.
+project=projects/groth16-bls12-377
+fixture="$PWD/$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
+python3 "$project/reference/replay_public.py" --fixture "$fixture" --samples 7 \
+  --output workspace/fixed-vk-arity-five-offline
+REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$project/reference/replay_public.py" --fixture "$fixture" --node --samples 7 \
+  --output workspace/fixed-vk-arity-five-regtest
+REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$project/reference/replay_public.py" --node --samples 7 \
+  --output workspace/fixed-vk-arity-one-regtest
+out="$PWD/workspace/fixed-vk-arity-inputs"
+mkdir -p "$out"
+(cd "$project/reference/gnark" && go run . --public-inputs 5 "$out/fresh-five.json")
+```
+
+For the independent nChain baseline use the pinned [upstream checkout and isolated Python environment](../../groth16-bls12-381/docs/verification.en.md#nchain-and-scrypt-comparison). With that checkout at `workspace/nchain-baseline`, run these commands from the repository root.
+
+```sh
+root="$PWD"
+jq '.bls12_381_comparison | {verification_key:.vk,wrap:{public,proof},other:.other_statement}' \
+  "$fixture" > "$out/five-nchain.json"
+(
+  cd workspace/nchain-baseline
+  PYTHONPATH=src:. .venv/bin/python "$root/projects/groth16-bls12-381/reference/prepare_nchain.py" \
+    "$out/nchain-scripts.json" --fixture "$out/five-nchain.json"
+)
+REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile long-script -- \
+  python3 "$project/reference/replay_nchain_baseline.py" --scripts "$out/nchain-scripts.json" \
+  --fixture "$out/five-nchain.json" --output workspace/fixed-vk-arity-nchain/replay.json
+```
+
 ## Curve and pairing
 
 The pinned gnark-crypto v0.19.0 source gives $x=\mathtt{0x8508c00000000001}>0$, $r=x^4-x^2+1$, $p=(x-1)^2r/3+x$, and $E:y^2=X^3+1$. The tower uses $u^2=-5$, $v^3=u$ and $w^2=v$. The D-twist has coefficient $1/u$ and embeds into $E$ by multiplying X by $w^2$ and Y by $w^3$. An evaluated line has the form $y_P - m x_P w + b w^3$ after scaling. [Pinned curve source](https://github.com/Consensys/gnark-crypto/blob/0ba437ac1a06c541abba888c4eff29844b465691/ecc/bls12-377/bls12-377.go) · [Pinned pairing source](https://github.com/Consensys/gnark-crypto/blob/0ba437ac1a06c541abba888c4eff29844b465691/ecc/bls12-377/pairing.go)
