@@ -21,6 +21,9 @@ FORTH = PROJECT / "forth"
 PROFILE = "groth16-bw6-761-fixed-1-no-commitments-v1"
 RUNTIME_PROFILE = "groth16-bw6-761-runtime-1-no-commitments-v1"
 RUNTIME_RELEASE = "0.4.0"
+RESIDUE_PROFILE = "groth16-bw6-761-runtime-1-residue-no-commitments-v1"
+RESIDUE_RELEASE = "0.5.0"
+RUNTIME_PROFILES = (RUNTIME_PROFILE, RESIDUE_PROFILE)
 ABI = "4thgraph.groth16-template/1"
 POINTS = ("alpha", "beta", "gamma", "delta", "ic0", "ic1")
 BASE_LAYOUT = "tate"
@@ -193,14 +196,27 @@ def validate_short_schedule(compiler, p, r):
     multiplier = 6 * pow(p, 5, r) * quotient - ((p**6 - 1) // r) * m
     if (a, b) != (n, m) or remainder or gcd(multiplier, r) != 1:
         raise ValueError("degenerate short pairing relation")
+    return n + p * m
 
 
-def compile_runtime_template(spec, *, optimize):
+def residue_witness_power(p, r, exponent):
+    quotient_order = p**3 + 1
+    kernel, remainder = divmod(quotient_order, r)
+    if remainder or gcd(exponent, quotient_order) != r or gcd(exponent, kernel) != 1:
+        raise ValueError("residue exponent has the wrong image in Fp6*/Fp3*")
+    power = (-pow(exponent, -1, kernel)) % kernel
+    if power.bit_length() != 1902:
+        raise ValueError("residue witness power has an unexpected width")
+    return power.to_bytes((power.bit_length() + 7) // 8, "big")
+
+
+def compile_runtime_template(spec, *, optimize, extra_artifacts=None):
     if set(spec) != {"profile", "verification_key"}:
         raise ValueError("runtime-input build takes a verification_key and no public statement")
+    residue = spec["profile"] == RESIDUE_PROFILE
     bindings = key_bindings(spec["verification_key"])
     compiler = ScriptBuilder.from_file(
-        FORTH / "runtime-input.fth", optimize=optimize,
+        FORTH / ("runtime-residue.fth" if residue else "runtime-input.fth"), optimize=optimize,
         # The imported fixed-statement words declare this slot. This profile never emits them.
         bindings=bindings | {"public-scalar": bytes(48)},
         vocabulary=VOCABULARY | {"bytes-at": build_word("bytes cell", "cell", lambda raw, index: raw[index])},
@@ -211,8 +227,11 @@ def compile_runtime_template(spec, *, optimize):
     r = int.from_bytes(r_minus_one, "big") + 1
     if any(int.from_bytes(raw, "big") >= p for raw in bindings.values()):
         raise InvalidFixedKey("verification-key coordinate is outside the base field")
-    validate_short_schedule(compiler, p, r)
-    validate_final_power(compiler, p, r)
+    short_exponent = validate_short_schedule(compiler, p, r)
+    if residue:
+        witness_power = residue_witness_power(p, r, short_exponent)
+    else:
+        validate_final_power(compiler, p, r)
     try:
         coords, alt = evaluate_script(compiler.emit("runtime-fixed-factor"))
     except ScriptError as error:
@@ -220,19 +239,32 @@ def compile_runtime_template(spec, *, optimize):
     values = [decode_num(coord) for coord in coords]
     if len(values) != 6 or alt or not any(values) or any(not 0 <= v < p for v in values):
         raise RuntimeError("invalid Forth fixed pairing output")
-    core = compiler.emit("runtime-proof-pairings")
-    for value in values:
-        core = compiler.emit("push-fixed-coefficient", core, value.to_bytes(96, "big"))
-    core = compiler.emit("folded-window-finish", core)
+    def with_fixed_factor(entry):
+        code = compiler.emit(entry)
+        for value in values:
+            code = compiler.emit("push-fixed-coefficient", code, value.to_bytes(96, "big"))
+        return code
+
+    if residue:
+        core = compiler.emit("runtime-residue-finish", with_fixed_factor("runtime-residue-pairings"))
+        if extra_artifacts is not None:
+            extra_artifacts["prepare-residue.script"] = compiler.emit(
+                "runtime-residue-witness", with_fixed_factor("runtime-proof-pairings"), witness_power,
+            )
+    else:
+        core = compiler.emit("folded-window-finish", with_fixed_factor("runtime-proof-pairings"))
     semantics = {
-        "abi": ABI, **spec, "release": RUNTIME_RELEASE, "script_era": "chronicle",
-        "arithmetic_layout": "short-seed-tate", "final_power": "frobenius-window2",
+        "abi": ABI, **spec, "release": RESIDUE_RELEASE if residue else RUNTIME_RELEASE, "script_era": "chronicle",
+        "arithmetic_layout": "short-seed-tate", "final_power": "residue" if residue else "frobenius-window2",
         "public_input_arity": 1, "public_input_order": ["signal_0"],
         "public_input_encoding": "unsigned-fixed-width-48-byte-le",
         "scalar_field_modulus": r.to_bytes(48, "big").hex(), "base_field_modulus": prime.hex(),
         "proof_encoding": "ax-ay-bx-by-cx-cy/fixed-width-96-byte-le",
         "witness_layout": "single-push/public-input-then-proof", "core_sha256": digest(core),
     }
+    if residue:
+        semantics.update(residue_encoding="six-fp6-coefficients/fixed-width-96-byte-le",
+                         residue_exponent=str(short_exponent), witness_layout="single-push/public-input-then-proof-then-residue")
     template_id = digest(canonical(semantics))
     lock = compiler.emit("bind-template", core, bytes.fromhex(template_id))
     return lock, {
@@ -240,11 +272,11 @@ def compile_runtime_template(spec, *, optimize):
     }, compiler.formulas
 
 
-def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER):
-    if isinstance(spec, dict) and spec.get("profile") == RUNTIME_PROFILE:
+def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER, extra_artifacts=None):
+    if isinstance(spec, dict) and spec.get("profile") in RUNTIME_PROFILES:
         if (layout, final_power) != (BASE_LAYOUT, BASE_FINAL_POWER):
             raise ValueError("runtime-input profile fixes the arithmetic schedule")
-        return compile_runtime_template(spec, optimize=optimize)
+        return compile_runtime_template(spec, optimize=optimize, extra_artifacts=extra_artifacts)
     if layout not in LAYOUTS:
         raise ValueError(f"unknown arithmetic layout {layout!r}")
     if final_power not in FINAL_POWERS or (layout == BASE_LAYOUT and final_power != BASE_FINAL_POWER):
@@ -297,7 +329,10 @@ def compile_template(spec, *, optimize=True, layout=BASE_LAYOUT, final_power=BAS
 
 
 def build(spec, output, *, optimize=True, script_only=False, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER):
-    lock, descriptor, formulas = compile_template(spec, optimize=optimize, layout=layout, final_power=final_power)
+    extra_artifacts = {}
+    lock, descriptor, formulas = compile_template(
+        spec, optimize=optimize, layout=layout, final_power=final_power, extra_artifacts=extra_artifacts,
+    )
     if not script_only and 2 * len(lock) + 4096 > (8 << 20):
         raise ValueError("template exceeds the JSON reactor limit; use --script-only")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -307,8 +342,10 @@ def build(spec, output, *, optimize=True, script_only=False, layout=BASE_LAYOUT,
         scratch = Path(scratch)
         (scratch / "template.script").write_bytes(lock)
         (scratch / "descriptor.json").write_bytes(canonical(descriptor))
+        for name, artifact in extra_artifacts.items():
+            (scratch / name).write_bytes(artifact)
         if not script_only:
-            source = "runtime/main.go" if spec["profile"] == RUNTIME_PROFILE else "main.go"
+            source = {RUNTIME_PROFILE: "runtime/main.go", RESIDUE_PROFILE: "residue/main.go"}.get(spec["profile"], "main.go")
             (scratch / "main.go").write_bytes((PROJECT / "contract" / source).read_bytes())
             env = dict(os.environ, GOOS="wasip1", GOARCH="wasm", CGO_ENABLED="0", GOTOOLCHAIN="local",
                        GOWORK="off", GOPROXY="off")
@@ -318,7 +355,7 @@ def build(spec, output, *, optimize=True, script_only=False, layout=BASE_LAYOUT,
                             str(scratch / "main.go")], cwd=ROOT / "sdk/go", env=env, check=True)
         bundle = scratch / "bundle"
         bundle.mkdir()
-        for name in ("template.script", "descriptor.json", "verifier.wasm"):
+        for name in ("template.script", "descriptor.json", "verifier.wasm", *extra_artifacts):
             if (scratch / name).exists():
                 (scratch / name).rename(bundle / name)
         bundle.rename(output)

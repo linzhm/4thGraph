@@ -1,10 +1,14 @@
 REQUIRE short-seed.fth
 
-( One 48-byte unsigned little-endian scalar, then six 96-byte proof coordinates. )
-: read-runtime-proof ( script -- script )
-    op-depth op-1 op-numequalverify
-    op-size 624 bsv-num op-numequalverify
+( Consume the single witness stack item and place p under its payload. )
+: read-runtime-packet ( script cell -- script )
+    swap op-depth op-1 op-numequalverify
+    op-size swap bsv-num op-numequalverify
     bw6-prime bsv-num-be op-swap
+;
+
+( One 48-byte unsigned little-endian scalar, then six 96-byte proof coordinates. )
+: read-runtime-statement ( script -- script )
     48 bsv-num op-split op-swap
     op-0 op-1 op-num2bin op-cat op-bin2num
     op-dup bw6-r-minus-one bsv-num-be op-1add op-lessthan op-verify
@@ -57,13 +61,22 @@ REQUIRE short-seed.fth
     fp6-require-nonzero fp6-canonical op-6 op-roll op-drop
 ;
 
-: runtime-proof-pairings ( -- script )
-    bsv-empty read-runtime-proof runtime-ic
+: runtime-gamma-pair ( script -- script )
+    runtime-ic
     op-swap op-negate op-swap gamma-x bsv-num-be gamma-y bsv-num-be
-    short-single-pairing fp6-save
+    short-single-pairing
+;
+: runtime-ab-cd-states ( script -- script )
     prepare-c-pair short-seed-state short-state-save
     op-1 op-rot op-rot short-seed-state short-state-restore
-    fp6-one short-shared-rounds fp6-save
+;
+: discard-runtime-pair-states ( script -- script )
+    fp6-save
     bsv-empty op-2drop 10 bsv-repeat-code bsv-cat-code
-    fp6-restore fp6-restore fp6-mul
+    fp6-restore
+;
+: runtime-proof-pairings ( -- script )
+    bsv-empty 624 read-runtime-packet read-runtime-statement runtime-gamma-pair fp6-save
+    runtime-ab-cd-states fp6-one short-shared-rounds discard-runtime-pair-states
+    fp6-restore fp6-mul
 ;
