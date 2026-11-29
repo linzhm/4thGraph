@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "archive_sha256": "23cc1864a2e46a2fcbe0729bccc235016e898c96596b4f83b4c39c39eca06c94",
+  "graph": {
+    "schema_version": 1,
+    "places": [
+      {
+        "name": "alice-300",
+        "type": "token-state",
+        "initial": 1,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "utxo",
+          "outpoint": "3a0bc89c359c6938096aac476398a0cbecb639c92ea0add9eb09e83899981fe8:1"
+        }
+      },
+      {
+        "name": "alice-200",
+        "type": "token-state",
+        "initial": 1,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "utxo",
+          "outpoint": "78b2f05551a61002860834ebe35c0dd015cff7d32d35a6f20fab41896061e625:1"
+        }
+      },
+      {
+        "name": "bob-150",
+        "type": "token-state",
+        "initial": 1,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "utxo",
+          "outpoint": "e064db2f57049494f1b9ad2ac378616bf979103a47b32eb7351769f4ffc833de:1"
+        }
+      },
+      {
+        "name": "bob-received",
+        "type": "token-state",
+        "initial": 0,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "utxo"
+        }
+      },
+      {
+        "name": "alice-change",
+        "type": "token-state",
+        "initial": 0,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "utxo"
+        }
+      },
+      {
+        "name": "carol-received",
+        "type": "token-state",
+        "initial": 0,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "utxo"
+        }
+      },
+      {
+        "name": "bob-change",
+        "type": "token-state",
+        "initial": 0,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "utxo"
+        }
+      },
+      {
+        "name": "t1-open-a",
+        "type": "evidence",
+        "initial": 1,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "evidence"
+        }
+      },
+      {
+        "name": "t1-open-b",
+        "type": "evidence",
+        "initial": 1,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "evidence"
+        }
+      },
+      {
+        "name": "t2-open-a",
+        "type": "evidence",
+        "initial": 1,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "evidence"
+        }
+      },
+      {
+        "name": "t2-open-b",
+        "type": "evidence",
+        "initial": 1,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "evidence"
+        }
+      },
+      {
+        "name": "t2-joint-share",
+        "type": "evidence",
+        "initial": 1,
+        "capacity": 1,
+        "metadata": {
+          "carrier": "evidence"
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "name": "t1",
+        "word": "ORDINARY-TRANSFER-2X2?",
+        "inputs": [
+          {
+            "name": "input_a",
+            "place": "alice-300",
+            "type": "token-state"
+          },
+          {
+            "name": "input_b",
+            "place": "alice-200",
+            "type": "token-state"
+          },
+          {
+            "name": "opening_a",
+            "place": "t1-open-a",
+            "type": "evidence"
+          },
+          {
+            "name": "opening_b",
+            "place": "t1-open-b",
+            "type": "evidence"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "output_a",
+            "place": "bob-received",
+            "type": "token-state"
+          },
+          {
+            "name": "output_b",
+            "place": "alice-change",
+            "type": "token-state"
+          }
+        ],
+        "metadata": {
+          "domains": [
+            "payer",
+            "receiver",
+            "holder"
+          ],
+          "archive_action": "alice-to-bob",
+          "transaction_id": "7c24c92c5d5f41c02ecd8a1479530b68c53e0405a6e3f596d25fc434d9a46184",
+          "input_vins": {
+            "input_a": 2,
+            "input_b": 3
+          },
+          "output_vouts": {
+            "output_a": 0,
+            "output_b": 1
+          },
+          "evidence_for": {
+            "opening_a": "input_a",
+            "opening_b": "input_b"
+          }
+        }
+      },
+      {
+        "name": "t2",
+        "word": "ORDINARY-TRANSFER-2X2?",
+        "inputs": [
+          {
+            "name": "input_a",
+            "place": "bob-received",
+            "type": "token-state"
+          },
+          {
+            "name": "input_b",
+            "place": "bob-150",
+            "type": "token-state"
+          },
+          {
+            "name": "opening_a",
+            "place": "t2-open-a",
+            "type": "evidence"
+          },
+          {
+            "name": "opening_b",
+            "place": "t2-open-b",
+            "type": "evidence"
+          },
+          {
+            "name": "private_share",
+            "place": "t2-joint-share",
+            "type": "evidence"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "output_a",
+            "place": "carol-received",
+            "type": "token-state"
+          },
+          {
+            "name": "output_b",
+            "place": "bob-change",
+            "type": "token-state"
+          }
+        ],
+        "metadata": {
+          "domains": [
+            "payer",
+            "receiver",
+            "holder"
+          ],
+          "archive_action": "bob-to-carol",
+          "transaction_id": "8df78099484fa3091e06451ca12728128b38115c9fa91a7e131e388131ab96ef",
+          "input_vins": {
+            "input_a": 2,
+            "input_b": 3
+          },
+          "output_vouts": {
+            "output_a": 0,
+            "output_b": 1
+          },
+          "evidence_for": {
+            "opening_a": "input_a",
+            "opening_b": "input_b"
+          },
+          "extra_evidence_ports": [
+            "private_share"
+          ]
+        }
+      }
+    ]
+  },
+  "requirements": {
+    "must_visit": [
+      "t1",
+      "t2"
+    ],
+    "targets": [
+      {
+        "place": "carol-received",
+        "outpoint": "8df78099484fa3091e06451ca12728128b38115c9fa91a7e131e388131ab96ef:0",
+        "state": {
+          "profile": "spv-token-prepared-lifecycle-v1",
+          "kind": 1,
+          "units": 350,
+          "nonce": 0,
+          "owner": "032fa2104d6b38d11b0230010559879124e42ab8dfeff5ff29dc9cdadd4ecacc3f",
+          "lock_sha256": "5dd33e144f274d0cae7acfabb00e4d00f99005b1ca19c473ed155634b371dc48",
+          "amount_sats": 1000
+        }
+      }
+    ]
+  },
+  "domains": [
+    {
+      "id": "payer",
+      "purpose": "construct",
+      "source": "forth/construct.fth",
+      "source_sha256": "e17c825cf4177e94b5a55ff3381274039f6dc6a53ebf37309cb717685ba4f3dd",
+      "word": "CONSTRUCT-ORDINARY"
+    },
+    {
+      "id": "receiver",
+      "purpose": "validate",
+      "source": "forth/validate.fth",
+      "source_sha256": "9e51c1bcb29cb1cabd078cad407401ce16f98880059e9211942566ad4f2dfffc",
+      "word": "ORDINARY-TRANSFER-2X2?"
+    },
+    {
+      "id": "holder",
+      "purpose": "authorize",
+      "source": "forth/authorize.fth",
+      "source_sha256": "31f1fd8f624245163d8b9b678ef12b3660b01533289ecfe17a885ef375d59244",
+      "word": "AUTHORIZE-ORDINARY"
+    }
+  ],
+  "joint_relations": [
+    {
+      "id": "joint-check",
+      "transition": "t2",
+      "participants": [
+        "payer",
+        "holder"
+      ],
+      "rules": [
+        {
+          "domain": "payer",
+          "word": "CONSTRUCT-ORDINARY"
+        },
+        {
+          "domain": "holder",
+          "word": "AGREE-ORDINARY"
+        }
+      ],
+      "inputs": [
+        {
+          "name": "received",
+          "port": "input_a",
+          "domain": "payer",
+          "visibility": "public",
+          "type": "outpoint"
+        },
+        {
+          "name": "other",
+          "port": "input_b",
+          "domain": "holder",
+          "visibility": "public",
+          "type": "outpoint"
+        },
+        {
+          "name": "approval_share",
+          "port": "private_share",
+          "domain": "holder",
+          "visibility": "private",
+          "type": "bytes"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "port": "output_a",
+          "visibility": "public",
+          "type": "bytes"
+        }
+      ],
+      "required": false
+    }
+  ]
+}

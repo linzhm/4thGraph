@@ -2,6 +2,8 @@
 
 [English](README.md) · [4thGraph](../README.zh-CN.md) · [架构](architecture.zh-CN.md) · [Forth 基线](language/README.md)
 
+合约语言设计规定如何由普通 Forth 词和显式合约库构造语义 CPN，并给出 Forth 2012 的可移植边界和交易规划、验证组合的推演示例。 [合约语言设计](language/contract-language.md)
+
 4thGraph 把 **Forth 规则、UTXO 交易计划和验证策略**放在一条构建流程里。开发者声明状态怎样推进、谁必须授权、哪些阶段可以独立提交。工具链据此生成锁与交易计划，再用可复放的交易数据衡量构建结果。
 
 [为什么选 Forth](#why-forth) · [CPN 交易计划](#cpn) · [验证编译与递归证明](#verification) · [自动构建和测量](#build-and-measure) · [文档索引](#documentation-index)
@@ -187,6 +189,14 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/poin
 | 选择、验证和复跑优化候选 | [Agent 开发与调优循环](#agent-tuning-loop) |
 | 用 Forth 写 BSV 合约 | [SDL 规范、语法书和标准库](language/README.md) |
 | 编译并复放交易工作流 | [CPN 规划、调优与验证](../skills/4thgraph/references/cpn.zh-CN.md) · [工具链手册](toolchain.md) · [Regtest 环境](infrastructure.md) · [Chronicle 回归测试](chronicle-regression.md) |
+| 检查外部提供的 CPN 路径 | [路径检查与 Script 复放](cpn-path-verification.zh-CN.md) |
+| 编译多方规则并检查绑定缺口 | [多方 Forth 离线夹具](cpn-joint-fixture.zh-CN.md) |
+| 复验双输入见证和输出绑定 | [离线绑定实验](cpn-bound-fixture.zh-CN.md) |
+| 区分同父与指定父交易 | [父交易锚点与编译诊断](cpn-parent-anchor.zh-CN.md) |
+| 编译多方有界整数公式 | [Forth 公式与 CPN 接线](cpn-forth-formulas.zh-CN.md) |
+| 表达线性整数和有理数关系 | [V1 线性关系与数值域](cpn-linear-v1.zh-CN.md) |
+| 组合绑定源码的复数二次关系 | [V2 复数二次示例](cpn-complex-quadratic-v2.zh-CN.md) · [确定性对照实验](cpn-deterministic-experiment.zh-CN.md) |
+| 用 Forth 求解 Q 线性关系并在 WASM 中独立验证证书 | [Q 求解和完备性证书检查](cpn-linear-q-certificate.zh-CN.md) · [原始 funding 交易复放](cpn-linear-raw-spend.zh-CN.md) |
 | 生成或验证证明 | [证明计数器](../projects/proof-counter/README.zh-CN.md) · [BLS12-381 Groth16](groth16-bls12-381.md) · [Winterfell SHA-256 STARK](../projects/stark-winterfell-sha256/README.zh-CN.md) |
 | 了解交易断言及逐迁移验证 | [工作流与验证统一设计](design/README.zh-CN.md) |
 | 接入钱包和签名器 | [钱包 SDK](../sdk/README.zh-CN.md) |

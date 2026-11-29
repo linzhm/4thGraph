@@ -4,10 +4,38 @@ import argparse
 import json
 from pathlib import Path
 
+# Source-bound Forth and algebra consumers share this CPN command namespace;
+# the planner retains its own commands and argv semantics.
+_FORTH_CPN_COMMANDS = {
+    "build-forth-quadratic": ("quadratic_package", "build_main"),
+    "solve-forth-quadratic": ("forth_quadratic", "main"),
+    "solve-forth-bivariate": ("bivariate_quadratic", "main"),
+    "compile-forth-diamond": ("forth_diamond_cli", "main"),
+    "compile-forth-cpn": ("forth_cpn_compile", "main"),
+    "evaluate-complex-wide": ("complex_wide_reference", "main"),
+    "verify-complex-quadratic": ("gaussian_certificate", "main"),
+    "evaluate-complex-quadratic": ("complex_quadratic", "main"),
+    "spend-linear-raw": ("linear_raw_spend", "main"),
+    "replay-linear-transaction": ("linear_transaction", "main"),
+    "solve-linear": ("linear_solver", "main"),
+    "verify-linear-certificate": ("linear_certificate", "main"),
+    "evaluate-linear": ("linear_constraints", "main"),
+    "evaluate-formulas": ("formula_constraints", "main"),
+    "check-bound-fixture": ("joint_binding", "main"),
+    "check-joint-fixture": ("joint_fixture", "main"),
+    "verify-path": ("path_verify", "main"),
+}
+
 
 def main(argv):
+    if argv and argv[0] in _FORTH_CPN_COMMANDS:
+        from importlib import import_module
+        module, name = _FORTH_CPN_COMMANDS[argv[0]]
+        return getattr(import_module(f"fourthgraph.workflow.{module}"), name)(argv[1:])
     cli = argparse.ArgumentParser(prog="4thgraph cpn", description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
+    for name in _FORTH_CPN_COMMANDS:
+        commands.add_parser(name, help="source-bound Forth/CPN workflow")
     commands.add_parser("plan", help="build and compare staged Script and proof candidates")
     commands.add_parser("tune", help="compare compiler lowering profiles across the same candidate plans")
     commands.add_parser("tune-model", help="lower a logical CPN and explore transaction and proof candidates")

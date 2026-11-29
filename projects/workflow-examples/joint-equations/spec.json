@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "witness": [
+    "x",
+    "y"
+  ],
+  "inputs": [
+    {
+      "port": "input_a",
+      "source": "forth/a.fth",
+      "word": "rule-a"
+    },
+    {
+      "port": "input_b",
+      "source": "forth/b.fth",
+      "word": "rule-b"
+    }
+  ],
+  "target": {
+    "vout": 0,
+    "amount": 9000,
+    "script_hex": "51",
+    "port": "joint_output"
+  },
+  "graph": {
+    "schema_version": 1,
+    "places": [
+      {
+        "name": "a-state",
+        "type": "utxo",
+        "initial": 1,
+        "capacity": 1
+      },
+      {
+        "name": "b-state",
+        "type": "utxo",
+        "initial": 1,
+        "capacity": 1
+      },
+      {
+        "name": "joint-result",
+        "type": "utxo",
+        "initial": 0,
+        "capacity": 1
+      }
+    ],
+    "transitions": [
+      {
+        "name": "joint",
+        "inputs": [
+          {
+            "name": "input_a",
+            "place": "a-state",
+            "type": "utxo"
+          },
+          {
+            "name": "input_b",
+            "place": "b-state",
+            "type": "utxo"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "joint_output",
+            "place": "joint-result",
+            "type": "utxo"
+          }
+        ]
+      }
+    ]
+  }
+}

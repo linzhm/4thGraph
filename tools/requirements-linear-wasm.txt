@@ -1,0 +1,2 @@
+# Python-only WASM build and execution for bounded exact Q certificates.
+wasmtime==39.0.0

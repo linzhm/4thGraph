@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md) · [4thGraph](../README.md) · [Architecture](architecture.md) · [Forth baseline](language/README.md)
 
+The contract language design describes how ordinary Forth words and an explicit contract library produce a semantic CPN. It defines the Forth 2012 portability boundary and includes worked examples for transaction planning and verification. [Contract language design](language/contract-language.en.md)
+
 4thGraph puts **Forth rules, UTXO transaction plans, and verification policies** in one build workflow. You describe how state moves, who must authorize each step, and which steps can be submitted independently. The toolchain produces locks and transaction plans, then measures the results with replayable transactions.
 
 [Why Forth](#why-forth) · [CPN transaction plans](#cpn) · [Verification and recursive proofs](#verification) · [Automate builds and measurements](#build-and-measure) · [Documentation index](#documentation-index)
@@ -187,6 +189,14 @@ All three plans pass the same 13 accepted and 13 rejected spends. The byte-ranke
 | Compare and replay optimization candidates | [Agent development and tuning loop](#agent-tuning-loop) |
 | Write Forth for BSV | [SDL specification, syntax, and standard library](language/README.md) |
 | Compile and replay a transaction workflow | [CPN plan, tune and verify](../skills/4thgraph/references/cpn.md) · [Toolchain guide](toolchain.md) · [Regtest infrastructure](infrastructure.md) · [Chronicle regression](chronicle-regression.md) |
+| Check an externally supplied CPN path | [Path checking and Script replay](cpn-path-verification.md) |
+| Compile party rules and inspect binding gaps | [Multi-party Forth offline fixture](cpn-joint-fixture.md) |
+| Replay two-input witness and output binding | [Offline binding experiment](cpn-bound-fixture.md) |
+| Distinguish same-parent and designated-parent policies | [Parent anchors and compiler diagnostics](cpn-parent-anchor.md) |
+| Compile multi-party bounded integer formulas | [Forth formulas and CPN wiring](cpn-forth-formulas.md) |
+| Describe linear integer and rational relations | [V1 linear relations and domains](cpn-linear-v1.md) |
+| Compose a source-bound complex quadratic relation | [V2 complex quadratic example](cpn-complex-quadratic-v2.md) · [Determinism experiment](cpn-deterministic-experiment.md) |
+| Solve Q linear relations in Forth and independently verify certificates in WASM | [Q solving and completeness certificate checking](cpn-linear-q-certificate.md) · [Raw funding transaction replay](cpn-linear-raw-spend.md) |
 | Generate or verify a proof | [Proof counter](../projects/proof-counter/README.md) · [BLS12-381 Groth16](groth16-bls12-381.md) · [Winterfell SHA-256 STARK](../projects/stark-winterfell-sha256/README.md) |
 | Understand transaction assertions and stage verification | [Workflow and verification design](design/README.md) |
 | Connect a wallet and signer | [Wallet SDK](../sdk/README.md) |

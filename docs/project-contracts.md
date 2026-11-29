@@ -2,6 +2,8 @@
 
 [简体中文](project-contracts.zh-CN.md)
 
+[Experimental design: composable verification targets and transaction runtime ABI](project-verification-abi.md)
+
 A project package pairs exact Script bytes, parameter slots, signing anchors, a fixture set, and a project WASM module. The manifest identifies the build and spending paths. The host opens the package approved by its digest and checks the actual parent output before requesting authorization. R1 ordinary payment and PELS Counter are the two fixture projects.
 
 ```sh

@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "graph": {
+    "schema_version": 1,
+    "places": [
+      {
+        "name": "shared_x",
+        "type": "cell",
+        "metadata": {
+          "kind": "variable",
+          "min": -10,
+          "max": 10
+        }
+      },
+      {
+        "name": "shared_y",
+        "type": "cell",
+        "metadata": {
+          "kind": "variable",
+          "min": -10,
+          "max": 10
+        }
+      },
+      {
+        "name": "a_total",
+        "type": "cell",
+        "metadata": {
+          "kind": "parameter",
+          "value": 9
+        }
+      },
+      {
+        "name": "b_total",
+        "type": "cell",
+        "metadata": {
+          "kind": "parameter",
+          "value": 14
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "name": "linear_a",
+        "word": "a-rule",
+        "inputs": [
+          {
+            "name": "x",
+            "place": "shared_x",
+            "type": "cell"
+          },
+          {
+            "name": "y",
+            "place": "shared_y",
+            "type": "cell"
+          },
+          {
+            "name": "total",
+            "place": "a_total",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "A",
+          "source": "forth/a.fth",
+          "arguments": [
+            "x",
+            "y",
+            "total"
+          ],
+          "accept": "zero"
+        }
+      },
+      {
+        "name": "linear_b",
+        "word": "b-rule",
+        "inputs": [
+          {
+            "name": "x",
+            "place": "shared_x",
+            "type": "cell"
+          },
+          {
+            "name": "y",
+            "place": "shared_y",
+            "type": "cell"
+          },
+          {
+            "name": "total",
+            "place": "b_total",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "B",
+          "source": "forth/b.fth",
+          "arguments": [
+            "x",
+            "y",
+            "total"
+          ],
+          "accept": "zero"
+        }
+      }
+    ]
+  },
+  "must_share": [
+    [
+      {
+        "transition": "linear_a",
+        "port": "x"
+      },
+      {
+        "transition": "linear_b",
+        "port": "x"
+      }
+    ],
+    [
+      {
+        "transition": "linear_a",
+        "port": "y"
+      },
+      {
+        "transition": "linear_b",
+        "port": "y"
+      }
+    ]
+  ]
+}

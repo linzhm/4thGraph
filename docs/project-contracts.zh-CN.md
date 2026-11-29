@@ -2,6 +2,8 @@
 
 [English](project-contracts.md)
 
+[实验设计：可组合验证目标与交易运行时 ABI](project-verification-abi.zh-CN.md)
+
 项目包将已编译的精确 Script、清单及对应 WASM 配对。下面以 R1 普通付款和 PELS Counter 为两个应用示例。
 
 ### 做一次构造测试

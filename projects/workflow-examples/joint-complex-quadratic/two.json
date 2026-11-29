@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "graph": {
+    "schema_version": 1,
+    "places": [
+      {
+        "name": "z_re",
+        "type": "cell",
+        "metadata": {
+          "kind": "variable",
+          "min": -10,
+          "max": 10
+        }
+      },
+      {
+        "name": "z_im",
+        "type": "cell",
+        "metadata": {
+          "kind": "variable",
+          "min": -10,
+          "max": 10
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "name": "a_real",
+        "word": "a-real",
+        "inputs": [
+          {
+            "name": "re",
+            "place": "z_re",
+            "type": "cell"
+          },
+          {
+            "name": "im",
+            "place": "z_im",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "A",
+          "source": "forth/a.fth",
+          "arguments": [
+            "re",
+            "im"
+          ],
+          "accept": "zero"
+        }
+      },
+      {
+        "name": "a_imag",
+        "word": "a-imag",
+        "inputs": [
+          {
+            "name": "re",
+            "place": "z_re",
+            "type": "cell"
+          },
+          {
+            "name": "im",
+            "place": "z_im",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "A",
+          "source": "forth/a.fth",
+          "arguments": [
+            "re",
+            "im"
+          ],
+          "accept": "zero"
+        }
+      },
+      {
+        "name": "b_real",
+        "word": "b-real",
+        "inputs": [
+          {
+            "name": "re",
+            "place": "z_re",
+            "type": "cell"
+          },
+          {
+            "name": "im",
+            "place": "z_im",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "B",
+          "source": "forth/b.fth",
+          "arguments": [
+            "re",
+            "im"
+          ],
+          "accept": "zero"
+        }
+      },
+      {
+        "name": "b_imag",
+        "word": "b-imag",
+        "inputs": [
+          {
+            "name": "re",
+            "place": "z_re",
+            "type": "cell"
+          },
+          {
+            "name": "im",
+            "place": "z_im",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "B",
+          "source": "forth/b.fth",
+          "arguments": [
+            "re",
+            "im"
+          ],
+          "accept": "zero"
+        }
+      }
+    ]
+  },
+  "must_share": [
+    [
+      {
+        "transition": "a_real",
+        "port": "re"
+      },
+      {
+        "transition": "a_imag",
+        "port": "re"
+      },
+      {
+        "transition": "b_real",
+        "port": "re"
+      },
+      {
+        "transition": "b_imag",
+        "port": "re"
+      }
+    ],
+    [
+      {
+        "transition": "a_real",
+        "port": "im"
+      },
+      {
+        "transition": "a_imag",
+        "port": "im"
+      },
+      {
+        "transition": "b_real",
+        "port": "im"
+      },
+      {
+        "transition": "b_imag",
+        "port": "im"
+      }
+    ]
+  ]
+}

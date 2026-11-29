@@ -1,5 +1,19 @@
 # 4thGraph Forth 基线 · Forth baseline
 
+[合约语言设计（设计基准）](contract-language.md) · [Contract language design](contract-language.en.md)
+
+[Forth 可移植性](forth-portability.md) · [Forth portability](forth-portability.en.md) · [语义推演](contract-examples.md) · [Worked examples](contract-examples.en.md)
+
+[有界精确三角函数](exact-trig.zh-CN.md) · [Bounded exact trigonometry](exact-trig.md)
+
+[有界精确指数与对数](exact-exp.zh-CN.md) · [Bounded exact exponential and logarithm](exact-exp.md)
+
+数学基础验收：一次构建二次方程包并换系数，再运行精确三角和指数对数词的复用测试。[中文步骤](../cpn-forth-formulas.zh-CN.md#数学基础验收) · [English steps](../cpn-forth-formulas.md#basic-math-acceptance)。这些是独立产物，不是单一全功能计算器包。
+
+Basic math acceptance builds the quadratic package once, varies its coefficients, and tests reuse of the exact trigonometric and exponential/logarithmic words. These are separate artifacts, not one all-purpose calculator package. [English steps](../cpn-forth-formulas.md#basic-math-acceptance) · [中文步骤](../cpn-forth-formulas.zh-CN.md#数学基础验收)
+
+[计数器与多阶段语义 CPN 探索](contract-exploration.md) · [Counter and multi-stage semantic CPN exploration](contract-exploration.en.md)
+
 4thGraph SDL 以 Forth 2012 的词和栈语义为基础，描述 BSV 锁定脚本、验证关系和多笔交易的依赖。工具链检查栈效果与数值范围，并按所选目标生成 Script、交易计划或电路。
 
 基线由以下三份文档系列组成。复跑时记录仓库提交、编译器版本和 `4thgraph --capabilities`，用实际版本定位支持范围。

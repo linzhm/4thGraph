@@ -1006,6 +1006,9 @@ def main(argv=None, *, cpn_action=None):
     if argv[:1] == ["cpn"] and cpn_action is None:
         from fourthgraph.workflow.cpn_cli import main as cpn_main
         return cpn_main(argv[1:])
+    if argv[:1] == ["contract"] and cpn_action is None:
+        from fourthgraph.workflow.contract_plan import main as contract_main
+        return contract_main(argv[1:])
     if argv[:1] == ["script-build"] and cpn_action is None:
         from fourthgraph.compiler.script_builder import main as script_build_main
         return script_build_main(argv[1:])
@@ -1023,7 +1026,7 @@ def main(argv=None, *, cpn_action=None):
         return experiment_main(argv[1:])
     cli = argparse.ArgumentParser(prog=f"{PROJECT_NAME} cpn {cpn_action}" if cpn_action else PROJECT_NAME,
                                   description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: cpn, experiment, script-build, pels-witness, preimage-constructor, curve-multiply."
+                                  epilog="Subcommands: cpn, contract, experiment, script-build, pels-witness, preimage-constructor, curve-multiply."
                                   if not cpn_action else None)
     cli.add_argument("source", type=Path, nargs="?")
     action = cli.add_mutually_exclusive_group()
@@ -1288,4 +1291,4 @@ def main(argv=None, *, cpn_action=None):
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
