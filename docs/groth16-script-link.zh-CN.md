@@ -22,3 +22,5 @@ PYTHONPATH=src:. python3 -m unittest -v tests.test_verifier_link
 `entry` 必须是非空字符串，指向验证器源码或其导入库中定义的 Forth 词，且该词的栈效应为 `( -- groth16-verified )`。
 
 此检查确认组件出现在 Script 指令边界，不能证明所有可能分支都会执行它或其结果不会被忽略。应用须强制使用验真结果，并将声明绑定到自己的交易和策略；还须按对应 Script 时代独立验证完整花费。本选项目前仅支持显式 CLI 构建，build-request 和固定 plan 尚不包含连接配置；它也不生成 WASM 或见证构造器。
+
+可用 `fp2_kernel_sha256` 固定随包提供的 Fp2 公式，值来自可信验证器构建清单。链接器使用同一份已核验字节编译，并始终报告其 SHA-256。未提供该字段的旧配置仍能构建，但不会强制使用某个 Fp2 摘要。

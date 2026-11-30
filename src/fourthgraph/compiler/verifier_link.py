@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fourthgraph.bsv.script import script_operations
 from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier
+from fourthgraph.verification.bls12381.field import read_fp2_source
 from fourthgraph.verification.bls12381.verifier import input_sources
 
 
@@ -27,7 +28,7 @@ class Groth16Link:
         config = json.loads(raw, object_pairs_hook=unique_fields)
         required = {'source', 'source_sha256', 'libraries', 'entry', 'verification_key',
                     'verification_key_sha256', 'public_inputs', 'script_era', 'witness_layout', 'arithmetic_plan'}
-        if not isinstance(config, dict) or set(config) != required:
+        if not isinstance(config, dict) or set(config) not in (required, required | {'fp2_kernel_sha256'}):
             raise ValueError('Groth16 link configuration requires exactly the documented fields')
         if not isinstance(config['libraries'], dict):
             raise ValueError('Groth16 libraries must be a name-to-SHA256 map')
@@ -41,9 +42,13 @@ class Groth16Link:
             raise ValueError('Groth16 Forth source SHA256 does not match configuration')
         if sha256(key_bytes).hexdigest() != config['verification_key_sha256']:
             raise ValueError('Groth16 verification key SHA256 does not match configuration')
+        fp2_source = read_fp2_source()
+        self.fp2_kernel_digest = sha256(fp2_source).hexdigest()
+        if 'fp2_kernel_sha256' in config and config['fp2_kernel_sha256'] != self.fp2_kernel_digest:
+            raise ValueError('Groth16 Fp2 kernel SHA256 does not match configuration')
         self.verifier = ForthVerifier(key_bytes, source_bytes, source_path=source, entry=entry,
                                       script_era=config['script_era'], witness_layout=config['witness_layout'],
-                                      plan=ArithmeticPlan(**config['arithmetic_plan']))
+                                      plan=ArithmeticPlan(**config['arithmetic_plan']), fp2_source=fp2_source)
         imports = {item.name: item.sha256 for item in self.verifier.libraries}
         if imports != config['libraries']:
             raise ValueError('Groth16 Forth library SHA256 set does not match configuration')
@@ -79,6 +84,7 @@ class Groth16Link:
     def describe(self):
         return {'configuration_sha256': self.config_digest, 'source_sha256': self.source_digest,
                 'verification_key_sha256': self.key_digest, 'script_era': self.era,
+                'fp2_kernel_sha256': self.fp2_kernel_digest,
                 'witness_layout': self.layout, 'entry': self.entry, 'public_inputs': self.public_inputs,
                 'script_bytes': len(self.component),
                 'script_sha256': sha256(self.component).hexdigest()}
