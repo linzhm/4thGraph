@@ -198,6 +198,7 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/poin
 | 选择、验证和复跑优化候选 | [Agent 开发与调优循环](#agent-tuning-loop) |
 | 用 Forth 写 BSV 合约 | [SDL 规范、语法书和标准库](language/README.md) |
 | 计算或验证有界线性关系 | [线性关系模型](cpn-linear-v1.zh-CN.md) · [Forth 求解与 WASM 证书校验](cpn-linear-q-certificate.zh-CN.md) |
+| 计算或验证有界复数二次关系 | [复数关系与证书](cpn-complex-quadratic-v2.zh-CN.md) · [谓词字节说明](cpn-complex-predicate-bytes.zh-CN.md) |
 | 编译并复放交易工作流 | [CPN 规划、调优与验证](../skills/4thgraph/references/cpn.zh-CN.md) · [工具链手册](toolchain.md) · [Regtest 环境](infrastructure.md) · [Chronicle 回归测试](chronicle-regression.md) |
 | 生成或验证证明 | [证明计数器](../projects/proof-counter/README.zh-CN.md) · [BLS12-381 Groth16](groth16-bls12-381.md) · [Winterfell SHA-256 STARK](../projects/stark-winterfell-sha256/README.zh-CN.md) |
 | 了解交易断言及逐迁移验证 | [工作流与验证统一设计](design/README.zh-CN.md) |

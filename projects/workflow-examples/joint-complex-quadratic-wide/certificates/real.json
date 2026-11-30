@@ -1,0 +1,33 @@
+{
+  "schema": "4thgraph.gaussian-roots/1",
+  "model_sha256": "4564be9fb0461dbe1e85c711b026788ef614fc84a0e6112aee03445dbfa3d7c0",
+  "rules": [
+    {
+      "name": "A",
+      "roots": [
+        [
+          0,
+          1099511627776
+        ],
+        [
+          0,
+          -1099511627776
+        ]
+      ]
+    },
+    {
+      "name": "B",
+      "roots": [
+        [
+          0,
+          1099511627776
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  ],
+  "intersection": []
+}

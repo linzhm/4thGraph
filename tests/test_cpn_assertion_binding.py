@@ -384,3 +384,30 @@ class CpnSharingAndConjunctionTests(unittest.TestCase):
                 self.assertIn('no local fallback', mapping['scope'])
                 self.assertTrue(mapping['diagnostics'])
                 self.assertTrue(all('not emitted' in e['enforcement'] for e in mapping['edges']))
+
+    @unittest.skipUnless(has_chain_gang(), 'requires pinned chain-gang')
+    def test_changing_only_b_forth_moves_common_root_to_minus_i(self):
+        from fourthgraph.workflow.complex_quadratic import describe
+
+        before_a = (self.folder / 'forth/a.fth').read_bytes()
+        before_graph = self.path.read_bytes()
+        source_b = self.folder / 'forth/b.fth'
+        before_b = source_b.read_text(encoding='utf-8')
+        self.assertIn('int- re int- im int+ ;', before_b)
+        self.assertIn('2 re int* im int* re int- im int- 1 int+ ;', before_b)
+        changed = (before_b.replace('int- re int- im int+ ;', 'int- re int- im int- ;')
+                   .replace('2 re int* im int* re int- im int- 1 int+ ;',
+                            '2 re int* im int* re int+ im int- 1 int- ;')
+                   .replace('z-i times z-1', 'z+i times z-1')
+                   .replace('z*z - z - i*z + i', 'z*z - z + i*z - i'))
+        source_b.write_text(changed, encoding='utf-8')
+        self.assertEqual((self.folder / 'forth/a.fth').read_bytes(), before_a)
+        self.assertEqual(self.path.read_bytes(), before_graph)
+        _, quadratic, _, _ = describe(self.path, 'complex')
+        self.assertEqual(quadratic['rules'][1]['coefficients'], [[1, 0], [-1, 1], [0, -1]])
+        model, _, mapping = self.compile_script()
+        script = bytes.fromhex(mapping['artifact']['script_hex'])
+        self.assertTrue(replay(script, [0, -1]))
+        self.assertFalse(replay(script, [0, 1]))
+        self.assertTrue(replay(script, [7, 8, 0, -1]))
+        self.assertEqual({r['party'] for r in model['rules']}, {'A', 'B'})

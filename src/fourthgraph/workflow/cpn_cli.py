@@ -7,6 +7,27 @@ from pathlib import Path
 
 def main(argv):
     # Explicit lazy imports make these independently usable in native bundles.
+    if argv and argv[0] == "build-forth-quadratic":
+        from fourthgraph.workflow.quadratic_package import build_main as run_build_quadratic
+        return run_build_quadratic(argv[1:])
+    if argv and argv[0] == "solve-forth-quadratic":
+        from fourthgraph.workflow.forth_quadratic import main as run_solve_quadratic
+        return run_solve_quadratic(argv[1:])
+    if argv and argv[0] == "solve-forth-bivariate":
+        from fourthgraph.workflow.bivariate_quadratic import main as run_bivariate
+        return run_bivariate(argv[1:])
+    if argv and argv[0] == "compile-forth-diamond":
+        from fourthgraph.workflow.forth_diamond_cli import main as run_diamond
+        return run_diamond(argv[1:])
+    if argv and argv[0] == "evaluate-complex-wide":
+        from fourthgraph.workflow.complex_wide_reference import main as run_wide
+        return run_wide(argv[1:])
+    if argv and argv[0] == "verify-complex-quadratic":
+        from fourthgraph.workflow.gaussian_certificate import main as run_verify_complex
+        return run_verify_complex(argv[1:])
+    if argv and argv[0] == "evaluate-complex-quadratic":
+        from fourthgraph.workflow.complex_quadratic import main as run_complex
+        return run_complex(argv[1:])
     if argv and argv[0] == "evaluate-linear":
         from fourthgraph.workflow.linear_constraints import main as run_linear
         return run_linear(argv[1:])
@@ -27,6 +48,13 @@ def main(argv):
         return run_formulas(argv[1:])
     cli = argparse.ArgumentParser(prog="4thgraph cpn", description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("build-forth-quadratic", help="build a bounded quadratic checker package")
+    commands.add_parser("solve-forth-quadratic", help="solve and certify a bounded quadratic")
+    commands.add_parser("solve-forth-bivariate", help="solve two bounded bivariate equations")
+    commands.add_parser("compile-forth-diamond", help="compile a bounded Forth assertion diamond")
+    commands.add_parser("evaluate-complex-wide", help="evaluate the bounded wide complex reference")
+    commands.add_parser("verify-complex-quadratic", help="verify a complex quadratic certificate")
+    commands.add_parser("evaluate-complex-quadratic", help="evaluate a complex quadratic relation")
     commands.add_parser("evaluate-linear", help="evaluate source-bound linear constraints")
     commands.add_parser("verify-linear-certificate", help="verify a bounded rational linear certificate")
     commands.add_parser("solve-linear", help="solve a bounded rational linear system and verify its certificate")
