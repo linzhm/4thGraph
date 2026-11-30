@@ -27,6 +27,21 @@ Change the argument to `bytes` and the definition is rejected at `1+`. Run `4thg
 
 Start with base storage, add a representation or range invariant, and give the type a checked construction path. For example, a proposed hash type can use bytes; a width check establishes shape, a hashing word can construct a digest, and an equality assertion can check it against an approved commitment. These are different guarantees. Accepting a typed argument at an external boundary requires the appropriate check on untrusted bytes; a static annotation by itself does not supply it. General user-defined domain types are a design direction, not claimed as implemented.
 
+
+## Structured interfaces: records, not bare stacks
+
+Use named product types at public boundaries. This is the proposed first set of records, not new Forth syntax or a claim that the compiler already supports records:
+
+| Record | Fields and contract |
+| --- | --- |
+| Outpoint | Transaction ID (32 bytes) and output index (u32). Declare which encoding is used at each wire boundary. |
+| SpendInput | Previous outpoint and sequence (u32). The unlocking script is assembled from a separately declared witness, not supplied as a business value. |
+| TxOutput | Value in satoshis and locking Script bytes. Enforce the ledger amount range; a token quantity is a separate field/type. |
+| ResolvedPrevout | Outpoint and previous output. Amount and lock are properties of the resolved output, not fields of the input on the wire. Identifying the record does not authenticate it. |
+| Transition interface | Named, ordered input ports and output ports, each with a type, visibility and cardinality; separately identify authorization requests and proof/witness inputs. |
+
+Forth can have a field constructor and accessor words with checked stack effects. The compiler may lower a record to several stack values or an explicit byte encoding. A native struct layout, pointers or implicit padding must not become a wire or WASM ABI. One canonical record description should drive the compiler's flattening order, ABI field codecs, manifest slots and CPN port types. Missing, reordered or misencoded fields should be rejected at the relevant boundary; authorization and chain provenance still require separate enforcement. Start with an Outpoint and one spend/output fixture, so the format can be checked end-to-end before generalizing.
+
 ## Library and build contracts
 
 For every public word record its stack effect, byte/number representation, bounds, failure behavior, execution phase, supported target/era and a conformance test. Organize the library into value operations, BSV operations, transaction binding, and verifier adapters. Use `REQUIRE` and track the exact code used by a build. Reuse [the standard library catalog](stdlib.md); do not reproduce it in the compiler or an application.
