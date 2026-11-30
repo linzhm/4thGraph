@@ -31,16 +31,10 @@ PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public --script
 PYTHONPATH=src:. python3 "$project/reference/build.py" --dynamic-public --script-only --public-plan compact-fused --verification-key "$out/vk.json" --output "$out/bundle-fused"
 export PYTHONPATH=src:.
 project=projects/groth16-bls12-377
-release="$project/versions/v0.6.0/project-abi-v1"
-fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
 out=workspace/bls12-377-acceptance
-mkdir -p "$out"
-unzip "$release/five-input.zip" -d "$out/approved"
-approved=$(jq -r '.profiles["5"].manifest_sha256' "$release/index.json")
-python3 "$project/reference/replay_public.py" --public-plan compact-fused \
-  --fixture "$fixture" --bundle "$out/approved" --approved-manifest-sha256 "$approved" \
-  --output "$out/replay"
-python3 "$project/reference/chain_gang_fixture.py" run --output "$out/raw-chain-gang.json"
+python3 "$project/reference/replay_public.py" --archived-arity 1 --output "$out/arity-1" && \
+  python3 "$project/reference/replay_public.py" --archived-arity 5 --output "$out/arity-5" && \
+  python3 "$project/reference/chain_gang_fixture.py" run --output "$out/raw-chain-gang.json"
 ```
 
 用 Python 编译 Script 和生成证明包，用 Node.js 运行已批准的 WASM，并用固定版本的 chain-gang 验收。Go 用于源码重建 WASM，也可用于可选的原生 gnark 夹具生成。 [环境配置](docs/verification.zh-CN.md) · [chain-gang 原始交易验收夹具](docs/verification.zh-CN.md#chain-gang-原始交易验收夹具)

@@ -7,6 +7,8 @@ from pathlib import Path
 from random import Random
 import shutil
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
@@ -35,6 +37,21 @@ class BLS12377Tests(unittest.TestCase):
     def setUpClass(cls):
         raw = (PROJECT / "versions/v0.1.0/fixture.json").read_bytes()
         cls.fixture = json.loads(raw)["bls12_377"]
+
+    def test_archived_replay_rejects_profile_overrides(self):
+        launcher = PROJECT / "reference/replay_public.py"
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "replay"
+            for arguments in (("--fixture", "other.json"), ("--public-plan", "baseline"), ("--legacy",),
+                              ("--approved-manifest-sha256", "00" * 32)):
+                with self.subTest(arguments=arguments):
+                    result = subprocess.run(
+                        [sys.executable, str(launcher), "--archived-arity", "1", "--output", str(output), *arguments],
+                        capture_output=True, text=True, timeout=15,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn("fixes the fixture, arithmetic plan and v1 package approval", result.stderr)
+                    self.assertFalse(output.exists())
 
     @unittest.skipUnless(shutil.which("node"), "requires Node WASI")
     def test_archived_legacy_reactor_requires_the_project_runner(self):
