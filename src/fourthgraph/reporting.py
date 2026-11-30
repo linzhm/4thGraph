@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.workflow.protocol import (
     CANDIDATE_ORDER, OBJECTIVES, PROJECT_NAME, RANK_ORDER, artifact_digest, candidate_rank, search_selection,
     normalize_target, select_candidate,
@@ -37,13 +38,13 @@ def output_matches(output, expected):
     return output.value == expected["satoshis"] and output.script == bytes.fromhex(expected["script_hex"])
 
 
-def transaction_from_record(row):
+def transaction_from_record(row, *, node_observed=True):
     tx = Transaction.parse(bytes.fromhex(row["raw"]))
     previous = [f"{item.txid[::-1].hex()}:{item.vout}" for item in tx.inputs]
     if (row["txid"] != tx.txid() or row["bytes"] != len(tx.serialize()) or row["previous"] != previous
             or row["transaction_version"] != tx.version):
         raise ValueError("recorded transaction metadata does not match the raw transaction")
-    if len(row["bsv_node"]["input_scripts"]) != len(tx.inputs):
+    if node_observed and len(row["bsv_node"]["input_scripts"]) != len(tx.inputs):
         raise ValueError("recorded Node verdicts do not match the input count")
     return tx
 
@@ -60,6 +61,27 @@ def control_passed(name, row):
     return (bool(node["input_scripts"]) and all(flag is live_only for flag in node["input_scripts"])
             and node["mempool"] is False and node["mined"] is False
             and node.get("rpc_code") == (-25 if live_only else -26) and row["chain_gang"]["transaction"] is False)
+
+
+def cpn_receipt_scope(receipt):
+    if receipt.get("schema_version") != 1:
+        raise ValueError("expected a version 1 CPN replay receipt")
+    scope = receipt.get("evidence_scope", "regtest")
+    if scope not in ("regtest", "synthetic"):
+        raise ValueError(f"unknown CPN replay evidence scope {scope!r}")
+    return scope
+
+
+def cpn_recorded_verdict(row, scope, *, control=None):
+    expected = control is None
+    if scope == "regtest":
+        return positive_passed(row) if expected else control_passed(control, row)
+    chain = row["chain_gang"]
+    if "bsv_node" in row or chain["transaction"] is not expected:
+        return False
+    if expected:
+        return chain["error"] is None
+    return is_chain_gang_script_rejection(ValueError(chain["error"]))
 
 
 def measure_case(case, artifact, bootstrap):

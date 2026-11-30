@@ -1,0 +1,139 @@
+{
+  "evidence_scope": "synthetic",
+  "compiler_version": "0.2.7",
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "bsv_node": "not run",
+  "current_u32": 19,
+  "next_u32": 20,
+  "route": "settle",
+  "sighash": "41",
+  "optimization": "stack",
+  "target": "both",
+  "transaction_version": 2,
+  "imports": {
+    "std/bsv": "92f4510c9d3e8e0371d9b41d08f9f7e639324c9795e6d0a1c3f9779e9179b404",
+    "counter.fth": "1fbeee94c39c9b70105c6620893d1ab73b5bf30a193f3b6833d1639c702d96ef"
+  },
+  "logical_graph_sha256": "2bf3901f98cc7ad4607cb4a8d2f76e718842a53d60d46dbc42e4e80ff15f141e",
+  "cases": {
+    "direct": {
+      "source_sha256": "c655d034f58986f257c1da9f6642136b1ebf9d075b061889875b0cc1c362016f",
+      "candidate": "path/direct",
+      "canonical_candidate": "fused/script",
+      "candidate_artifact_sha256": "f8f7311918592fd5ab5e2cda03a12cef206f077487102d045ead1e36435f6944",
+      "receipt_build_sha256": "d384d3aa54f635098b939832346c74ed59577514812551dfe029d54d369dc8ae",
+      "logical_edge_carrier": "same-input Script stack",
+      "transaction_graph_sha256": "1fc47423b328cdc46d3898574bcd9ac0b3a9c8c461a62137965392ee11290f07",
+      "plan_sha256": "35523d2806384bab31854f268e4e5be5ac77d7bb5f31e2ed5698dd8340db487b",
+      "estimated_path_bytes": 1403,
+      "measured_path_bytes": 1399,
+      "transactions": {
+        "deploy": {
+          "bytes": 1051,
+          "chain_gang": true,
+          "inputs": [
+            {
+              "lock_bytes": 35,
+              "prevout": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44:0",
+              "witness_bytes": 72
+            }
+          ],
+          "txid": "69b9b66ba631bd360fce38d7deb28b8e6600eca5dd0c97be3c4ae11b442be6fe"
+        },
+        "fused": {
+          "bytes": 348,
+          "chain_gang": true,
+          "inputs": [
+            {
+              "lock_bytes": 917,
+              "prevout": "69b9b66ba631bd360fce38d7deb28b8e6600eca5dd0c97be3c4ae11b442be6fe:0",
+              "witness_bytes": 203
+            }
+          ],
+          "txid": "308404f52cb69d9237432ffe18f02015b4e06a08ab97310b08cedf725deaf7ae"
+        }
+      },
+      "reordered_outputs": {
+        "txid": "5ffeb7763386dba624e6cac30379b32f0146e1a7da6aba0d97cb5929c280b44a",
+        "bytes": 348,
+        "verdict": "rejected",
+        "reason": "Error evaluating the script `Top of stack is false`"
+      }
+    },
+    "handoff": {
+      "source_sha256": "c655d034f58986f257c1da9f6642136b1ebf9d075b061889875b0cc1c362016f",
+      "candidate": "path/handoff",
+      "canonical_candidate": "serial/script",
+      "candidate_artifact_sha256": "5cadaa9c119305d4b6d0dee5b0b17ff5496f3331cea50a6bad2f82a2e2d7d2a6",
+      "receipt_build_sha256": "d0f29c20e592fe0bc882163012e0597887017a6e7258e17393f073a144512114",
+      "logical_edge_carrier": "continuation prevout",
+      "transaction_graph_sha256": "5083fd05f4f02329fc80d92789c5e28842050caf38287d5ec392b7cb54040cad",
+      "plan_sha256": "450e654778cad2604957f29e5e7906820fb6988cddcc22447d40694024f6adcb",
+      "estimated_path_bytes": 4356,
+      "measured_path_bytes": 4352,
+      "continuation_prevout": "01b7098f8cecf7fd0d8cfb2c3306fb695a3780afd03366d2dca8ad625d6152d4:0",
+      "transactions": {
+        "deploy": {
+          "bytes": 1806,
+          "chain_gang": true,
+          "inputs": [
+            {
+              "lock_bytes": 35,
+              "prevout": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44:0",
+              "witness_bytes": 73
+            }
+          ],
+          "txid": "a6c9908c31d7c80213f814b805294f6762cd10b6eba60f2f25dcfeb352a6bbd8"
+        },
+        "advance": {
+          "bytes": 1133,
+          "chain_gang": true,
+          "inputs": [
+            {
+              "lock_bytes": 1671,
+              "prevout": "a6c9908c31d7c80213f814b805294f6762cd10b6eba60f2f25dcfeb352a6bbd8:0",
+              "witness_bytes": 130
+            }
+          ],
+          "txid": "01b7098f8cecf7fd0d8cfb2c3306fb695a3780afd03366d2dca8ad625d6152d4"
+        },
+        "decide": {
+          "bytes": 1413,
+          "chain_gang": true,
+          "inputs": [
+            {
+              "lock_bytes": 941,
+              "prevout": "01b7098f8cecf7fd0d8cfb2c3306fb695a3780afd03366d2dca8ad625d6152d4:0",
+              "witness_bytes": 1266
+            }
+          ],
+          "txid": "4a1162667864ef911f4891ac4d3e7d6742e0bc194f4cb0655f3a20a287f5580a"
+        }
+      },
+      "reordered_outputs": {
+        "txid": "33555245f18c9ac6e1bb04a513a9cb34eb040ccaea84a3242bcd3d4f23033527",
+        "bytes": 1412,
+        "verdict": "rejected",
+        "reason": "Error evaluating the script `Top of stack is false`"
+      }
+    },
+    "atomic-direct": {
+      "source_sha256": "9d13cfe16f1e8be8ef6888c98c1a031839f05b353f4ad79f251641079b6817b1",
+      "candidate": "path/direct",
+      "canonical_candidate": "fused/script",
+      "candidate_artifact_sha256": "e956c12cdfd3d76e180e6e90918eb6669cfd96bf0ff5d55024ca39aa10e79a69",
+      "receipt_build_sha256": "0f7f63b5fbd1eaf0955dec82454ec1100cd9f77803fdd52564836cbc69e35cfb",
+      "logical_edge_carrier": "same-input Script stack",
+      "transaction_graph_sha256": "1fc47423b328cdc46d3898574bcd9ac0b3a9c8c461a62137965392ee11290f07",
+      "plan_sha256": "35523d2806384bab31854f268e4e5be5ac77d7bb5f31e2ed5698dd8340db487b",
+      "estimated_path_bytes": 1403,
+      "measured_path_bytes": 1399,
+      "layout_policy_added": "atomic: advance decide ;",
+      "excluded_handoff": "atomicity_required",
+      "same_signed_path_and_control_as_direct": true
+    }
+  }
+}

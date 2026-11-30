@@ -6,7 +6,8 @@
     "bls12381-counter.json"
   ],
   "evidence": [
-    "measurements.json"
+    "measurements.json",
+    "cpn-layout-comparison.json"
   ],
   "integration": "reference/fixed-statement/README.md#\u590d\u73b0",
   "build": "PYTHONPATH=src:. python -m fourthgraph.verification.circuit_backend projects/proof-counter/verify-state.fth --output /tmp/counter.circom",

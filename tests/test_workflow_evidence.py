@@ -4,14 +4,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from hashlib import sha256
 import json
+import os
 import re
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
+from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.transaction import Output, Transaction
 from fourthgraph.compiler.source import CompileError, SourceCompiler
 from fourthgraph.replay.cpn_receipt import _check_scripts
 from fourthgraph.replay.workflow import TestKeys
+from fourthgraph.reporting import output_matches, transaction_from_record
 from fourthgraph.verification.circuit_backend import emit_stage_circuit
 from fourthgraph.verification.lineage import lineage_statement
 from fourthgraph.workflow.cpn_workbench import carried_state, export_designer, export_workbench
@@ -26,7 +31,7 @@ class ReceiptScriptTests(unittest.TestCase):
         tx = Transaction((), ())
         with patch("fourthgraph.replay.cpn_receipt.validate_at_heights") as validate:
             validate.side_effect = ValueError("Error evaluating the script `OP_VERIFY failed`")
-            self.assertTrue(_check_scripts(tx, [], {}, expected=False))
+            self.assertEqual(_check_scripts(tx, [], {}, expected=False), str(validate.side_effect))
             with self.assertRaisesRegex(ValueError, "chain-gang rejected"):
                 _check_scripts(tx, [], {}, expected=True)
             for error in (RuntimeError("engine unavailable"), ValueError("invalid context")):
@@ -37,6 +42,46 @@ class ReceiptScriptTests(unittest.TestCase):
             validate.side_effect = None
             with self.assertRaisesRegex(ValueError, "chain-gang accepted control"):
                 _check_scripts(tx, [], {}, expected=False)
+
+
+class SyntheticReplayTests(unittest.TestCase):
+    def test_counter_demo_replays_both_carriers_and_the_policy_control(self):
+        if chain_metadata()["commit"] != CONTEXT_PIN:
+            self.skipTest("requires the pinned chain-gang build")
+        root = SOURCE.parents[2]
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+            result = subprocess.run(["bash", "tools/cpn_demo.sh", "--synthetic", directory], cwd=root,
+                                    env={**os.environ, "CPN_PYTHON": sys.executable},
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            def read(name):
+                return json.loads((out / f"{name}.json").read_bytes())
+
+            direct, handoff, atomic = (read(f"{name}-receipt") for name in ("direct", "handoff", "atomic-direct"))
+            self.assertEqual((out / "workflow.fth").read_bytes(), SOURCE.read_bytes())
+            for name, receipt in zip(("direct", "handoff", "atomic-direct"), (direct, handoff, atomic), strict=True):
+                self.assertEqual(receipt["evidence_scope"], "synthetic")
+                verified = read(f"{name}-verified")
+                self.assertEqual(verified["bsv_node"], "not run")
+                self.assertEqual(verified["controls"], {"reordered_outputs": "rejected"})
+                terminal = transaction_from_record(receipt["spends"][-1], node_observed=False)
+                self.assertTrue(output_matches(terminal.outputs[0], receipt["build"]["terminal_outputs"]["settle"]))
+                self.assertEqual(carried_state(terminal.outputs[1], "receipt", "", receipt["build"])["state_u32"], 20)
+
+            (advance, decide) = handoff["spends"]
+            state_tx = transaction_from_record(advance, node_observed=False)
+            self.assertEqual(decide["previous"], [f"{state_tx.txid()}:0"])
+            self.assertEqual(carried_state(state_tx.outputs[0], "state", "advance", handoff["build"])["state_u32"], 20)
+            self.assertEqual([row["step"] for row in direct["spends"]], ["fused"])
+            for field in ("plan_sha256", "transaction_graph", "word_builds"):
+                self.assertEqual(direct["build"][field], atomic["build"][field])
+            self.assertNotEqual(direct["build"]["artifact_sha256"], atomic["build"]["artifact_sha256"])
+            self.assertEqual(direct["spends"][0]["raw"], atomic["spends"][0]["raw"])
+            excluded = atomic["build"]["schedule_explanation"]["candidates"]["path/handoff"]
+            self.assertFalse(excluded["eligible"])
+            self.assertEqual(excluded["exclusions"][0]["code"], "atomicity_required")
 
 
 class WorkflowEvidenceTests(unittest.TestCase):
