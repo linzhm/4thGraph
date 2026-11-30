@@ -7,7 +7,7 @@
 | 路线 | 已有结果与范围 |
 | --- | --- |
 | [#178 单币归档](single-token-archive-replay.md) | 已合入 develop。重放两笔各 300 单位的 `1→1` 历史付款。第二笔实际花第一笔的 vout 1，三项实际输入均通过固定版 chain-gang，每笔完整交易包 397,971 B。复验覆盖归档 Script 与包含。 |
-| [#154 Lean](https://github.com/linzhm/4thGraph/blob/2457e059364ae0bbbf3997b192c7ba3db073a104/projects/spv-token/audit/README.md) | 开放、未合并。Lean 4.34.0 验证有限抽象图中的手续费后裔和未认证父输入规则，具体 Script 与链上执行需另证。 |
+| [#154 Lean](https://github.com/linzhm/4thGraph/blob/2457e059364ae0bbbf3997b192c7ba3db073a104/projects/spv-token/audit/README.md) | 已通过 [#154](https://github.com/linzhm/4thGraph/pull/154) 合入 `spv-token/develop`。Lean 4.34.0 验证有限抽象图中的手续费后裔和未认证父输入规则，具体 Script 与链上执行需另证。 |
 | [#152 验证器链接](https://github.com/linzhm/4thGraph/tree/862497d933ed1ca5ddca7bcf0965093971c08e8b)与 [#153 Forth 参考](https://github.com/linzhm/4thGraph/tree/53280805ef4bc0ffd91f9ecd42c3faa906f96f39/projects/spv-token) | 固定版本有通用 Groth16 链接器和两笔历史付款的锁重建。移植到 develop 仍需审查编译器依赖。 |
 | [BN254 分层 P22](https://github.com/linzhm/4thGraph/tree/73ba2848f97034888934871fa3597b23e5a81f45/projects/spv-token/research/phase1-provenance/versions/lab-v1/bn-proofs) | 两笔不同铸造合流后，同一把后继 VK 连续两次过账。双父、合流和重复步骤分别为 3,290,435、3,111,446、3,493,978 行，均在 2²² 内。 |
 | [Cardano P23](https://github.com/linzhm/4thGraph/blob/73ba2848f97034888934871fa3597b23e5a81f45/projects/spv-token/research/phase1-provenance/versions/lab-v1/p23/phase1bridge/join-resources/results.json) | BLS12-381 原生双父合流 6,219,600 行、2²³ 域。Cardano 公开一阶段配合本地二阶段实际出证。后继真的消费该父证，3,144,294 行，使用单独的本地测试参数。 |
