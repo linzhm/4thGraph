@@ -65,6 +65,18 @@ The same contract must be reviewable whether a person or an agent writes it. Mod
 
 Every comparable test run should retain the source, dependency, compiler, fixture and candidate identities; the target and tool versions; the command and outcome for each case; and the measured costs under a named baseline. Start with script and witness bytes by role or node, transaction count and dependency depth. If the backend exposes them, measure peak stack items/bytes, circuit size, proof bytes, prover/verifier time, and runtime environment. Separate estimates from measurements and report skipped or unavailable metrics explicitly. Only rank candidates after they pass the same correctness and resource gates. Reuse existing build and replay reports rather than creating another manually maintained source of truth.
 
+### Inspect a node without reading the entire build
+
+Start with a node and its adjacent edges. The compact view must be enough to answer: which typed values are consumed and produced, which assertion and authorization apply, which checks are enforced by the selected target, and what remains unbound or unverified. Include source and artifact references for drill-down. Do not put full Script, transaction or proof bytes in the compact view by default. The projection must preserve missing bindings and unavailable evidence; a local view is not a global proof.
+
+The current `contract` command provides a starting example:
+
+```sh
+4thgraph contract projects/workflow-examples/contract-counter.fth --entry COUNTER --value 4 --role holder
+```
+
+`COUNTER` consumes `current: u32` and produces `next: u32` at `counter-state`, with `advance?` and role `holder`. Simulation returns `next = 5`; without the role it waits. The report points back to the source and explicitly provides no Script, signature or transaction binding. The general compact inspector described above is an acceptance criterion, not a new CLI capability in this document.
+
 ## First workflow: edit, build, replay, compare
 
 Use one small Forth program and one set of known-answer fixtures to test developer effort. The target is one runnable workflow: edit only the Forth contract, build the candidate, assemble the spend and replay the actual bytes with the independently pinned chain-gang engine, then compare with the baseline. Include one expected acceptance and one expected rejection. Report the source assertion and graph edge or transaction slot when there is a diagnostic. Keep Script rejection, assembly failure and engine error separate. A regtest node provides separate evidence for broadcast and inclusion; offline replay does not claim either.
