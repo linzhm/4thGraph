@@ -130,7 +130,7 @@ class ScriptBuilder(SourceCompiler):
 
 
 def main(argv=None):
-    """Compile a parameterless Forth Script constructor without a project backend."""
+    """Compile a Forth Script constructor without a project backend."""
     import argparse
     from hashlib import sha256
     import json
@@ -139,9 +139,20 @@ def main(argv=None):
     parser.add_argument("source", type=Path)
     parser.add_argument("--entry", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--bind-bytes-file", action="append", default=[], metavar="NAME=PATH",
+                        help="bind a declared byte parameter from a file; repeat for each parameter")
     args = parser.parse_args(argv)
     try:
-        script = ScriptBuilder.from_file(args.source).emit(args.entry)
+        bindings = {}
+        for binding in args.bind_bytes_file:
+            name, separator, filename = binding.partition("=")
+            if not name or not separator or not filename:
+                raise CompileError("--bind-bytes-file requires NAME=PATH")
+            name = name.casefold()
+            if name in bindings:
+                raise CompileError(f"duplicate byte binding {name!r}")
+            bindings[name] = Path(filename).read_bytes()
+        script = ScriptBuilder.from_file(args.source, bindings=bindings).emit(args.entry)
         args.output.write_bytes(script)
     except (OSError, ValueError) as error:
         parser.error(str(error))
