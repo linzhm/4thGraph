@@ -83,6 +83,67 @@ class SyntheticReplayTests(unittest.TestCase):
             self.assertFalse(excluded["eligible"])
             self.assertEqual(excluded["exclusions"][0]["code"], "atomicity_required")
 
+    def test_fixed_start_demo_checks_both_replayed_states_before_comparing_bytes(self):
+        if chain_metadata()["commit"] != CONTEXT_PIN:
+            self.skipTest("requires the pinned chain-gang build")
+        root = SOURCE.parents[2]
+        env = {**os.environ, "CPN_PYTHON": sys.executable, "PYTHONPATH": str(root / "src")}
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+
+            def run(*command):
+                return subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=30)
+
+            result = run("bash", "tools/cpn_demo.sh", "--fixed-start", directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            comparison = json.loads((out / "comparison.json").read_bytes())
+            self.assertEqual(comparison["status"], "comparable")
+            left, right = comparison["baseline"], comparison["candidate"]
+            self.assertEqual(left["start_id"], comparison["expected_start_id"])
+            self.assertEqual(left["start_id"], right["start_id"])
+            self.assertEqual(left["start"], json.loads((out / "starting-fixture.json").read_bytes()))
+            self.assertEqual(right["transaction_order"], ["deploy", "advance", "decide"])
+            self.assertEqual(comparison["measured_path_delta_bytes"],
+                             right["measured_path_bytes"] - left["measured_path_bytes"])
+
+            def compare(other, fixture=out / "starting-fixture.json"):
+                result = run(sys.executable, "-m", "fourthgraph.workflow.protocol", "cpn", "verify",
+                             str(out / "direct-receipt.json"), "--report", str(out / "report.json"),
+                             "--compare-start", str(other),
+                             "--starting-fixture", str(fixture))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["status"], "not_comparable")
+                self.assertNotIn("measured_path_delta_bytes", report)
+                return report
+
+            # The same transactions still validate after this post-activation height shift.
+            # Their starting rule contexts differ despite the identical prevout bytes.
+            handoff = json.loads((out / "handoff-receipt.json").read_bytes())
+            handoff["bootstrap"]["height"] += 1
+            for row in (handoff["deployment"], *handoff["spends"], *handoff["rejections"].values()):
+                context = row["validation_context"]
+                context["spend_height"] += 1
+                context["utxo_heights"] = [height + 1 for height in context["utxo_heights"]]
+            shifted = out / "shifted-context.json"
+            shifted.write_text(json.dumps(handoff))
+            self.assertEqual(compare(shifted)["reasons"], ["starting_state_mismatch", "starting_fixture_mismatch"])
+            self.assertEqual(compare(out / "atomic-direct-receipt.json")["reasons"], ["workload_or_policy_mismatch"])
+
+            modified = left["start"]
+            modified["ordered_utxos"][0]["satoshis"] += 1
+            wrong_fixture = out / "wrong-amount.json"
+            wrong_fixture.write_text(json.dumps(modified))
+            self.assertEqual(compare(out / "handoff-receipt.json", wrong_fixture)["reasons"],
+                             ["starting_fixture_mismatch"])
+            result = run(sys.executable, "-m", "fourthgraph.workflow.protocol", "cpn", "replay",
+                         str(out / "workflow.fth"), "--report", str(out / "report.json"),
+                         "--backend-catalog", str(out / "catalog.json"), "--candidate", "path/direct",
+                         "--synthetic", "--starting-fixture", str(wrong_fixture), "--output", str(out / "invalid.json"))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("starting fixture does not match", result.stderr)
+            self.assertFalse((out / "invalid.json").exists())
+
 
 class WorkflowEvidenceTests(unittest.TestCase):
     def setUp(self):

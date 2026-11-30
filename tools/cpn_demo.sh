@@ -5,7 +5,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mode=mixed
 default_out="$root/workspace/cpn-demo"
 case ${1:-} in
-  --synthetic|--regtest)
+  --synthetic|--regtest|--fixed-start)
     mode=${1#--}
     default_out="$root/workspace/cpn-demo-$mode"
     shift
@@ -54,11 +54,17 @@ if [[ $mode != mixed ]]; then
   replay() {
     local source=$1 report=$2 candidate=$3 name=$4
     local options=(--candidate "$candidate")
-    if [[ $mode == synthetic ]]; then options+=(--synthetic); fi
+    if [[ $mode != regtest ]]; then options+=(--synthetic); fi
+    if [[ $mode == fixed-start ]]; then options+=(--starting-fixture "$fixture"); fi
     cpn replay "$source" --report "$report" --backend-catalog "$out/catalog.json" \
       "${options[@]}" --output "$out/$name-receipt.json"
     cpn verify "$out/$name-receipt.json" --report "$report" --candidate "$candidate" > "$out/$name-verified.json"
   }
+  fixture=projects/proof-counter/versions/v0.1.0/cpn-fixed-start.json
+  if [[ $mode == fixed-start ]]; then
+    cp "$fixture" "$out/starting-fixture.json"
+    fixture="$out/starting-fixture.json"
+  fi
   plan "$out/workflow.fth" > "$out/report.json"
   replay "$out/workflow.fth" "$out/report.json" path/direct direct
   replay "$out/workflow.fth" "$out/report.json" path/handoff handoff
@@ -67,6 +73,11 @@ if [[ $mode != mixed ]]; then
   printf '\natomic: advance decide ;\n' >> "$out/workflow-atomic.fth"
   plan "$out/workflow-atomic.fth" > "$out/atomic-report.json"
   replay "$out/workflow-atomic.fth" "$out/atomic-report.json" path/direct atomic-direct
+
+  if [[ $mode == fixed-start ]]; then
+    cpn verify "$out/direct-receipt.json" --report "$out/report.json" --candidate path/direct \
+      --compare-start "$out/handoff-receipt.json" --starting-fixture "$fixture" > "$out/comparison.json"
+  fi
 
   cpn workbench "$out/report.json" --candidate path/handoff --title 'Proof counter' --source "$out/workflow.fth" \
     --receipt "$out/direct-receipt.json" --receipt "$out/handoff-receipt.json" --output "$out/index.html"

@@ -4,6 +4,7 @@ from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.transaction import Transaction
+from fourthgraph.replay.cpn_start import observed_start, start_id
 from fourthgraph.reporting import cpn_receipt_scope, cpn_recorded_verdict, transaction_from_record
 from fourthgraph.workflow.cpn import apply, check_effect
 from fourthgraph.workflow.proof_planner import planned_build
@@ -91,3 +92,40 @@ def verify_replay(receipt, *, original=None, selected=None):
             "measured_path_bytes": total, "chain_gang": chain, "transactions": checked,
             "controls": {"reordered_outputs": "rejected"},
             "bsv_node": "recorded regtest verdicts" if node_observed else "not run"}
+
+
+def _workload(receipt):
+    build = receipt["build"]
+    report = build["schedule_explanation"]
+    return (report["source_sha256"], report["imports"], report["request"], build["compiler_version"],
+            build["optimization"], build.get("sighash", build.get("sighash_families")), build["word_builds"])
+
+
+def compare_replay_starts(baseline, candidate, *, fixture=None, original=None, selected=None):
+    """Verify both receipts independently before reporting measured differences."""
+    left = verify_replay(baseline, original=original, selected=selected)
+    same_workload = _workload(baseline) == _workload(candidate)
+    right = verify_replay(candidate, original=original if same_workload else None)
+    first, second = observed_start(baseline), observed_start(candidate)
+    for row, receipt, start in ((left, baseline, first), (right, candidate, second)):
+        build = receipt["build"]
+        row.update(start_id=start_id(start), start=start, compiler_version=build["compiler_version"],
+                   source_sha256=build["schedule_explanation"]["source_sha256"],
+                   transaction_order=["deploy", *(spend["step"] for spend in receipt["spends"])])
+
+    reasons = []
+    if first["evidence_scope"] != "synthetic" or second["evidence_scope"] != "synthetic":
+        reasons.append("regtest_snapshot_unavailable")
+    if left["start_id"] != right["start_id"]:
+        reasons.append("starting_state_mismatch")
+    if not same_workload:
+        reasons.append("workload_or_policy_mismatch")
+    expected = start_id(fixture) if fixture is not None else None
+    if expected is not None and (left["start_id"] != expected or right["start_id"] != expected):
+        reasons.append("starting_fixture_mismatch")
+
+    result = {"schema_version": 1, "baseline": left, "candidate": right, "expected_start_id": expected,
+              "status": "not_comparable" if reasons else "comparable", "reasons": reasons}
+    if not reasons:
+        result["measured_path_delta_bytes"] = right["measured_path_bytes"] - left["measured_path_bytes"]
+    return result

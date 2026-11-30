@@ -12,6 +12,7 @@ from fourthgraph.benchmark.cases import synthetic_parent
 from fourthgraph.benchmark.validation import ACTIVATION_HEIGHT, CONTEXT_PIN, UTXO_HEIGHT, Node, chain_metadata
 from fourthgraph.compiler.source import SourceCompiler
 from fourthgraph.replay.cpn_receipt import _check_scripts
+from fourthgraph.replay.cpn_start import fixed_synthetic_parent, load_starting_fixture
 from fourthgraph.replay.workflow import SOURCE, Replay, TestKeys
 from fourthgraph.workflow.proof_planner import compile_evidence_plans, rebuild_candidate
 
@@ -23,8 +24,12 @@ class SyntheticReplay(Replay):
         super().__init__(None, 1, target, ACTIVATION_HEIGHT)
         self.heights = {}
 
-    def bootstrap(self):
+    def bootstrap(self, fixture, build):
         parent = synthetic_parent("cpn/synthetic-bootstrap", SOURCE)
+        if fixture is not None:
+            context = dict(spend_height=UTXO_HEIGHT + 1, activation_height=self.activation_height,
+                           utxo_heights=[UTXO_HEIGHT])
+            parent = fixed_synthetic_parent(fixture, parent, context, build)
         self.heights[parent.txid_wire()] = UTXO_HEIGHT
         return parent
 
@@ -47,12 +52,15 @@ def main(argv=None):
     cli.add_argument("--candidate", required=True)
     cli.add_argument("--backend-catalog", type=Path)
     cli.add_argument("--synthetic", action="store_true", help="validate Script offline using synthetic funding and test keys")
+    cli.add_argument("--starting-fixture", type=Path, help="require the recorded synthetic funding and rule context")
     state = cli.add_mutually_exclusive_group(required=True)
     state.add_argument("--current", type=int)
     state.add_argument("--report", type=Path, help="rebuild the exact candidate in this compiler report")
     cli.add_argument("--witness", metavar="NAME=UINT32", action="append", default=[])
     cli.add_argument("--output", type=Path, required=True)
     args = cli.parse_args(argv)
+    if args.starting_fixture and not args.synthetic:
+        cli.error("--starting-fixture requires --synthetic")
     try:
         witnesses = {}
         for item in args.witness:
@@ -81,7 +89,8 @@ def main(argv=None):
                 if contract.proof or contract.first_proof:
                     raise ValueError("synthetic replay requires a Script-only candidate")
                 replay = SyntheticReplay(contract.target)
-                bootstrap = replay.bootstrap()
+                fixture = load_starting_fixture(args.starting_fixture) if args.starting_fixture else None
+                bootstrap = replay.bootstrap(fixture, artifact)
                 height = UTXO_HEIGHT
                 evidence = {"evidence_scope": "synthetic"}
             else:
@@ -115,7 +124,7 @@ def main(argv=None):
             }
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(document, indent=2) + "\n")
-    except (ImportError, KeyError, OSError, ValueError) as error:
+    except (ImportError, IndexError, KeyError, OSError, TypeError, ValueError) as error:
         cli.error(str(error))
     print(args.output)
 
