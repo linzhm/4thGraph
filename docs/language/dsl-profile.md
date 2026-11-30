@@ -72,10 +72,10 @@ Start with a node and its adjacent edges. The compact view must be enough to ans
 The current `contract` command provides a starting example:
 
 ```sh
-4thgraph contract projects/workflow-examples/contract-counter.fth --entry COUNTER --value 4 --role holder
+4thgraph contract projects/workflow-examples/contract-counter.fth --entry COUNTER --value 4 --role holder --node COUNTER
 ```
 
-`COUNTER` consumes `current: u32` and produces `next: u32` at `counter-state`, with `advance?` and role `holder`. Simulation returns `next = 5`; without the role it waits. The report points back to the source and explicitly provides no Script, signature or transaction binding. The general compact inspector described above is an acceptance criterion, not a new CLI capability in this document.
+`COUNTER` consumes `current: u32` and produces `next: u32` at `counter-state`, with `advance?` and role `holder`. Simulation returns `next = 5`; without the role it waits. The report points back to the source and explicitly provides no Script, signature or transaction binding. The `--node` option shows one logical transition and nearby arcs, and includes the graph simulation status when requested. Omit `--node` to see the full simulation, including the output value. A concrete Script or transaction inspector is separate.
 
 ## First workflow: edit, build, replay, compare
 

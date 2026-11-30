@@ -72,10 +72,10 @@ Forth 可用构造词和字段访问词，栈效果仍可检查。编译器可�
 现有 `contract` 命令可作为起点：
 
 ```sh
-4thgraph contract projects/workflow-examples/contract-counter.fth --entry COUNTER --value 4 --role holder
+4thgraph contract projects/workflow-examples/contract-counter.fth --entry COUNTER --value 4 --role holder --node COUNTER
 ```
 
-`COUNTER` 在 `counter-state` 消费 `current: u32` 并产生 `next: u32`，关联 `advance?` 与 `holder` 角色。模拟得到 `next = 5`；不给角色时返回等待。报告能定位源码，也明确没有 Script、签名或交易绑定。上面的通用精简检查视图是验收要求，不是这份文档新增的命令。
+`COUNTER` 在 `counter-state` 消费 `current: u32` 并产生 `next: u32`，关联 `advance?` 与 `holder` 角色。模拟得到 `next = 5`；不给角色时返回等待。报告能定位源码，也明确没有 Script、签名或交易绑定。`--node` 查看一个逻辑转换和相邻边；发起模拟时一并显示整图状态。不带该选项可看完整模拟和输出值。具体 Script 或交易的查看属于后续验收。
 
 ## 第一条开发路径：修改、构建、回放、对比
 
