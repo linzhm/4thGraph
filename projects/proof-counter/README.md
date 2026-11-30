@@ -22,7 +22,7 @@ Compile and verify a public counter transition with direct Script or a proof bac
 
 The [workflow planner](../../docs/design/README.md#build-select-and-replay) compares layouts and per-stage backends. The [private-witness variant](workflow-private.fth) requires zero knowledge for its terminal stage.
 
-[Synthetic CPN layout comparison](docs/cpn-layout-comparison.md) replays the fused and handoff layouts using the same workflow and test inputs.
+[CPN layout comparison](docs/cpn-layout-comparison.md) replays fused and handoff with the same workflow and inputs, both offline and on isolated regtest.
 
 ## Reproduce the checks
 

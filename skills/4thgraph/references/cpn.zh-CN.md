@@ -64,7 +64,7 @@ bash tools/verify_node.sh --profile long-script -- python -m fourthgraph.replay.
 
 装好下文的 regtest 依赖与 Node.js 后，从仓库根目录运行 `bash tools/cpn_demo.sh`，打开 `workspace/cpn-demo/index.html`。这条命令用同一份 Forth 编译、入金并验证三条路径，生成可单独离线打开的 HTML。源码、后端目录、原始报告和复放回执留在同一目录。
 
-运行 `bash tools/cpn_demo.sh --synthetic` 可使用确定性的测试密钥和合成资金复放两个纯 Script 布局。该命令生成 `workspace/cpn-demo-synthetic/index.html`，并把判定标为 chain-gang 离线检查。[对照与复现](../../../projects/proof-counter/docs/cpn-layout-comparison.zh-CN.md)
+运行 `bash tools/cpn_demo.sh --synthetic` 可使用确定性的测试密钥和合成资金复放两个纯 Script 布局。该命令生成 `workspace/cpn-demo-synthetic/index.html`，记录 chain-gang 离线检查。通过启用测试钱包的启动脚本运行 `--regtest`，可执行同一对照并记录节点观测。[命令与证据](../../../projects/proof-counter/docs/cpn-layout-comparison.zh-CN.md)
 
 先看逻辑图。Place 描述接口上的状态，Transition 声明消费的输入和生产的输出。点选迁移可查看类型化计算、Forth 词和验证策略。外部信息可包含见证操作数、角色签名和证明包。交易图将这些接口映射到部署或花费中的有序 `vin`、`vout`。
 

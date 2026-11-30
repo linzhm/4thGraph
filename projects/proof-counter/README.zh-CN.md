@@ -22,7 +22,7 @@
 
 [工作流规划器](../../docs/design/README.zh-CN.md#构建选择与复放)比较交易布局和各阶段后端。[私有见证示例](workflow-private.fth)要求末段使用零知识证明。
 
-[CPN 布局的合成复放对照](docs/cpn-layout-comparison.zh-CN.md)用同一工作流和测试输入复放融合与续接布局。
+[CPN 布局对照](docs/cpn-layout-comparison.zh-CN.md)用同一工作流和测试输入在离线环境与隔离 regtest 复放融合和续接布局。
 
 ## 复现方法
 
