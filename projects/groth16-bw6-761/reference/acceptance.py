@@ -18,7 +18,6 @@ from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import FORKID, SIGHASH_ALL, Input, Output, Transaction
-from fourthgraph.replay.workflow import Replay, SOURCE
 from prepare_residue import prepare, read_helper
 from replay import DEFAULT_FIXTURES, check, make_transactions, read_json
 from runtime_replay import replay
@@ -226,6 +225,8 @@ def accept_outpoints(lock, witnesses, node):
 
 
 def accept_funded_regtest(node, lock, witnesses):
+    from fourthgraph.replay.workflow import Replay, SOURCE
+
     # Use the repository's known test wallet source. Its output and the detached node are regtest only.
     bootstrap = Replay(node, 0, "chronicle-v2", ACTIVATION_HEIGHT).fund(2)
     bootstrap_height = node.call("getblockcount", [])
