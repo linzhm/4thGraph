@@ -22,3 +22,5 @@ PYTHONPATH=src:. python3 -m unittest -v tests.test_verifier_link
 `entry` must be a non-empty string naming a Forth word defined by the verifier source or one of its imports, with the stack effect `( -- groth16-verified )`.
 
 This check establishes that the emitted component occurs at a Script instruction boundary, not that every possible branch executes it or that its result cannot be ignored. Application authors must enforce the verification result and bind the statement to their own transaction and policy. Independently validate complete spends under the applicable Script era. This option is available on explicit CLI builds; build-request and fixed-plan documents do not yet include linker configuration. It does not generate WASM or a witness constructor.
+
+Use optional `fp2_kernel_sha256` to pin the packaged Fp2 formula as well. Use the digest from a trusted verifier build manifest. The linker compiles from the same checked bytes and always reports their SHA-256. Older configurations without the field still build, but do not require a particular Fp2 digest.

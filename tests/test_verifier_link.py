@@ -7,11 +7,13 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fourthgraph.bsv.script import asm
 from fourthgraph.compiler.script_builder import ScriptBuilder, build_word
 from fourthgraph.compiler.verifier_link import Groth16Link
 from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier
+from fourthgraph.verification.bls12381.field import read_fp2_source
 from fourthgraph.verification.bls12381.verifier import input_sources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +55,21 @@ class VerifierLinkTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.temp.cleanup()
+
+    def test_fp2_pin_checks_the_same_source_used_for_compilation(self):
+        source = read_fp2_source()
+        digest = sha256(source).hexdigest()
+        path = self.path.parent / 'link-pinned.json'
+        path.write_text(json.dumps(dict(self.config, fp2_kernel_sha256=digest)))
+        with patch('fourthgraph.compiler.verifier_link.read_fp2_source', return_value=source + b'\n'):
+            with self.assertRaisesRegex(ValueError, 'Fp2 kernel SHA256'):
+                Groth16Link(path)
+        link = Groth16Link(path)
+        inputs = input_sources(json.dumps(self.config['public_inputs']))
+        component = self.verifier.compile(inputs, compact=True)
+        with patch('fourthgraph.verification.bls12381.field.read_fp2_source', side_effect=AssertionError('reread')):
+            self.assertEqual(link.append(b''), component)
+        self.assertEqual(link.describe()['fp2_kernel_sha256'], digest)
 
     def test_generic_forth_builder_keeps_backend_boundaries_and_bytes(self):
         link = Groth16Link(self.path)
