@@ -7,6 +7,12 @@ from pathlib import Path
 
 def main(argv):
     # Explicit lazy imports make these independently usable in native bundles.
+    if argv and argv[0] == "check-bound-fixture":
+        from fourthgraph.workflow.joint_binding import main as run_bound_fixture
+        return run_bound_fixture(argv[1:])
+    if argv and argv[0] == "replay-linear-transaction":
+        from fourthgraph.workflow.linear_transaction import main as run_linear_transaction
+        return run_linear_transaction(argv[1:])
     if argv and argv[0] == "build-forth-quadratic":
         from fourthgraph.workflow.quadratic_package import build_main as run_build_quadratic
         return run_build_quadratic(argv[1:])
@@ -48,6 +54,8 @@ def main(argv):
         return run_formulas(argv[1:])
     cli = argparse.ArgumentParser(prog="4thgraph cpn", description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("check-bound-fixture", help="replay a synthetic sibling-input binding fixture")
+    commands.add_parser("replay-linear-transaction", help="replay a solver-derived synthetic linear transaction")
     commands.add_parser("build-forth-quadratic", help="build a bounded quadratic checker package")
     commands.add_parser("solve-forth-quadratic", help="solve and certify a bounded quadratic")
     commands.add_parser("solve-forth-bivariate", help="solve two bounded bivariate equations")
