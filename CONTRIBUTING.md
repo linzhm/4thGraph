@@ -14,8 +14,8 @@ One PR should answer one merge decision: **what contract, behavior, or documente
 
 | Change | Typical branch | Base |
 | --- | --- | --- |
-| Compiler, language, ABI, CPN, measurement or test tooling | `feat/compiler-<topic>`, `feat/cpn-<topic>`, `feat/abi-<topic>` or `fix/<topic>` | `main`, unless a declared prerequisite is not merged |
-| A specific verifier project | Existing project branch, or `feat/<curve>-<topic>` | The project's integration branch if one is in use; otherwise `main` |
+| Compiler, language, ABI, CPN, measurement or test tooling | `feat/compiler-<topic>`, `feat/cpn-<topic>`, `feat/abi-<topic>` or `fix/<topic>` | `main` when independently ready; otherwise `develop` for active integration |
+| A specific verifier project | Existing project branch, or `feat/<curve>-<topic>` | `main` when independently ready; otherwise `develop` for integration with other work |
 | SPV Token policy, integration or replay | `feat/spv-token-<topic>` | `spv-token/develop`; only a separate platform change may target `main` |
 | Documentation with no implementation dependency | `docs/<topic>` | `main` |
 
@@ -23,7 +23,9 @@ Treat these names as routing conventions, not a reason to rename existing branch
 
 ### Integration lines and task slots
 
-Keep two standing integration lines: `main` for accepted platform and independently reviewed verifier work, and `spv-token/develop` for Token integration before application acceptance. Do not create a permanent verifier integration branch unless there is a real coordinated integration need. A task branch/worktree is a temporary work slot tied to an issue and a merge target, not a second source of truth.
+Keep `main` for accepted work and releases. Use `develop` as the shared development integration line for active platform and verifier changes that need joint acceptance. Promote only reviewed, bounded changes with reproducible integration evidence; do not promote the entire branch by default. Keep SPV Token exploration and development on `spv-token/develop` until application acceptance is explicitly recorded. Research and abandoned experiments do not enter `develop`.
+
+Each temporary work slot has one issue, direction, owner, base and observable exit. Compiler/DSL slots focus on language and lowering; CPN and tooling slots focus on executable layout comparisons; verifier slots are separated by curve or common interface; Token slots focus on application behavior. Open no empty persistent branch for a label.
 
 Close each slot explicitly: merge and verify the destination, or close the PR as superseded or abandoned. Retain an immutable archival reference only for unique evidence with a named consumer. Verify the merged or archival reference is recoverable before removing the remote task branch; never remove work from a user's dirty worktree or rewrite integration history.
 
@@ -52,8 +54,8 @@ Prefer a short PR with a clear result to a large batch or an arbitrary line-coun
 
 | 改动 | 典型分支 | 目标 |
 | --- | --- | --- |
-| 编译器、语言、ABI、CPN、测量和测试 | `feat/compiler-<topic>`、`feat/cpn-<topic>`、`feat/abi-<topic>` 或 `fix/<topic>` | `main`，未合入的前置依赖除外 |
-| 某个 verifier 项目 | 原项目分支，或 `feat/<curve>-<topic>` | 有项目集成分支就用它，否则用 `main` |
+| 编译器、语言、ABI、CPN、测量和测试 | `feat/compiler-<topic>`、`feat/cpn-<topic>`、`feat/abi-<topic>` 或 `fix/<topic>` | 可独立验收则进 `main`；需要联调则进 `develop` |
+| 某个 verifier 项目 | 原项目分支，或 `feat/<curve>-<topic>` | 可独立验收则进 `main`；需要联调则进 `develop` |
 | SPV Token 规则、接入或回放 | `feat/spv-token-<topic>` | `spv-token/develop`；独立拆出的平台改进才指向 `main` |
 | 不依赖实现改动的文档 | `docs/<topic>` | `main` |
 
@@ -61,7 +63,9 @@ Prefer a short PR with a clear result to a large batch or an arbitrary line-coun
 
 ### 合并主线与开发槽位
 
-常设两条合并线：`main` 承接已验收的平台能力和独立复审的 verifier；`spv-token/develop` 承接应用验收前的 Token 集成。除非存在实际的跨任务联调需求，不加永久 verifier 集成线。任务分支和工作树是临时开发槽位，对应明确的 Issue 和合并目标。
+`main` 承接验收过的改动和发布。`develop` 是通用集成开发线，接收仍需组合验收的平台与 verifier 改动；向主干推进的是有独立范围与可复验证据的增量，不默认整条合。SPV Token 在明确应用验收之前继续留在 `spv-token/develop`。停做实验和归档资料不进入 `develop`。
+
+每个临时开发槽位只承担一个 Issue、方向、负责人、基线和可复核的验收。编译器／DSL 槽位管语言与下沉，CPN 与工具槽位管可执行的布局对照，verifier 按曲线或公共接口分槽，Token 槽位管应用行为。不要为看板分类提前建空分支。
 
 每个槽位都要有明确结论：合并并回读目标，或按已替代／放弃关闭。仅在独有证据有明确使用者时保留不可变归档。验证合入结果或归档可恢复后才删除远端任务分支，不动用户的脏工作树，不改写合并主线历史。
 
