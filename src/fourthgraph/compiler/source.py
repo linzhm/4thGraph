@@ -726,12 +726,14 @@ class SourceCompiler:
         self.definitions[name.name] = name
         self.imported_words.pop(name.name, None)
 
-    def define(self, at):
+    def define(self, at, *, stack_effect=None):
         name = required(self.tokens, at, "definition name")
         declaration = self.effects.pop(name.name, None)
         if name.name.startswith("bsv-") or name.name in CONTROL | BSV_SOURCE | FILE_EXT_SOURCE:
             raise name.error(f"invalid or reserved definition name {name.text!r}")
-        if declaration is not None:
+        if stack_effect is not None:
+            takes, gives = stack_effect
+        elif declaration is not None:
             _, takes, gives = declaration
         else:
             terms = self.tokens.stack_effect()
