@@ -13,6 +13,8 @@ def _cli_request(args):
     if args.request is not None:
         if getattr(args, "link_groth16", None) is not None:
             raise ValueError("--link-groth16 requires explicit source arguments")
+        if getattr(args, "link_verifier_package", None) is not None:
+            raise ValueError("--link-verifier-package requires explicit source arguments")
         if args.source is not None or args.bind_bytes or args.kind or args.entry or options:
             raise ValueError("file requests and plans take their source, kind, entry and options from the document")
         raw, directory = read_document(args.request)
@@ -41,7 +43,10 @@ def command(mode, argv):
     if mode == "build":
         document.add_argument("--plan", metavar="FILE|-")
         parser.add_argument("--entry")
-        parser.add_argument("--link-groth16", type=Path, help="link a pinned BLS12-381 verifier configuration")
+        link = parser.add_mutually_exclusive_group()
+        link.add_argument("--link-groth16", type=Path, help="link a pinned BLS12-381 verifier configuration")
+        link.add_argument("--link-verifier-package", type=Path, help="link an approved fixed-lock verifier package")
+        parser.add_argument("--package-output", type=Path, help="copy the matched ABI v1 package to a new directory")
         parser.add_argument("--optimize")
         parser.add_argument("--assume-input-ranges", action="store_true", default=None)
         parser.add_argument("--pass", dest="passes", action="append")
@@ -54,17 +59,30 @@ def command(mode, argv):
     schema = BUILD_SCHEMA if mode == "build" else INSPECT_SCHEMA
     try:
         args = parser.parse_args(argv)
+        if mode == "build" and args.package_output is not None and args.link_verifier_package is None:
+            raise ValueError("--package-output requires --link-verifier-package")
         if getattr(args, "plan", None) is not None:
             from fourthgraph.benchmark.experiment import build_pinned_plan
 
-            if args.source is not None or args.bind_bytes or args.kind or args.entry or args.link_groth16 or any(
+            if args.source is not None or args.bind_bytes or args.kind or args.entry or args.link_groth16 or args.link_verifier_package or args.package_output or any(
                     getattr(args, key) is not None for key in ("optimize", "passes", "rules", "trace", "assume_input_ranges")):
                 raise ValueError("--plan takes all build options from the document")
             document, _ = read_document(args.plan)
             result = build_pinned_plan(document)
         else:
             request = _cli_request(args)
-            if mode == "build" and args.link_groth16 is not None:
+            if mode == "build" and args.link_verifier_package is not None:
+                if args.request is not None:
+                    raise ValueError("--link-verifier-package requires explicit source arguments")
+                from fourthgraph.compiler.verifier_package_link import VerifierPackageLink
+                try:
+                    linker = VerifierPackageLink(args.link_verifier_package)
+                except (KeyError, TypeError) as error:
+                    raise ValueError(f"invalid verifier package configuration: {error}") from error
+                result = build(request, linked_verifier=linker)
+                if args.package_output is not None:
+                    linker.write_bundle(args.package_output)
+            elif mode == "build" and args.link_groth16 is not None:
                 from fourthgraph.compiler.verifier_link import groth16_link
                 try:
                     linker = groth16_link(args.link_groth16)
