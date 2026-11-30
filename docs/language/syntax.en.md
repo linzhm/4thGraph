@@ -106,6 +106,8 @@ TypeScript reads type annotations from JSDoc, and Rust uses explicit attributes 
 ### 3.1 Named inputs and locking checks
 
 - `bytes-param: name size ;` declares a fixed-length build parameter. Pass each value with `--bind-bytes NAME=HEX`. Repeat the option to bind multiple parameters. The compiler checks each binding and byte length as it reads the declaration. A missing, duplicate, undeclared, or incorrectly sized binding fails the build. Using the parameter name in the body reads the bound byte constant.
+
+  `script-build` accepts repeated `--bind-bytes-file NAME=PATH` arguments for declared `bytes-param:` values. The file contains raw bytes, not hexadecimal text. The compiler checks the declared byte length and rejects missing, duplicate, or unknown bindings before writing the Script. Relative paths are resolved from the command’s working directory.
 - `lock:` declares a standalone spending entry for compilation and validation. Define reusable checks as ordinary words and use `verify` in their bodies to abort on failure.
 - `lock:` and CLI `--entry` check canonical ScriptNum encoding and the declared numeric range before the body runs. Use `--assume-input-ranges` for a fragment whose caller has already performed those checks.
 - `lock:` lists witness inputs from left to right in push order, which is the stack's bottom-to-top order. Input names are local to the body. They must be unique and distinct from words already in scope. The body runs in Forth postfix order. Script uses the sole remaining `cell` for the final decision. Nonzero passes and zero fails. A terminal `verify` can take that cell and lower directly to Script's final truth check. An earlier `verify` consumes its operand and aborts when it is zero.
