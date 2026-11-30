@@ -7,6 +7,15 @@ from pathlib import Path
 
 def main(argv):
     # Explicit lazy imports make these independently usable in native bundles.
+    if argv and argv[0] == "evaluate-linear":
+        from fourthgraph.workflow.linear_constraints import main as run_linear
+        return run_linear(argv[1:])
+    if argv and argv[0] == "verify-linear-certificate":
+        from fourthgraph.workflow.linear_certificate import main as run_linear_certificate
+        return run_linear_certificate(argv[1:])
+    if argv and argv[0] == "solve-linear":
+        from fourthgraph.workflow.linear_solver import main as run_linear_solver
+        return run_linear_solver(argv[1:])
     if argv and argv[0] == "verify-path":
         from fourthgraph.workflow.path_verify import main as run_path
         return run_path(argv[1:])
@@ -18,6 +27,9 @@ def main(argv):
         return run_formulas(argv[1:])
     cli = argparse.ArgumentParser(prog="4thgraph cpn", description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("evaluate-linear", help="evaluate source-bound linear constraints")
+    commands.add_parser("verify-linear-certificate", help="verify a bounded rational linear certificate")
+    commands.add_parser("solve-linear", help="solve a bounded rational linear system and verify its certificate")
     commands.add_parser("verify-path", help="check a supplied path and replay archived input scripts")
     commands.add_parser("compile-forth-cpn", help="compile a bounded Forth CPN assertion")
     commands.add_parser("evaluate-formulas", help="evaluate explicitly wired Forth constraints")

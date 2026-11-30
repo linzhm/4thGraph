@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "graph": {
+    "schema_version": 1,
+    "places": [
+      {
+        "name": "shared_x",
+        "type": "cell",
+        "metadata": {
+          "kind": "variable",
+          "min": -10,
+          "max": 10
+        }
+      },
+      {
+        "name": "shared_y",
+        "type": "cell",
+        "metadata": {
+          "kind": "variable",
+          "min": -10,
+          "max": 10
+        }
+      },
+      {
+        "name": "a_total",
+        "type": "cell",
+        "metadata": {
+          "kind": "parameter",
+          "value": 9
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "name": "linear_a",
+        "word": "a-rule",
+        "inputs": [
+          {
+            "name": "x",
+            "place": "shared_x",
+            "type": "cell"
+          },
+          {
+            "name": "y",
+            "place": "shared_y",
+            "type": "cell"
+          },
+          {
+            "name": "total",
+            "place": "a_total",
+            "type": "cell"
+          }
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "A",
+          "source": "forth/a.fth",
+          "arguments": [
+            "x",
+            "y",
+            "total"
+          ],
+          "accept": "zero"
+        }
+      }
+    ]
+  },
+  "must_share": []
+}
