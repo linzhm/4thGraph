@@ -1,15 +1,29 @@
 #!/usr/bin/env bash
-# Build two real CPN paths and export a portable workbench with their replay receipts.
+# Compare Counter layouts and export a portable workbench with their replay receipts.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-out="${1:-$root/workspace/cpn-demo}"
+mode=mixed
+default_out="$root/workspace/cpn-demo"
+case ${1:-} in
+  --synthetic|--regtest)
+    mode=${1#--}
+    default_out="$root/workspace/cpn-demo-$mode"
+    shift
+    ;;
+esac
+if [[ $mode == regtest ]]; then
+  : "${REGTEST_URL:?Run --regtest through the isolated regtest launcher}"
+fi
+out="${1:-$default_out}"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 cd "$root"
 export PYTHONPATH="$root/src:$root${PYTHONPATH:+:$PYTHONPATH}"
 cp projects/proof-counter/counter.fth "$out/counter.fth"
 cp projects/proof-counter/workflow.fth "$out/workflow.fth"
-printf '\nassignment-disclosure: decide allow ;\n' >> "$out/workflow.fth"
+if [[ $mode == mixed ]]; then
+  printf '\nassignment-disclosure: decide allow ;\n' >> "$out/workflow.fth"
+fi
 cat > "$out/catalog.json" <<'JSON'
 {
   "workflow_paths": {
@@ -29,15 +43,43 @@ cat > "$out/catalog.json" <<'JSON'
 }
 JSON
 
-cpn() { python3 -m fourthgraph.workflow.protocol cpn "$@"; }
+cpn() { "${CPN_PYTHON:-python3}" -m fourthgraph.workflow.protocol cpn "$@"; }
 cpn test-keys > "$out/keys.json"
+
+if [[ $mode != mixed ]]; then
+  plan() {
+    cpn plan "$1" --keys "$out/keys.json" --target both --current 19 --sighash-family bip143 --optimize stack \
+      --backend-catalog "$out/catalog.json"
+  }
+  replay() {
+    local source=$1 report=$2 candidate=$3 name=$4
+    local options=(--candidate "$candidate")
+    if [[ $mode == synthetic ]]; then options+=(--synthetic); fi
+    cpn replay "$source" --report "$report" --backend-catalog "$out/catalog.json" \
+      "${options[@]}" --output "$out/$name-receipt.json"
+    cpn verify "$out/$name-receipt.json" --report "$report" --candidate "$candidate" > "$out/$name-verified.json"
+  }
+  plan "$out/workflow.fth" > "$out/report.json"
+  replay "$out/workflow.fth" "$out/report.json" path/direct direct
+  replay "$out/workflow.fth" "$out/report.json" path/handoff handoff
+
+  cp "$out/workflow.fth" "$out/workflow-atomic.fth"
+  printf '\natomic: advance decide ;\n' >> "$out/workflow-atomic.fth"
+  plan "$out/workflow-atomic.fth" > "$out/atomic-report.json"
+  replay "$out/workflow-atomic.fth" "$out/atomic-report.json" path/direct atomic-direct
+
+  cpn workbench "$out/report.json" --candidate path/handoff --title 'Proof counter' --source "$out/workflow.fth" \
+    --receipt "$out/direct-receipt.json" --receipt "$out/handoff-receipt.json" --output "$out/index.html"
+  exit
+fi
+
 cpn tune "$out/workflow.fth" --keys "$out/keys.json" --target both --current 19 \
   --backend-catalog "$out/catalog.json" > "$out/report.json"
 
 bash tools/verify_node.sh --profile long-script -- bash -eu -c '
   out=$1
   for name in direct handoff settlement; do
-    python3 -m fourthgraph.workflow.protocol cpn replay "$out/workflow.fth" \
+    "${CPN_PYTHON:-python3}" -m fourthgraph.workflow.protocol cpn replay "$out/workflow.fth" \
       --report "$out/report.json" --backend-catalog "$out/catalog.json" \
       --candidate "path/$name~stack" --output "$out/$name-receipt.json"
   done

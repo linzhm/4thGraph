@@ -64,6 +64,8 @@ bash tools/verify_node.sh --profile long-script -- python -m fourthgraph.replay.
 
 With the regtest dependencies below and Node.js installed, run `bash tools/cpn_demo.sh` from the checkout root and open `workspace/cpn-demo/index.html`. The command compiles one Forth source, funds and verifies three paths, and creates a self-contained HTML file. It leaves the source, catalog, original report and replay receipts in the same directory.
 
+Run `bash tools/cpn_demo.sh --synthetic` for the two Script layouts with deterministic test keys and synthetic funding. It writes `workspace/cpn-demo-synthetic/index.html` with offline chain-gang checks. Run `--regtest` through the funded launcher to repeat the same comparison with node observations. [Commands and evidence](../../../projects/proof-counter/docs/cpn-layout-comparison.md)
+
 Start with the logical graph. A Place describes the state at an interface, and a Transition declares the inputs it consumes and the outputs it produces. Select a transition to inspect its typed computation, Forth word and validation policy. Its external inputs can include witness operands, role signatures and a proof packet. The transaction view maps the same interfaces to the ordered `vin` and `vout` of deployed or spent outputs.
 
 Select `path/handoff~stack` to trace `next: u32` across two transactions. In the logical graph select `next` to see the continuation UTXO as its carrier. In the transaction graph select the corresponding state output to see its amount, decoded state, workflow root, producing slot and consuming input. The receipt records the actual outpoint. A fused spend can carry the same value on its own input stack. The zero-value public receipt is an unspendable output with serialized data.

@@ -76,7 +76,7 @@ def main(argv):
     commands.add_parser("plan", help="build and compare staged Script and proof candidates")
     commands.add_parser("tune", help="compare compiler lowering profiles across the same candidate plans")
     commands.add_parser("tune-model", help="lower a logical CPN and explore transaction and proof candidates")
-    commands.add_parser("replay", help="fund, validate and mine a fixed candidate on loopback regtest")
+    commands.add_parser("replay", help="replay a fixed candidate on loopback regtest or with synthetic funding")
     commands.add_parser("test-keys", help="print the deterministic regtest fixture public keys")
     check = commands.add_parser("check-model", help="validate and explore a logical CPN model")
     check.add_argument("model", type=Path)
