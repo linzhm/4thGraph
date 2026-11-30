@@ -14,7 +14,8 @@
     "build.json",
     "measurements.json",
     "fresh-key-replay.json",
-    "acceptance.json"
+    "acceptance.json",
+    "project-v1-replay.json"
   ],
   "final_power": "residue",
   "fixtures": [

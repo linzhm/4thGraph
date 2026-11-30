@@ -8,7 +8,7 @@
 
 令 `F` 为给定声明与证明的四个 Miller 因子的非零乘积。设 `N=p^3+1`、`h=N/r`。商群 `Fp6*/Fp3*` 的阶为 `N`，Groth16 要求 `F` 的类落入阶为 `h` 的子群。短 Miller 调度计算 `E=n+pm`，其中 `n=x+1`、`m=x^3−x²−x`、`x=9586122913090633729`。编译器检查 `gcd(E,N)=r` 和 `gcd(E,h)=1`。因此，存在 `Z` 使 `F·Z^E` 落入 `Fp3*` 当且仅当原配对等式成立。公开辅助程序取 `Z=F^w`，其中 `w=−E⁻¹ mod h`。Script 将 `Z^E` 融入 `A/B` 与 `C/delta` 共用的短循环，在栈上计算 Frobenius 和逆类，并处理最后一个剩余类指数数字。[剩余类检查构造](https://eprint.iacr.org/2024/640) · [Forth 实现](../forth/runtime-residue.fth)
 
-`assemble_unlock` 增加小写十六进制字段 `residue`。WASM 检查编码并组装压栈。Script 再检查编码、证明点、公开标量和剩余类等式。调用应用继续负责下文所述的发行与交易绑定。[模板描述符](../versions/v0.5.0/contract/descriptor.json)
+专用模板 ABI 的 `assemble_unlock` 接收小写十六进制字段 `residue`。项目合约 v1 包以唯一一项 `authorizations` 接收同一个二进制数据包，并重核候选交易的 `Prepared`。WASM 检查编码并组装压栈。Script 再检查编码、证明点、公开标量和剩余类等式。调用应用继续负责下文所述的发行与交易绑定。[模板描述符](../versions/v0.5.0/contract/descriptor.json) · [v1 构建与回放](verification.zh-CN.md#用项目合约-v1-构建与回放单输入-residue-锁)
 
 ## v0.4.0 可复用声明配置
 
