@@ -1,5 +1,5 @@
 from hashlib import sha256
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from io import StringIO
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 from fourthgraph.compiler.source import CompileError
-from fourthgraph.workflow.contract_plan import main, plan, simulate
+from fourthgraph.workflow.contract_plan import main, node_view, plan, simulate
 from fourthgraph.workflow.semantic_cpn import Place, SemanticError
 
 
@@ -49,6 +49,51 @@ class ContractPlanTests(unittest.TestCase):
         self.assertEqual(self.report["graph_sha256"], self.net.digest)
         _, altered, _ = plan(self.source + "\n( revision )\n", "COUNTER")
         self.assertNotEqual(altered.digest, self.net.digest)
+
+    def test_node_only_cli_preserves_roles_types_and_evidence_scope(self):
+        args = [str(SOURCE), "--entry", "COUNTER", "--value", "4"]
+        for roles, state in ((["--role", "holder"], "accepted"), ([], "waiting")):
+            full = StringIO()
+            with redirect_stdout(full):
+                main([*args, *roles])
+            small = StringIO()
+            with redirect_stdout(small):
+                main([*args, *roles, "--node", "COUNTER"])
+            report, view = json.loads(full.getvalue()), json.loads(small.getvalue())
+            self.assertEqual(view["graph_sha256"], report["graph_sha256"])
+            self.assertEqual(view["graph_simulation_status"], state)
+            self.assertEqual(view["execution_binding"], "unbound")
+            self.assertEqual(view["node"]["word"], "advance?")
+            self.assertEqual(view["node"]["roles"], ["holder"])
+            self.assertTrue(view["node"]["accept_flag"])
+            self.assertTrue(view["node"]["source"])
+            for kind, port, mode in (("inputs", "current", "consume"), ("outputs", "next", "produce")):
+                arc, = view["node"][kind]
+                self.assertEqual((arc["port"], arc["value_type"], arc["mode"]), (port, "u32", mode))
+                self.assertEqual(arc["place"], "counter-state")
+                self.assertEqual(arc["adjacent_arcs"], [])
+            self.assertNotIn("graph", view)
+            self.assertNotIn("simulation", view)
+            compact_full = json.dumps(report, separators=(",", ":"))
+            self.assertLess(len(small.getvalue().encode()), len(compact_full.encode()))
+
+    def test_node_view_includes_only_adjacent_arcs(self):
+        _, net, report = plan(MULTI, "CONTRACT")
+        first, middle, last = net.transitions
+        first_only = node_view(report, first.name)["node"]
+        peer, = first_only["outputs"][0]["adjacent_arcs"]
+        self.assertEqual(peer, {"transition": middle.name, "port": "value", "mode": "consume"})
+        self.assertNotIn(last.name, json.dumps(first_only))
+        middle_only = node_view(report, middle.name)["node"]
+        self.assertEqual(middle_only["inputs"][0]["adjacent_arcs"],
+                         [{"transition": first.name, "port": "value", "mode": "produce"}])
+        self.assertEqual(middle_only["outputs"][0]["adjacent_arcs"],
+                         [{"transition": last.name, "port": "value", "mode": "consume"}])
+        with self.assertRaisesRegex(SemanticError, "unknown CPN transition"):
+            node_view(report, "missing")
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as ctx:
+            main([str(SOURCE), "--entry", "COUNTER", "--node", "missing"])
+        self.assertEqual(ctx.exception.code, 2)
 
     def test_imported_library_digest_is_recorded_in_graph_identity(self):
         from fourthgraph.compiler.contract_frontend import CONTRACT_LIBRARY_SHA256

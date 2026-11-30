@@ -84,6 +84,42 @@ def plan(source, entry, *, source_path=None):
     }
 
 
+def node_view(report, name):
+    """Project one logical transition and its incident arcs without raw artifacts."""
+    graph = report["graph"]
+    match = next((transition for transition in graph["transitions"] if transition["name"] == name), None)
+    if match is None:
+        raise SemanticError(f"unknown CPN transition {name!r}")
+    places = {place["name"]: place for place in graph["places"]}
+    ports = {arc["place"] for direction in ("inputs", "outputs") for arc in match[direction]}
+    neighbors = defaultdict(list)
+    for other in graph["transitions"]:
+        if other is match:
+            continue
+        for direction in ("inputs", "outputs"):
+            for arc in other[direction]:
+                if arc["place"] in ports:
+                    neighbors[arc["place"]].append({"transition": other["name"], "port": arc["port"],
+                                                    "mode": arc["mode"]})
+    node = dict(match)
+    for direction in ("inputs", "outputs"):
+        node[direction] = [
+            {**arc, "value_type": places[arc["place"]]["value_type"],
+             "place_kind": places[arc["place"]]["kind"],
+             "visibility": places[arc["place"]]["visibility"],
+             "adjacent_arcs": neighbors.get(arc["place"], []), "binding": "logical-only"}
+            for arc in match[direction]
+        ]
+    view = {
+        "schema_version": 1, "kind": "semantic-cpn-node",
+        **{key: report[key] for key in ("compiler_version", "source_sha256", "dependency_sha256", "graph_sha256")},
+        "node": node, "scope": report["scope"], "execution_binding": "unbound",
+    }
+    if "simulation" in report:
+        view["graph_simulation_status"] = report["simulation"]["status"]
+    return view
+
+
 def _bind_inputs(original_arcs, edited_arcs, tokens):
     """Reserve named tokens first, then pair the remaining inputs by place and order."""
     edited_ports = {arc.port for arc in edited_arcs}
@@ -161,13 +197,17 @@ def main(argv=None):
     parser.add_argument("--entry", required=True)
     parser.add_argument("--value", type=int, action="append", help="simulate one ordered input, repeatable")
     parser.add_argument("--role", action="append", default=[], help="simulate an available role, not a signature")
+    parser.add_argument("--node", metavar="NAME", help="show one logical CPN transition and its adjacent arcs")
     args = parser.parse_args(argv)
     try:
         source = args.source.read_bytes().decode("utf-8")
         contract, net, report = plan(source, args.entry, source_path=args.source)
         if args.value is not None:
             report["simulation"] = simulate(contract, net, args.value, args.role)
-        print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
+        if args.node is not None:
+            print(json.dumps(node_view(report, args.node), ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+        else:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2))
     except (OSError, ValueError, CompileError, SemanticError) as error:
         parser.exit(2, f"{parser.prog}: {error}\n")
 
