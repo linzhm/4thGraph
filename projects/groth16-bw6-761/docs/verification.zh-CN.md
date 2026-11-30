@@ -54,13 +54,60 @@ bash tools/verify_node.sh --profile long-script -- python3 "$PROJECT/reference/a
 
 入块用例部署两份相同锁，分别用 `9` 和 `16` 的有效证明花费。错配证明先由内存池拒绝，再提交有效花费。单条路径的部署与花费交易合计低于 500,000 字节。报告分别记录模拟脚本用例和实际区块高度及交易大小。本次验收覆盖隔离 regtest 的单运行时标量配置，交易或 Token 状态绑定由应用提供。[验收入口](../reference/acceptance.py) · [验收记录](../versions/v0.5.0/acceptance.json)
 
+### 用项目合约 v1 构建与回放单输入 residue 锁
+
+在仓库根目录使用上述固定工具和 Go 1.25.14，为两次构建指定新目录。生成的清单绑定 Script、ASM、编译描述符、WASM、夹具元数据和离线剩余类辅助程序。v1 包可复用原锁、描述符和辅助程序的精确字节。[项目合约 ABI](../../../docs/project-contracts.zh-CN.md)
+
+```sh
+set -e
+export PYTHONPATH=src:.
+P=projects/groth16-bw6-761
+R="$P/versions/v0.5.0"
+B="$P/workspace/residue-v1"
+python3 "$P/reference/build.py" "$R/template-input.json" "$B" --abi-v1
+python3 "$P/reference/build.py" "$R/template-input.json" "$B-second" --abi-v1
+diff -qr "$B" "$B-second"
+for artifact in template.script descriptor.json prepare-residue.script; do
+  cmp "$B/$artifact" "$R/contract/$artifact"
+done
+approval=$(sha256sum "$B/manifest.json" | cut -d' ' -f1)
+python3 "$P/reference/replay_v1.py" "$B" --approved-manifest-sha256 "$approval"
+bash tools/verify_node.sh --profile long-script -- python3 "$P/reference/replay_v1.py" \
+  "$B" --approved-manifest-sha256 "$approval" --funded
+```
+
+入块夹具需在同一 Python 环境安装 `ecdsa`。在节点启动器中省略 `--funded` 即可单独执行 `verifyscript`。使用外部提供的包时，`approval` 应来自受信的清单摘要。
+
+`build_lock` 接收 `profile@template_version` 和空 `params` 字典。`recognize` 使用实际上一输出。`prepare_spend` 使用 `verify` 路径，签名槽数量为零。`assemble_unlock` 接收同一候选交易、上一输出和 `Prepared`，并接收恰好一项 `authorizations`。这一项包含完整的 1,200 字节数据包，字段顺序如下。
+
+| 字段 | 字节 | 编码 |
+| --- | ---: | --- |
+| `signal_0` | 48 | `[0, r)` 中的无符号小端标量 |
+| 证明 | 576 | 按 `Ax, Ay, Bx, By, Cx, Cy` 排列的六个 96 字节无符号小端域元素 |
+| 剩余类见证 | 576 | 非零剩余类代表元的六个 96 字节无符号小端域系数，按多项式基排列 |
+
+`prepare_residue.py` 离线执行编译生成的 Forth 辅助程序。存档常规 Groth16 夹具使用 gnark 为 `Root² = Result` 的 `9` 和 `16` 生成证明，v1 在同一把锁下组装两份规范见证。沿用旧准备材料提交变更后的候选时返回 `CandidateMismatch`。修改锁定时间并重新准备后，原证明仍可验证同一个声明。应用负责约束 `signal_0` 与具体交易或应用状态的关系。[见证规范](spec.zh-CN.md) · [v1 回放](../reference/replay_v1.py) · [验收证据](../versions/v0.5.0/project-v1-replay.json)
+
+如需独立生成测试 VK 和证明，运行 `go -C "$P/reference/fixture" run . "$PWD/$P/workspace/fresh-v1"`。用生成目录 `public-9.json` 的 `verification_key` 填写一份新的 residue 配置输入，构建其 v1 包，并在回放时传入 `--fixtures "$P/workspace/fresh-v1"`。生成器使用一次性测试设置，输出公开数据。
+
 ### BW6-761 发布验收标准
 
 发布验收以 BW6-761 功能定义和通用 Groth16 合同为准。v0.5.0 已记录的证据覆盖固定 VK、单公开输入、无 commitments 的配置，证明夹具使用 gnark v0.14.0 和 gnark-crypto v0.19.0。[BW6-761 #165](https://github.com/linzhm/4thGraph/issues/165) · [通用合同 #164](https://github.com/linzhm/4thGraph/issues/164) · [夹具依赖](../reference/fixture/go.mod)
 
 - **五个公开输入。** 构建固定 VK、明确五槽顺序的配置，用两组不同的完整向量独立生成证明，并在字节完全一致的锁上回放。构建时拒绝公开输入系数数量不匹配的 VK。回放负例覆盖逐槽替换、不同值换序、错误 VK 和畸形向量。已有单输入回放提供另一种 arity 的基线。
-- **项目合约 v1。** 已记录的夹具使用 `4thgraph.groth16-template/1`。完整验收要求两种 arity 走 `4thgraph.project-contract/1` 的 `build_lock`、`recognize`、`prepare_spend` 和 `assemble_unlock`，并声明授权数组的槽位顺序与编码。修改交给装配的候选交易后应返回 `CandidateMismatch`。已有错误 txid 和越界 vout 用例覆盖的是 Script 回放的上一输出上下文。
-- **构建与度量。** 当前描述符记录 VK、配置和 Script 承诺。通用合同还要求明确的电路标识、规范 VK 摘要和可重现的 ASM 产物。单输入匹配夹具的锁为 432,869 B，解锁为 1,203 B，开发解释器中的两栈载荷峰值为 7,170 B。公开输入为 `9` 时，参考解释器离线生成剩余类见证耗时 1,328.214 ms，chain-gang 验证中位数为 87.140 ms。模拟部署与花费合计 434,199 B，实际 regtest 入块路径各为 434,306 B。五输入配置需要独立测量交易、栈、见证生成与验证成本，并分别记录各回放环境的结果。[同夹具度量](../versions/v0.5.0/measurements.json) · [入块记录](../versions/v0.5.0/acceptance.json)
+- **项目合约 v1。** 单输入 residue 配置已覆盖 v1 的四个入口和候选变更后的 `CandidateMismatch`，清单绑定规范 VK 摘要及 ASM 产物。五输入验收与任意导入密钥的显式电路标识仍待完成。
+
+### 编译器选择条件与成本
+
+声明的 VK 与标量均在构建时确定时，可选择 v0.3.0 固定声明锁。它的专用模板 ABI 需要单独适配才能走仅支持 v1 的链接入口。同一个 VK 需处理不同单标量声明时，可选择已验收的 v0.5.0 可复用 v1 配置。两者均要求 Chronicle。剩余类方案包含离线见证生成成本。若用可复用锁承接固定断言，选型时要核对应用如何强制指定标量，并计入该约束的成本。[验证器链接 #205](https://github.com/linzhm/4thGraph/issues/205) · [布局选择 #207](https://github.com/linzhm/4thGraph/issues/207)
+
+| 公开结果 `9` | 锁定脚本 | 解锁脚本 | 模拟上游加花费 | 栈载荷峰值 | 离线剩余类见证 | chain-gang 中位耗时 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 固定声明 v0.3.0 | 606,690 B | 579 B | 607,396 B | 11,951 B | — | 131.193 ms |
+| 动态声明 v0.4.0 | 591,101 B | 627 B | 591,855 B | 11,960 B | — | 114.074 ms |
+| 动态 residue v0.5.0 | 432,869 B | 1,203 B | 434,199 B | 7,170 B | 1,328.214 ms | 87.140 ms |
+
+表内数据来自存档夹具，原始证明均为 576 字节。栈峰来自开发解释器。v1 证据单列新测的离线辅助见证、Script 验证和实际入块的部署加花费字节。此处暂无证明生成耗时、设置容量或五输入成本的度量。[固定声明度量](../versions/v0.3.0/measurements.json) · [动态声明度量](../versions/v0.4.0/measurements.json) · [剩余类度量](../versions/v0.5.0/measurements.json) · [v1 证据](../versions/v0.5.0/project-v1-replay.json)
 
 递归互操作与 SPV Token 交易绑定各有独立的验收范围。[BW6-761 #165](https://github.com/linzhm/4thGraph/issues/165)
 

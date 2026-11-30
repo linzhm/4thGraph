@@ -224,7 +224,7 @@ def accept_outpoints(lock, witnesses, node):
     return results
 
 
-def accept_funded_regtest(node, lock, witnesses):
+def accept_funded_regtest(node, lock, assemble):
     from fourthgraph.replay.workflow import Replay, SOURCE
 
     # Use the repository's known test wallet source. Its output and the detached node are regtest only.
@@ -242,17 +242,18 @@ def accept_funded_regtest(node, lock, witnesses):
         previous = node.call("gettxout", [deployment.txid(), 0])
         check("actual output Script", previous["scriptPubKey"]["hex"], lock.hex())
 
-        tx = Transaction((Input(deployment.txid_wire(), 0, witnesses[value]),),
-                         (replace(SOURCE.output, value=710_000),))
+        draft = Transaction((Input(deployment.txid_wire(), 0),),
+                            (replace(SOURCE.output, value=710_000),))
         context = {"heights": (funded["height"],), "spend_height": node.call("getblockcount", []) + 1}
         outcome = {"deployment": funded}
         if value == 16:
-            invalid = tx.with_script(0, witnesses["mismatch"])
+            invalid = draft.with_script(0, assemble(deployment, draft, "mismatch"))
             script_verdict(invalid, [deployment], [False], node, **context)
             refused = submit_and_mine(node, invalid)
             check("wrong statement mempool rejection", (refused["mempool"], refused["rpc_code"]), (False, -26))
             check("mempool Script rejection", "mandatory-script-verify-flag-failed" in refused["rpc_message"], True)
             outcome["wrong_statement"] = refused
+        tx = draft.with_script(0, assemble(deployment, draft, value))
         script_verdict(tx, [deployment], [True], node, **context)
         spend = submit_and_mine(node, tx)
         check("valid spend mined", spend["mined"], True)
@@ -321,7 +322,7 @@ def accept(nodejs, node, scratch):
         "releases": releases, "runtime": runtime, "regression_test_methods": fixtures.testsRun,
         "interfaces": interfaces,
         "outpoint_and_multi_input": accept_outpoints(lock, witnesses, node),
-        "funded_regtest": accept_funded_regtest(node, lock, witnesses) if node else None,
+        "funded_regtest": accept_funded_regtest(node, lock, lambda _parent, _draft, name: witnesses[name]) if node else None,
         "regtest_profile": os.environ.get("SCRIPT_LAB_REGTEST_PROFILE") if node else None,
     }
 

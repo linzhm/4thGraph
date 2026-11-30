@@ -54,13 +54,60 @@ bash tools/verify_node.sh --profile long-script -- python3 "$PROJECT/reference/a
 
 The funded run deploys the same lock twice, mines spends for `9` and `16`, and checks that the mempool rejects a swapped proof before the valid spend. Each path stays below 500,000 bytes including its deployment and spend transactions. The report records their block heights and sizes separately from synthetic Script cases. This evidence covers the single-runtime-scalar profile in isolated regtest. Applications supply any required transaction or token state binding. [Acceptance runner](../reference/acceptance.py) · [Recorded results](../versions/v0.5.0/acceptance.json)
 
+### Single-input residue lock through project contract v1
+
+Run from the repository root with the pinned tools above and Go 1.25.14. Use new output directories. The generated manifest binds the Script, ASM listing, compiler descriptor, WASM, fixture metadata and offline residue helper. The original lock, descriptor and helper replay against the new v1 package. [Project contract ABI](../../../docs/project-contracts.md)
+
+```sh
+set -e
+export PYTHONPATH=src:.
+P=projects/groth16-bw6-761
+R="$P/versions/v0.5.0"
+B="$P/workspace/residue-v1"
+python3 "$P/reference/build.py" "$R/template-input.json" "$B" --abi-v1
+python3 "$P/reference/build.py" "$R/template-input.json" "$B-second" --abi-v1
+diff -qr "$B" "$B-second"
+for artifact in template.script descriptor.json prepare-residue.script; do
+  cmp "$B/$artifact" "$R/contract/$artifact"
+done
+approval=$(sha256sum "$B/manifest.json" | cut -d' ' -f1)
+python3 "$P/reference/replay_v1.py" "$B" --approved-manifest-sha256 "$approval"
+bash tools/verify_node.sh --profile long-script -- python3 "$P/reference/replay_v1.py" \
+  "$B" --approved-manifest-sha256 "$approval" --funded
+```
+
+Install `ecdsa` in the same environment for the funded test fixture. Omit `--funded` under the node launcher for `verifyscript` alone. Use a trusted manifest digest as `approval` for externally supplied packages.
+
+Call `build_lock` with `profile@template_version` and an empty `params` map. `recognize` uses the actual prevout. For `prepare_spend`, use path `verify` with zero signatures. Pass the same candidate and prevout with the `Prepared` result to `assemble_unlock`. Supply exactly one `authorizations` item containing the complete 1,200-byte packet in this order.
+
+| Field | Bytes | Encoding |
+| --- | ---: | --- |
+| `signal_0` | 48 | Unsigned little-endian scalar in `[0, r)` |
+| Proof | 576 | `Ax, Ay, Bx, By, Cx, Cy` as six unsigned 96-byte little-endian base-field elements |
+| Residue | 576 | Six unsigned 96-byte little-endian base-field coefficients of a nonzero residue in polynomial-basis order |
+
+`prepare_residue.py` computes the residue offline using the Forth helper. The archived `Root² = Result` fixture uses conventional gnark Groth16 proofs for `9` and `16`. The v1 calls assemble their canonical witnesses for the same lock. Stale preparation reports `CandidateMismatch`. A freshly prepared candidate with a different locktime can carry the same valid proof. The application supplies any required link between `signal_0` and its transaction or state. [Witness specification](spec.en.md) · [v1 replay](../reference/replay_v1.py) · [Recorded evidence](../versions/v0.5.0/project-v1-replay.json)
+
+For a fresh key and proof pair, run `go -C "$P/reference/fixture" run . "$PWD/$P/workspace/fresh-v1"`. Set `verification_key` in a new residue-profile `template-input.json` to the key from the generated `public-9.json`. Build its own v1 package and pass `--fixtures "$P/workspace/fresh-v1"` to the replay. The generator uses disposable setup and exports public material.
+
 ### BW6-761 release acceptance criteria
 
 Use the BW6-761 feature issue and the common Groth16 contract to assess release readiness. The v0.5.0 evidence covers the one-input, fixed-VK, no-commitments profile with proof fixtures from gnark v0.14.0 and gnark-crypto v0.19.0. [BW6-761 #165](https://github.com/linzhm/4thGraph/issues/165) · [Common contract #164](https://github.com/linzhm/4thGraph/issues/164) · [Fixture dependencies](../reference/fixture/go.mod)
 
 - **Five public inputs.** Build a fixed-VK profile with a declared five-slot order and replay two independently generated proofs for distinct complete vectors against byte-identical locks. Require the build to reject a VK with the wrong number of input coefficients. Replay each slot substitution, a permutation of distinct values, a wrong VK, and malformed vectors. The one-input run supplies the separate arity baseline.
-- **Project contract v1.** The recorded fixture uses `4thgraph.groth16-template/1`. Full acceptance requires both arities to use `4thgraph.project-contract/1` with `build_lock`, `recognize`, `prepare_spend`, and `assemble_unlock`. Declare the authorization-array order and codecs. Check `CandidateMismatch` after changing the candidate supplied to assembly. The existing wrong-txid and wrong-vout cases exercise Script replay context.
-- **Build and measurements.** The current descriptor records the VK, profile and Script commitment. The common contract also calls for explicit circuit identity, a canonical VK digest and a reproducible ASM artifact. For the one-input matched fixture, the lock is 432,869 B, the unlock is 1,203 B, and the combined stack payload peaks at 7,170 B in the development evaluator. At public value `9`, offline residue generation took 1,328.214 ms in the reference evaluator and the median chain-gang verification took 87.140 ms. The synthetic deployment and spend total 434,199 B. The funded run measured 434,306 B per path. The five-input profile needs its own size, stack, witness-generation, and verification measurements, with each replay environment reported separately. [Matched measurements](../versions/v0.5.0/measurements.json) · [Funded regtest](../versions/v0.5.0/acceptance.json)
+- **Project contract v1.** The single-input residue configuration exercises all four v1 operations, including `CandidateMismatch` after a candidate change. The manifest binds the canonical VK digest and ASM output. Five-input acceptance and an explicit circuit identifier for arbitrary imported keys remain open.
+
+### Compiler-facing selection and costs
+
+For a statement whose VK and scalar are both fixed at build time, v0.3.0 supplies the fixed-statement lock. Its template-only ABI requires adaptation for a v1-only linker. When one VK must serve different single-scalar statements, v0.5.0 supplies the tested reusable v1 candidate. Both require Chronicle. The residue plan adds offline witness generation. A reusable candidate for a fixed assertion must account for how the application enforces the exact scalar and include that cost in the comparison. [Verifier linking #205](https://github.com/linzhm/4thGraph/issues/205) · [Layout selection #207](https://github.com/linzhm/4thGraph/issues/207)
+
+| Public result `9` | Lock | Unlock | Synthetic parent + spend | Peak stack payload | Offline residue | chain-gang median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed v0.3.0 | 606,690 B | 579 B | 607,396 B | 11,951 B | — | 131.193 ms |
+| Runtime v0.4.0 | 591,101 B | 627 B | 591,855 B | 11,960 B | — | 114.074 ms |
+| Runtime residue v0.5.0 | 432,869 B | 1,203 B | 434,199 B | 7,170 B | 1,328.214 ms | 87.140 ms |
+
+These are archived fixture measurements. The raw proof is 576 B for each layout. Peak stack payload comes from the development evaluator. The v1 receipt records fresh offline residue and Script verification measurements separately from funded deployment and spend size. Proving time, setup capacity and five-input costs are unmeasured here. [Fixed measurements](../versions/v0.3.0/measurements.json) · [Runtime measurements](../versions/v0.4.0/measurements.json) · [Residue measurements](../versions/v0.5.0/measurements.json) · [v1 receipt](../versions/v0.5.0/project-v1-replay.json)
 
 Recursive interoperability and SPV Token transaction binding have separate acceptance criteria. [BW6-761 #165](https://github.com/linzhm/4thGraph/issues/165)
 
