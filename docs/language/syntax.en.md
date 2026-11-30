@@ -232,3 +232,7 @@ Run this command from the repository root with the public test vector's key hash
 ```
 
 `dup` explicitly copies the public key at the top of the stack. `check-owner` consumes the copy, and the first `verify` consumes the comparison result. `check-signature` consumes the remaining signature and public key and leaves the value used for the final decision. The compiler combines the earlier `OP_EQUAL OP_VERIFY` into `OP_EQUALVERIFY` and lets Script read the final signature result directly. The build reports `25` in `script_bytes` for the sequence `OP_DUP OP_HASH160 <20-byte owner-hash> OP_EQUALVERIFY OP_CHECKSIG`.
+
+### Fixed-width byte encoding
+
+`cell>le-bytes ( cell cell -- bytes )` is available to Script construction entries. It encodes a nonnegative signed-64-bit Forth cell as unsigned fixed-width little-endian bytes, using the second argument as the width (0–8 bytes); negative values, invalid widths, and overflow fail the build. This word operates at build time and does not emit a Script opcode.

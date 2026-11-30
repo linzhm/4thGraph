@@ -228,3 +228,7 @@ lock: p2pkh ( signature:bytes public-key:bytes )
 ```
 
 `dup` 显式复制栈顶公钥。`check-owner` 消耗副本，留下的匹配结果由第一个 `verify` 消耗。`check-signature` 消耗剩下的签名和公钥，留下最终判定所用的值。编译器将中间的 `OP_EQUAL OP_VERIFY` 合并为 `OP_EQUALVERIFY`，并让 Script 直接读取末尾的验签结果。输出的 `script_bytes` 为 `25`，指令序列为 `OP_DUP OP_HASH160 <20-byte owner-hash> OP_EQUALVERIFY OP_CHECKSIG`。
+
+### 定宽字节编码
+
+Script 构造入口可使用 `cell>le-bytes ( cell cell -- bytes )`：按第二个参数指定的宽度（0–8 字节）将非负的 64 位有符号 Forth cell 编码为无符号定宽小端字节；负值、无效宽度和溢出均使构建失败。该词只在构建期执行，不输出 Script 操作码。
