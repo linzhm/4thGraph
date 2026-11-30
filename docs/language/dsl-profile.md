@@ -4,6 +4,8 @@
 
 4thGraph extends a statically checkable subset of Forth to describe Bitcoin assertions and the dependencies between them. Authors write words, assertion interfaces, and transaction constraints in Forth. The Python toolchain checks the source and lowers supported layouts to Script and a source-mapped transaction or logical CPN representation. Generated WASM assembles supported artifacts; it does not define another source language. A logical graph alone is not a deployable transaction plan.
 
+The goal is to make Forth a first-class language for Bitcoin development. A developer should be able to author the rule, typed inputs and outputs, and transaction constraints in `.fth`, then inspect, compile, assemble and replay the result using the toolchain. Python implements the tools and WASM assembles the supported artifacts; a supported contract must not require a second handwritten Python or WASM implementation of its semantics. This describes the target experience, not parity across all current profiles.
+
 ## Compatibility is target-specific
 
 | Class | Meaning | Examples |
