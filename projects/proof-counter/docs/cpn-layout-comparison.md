@@ -57,3 +57,28 @@ Open `workspace/cpn-demo-regtest/index.html` or inspect the receipts and `*-veri
 BSV Node accepted every deployment and expected spend, observed each in the mempool, and returned the block containing it. The fused spend was included at height 104. In the handoff, `advance` was included at height 208 and `decide` at height 209. The second spend used `19c8e069fdf20103b0eec4e6f355c80bdf20279df36cc3279707a497b7e1c36b:0`, whose continuation lock carried `20`. The node rejected both reordered-output controls with RPC `-26` and `mandatory-script-verify-flag-failed`. `cpn verify` reran chain-gang on the archived inputs and checked the receipt bindings. Block hashes and mempool results are recorded observations of that temporary chain. [Node observations and wire measurements](../versions/v0.1.0/cpn-layout-comparison-regtest.json)
 
 In this funded run the signed paths measured **1,397 B fused** and **4,351 B handoff**, including deployment and excluding the funding bootstrap and rejected transactions. The atomic report again excluded handoff. Its fused candidate kept the same plan and accepted and rejected the corresponding transactions under the same checks. Its separate funded path measured 1,398 B.
+
+## Fixed starting UTXO
+
+From the checkout root, run the same Script candidates against the [versioned synthetic fixture](../versions/v0.1.0/cpn-fixed-start.json).
+
+```sh
+bash tools/cpn_demo.sh --fixed-start
+```
+
+The fixture pins one ordered funding input of 1,030,000 satoshis, with its parent transaction, outpoint and raw lock. It also records the deployment argument and roles, the fees and the validation context. The funding output has creation height 3, the deployment validates at height 4 and Chronicle activates at height 2. Each replay process loads its own copy of the parent and builds its spends with the existing Forth and Python tooling. The pinned chain-gang binding round-trips the serialized transactions and rechecks complete inputs. This evidence covers offline Script validation.
+
+`workspace/cpn-demo-fixed-start/comparison.json` records both observed start IDs, candidate and plan IDs, transaction order and measured lock, witness and transaction bytes. The start ID hashes canonical JSON containing the actual ordered UTXOs, parent bytes, rules and policy. The two positive paths share start ID `eacc14c1a102a14b6f895de9ed8e6b5efa22d3d202f9eb9ae5ebce8d5c94a062`. Their signed path sizes are 1,399 B and 4,352 B, for a handoff increase of 2,953 B. The same command keeps `atomic-report.json` with the `atomicity_required` exclusion. [Recorded comparison](../versions/v0.1.0/cpn-fixed-start-comparison.json)
+
+To repeat the comparison from its saved inputs, use the existing receipt verifier.
+
+```sh
+OUT=workspace/cpn-demo-fixed-start
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn verify "$OUT/direct-receipt.json" \
+  --report "$OUT/report.json" --candidate path/direct --compare-start "$OUT/handoff-receipt.json" \
+  --starting-fixture "$OUT/starting-fixture.json"
+```
+
+`cpn verify --compare-start` independently verifies both receipts. A different start, fixture or workload results in `not_comparable` with reasons and no byte delta. An invalid receipt or engine error exits nonzero. The separately funded regtest receipts retain their node observations and are ineligible for an identical-start comparison.
+
+For #208, a Markdown comparison can render `status`, `reasons`, `start_id`, candidate ID and measured bytes from this JSON. Use the planning report's `exclusions` for a candidate that never ran. Keep placeholders from the planner and the regtest observations in separately labeled rows. Link the original report and receipts so a reader can rerun the verifier above.

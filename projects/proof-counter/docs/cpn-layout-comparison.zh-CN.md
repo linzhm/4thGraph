@@ -57,3 +57,28 @@ bash tools/verify_node_apple.sh cpn-layout 18798 --wallet -- bash tools/cpn_demo
 BSV Node 接受了所有部署和预期花费，逐笔观测到入池，并返回收录该交易的区块。融合花费收录在高度 104。续接路径中，`advance` 收录在高度 208，`decide` 收录在高度 209。第二笔花费使用 `19c8e069fdf20103b0eec4e6f355c80bdf20279df36cc3279707a497b7e1c36b:0`，其续接锁承载 `20`。两个输出反序用例均被节点拒绝，RPC 返回 `-26` 和 `mandatory-script-verify-flag-failed`。`cpn verify` 对归档输入重新运行 chain-gang，并核对回执绑定。区块哈希与入池结果是该临时链的记录。[节点观测与序列化字节数](../versions/v0.1.0/cpn-layout-comparison-regtest.json)
 
 本次入金复放的已签名路径为 **1,397 B 融合**和 **4,351 B 续接**，含部署，省略引导交易与被拒交易。Atomic 报告仍排除续接。融合候选沿用相同计划，通过相同的正例与拒绝检查，独立入金路径为 1,398 B。
+
+## 固定起始 UTXO
+
+从仓库根目录使用[版本化合成夹具](../versions/v0.1.0/cpn-fixed-start.json)复放相同的两个 Script 候选。
+
+```sh
+bash tools/cpn_demo.sh --fixed-start
+```
+
+夹具固定一笔 1,030,000 聪的有序资金输入，记录父交易、outpoint 和原始锁定字节，以及部署参数、签名角色、费用与验证上下文。资金输出的创建高度为 3，部署验证高度为 4，Chronicle 激活高度为 2。每个复放进程各自加载父交易副本，沿用 Forth 和 Python 构造花费。固定版本的 chain-gang 检查序列化往返并独立复验完整输入。这些结果属于离线 Script 证据。
+
+`workspace/cpn-demo-fixed-start/comparison.json` 记录两侧实测起点 ID、候选和计划 ID、交易顺序，以及锁、见证和交易字节数。起点 ID 对实际有序 UTXO、父交易字节、规则和策略的规范 JSON 取哈希。两条正例的起点 ID 同为 `eacc14c1a102a14b6f895de9ed8e6b5efa22d3d202f9eb9ae5ebce8d5c94a062`。已签名路径分别为 1,399 B 和 4,352 B，续接多 2,953 B。入口同时生成 `atomic-report.json`，保留 `atomicity_required` 的排除证据。[对照回执](../versions/v0.1.0/cpn-fixed-start-comparison.json)
+
+用以下命令从保存的输入重复对照。
+
+```sh
+OUT=workspace/cpn-demo-fixed-start
+PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn verify "$OUT/direct-receipt.json" \
+  --report "$OUT/report.json" --candidate path/direct --compare-start "$OUT/handoff-receipt.json" \
+  --starting-fixture "$OUT/starting-fixture.json"
+```
+
+`cpn verify --compare-start` 独立复验两份回执。起点、夹具或工作负载不一致时，返回 `not_comparable` 和原因，不给出字节差值。回执无效或引擎报错时，命令以非零状态退出。独立入金的 regtest 回执保留节点观测，不能用于同一起点对照。
+
+#208 可用同一份 JSON 的 `status`、`reasons`、`start_id`、候选 ID 和实测字节生成 Markdown 简表。规划阶段已排除的候选读规划报告的 `exclusions`。估算和 regtest 观测分别标注，附上原报告和回执，以便运行上述复验命令。

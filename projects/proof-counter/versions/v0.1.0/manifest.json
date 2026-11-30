@@ -3,12 +3,14 @@
   "previous": null,
   "artifacts": [],
   "fixtures": [
-    "bls12381-counter.json"
+    "bls12381-counter.json",
+    "cpn-fixed-start.json"
   ],
   "evidence": [
     "measurements.json",
     "cpn-layout-comparison.json",
-    "cpn-layout-comparison-regtest.json"
+    "cpn-layout-comparison-regtest.json",
+    "cpn-fixed-start-comparison.json"
   ],
   "integration": "reference/fixed-statement/README.md#\u590d\u73b0",
   "build": "PYTHONPATH=src:. python -m fourthgraph.verification.circuit_backend projects/proof-counter/verify-state.fth --output /tmp/counter.circom",
