@@ -16,10 +16,16 @@ One PR should answer one merge decision: **what contract, behavior, or documente
 | --- | --- | --- |
 | Compiler, language, ABI, CPN, measurement or test tooling | `feat/compiler-<topic>`, `feat/cpn-<topic>`, `feat/abi-<topic>` or `fix/<topic>` | `main`, unless a declared prerequisite is not merged |
 | A specific verifier project | Existing project branch, or `feat/<curve>-<topic>` | The project's integration branch if one is in use; otherwise `main` |
-| SPV Token policy, integration or replay | `feat/spv-token-<topic>` | The designated Token integration branch, or `main` for an independently reviewable addition |
+| SPV Token policy, integration or replay | `feat/spv-token-<topic>` | `spv-token/develop`; only a separate platform change may target `main` |
 | Documentation with no implementation dependency | `docs/<topic>` | `main` |
 
 Treat these names as routing conventions, not a reason to rename existing branches. Use a separate branch and worktree for each independent change when other work is in progress. Use a stack only for a real dependency: set the child PR's base to the parent branch and state the order (for example, **ABI → verifier adapter → Token integration**). After the parent merges, retarget the child, compare its diff with the reviewed increment, and rerun checks on the new base. Do not merge a stack simply because GitHub reports no conflicts.
+
+### Integration lines and task slots
+
+Keep two standing integration lines: `main` for accepted platform and independently reviewed verifier work, and `spv-token/develop` for Token integration before application acceptance. Do not create a permanent verifier integration branch unless there is a real coordinated integration need. A task branch/worktree is a temporary work slot tied to an issue and a merge target, not a second source of truth.
+
+Close each slot explicitly: merge and verify the destination, or close the PR as superseded or abandoned. Retain an immutable archival reference only for unique evidence with a named consumer. Verify the merged or archival reference is recoverable before removing the remote task branch; never remove work from a user's dirty worktree or rewrite integration history.
 
 ## What every PR records
 
@@ -48,10 +54,16 @@ Prefer a short PR with a clear result to a large batch or an arbitrary line-coun
 | --- | --- | --- |
 | 编译器、语言、ABI、CPN、测量和测试 | `feat/compiler-<topic>`、`feat/cpn-<topic>`、`feat/abi-<topic>` 或 `fix/<topic>` | `main`，未合入的前置依赖除外 |
 | 某个 verifier 项目 | 原项目分支，或 `feat/<curve>-<topic>` | 有项目集成分支就用它，否则用 `main` |
-| SPV Token 规则、接入或回放 | `feat/spv-token-<topic>` | 指定的 Token 集成分支；能独立评审的改动也可直接指向 `main` |
+| SPV Token 规则、接入或回放 | `feat/spv-token-<topic>` | `spv-token/develop`；独立拆出的平台改进才指向 `main` |
 | 不依赖实现改动的文档 | `docs/<topic>` | `main` |
 
 这是分流约定，不要求重命名旧分支。在已有工作进行时，用独立分支和工作树承载彼此独立的变更。只有真实依赖才做叠栈：子 PR 指向父分支，写清顺序（例如 **ABI → verifier 适配 → Token 接入**）。父 PR 合入后，调整子 PR 目标、核对净改动与评审时一致，并在新基线上复验。GitHub 显示无冲突不等于可直接合入。
+
+### 合并主线与开发槽位
+
+常设两条合并线：`main` 承接已验收的平台能力和独立复审的 verifier；`spv-token/develop` 承接应用验收前的 Token 集成。除非存在实际的跨任务联调需求，不加永久 verifier 集成线。任务分支和工作树是临时开发槽位，对应明确的 Issue 和合并目标。
+
+每个槽位都要有明确结论：合并并回读目标，或按已替代／放弃关闭。仅在独有证据有明确使用者时保留不可变归档。验证合入结果或归档可恢复后才删除远端任务分支，不动用户的脏工作树，不改写合并主线历史。
 
 ### 每张 PR 记录什么
 
