@@ -86,6 +86,8 @@ def main(argv=None):
                 evidence = {"evidence_scope": "synthetic"}
             else:
                 node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"])
+                if node.call("getconnectioncount", []) != 0:
+                    raise ValueError("funded CPN replay requires a peerless regtest node")
                 replay = Replay(node, 1, contract.target, int(os.environ["SCRIPT_LAB_CHRONICLE_HEIGHT"]),
                                 script_timeout_us=2_000_000)
                 bootstrap = replay.fund(1)

@@ -2,12 +2,17 @@
 # Compare Counter layouts and export a portable workbench with their replay receipts.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-synthetic=false
+mode=mixed
 default_out="$root/workspace/cpn-demo"
-if [[ ${1:-} == --synthetic ]]; then
-  synthetic=true
-  default_out="$root/workspace/cpn-demo-synthetic"
-  shift
+case ${1:-} in
+  --synthetic|--regtest)
+    mode=${1#--}
+    default_out="$root/workspace/cpn-demo-$mode"
+    shift
+    ;;
+esac
+if [[ $mode == regtest ]]; then
+  : "${REGTEST_URL:?Run --regtest through the isolated regtest launcher}"
 fi
 out="${1:-$default_out}"
 mkdir -p "$out"
@@ -16,7 +21,7 @@ cd "$root"
 export PYTHONPATH="$root/src:$root${PYTHONPATH:+:$PYTHONPATH}"
 cp projects/proof-counter/counter.fth "$out/counter.fth"
 cp projects/proof-counter/workflow.fth "$out/workflow.fth"
-if ! "$synthetic"; then
+if [[ $mode == mixed ]]; then
   printf '\nassignment-disclosure: decide allow ;\n' >> "$out/workflow.fth"
 fi
 cat > "$out/catalog.json" <<'JSON'
@@ -41,15 +46,17 @@ JSON
 cpn() { "${CPN_PYTHON:-python3}" -m fourthgraph.workflow.protocol cpn "$@"; }
 cpn test-keys > "$out/keys.json"
 
-if "$synthetic"; then
+if [[ $mode != mixed ]]; then
   plan() {
     cpn plan "$1" --keys "$out/keys.json" --target both --current 19 --sighash-family bip143 --optimize stack \
       --backend-catalog "$out/catalog.json"
   }
   replay() {
     local source=$1 report=$2 candidate=$3 name=$4
+    local options=(--candidate "$candidate")
+    if [[ $mode == synthetic ]]; then options+=(--synthetic); fi
     cpn replay "$source" --report "$report" --backend-catalog "$out/catalog.json" \
-      --synthetic --candidate "$candidate" --output "$out/$name-receipt.json"
+      "${options[@]}" --output "$out/$name-receipt.json"
     cpn verify "$out/$name-receipt.json" --report "$report" --candidate "$candidate" > "$out/$name-verified.json"
   }
   plan "$out/workflow.fth" > "$out/report.json"
