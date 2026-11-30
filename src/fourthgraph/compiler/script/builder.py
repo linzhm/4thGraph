@@ -18,6 +18,15 @@ def repeat(code, count):
     return code * count
 
 
+def unsigned_le_bytes(value, width):
+    """Encode a nonnegative build-time cell in a checked, fixed byte width."""
+    if not 0 <= width <= 8:
+        raise CompileError("byte width must be between 0 and 8")
+    if not 0 <= value < (1 << (8 * width)):
+        raise CompileError("value does not fit unsigned byte width")
+    return value.to_bytes(width, "little")
+
+
 def append_tile(code, count):
     try:
         return code + tile_top(count)
@@ -55,6 +64,7 @@ SCRIPT_WORDS = {
     "script>bytes": build_word("script", "bytes", bytes),
     "script-size": build_word("script", "cell", len),
     "cell>byte": build_word("cell", "bytes", lambda value: value.to_bytes(1, "big")),
+    "cell>le-bytes": build_word("cell cell", "bytes", unsigned_le_bytes),
 }
 
 
