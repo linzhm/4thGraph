@@ -1,0 +1,136 @@
+{
+  "GOMAXPROCS": 1,
+  "compile_s": 72.459620977,
+  "domain": 8388608,
+  "go": "go1.26.8",
+  "marks": [
+    {
+      "step": "tx0-txid-and-wire",
+      "cumulative_immediate_rows": 149075
+    },
+    {
+      "step": "tx1-txid-and-wire",
+      "cumulative_immediate_rows": 295843
+    },
+    {
+      "step": "tx1-ForkID-shared",
+      "cumulative_immediate_rows": 444958
+    },
+    {
+      "step": "tx1-vin0-ForkID-final",
+      "cumulative_immediate_rows": 593357
+    },
+    {
+      "step": "tx1-vin0-owner",
+      "cumulative_immediate_rows": 625095
+    },
+    {
+      "step": "tx1-forth",
+      "cumulative_immediate_rows": 625198
+    },
+    {
+      "step": "tx2-txid-and-wire",
+      "cumulative_immediate_rows": 771934
+    },
+    {
+      "step": "tx2-ForkID-shared",
+      "cumulative_immediate_rows": 921049
+    },
+    {
+      "step": "tx2-vin0-ForkID-final",
+      "cumulative_immediate_rows": 1069448
+    },
+    {
+      "step": "tx2-vin0-owner",
+      "cumulative_immediate_rows": 1101186
+    },
+    {
+      "step": "tx2-forth",
+      "cumulative_immediate_rows": 1101289
+    },
+    {
+      "step": "tx3-txid-and-wire",
+      "cumulative_immediate_rows": 1395149
+    },
+    {
+      "step": "tx3-ForkID-shared",
+      "cumulative_immediate_rows": 1624218
+    },
+    {
+      "step": "tx3-vin0-ForkID-final",
+      "cumulative_immediate_rows": 1780064
+    },
+    {
+      "step": "tx3-vin0-owner",
+      "cumulative_immediate_rows": 1813356
+    },
+    {
+      "step": "tx3-vin1-ForkID-final",
+      "cumulative_immediate_rows": 1969202
+    },
+    {
+      "step": "tx3-vin1-owner",
+      "cumulative_immediate_rows": 2002494
+    },
+    {
+      "step": "tx3-vin2-ForkID-final",
+      "cumulative_immediate_rows": 2125453
+    },
+    {
+      "step": "tx3-vin2-owner",
+      "cumulative_immediate_rows": 2157191
+    },
+    {
+      "step": "tx3-forth",
+      "cumulative_immediate_rows": 2157629
+    },
+    {
+      "step": "tx4-txid-and-wire",
+      "cumulative_immediate_rows": 2350875
+    },
+    {
+      "step": "tx4-ForkID-shared",
+      "cumulative_immediate_rows": 2552952
+    },
+    {
+      "step": "tx4-vin0-ForkID-final",
+      "cumulative_immediate_rows": 2708798
+    },
+    {
+      "step": "tx4-vin0-owner",
+      "cumulative_immediate_rows": 2742090
+    },
+    {
+      "step": "tx4-forth",
+      "cumulative_immediate_rows": 2742429
+    },
+    {
+      "step": "tx5-txid-and-wire",
+      "cumulative_immediate_rows": 2935675
+    },
+    {
+      "step": "tx5-ForkID-shared",
+      "cumulative_immediate_rows": 3137752
+    },
+    {
+      "step": "tx5-vin0-ForkID-final",
+      "cumulative_immediate_rows": 3293598
+    },
+    {
+      "step": "tx5-vin0-owner",
+      "cumulative_immediate_rows": 3326890
+    },
+    {
+      "step": "tx5-forth",
+      "cumulative_immediate_rows": 3327229
+    },
+    {
+      "step": "target-and-distinct-outpoints",
+      "cumulative_immediate_rows": 3341160
+    }
+  ],
+  "peak_rss_kib": 2952208,
+  "public_elements": 133,
+  "rows": 4253389,
+  "stage": "roll"
+}

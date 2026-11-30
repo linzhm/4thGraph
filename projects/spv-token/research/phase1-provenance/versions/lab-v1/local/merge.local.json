@@ -1,0 +1,23 @@
+{
+  "GOMAXPROCS": 2,
+  "commitment_keys": 1,
+  "compile_s": 21.275852573,
+  "domain": 2097152,
+  "go": "go1.26.8",
+  "merge": {
+    "proof_bytes": 292,
+    "proof_sha256": "519dbd73c18c25e07ddfc01d9fa5de18d4118e58ba2ff440b8861961b05b52b6",
+    "prove_s": 26.038117797,
+    "public_witness_bytes": 1740,
+    "verify_s": 0.003446135,
+    "witness_bytes": 21836
+  },
+  "peak_rss_kib": 2946132,
+  "pk_bytes": 356985327,
+  "public_elements": 54,
+  "rows": 1496361,
+  "setup_s": 509.101769023,
+  "stage": "merge",
+  "vk_bytes": 3328,
+  "vk_sha256": "f09453e0b8053a1d0ef80de9151670737bc3e25cb1130bc001e18e9ecb0b53a6"
+}

@@ -1,0 +1,71 @@
+{
+  "stage": "next",
+  "route": "native-recursive-bls12-381",
+  "target": [
+    "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+    0
+  ],
+  "amount": 44,
+  "approved_vk_sha256": "098126bbe92e989635ef492310a4c5f27dc2cb0b340660daa260ffffd833ff22",
+  "registry_vk_format": "affine-point JSON",
+  "registry_vk_bytes": 5187,
+  "verification_calls_per_payment": 1,
+  "ancestor_tx_or_proof_bytes": 0,
+  "chain_inclusion": "unknown",
+  "current_unspent": "unknown",
+  "proof_bytes": 292,
+  "public_opening_compact_json_bytes": 368,
+  "proof_plus_opening_bytes": 660,
+  "vk_bytes": 784,
+  "proof_plus_opening_plus_vk_bytes": 1444,
+  "proof_plus_opening_plus_registry_vk_bytes": 5847,
+  "independent_vk_pin_bytes": 32,
+  "opening_source": "sender-supplied",
+  "samples": 5,
+  "fresh_process_wall_s": [
+    0.03690275000008114,
+    0.035851358999934746,
+    0.03496705999896221,
+    0.03622079400156508,
+    0.0341709019994596
+  ],
+  "host_verify_s": [
+    0.005143827,
+    0.004891963,
+    0.005074828,
+    0.004796775,
+    0.005409301
+  ],
+  "native_verify_s": [
+    0.002539207,
+    0.002327649,
+    0.002584455,
+    0.002324248,
+    0.002292556
+  ],
+  "native_verify_cpu_s": [
+    0.003617,
+    0.003554,
+    0.003567,
+    0.003127,
+    0.003463
+  ],
+  "native_verify_cpu_s_median": 0.003554,
+  "fresh_process_wall_s_median": 0.035851358999934746,
+  "host_verify_s_median": 0.005074828,
+  "native_verify_s_median": 0.002327649,
+  "process_scope": "fresh native receiver binary with Go test launcher; native_verify_s covers one Groth16 verification",
+  "rejected_altered_claim_fields": [
+    "anchor",
+    "asset",
+    "txid",
+    "owner",
+    "vout",
+    "amount",
+    "revision",
+    "satoshis"
+  ],
+  "mismatched_sender_opening_rejected": true,
+  "wrong_vk_pin_rejected": true,
+  "truncated_proof_rejected": true
+}

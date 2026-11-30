@@ -1,0 +1,28 @@
+{
+  "GOMAXPROCS": 2,
+  "commitment_keys": 0,
+  "compile_s": 9.588450745,
+  "curve": "BW6-761",
+  "domain": 524288,
+  "input_vk_sha256": {
+    "merge": "f09453e0b8053a1d0ef80de9151670737bc3e25cb1130bc001e18e9ecb0b53a6",
+    "mint": "1c29a185e705731a07aef5a62ae572211ce8196554e5b76f5ce938b04bbefe00"
+  },
+  "local_test_setup_s": 415.848868538,
+  "peak_rss_kib": 1809896,
+  "positive_witness_solved": true,
+  "proof.bin_bytes": 388,
+  "proof.bin_sha256": "8570059048d3c530774812f8c3016114322ebc9416966314601fee478a200647",
+  "prove_s": 33.159871949,
+  "prover_witness_bytes": 10188,
+  "public.wtns_bytes": 684,
+  "public.wtns_sha256": "7111406fbaa9e5f0f723015f517870b99d67c790ee57f6218b42332b239f2c2c",
+  "public_elements": 14,
+  "r1cs_bytes": 83956683,
+  "r1cs_sha256": "ebdc6d3a72f3254d9675b4e5d464da5fa01bdbf3b75e9f14f8851363d8a63211",
+  "rows": 290620,
+  "stage": "merge",
+  "verify_s": 0.007035453,
+  "vk.bin_bytes": 2028,
+  "vk.bin_sha256": "025edadda3eab66d29269fc6bb19f29dfdf5be148c2e8ea53dea8cfb2fc9738b"
+}

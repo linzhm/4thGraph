@@ -1,0 +1,36 @@
+{
+  "cached_pk_bytes": 616400069,
+  "commitments": 1,
+  "compile_s": 38.311232111,
+  "constraints": 3111446,
+  "cpu_workers": 1,
+  "curve": "BN254",
+  "domain_log2": 22,
+  "mode": "bn-prove",
+  "parent_vk_sha256": "9cbc14abed66823b691039923296564b6f8e227c37eb087825e40613dd8d0616",
+  "pk_read_bytes": 616400069,
+  "pk_read_s": 198.239460685,
+  "proofs": {
+    "merge": {
+      "anchor_raw_bytes": 0,
+      "cpu_workers": 1,
+      "current_raw_bytes": 608,
+      "current_signature_script_bytes": 219,
+      "digest": "5147825281821484411903849163847490264280904029819465246018990774633757847945",
+      "parent_proofs": 1,
+      "proof_bytes": 196,
+      "prove_s": 64.686102836,
+      "public_bytes": 44,
+      "verify_s": 0.001790104,
+      "witness_bytes": 23436
+    }
+  },
+  "public_inputs": 1,
+  "r1cs_bytes": 178834967,
+  "r1cs_sha256": "ab959d5bbf56a551974c6a7df53cb11a8f73fc010534a52715cf9eda66968d6e",
+  "representative_parent_vk": false,
+  "reused_key": true,
+  "stage": "merge",
+  "vk_bytes": 528,
+  "vk_sha256": "be59056cae748882a8f4460ab172db8c996a8bc7e4ea9aaa5be9776b8bd802bc"
+}

@@ -1,0 +1,56 @@
+{
+  "sha_measurements_sha256": "2a18ce1bab30abb422ca2a4e3c3e0e67c4ac7f34c17880a951ea78a34fef3aa2",
+  "isolated_sha256d": {
+    "transaction_ids": {
+      "input_bytes_per_call": [
+        373,
+        252,
+        252,
+        608
+      ],
+      "compressions": 30,
+      "nonlinear": 804053,
+      "linear": 37232,
+      "rows": 841285
+    },
+    "ForkID_shared_values": {
+      "input_bytes_per_call": [
+        36,
+        4,
+        128,
+        36,
+        4,
+        128,
+        108,
+        12,
+        256
+      ],
+      "compressions": 27,
+      "nonlinear": 714921,
+      "linear": 41367,
+      "rows": 756288
+    },
+    "ForkID_final_messages": {
+      "input_bytes_per_call": [
+        276,
+        276,
+        276,
+        276,
+        192
+      ],
+      "compressions": 29,
+      "nonlinear": 775241,
+      "linear": 37743,
+      "rows": 812984
+    }
+  },
+  "five_separate_owner_gadgets": {
+    "instances": 5,
+    "rows_per_instance": 1650874,
+    "rows": 8254370
+  },
+  "separate_sha_and_signature_gadgets_total": 10664927,
+  "full_integrated_rows": 10672893,
+  "full_minus_separate_gadgets": 7966,
+  "comparison": "Standalone gadgets have their own boundaries. The difference includes wire binding, scope rules and O1 simplification effects."
+}

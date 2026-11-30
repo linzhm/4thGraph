@@ -1,0 +1,24 @@
+{
+  "stage": "next",
+  "output": {
+    "txid": "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+    "vout": 1,
+    "satoshis": 7000,
+    "amount": 1,
+    "revision": 2,
+    "kind": 2,
+    "owner": "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
+  },
+  "verified_proofs": 4,
+  "proof_bytes_read": 1168,
+  "claim_json_bytes_read": 4213,
+  "detached_bytes_read": 5381,
+  "new_trusted_vk_bytes": 9984,
+  "crypto_verify_s": 0.014928324,
+  "cache_hits": 0,
+  "history_transactions": 4,
+  "wall_s_including_verifier_launches": 0.1696810739999819,
+  "ancestor_tx_bytes_read": 0,
+  "current_unspent": "unknown",
+  "chain_inclusion": "unknown"
+}

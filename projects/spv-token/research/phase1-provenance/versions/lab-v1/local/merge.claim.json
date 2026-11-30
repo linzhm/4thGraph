@@ -1,0 +1,54 @@
+{
+  "stage": "merge",
+  "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+  "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+  "inputs": [
+    {
+      "txid": "b7d8c759ab9f860c8b18834227e50fae55f1ff6ad9a21683bad39271b31dfde4",
+      "vout": 0,
+      "satoshis": 9000,
+      "kind": 2,
+      "amount": 30,
+      "revision": 0,
+      "owner": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"
+    },
+    {
+      "txid": "c02f6941eb5f7056934595be8ae86a9a3000e2f7f7c8f576c1431607edb4a4dc",
+      "vout": 0,
+      "satoshis": 9000,
+      "kind": 2,
+      "amount": 40,
+      "revision": 0,
+      "owner": "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
+    },
+    {
+      "txid": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+      "vout": 2,
+      "satoshis": 10000,
+      "kind": 0,
+      "amount": 0,
+      "revision": 0,
+      "owner": "03fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556"
+    }
+  ],
+  "outputs": [
+    {
+      "txid": "d4db0827e6a16d9eec3edc7e0011fb0e4b4ef4e134e0e5994b13dc92bfad38af",
+      "vout": 0,
+      "satoshis": 12000,
+      "kind": 2,
+      "amount": 25,
+      "revision": 1,
+      "owner": "02e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+    },
+    {
+      "txid": "d4db0827e6a16d9eec3edc7e0011fb0e4b4ef4e134e0e5994b13dc92bfad38af",
+      "vout": 1,
+      "satoshis": 14000,
+      "kind": 2,
+      "amount": 45,
+      "revision": 1,
+      "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+    }
+  ]
+}

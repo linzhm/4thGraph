@@ -1,0 +1,18 @@
+{
+  "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+  "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+  "vk_sha256": {
+    "mint": "1c29a185e705731a07aef5a62ae572211ce8196554e5b76f5ce938b04bbefe00",
+    "merge": "f09453e0b8053a1d0ef80de9151670737bc3e25cb1130bc001e18e9ecb0b53a6",
+    "next": "22b46cbfcad4133008bbd14e5d9a9669f43aaffcb6ea2e63668dcc91fcda5769"
+  },
+  "next": {
+    "kind": 2,
+    "txid": "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+    "vout": 1,
+    "owner": "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9",
+    "amount": 1,
+    "revision": 2,
+    "satoshis": 7000
+  }
+}

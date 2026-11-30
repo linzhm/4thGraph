@@ -1,0 +1,16 @@
+{
+  "call_data_cap": 163537593,
+  "call_data_len": 163537593,
+  "call_word_bytes": 4,
+  "coefficient_bytes": 32,
+  "coefficient_count": 826355,
+  "heap_alloc_bytes": 907432352,
+  "instruction_cap": 6942972,
+  "instruction_len": 6942972,
+  "level_count": 5710,
+  "level_entry_count": 6942972,
+  "packed_instruction_bytes": 24,
+  "r1cs_bytes": 380525174,
+  "rows": 6219600,
+  "source": "decoded gnark BLS381 R1CS, post-GC"
+}

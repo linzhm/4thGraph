@@ -1,0 +1,8 @@
+{
+  "stage": "merge",
+  "phase": "approved_before_authorized_receipt_was_provided",
+  "approved_vk_sha256": "a29c4a2aea9c3dcb8a182e9e64210ddc2bc0d6e734f98fa3367a40290af5bf42",
+  "origin": "upstream stock Phase2.Verify and local Seal of the approved joined R1CS on the Cardano phase-one parameters",
+  "approved_r1cs_sha256": "c599ad1b2500e908661b138ab41ddb6f2cf6f0dc8d97545acf71bc0d9d3a6fd8",
+  "payment_request": "merge-1"
+}

@@ -1,0 +1,186 @@
+{
+  "go": "go1.26.8",
+  "backend": "gnark v0.16.5 BN254 R1CS",
+  "status": "Synthesis and key-codec diagnostics. Proving and checking require separate receipts.",
+  "domain_cap_log2": 22,
+  "stages": {
+    "pair": {
+      "commitments": 1,
+      "compile_s": 34.378139608,
+      "constraints": 3290435,
+      "curve": "BN254",
+      "domain_log2": 22,
+      "mode": "bn-size",
+      "parent_vk_sha256": "",
+      "public_inputs": 1,
+      "representative_parent_vk": true,
+      "stage": "pair"
+    },
+    "merge": {
+      "commitments": 1,
+      "compile_s": 53.552320786,
+      "constraints": 3111446,
+      "curve": "BN254",
+      "domain_log2": 22,
+      "mode": "bn-size",
+      "parent_vk_sha256": "",
+      "public_inputs": 1,
+      "representative_parent_vk": true,
+      "stage": "merge"
+    },
+    "repeat": {
+      "mode": "full R1CS compile only",
+      "test": "TestBNRepeatSize",
+      "representative_parent_vk": true,
+      "curve": "BN254",
+      "public_inputs": 1,
+      "commitments": 1,
+      "public_commitment_indexes": [
+        []
+      ],
+      "constraints": 3493978,
+      "domain_log2": 22,
+      "go_test_wall_seconds_including_representative_key": 26.06
+    },
+    "next_fixed_depth": {
+      "commitments": 1,
+      "compile_s": 20.870421261,
+      "constraints": 2392388,
+      "curve": "BN254",
+      "domain_log2": 22,
+      "mode": "bn-size",
+      "parent_vk_sha256": "",
+      "public_inputs": 1,
+      "representative_parent_vk": true,
+      "stage": "next"
+    }
+  },
+  "diagnostics": {
+    "test": "TestBNRepeatKeyHash",
+    "standalone_vk_encoding_and_membership_r1cs": 453612,
+    "honest_key_solved": true,
+    "swapped_gamma_delta_rejected": true,
+    "nonempty_commitment_index_sublist_rejected": true,
+    "source_output": [
+      "=== RUN   TestBNRepeatKeyHash",
+      "    bnrepeat_test.go:67: VK encoding and subgroup checks in isolation: 453612 constraints",
+      "--- PASS: TestBNRepeatKeyHash (4.80s)",
+      "=== RUN   TestBNRepeatSize",
+      "    bnrepeat_test.go:91: BN_REPEAT constraints=3493978 domain_log2=22 public=1 commitment=1 public_commit_indexes=[[]]",
+      "--- PASS: TestBNRepeatSize (26.06s)",
+      "PASS",
+      "ok  \tspv-token-provenance-lab/flat\t31.061s"
+    ]
+  },
+  "branch_wiring": {
+    "test": "TestBNRepeatWiring",
+    "relation": "full repeat circuit, real signed current transactions, temporary typed opening relation as preceding proof",
+    "next_solved": true,
+    "roll_solved": true,
+    "opposite_branch_rejected_each_time": true,
+    "elapsed_s": 47.56,
+    "source_output": [
+      "=== RUN   TestBNRepeatWiring",
+      "    bnrepeat_test.go:187: next signed fixture and test parent solved; changed key branch rejected",
+      "    bnrepeat_test.go:187: roll signed fixture and test parent solved; changed key branch rejected",
+      "--- PASS: TestBNRepeatWiring (47.56s)",
+      "PASS"
+    ]
+  },
+  "direct_two_parent_join": {
+    "commitments": 1,
+    "compile_s": 55.092088373,
+    "constraints": 4715901,
+    "curve": "BN254",
+    "domain_log2": 23,
+    "duplicate_detached_proof_rejected": true,
+    "full_witness_solved": true,
+    "mint_proofs_verified_natively": 2,
+    "mint_vk_sha256": "49ed6c91e50ef903e47d2292ea16b79ae0a7c353b14129cca44619fd24fffb24",
+    "mode": "direct two-mint-verifier plus signed 2-to-2 R1CS",
+    "public_inputs": 1,
+    "setup": false,
+    "solve_s": 5.104879422
+  },
+  "components": {
+    "authentic_parent_witnesses_solved": 2,
+    "backend": "gnark v0.16.5 Groth16 R1CS",
+    "curve": "BN254",
+    "full_fixed_parent_verifier_r1cs": 1668157,
+    "local_complete_signed_merge_witness_solved": true,
+    "local_deferred": 428616,
+    "local_immediate_delta": {
+      "local-input-descriptors": 4434,
+      "local-output-owners-and-distinct-outpoints": 6924,
+      "selected-token-MiMC": 4632,
+      "tx3-ForkID-shared": 229063,
+      "tx3-forth": 438,
+      "tx3-txid-and-wire": 293761,
+      "tx3-vin0-ForkID-final": 155846,
+      "tx3-vin0-owner": 33292,
+      "tx3-vin1-ForkID-final": 155846,
+      "tx3-vin1-owner": 33292,
+      "tx3-vin2-ForkID-final": 123153,
+      "tx3-vin2-owner": 31738
+    },
+    "local_immediate_marks": [
+      {
+        "step": "local-input-descriptors",
+        "cumulative_immediate_rows": 4434
+      },
+      {
+        "step": "tx3-txid-and-wire",
+        "cumulative_immediate_rows": 298195
+      },
+      {
+        "step": "tx3-ForkID-shared",
+        "cumulative_immediate_rows": 527258
+      },
+      {
+        "step": "tx3-vin0-ForkID-final",
+        "cumulative_immediate_rows": 683104
+      },
+      {
+        "step": "tx3-vin0-owner",
+        "cumulative_immediate_rows": 716396
+      },
+      {
+        "step": "tx3-vin1-ForkID-final",
+        "cumulative_immediate_rows": 872242
+      },
+      {
+        "step": "tx3-vin1-owner",
+        "cumulative_immediate_rows": 905534
+      },
+      {
+        "step": "tx3-vin2-ForkID-final",
+        "cumulative_immediate_rows": 1028687
+      },
+      {
+        "step": "tx3-vin2-owner",
+        "cumulative_immediate_rows": 1060425
+      },
+      {
+        "step": "tx3-forth",
+        "cumulative_immediate_rows": 1060863
+      },
+      {
+        "step": "local-output-owners-and-distinct-outpoints",
+        "cumulative_immediate_rows": 1067787
+      },
+      {
+        "step": "selected-token-MiMC",
+        "cumulative_immediate_rows": 1072419
+      }
+    ],
+    "local_no_parent_selected_token_r1cs": 1501035,
+    "parent_commitments": 1,
+    "parent_public_scalars": 1,
+    "real_mint_vk": "49ed6c91e50ef903e47d2292ea16b79ae0a7c353b14129cca44619fd24fffb24",
+    "unchanged_local_377_r1cs_after_measurement_callbacks": {
+      "mint": "495ae918cc76bebbfd72937d5238ce080f66fc6ebaf453042546d23e66b27fe6",
+      "merge": "04fecb55ed0f2a9e46041d9a5238d75d3c8f00cf8635a252105c1a0419ca8ec2",
+      "next": "e4a43eb34649aebd879ecbbb731f236b38e99fb5fa6413770770ca354a7d2e05"
+    }
+  }
+}

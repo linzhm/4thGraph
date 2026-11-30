@@ -1,0 +1,126 @@
+{
+  "GOMAXPROCS": 2,
+  "commitment_keys": 1,
+  "compile_s": 198.967197603,
+  "domain": 4194304,
+  "encoded_witness_bytes": 65100,
+  "go": "go1.26.8",
+  "marks": [
+    {
+      "step": "tx0-txid-and-wire",
+      "cumulative_immediate_rows": 149075
+    },
+    {
+      "step": "tx1-txid-and-wire",
+      "cumulative_immediate_rows": 295843
+    },
+    {
+      "step": "tx1-ForkID-shared",
+      "cumulative_immediate_rows": 444958
+    },
+    {
+      "step": "tx1-vin0-ForkID-final",
+      "cumulative_immediate_rows": 593357
+    },
+    {
+      "step": "tx1-vin0-owner",
+      "cumulative_immediate_rows": 625095
+    },
+    {
+      "step": "tx1-forth",
+      "cumulative_immediate_rows": 625198
+    },
+    {
+      "step": "tx2-txid-and-wire",
+      "cumulative_immediate_rows": 771934
+    },
+    {
+      "step": "tx2-ForkID-shared",
+      "cumulative_immediate_rows": 921049
+    },
+    {
+      "step": "tx2-vin0-ForkID-final",
+      "cumulative_immediate_rows": 1069448
+    },
+    {
+      "step": "tx2-vin0-owner",
+      "cumulative_immediate_rows": 1101186
+    },
+    {
+      "step": "tx2-forth",
+      "cumulative_immediate_rows": 1101289
+    },
+    {
+      "step": "tx3-txid-and-wire",
+      "cumulative_immediate_rows": 1395149
+    },
+    {
+      "step": "tx3-ForkID-shared",
+      "cumulative_immediate_rows": 1624218
+    },
+    {
+      "step": "tx3-vin0-ForkID-final",
+      "cumulative_immediate_rows": 1780064
+    },
+    {
+      "step": "tx3-vin0-owner",
+      "cumulative_immediate_rows": 1813356
+    },
+    {
+      "step": "tx3-vin1-ForkID-final",
+      "cumulative_immediate_rows": 1969202
+    },
+    {
+      "step": "tx3-vin1-owner",
+      "cumulative_immediate_rows": 2002494
+    },
+    {
+      "step": "tx3-vin2-ForkID-final",
+      "cumulative_immediate_rows": 2125453
+    },
+    {
+      "step": "tx3-vin2-owner",
+      "cumulative_immediate_rows": 2157191
+    },
+    {
+      "step": "tx3-forth",
+      "cumulative_immediate_rows": 2157629
+    },
+    {
+      "step": "tx4-txid-and-wire",
+      "cumulative_immediate_rows": 2350875
+    },
+    {
+      "step": "tx4-ForkID-shared",
+      "cumulative_immediate_rows": 2552952
+    },
+    {
+      "step": "tx4-vin0-ForkID-final",
+      "cumulative_immediate_rows": 2708798
+    },
+    {
+      "step": "tx4-vin0-owner",
+      "cumulative_immediate_rows": 2742090
+    },
+    {
+      "step": "tx4-forth",
+      "cumulative_immediate_rows": 2742429
+    },
+    {
+      "step": "target-and-distinct-outpoints",
+      "cumulative_immediate_rows": 2752896
+    }
+  ],
+  "peak_rss_kib": 4277356,
+  "proof_bytes": 292,
+  "proof_sha256": "a7ff70536a6da338245b6d9910c633fb6161ecb85eee9b082ba250eb466e52e2",
+  "prove_s": 42.125619712,
+  "public_elements": 133,
+  "public_witness_bytes": 4268,
+  "rows": 3543999,
+  "setup_s": 1289.125383202,
+  "stage": "next",
+  "verify_s": 0.002584134,
+  "vk_bytes": 7120,
+  "vk_sha256": "42ee7c25f9b6f6e39be185cd3a10e0741446c38b83aae00dfb7edc11fad15d8a"
+}

@@ -1,0 +1,26 @@
+{
+  "commitments": 1,
+  "compile_s": 28.794444998,
+  "constraints": 3290435,
+  "curve": "BN254",
+  "domain_log2": 22,
+  "mode": "bn-prove",
+  "parent_vk_sha256": "49ed6c91e50ef903e47d2292ea16b79ae0a7c353b14129cca44619fd24fffb24",
+  "proofs": {
+    "pair": {
+      "digest": "4247108695728088008432296031725707474442814407406639442224443668520156176678",
+      "proof_bytes": 196,
+      "prove_s": 104.247048747,
+      "public_bytes": 44,
+      "verify_s": 0.003554597,
+      "witness_bytes": 3884
+    }
+  },
+  "public_inputs": 1,
+  "representative_parent_vk": false,
+  "reused_key": false,
+  "setup_s": 1540.428788893,
+  "stage": "pair",
+  "vk_bytes": 528,
+  "vk_sha256": "9cbc14abed66823b691039923296564b6f8e227c37eb087825e40613dd8d0616"
+}

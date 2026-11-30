@@ -1,0 +1,35 @@
+{
+  "stage": "next",
+  "route": "flat",
+  "target": [
+    "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+    1
+  ],
+  "amount": 1,
+  "verification_calls_per_payment": 1,
+  "proof_bytes": 292,
+  "public_opening_compact_json_bytes": 367,
+  "proof_plus_opening_bytes": 659,
+  "vk_bytes": 7120,
+  "proof_plus_opening_plus_vk_bytes": 7779,
+  "independent_vk_pin_bytes": 32,
+  "ancestor_tx_or_proof_bytes": 0,
+  "samples": 3,
+  "fresh_process_wall_s_median": 0.07924725800057786,
+  "native_verify_s_median": 0.003571197,
+  "rejected_altered_claim_fields": [
+    "anchor",
+    "asset",
+    "txid",
+    "owner",
+    "vout",
+    "satoshis",
+    "amount",
+    "revision"
+  ],
+  "mismatched_sender_opening_rejected": true,
+  "wrong_vk_pin_rejected": true,
+  "truncated_proof_rejected": true,
+  "chain_inclusion": "unknown",
+  "current_unspent": "unknown"
+}

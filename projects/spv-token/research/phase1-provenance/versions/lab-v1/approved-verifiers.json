@@ -1,0 +1,87 @@
+{
+  "whole-merge": {
+    "route": "flat",
+    "request": "merge-1",
+    "proof": "flat-proofs/merge/proof.bin",
+    "vk": "flat-proofs/merge/vk.bin",
+    "vk_sha256": "7ac579582a89f06ceab3ac79799d1dfb82d7be03dc6bf55201782ca043481002"
+  },
+  "mixed-merge": {
+    "route": "recursive-bw6",
+    "request": "merge-1",
+    "proof": "bw6-proofs/merge/proof.bin",
+    "vk": "bw6-proofs/merge/vk.bin",
+    "vk_sha256": "025edadda3eab66d29269fc6bb19f29dfdf5be148c2e8ea53dea8cfb2fc9738b"
+  },
+  "whole-next": {
+    "route": "flat",
+    "request": "next-1",
+    "proof": "flat-proofs/next/proof.bin",
+    "vk": "flat-proofs/next/vk.bin",
+    "vk_sha256": "42ee7c25f9b6f6e39be185cd3a10e0741446c38b83aae00dfb7edc11fad15d8a"
+  },
+  "recursive-merge": {
+    "route": "recursive",
+    "request": "merge-1",
+    "proof": "bn-proofs/merge/merge.proof",
+    "vk": "bn-proofs/merge/merge.vk",
+    "vk_sha256": "be59056cae748882a8f4460ab172db8c996a8bc7e4ea9aaa5be9776b8bd802bc"
+  },
+  "funded-merge": {
+    "route": "recursive",
+    "request": "funded-merge-1",
+    "proof": "exact-bn/merge/merge.proof",
+    "vk": "bn-proofs/merge/merge.vk",
+    "vk_sha256": "be59056cae748882a8f4460ab172db8c996a8bc7e4ea9aaa5be9776b8bd802bc",
+    "inclusion": {
+      "headers": "exact-inclusions/headers.bin",
+      "path": "exact-inclusions/merge.path",
+      "tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f"
+    }
+  },
+  "recursive-next": {
+    "route": "recursive-repeat",
+    "request": "next-0",
+    "proof": "bn-proofs/repeat/next.proof",
+    "vk": "bn-proofs/repeat/repeat.vk",
+    "vk_sha256": "90647331657ff1c246c925204b105e60d6aba5f8185c0647e730523cbf5794f4"
+  },
+  "recursive-roll": {
+    "route": "recursive-repeat",
+    "request": "roll-0",
+    "proof": "bn-proofs/repeat/roll.proof",
+    "vk": "bn-proofs/repeat/repeat.vk",
+    "vk_sha256": "90647331657ff1c246c925204b105e60d6aba5f8185c0647e730523cbf5794f4"
+  },
+  "recursive-next-1": {
+    "route": "recursive-repeat",
+    "request": "next-1",
+    "proof": "bn-proofs/repeat/next-1/next.proof",
+    "vk": "bn-proofs/repeat/repeat.vk",
+    "vk_sha256": "90647331657ff1c246c925204b105e60d6aba5f8185c0647e730523cbf5794f4"
+  },
+  "funded-next": {
+    "route": "recursive-repeat",
+    "request": "funded-next-0",
+    "proof": "exact-bn/repeat/next.proof",
+    "vk": "bn-proofs/repeat/repeat.vk",
+    "vk_sha256": "90647331657ff1c246c925204b105e60d6aba5f8185c0647e730523cbf5794f4",
+    "inclusion": {
+      "headers": "exact-inclusions/headers.bin",
+      "path": "exact-inclusions/next.path",
+      "tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f"
+    }
+  },
+  "funded-roll": {
+    "route": "recursive-repeat",
+    "request": "funded-roll-1",
+    "proof": "exact-bn/repeat/roll.proof",
+    "vk": "bn-proofs/repeat/repeat.vk",
+    "vk_sha256": "90647331657ff1c246c925204b105e60d6aba5f8185c0647e730523cbf5794f4",
+    "inclusion": {
+      "headers": "exact-inclusions/headers.bin",
+      "path": "exact-inclusions/roll.path",
+      "tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f"
+    }
+  }
+}

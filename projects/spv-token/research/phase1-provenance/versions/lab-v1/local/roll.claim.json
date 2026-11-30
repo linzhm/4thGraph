@@ -1,0 +1,36 @@
+{
+  "stage": "next",
+  "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+  "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+  "inputs": [
+    {
+      "txid": "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+      "vout": 0,
+      "satoshis": 6000,
+      "kind": 2,
+      "amount": 44,
+      "revision": 2,
+      "owner": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"
+    }
+  ],
+  "outputs": [
+    {
+      "txid": "f4b6b6a59b74db58ea33956d22a73ae937cc9359531ea22f2d5fab215469100a",
+      "vout": 0,
+      "satoshis": 3000,
+      "kind": 2,
+      "amount": 43,
+      "revision": 3,
+      "owner": "02e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13"
+    },
+    {
+      "txid": "f4b6b6a59b74db58ea33956d22a73ae937cc9359531ea22f2d5fab215469100a",
+      "vout": 1,
+      "satoshis": 2500,
+      "kind": 2,
+      "amount": 1,
+      "revision": 3,
+      "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+    }
+  ]
+}

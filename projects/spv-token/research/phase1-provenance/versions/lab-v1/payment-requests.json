@@ -1,0 +1,90 @@
+{
+  "merge-1": {
+    "stage": "merge",
+    "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "d4db0827e6a16d9eec3edc7e0011fb0e4b4ef4e134e0e5994b13dc92bfad38af",
+    "vout": 1,
+    "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4",
+    "amount": 45,
+    "revision": 1,
+    "satoshis": 14000
+  },
+  "next-0": {
+    "stage": "next",
+    "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+    "vout": 0,
+    "owner": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+    "amount": 44,
+    "revision": 2,
+    "satoshis": 6000
+  },
+  "next-1": {
+    "stage": "next",
+    "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+    "vout": 1,
+    "owner": "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9",
+    "amount": 1,
+    "revision": 2,
+    "satoshis": 7000
+  },
+  "roll-0": {
+    "stage": "roll",
+    "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "f4b6b6a59b74db58ea33956d22a73ae937cc9359531ea22f2d5fab215469100a",
+    "vout": 0,
+    "owner": "02e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+    "amount": 43,
+    "revision": 3,
+    "satoshis": 3000
+  },
+  "roll-1": {
+    "stage": "roll",
+    "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "f4b6b6a59b74db58ea33956d22a73ae937cc9359531ea22f2d5fab215469100a",
+    "vout": 1,
+    "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4",
+    "amount": 1,
+    "revision": 3,
+    "satoshis": 2500
+  },
+  "funded-merge-1": {
+    "stage": "merge",
+    "anchor": "2ec0cd486be37e7e1bc259e653de310715642f2791a68cc88780708b0d9fcad5",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "7adf370bc83d823a9ed6c8f3559db4de56c115c06d58980833323a9a1317e366",
+    "vout": 1,
+    "amount": 45,
+    "revision": 1,
+    "satoshis": 14000,
+    "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+  },
+  "funded-next-0": {
+    "stage": "next",
+    "anchor": "2ec0cd486be37e7e1bc259e653de310715642f2791a68cc88780708b0d9fcad5",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "5bcd335bb444d461ab3ef533ef34765c75f52adcf51f5d53576c0013ec69dc52",
+    "vout": 0,
+    "amount": 44,
+    "revision": 2,
+    "satoshis": 6000,
+    "owner": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"
+  },
+  "funded-roll-1": {
+    "stage": "roll",
+    "anchor": "2ec0cd486be37e7e1bc259e653de310715642f2791a68cc88780708b0d9fcad5",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "e8e6d98a27fbff5aafcb72d58a071c54156f6b96f2125e8b17c0aedd818d7de5",
+    "vout": 1,
+    "amount": 1,
+    "revision": 3,
+    "satoshis": 2500,
+    "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+  }
+}

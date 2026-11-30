@@ -1,0 +1,35 @@
+{
+  "stage": "merge",
+  "route": "recursive-bw6",
+  "target": [
+    "d4db0827e6a16d9eec3edc7e0011fb0e4b4ef4e134e0e5994b13dc92bfad38af",
+    1
+  ],
+  "amount": 45,
+  "verification_calls_per_payment": 1,
+  "proof_bytes": 388,
+  "public_opening_compact_json_bytes": 370,
+  "proof_plus_opening_bytes": 758,
+  "vk_bytes": 2028,
+  "proof_plus_opening_plus_vk_bytes": 2786,
+  "independent_vk_pin_bytes": 32,
+  "ancestor_tx_or_proof_bytes": 0,
+  "samples": 3,
+  "fresh_process_wall_s_median": 0.09866848700039554,
+  "native_verify_s_median": 0.00598941,
+  "rejected_altered_claim_fields": [
+    "anchor",
+    "asset",
+    "txid",
+    "owner",
+    "vout",
+    "satoshis",
+    "amount",
+    "revision"
+  ],
+  "mismatched_sender_opening_rejected": true,
+  "wrong_vk_pin_rejected": true,
+  "truncated_proof_rejected": true,
+  "chain_inclusion": "unknown",
+  "current_unspent": "unknown"
+}

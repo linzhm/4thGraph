@@ -1,0 +1,60 @@
+{
+  "GOMAXPROCS": 4,
+  "domain": 8388608,
+  "gnark_to_file_index_multiplier": 7760893,
+  "lagrange_random_identity_checks_s": 256.027520687,
+  "monomial_and_subgroup_checks_s": 1401.011744309,
+  "phase2": {
+    "contribute": {
+      "wall_s": 444.742143953,
+      "process_cpu_s": 1764.0981709999996
+    },
+    "initialization": {
+      "wall_s": 897.448742996,
+      "process_cpu_s": 904.8779700000005
+    },
+    "roundtrip": {
+      "wall_s": 308.718738884,
+      "process_cpu_s": 1151.2718100000002
+    },
+    "seal": {
+      "wall_s": 442.68186076,
+      "process_cpu_s": 1732.9560849999998
+    },
+    "verify_contribution": {
+      "wall_s": 72.922780347,
+      "process_cpu_s": 253.24631799999952
+    }
+  },
+  "preflight_challenge": "fresh random nonzero field element, constraint solve only",
+  "preflight_solve_s": 5.108394882,
+  "proof_bytes": 292,
+  "proof_sha256": "03b1a116575a3afa587ff56062930d90904cfa1bc200176cd858f75f8782fbd1",
+  "prove_s": 68.641567018,
+  "ptau": {
+    "ptau_bytes": 14495601713,
+    "ptau_sha256": "36121be2653a5d63c29cac5d99ac550953e25283c2654356c080dea2bf1b59b6",
+    "file_power": 23,
+    "ceremony_power": 23,
+    "imported_domain": 8388608
+  },
+  "public.wtns_bytes": 44,
+  "public.wtns_sha256": "acff176bcd1f624fd1c5570dfe56e2678438134171529c2fd6887b580913a19e",
+  "r1cs_sha256": "c599ad1b2500e908661b138ab41ddb6f2cf6f0dc8d97545acf71bc0d9d3a6fd8",
+  "rows": 6219600,
+  "saved_keys": {
+    "Stage": "join",
+    "R1CS": "c599ad1b2500e908661b138ab41ddb6f2cf6f0dc8d97545acf71bc0d9d3a6fd8",
+    "PtAU": "36121be2653a5d63c29cac5d99ac550953e25283c2654356c080dea2bf1b59b6",
+    "PK": "ef5b7459d42f28e2be9fff1178bd771a37268d4a40fd64c73a0dc3e264a6ac8d",
+    "VK": "a29c4a2aea9c3dcb8a182e9e64210ddc2bc0d6e734f98fa3367a40290af5bf42"
+  },
+  "stage": "join",
+  "target_public_scalar": "14044732229851802931950075327457345262221738886969402296397266710061868109929",
+  "transcript": "gnark BLS12-381 to BLS12-381 recursive hash-to-field",
+  "verified": true,
+  "verify_s": 0.002771881,
+  "vk_bytes": 784,
+  "vk_sha256": "a29c4a2aea9c3dcb8a182e9e64210ddc2bc0d6e734f98fa3367a40290af5bf42",
+  "witness_sha256": "80c0bc39ef2138d14999f3485c9dffa381c71aca439ef4ab61d62e4f5a590716"
+}

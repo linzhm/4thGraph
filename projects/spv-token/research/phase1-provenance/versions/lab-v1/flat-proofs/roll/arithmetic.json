@@ -1,0 +1,28 @@
+{
+  "encoded_witness_bytes": 77516,
+  "public_witness_bytes": 4268,
+  "stage": "roll",
+  "txid": "f4b6b6a59b74db58ea33956d22a73ae937cc9359531ea22f2d5fab215469100a",
+  "vout": 0,
+  "amount": 43,
+  "revision": 3,
+  "raw_bytes": 2245,
+  "signed_inputs": 7,
+  "remaining_token_keys": 4,
+  "reference_sha256": "b9f29307bcf2d13b7a5d54a1441968cdbec95cd4a11a6a3777be3dda72decd96",
+  "extension_sha256": "a1aafcf4c3e3c2795537b52707ab88e960e6778bd714f6f9173de2413baccb33",
+  "gnark_native_arithmetic_accepted": true,
+  "wrong_amount_rejected": true,
+  "domain": 8388608,
+  "rows_over_cap": 59085,
+  "gate": 4194304,
+  "local_setup": "skipped above gate",
+  "raw_input_widths": [
+    373,
+    252,
+    252,
+    608,
+    380,
+    380
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "payment": "funded-merge-1",
+  "input_bytes": 6324,
+  "r1cs_bytes": 1990069236,
+  "r1cs_sha256": "9952b56b9c38ee25ba8a4835e8596053478649395ce32bd3eec13ac18915fc4c",
+  "wasm": {
+    "exit_code": 0,
+    "wall_s": 839.978,
+    "cpu_user_s": 792.925618,
+    "cpu_system_s": 11.525792,
+    "peak_rss_kib": 1236344
+  },
+  "stream_check": {
+    "exit_code": 0,
+    "wall_s": 41.02,
+    "cpu_user_s": 28.920946,
+    "cpu_system_s": 5.927112,
+    "peak_rss_kib": 142868
+  },
+  "decision": {
+    "accepted": true,
+    "field": "BLS12-381 Fr",
+    "checked_rows": 10672893,
+    "wires": 10608322,
+    "public_inputs": 133,
+    "outputs": 0,
+    "witness_bytes": 339466380,
+    "wall_s": 37.340636,
+    "payment": "funded-merge-1",
+    "payment_public_wires": 133,
+    "r1cs_sha256": "9952b56b9c38ee25ba8a4835e8596053478649395ce32bd3eec13ac18915fc4c",
+    "witness_sha256": "703fd10dc5d7bae55fb209bd7ea27ba19386cd66572f3389f4a61e4de060767c",
+    "mode": "complete witness and R1CS diagnostic"
+  },
+  "inert_controls": {
+    "amount": "rejected by independent public inputs",
+    "vout": "rejected by independent public inputs",
+    "anchor": "rejected by independent public inputs"
+  },
+  "requested_output": {
+    "stage": "merge",
+    "anchor": "2ec0cd486be37e7e1bc259e653de310715642f2791a68cc88780708b0d9fcad5",
+    "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+    "txid": "7adf370bc83d823a9ed6c8f3559db4de56c115c06d58980833323a9a1317e366",
+    "vout": 1,
+    "amount": 45,
+    "revision": 1,
+    "satoshis": 14000,
+    "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+  },
+  "host": {
+    "arch": "x86_64",
+    "node": "22.23.5",
+    "cgroup_cpus": 4,
+    "cgroup_memory_bytes": 17179869184
+  }
+}

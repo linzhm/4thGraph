@@ -1,0 +1,8 @@
+{
+  "approved_parent_vk_sha256": "a29c4a2aea9c3dcb8a182e9e64210ddc2bc0d6e734f98fa3367a40290af5bf42",
+  "constraints": 3144294,
+  "phase": "before_proving",
+  "source": "fresh native local test setup",
+  "stage": "next",
+  "vk_sha256": "098126bbe92e989635ef492310a4c5f27dc2cb0b340660daa260ffffd833ff22"
+}

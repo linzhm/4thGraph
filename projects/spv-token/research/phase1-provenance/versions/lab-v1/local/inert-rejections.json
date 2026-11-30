@@ -1,0 +1,7 @@
+{
+  "cached_history_wrong_amount": "ValueError",
+  "cold_missing_second_mint": "FileNotFoundError",
+  "unrelated_valid_mint_proof": "ValueError",
+  "untrusted_verified_marker": "ValueError",
+  "wrong_pinned_key": "ValueError"
+}

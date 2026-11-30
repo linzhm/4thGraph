@@ -1,0 +1,8 @@
+{
+  "r1cs_sha256": "5a8a3691391a80df2ae7acdccc212caa7b2f2a6d9b5c86413eeb5f0ea86945ed",
+  "r1cs_bytes": 197922461,
+  "encoded_input_witness_sha256": "ed287ea6ccc52fa4f21991475f4741884eee79bbf680a0930303a7019bf9fc2d",
+  "encoded_input_witness_bytes": 16652,
+  "fixed_predecessor_vk_sha256": "a29c4a2aea9c3dcb8a182e9e64210ddc2bc0d6e734f98fa3367a40290af5bf42",
+  "source": "exact native next circuit and solved input witness exported before local parameter computation"
+}

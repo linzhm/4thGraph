@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "places": [
+    {"name":"coupon-a","type":"coupon","initial":1,"capacity":1,"metadata":{"actual_outpoint":"approved anchor:0","fields":["issuer","cap=30","asset","rule"]}},
+    {"name":"coupon-b","type":"coupon","initial":1,"capacity":1,"metadata":{"actual_outpoint":"approved anchor:1","fields":["issuer","cap=40","asset","rule"]}},
+    {"name":"native-fee","type":"native","initial":1,"capacity":1,"metadata":{"actual_outpoint":"approved anchor:2","constraints":["native-only; token contribution 0"]}},
+    {"name":"mint-a","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"mint_a:0"}},
+    {"name":"opening-a","type":"history","initial":0,"capacity":1,"metadata":{"fields":["canonical raw mint transaction","coupon and anchor evidence"]}},
+    {"name":"base-proof-a","type":"proof","initial":0,"capacity":1,"metadata":{"fields":["admitted verification key and statement","exact parent outpoint, amount, holder and revision","anchor and policy identity"]}},
+    {"name":"mint-b","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"mint_b:0"}},
+    {"name":"opening-b","type":"history","initial":0,"capacity":1,"metadata":{"fields":["canonical raw mint transaction","coupon and anchor evidence"]}},
+    {"name":"base-proof-b","type":"proof","initial":0,"capacity":1,"metadata":{"fields":["admitted verification key and statement","exact parent outpoint, amount, holder and revision","anchor and policy identity"]}},
+    {"name":"funded-hashlock","type":"native","initial":0,"capacity":1,"metadata":{"fields":["exact projector policy","outpoint","digest"]}},
+    {"name":"raw-25","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"raw merge:0"}},
+    {"name":"raw-45","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"raw merge:1"}},
+    {"name":"raw-merge-evidence","type":"history","initial":0,"capacity":1,"metadata":{"fields":["both ordered successor claims","authenticated transaction identity","approved policy and anchor"]}},
+    {"name":"raw-44","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"raw next:0"}},
+    {"name":"raw-1","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"raw next:1"}},
+    {"name":"raw-next-evidence","type":"history","initial":0,"capacity":1,"metadata":{"fields":["both ordered successor claims","authenticated transaction identity","approved policy and anchor"]}},
+    {"name":"and-25","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"and merge:0"}},
+    {"name":"and-45","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"and merge:1"}},
+    {"name":"and-merge-evidence","type":"proof-tree","initial":0,"capacity":1,"metadata":{"fields":["both ordered successor claims","authenticated transaction identity","approved policy and anchor"]}},
+    {"name":"and-44","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"and next:0"}},
+    {"name":"and-1","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"and next:1"}},
+    {"name":"and-next-evidence","type":"proof-tree","initial":0,"capacity":1,"metadata":{"fields":["both ordered successor claims","authenticated transaction identity","approved policy and anchor"]}},
+    {"name":"companion-25","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"companion merge:0"}},
+    {"name":"companion-45","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"companion merge:1"}},
+    {"name":"companion-merge-evidence","type":"lock-receipt","initial":0,"capacity":1,"metadata":{"fields":["both ordered successor claims","authenticated transaction identity","approved policy and anchor"]}},
+    {"name":"companion-44","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"companion next:0"}},
+    {"name":"companion-1","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"companion next:1"}},
+    {"name":"companion-next-evidence","type":"lock-receipt","initial":0,"capacity":1,"metadata":{"fields":["both ordered successor claims","authenticated transaction identity","approved policy and anchor"]}},
+    {"name":"recursive-25","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"recursive merge:0"}},
+    {"name":"recursive-45","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"recursive merge:1"}},
+    {"name":"recursive-merge-evidence","type":"proof","initial":0,"capacity":1,"metadata":{"fields":["both ordered successor claims","authenticated transaction identity","approved policy and anchor"]}},
+    {"name":"recursive-44","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"recursive next:0"}},
+    {"name":"recursive-1","type":"token","initial":0,"capacity":1,"metadata":{"actual_outpoint":"recursive next:1"}},
+    {"name":"recursive-next-evidence","type":"proof","initial":0,"capacity":1,"metadata":{"fields":["both ordered successor claims","authenticated transaction identity","approved policy and anchor"]}},
+    {"name":"choose-cut","type":"layout","initial":1,"capacity":1,"metadata":{}},
+    {"name":"proof-fee","type":"native","initial":0,"capacity":1,"metadata":{}},
+    {"name":"prepare-a","type":"layout","initial":0,"capacity":1,"metadata":{}},
+    {"name":"prepare-b","type":"layout","initial":0,"capacity":1,"metadata":{}}
+  ],
+  "transitions": [
+    {
+      "name": "mint-a",
+      "word": "mint",
+      "inputs": [{"name":"coupon","place":"coupon-a","type":"coupon"}],
+      "outputs": [{"name":"output","place":"mint-a","type":"token"},{"name":"raw","place":"opening-a","type":"history"}],
+      "metadata": {"forth_source":"forth/policy.fth","constraints":[{"check_word":"approved-coupon"},"issuer ALL signature, coupon bound to its actual approved anchor slot"]}
+    },
+    {
+      "name": "prove-a",
+      "word": "mint",
+      "inputs": [{"name":"mint-evidence","place":"opening-a","type":"history"},{"name":"request","place":"prepare-a","type":"layout"}],
+      "outputs": [{"name":"claim","place":"base-proof-a","type":"proof"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Candidate base prover verifies the mint, raw outpoint and admitted issuance rule."]}
+    },
+    {
+      "name": "mint-b",
+      "word": "mint",
+      "inputs": [{"name":"coupon","place":"coupon-b","type":"coupon"}],
+      "outputs": [{"name":"output","place":"mint-b","type":"token"},{"name":"raw","place":"opening-b","type":"history"}],
+      "metadata": {"forth_source":"forth/policy.fth","constraints":[{"check_word":"approved-coupon"},"issuer ALL signature, coupon bound to its actual approved anchor slot"]}
+    },
+    {
+      "name": "prove-b",
+      "word": "mint",
+      "inputs": [{"name":"mint-evidence","place":"opening-b","type":"history"},{"name":"request","place":"prepare-b","type":"layout"}],
+      "outputs": [{"name":"claim","place":"base-proof-b","type":"proof"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Candidate base prover verifies the mint, raw outpoint and admitted issuance rule."]}
+    },
+    {
+      "name": "fund-companion",
+      "word": null,
+      "inputs": [{"name":"native-funding","place":"native-fee","type":"native"},{"name":"layout","place":"choose-cut","type":"layout"},{"name":"read-outpoint-a","place":"mint-a","type":"token"},{"name":"read-outpoint-b","place":"mint-b","type":"token"}],
+      "outputs": [{"name":"companion","place":"funded-hashlock","type":"native"},{"name":"keep-outpoint-a","place":"mint-a","type":"token"},{"name":"keep-outpoint-b","place":"mint-b","type":"token"}],
+      "metadata": {"forth_source":"forth/companion.fth","constraints":["Project token outpoints, outputs and agreed transaction context, excluding the companion's own outpoint. Authenticate exact funding and authorized ALL signature at spend."]}
+    },
+    {
+      "name": "raw-merge",
+      "word": "transfer-two",
+      "inputs": [{"name":"left","place":"mint-a","type":"token"},{"name":"left-evidence","place":"opening-a","type":"history"},{"name":"right","place":"mint-b","type":"token"},{"name":"right-evidence","place":"opening-b","type":"history"},{"name":"native","place":"native-fee","type":"native"},{"name":"layout","place":"choose-cut","type":"layout"}],
+      "outputs": [{"name":"left","place":"raw-25","type":"token"},{"name":"right","place":"raw-45","type":"token"},{"name":"out-evidence","place":"raw-merge-evidence","type":"history"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Authenticate both raw parents and all actual inputs; replay authorization and carry the deduplicated ancestry DAG."],"constraints":["Enumerate all actual inputs and outputs. Only token inputs contribute to units. Bind asset, policy, authorization, quantities and revisions to parsed bytes."]}
+    },
+    {
+      "name": "raw-next",
+      "word": "transfer-one",
+      "inputs": [{"name":"parent","place":"raw-45","type":"token"},{"name":"parent-evidence","place":"raw-merge-evidence","type":"history"}],
+      "outputs": [{"name":"left","place":"raw-44","type":"token"},{"name":"right","place":"raw-1","type":"token"},{"name":"out-evidence","place":"raw-next-evidence","type":"history"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Follow the selected sibling output by recomputing merge SHA256d; reuse deduplicated raw ancestry."],"constraints":["Bind claim at merge:1 to the actual input; apply one-input Forth transition to both actual outputs."]}
+    },
+    {
+      "name": "and-merge",
+      "word": "transfer-two",
+      "inputs": [{"name":"left","place":"mint-a","type":"token"},{"name":"left-evidence","place":"base-proof-a","type":"proof"},{"name":"right","place":"mint-b","type":"token"},{"name":"right-evidence","place":"base-proof-b","type":"proof"},{"name":"native","place":"proof-fee","type":"native"}],
+      "outputs": [{"name":"left","place":"and-25","type":"token"},{"name":"right","place":"and-45","type":"token"},{"name":"out-evidence","place":"and-merge-evidence","type":"proof-tree"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Verify BOTH distinct parent proofs with exact parent public inputs; bind the step certificate and parsed transaction to one context."],"constraints":["Enumerate all actual inputs and outputs. Only token inputs contribute to units. Bind asset, policy, authorization, quantities and revisions to parsed bytes."]}
+    },
+    {
+      "name": "and-next",
+      "word": "transfer-one",
+      "inputs": [{"name":"parent","place":"and-45","type":"token"},{"name":"parent-evidence","place":"and-merge-evidence","type":"proof-tree"}],
+      "outputs": [{"name":"left","place":"and-44","type":"token"},{"name":"right","place":"and-1","type":"token"},{"name":"out-evidence","place":"and-next-evidence","type":"proof-tree"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Receiver verifies merge certificate plus both ancestor proofs and the new step; includes the tree."],"constraints":["Bind claim at merge:1 to the actual input; apply one-input Forth transition to both actual outputs."]}
+    },
+    {
+      "name": "companion-merge",
+      "word": "transfer-two",
+      "inputs": [{"name":"left","place":"mint-a","type":"token"},{"name":"left-evidence","place":"opening-a","type":"history"},{"name":"right","place":"mint-b","type":"token"},{"name":"right-evidence","place":"opening-b","type":"history"},{"name":"native","place":"funded-hashlock","type":"native"}],
+      "outputs": [{"name":"left","place":"companion-25","type":"token"},{"name":"right","place":"companion-45","type":"token"},{"name":"out-evidence","place":"companion-merge-evidence","type":"lock-receipt"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Authenticate both raw mint histories plus the exact companion spend, its Script bytes, preimage, ALL signature and actual successors."],"constraints":["Enumerate all actual inputs and outputs. Only token inputs contribute to units. Bind asset, policy, authorization, quantities and revisions to parsed bytes."]}
+    },
+    {
+      "name": "companion-next",
+      "word": "transfer-one",
+      "inputs": [{"name":"parent","place":"companion-45","type":"token"},{"name":"parent-evidence","place":"companion-merge-evidence","type":"lock-receipt"}],
+      "outputs": [{"name":"left","place":"companion-44","type":"token"},{"name":"right","place":"companion-1","type":"token"},{"name":"out-evidence","place":"companion-next-evidence","type":"lock-receipt"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Authenticate selected raw merge txid:vout and raw histories. A compressed spent-lock receipt needs independent acceptance evidence."],"constraints":["Bind claim at merge:1 to the actual input; apply one-input Forth transition to both actual outputs."]}
+    },
+    {
+      "name": "recursive-merge",
+      "word": "transfer-two",
+      "inputs": [{"name":"left","place":"mint-a","type":"token"},{"name":"left-evidence","place":"base-proof-a","type":"proof"},{"name":"right","place":"mint-b","type":"token"},{"name":"right-evidence","place":"base-proof-b","type":"proof"},{"name":"native","place":"proof-fee","type":"native"}],
+      "outputs": [{"name":"left","place":"recursive-25","type":"token"},{"name":"right","place":"recursive-45","type":"token"},{"name":"out-evidence","place":"recursive-merge-evidence","type":"proof"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Step verifier consumes BOTH independent base proofs and exact parent public inputs as witnesses. Bind transfer to canonical ordered transaction fields and txid."],"constraints":["Enumerate all actual inputs and outputs. Only token inputs contribute to units. Bind asset, policy, authorization, quantities and revisions to parsed bytes."]}
+    },
+    {
+      "name": "recursive-next",
+      "word": "transfer-one",
+      "inputs": [{"name":"parent","place":"recursive-45","type":"token"},{"name":"parent-evidence","place":"recursive-merge-evidence","type":"proof"}],
+      "outputs": [{"name":"left","place":"recursive-44","type":"token"},{"name":"right","place":"recursive-1","type":"token"},{"name":"out-evidence","place":"recursive-next-evidence","type":"proof"}],
+      "metadata": {"forth_source":"forth/policy.fth","evidence":["Same admitted step relation consumes proof produced by merge as witness and opens the spent output, authenticating actual txid:vout."],"constraints":["Bind claim at merge:1 to the actual input; apply one-input Forth transition to both actual outputs."]}
+    },
+    {
+      "name": "select-offchain-proofs",
+      "word": null,
+      "inputs": [{"name":"selection","place":"choose-cut","type":"layout"},{"name":"reserve-native","place":"native-fee","type":"native"}],
+      "outputs": [{"name":"native","place":"proof-fee","type":"native"},{"name":"left","place":"prepare-a","type":"layout"},{"name":"right","place":"prepare-b","type":"layout"}],
+      "metadata": {"constraints":["Logical choice by the receiver; reserves both independent base proof requests, with no on-chain transaction."]}
+    }
+  ]
+}

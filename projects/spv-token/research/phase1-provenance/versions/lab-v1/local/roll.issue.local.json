@@ -1,0 +1,21 @@
+{
+  "GOMAXPROCS": 1,
+  "compile_s": 9.513517621,
+  "domain": 1048576,
+  "go": "go1.26.8",
+  "peak_rss_kib": 1588080,
+  "pk_bytes": 167759897,
+  "pk_read_s": 321.770999029,
+  "public_elements": 54,
+  "reused_vk_sha256": "22b46cbfcad4133008bbd14e5d9a9669f43aaffcb6ea2e63668dcc91fcda5769",
+  "roll": {
+    "proof_bytes": 292,
+    "proof_sha256": "559dc913fd2af018be5abbecd2604cebf857fd1417ae1af79eb8c9f1ddc4fc9f",
+    "prove_s": 21.299860362,
+    "public_witness_bytes": 1740,
+    "verify_s": 0.003425961,
+    "witness_bytes": 14284
+  },
+  "rows": 750615,
+  "stage": "next"
+}

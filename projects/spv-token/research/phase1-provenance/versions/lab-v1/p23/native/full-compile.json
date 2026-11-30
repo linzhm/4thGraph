@@ -1,0 +1,34 @@
+{
+  "compiler": "circom compiler 2.2.3",
+  "prime": "bls12381",
+  "optimization": "O1",
+  "returncode": 0,
+  "memory_guard": null,
+  "wall_s": 281.041510946,
+  "peak_rss_kib": 7322804,
+  "sha_archive_revision": "7112c52ccdc38f6530b02f66cdb0e220a50e0c37",
+  "ecdsa_upstream_commit": "d87eb7068cb35c951187093abe966275c1839ead",
+  "circomlib_tarball_sha256": "0322020bcd4d2ea835bd2900c35c6629ea179e0710756faccb974fa6e770cb21",
+  "compiler_warnings": {
+    "T3001": 360
+  },
+  "sources_sha256": {
+    "main.circom": "96ff5b1b85ce6665c4cf9ef96398461832fa9c1966fc19c6067feed7f0faf0c2",
+    "owner.circom": "527ca0e04dc1e566fba465f7c5731d5ade5ee3e8d9694f77ee5e131fcc724620",
+    "policy.circom": "5ed4577e09bd43a88fec147520f98e838351262c6c7c4ea94ef5b73366fbeeb0",
+    "mimo_relation.circom": "8b7af7a7dd96717cb8bc8278f2c1b74bc7727bc81d3f6d23de39f414201b1434",
+    "sha256_bytes.circom": "503a2ad882a6191a3e0bae2ea21c369735c1e6bca9de205d6688e1451c88b9ed"
+  },
+  "non-linear constraints": 9894655,
+  "linear constraints": 778238,
+  "public inputs": 133,
+  "private inputs": 1709,
+  "public outputs": 0,
+  "wires": 10608322,
+  "labels": 16030956,
+  "rows": 10672893,
+  "domain_log2": 24,
+  "fits_p23": false,
+  "r1cs_bytes": 1990069236,
+  "r1cs_sha256": "9952b56b9c38ee25ba8a4835e8596053478649395ce32bd3eec13ac18915fc4c"
+}

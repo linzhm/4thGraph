@@ -1,0 +1,27 @@
+{
+  "stage": "mint",
+  "anchor": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+  "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+  "inputs": [
+    {
+      "txid": "2168a82df7f48550665fc3c6fba22c260d7546e6c0e442b0f5b92f161b0e6946",
+      "vout": 1,
+      "satoshis": 10000,
+      "kind": 1,
+      "amount": 40,
+      "revision": 0,
+      "owner": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+    }
+  ],
+  "outputs": [
+    {
+      "txid": "c02f6941eb5f7056934595be8ae86a9a3000e2f7f7c8f576c1431607edb4a4dc",
+      "vout": 0,
+      "satoshis": 9000,
+      "kind": 2,
+      "amount": 40,
+      "revision": 0,
+      "owner": "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9"
+    }
+  ]
+}

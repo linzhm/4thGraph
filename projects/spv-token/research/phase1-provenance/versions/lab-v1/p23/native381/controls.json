@@ -1,0 +1,18 @@
+{
+  "approved_mint_vk_sha256": "600528d36d401c46c6977eb0051a7cf34b86d902b72f542519ea92b81a14db42",
+  "curve": "BLS12-381",
+  "one_parent": {
+    "constraints": 2419841,
+    "gnark_log2_domain": 22,
+    "solved": true
+  },
+  "parent_commitments": 1,
+  "parent_inputs": 1,
+  "two_parents": {
+    "constraints": 4773995,
+    "gnark_log2_domain": 23,
+    "solved": true
+  },
+  "with_complete_arithmetic": true,
+  "with_subgroup_check": true
+}

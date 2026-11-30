@@ -1,0 +1,122 @@
+{
+  "cold_merge": {
+    "stage": "merge",
+    "output": {
+      "txid": "d4db0827e6a16d9eec3edc7e0011fb0e4b4ef4e134e0e5994b13dc92bfad38af",
+      "vout": 1,
+      "satoshis": 14000,
+      "amount": 45,
+      "revision": 1,
+      "kind": 2,
+      "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+    },
+    "verified_proofs": 3,
+    "proof_bytes_read": 876,
+    "claim_json_bytes_read": 3161,
+    "detached_bytes_read": 4037,
+    "new_trusted_vk_bytes": 6656,
+    "crypto_verify_s": 0.014113853,
+    "cache_hits": 0,
+    "history_transactions": 3,
+    "wall_s_including_verifier_launches": 0.1946964300000218,
+    "ancestor_tx_bytes_read": 0,
+    "current_unspent": "unknown",
+    "chain_inclusion": "unknown"
+  },
+  "cold_next": {
+    "stage": "next",
+    "output": {
+      "txid": "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+      "vout": 0,
+      "satoshis": 6000,
+      "amount": 44,
+      "revision": 2,
+      "kind": 2,
+      "owner": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"
+    },
+    "verified_proofs": 4,
+    "proof_bytes_read": 1168,
+    "claim_json_bytes_read": 4213,
+    "detached_bytes_read": 5381,
+    "new_trusted_vk_bytes": 9984,
+    "crypto_verify_s": 0.05297842900000001,
+    "cache_hits": 0,
+    "history_transactions": 4,
+    "wall_s_including_verifier_launches": 0.3050285329995859,
+    "ancestor_tx_bytes_read": 0,
+    "current_unspent": "unknown",
+    "chain_inclusion": "unknown"
+  },
+  "warm_next_after_merge": {
+    "stage": "next",
+    "output": {
+      "txid": "3f1dcbeb3469844efb7310caa45330fe7897460954257f2fa744532847edacce",
+      "vout": 0,
+      "satoshis": 6000,
+      "amount": 44,
+      "revision": 2,
+      "kind": 2,
+      "owner": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"
+    },
+    "verified_proofs": 1,
+    "proof_bytes_read": 292,
+    "claim_json_bytes_read": 1052,
+    "detached_bytes_read": 1344,
+    "new_trusted_vk_bytes": 3328,
+    "crypto_verify_s": 0.002891066999999999,
+    "cache_hits": 1,
+    "history_transactions": 4,
+    "wall_s_including_verifier_launches": 0.0432033029997001,
+    "ancestor_tx_bytes_read": 0,
+    "current_unspent": "unknown",
+    "chain_inclusion": "unknown"
+  },
+  "cold_roll": {
+    "stage": "roll",
+    "output": {
+      "txid": "f4b6b6a59b74db58ea33956d22a73ae937cc9359531ea22f2d5fab215469100a",
+      "vout": 1,
+      "satoshis": 2500,
+      "amount": 1,
+      "revision": 3,
+      "kind": 2,
+      "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+    },
+    "verified_proofs": 5,
+    "proof_bytes_read": 1460,
+    "claim_json_bytes_read": 5264,
+    "detached_bytes_read": 6724,
+    "new_trusted_vk_bytes": 9984,
+    "crypto_verify_s": 0.028477703,
+    "cache_hits": 0,
+    "history_transactions": 5,
+    "wall_s_including_verifier_launches": 0.3094926190001388,
+    "ancestor_tx_bytes_read": 0,
+    "current_unspent": "unknown",
+    "chain_inclusion": "unknown"
+  },
+  "warm_roll_after_next": {
+    "stage": "roll",
+    "output": {
+      "txid": "f4b6b6a59b74db58ea33956d22a73ae937cc9359531ea22f2d5fab215469100a",
+      "vout": 1,
+      "satoshis": 2500,
+      "amount": 1,
+      "revision": 3,
+      "kind": 2,
+      "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4"
+    },
+    "verified_proofs": 1,
+    "proof_bytes_read": 292,
+    "claim_json_bytes_read": 1051,
+    "detached_bytes_read": 1343,
+    "new_trusted_vk_bytes": 0,
+    "crypto_verify_s": 0.011279363,
+    "cache_hits": 1,
+    "history_transactions": 5,
+    "wall_s_including_verifier_launches": 0.09783998200009592,
+    "ancestor_tx_bytes_read": 0,
+    "current_unspent": "unknown",
+    "chain_inclusion": "unknown"
+  }
+}

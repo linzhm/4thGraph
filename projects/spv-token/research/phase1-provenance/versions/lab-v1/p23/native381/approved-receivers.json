@@ -1,0 +1,16 @@
+{
+  "merge": {
+    "approved_vk_sha256": "a29c4a2aea9c3dcb8a182e9e64210ddc2bc0d6e734f98fa3367a40290af5bf42",
+    "proof": "cardano-merge/join.proof",
+    "vk": "cardano-merge/join.vk.json",
+    "opening": "cardano-merge/opening.json",
+    "key_source": "Cardano BLS12-381 P23 phase one and local test phase two"
+  },
+  "next": {
+    "approved_vk_sha256": "098126bbe92e989635ef492310a4c5f27dc2cb0b340660daa260ffffd833ff22",
+    "proof": "local-next/next.proof",
+    "vk": "local-next/next.vk.json",
+    "opening": "local-next/opening.json",
+    "key_source": "fresh local BLS12-381 next circuit, fixed actual Cardano-derived merge VK"
+  }
+}

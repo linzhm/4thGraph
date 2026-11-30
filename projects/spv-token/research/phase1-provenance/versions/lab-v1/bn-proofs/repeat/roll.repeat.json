@@ -1,0 +1,38 @@
+{
+  "cached_pk_bytes": 734839651,
+  "commitments": 1,
+  "compile_s": 29.2937861,
+  "constraints": 3493978,
+  "cpu_workers": 3,
+  "curve": "BN254",
+  "domain_log2": 22,
+  "event": "roll",
+  "mode": "bn-repeat-prove",
+  "parent_vk_sha256": "be59056cae748882a8f4460ab172db8c996a8bc7e4ea9aaa5be9776b8bd802bc",
+  "proofs": {
+    "roll": {
+      "ancestor_raw_bytes": 0,
+      "cpu_workers": 3,
+      "current_raw_bytes": 380,
+      "current_signature_script_bytes": 73,
+      "digest": "5172054781416532700962269698115361554002360156573537904932106792172476596947",
+      "parent_proofs": 1,
+      "proof_bytes": 196,
+      "prove_s": 28.60222074,
+      "public_bytes": 44,
+      "verify_s": 0.001519797,
+      "witness_bytes": 20300
+    }
+  },
+  "public_inputs": 1,
+  "r1cs_bytes": 217342027,
+  "r1cs_sha256": "70a0937751bddc1b13d2fc95987205323518245369753e92f8125e22d390ef05",
+  "recurrent": true,
+  "representative_parent_vk": false,
+  "reused_key": false,
+  "selected_vout": 0,
+  "setup_s": 502.138013522,
+  "stage": "repeat",
+  "vk_bytes": 528,
+  "vk_sha256": "90647331657ff1c246c925204b105e60d6aba5f8185c0647e730523cbf5794f4"
+}

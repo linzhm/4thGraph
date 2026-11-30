@@ -1,0 +1,59 @@
+{
+  "receipts": {
+    "merge": {
+      "txid": "7adf370bc83d823a9ed6c8f3559db4de56c115c06d58980833323a9a1317e366",
+      "vout": 1,
+      "state": {
+        "kind": 2,
+        "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+        "amount": 45,
+        "revision": 1,
+        "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4",
+        "script_sha256": "6783b6a5be6d4f0773a56e2702db05e867a7fffb4743945db8acaca30eb5bbde"
+      },
+      "satoshis": 14000,
+      "tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f",
+      "current_unspent": "unknown",
+      "node_observation": "spent"
+    },
+    "next": {
+      "txid": "5bcd335bb444d461ab3ef533ef34765c75f52adcf51f5d53576c0013ec69dc52",
+      "vout": 0,
+      "state": {
+        "kind": 2,
+        "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+        "amount": 44,
+        "revision": 2,
+        "owner": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+        "script_sha256": "6f4c35b33a681c9a5a3418ae78e3b5414bbb01d7d47d55b0590bc175c1015280"
+      },
+      "satoshis": 6000,
+      "tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f",
+      "current_unspent": "unknown",
+      "node_observation": "spent"
+    },
+    "roll": {
+      "txid": "e8e6d98a27fbff5aafcb72d58a071c54156f6b96f2125e8b17c0aedd818d7de5",
+      "vout": 1,
+      "state": {
+        "kind": 2,
+        "asset": "3b1b0fba315612d716d31dd9026ec55a493e87427fac88a0ed9f4d3c1c176a24",
+        "amount": 1,
+        "revision": 3,
+        "owner": "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4",
+        "script_sha256": "19044ca43d0e84dcd6d9879fdd31e1e9937627b486575923fe790ef239f1c66e"
+      },
+      "satoshis": 2500,
+      "tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f",
+      "current_unspent": "unknown",
+      "node_observation": "live"
+    }
+  },
+  "inert_controls": {
+    "amount": "target amount differs",
+    "satoshis": "target satoshis differ",
+    "old_tip": "wrong regtest tip",
+    "other_anchor": "anchor issuance slots differ",
+    "other_owner": "target owner differs"
+  }
+}

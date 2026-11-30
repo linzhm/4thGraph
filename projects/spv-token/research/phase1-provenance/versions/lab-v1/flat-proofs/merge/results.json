@@ -1,0 +1,106 @@
+{
+  "GOMAXPROCS": 4,
+  "commitment_keys": 1,
+  "compile_s": 22.622226594,
+  "domain": 4194304,
+  "encoded_witness_bytes": 52684,
+  "go": "go1.26.8",
+  "marks": [
+    {
+      "step": "tx0-txid-and-wire",
+      "cumulative_immediate_rows": 149075
+    },
+    {
+      "step": "tx1-txid-and-wire",
+      "cumulative_immediate_rows": 295843
+    },
+    {
+      "step": "tx1-ForkID-shared",
+      "cumulative_immediate_rows": 444958
+    },
+    {
+      "step": "tx1-vin0-ForkID-final",
+      "cumulative_immediate_rows": 593357
+    },
+    {
+      "step": "tx1-vin0-owner",
+      "cumulative_immediate_rows": 625095
+    },
+    {
+      "step": "tx1-forth",
+      "cumulative_immediate_rows": 625198
+    },
+    {
+      "step": "tx2-txid-and-wire",
+      "cumulative_immediate_rows": 771934
+    },
+    {
+      "step": "tx2-ForkID-shared",
+      "cumulative_immediate_rows": 921049
+    },
+    {
+      "step": "tx2-vin0-ForkID-final",
+      "cumulative_immediate_rows": 1069448
+    },
+    {
+      "step": "tx2-vin0-owner",
+      "cumulative_immediate_rows": 1101186
+    },
+    {
+      "step": "tx2-forth",
+      "cumulative_immediate_rows": 1101289
+    },
+    {
+      "step": "tx3-txid-and-wire",
+      "cumulative_immediate_rows": 1395149
+    },
+    {
+      "step": "tx3-ForkID-shared",
+      "cumulative_immediate_rows": 1624218
+    },
+    {
+      "step": "tx3-vin0-ForkID-final",
+      "cumulative_immediate_rows": 1780064
+    },
+    {
+      "step": "tx3-vin0-owner",
+      "cumulative_immediate_rows": 1813356
+    },
+    {
+      "step": "tx3-vin1-ForkID-final",
+      "cumulative_immediate_rows": 1969202
+    },
+    {
+      "step": "tx3-vin1-owner",
+      "cumulative_immediate_rows": 2002494
+    },
+    {
+      "step": "tx3-vin2-ForkID-final",
+      "cumulative_immediate_rows": 2125453
+    },
+    {
+      "step": "tx3-vin2-owner",
+      "cumulative_immediate_rows": 2157191
+    },
+    {
+      "step": "tx3-forth",
+      "cumulative_immediate_rows": 2157629
+    },
+    {
+      "step": "target-and-distinct-outpoints",
+      "cumulative_immediate_rows": 2164638
+    }
+  ],
+  "peak_rss_kib": 5369020,
+  "proof_bytes": 292,
+  "proof_sha256": "d7b0cb255d3ae892aa26dcafb1b2b96497d90c214dd4cf37bf22299df52667c9",
+  "prove_s": 71.1988992,
+  "public_elements": 133,
+  "public_witness_bytes": 4268,
+  "rows": 2834615,
+  "setup_s": 574.839104012,
+  "stage": "merge",
+  "verify_s": 0.004901226,
+  "vk_bytes": 7120,
+  "vk_sha256": "7ac579582a89f06ceab3ac79799d1dfb82d7be03dc6bf55201782ca043481002"
+}

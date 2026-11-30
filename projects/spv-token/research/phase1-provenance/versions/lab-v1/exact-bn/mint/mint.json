@@ -1,0 +1,47 @@
+{
+  "cached_pk_bytes": 116026095,
+  "commitments": 1,
+  "compile_s": 20.896132586,
+  "constraints": 796340,
+  "cpu_workers": 1,
+  "curve": "BN254",
+  "domain_log2": 20,
+  "mode": "bn-prove",
+  "parent_vk_sha256": "",
+  "proofs": {
+    "mint_a": {
+      "anchor_raw_bytes": 373,
+      "cpu_workers": 1,
+      "current_raw_bytes": 252,
+      "current_signature_script_bytes": 73,
+      "digest": "6975999492210112341037262015404113413173816545664617471831011170622447170350",
+      "parent_proofs": 0,
+      "proof_bytes": 196,
+      "prove_s": 26.321775417,
+      "public_bytes": 44,
+      "verify_s": 0.006000457,
+      "witness_bytes": 22060
+    },
+    "mint_b": {
+      "anchor_raw_bytes": 373,
+      "cpu_workers": 1,
+      "current_raw_bytes": 252,
+      "current_signature_script_bytes": 73,
+      "digest": "19477705725747217270905311253894883345727843900658478896635517632999193357922",
+      "parent_proofs": 0,
+      "proof_bytes": 196,
+      "prove_s": 18.743716509,
+      "public_bytes": 44,
+      "verify_s": 0.002593467,
+      "witness_bytes": 22060
+    }
+  },
+  "public_inputs": 1,
+  "r1cs_bytes": 34470693,
+  "r1cs_sha256": "5818ce1c2535bdc79f7c028831c84bb2a58dbccf0f8f205f783c98c7f965db71",
+  "representative_parent_vk": false,
+  "reused_key": true,
+  "stage": "mint",
+  "vk_bytes": 528,
+  "vk_sha256": "49ed6c91e50ef903e47d2292ea16b79ae0a7c353b14129cca44619fd24fffb24"
+}

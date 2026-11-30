@@ -1,0 +1,30 @@
+{
+  "GOMAXPROCS": 2,
+  "commitment_keys": 1,
+  "compile_s": 15.446155599,
+  "domain": 1048576,
+  "go": "go1.26.8",
+  "mint_a": {
+    "proof_bytes": 292,
+    "proof_sha256": "2a487cb30515854accc5b8bbc8f6b5841038af2e2d0ded92db4303daa0fd3528",
+    "prove_s": 14.538188182,
+    "public_witness_bytes": 1740,
+    "verify_s": 0.003032,
+    "witness_bytes": 21996
+  },
+  "mint_b": {
+    "proof_bytes": 292,
+    "proof_sha256": "bbaac635c7b373ac6b5c0929b338096abfe21ab27c3647d78ae327214ce2abca",
+    "prove_s": 11.677015064,
+    "public_witness_bytes": 1740,
+    "verify_s": 0.00274003,
+    "witness_bytes": 21996
+  },
+  "peak_rss_kib": 1930404,
+  "public_elements": 54,
+  "rows": 791361,
+  "setup_s": 225.326465221,
+  "stage": "mint",
+  "vk_bytes": 3328,
+  "vk_sha256": "1c29a185e705731a07aef5a62ae572211ce8196554e5b76f5ce938b04bbefe00"
+}

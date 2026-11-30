@@ -1,0 +1,35 @@
+{
+  "merge": {
+    "txid": "7adf370bc83d823a9ed6c8f3559db4de56c115c06d58980833323a9a1317e366",
+    "block": "19522480a115f10abad987a8007e2833e966ef826f416e1efce0c234ff5a4ed7",
+    "height": 106,
+    "selected_tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f",
+    "confirmations": 3,
+    "header_bytes": 8720,
+    "inclusion_path_bytes": 36,
+    "current_unspent": "unknown",
+    "wrong_txid_and_tip_rejected": true
+  },
+  "next": {
+    "txid": "5bcd335bb444d461ab3ef533ef34765c75f52adcf51f5d53576c0013ec69dc52",
+    "block": "494220f03beb5bcdaf0875580b32249bc551807c5f076dcfcd722e15e052905d",
+    "height": 107,
+    "selected_tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f",
+    "confirmations": 2,
+    "header_bytes": 8720,
+    "inclusion_path_bytes": 36,
+    "current_unspent": "unknown",
+    "wrong_txid_and_tip_rejected": true
+  },
+  "roll": {
+    "txid": "e8e6d98a27fbff5aafcb72d58a071c54156f6b96f2125e8b17c0aedd818d7de5",
+    "block": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f",
+    "height": 108,
+    "selected_tip": "47d0199491cd2c3e9a094c68d8dadc3f06b1eb6cbcc058e67573aea77d10062f",
+    "confirmations": 1,
+    "header_bytes": 8720,
+    "inclusion_path_bytes": 36,
+    "current_unspent": "unknown",
+    "wrong_txid_and_tip_rejected": true
+  }
+}
