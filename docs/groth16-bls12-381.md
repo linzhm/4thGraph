@@ -120,3 +120,5 @@ bash tools/verify_node.sh --profile raised -- \
 配置按验证密钥的公开输入槽顺序排列。整数或十进制字符串表示部署固定的标量，`null` 表示花费时提供的完整 Fr 标量，`{"bits":128}` 表示花费时提供的 128 位无符号标量，`{"max":"340282366920938463463374607431768211456"}` 表示花费时提供 `[0,2^128]` 中的标量。省略 `--input-sources` 时，所有槽采用完整 Fr 动态模式。`--public` 只为可选见证生成提供完整声明。产物 JSON 包含源码、验证密钥、脚本和构建的 SHA-256 摘要。
 
 复放用同一份动态锁验证测试密钥下的两组公开输入。报告包含两笔真实部署和花费，以及互换声明和证明点在子群外的双引擎结果。`--tx-version 1` 可复放 v1 花费。
+
+[Link a pinned verifier into a Script constructor](groth16-script-link.md) · [连接固定验证器](groth16-script-link.zh-CN.md)

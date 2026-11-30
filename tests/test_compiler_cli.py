@@ -47,6 +47,17 @@ class CompilerCliTests(unittest.TestCase):
             self.assertEqual(legacy["script_hex"], cli[1]["artifact"]["script_hex"])
             self.assertEqual(invoke(["build", "--request", str(request), "--entry", "another"])[0], 2)
 
+    def test_groth16_link_rejects_request_before_reading_stdin(self):
+        with patch("sys.stdin", Mock(wraps=StringIO(""))) as stdin:
+            status, receipt = invoke(["build", "--request", "-", "--link-groth16", "link.json"])
+        stdin.read.assert_not_called()
+        self.assertEqual(status, 2)
+        self.assertEqual(receipt["status"], "failed")
+        self.assertEqual(receipt["diagnostic"], {
+            "code": "invalid_request",
+            "message": "--link-groth16 requires explicit source arguments",
+        })
+
     def test_duplicate_keys_fail_in_build_requests_and_fixed_plans(self):
         with TemporaryDirectory() as temporary:
             plan = Path(temporary) / "plan.json"

@@ -80,14 +80,14 @@ class BuildRequest:
                    bindings=decode_bindings(bindings.items()), options=document.get("options", {}))
 
 
-def _load(request):
+def _load(request, *, vocabulary=None):
     source = request.source.read_bytes()
     options = {"source_path": request.source, "bindings": request.bindings}
     if request.kind == "word":
         frontend = SourceCompiler(source.decode(), **options)
     else:
         flags = request.options
-        frontend = ScriptBuilder(source.decode(), **options, optimize=flags.get("optimize", False),
+        frontend = ScriptBuilder(source.decode(), **options, vocabulary=vocabulary, optimize=flags.get("optimize", False),
                                  formula_passes=flags.get("passes"), experimental_rules=flags.get("rules", ()),
                                  trace_formulas=flags.get("trace", False))
     return source, frontend
@@ -140,10 +140,16 @@ def inspect(request):
             "entries": entries, "bindings": frontend.byte_parameters, "libraries": tuple(map(asdict, frontend.library_imports))}
 
 
-def build(request):
+def build(request, *, linked_verifier=None):
+    if linked_verifier is not None and request.kind != "script-builder":
+        raise ValueError("linked verifier requires a script-builder build")
     if request.entry is None:
         raise ValueError("build requires an entry")
-    source, frontend = _load(request)
+    vocabulary = None
+    if linked_verifier is not None:
+        from fourthgraph.compiler.script.builder import build_word
+        vocabulary = {"bsv-groth16-verify": build_word("script", "script", linked_verifier.append)}
+    source, frontend = _load(request, vocabulary=vocabulary)
     entry = request.entry.casefold()
     if request.kind == "word":
         details = word_artifact(frontend, entry, **request.options)
@@ -151,7 +157,11 @@ def build(request):
         details.pop("script_bytes")
     else:
         script = frontend.emit(entry)
+        if linked_verifier is not None and not linked_verifier.in_script(script):
+            raise ValueError("configured Groth16 verifier is not present in emitted Script")
         details = {"formula_lowering": frontend.formulas}
+        if linked_verifier is not None:
+            details["linked_groth16"] = linked_verifier.describe()
         if frontend.formula_snapshots is not None:
             details["trace"] = {"formula_snapshots": frontend.formula_snapshots,
                                 "target_stack_plans": frontend.formula_stack_plans}
