@@ -1,5 +1,7 @@
 # 4thGraph Forth 基线 · Forth baseline
 
+[Forth DSL profile and guarantees](dsl-profile.md) · [Forth DSL 的语言范围与保证](dsl-profile.zh-CN.md)
+
 [Bounded exact trigonometry](exact-trig.md) · [有界精确三角函数](exact-trig.zh-CN.md)
 
 [Bounded exact exponential and logarithm](exact-exp.md) · [有界精确指数与对数](exact-exp.zh-CN.md)
