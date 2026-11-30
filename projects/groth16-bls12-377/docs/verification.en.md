@@ -42,24 +42,20 @@ The v1 packages expose `build_lock`, `recognize`, `prepare_spend`, and `assemble
 
 Pass the actual parent outpoint, amount and lock to `recognize`. Use path `verify` and the unsigned candidate in `prepare_spend`. The SDK checks the returned candidate digest and preimage independently and rechecks them when assembling. Pass one proof packet in `authorizations` to `assemble_unlock`. The packet is 8 base-field limbs for proof A/B/C, 12 for the residue hint, 2 for the affine `VK_x` claim, then the ordered scalars. Each base-field limb is 48 bytes, unsigned little-endian. The Python adapter generates the hint and claim from canonical JSON. Native gnark produced the archived fixture data. The WASM checks packet shape and canonical limbs. Script checks the points, auxiliary claims and pairing equation. The ForkID preimage binds the SDK's preparation to a candidate. The proof-only Script authenticates the public vector. Applications supply any link between the vector and transaction or business state. [v1 lock and replay digests](../versions/v0.6.0/project-abi-v1/index.json) · [Common ABI](../../../docs/project-contracts.md)
 
-Use the published package for routine assembly and acceptance. Python prepares the witness from canonical VK, proof and public-scalar JSON. Node runs the approved WASM with the common v1 runtime. For the one-input run, unpack `one-input.zip`, read manifest entry `profiles["1"]`, and omit `--fixture`. Use fresh output directories.
+The release acceptance command `--archived-arity` selects the approved v0.6.0 package, exact verification fixture and build plan for arity 1 or 5. It checks the prebuilt WASM archive, manifest and reference receipt against the published release index. It recompiles the lock from Forth, compares the full descriptor and lock, assembles two distinct statements through the v1 reactor, and replays the resulting spends and controls in pinned chain-gang. It writes fresh replay results to the output directory. Run the node command separately for each arity, using a fresh node and output directory.
 
 ```sh
 export PYTHONPATH=src:.
 project=projects/groth16-bls12-377
-release="$project/versions/v0.6.0/project-abi-v1"
-fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
 out=workspace/377-v1
-mkdir -p "$out"
-unzip "$release/five-input.zip" -d "$out/approved"
-approved=$(jq -r '.profiles["5"].manifest_sha256' "$release/index.json")
-python3 "$project/reference/replay_public.py" --public-plan compact-fused \
-  --fixture "$fixture" --bundle "$out/approved" --approved-manifest-sha256 "$approved" \
-  --samples 3 --output "$out/offline"
+for arity in 1 5
+do
+  python3 "$project/reference/replay_public.py" --archived-arity "$arity" \
+    --samples 3 --output "$out/offline-$arity"
+done
 REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
-  python3 "$project/reference/replay_public.py" --public-plan compact-fused \
-  --fixture "$fixture" --bundle "$out/approved" --approved-manifest-sha256 "$approved" \
-  --node --samples 3 --output "$out/regtest"
+  python3 "$project/reference/replay_public.py" --archived-arity 5 \
+  --node --samples 3 --output "$out/regtest-5"
 ```
 
 ### Toolchain dependencies
@@ -67,7 +63,7 @@ REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
 | Task | Tools |
 | --- | --- |
 | Compile the Forth lock and encode a packet | Python 3.11+ and the 4thGraph compiler. Use `--script-only` to emit Script, the descriptor and their manifest, plus an optional packet. |
-| Assemble from an approved package or replay the archived fixture end to end | Python and Node.js with WASI. The replay command takes `--bundle` and a digest from a trusted release index or local approval. Independent Script validation uses the pinned chain-gang Python binding. Add the isolated BSV Node wrapper for node verification and mining. |
+| Assemble from an approved package or replay the archived fixture end to end | Python and Node.js with WASI. `--archived-arity` uses the pins recorded in the release index. To replay a locally approved extracted package, pass `--bundle` and `--approved-manifest-sha256`. Independent Script validation uses the pinned chain-gang Python binding. Add the isolated BSV Node wrapper for node verification and mining. |
 | Replay the raw transaction corpus | Python and pinned chain-gang. |
 | Produce new WASM from source | Go 1.25.14 at build time, via the 4thGraph Go WASI SDK. The WASM source build uses only the SDK and Go standard library. |
 | Generate new disposable proof/VK fixtures or cross-check with gnark | Optional native Go command in `reference/gnark`, with pinned gnark v0.14.0 and gnark-crypto v0.19.0. |
@@ -75,6 +71,7 @@ REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
 Forth defines the verifier and Python compiles it, validates the proof/VK encodings and calculates the auxiliary witness. The reusable 4thGraph contract tooling generates WASI reactors with the Go SDK today. For a new VK that needs a full v1 package, use the build command below with `--abi-v1` in place of `--script-only`. The 4thGraph Forth/Python path produces Script and packets. The approved package path supplies a prebuilt reactor for its pinned VK. Use commit `490a77977643033ca2a400a1860de97e3baae492` to reproduce the original v1 WASM and manifest bytes. The current source rebuild has a different SDK source digest.
 
 ```sh
+fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
 jq '.bls12_377.vk' "$fixture" > "$out/vk.json"
 jq '.bls12_377.target.public' "$fixture" > "$out/public.json"
 jq '.bls12_377.target.proof' "$fixture" > "$out/proof.json"

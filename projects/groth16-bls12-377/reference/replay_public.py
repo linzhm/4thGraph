@@ -1,10 +1,13 @@
 """Replay two ordered gnark statements against one compiled fixed-VK BLS12-377 lock."""
 
 import argparse
+from contextlib import contextmanager
 from dataclasses import replace
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 from build import PROJECT, build_bundle
 from replay import FIXTURE, SOURCE, call_legacy_wasm, digest, measured, read_case, replay, replace_limb, transactions
@@ -21,6 +24,11 @@ from fourthgraph.verification.bls12377.template import (
 from fourthgraph.workflow.project_contract import ABI as PROJECT_ABI, ProjectContract, checked_file
 
 PUBLIC_SOURCE = PROJECT / "forth/verifier-public.fth"
+ARCHIVED_V1 = PROJECT / "versions/v0.6.0/project-abi-v1"
+ARCHIVED_FIXTURES = {
+    1: FIXTURE,
+    5: PROJECT / "versions/v0.5.0/arity-evidence/five-input-fixture.json",
+}
 
 
 def exercise_legacy_wasm(bundle, manifest, descriptor, script, packets, malformed, legacy_lock, previous_public=None):
@@ -157,6 +165,34 @@ def load_approved_bundle(bundle, approved_digest, lock, descriptor, *, abi_v1):
     return manifest
 
 
+@contextmanager
+def archived_profile(arity):
+    """Resolve a shipped fixture and package using the release's existing pins."""
+    index = json.loads((ARCHIVED_V1 / "index.json").read_bytes())
+    profile = index["profiles"][str(arity)]
+    fixture = ARCHIVED_FIXTURES[arity]
+    receipt_path = checked_file(ARCHIVED_V1, {"file": profile["replay"], "sha256": profile["replay_sha256"]})
+    receipt = json.loads(receipt_path.read_bytes())
+    template = receipt["template"]
+    approved = profile["manifest_sha256"]
+    if (index["abi"] != PROJECT_ABI or receipt["bundle"]["abi"] != PROJECT_ABI
+            or template["release"] != index["script_release"] or template["public_arity"] != arity
+            or template["template_id"] != profile["template_id"] or receipt["wasm"]["manifest_sha256"] != approved
+            or receipt["fixture_sha256"] != digest(fixture.read_bytes())):
+        raise ValueError("archived profile, receipt and fixture pins disagree")
+    archive_path = checked_file(ARCHIVED_V1, {"file": profile["archive"], "sha256": profile["archive_sha256"]})
+    with TemporaryDirectory(prefix="bls377-archive-") as directory:
+        # Extract only after checking the published archive digest from the checkout.
+        with ZipFile(archive_path) as archive:
+            archive.extractall(directory)
+        bundle = Path(directory)
+        manifest = json.loads(checked_file(bundle, {"file": "manifest.json", "sha256": approved}).read_bytes())
+        packaged_template = json.loads(checked_file(bundle, manifest["template"]).read_bytes())
+        if manifest != receipt["bundle"] or packaged_template != template:
+            raise ValueError("archived package differs from the published receipt")
+        yield fixture, template["public_plan"], bundle, approved
+
+
 def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, abi_v1=True,
         bundle=None, approved_digest=None):
     engine = chain_metadata()
@@ -264,28 +300,38 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, a
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fixture", type=Path, default=FIXTURE)
+    parser.add_argument("--fixture", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--samples", type=int, default=3)
-    parser.add_argument("--public-plan", choices=PUBLIC_PLANS, default=PUBLIC_BASELINE)
+    parser.add_argument("--public-plan", choices=PUBLIC_PLANS)
     abi = parser.add_mutually_exclusive_group()
     abi.add_argument("--abi-v1", action="store_true", default=True,
                      help="assemble the actual candidates with the project ABI (default)")
     abi.add_argument("--legacy", action="store_false", dest="abi_v1",
                      help="explicitly replay the historical BLS12-377 reactor")
-    parser.add_argument("--bundle", type=Path, help="use an extracted, approved package without rebuilding WASM")
+    package = parser.add_mutually_exclusive_group()
+    package.add_argument("--bundle", type=Path, help="use an extracted, approved package without rebuilding WASM")
+    package.add_argument("--archived-arity", type=int, choices=ARCHIVED_FIXTURES,
+                         help="rebuild the lock and replay a pinned v0.6.0 fixture and its archived v1 WASM")
     parser.add_argument("--approved-manifest-sha256", help="trusted manifest digest for --bundle")
     parser.add_argument("--node", action="store_true", help="fund and mine on an isolated BSV regtest node")
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be positive")
+    if args.archived_arity and (args.fixture or args.public_plan or args.approved_manifest_sha256 or not args.abi_v1):
+        parser.error("--archived-arity fixes the fixture, arithmetic plan and v1 package approval")
     if bool(args.bundle) != bool(args.approved_manifest_sha256):
         parser.error("--bundle and --approved-manifest-sha256 must be supplied together")
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
     if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
         raise ValueError("the replay requires fresh peerless regtest")
-    report = run(args.fixture, args.output, node, args.samples, plan=args.public_plan, abi_v1=args.abi_v1,
-                 bundle=args.bundle, approved_digest=args.approved_manifest_sha256)
+    if args.archived_arity:
+        with archived_profile(args.archived_arity) as (fixture, plan, bundle, approval):
+            report = run(fixture, args.output, node, args.samples, plan=plan, bundle=bundle, approved_digest=approval)
+    else:
+        report = run(args.fixture or FIXTURE, args.output, node, args.samples,
+                     plan=args.public_plan or PUBLIC_BASELINE, abi_v1=args.abi_v1, bundle=args.bundle,
+                     approved_digest=args.approved_manifest_sha256)
     path = args.output / "replay.json"
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(path)
