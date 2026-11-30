@@ -1,6 +1,15 @@
 # Working on 4thGraph
 
-- Use the [contribution and PR guide](CONTRIBUTING.md) to choose the branch, scope and base before starting work. Keep unrelated changes out of the PR and use the repository PR template.
+## Issue, branch, and PR checklist
+
+- Before editing, read the [contribution and PR guide](CONTRIBUTING.md) and find or create one primary issue titled `Direction / component: observable outcome`. DSL, CPN, and ABI share the Compiler direction. Record the target, dependency and acceptance evidence; create a task branch/worktree only when work starts, e.g. `feat/cpn-198-layout-comparison`.
+- Target `main` for independently accepted changes, `dev` for work requiring shared integration, and `spv-token/develop` for unaccepted SPV Token application work. Do not promote the whole integration branch by default.
+- Use the PR template and keep unrelated changes out. Link partial work with `Refs #N`, real prerequisites with `Depends on #N`, and superseded work with `Replaces #N`. Use `Fixes #N` only at full acceptance on the intended final branch.
+- Keep the PR Draft while required work or evidence is missing. Mark Ready when it can be reviewed; Ready is not merge approval. Return to Draft if the scope or base materially changes or required evidence becomes invalid.
+- Close every task slot explicitly: merge the reviewed head into the intended base and verify the result, or close as superseded/abandoned with the reason. Verify any needed archive or downstream reference before retiring the remote source branch. Leave dirty worktrees and integration history intact.
+
+## Implementation and verification
+
 - Keep script projects self-contained under `projects/<name>/`. Put reusable compiler code and Forth libraries under `src/fourthgraph/`, SDK clients under `sdk/`, and developer launchers under `tools/`.
 - Keep each project's compiler entry and Forth modules in standalone `.fth` files. Put project Forth modules under `forth/` when grouping them. Host code loads the files, supplies parameters and compiler primitives, and handles signing or replay.
 - Start new projects with Copier using the [project scaffold](projects/template/README.md). Edit `manifest.yaml` and regenerate both READMEs when the project introduction or selected release changes.
