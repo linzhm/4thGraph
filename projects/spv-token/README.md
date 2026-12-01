@@ -6,6 +6,8 @@ This project develops an experimental BSV UTXO token protocol with receiver-side
 
 [Stage 1 research and evidence](docs/stage-1-research.md) · [阶段一研发与证据索引](docs/stage-1-research.zh-CN.md)
 
+[4thGraph acceptance fixture and review](acceptance/README.md)
+
 ## Design conditions
 
 - **Verify the exact coin received.** A receiver starts from a specific `txid:vout` and checks its amount, owner, policy, and provenance back to an authorized issuance anchor. The receiver verifies headers and inclusion evidence and can inspect the required direct parents. A full token index and a walk through all token ancestors are outside the wallet's data requirements.
