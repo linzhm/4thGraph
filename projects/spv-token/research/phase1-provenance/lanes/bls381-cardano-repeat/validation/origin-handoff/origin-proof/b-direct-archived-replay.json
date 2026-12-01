@@ -1,0 +1,9 @@
+{
+  "confirmed_txid": "61602923249825b4b46e88a9a38e3bca0135a80ffdb90331391d2ff3a268b559",
+  "height": 108,
+  "positive_complete_chain_gang_spends": 2,
+  "crossed_proof_rejected": true,
+  "same_proof_bytes_fresh_msm_and_preimage": true,
+  "confirmation_merkle_replayed": true,
+  "proof_v_sha256": "ea6f69e6880ac5ff982fe02418c0f244c4740da8e470f49ece9cc4149933a76e"
+}

@@ -1,0 +1,96 @@
+{
+  "absent_second_proof_zero_points": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.984587514
+  },
+  "actual_witness": {
+    "accepted": true,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.9594190940000002
+  },
+  "approved_parent_count": 2,
+  "changed_effect_honest_19_50_opening_only": {
+    "accepted": true,
+    "encoded_witness_bytes": 5932,
+    "seconds": 3.195441789
+  },
+  "compile_seconds": 28.676051776,
+  "constraints": 4799579,
+  "cpu_seconds": 67.939707,
+  "cpu_workers": 2,
+  "current_signed_bytes": 494,
+  "current_wire_bytes_in_circuit": 0,
+  "curve": "BLS12-381 in BLS12-381",
+  "deferred_rows": 4694489,
+  "fixed_profile": "2 token vin, 2 token vout, 0 native input/change, current wire 494 bytes",
+  "groth16_log_domain": 23,
+  "immediate_marks": [
+    {
+      "step": "opening-and-complete-ordered-effect",
+      "cumulative_immediate_rows": 16260
+    },
+    {
+      "step": "approved-parent-0",
+      "cumulative_immediate_rows": 60675
+    },
+    {
+      "step": "approved-parent-1",
+      "cumulative_immediate_rows": 105090
+    }
+  ],
+  "inert_nonconserving_effect": "4971803926972722252554549093584622288944133319973606441938995950362194012226",
+  "interchanged_parent_proofs": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.549367029
+  },
+  "new_proof": false,
+  "new_setup": false,
+  "outputs_bound": 2,
+  "parents": [
+    {
+      "amount": "25",
+      "approved_vk": "a29c4a2aea9c3dcb8a182e9e64210ddc2bc0d6e734f98fa3367a40290af5bf42",
+      "native_verify_s": 0.00234895,
+      "parent_pi": "21450366838782383814573313265195767491603625420386290912817846589247558952891",
+      "proof_bytes": 292,
+      "proof_sha256": "cfa442ae70edbcdcce833b46e67acf8c2bedfb4607956fcf7e6834344c12698d",
+      "vin": 0
+    },
+    {
+      "amount": "44",
+      "approved_vk": "098126bbe92e989635ef492310a4c5f27dc2cb0b340660daa260ffffd833ff22",
+      "native_verify_s": 0.002163281,
+      "parent_pi": "29648645023925500512575604417431602613120157159906566293314523611065584641630",
+      "proof_bytes": 292,
+      "proof_sha256": "e47e859dd27e6522923278d77adc106cd0064030423868f4dbd4f6153d0c0b7b",
+      "vin": 1
+    }
+  ],
+  "private_commitments": 1,
+  "public_scalars": 1,
+  "recomputed_effect_inert_nonconserving_20_50": {
+    "accepted": true,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.567216434
+  },
+  "rss_peak_kib": 5147924,
+  "scalar": "24335838323438381422586816846442970491652283145903255125259286328817136226386",
+  "stale_effect_inert_nonconserving_20_50": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.945158868
+  },
+  "stale_effect_surviving_total": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 3.327803213
+  },
+  "stale_second_output_owner": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 3.196714156
+  },
+  "wall_seconds": 52.425062305
+}

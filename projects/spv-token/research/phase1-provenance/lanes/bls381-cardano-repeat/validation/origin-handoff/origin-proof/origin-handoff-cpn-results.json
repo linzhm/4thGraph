@@ -1,0 +1,262 @@
+{
+  "analysis": {
+    "abstraction": "token-count-overapproximation",
+    "bounds": {
+      "max_states": 1000,
+      "max_tokens_per_place": 16
+    },
+    "complete": true,
+    "cutoffs": [],
+    "deadlocks": [
+      3
+    ],
+    "edges": [
+      {
+        "from": 0,
+        "to": 1,
+        "transition": "prepare-a"
+      },
+      {
+        "from": 0,
+        "to": 2,
+        "transition": "prepare-b"
+      },
+      {
+        "from": 1,
+        "to": 3,
+        "transition": "prepare-b"
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "transition": "prepare-a"
+      }
+    ],
+    "ignored": [
+      "token values",
+      "guards",
+      "authorizations",
+      "timing",
+      "transaction validity",
+      "metadata constraints and evidence"
+    ],
+    "may_cycle": false,
+    "never_enabled": [],
+    "schema_version": 1,
+    "states": [
+      {
+        "id": 0,
+        "marking": {
+          "gate-a": 1,
+          "gate-b": 1,
+          "origin-proof": 1,
+          "producer": 1,
+          "receipt-a": 0,
+          "receipt-b": 0
+        }
+      },
+      {
+        "id": 1,
+        "marking": {
+          "gate-a": 0,
+          "gate-b": 1,
+          "origin-proof": 1,
+          "producer": 1,
+          "receipt-a": 1,
+          "receipt-b": 0
+        }
+      },
+      {
+        "id": 2,
+        "marking": {
+          "gate-a": 1,
+          "gate-b": 0,
+          "origin-proof": 1,
+          "producer": 1,
+          "receipt-a": 0,
+          "receipt-b": 1
+        }
+      },
+      {
+        "id": 3,
+        "marking": {
+          "gate-a": 0,
+          "gate-b": 0,
+          "origin-proof": 1,
+          "producer": 1,
+          "receipt-a": 1,
+          "receipt-b": 1
+        }
+      }
+    ]
+  },
+  "diagnostics": [],
+  "model": {
+    "places": [
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u83b7\u51c6 Origin \u9a8c\u8bc1\u94a5\uff0c\u56fa\u5b9a\u9009 vout 0"
+        },
+        "name": "gate-a",
+        "type": "verifier-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u540c\u4e00 Origin \u9a8c\u8bc1\u94a5\uff0c\u56fa\u5b9a\u9009 vout 1"
+        },
+        "name": "gate-b",
+        "type": "verifier-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u540c\u4e00\u771f\u5b9e\u8bc1\u660e \u03c0(E)\uff0c\u4e0d\u6d88\u8017"
+        },
+        "name": "origin-proof",
+        "type": "proof-packet"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u540c\u4e00 494 B \u7b7e\u540e\u751f\u4ea7\u4ea4\u6613\u5f00\u5c01\uff0c\u4e0d\u6d88\u8017"
+        },
+        "name": "producer",
+        "type": "signed-description"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "\u5b9e\u9645 A:0\uff0c\u7ed1\u5b9a\u5386\u53f2 txid:0 \u00b7 20"
+        },
+        "name": "receipt-a",
+        "type": "receipt-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "\u5b9e\u9645 B:0\uff0c\u7ed1\u5b9a\u5386\u53f2 txid:1 \u00b7 49"
+        },
+        "name": "receipt-b",
+        "type": "receipt-utxo"
+      }
+    ],
+    "schema_version": 1,
+    "transitions": [
+      {
+        "inputs": [
+          {
+            "count": 1,
+            "name": "gate-a",
+            "place": "gate-a",
+            "type": "verifier-utxo"
+          },
+          {
+            "count": 1,
+            "name": "origin-proof",
+            "place": "origin-proof",
+            "type": "proof-packet"
+          },
+          {
+            "count": 1,
+            "name": "producer",
+            "place": "producer",
+            "type": "signed-description"
+          }
+        ],
+        "metadata": {
+          "caption": "\u51c6\u5907 A \u6838\u5bf9\u539f\u4ea4\u6613\u3001\u9009 vout 0\u3001\u9a8c\u771f\u5b9e\u6765\u6e90",
+          "constraints": [
+            "SHA256d over the rebuilt signed transaction == approved wire txid",
+            "The exact output used in the receipt is selected by the gate's fixed vout",
+            "Conservation and the BLS Fr MiMC public effect both read the same typed descriptor",
+            "Fixed VK verifies the same proof and the current FORKID preimage authorizes the exact receipt output"
+          ]
+        },
+        "name": "prepare-a",
+        "outputs": [
+          {
+            "count": 1,
+            "name": "receipt-a",
+            "place": "receipt-a",
+            "type": "receipt-utxo"
+          },
+          {
+            "count": 1,
+            "name": "origin-proof",
+            "place": "origin-proof",
+            "type": "proof-packet"
+          },
+          {
+            "count": 1,
+            "name": "producer",
+            "place": "producer",
+            "type": "signed-description"
+          }
+        ],
+        "word": null
+      },
+      {
+        "inputs": [
+          {
+            "count": 1,
+            "name": "gate-b",
+            "place": "gate-b",
+            "type": "verifier-utxo"
+          },
+          {
+            "count": 1,
+            "name": "origin-proof",
+            "place": "origin-proof",
+            "type": "proof-packet"
+          },
+          {
+            "count": 1,
+            "name": "producer",
+            "place": "producer",
+            "type": "signed-description"
+          }
+        ],
+        "metadata": {
+          "caption": "\u51c6\u5907 B \u6838\u5bf9\u539f\u4ea4\u6613\u3001\u9009 vout 1\u3001\u9a8c\u771f\u5b9e\u6765\u6e90",
+          "constraints": [
+            "SHA256d over the rebuilt signed transaction == approved wire txid",
+            "The exact output used in the receipt is selected by the gate's fixed vout",
+            "Conservation and the BLS Fr MiMC public effect both read the same typed descriptor",
+            "Fixed VK verifies the same proof and the current FORKID preimage authorizes the exact receipt output"
+          ]
+        },
+        "name": "prepare-b",
+        "outputs": [
+          {
+            "count": 1,
+            "name": "receipt-b",
+            "place": "receipt-b",
+            "type": "receipt-utxo"
+          },
+          {
+            "count": 1,
+            "name": "origin-proof",
+            "place": "origin-proof",
+            "type": "proof-packet"
+          },
+          {
+            "count": 1,
+            "name": "producer",
+            "place": "producer",
+            "type": "signed-description"
+          }
+        ],
+        "word": null
+      }
+    ]
+  },
+  "ok": true
+}

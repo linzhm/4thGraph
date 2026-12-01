@@ -1,0 +1,438 @@
+{
+  "schema_version": 1,
+  "places": [
+    {
+      "name": "assumed-bind",
+      "type": "fixture-fact",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "本笔 bind 断言通过的模型前提",
+        "units": 0
+      }
+    },
+    {
+      "name": "assumed-open",
+      "type": "fixture-fact",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "本笔 open 断言通过的模型前提",
+        "units": 0
+      }
+    },
+    {
+      "name": "assumed-origin",
+      "type": "fixture-fact",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "本笔 origin 断言通过的模型前提",
+        "units": 0
+      }
+    },
+    {
+      "name": "assumed-rules",
+      "type": "fixture-fact",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "本笔 rules 断言通过的模型前提",
+        "units": 0
+      }
+    },
+    {
+      "name": "assumed-commit",
+      "type": "fixture-fact",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "本笔 commit 断言通过的模型前提",
+        "units": 0
+      }
+    },
+    {
+      "name": "assumed-handoff",
+      "type": "fixture-fact",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "本笔 handoff 断言通过的模型前提",
+        "units": 0
+      }
+    },
+    {
+      "name": "candidate",
+      "type": "effect",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "S 的有序模板描述",
+        "units": 0
+      }
+    },
+    {
+      "name": "layout-ok",
+      "type": "judgment",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "E1/E2 · 认证交易与有序模板 · 本笔检查结果",
+        "units": 0
+      }
+    },
+    {
+      "name": "inputs-ok",
+      "type": "judgment",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "I1/I2 · 验证每个实际输入槽 · 本笔检查结果",
+        "units": 0
+      }
+    },
+    {
+      "name": "origin-ok",
+      "type": "judgment",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "P1 · 验固定 VK、来源与本笔声明 · 本笔检查结果",
+        "units": 0
+      }
+    },
+    {
+      "name": "rules-ok",
+      "type": "judgment",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "O1/C1 · 验完整输出与守恒 · 本笔检查结果",
+        "units": 0
+      }
+    },
+    {
+      "name": "input-a",
+      "type": "token-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "vin 0 · A:0 · 40",
+        "units": 40
+      }
+    },
+    {
+      "name": "input-v",
+      "type": "verifier-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "vin 1 · 当前 V",
+        "units": 0
+      }
+    },
+    {
+      "name": "input-fee",
+      "type": "native-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "vin 2 · 普通聪资金",
+        "units": 0
+      }
+    },
+    {
+      "name": "input-b",
+      "type": "token-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "vin 3 · B:1 · 60",
+        "units": 60
+      }
+    },
+    {
+      "name": "output-a",
+      "type": "token-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "vout 0 · 25",
+        "units": 25
+      }
+    },
+    {
+      "name": "output-b",
+      "type": "token-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "vout 1 · 75",
+        "units": 75
+      }
+    },
+    {
+      "name": "output-v",
+      "type": "verifier-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "vout 2 · 后继 V",
+        "units": 0
+      }
+    },
+    {
+      "name": "marker",
+      "type": "commitment",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "vout 3 · 声明承诺 · 不可花",
+        "units": 0
+      }
+    },
+    {
+      "name": "accepted",
+      "type": "execution",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "S 的节点执行结果",
+        "units": 0
+      }
+    },
+    {
+      "name": "handover",
+      "type": "receipt",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "下一跳来源凭证 · S:1 · 75",
+        "units": 0
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "name": "bind",
+      "word": null,
+      "inputs": [
+        {
+          "name": "candidate",
+          "place": "candidate",
+          "type": "effect"
+        },
+        {
+          "name": "assumed-bind",
+          "place": "assumed-bind",
+          "type": "fixture-fact"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "layout-ok",
+          "place": "layout-ok",
+          "type": "judgment"
+        }
+      ],
+      "metadata": {
+        "caption": "E1/E2 · 认证交易与有序模板"
+      }
+    },
+    {
+      "name": "open",
+      "word": null,
+      "inputs": [
+        {
+          "name": "layout-ok",
+          "place": "layout-ok",
+          "type": "judgment"
+        },
+        {
+          "name": "assumed-open",
+          "place": "assumed-open",
+          "type": "fixture-fact"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "inputs-ok",
+          "place": "inputs-ok",
+          "type": "judgment"
+        }
+      ],
+      "metadata": {
+        "caption": "I1/I2 · 验证每个实际输入槽"
+      }
+    },
+    {
+      "name": "origin",
+      "word": null,
+      "inputs": [
+        {
+          "name": "inputs-ok",
+          "place": "inputs-ok",
+          "type": "judgment"
+        },
+        {
+          "name": "assumed-origin",
+          "place": "assumed-origin",
+          "type": "fixture-fact"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "origin-ok",
+          "place": "origin-ok",
+          "type": "judgment"
+        }
+      ],
+      "metadata": {
+        "caption": "P1 · 验固定 VK、来源与本笔声明"
+      }
+    },
+    {
+      "name": "rules",
+      "word": null,
+      "inputs": [
+        {
+          "name": "origin-ok",
+          "place": "origin-ok",
+          "type": "judgment"
+        },
+        {
+          "name": "assumed-rules",
+          "place": "assumed-rules",
+          "type": "fixture-fact"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "rules-ok",
+          "place": "rules-ok",
+          "type": "judgment"
+        }
+      ],
+      "metadata": {
+        "caption": "O1/C1 · 验完整输出与守恒"
+      }
+    },
+    {
+      "name": "commit",
+      "word": null,
+      "inputs": [
+        {
+          "name": "rules-ok",
+          "place": "rules-ok",
+          "type": "judgment"
+        },
+        {
+          "name": "assumed-commit",
+          "place": "assumed-commit",
+          "type": "fixture-fact"
+        },
+        {
+          "name": "input-a",
+          "place": "input-a",
+          "type": "token-utxo"
+        },
+        {
+          "name": "input-v",
+          "place": "input-v",
+          "type": "verifier-utxo"
+        },
+        {
+          "name": "input-fee",
+          "place": "input-fee",
+          "type": "native-utxo"
+        },
+        {
+          "name": "input-b",
+          "place": "input-b",
+          "type": "token-utxo"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output-a",
+          "place": "output-a",
+          "type": "token-utxo"
+        },
+        {
+          "name": "output-b",
+          "place": "output-b",
+          "type": "token-utxo"
+        },
+        {
+          "name": "output-v",
+          "place": "output-v",
+          "type": "verifier-utxo"
+        },
+        {
+          "name": "marker",
+          "place": "marker",
+          "type": "commitment"
+        },
+        {
+          "name": "accepted",
+          "place": "accepted",
+          "type": "execution"
+        }
+      ],
+      "metadata": {
+        "caption": "N1 · 节点接受 S 并原子更新 UTXO"
+      }
+    },
+    {
+      "name": "handoff",
+      "word": null,
+      "inputs": [
+        {
+          "name": "accepted",
+          "place": "accepted",
+          "type": "execution"
+        },
+        {
+          "name": "assumed-handoff",
+          "place": "assumed-handoff",
+          "type": "fixture-fact"
+        },
+        {
+          "name": "output-b",
+          "place": "output-b",
+          "type": "token-utxo"
+        },
+        {
+          "name": "marker",
+          "place": "marker",
+          "type": "commitment"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "accepted",
+          "place": "accepted",
+          "type": "execution"
+        },
+        {
+          "name": "output-b",
+          "place": "output-b",
+          "type": "token-utxo"
+        },
+        {
+          "name": "marker",
+          "place": "marker",
+          "type": "commitment"
+        },
+        {
+          "name": "handover",
+          "place": "handover",
+          "type": "receipt"
+        }
+      ],
+      "metadata": {
+        "caption": "H1 · 核对最终 txid、指定输出和批准的执行"
+      }
+    }
+  ]
+}

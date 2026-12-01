@@ -1,0 +1,167 @@
+{
+  "analysis": {
+    "abstraction": "token-count-overapproximation",
+    "bounds": {
+      "max_states": 1000,
+      "max_tokens_per_place": 16
+    },
+    "complete": true,
+    "cutoffs": [],
+    "deadlocks": [
+      1
+    ],
+    "edges": [
+      {
+        "from": 0,
+        "to": 1,
+        "transition": "prepare-batch"
+      }
+    ],
+    "ignored": [
+      "token values",
+      "guards",
+      "authorizations",
+      "timing",
+      "transaction validity",
+      "metadata constraints and evidence"
+    ],
+    "may_cycle": false,
+    "never_enabled": [],
+    "schema_version": 1,
+    "states": [
+      {
+        "id": 0,
+        "marking": {
+          "gate": 1,
+          "origin-proof": 1,
+          "producer": 1,
+          "receipt-a": 0,
+          "receipt-b": 0
+        }
+      },
+      {
+        "id": 1,
+        "marking": {
+          "gate": 0,
+          "origin-proof": 1,
+          "producer": 1,
+          "receipt-a": 1,
+          "receipt-b": 1
+        }
+      }
+    ]
+  },
+  "diagnostics": [],
+  "model": {
+    "places": [
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u4e00\u4e2a\u83b7\u51c6\u95e8\uff0c\u5e26\u56fa\u5b9a Origin VK"
+        },
+        "name": "gate",
+        "type": "verifier-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u540c\u4e00\u4efd Origin \u8bc1\u660e\uff0c\u53ef\u8bfb"
+        },
+        "name": "origin-proof",
+        "type": "proof-packet"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u540c\u4e00\u4efd\u7b7e\u540e\u751f\u4ea7\u4ea4\u6613\u63cf\u8ff0\uff0c\u53ef\u8bfb"
+        },
+        "name": "producer",
+        "type": "signed-description"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "\u8f93\u51fa R:0\uff0c\u7ed1\u5b9a\u539f\u751f\u4ea7\u4ea4\u6613 :0 \u7684 20"
+        },
+        "name": "receipt-a",
+        "type": "receipt-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "\u8f93\u51fa R:1\uff0c\u7ed1\u5b9a\u539f\u751f\u4ea7\u4ea4\u6613 :1 \u7684 49"
+        },
+        "name": "receipt-b",
+        "type": "receipt-utxo"
+      }
+    ],
+    "schema_version": 1,
+    "transitions": [
+      {
+        "inputs": [
+          {
+            "count": 1,
+            "name": "gate",
+            "place": "gate",
+            "type": "verifier-utxo"
+          },
+          {
+            "count": 1,
+            "name": "origin-proof",
+            "place": "origin-proof",
+            "type": "proof-packet"
+          },
+          {
+            "count": 1,
+            "name": "producer",
+            "place": "producer",
+            "type": "signed-description"
+          }
+        ],
+        "metadata": {
+          "caption": "\u4e00\u6b21\u771f\u5b9e Origin \u9a8c\u8bc1\uff0c\u521b\u5efa\u4e24\u4e2a\u5404\u81ea\u53ef\u82b1\u7684\u6536\u636e",
+          "constraints": [
+            "Verify the immutable whole producer txid",
+            "Verify the 41-word effect once with the same recursive proof and fixed VK",
+            "Verify Forth conservation on those same records",
+            "Bind exact ordered receipt TxOuts and original producer vouts against authenticated ALL|FORKID hashOutputs"
+          ]
+        },
+        "name": "prepare-batch",
+        "outputs": [
+          {
+            "count": 1,
+            "name": "receipt-a",
+            "place": "receipt-a",
+            "type": "receipt-utxo"
+          },
+          {
+            "count": 1,
+            "name": "receipt-b",
+            "place": "receipt-b",
+            "type": "receipt-utxo"
+          },
+          {
+            "count": 1,
+            "name": "origin-proof",
+            "place": "origin-proof",
+            "type": "proof-packet"
+          },
+          {
+            "count": 1,
+            "name": "producer",
+            "place": "producer",
+            "type": "signed-description"
+          }
+        ],
+        "word": null
+      }
+    ]
+  },
+  "ok": true
+}

@@ -1,0 +1,66 @@
+{
+  "pin": "e3fad76214d1587f69ef56969ec4a8dae5606716",
+  "scope": "Token-count reachability; guard outcomes are supplied as inert fixture facts.",
+  "cases": {
+    "with-change": {
+      "assumed_failed_gate": null,
+      "states": 7,
+      "commit_reachable": true,
+      "handoff_reachable": true
+    },
+    "without-change": {
+      "assumed_failed_gate": null,
+      "states": 7,
+      "commit_reachable": true,
+      "handoff_reachable": true
+    },
+    "omitted-output": {
+      "assumed_failed_gate": "bind",
+      "states": 1,
+      "commit_reachable": false,
+      "handoff_reachable": false
+    },
+    "repeated-outpoint": {
+      "assumed_failed_gate": "bind",
+      "states": 1,
+      "commit_reachable": false,
+      "handoff_reachable": false
+    },
+    "wrong-verifier": {
+      "assumed_failed_gate": "open",
+      "states": 2,
+      "commit_reachable": false,
+      "handoff_reachable": false
+    },
+    "unapproved-token-source": {
+      "assumed_failed_gate": "origin",
+      "states": 3,
+      "commit_reachable": false,
+      "handoff_reachable": false
+    },
+    "old-proof-on-changed-output": {
+      "assumed_failed_gate": "origin",
+      "states": 3,
+      "commit_reachable": false,
+      "handoff_reachable": false
+    },
+    "not-conserved": {
+      "assumed_failed_gate": "rules",
+      "states": 4,
+      "commit_reachable": false,
+      "handoff_reachable": false
+    },
+    "owner-or-utxo-check-failed": {
+      "assumed_failed_gate": "commit",
+      "states": 5,
+      "commit_reachable": false,
+      "handoff_reachable": false
+    },
+    "missing-approved-parent-execution": {
+      "assumed_failed_gate": "handoff",
+      "states": 6,
+      "commit_reachable": true,
+      "handoff_reachable": false
+    }
+  }
+}

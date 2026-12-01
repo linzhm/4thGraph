@@ -1,0 +1,24 @@
+{
+  "compile_s": 9.960692818,
+  "constraints": 2438092,
+  "domain_log2": 22,
+  "input_vk_sha256": "58de71f9a8977ed77ae3678961a54ef66f1a51d65f7b1324f4c23e072ec4be59",
+  "new_successor_proof": false,
+  "old_proof_new_output": {
+    "accepted": false,
+    "seconds": 1.46255471
+  },
+  "scope": "genuine Origin as recursive witness inside consumer R1CS; Script must authenticate finalized txid",
+  "selected_vout_0": {
+    "accepted": true,
+    "seconds": 1.381030555
+  },
+  "selected_vout_1": {
+    "accepted": true,
+    "seconds": 1.46077777
+  },
+  "wrong_vout_same_txid": {
+    "accepted": false,
+    "seconds": 0.345229337
+  }
+}

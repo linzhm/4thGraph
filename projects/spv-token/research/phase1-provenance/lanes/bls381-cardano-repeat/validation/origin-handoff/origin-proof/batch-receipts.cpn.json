@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "places": [
+    {
+      "name": "gate",
+      "type": "verifier-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "一个获准门，带固定 Origin VK"
+      }
+    },
+    {
+      "name": "origin-proof",
+      "type": "proof-packet",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "同一份 Origin 证明，可读"
+      }
+    },
+    {
+      "name": "producer",
+      "type": "signed-description",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "caption": "同一份签后生产交易描述，可读"
+      }
+    },
+    {
+      "name": "receipt-a",
+      "type": "receipt-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "输出 R:0，绑定原生产交易 :0 的 20"
+      }
+    },
+    {
+      "name": "receipt-b",
+      "type": "receipt-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "caption": "输出 R:1，绑定原生产交易 :1 的 49"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "name": "prepare-batch",
+      "word": null,
+      "inputs": [
+        {
+          "name": "gate",
+          "place": "gate",
+          "type": "verifier-utxo"
+        },
+        {
+          "name": "origin-proof",
+          "place": "origin-proof",
+          "type": "proof-packet"
+        },
+        {
+          "name": "producer",
+          "place": "producer",
+          "type": "signed-description"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "receipt-a",
+          "place": "receipt-a",
+          "type": "receipt-utxo"
+        },
+        {
+          "name": "receipt-b",
+          "place": "receipt-b",
+          "type": "receipt-utxo"
+        },
+        {
+          "name": "origin-proof",
+          "place": "origin-proof",
+          "type": "proof-packet"
+        },
+        {
+          "name": "producer",
+          "place": "producer",
+          "type": "signed-description"
+        }
+      ],
+      "metadata": {
+        "caption": "一次真实 Origin 验证，创建两个各自可花的收据",
+        "constraints": [
+          "Verify the immutable whole producer txid",
+          "Verify the 41-word effect once with the same recursive proof and fixed VK",
+          "Verify Forth conservation on those same records",
+          "Bind exact ordered receipt TxOuts and original producer vouts against authenticated ALL|FORKID hashOutputs"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "generic_script_bytes": 815,
+  "generic_script_sha256": "9aecd9e1d2325891ee5878a22340342bd2bc1b712f634f2ed8cc30d4c2adc343",
+  "signed_payments": {
+    "payment.bin": {
+      "txid": "37282bebbf3eb16546ada01308282122763854b803230d3f7deed4294db21c71",
+      "hashOutputs": "7cf2ae401b9cb0408a073624374888bab48431758529f6f2c6c0946042e2167c"
+    },
+    "payment_changed.bin": {
+      "txid": "166daff94179e2f321d519e08372accf45c6e4973f87d1e0b6109c43c516ea81",
+      "hashOutputs": "18946613fdd795969d26bdf67ba6bbaada23ee32218ad1c07993ee66f0162e6b"
+    }
+  },
+  "inert_rejections": [
+    "outpoint_order",
+    "sequence_value",
+    "changed_script_bytes",
+    "missing_output",
+    "extra_output",
+    "reordered_outputs",
+    "sighash_flag",
+    "verifier_outpoint",
+    "verifier_sequence",
+    "negative_satoshis",
+    "inactive_value",
+    "inactive_script"
+  ],
+  "diagnostic_output_counts": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "diagnostic_script_lengths": [
+    0,
+    252,
+    253,
+    65535,
+    65536
+  ],
+  "scope": "E2 checks its supplied preimage. E1 authenticates that same value under the actual verifier input CHECKSIG."
+}

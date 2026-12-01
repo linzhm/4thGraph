@@ -1,0 +1,49 @@
+{
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "positive_cases": [
+    "native",
+    "changed_output_quantity",
+    "zero_variable_fields",
+    "maximum_variable_fields",
+    "mixed_variable_fields"
+  ],
+  "negative_cases": [
+    "wrong_domain",
+    "value_equal_to_Fr",
+    "negative_field",
+    "noncanonical_zero",
+    "noncanonical_tag",
+    "crossed_E"
+  ],
+  "expected_E": "24335838323438381422586816846442970491652283145903255125259286328817136226386",
+  "new_E_for_changed_output": "4971803926972722252554549093584622288944133319973606441938995950362194012226",
+  "witness_bytes": 340,
+  "samples_per_variant": 7,
+  "variants": {
+    "original": {
+      "script_bytes": 72499,
+      "sha256": "bc52d331b392bda28d9640cafa4ec98f4dbf680d27caa4d207d5f946713c7293",
+      "median_cpu_ms": 10.504844,
+      "median_wall_ms": 10.502613
+    },
+    "reduce_every_1": {
+      "script_bytes": 70614,
+      "sha256": "29d44d29eb446b380d8cc6923b23aba4cb4755ffae458cd0e5bb8cddaebe0c26",
+      "median_cpu_ms": 10.178318,
+      "median_wall_ms": 10.176649
+    },
+    "reduce_every_2": {
+      "script_bytes": 64014,
+      "sha256": "d4ac9942499fe2ef67aec613b2f9f235d149a1e8f653989b41c76df6b9ea29bd",
+      "median_cpu_ms": 24.654881,
+      "median_wall_ms": 24.655935
+    },
+    "reduce_every_3": {
+      "script_bytes": 61734,
+      "sha256": "5169fa87ecc302e1ca9c5e8153b2048c7a3972da9aab64da3b80b39404e7f27a",
+      "median_cpu_ms": 146.795568,
+      "median_wall_ms": 146.805001
+    }
+  },
+  "scope": "MiMC component only; identical witness ABI and lower-stack preservation"
+}

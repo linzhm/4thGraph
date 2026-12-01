@@ -1,0 +1,153 @@
+{
+  "scope": "predicate only, same genuine Origin proof/VK and witness; no new transaction or admission",
+  "vk_sha256": "58de71f9a8977ed77ae3678961a54ef66f1a51d65f7b1324f4c23e072ec4be59",
+  "proof_sha256": "db9cfcd6a5e92167e7450d40cc5f1988ec56bdadabb8c4e95bb666a025ce20b4",
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "active_projective_g1_g2": true,
+  "active_fused_residue": true,
+  "active_join_lines": true,
+  "active_large_constants_pooled": true,
+  "native_fixed_pair_products_equal": true,
+  "cases": [
+    {
+      "compact_arithmetic": false,
+      "simultaneous_knowledge_miller": false,
+      "msm_window_bits": 1,
+      "lock_bytes": 943516,
+      "saved_bytes_vs_deployed": 0,
+      "peak_compiler_items": 1761,
+      "median_cpu_ms": 96.226,
+      "sections_bytes": {
+        "prologue": 80675,
+        "public_inputs": 304,
+        "knowledge": 335992,
+        "transcript": 19563,
+        "msm": 181241,
+        "subgroups_and_curve": 21395,
+        "miller": 298067,
+        "residue": 6279
+      },
+      "literals": {
+        "long_push_payload_bytes": 117721,
+        "repeated_long_push_payload_bytes": 0,
+        "distinct_long_literals": 2487
+      },
+      "lock_sha256": "8865b4d28a86133687fb1b2207c3d9cdac976a9625ca4eb89c3b18511e4af016",
+      "matched": true,
+      "wrong_scalar_rejected": true,
+      "witness_bytes_including_two_public_limbs": 1893
+    },
+    {
+      "compact_arithmetic": true,
+      "simultaneous_knowledge_miller": false,
+      "msm_window_bits": 1,
+      "lock_bytes": 883286,
+      "saved_bytes_vs_deployed": 60230,
+      "peak_compiler_items": 159,
+      "median_cpu_ms": 85.915,
+      "sections_bytes": {
+        "prologue": 450,
+        "public_inputs": 288,
+        "knowledge": 337329,
+        "transcript": 20784,
+        "msm": 208951,
+        "subgroups_and_curve": 20502,
+        "miller": 289626,
+        "residue": 5356
+      },
+      "literals": {
+        "long_push_payload_bytes": 117721,
+        "repeated_long_push_payload_bytes": 0,
+        "distinct_long_literals": 2487
+      },
+      "lock_sha256": "570aa39c7d4674e851a3b5cd7ea92aa4ab5af4fa3489e050313bd4ffea1f9f56",
+      "matched": true,
+      "wrong_scalar_rejected": true,
+      "witness_bytes_including_two_public_limbs": 1893
+    },
+    {
+      "compact_arithmetic": true,
+      "simultaneous_knowledge_miller": true,
+      "msm_window_bits": 1,
+      "lock_bytes": 822534,
+      "saved_bytes_vs_deployed": 120982,
+      "peak_compiler_items": 159,
+      "median_cpu_ms": 77.348,
+      "sections_bytes": {
+        "prologue": 450,
+        "public_inputs": 288,
+        "knowledge": 276577,
+        "transcript": 20784,
+        "msm": 208951,
+        "subgroups_and_curve": 20502,
+        "miller": 289626,
+        "residue": 5356
+      },
+      "literals": {
+        "long_push_payload_bytes": 117530,
+        "repeated_long_push_payload_bytes": 0,
+        "distinct_long_literals": 2485
+      },
+      "lock_sha256": "b2d3506e0e5a7e98773930d9fcc078c36c1572f9a85a517c7b2a4a35cea09d48",
+      "matched": true,
+      "wrong_scalar_rejected": true,
+      "witness_bytes_including_two_public_limbs": 1893
+    },
+    {
+      "compact_arithmetic": true,
+      "simultaneous_knowledge_miller": true,
+      "msm_window_bits": 2,
+      "lock_bytes": 779190,
+      "saved_bytes_vs_deployed": 164326,
+      "peak_compiler_items": 159,
+      "median_cpu_ms": 70.239,
+      "sections_bytes": {
+        "prologue": 450,
+        "public_inputs": 288,
+        "knowledge": 276577,
+        "transcript": 20784,
+        "msm": 165607,
+        "subgroups_and_curve": 20502,
+        "miller": 289626,
+        "residue": 5356
+      },
+      "literals": {
+        "long_push_payload_bytes": 141713,
+        "repeated_long_push_payload_bytes": 0,
+        "distinct_long_literals": 2989
+      },
+      "lock_sha256": "e63807e69280aee9fd9e236f8cb8056e4c914d1a9c6944f6112587d9ab8a2e71",
+      "matched": true,
+      "wrong_scalar_rejected": true,
+      "witness_bytes_including_two_public_limbs": 1893
+    },
+    {
+      "compact_arithmetic": true,
+      "simultaneous_knowledge_miller": true,
+      "msm_window_bits": 3,
+      "lock_bytes": 803412,
+      "saved_bytes_vs_deployed": 140104,
+      "peak_compiler_items": 159,
+      "median_cpu_ms": 66.865,
+      "sections_bytes": {
+        "prologue": 450,
+        "public_inputs": 288,
+        "knowledge": 276577,
+        "transcript": 20784,
+        "msm": 189829,
+        "subgroups_and_curve": 20502,
+        "miller": 289626,
+        "residue": 5356
+      },
+      "literals": {
+        "long_push_payload_bytes": 181539,
+        "repeated_long_push_payload_bytes": 0,
+        "distinct_long_literals": 3819
+      },
+      "lock_sha256": "2c9602998e398a8bea578f83c2c0ee0cea414076ded2a2238c585a22ac766d43",
+      "matched": true,
+      "wrong_scalar_rejected": true,
+      "witness_bytes_including_two_public_limbs": 1893
+    }
+  ]
+}

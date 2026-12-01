@@ -1,0 +1,376 @@
+{
+  "analysis": {
+    "abstraction": "token-count-overapproximation",
+    "bounds": {
+      "max_states": 1000,
+      "max_tokens_per_place": 16
+    },
+    "complete": true,
+    "cutoffs": [],
+    "deadlocks": [
+      4
+    ],
+    "edges": [
+      {
+        "from": 0,
+        "to": 1,
+        "transition": "prepare-a"
+      },
+      {
+        "from": 0,
+        "to": 2,
+        "transition": "prepare-b"
+      },
+      {
+        "from": 1,
+        "to": 3,
+        "transition": "prepare-b"
+      },
+      {
+        "from": 2,
+        "to": 3,
+        "transition": "prepare-a"
+      },
+      {
+        "from": 3,
+        "to": 4,
+        "transition": "settle"
+      }
+    ],
+    "ignored": [
+      "token values",
+      "guards",
+      "authorizations",
+      "timing",
+      "transaction validity",
+      "metadata constraints and evidence"
+    ],
+    "may_cycle": false,
+    "never_enabled": [],
+    "schema_version": 1,
+    "states": [
+      {
+        "id": 0,
+        "marking": {
+          "change": 0,
+          "coupon-a": 1,
+          "coupon-b": 1,
+          "fee": 1,
+          "out-a": 0,
+          "out-b": 0,
+          "receipt-a": 0,
+          "receipt-b": 0,
+          "token-a": 1,
+          "token-b": 1,
+          "verify": 1
+        }
+      },
+      {
+        "id": 1,
+        "marking": {
+          "change": 0,
+          "coupon-a": 0,
+          "coupon-b": 1,
+          "fee": 1,
+          "out-a": 0,
+          "out-b": 0,
+          "receipt-a": 1,
+          "receipt-b": 0,
+          "token-a": 1,
+          "token-b": 1,
+          "verify": 1
+        }
+      },
+      {
+        "id": 2,
+        "marking": {
+          "change": 0,
+          "coupon-a": 1,
+          "coupon-b": 0,
+          "fee": 1,
+          "out-a": 0,
+          "out-b": 0,
+          "receipt-a": 0,
+          "receipt-b": 1,
+          "token-a": 1,
+          "token-b": 1,
+          "verify": 1
+        }
+      },
+      {
+        "id": 3,
+        "marking": {
+          "change": 0,
+          "coupon-a": 0,
+          "coupon-b": 0,
+          "fee": 1,
+          "out-a": 0,
+          "out-b": 0,
+          "receipt-a": 1,
+          "receipt-b": 1,
+          "token-a": 1,
+          "token-b": 1,
+          "verify": 1
+        }
+      },
+      {
+        "id": 4,
+        "marking": {
+          "change": 1,
+          "coupon-a": 0,
+          "coupon-b": 0,
+          "fee": 0,
+          "out-a": 1,
+          "out-b": 1,
+          "receipt-a": 0,
+          "receipt-b": 0,
+          "token-a": 0,
+          "token-b": 0,
+          "verify": 0
+        }
+      }
+    ]
+  },
+  "diagnostics": [],
+  "model": {
+    "places": [
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "A \u7684\u6d4b\u8bd5\u53d1\u884c\u95e8 UTXO",
+          "units": 0
+        },
+        "name": "coupon-a",
+        "type": "issuer-gate"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "B \u7684\u6d4b\u8bd5\u53d1\u884c\u95e8 UTXO",
+          "units": 0
+        },
+        "name": "coupon-b",
+        "type": "issuer-gate"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "A:0 \u00b7 \u627f\u8bfa T_A:0 + 40",
+          "units": 0
+        },
+        "name": "receipt-a",
+        "type": "receipt-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "B:0 \u00b7 \u627f\u8bfa T_B:0 + 60",
+          "units": 0
+        },
+        "name": "receipt-b",
+        "type": "receipt-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "T_A:0 \u00b7 40",
+          "units": 40
+        },
+        "name": "token-a",
+        "type": "token-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "T_B:0 \u00b7 60",
+          "units": 60
+        },
+        "name": "token-b",
+        "type": "token-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u5b9e\u9645 V",
+          "units": 0
+        },
+        "name": "verify",
+        "type": "verifier-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 1,
+        "metadata": {
+          "caption": "\u666e\u901a\u8d39 UTXO",
+          "units": 0
+        },
+        "name": "fee",
+        "type": "native-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "S:0 \u00b7 25",
+          "units": 25
+        },
+        "name": "out-a",
+        "type": "token-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "S:2 \u00b7 75",
+          "units": 75
+        },
+        "name": "out-b",
+        "type": "token-utxo"
+      },
+      {
+        "capacity": 1,
+        "initial": 0,
+        "metadata": {
+          "caption": "S:1 \u00b7 \u806a\u627e\u96f6",
+          "units": 0
+        },
+        "name": "change",
+        "type": "native-utxo"
+      }
+    ],
+    "schema_version": 1,
+    "transitions": [
+      {
+        "inputs": [
+          {
+            "count": 1,
+            "name": "coupon-a",
+            "place": "coupon-a",
+            "type": "issuer-gate"
+          }
+        ],
+        "metadata": {
+          "caption": "\u51c6\u5907\u4ea4\u6613 A",
+          "constraints": [
+            "Issuer CHECKSIG + full template receipt binds T_A outpoint and 40"
+          ]
+        },
+        "name": "prepare-a",
+        "outputs": [
+          {
+            "count": 1,
+            "name": "receipt-a",
+            "place": "receipt-a",
+            "type": "receipt-utxo"
+          }
+        ],
+        "word": null
+      },
+      {
+        "inputs": [
+          {
+            "count": 1,
+            "name": "coupon-b",
+            "place": "coupon-b",
+            "type": "issuer-gate"
+          }
+        ],
+        "metadata": {
+          "caption": "\u51c6\u5907\u4ea4\u6613 B",
+          "constraints": [
+            "Issuer CHECKSIG + full template receipt binds T_B outpoint and 60"
+          ]
+        },
+        "name": "prepare-b",
+        "outputs": [
+          {
+            "count": 1,
+            "name": "receipt-b",
+            "place": "receipt-b",
+            "type": "receipt-utxo"
+          }
+        ],
+        "word": null
+      },
+      {
+        "inputs": [
+          {
+            "count": 1,
+            "name": "token-a",
+            "place": "token-a",
+            "type": "token-utxo"
+          },
+          {
+            "count": 1,
+            "name": "receipt-a",
+            "place": "receipt-a",
+            "type": "receipt-utxo"
+          },
+          {
+            "count": 1,
+            "name": "verify",
+            "place": "verify",
+            "type": "verifier-utxo"
+          },
+          {
+            "count": 1,
+            "name": "receipt-b",
+            "place": "receipt-b",
+            "type": "receipt-utxo"
+          },
+          {
+            "count": 1,
+            "name": "token-b",
+            "place": "token-b",
+            "type": "token-utxo"
+          },
+          {
+            "count": 1,
+            "name": "fee",
+            "place": "fee",
+            "type": "native-utxo"
+          }
+        ],
+        "metadata": {
+          "caption": "\u7ed3\u7b97\u4ea4\u6613 S",
+          "constraints": [
+            "Rebuild both signed receipt producers from the descriptions",
+            "ALL|FORKID authenticates every ordered input and output",
+            "Owner authorization and same actual V spend on both token inputs",
+            "Forth conservation 40 + 60 = 25 + 75"
+          ]
+        },
+        "name": "settle",
+        "outputs": [
+          {
+            "count": 1,
+            "name": "out-a",
+            "place": "out-a",
+            "type": "token-utxo"
+          },
+          {
+            "count": 1,
+            "name": "change",
+            "place": "change",
+            "type": "native-utxo"
+          },
+          {
+            "count": 1,
+            "name": "out-b",
+            "place": "out-b",
+            "type": "token-utxo"
+          }
+        ],
+        "word": null
+      }
+    ]
+  },
+  "ok": true
+}

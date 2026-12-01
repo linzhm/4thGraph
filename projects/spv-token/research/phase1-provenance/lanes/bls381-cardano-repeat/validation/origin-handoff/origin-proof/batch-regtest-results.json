@@ -1,0 +1,50 @@
+{
+  "scope": "one approval input and two receipt outputs; historical token liveness and later settlement not tested",
+  "approval_verifications": 1,
+  "lock_bytes": 1018347,
+  "lock_sha256": "b398ef6cb0b6dbfd2fa61dc3da1de951f41ef03e7cbdcc02ca4f58f0fe0ad90a",
+  "verifier_predicate_bytes": 943516,
+  "effect_script_bytes": 72499,
+  "witness_bytes": 2456,
+  "preparation_fee_satoshis": 48000,
+  "funding": {
+    "txid": "79cca38a1da32ad2cf05255e140a7f8f61825067e949231a654ecc1ae26017da",
+    "height": 102,
+    "block": "1c0734fabd3b44e591eba125c0f35c8405ddbdd26911e41de65f6beee083c68f",
+    "bytes": 1018517
+  },
+  "prepare_batch": {
+    "txid": "af7108cc20a1efe3481275a7d2d55a36799936885ad69835a77f6dd4185968f5",
+    "height": 103,
+    "block": "07738d24a081f1ebfb186fb88bd6216902da3c10690059fde8451560fbbcd093",
+    "bytes": 2819
+  },
+  "node_verify_rpc_s": 0.2939672049978981,
+  "receipts_live_at_observed_tip": [
+    {
+      "receipt_outpoint": "af7108cc20a1efe3481275a7d2d55a36799936885ad69835a77f6dd4185968f5:0",
+      "producer_outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:0",
+      "units": 20,
+      "recipient_script": "2103f275d6e6b0bdf3f887f53ba73c755fd5906f19b45e710b1e73dd643f5c70ecc7ac"
+    },
+    {
+      "receipt_outpoint": "af7108cc20a1efe3481275a7d2d55a36799936885ad69835a77f6dd4185968f5:1",
+      "producer_outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:1",
+      "units": 49,
+      "recipient_script": "2102bd6978b38bbfd929dc96989a631bc47de60707007fa386c554736abaf5e0fb87ac"
+    }
+  ],
+  "node_settings": [
+    "-maxstdtxvalidationduration=60000",
+    "-maxnonstdtxvalidationduration=120000",
+    "-maxtxnvalidatorasynctasksrunduration=240000"
+  ],
+  "vm_median_cpu_s": 0.10031247000000043,
+  "inert_rejections": [
+    "swapped_receipts",
+    "omitted_receipt",
+    "duplicate_receipt",
+    "changed_receipt_satoshis",
+    "changed_inputs_preserving_total"
+  ]
+}

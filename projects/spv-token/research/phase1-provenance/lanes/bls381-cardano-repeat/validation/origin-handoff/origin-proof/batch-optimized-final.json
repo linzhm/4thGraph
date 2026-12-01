@@ -1,0 +1,53 @@
+{
+  "scope": "one approval input and two receipt outputs; historical token liveness and later settlement not tested",
+  "approval_verifications": 1,
+  "lock_bytes": 845536,
+  "lock_sha256": "633bd0f530b800a3affc1cb3d5a5e92ae4d6495490429c82bf23dfb1b7c07125",
+  "verifier_predicate_bytes": 779190,
+  "effect_script_bytes": 64014,
+  "witness_bytes": 2456,
+  "preparation_fee_satoshis": 48000,
+  "funding": {
+    "txid": "b463b1b024f4f53d7f01249f633c4ac6e7d9d92e382b8a22dd3acc84b23ab8fa",
+    "height": 102,
+    "block": "570b27335c167884aa2df299cb29e2d732854283bbead6fd21d704289ee0d36d",
+    "bytes": 845707
+  },
+  "prepare_batch": {
+    "txid": "a9f74e9ba077a0667ba704719c1ca16c33c601b5dc6703a2767be70193883758",
+    "height": 103,
+    "block": "1d848c90c7a21d8f281eab3fde4ddd8b1c487351781a4efa804d334fe28967e7",
+    "bytes": 2819
+  },
+  "node_verify_rpc_s": 0.2767978409974603,
+  "receipts_live_at_observed_tip": [
+    {
+      "receipt_outpoint": "a9f74e9ba077a0667ba704719c1ca16c33c601b5dc6703a2767be70193883758:0",
+      "producer_outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:0",
+      "units": 20,
+      "recipient_script": "2103328289466bf3e241b124769a5456436dea8d0888d792e43d2e9fc0008d05a08eac"
+    },
+    {
+      "receipt_outpoint": "a9f74e9ba077a0667ba704719c1ca16c33c601b5dc6703a2767be70193883758:1",
+      "producer_outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:1",
+      "units": 49,
+      "recipient_script": "2103102e56c6ffc61bb44ecc42c78f8744cd052a433acef6246e0e6b289fc64833ebac"
+    }
+  ],
+  "node_settings": [
+    "-maxstdtxvalidationduration=60000",
+    "-maxnonstdtxvalidationduration=120000",
+    "-maxtxnvalidatorasynctasksrunduration=240000"
+  ],
+  "vm_median_cpu_s": 0.1264175380000001,
+  "inert_rejections": [
+    "swapped_receipts",
+    "omitted_receipt",
+    "duplicate_receipt",
+    "changed_receipt_satoshis",
+    "changed_receipt_recipient",
+    "changed_inputs_preserving_total"
+  ],
+  "vk_sha256": "58de71f9a8977ed77ae3678961a54ef66f1a51d65f7b1324f4c23e072ec4be59",
+  "proof_sha256": "db9cfcd6a5e92167e7450d40cc5f1988ec56bdadabb8c4e95bb666a025ce20b4"
+}

@@ -1,0 +1,46 @@
+{
+  "scope": "fresh peerless BSV regtest verified and funded the A/B receipts; original producer lives in the historical offline fixture",
+  "node_binary_sha256": "70b36ab04b1bdd5712e58cf43957e21f6d02dd890f0cce6d0acae16e97783610",
+  "parent_utxo_chain_inclusion_and_unspent_verified": false,
+  "settlement_spend_of_original_tokens_tested": false,
+  "funding": {
+    "txid": "7137026a8d4268e2fce580b4f9a3addc98bdb48ed09c9a7c39f9e2392db6c632",
+    "height": 102,
+    "block": "0efee197940cefc0b5aeab351405114d8ff3570d07d37e80de9128f5d2e6e789",
+    "bytes": 2036652,
+    "submit_and_mine_s": 0.13540869900316466
+  },
+  "receipts": [
+    {
+      "txid": "550e763aac77d5d0d058be3f4844894fb9947bd97611efc377be0c67aaf4d549",
+      "height": 103,
+      "block": "0ea1055e0a8e320b003658e298359de00f377119690a2facd9b096bad10b781d",
+      "bytes": 2664,
+      "submit_and_mine_s": 0.4871839889965486,
+      "selected_outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:0",
+      "units": 20,
+      "verifier_lock_bytes": 1018234,
+      "witness_bytes": 2456,
+      "verify_script_s": 0.3241461400029948,
+      "receipt_live_at_observed_tip": true
+    },
+    {
+      "txid": "929cdb685b7f33c1925d6d76b3d4f5642f7cefad9ac3333bbc86b28ac692fe12",
+      "height": 104,
+      "block": "61a7991fd4d3072919deaf87782eb8edc0738eb290e820c2af83e285da43a4ad",
+      "bytes": 2664,
+      "submit_and_mine_s": 0.4867923179990612,
+      "selected_outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:1",
+      "units": 49,
+      "verifier_lock_bytes": 1018234,
+      "witness_bytes": 2456,
+      "verify_script_s": 0.3088604469958227,
+      "receipt_live_at_observed_tip": true
+    }
+  ],
+  "regtest_timeout_settings": [
+    "-maxstdtxvalidationduration=60000",
+    "-maxnonstdtxvalidationduration=120000",
+    "-maxtxnvalidatorasynctasksrunduration=240000"
+  ]
+}

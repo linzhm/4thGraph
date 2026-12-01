@@ -1,0 +1,8 @@
+{
+  "lane": "b-compact",
+  "mined_txid": "9f91c460fc8748640e5f25c16414d90b829c6c0c521f69b4ee368dd55813acd8",
+  "height": 108,
+  "matching_spends_replayed": 2,
+  "crossed_proof_rejected": true,
+  "blocks_replayed": true
+}

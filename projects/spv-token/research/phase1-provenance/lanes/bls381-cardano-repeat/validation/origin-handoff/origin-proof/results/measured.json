@@ -1,0 +1,108 @@
+{
+  "absent_second_proof_zero_points": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.643432026
+  },
+  "actual_witness": {
+    "accepted": true,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.525534906
+  },
+  "approved_parent_count": 2,
+  "changed_effect_honest_19_50_opening_only": {
+    "accepted": true,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.341975031
+  },
+  "compile_seconds": 22.605755093,
+  "constraints": 4799579,
+  "cpu_seconds": 3622.950865,
+  "cpu_workers": 4,
+  "current_signed_bytes": 494,
+  "current_wire_bytes_in_circuit": 0,
+  "curve": "BLS12-381 in BLS12-381",
+  "deferred_rows": 4694489,
+  "fixed_profile": "2 token vin, 2 token vout, 0 native input/change, current wire 494 bytes",
+  "groth16_log_domain": 23,
+  "immediate_marks": [
+    {
+      "step": "opening-and-complete-ordered-effect",
+      "cumulative_immediate_rows": 16260
+    },
+    {
+      "step": "approved-parent-0",
+      "cumulative_immediate_rows": 60675
+    },
+    {
+      "step": "approved-parent-1",
+      "cumulative_immediate_rows": 105090
+    }
+  ],
+  "inert_nonconserving_effect": "4971803926972722252554549093584622288944133319973606441938995950362194012226",
+  "interchanged_parent_proofs": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.3880870339999998
+  },
+  "new_proof": true,
+  "new_setup": true,
+  "origin.proof_bytes": 292,
+  "origin.proof_sha256": "db9cfcd6a5e92167e7450d40cc5f1988ec56bdadabb8c4e95bb666a025ce20b4",
+  "origin.public_bytes": 32,
+  "origin.public_sha256": "2eba56ce7eac9463084192b0919b06f82e80d69f652bde453ab606c300e4a885",
+  "origin.vk_bytes": 784,
+  "origin.vk_sha256": "58de71f9a8977ed77ae3678961a54ef66f1a51d65f7b1324f4c23e072ec4be59",
+  "outputs_bound": 2,
+  "parents": [
+    {
+      "amount": "25",
+      "approved_vk": "a29c4a2aea9c3dcb8a182e9e64210ddc2bc0d6e734f98fa3367a40290af5bf42",
+      "native_verify_s": 0.003123708,
+      "parent_pi": "21450366838782383814573313265195767491603625420386290912817846589247558952891",
+      "proof_bytes": 292,
+      "proof_sha256": "cfa442ae70edbcdcce833b46e67acf8c2bedfb4607956fcf7e6834344c12698d",
+      "vin": 0
+    },
+    {
+      "amount": "44",
+      "approved_vk": "098126bbe92e989635ef492310a4c5f27dc2cb0b340660daa260ffffd833ff22",
+      "native_verify_s": 0.002138669,
+      "parent_pi": "29648645023925500512575604417431602613120157159906566293314523611065584641630",
+      "proof_bytes": 292,
+      "proof_sha256": "e47e859dd27e6522923278d77adc106cd0064030423868f4dbd4f6153d0c0b7b",
+      "vin": 1
+    }
+  ],
+  "private_commitments": 1,
+  "proof_stage": "verified",
+  "prove_seconds": 60.006332571,
+  "public_scalars": 1,
+  "recomputed_effect_inert_nonconserving_20_50": {
+    "accepted": true,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.597255497
+  },
+  "rss_peak_kib": 10459172,
+  "scalar": "24335838323438381422586816846442970491652283145903255125259286328817136226386",
+  "setup_kind": "disposable native circuit-specific local Groth16 test setup; not Cardano-derived",
+  "setup_seconds": 1099.799554498,
+  "stale_effect_inert_nonconserving_20_50": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.364083326
+  },
+  "stale_effect_surviving_total": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.397897947
+  },
+  "stale_second_output_owner": {
+    "accepted": false,
+    "encoded_witness_bytes": 5932,
+    "seconds": 2.813680717
+  },
+  "verify_seconds": 0.009520736,
+  "wall_seconds": 1202.567981742,
+  "wrong_public_rejected": true
+}

@@ -1,0 +1,26 @@
+{
+  "curve_field": "BLS12-381 Fr",
+  "gnark_crypto": "v0.22.1-0.20261109214502-1b28c4e97311",
+  "rounds": 111,
+  "word_count": 41,
+  "round_constants_be32_sha256": "38e9a4b232f2c235c901da552de522de32f5efe2130c75087d1310b57c66a879",
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "script_bytes": 72499,
+  "script_sha256": "bc52d331b392bda28d9640cafa4ec98f4dbf680d27caa4d207d5f946713c7293",
+  "structured_witness_bytes": 340,
+  "native_expected_scalar": "24335838323438381422586816846442970491652283145903255125259286328817136226386",
+  "output_1_quantity_altered_scalar": "4971803926972722252554549093584622288944133319973606441938995950362194012226",
+  "altered_accepted_against_original": false,
+  "altered_accepted_against_own_commitment": true,
+  "canonical_input_rejections": {
+    "wrong_domain": true,
+    "field_equal_to_Fr": true,
+    "negative_field": true,
+    "nonminimal_numeric_input": true
+  },
+  "lower_main_and_alt_preserved": true,
+  "samples": 7,
+  "chain_gang_median_process_ms": 11.495355,
+  "chain_gang_median_wall_ms": 11.492237,
+  "scope": "Full 41-word MiMC in Script, comparing with native Origin. Transaction authentication and proof verification are external."
+}

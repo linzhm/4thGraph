@@ -1,0 +1,107 @@
+{
+  "historical_b_compact_replay": {
+    "scope": "historical fixed-profile isolated regtest",
+    "full_payment_and_changed_script_replayed": true,
+    "uncompressed_reference_script_replayed": true,
+    "all_three_constructors_rebuild_identical_funding": true,
+    "issuance_checked": [
+      40,
+      60
+    ],
+    "both_payment_public_inputs_rederived": true,
+    "height": 108,
+    "txid": "37282bebbf3eb16546ada01308282122763854b803230d3f7deed4294db21c71",
+    "tip": "7dc118c6e4d8eb8159aa0ba60e7524921433fa941ff82518d30a22eddfdf7a6d",
+    "approved_anchor": "75ffa9899d132520c273dedffde3e927610efdf0e74d704ab07aec25c6bf2a33",
+    "pow_headers_checked": 109,
+    "protocol_inclusions_checked": 7,
+    "exact_payment_block_bytes_reconstructed": 640910,
+    "unspent_observation": "observed by node at recorded tip"
+  },
+  "actual_statements": {
+    "payment": {
+      "txid": "37282bebbf3eb16546ada01308282122763854b803230d3f7deed4294db21c71",
+      "signed_bytes": 640730,
+      "statement_sha256": "7e1333cb25198a527a149135ae617147a780e46b55302e2e37d16b40c3e3586b",
+      "verifier_vin": 1,
+      "executing_outpoint": "c05717e51da5a748b45e1f74ca4dee608bc28d0932b041a9651736f16afb0722:0",
+      "executing_value_satoshis": 10000,
+      "forkid_all_preimage_matches_signed_transaction": true,
+      "input_roles": [
+        1,
+        3,
+        2,
+        1
+      ],
+      "output_roles": [
+        1,
+        2,
+        1
+      ]
+    },
+    "payment_changed": {
+      "txid": "166daff94179e2f321d519e08372accf45c6e4973f87d1e0b6109c43c516ea81",
+      "signed_bytes": 640731,
+      "statement_sha256": "2b68949d04fd49b8aed7de6dfe7e2817da82abd3275e45d982ea4956013a53b2",
+      "verifier_vin": 1,
+      "executing_outpoint": "c05717e51da5a748b45e1f74ca4dee608bc28d0932b041a9651736f16afb0722:0",
+      "executing_value_satoshis": 10000,
+      "forkid_all_preimage_matches_signed_transaction": true,
+      "input_roles": [
+        1,
+        3,
+        2,
+        1
+      ],
+      "output_roles": [
+        1,
+        2,
+        1
+      ]
+    }
+  },
+  "proposed_marker_host_model": {
+    "proposal_only": true,
+    "shared_digest_standin": "SHA-256",
+    "inert_rejections": {
+      "same_producer_and_outputs_changed_parent_statement": "different executed Origin statement",
+      "same_producer_changed_key_family": "different executed Origin statement",
+      "omitted_actual_token_input": "parent slots do not cover the authenticated token vins",
+      "empty_transfer_parent_set": "parent slots do not cover the authenticated token vins",
+      "duplicate_vin_proof_slot": "parent slots do not cover the authenticated token vins",
+      "proof_slot_reordered": "parent slots do not cover the authenticated token vins",
+      "native_fee_supplied_as_token_parent": "parent slots do not cover the authenticated token vins",
+      "nonselected_token_output_changed": "different executed Origin statement",
+      "ordered_outputs_swapped": "different executed Origin statement",
+      "output_omitted": "different executed Origin statement",
+      "duplicate_marker": "exactly one marker required",
+      "marker_nonzero_satoshis": "invalid marker shape",
+      "marker_payload_changed": "different executed Origin statement",
+      "different_signed_output_effect": "different executed Origin statement"
+    },
+    "basic_shape_accepted": true,
+    "marker_script_bytes": 43,
+    "marker_txout_bytes": 52
+  },
+  "historical_reuse_and_conflict": {
+    "historical_competing_transactions_each_passed_script": true,
+    "competing_transactions_spend_same_ordered_outpoints": true,
+    "archived_confirmed_txid": "37282bebbf3eb16546ada01308282122763854b803230d3f7deed4294db21c71",
+    "signed_control_txid": "166daff94179e2f321d519e08372accf45c6e4973f87d1e0b6109c43c516ea81",
+    "one_historical_statement_binds_both_token_vouts": [
+      0,
+      2
+    ]
+  },
+  "forth_conservation": {
+    "scope": "standalone archived Forth Script with inert amount stacks",
+    "lock_bytes": 416,
+    "lock_sha256": "8bd09cc21662db12075815722975cfa59d427846a8f26bdb1b7c1d62873397a0",
+    "cases": {
+      "existing_bls_amounts": true,
+      "another_balanced_output_set": true,
+      "inflation": false,
+      "omitted_input_if_outer_coverage_is_absent": true
+    }
+  }
+}

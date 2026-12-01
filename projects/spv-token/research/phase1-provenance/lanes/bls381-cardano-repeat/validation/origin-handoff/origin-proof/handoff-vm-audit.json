@@ -1,0 +1,40 @@
+{
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "origin_vk_sha256": "58de71f9a8977ed77ae3678961a54ef66f1a51d65f7b1324f4c23e072ec4be59",
+  "origin_proof_sha256": "db9cfcd6a5e92167e7450d40cc5f1988ec56bdadabb8c4e95bb666a025ce20b4",
+  "approval_lock_sha256": "633bd0f530b800a3affc1cb3d5a5e92ae4d6495490429c82bf23dfb1b7c07125",
+  "approval_lock_bytes": 845536,
+  "approval_input": "b463b1b024f4f53d7f01249f633c4ac6e7d9d92e382b8a22dd3acc84b23ab8fa:0",
+  "confirmed_batch_txid_matched": "a9f74e9ba077a0667ba704719c1ca16c33c601b5dc6703a2767be70193883758",
+  "confirmed_batch_bytes": 2819,
+  "witness_bytes": 2456,
+  "complete_vm_pass_with_archived_transaction_digest": true,
+  "terminal_checksig_rejected_wrong_vm_digest": true,
+  "historical_producer": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2",
+  "historical_outputs": [
+    {
+      "vout": 0,
+      "units": 20
+    },
+    {
+      "vout": 1,
+      "units": 49
+    }
+  ],
+  "independent_historical_producer_replay": "both inputs validated against archived parents at synthetic heights",
+  "descriptor_rejections": [
+    "opaque_producer_unlock_changed",
+    "first_parent_outpoint_changed",
+    "current_producer_output_states_swapped",
+    "first_authenticated_input_owner_changed"
+  ],
+  "receipt_record_rejections": [
+    "same_producer_wrong_vout_for_first_receipt",
+    "different_producer_same_vout",
+    "correct_outpoint_wrong_sibling_state",
+    "correct_outpoint_changed_recipient",
+    "reordered_authorized_receipts",
+    "omitted_second_receipt"
+  ],
+  "boundary": "The trusted approval lock pins the historical producer and receipt labels. Its Script hashes the producer unlocks as bytes. It does not execute those historic unlocks, prove header inclusion, or consume either historical outpoint. The batch spends its approval input."
+}

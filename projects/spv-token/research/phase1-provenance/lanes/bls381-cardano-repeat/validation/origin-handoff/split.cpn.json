@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "places": [
+    {
+      "name": "coupon-a",
+      "type": "issuer-gate",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "units": 0,
+        "caption": "A 的测试发行门 UTXO"
+      }
+    },
+    {
+      "name": "coupon-b",
+      "type": "issuer-gate",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "units": 0,
+        "caption": "B 的测试发行门 UTXO"
+      }
+    },
+    {
+      "name": "receipt-a",
+      "type": "receipt-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "units": 0,
+        "caption": "A:0 · 承诺 T_A:0 + 40"
+      }
+    },
+    {
+      "name": "receipt-b",
+      "type": "receipt-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "units": 0,
+        "caption": "B:0 · 承诺 T_B:0 + 60"
+      }
+    },
+    {
+      "name": "token-a",
+      "type": "token-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "units": 40,
+        "caption": "T_A:0 · 40"
+      }
+    },
+    {
+      "name": "token-b",
+      "type": "token-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "units": 60,
+        "caption": "T_B:0 · 60"
+      }
+    },
+    {
+      "name": "verify",
+      "type": "verifier-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "units": 0,
+        "caption": "实际 V"
+      }
+    },
+    {
+      "name": "fee",
+      "type": "native-utxo",
+      "initial": 1,
+      "capacity": 1,
+      "metadata": {
+        "units": 0,
+        "caption": "普通费 UTXO"
+      }
+    },
+    {
+      "name": "out-a",
+      "type": "token-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "units": 25,
+        "caption": "S:0 · 25"
+      }
+    },
+    {
+      "name": "out-b",
+      "type": "token-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "units": 75,
+        "caption": "S:2 · 75"
+      }
+    },
+    {
+      "name": "change",
+      "type": "native-utxo",
+      "initial": 0,
+      "capacity": 1,
+      "metadata": {
+        "units": 0,
+        "caption": "S:1 · 聪找零"
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "name": "prepare-a",
+      "word": null,
+      "inputs": [
+        {
+          "name": "coupon-a",
+          "place": "coupon-a",
+          "type": "issuer-gate"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "receipt-a",
+          "place": "receipt-a",
+          "type": "receipt-utxo"
+        }
+      ],
+      "metadata": {
+        "caption": "准备交易 A",
+        "constraints": [
+          "Issuer CHECKSIG + full template receipt binds T_A outpoint and 40"
+        ]
+      }
+    },
+    {
+      "name": "prepare-b",
+      "word": null,
+      "inputs": [
+        {
+          "name": "coupon-b",
+          "place": "coupon-b",
+          "type": "issuer-gate"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "receipt-b",
+          "place": "receipt-b",
+          "type": "receipt-utxo"
+        }
+      ],
+      "metadata": {
+        "caption": "准备交易 B",
+        "constraints": [
+          "Issuer CHECKSIG + full template receipt binds T_B outpoint and 60"
+        ]
+      }
+    },
+    {
+      "name": "settle",
+      "word": null,
+      "inputs": [
+        {
+          "name": "token-a",
+          "place": "token-a",
+          "type": "token-utxo"
+        },
+        {
+          "name": "receipt-a",
+          "place": "receipt-a",
+          "type": "receipt-utxo"
+        },
+        {
+          "name": "verify",
+          "place": "verify",
+          "type": "verifier-utxo"
+        },
+        {
+          "name": "receipt-b",
+          "place": "receipt-b",
+          "type": "receipt-utxo"
+        },
+        {
+          "name": "token-b",
+          "place": "token-b",
+          "type": "token-utxo"
+        },
+        {
+          "name": "fee",
+          "place": "fee",
+          "type": "native-utxo"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out-a",
+          "place": "out-a",
+          "type": "token-utxo"
+        },
+        {
+          "name": "change",
+          "place": "change",
+          "type": "native-utxo"
+        },
+        {
+          "name": "out-b",
+          "place": "out-b",
+          "type": "token-utxo"
+        }
+      ],
+      "metadata": {
+        "caption": "结算交易 S",
+        "constraints": [
+          "Rebuild both signed receipt producers from the descriptions",
+          "ALL|FORKID authenticates every ordered input and output",
+          "Owner authorization and same actual V spend on both token inputs",
+          "Forth conservation 40 + 60 = 25 + 75"
+        ]
+      }
+    }
+  ]
+}

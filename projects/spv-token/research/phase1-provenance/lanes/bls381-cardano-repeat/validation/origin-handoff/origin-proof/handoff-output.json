@@ -1,0 +1,47 @@
+{
+  "scope": "VM checks expected txid:vout and optionally same-row BLS effect; no proof verifier inside this fixture",
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "results": {
+    "wire_only": {
+      "script_bytes": 385,
+      "two_runs_ms_with_opening": 0.48219700693152845,
+      "selected": [
+        {
+          "outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:0",
+          "units": 20
+        },
+        {
+          "outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:1",
+          "units": 49
+        }
+      ],
+      "inert_rejections": [
+        "changed_opaque_unlock",
+        "out_of_range_vout",
+        "swapped_output_descriptions",
+        "wrong_hash"
+      ]
+    },
+    "wire_and_expected_effect": {
+      "script_bytes": 73401,
+      "two_runs_ms_with_opening": 25.524205004330724,
+      "selected": [
+        {
+          "outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:0",
+          "units": 20
+        },
+        {
+          "outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:1",
+          "units": 49
+        }
+      ],
+      "inert_rejections": [
+        "changed_claimed_input_quantity",
+        "changed_opaque_unlock",
+        "out_of_range_vout",
+        "swapped_output_descriptions",
+        "wrong_hash"
+      ]
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "scope": "standalone pinned Script VM, no new signed transaction",
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "output_shape_script_bytes": 2033,
+  "output_shape": {
+    "payment": {
+      "with_change": true,
+      "without_change": true,
+      "same_role_token_swap_is_valid_shape": true,
+      "fresh_hash_inert_rejections": [
+        "changed_executable_guard_byte",
+        "wrong_bound_verifier_hash",
+        "wrong_approved_p2pkh_recipient",
+        "nonminimal_compactsize",
+        "token_and_native_slots_swapped",
+        "marker_moved",
+        "marker_statement_changed",
+        "duplicate_marker_in_tail",
+        "additional_bytes_after_marker"
+      ],
+      "omitting_authenticated_change_rejected": true,
+      "normalized_hash_cannot_replace_real_hashOutputs": true
+    },
+    "payment_changed": {
+      "with_change": true,
+      "without_change": true,
+      "same_role_token_swap_is_valid_shape": true,
+      "fresh_hash_inert_rejections": [
+        "changed_executable_guard_byte",
+        "wrong_bound_verifier_hash",
+        "wrong_approved_p2pkh_recipient",
+        "nonminimal_compactsize",
+        "token_and_native_slots_swapped",
+        "marker_moved",
+        "marker_statement_changed",
+        "duplicate_marker_in_tail",
+        "additional_bytes_after_marker"
+      ],
+      "omitting_authenticated_change_rejected": true,
+      "normalized_hash_cannot_replace_real_hashOutputs": true
+    }
+  },
+  "parent_selection_script_bytes": 405,
+  "parent_selection": {
+    "txid": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2",
+    "raw_bytes": 494,
+    "selected_vouts_accepted": [
+      0,
+      1
+    ],
+    "selected_txout_bytes": [
+      128,
+      128
+    ],
+    "inert_rejections": [
+      "vout1_opening_for_vout0",
+      "vout_out_of_range",
+      "wrong_parent_hash",
+      "supplied_lock_byte_changed",
+      "input_compactsize_wrong_even_with_its_own_hash"
+    ]
+  },
+  "composition": {
+    "shape_and_conservation_bytes": 2510,
+    "conservation_component_bytes": 416,
+    "input_quantities": "scoped to quantities already checked by the preceding V source checks",
+    "cases": {
+      "payment": {
+        "with_change": true,
+        "without_change": true,
+        "extra_unit_passed_shape_but_failed_composition": true,
+        "balanced_amounts_with_bad_guard_rejected": true
+      },
+      "payment_changed": {
+        "with_change": true,
+        "without_change": true,
+        "extra_unit_passed_shape_but_failed_composition": true,
+        "balanced_amounts_with_bad_guard_rejected": true
+      }
+    }
+  }
+}

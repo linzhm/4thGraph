@@ -1,0 +1,32 @@
+{
+  "scope": "fixed historical recipient outpoint, genuine Origin pairing in pinned Script VM; no new node admission",
+  "pin": "58de71f9a8977ed77ae3678961a54ef66f1a51d65f7b1324f4c23e072ec4be59",
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "verifier_predicate_bytes": 943516,
+  "forth_conserve_bytes": 416,
+  "proof_witness_pushes_bytes": 1858,
+  "both_vouts": [
+    {
+      "outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:0",
+      "units": 20,
+      "script_bytes": 1017471,
+      "witness_bytes": 2296,
+      "median_verify_cpu_s": 0.10206592699999995,
+      "median_verify_wall_s": 0.10208666100515984
+    },
+    {
+      "outpoint": "505938894bc68b7f7b4d939dc4189d2a0ea1417408ddd4cff41b815904ec7db2:1",
+      "units": 49,
+      "script_bytes": 1017471,
+      "witness_bytes": 2296,
+      "median_verify_cpu_s": 0.09729847599999975,
+      "median_verify_wall_s": 0.09732283301127609
+    }
+  ],
+  "negative_controls": [
+    "changed_inputs_while_preserving_total_and_proof",
+    "sum_mismatch",
+    "changed_opaque_unlock",
+    "invalid_vout"
+  ]
+}

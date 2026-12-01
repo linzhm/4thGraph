@@ -1,0 +1,8 @@
+{
+  "lane": "c",
+  "mined_txid": "dde9f269b61f291bc0c10da6541099523a03054f4b717400bbfc7b70d72bb348",
+  "height": 108,
+  "matching_spends_replayed": 2,
+  "crossed_proof_rejected": true,
+  "blocks_replayed": true
+}

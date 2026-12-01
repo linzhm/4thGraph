@@ -1,0 +1,56 @@
+{
+  "scope": "offline VM, ephemeral fixture issuer attestation, no recursive proof",
+  "chain_gang": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "prep_locks_bytes": [
+    774,
+    774
+  ],
+  "settlement_lock_bytes": 1750,
+  "conservation_bytes": 416,
+  "token_custody_lock_bytes": [
+    755,
+    755
+  ],
+  "receipt_lock_bytes": [
+    93,
+    93
+  ],
+  "prepare": [
+    {
+      "txid": "7050bce73a0b281c72f510b2bbf52983ff7faab55b8fd81ac177e97fa8bc320b",
+      "bytes": 425,
+      "vin": 1,
+      "vout": 1,
+      "verify_ms": 0.464
+    },
+    {
+      "txid": "f7a562800a9b8a096855412b8385b084e60d15fa4cdbc8ebe01a87e33bbd8d9b",
+      "bytes": 424,
+      "vin": 1,
+      "vout": 1,
+      "verify_ms": 0.236
+    }
+  ],
+  "settle_alternatives": [
+    {
+      "txid": "a3d7911a827635dfbc1245bc954c2040d9acbf8ef45ecd2e83aa3af14a6546ed",
+      "bytes": 2306,
+      "vin": 6,
+      "vout": 2,
+      "verify_ms": 0.871,
+      "change": false,
+      "verifier_unlock_bytes": 798,
+      "inert_rejections": 5
+    },
+    {
+      "txid": "acc62683acd76ce109e4a0c314e273605b6ee94a6a9bf67ddd78fb73f77a3a49",
+      "bytes": 2396,
+      "vin": 6,
+      "vout": 3,
+      "verify_ms": 0.866,
+      "change": true,
+      "verifier_unlock_bytes": 842,
+      "inert_rejections": 5
+    }
+  ]
+}
