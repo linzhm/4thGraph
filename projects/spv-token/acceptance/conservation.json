@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "graph": {
+    "schema_version": 1,
+    "places": [
+      {"name": "input_a", "type": "cell",
+       "metadata": {"kind": "variable", "min": 0, "max": 70}},
+      {"name": "input_b", "type": "cell",
+       "metadata": {"kind": "variable", "min": 0, "max": 70}},
+      {"name": "minted", "type": "cell",
+       "metadata": {"kind": "variable", "min": 0, "max": 70}},
+      {"name": "output_a", "type": "cell",
+       "metadata": {"kind": "variable", "min": 0, "max": 70}},
+      {"name": "output_b", "type": "cell",
+       "metadata": {"kind": "variable", "min": 0, "max": 70}},
+      {"name": "burned", "type": "cell",
+       "metadata": {"kind": "variable", "min": 0, "max": 70}}
+    ],
+    "transitions": [
+      {
+        "name": "conservation",
+        "word": "balance",
+        "inputs": [
+          {"name": "input-a", "place": "input_a", "type": "cell"},
+          {"name": "input-b", "place": "input_b", "type": "cell"},
+          {"name": "minted", "place": "minted", "type": "cell"},
+          {"name": "output-a", "place": "output_a", "type": "cell"},
+          {"name": "output-b", "place": "output_b", "type": "cell"},
+          {"name": "burned", "place": "burned", "type": "cell"}
+        ],
+        "outputs": [],
+        "metadata": {
+          "party": "token-policy",
+          "source": "conservation.fth",
+          "arguments": [
+            "input-a",
+            "input-b",
+            "minted",
+            "output-a",
+            "output-b",
+            "burned"
+          ],
+          "accept": "zero"
+        }
+      }
+    ]
+  },
+  "must_share": []
+}
