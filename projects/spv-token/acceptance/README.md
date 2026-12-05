@@ -2,24 +2,40 @@
 
 [简体中文](#简体中文) · [Application issue #214](https://github.com/linzhm/4thGraph/issues/214)
 
-Use a separate, clean 4thGraph checkout at [`a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3`](https://github.com/linzhm/4thGraph/commit/a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3). Install its pinned chain-gang dependency in the Python environment used for the replay. From the Token checkout root, run:
+Use a separate, clean 4thGraph checkout at [`a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3`](https://github.com/linzhm/4thGraph/commit/a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3). Install the test signer dependency and the pinned chain-gang package in the Python environment used for replay. Run the following from the Token checkout root.
 
 ```sh
-python -m pip install -r "$FOURTHGRAPH/tools/requirements-chronicle.txt"
+python -m pip install ecdsa==0.19.1 -r "$FOURTHGRAPH/tools/requirements-chronicle.txt"
 reports=$(mktemp -d)
 python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" --output "$reports/run"
 ```
 
-Set `FOURTHGRAPH` to the path of the pinned toolchain checkout. Review `summary.json` and the individual 4thGraph receipts in the output directory. The launcher supplies fixtures, adapts the pinned archive to the native spend-request format, and checks expected results. The 4thGraph CLI owns the model, Forth, outpoint and Script verdicts. The entry point is offline and uses the existing Token archive in place.
+Set `FOURTHGRAPH` to the path of the pinned toolchain checkout. Review `summary.json`, `demo-profile.json` and the individual 4thGraph receipts in the output directory. The launcher assembles the synthetic profile transactions and adapts the pinned archive to the native spend-request format. The 4thGraph CLI runs the model exploration, local Forth checks and input Scripts offline.
 
 | Evidence | 4thGraph command | Expected result |
 | --- | --- | --- |
-| Lifecycle topology | `cpn check-model`, `cpn inspect-evidence` | Reachability completes with 14 states and 17 edges. The terminal marking contains the 12, 13, 5 and 1 unit change references. Removing the second issuance right from the model blocks its descendants, including the merge. The inventory labels declarations and unchecked enforcement. |
-| Bounded accounting | `cpn evaluate-formulas` | The [Forth predicate](conservation.fth) accepts eight balanced tuples across Mint, Split, Merge, Transfer and Burn. It rejects two imbalanced tuples. Quantities are supplied fixtures in this phase. The chain target reports `unsupported`. |
+| Lifecycle topology | `cpn check-model`, `cpn inspect-evidence` | Reachability completes with 21 states and 29 edges. Removing the second right or its independent transfer blocks the merge. The terminal marking has the 12, 13, 5 and 1 unit references. |
+| Bounded accounting | `cpn evaluate-formulas` | The [Forth predicate](conservation.fth) accepts eleven balanced tuples and rejects two imbalanced tuples. The fixture manifest binds the expected quantities to the respective transaction roles. The chain target reports `unsupported`. |
+| Synthetic authorization | `validate-spend` | Eleven main-path spends and one alternative single-input transfer pass pinned chain-gang. The merge consumes the actual vout 0 of both independent transfers. Signing the second token input with the first owner's key is rejected. |
 | Historical handoff | `cpn verify-path` | Both archived transfers pass all four input Scripts each. The selected output matches its exact archived outpoint and lock. Overall status is `partial`. The omission and wrong-outpoint controls edit only the inert path references and are rejected at the reference layer. |
 | Historical lifecycle | `validate-spend` | All nine recorded Two-Slot actions replay at the archived heights. Includes freeze, unfreeze, partial burn and full burn in that profile. These checks run the existing settlement bytes. |
 
-The [logical fixture](lifecycle.cpn.json) follows a single-asset, 70-unit policy. Two approved rights yield 30 and 40 units. Separate splits produce 18 and 27 unit inputs for a distinct-parent merge into 40 and 5. R1 receives 40 and sends 39 to R2 with 1 as change. R2 burns 9 and then 30. The checked-in historical Two-Slot archive uses a separate policy and amounts. Each evidence source keeps its own scope.
+## Demo-70 profile
+
+The [profile manifest](lifecycle-profile.json) fixes the asset ID, policy version, ordered `vin` and `vout` roles, holder roles, and token and satoshi amounts. The policy digest is SHA-256 of the `policy` member as sorted-key, minified UTF-8 JSON. The run reports that digest, the test public keys, and the synthetic genesis anchor's exact outpoint, `bootstrap_txid:0`. A recipient configures the approved policy and anchor locally.
+
+| Action | Rule and authorization |
+| --- | --- |
+| Genesis and mint | The issuer signs the bootstrap spend that makes rights for 30 and 40 units. Each mint consumes its exact right once and issues the corresponding number of units. |
+| Split and transfer | The current holder signs each token input. Alice and Bob split into 18 + 12 and 27 + 13, then transfer 18 to Carol and 27 to Dave in separate transactions. A payment can deliver the full coin in one output or retain change. |
+| Merge and onward transfer | Carol and Dave sign the inputs spending their own transfer outputs. The merge pays 40 to R1 and returns 5 to Carol. R1 pays 39 to R2 with 1 change. The alternate uses the same R1 outpoint in an isolated branch to pay all 40 in a single-input, single-output transaction. Native fee inputs are authorized by their own signer and contribute zero token units. |
+| Burn | R2 authorizes 9 and receives a 30-unit change output. A second R2 spend destroys that entire coin. Zero-satoshi data outputs record the burn commitments. The other four live coins still total **31 units**. |
+
+Freeze, unfreeze, clawback, reserve release and policy updates are disabled for this demo. The historical Two-Slot archive uses its own asset policy and amounts.
+
+The fixture locks commit to the declared states and execute the issuer, holder or fee key signature checks. Fixture signatures use BIP143 ForkID ALL, binding the input prevouts and complete ordered outputs. The launcher checks the issuance model, slot roles and application-level conservation, and verifies that the parsed spending transactions use the expected serialized parent outputs. Dedicated Script and proof enforcement of the token transitions remains an open gate. [#230](https://github.com/linzhm/4thGraph/issues/230)
+
+The selected demo receipt profile specifies detached BLS12-381 Groth16 receipts. Create the receipt after the payment bytes are finalized. The policy digest and receipt digest each occupy two unsigned 128-bit big-endian limbs. Compute the receipt digest over the UTF-8 domain, one zero byte, the 32-byte display-order payment txid, the four-byte big-endian output index and the SHA-256 of the serialized BSV output. The report gives the four slots as decimal strings. The circuit, proving parameters and verifier/VK are pending under #228, so the result remains `blocked`. The recipient's approved verifier must check actual parent claims, the complete transaction and the selected output under the pinned policy. [#228](https://github.com/linzhm/4thGraph/issues/228)
 
 ## Red-team review gates
 
@@ -28,7 +44,7 @@ The [logical fixture](lifecycle.cpn.json) follows a single-asset, 70-unit policy
 | RT-01 and RT-02 · Recipient policy and exact output | Pinned archive and path spec. Historical selected output verified at its exact outpoint. | Check recipient-selected asset, circuit version and VK against a real detached receipt. [#215](https://github.com/linzhm/4thGraph/issues/215) |
 | RT-03 and RT-04 · Sources and supply | Logical issuance-right control, reference-level parent-opening controls and local accounting. | Bind all amounts and roles to actual transaction prevouts and ordered outputs. Replay authorized Mint and Burn with the same policy. [#193](https://github.com/linzhm/4thGraph/issues/193) · [#206](https://github.com/linzhm/4thGraph/issues/206) |
 | RT-05 · Chain and wallet state | Native historical receipts leave inclusion and current status unchecked. | Independently replay inclusion, confirmation depth, stale and missing observations, spent status and reorgs. [#216](https://github.com/linzhm/4thGraph/issues/216) |
-| RT-06 and RT-07 · Cold handoff and depth | R1/R2 shape appears in the logical fixture. | Merge two previously transferred inputs and isolate the stores of both recipients. Verify one proof per receipt and renew from each receipt with zero ancestor reads. Compare first repeat with five same-shape hops and separate chain, witness and proof bytes. [#215](https://github.com/linzhm/4thGraph/issues/215) · [#206](https://github.com/linzhm/4thGraph/issues/206) · [#208](https://github.com/linzhm/4thGraph/issues/208) |
+| RT-06 and RT-07 · Cold handoff and depth | Two transferred outpoints are spent by the synthetic merge, with distinct holder signatures. | Isolate the stores of both recipients and verify and renew actual receipts with zero ancestor reads. Compare first repeat with five same-shape hops and record chain, witness and proof bytes. [#215](https://github.com/linzhm/4thGraph/issues/215) · [#228](https://github.com/linzhm/4thGraph/issues/228) · [#229](https://github.com/linzhm/4thGraph/issues/229) |
 | RT-08 · Source-to-execution trace | Forth local result, logical evidence inventory and historical Script have separate reports. | Attach exact current-build Forth assertions and actual input/output slots to a compiled replay, including composed Token WASM recognition and assembly. [#205](https://github.com/linzhm/4thGraph/issues/205) · [#206](https://github.com/linzhm/4thGraph/issues/206) · [#213](https://github.com/linzhm/4thGraph/issues/213) |
 | RT-09 · Optional management | Offline Script replay for the named historical Two-Slot profile. | Evaluate any enabled freeze and reserve-release policy with its own proofs, chain observations and release records. [Application issue #214](https://github.com/linzhm/4thGraph/issues/214) |
 
@@ -38,7 +54,8 @@ An independent reviewer should rerun from separate checkouts with the pinned rev
 
 SPV Token 作为 4thGraph 的验收应用。按上面的命令，用独立干净的固定版本工具链运行。应用负责夹具、归档格式转换和预期结果，CPN、Forth、出点绑定和 Script 判定由 4thGraph 执行。输出目录保留原生回执和 `summary.json`，可供独立复核。
 
-- **模型**覆盖两份额度、分批铸造、分别拆分、异父合并、R1/R2 交接、两次销毁。正常模型走完 14 个状态和 17 条边。去掉第二份额度会阻断对应铸造和后续合并。
-- **Forth 数量规则**验过 8 个平衡输入和 2 个不平衡对照。当前验证使用夹具数量，`chain` 目标明确返回 `unsupported`。
+- **模型**走完 21 个状态和 29 条边。去掉第二份发行额度，或去掉第二次独立转移，都会阻断合并。合并后的主线销毁 39 单位，仍有 12、13、5、1 四枚币，共 31 单位。
+- **Forth 数量规则**验过 11 个平衡输入和 2 个不平衡对照。清单的真实槽位角色和夹具数量一致，`chain` 目标返回 `unsupported`。
+- **Demo-70 授权回放**从同一清单组装 11 笔主线交易及一笔独立的单输入无找零转移。合并实际消费两次转移各自的 `vout 0`，分别要求 Carol 与 Dave 的签名，错签名对照被拒。回执给出资产、策略摘要、精确出点和公共输入。当前链上脚本验的是授权，数量规则由应用与本地 Forth 核对。正式出证和同策略链上约束仍待接入。 [策略清单](lifecycle-profile.json) · [#230](https://github.com/linzhm/4thGraph/issues/230)
 - **历史证据**包括两笔交易各四个输入的路径回放、两个仅改证据引用的拒绝用例，以及历史双槽九个动作的 Script 执行。历史归档与新逻辑夹具各自使用不同策略，历史路径的总判定为 `partial`。
 - **独立红队关卡**优先复核两名冷收款人的验真和续证。分离式证明交接与链状态回放分别见 [#215](https://github.com/linzhm/4thGraph/issues/215) 和 [#216](https://github.com/linzhm/4thGraph/issues/216)。统一编译回放、WASM 组装和测量沿用 [#206](https://github.com/linzhm/4thGraph/issues/206)、[#205](https://github.com/linzhm/4thGraph/issues/205) 和 [#208](https://github.com/linzhm/4thGraph/issues/208)。应用发布仍为 `pending`。

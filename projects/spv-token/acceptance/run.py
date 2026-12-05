@@ -67,8 +67,14 @@ def check_model(toolchain, output):
     report = cli_report(toolchain, output, "missing-right", "cpn", "check-model", control)
     unreachable = set(report["analysis"]["never_enabled"])
     require(report["ok"] and report["analysis"]["complete"]
-            and {"mint-b", "split-b", "merge", "transfer", "partial-burn", "full-burn"} <= unreachable
+            and {"mint-b", "split-b", "pre-merge-b", "merge", "transfer", "partial-burn", "full-burn"} <= unreachable
             and "mint-a" not in unreachable, "missing issuance right must block its branch and successors")
+    missing_transfer = json.loads(model.read_bytes())
+    missing_transfer["transitions"] = [row for row in missing_transfer["transitions"] if row["name"] != "pre-merge-b"]
+    control = write_json(output / "missing-pre-merge.input.json", missing_transfer)
+    report = cli_report(toolchain, output, "missing-pre-merge", "cpn", "check-model", control)
+    require(report["ok"] and report["analysis"]["complete"] and "merge" in report["analysis"]["never_enabled"],
+            "a split without the independent transfer must leave the merge disabled")
     return {"scope": evidence["scope"], "states": len(analysis["states"]), "edges": len(analysis["edges"])}
 
 
@@ -154,6 +160,43 @@ def replay_archived_actions(toolchain, output, archive_bytes):
     return outcomes
 
 
+def replay_demo_profile(toolchain, output):
+    sys.path.insert(0, str(toolchain / "src"))
+    try:
+        from lifecycle_profile import assemble, check_declarations
+    finally:
+        sys.path.pop(0)
+
+    profile = json.loads((ROOT / "lifecycle-profile.json").read_bytes())
+    model = json.loads((ROOT / "lifecycle.cpn.json").read_bytes())
+    cases = json.loads((ROOT / "cases.json").read_bytes())
+    check_declarations(profile, model, cases)
+
+    def replay(name, tx, parents, height, *, rejected=False):
+        request = {
+            "schema": "4thgraph.spend-request/1", "transaction_hex": tx.serialize().hex(),
+            "parents": list(dict.fromkeys(parent.serialize().hex() for parent, _, _ in parents)),
+            "utxo_heights": [parent_height for _, _, parent_height in parents],
+            "spend_height": height, "activation_height": ACTIVATION_HEIGHT,
+        }
+        path = write_json(output / f"demo-{name}.input.json", request)
+        result = cli_report(toolchain, output, f"demo-{name}", "validate-spend", path, exit_code=3 if rejected else 0)
+        require(result["status"] == ("rejected" if rejected else "accepted") and result["txid"] == tx.txid(),
+                f"{name}: unexpected demo authorization verdict")
+
+    result = assemble(profile, replay)
+    require(result["remaining"] == {"split-a-change": 12, "split-b-change": 13, "merge-change": 5, "r1-change": 1},
+            "demo replay must leave the four expected token outputs")
+    require([row["outpoint"] for row in result["main"]["merge"]["vin"][:2]]
+            == [result["main"][name]["vout"][0]["outpoint"] for name in ("pre-merge-a", "pre-merge-b")],
+            "merge must consume both actual transfer results in order")
+    result["scope"] = "synthetic transactions, input authorization Script and application accounting"
+    write_json(output / "demo-profile.json", result)
+    return {"policy_sha256": result["policy_sha256"], "scope": result["scope"],
+            "path": "demo-profile.json", "outstanding_units": result["outstanding_units"],
+            "proof": result["proof"]["status"], "node": result["node"]}
+
+
 def run(toolchain, output):
     def git(*arguments):
         return subprocess.check_output(["git", "-C", str(toolchain), *arguments], text=True).strip()
@@ -163,21 +206,22 @@ def run(toolchain, output):
     archive_bytes = ARCHIVE.read_bytes()
     require(sha256(archive_bytes).hexdigest() == ARCHIVE_SHA256, "unexpected archived payment packet digest")
     output.mkdir()
-    sources = ("lifecycle.cpn.json", "conservation.json", "conservation.fth", "cases.json")
+    sources = ("lifecycle.cpn.json", "lifecycle-profile.json", "conservation.json", "conservation.fth", "cases.json")
     result = {
         "schema": "4thgraph.spv-token.acceptance/1",
-        "scope": "model, local Forth and archived Script",
+        "scope": "model, local Forth, synthetic authorization Script and archived Script",
         "toolchain_revision": TOOLCHAIN,
         "archive_sha256": ARCHIVE_SHA256,
         "fixture_sha256": {name: sha256((ROOT / name).read_bytes()).hexdigest() for name in sources},
         "model": check_model(toolchain, output),
         "conservation": check_conservation(toolchain, output),
+        "demo_profile": replay_demo_profile(toolchain, output),
         "archived_path": check_archived_path(toolchain, output),
         "archived_actions": replay_archived_actions(toolchain, output, archive_bytes),
         "application_release": "pending",
         "pending": {
-            "same-policy transaction construction and bindings": [193, 206],
-            "detached proof verification and renewal": [215],
+            "same-policy enforcing token locks and verifier inputs": [193, 206, 230],
+            "detached proof verification and renewal": [215, 228],
             "independent chain inclusion and current spend status": [216],
             "composed Token WASM assembly": [205],
             "same-shape depth and width measurements": [206, 208],
