@@ -6,7 +6,10 @@ from pathlib import Path
 import random
 import unittest
 
-from fips204 import GAMMA1, PUBLIC_KEY_BYTES, RESPONSE_BITS, _GAMMA2, _pack, _use_hint, verification_equation, verify
+from fips204 import (
+    GAMMA1, ML_DSA_65, ML_DSA_87, PUBLIC_KEY_BYTES, RESPONSE_BITS, _GAMMA2, _pack, _use_hint,
+    verification_equation, verify,
+)
 from hint_script import (
     apply_hints_before_rounding_script, apply_hints_script, apply_hints_with_packed_rounding_script,
     apply_sparse_hints_script,
@@ -167,6 +170,19 @@ class ArithmeticTests(unittest.TestCase):
 
 
 class FipsTests(unittest.TestCase):
+    def test_larger_parameter_sets_interoperate_with_openssl(self):
+        seed = bytes(range(32))
+        context = b"4thGraph comparison"
+        for parameters, key_bytes, signature_bytes in ((ML_DSA_65, 1952, 3309), (ML_DSA_87, 2592, 4627)):
+            for message in (bytes(range(137)), b""):
+                with self.subTest(parameters=parameters.name, message_bytes=len(message)):
+                    key, signature = deterministic_test_vector(seed, message, context=context, parameters=parameters)
+                    self.assertEqual((len(key), len(signature)), (key_bytes, signature_bytes))
+                    for verifier in (verify, verify_openssl):
+                        self.assertTrue(verifier(key, message, signature, context=context))
+                        self.assertFalse(verifier(key, message, signature, context=b""))
+                        self.assertFalse(verifier(key, message, signature[:-1] + b"\xff", context=context))
+
     def test_deterministic_vector_and_signer(self):
         vector = json.loads((_FIXTURES / "deterministic.json").read_text())
         seed = bytes.fromhex(vector["seed_test_only"])

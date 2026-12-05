@@ -1,0 +1,269 @@
+{
+  "baseline_commit": "2e1904172d77ba608d46c341632cf98ed49bc61d",
+  "baseline_evidence": "measurements.json",
+  "bsv_node_version": "1.2.3",
+  "chain_gang_commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "synthetic_profile": "raised",
+  "funded_profile": "default",
+  "funded_spend_fee_sats": 250000,
+  "templates": {
+    "pure-ml-dsa-44": {
+      "use_hint_and_w1_script_bytes": {
+        "baseline": 11829,
+        "optimized": 11829
+      },
+      "sighash_modes": {
+        "0x41": {
+          "output_lock_bytes": {
+            "baseline": [
+              251701,
+              251701
+            ],
+            "optimized": [
+              251701,
+              251701
+            ]
+          },
+          "unlock_bytes": {
+            "baseline": [
+              2588,
+              2588
+            ],
+            "optimized": [
+              2588,
+              2588
+            ]
+          },
+          "synthetic_2x2_bytes": {
+            "baseline": 508700,
+            "optimized": 508700
+          },
+          "optimized_synthetic_txid": "8f16991dedffc4ddf2d9d93d516d7a26f9c569fd9c476451d26ebd21973e4866",
+          "funded_regtest": {
+            "funding": {
+              "bytes": 503566,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 5340,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        },
+        "0x61": {
+          "output_lock_bytes": {
+            "baseline": [
+              251694,
+              251700
+            ],
+            "optimized": [
+              251694,
+              251700
+            ]
+          },
+          "unlock_bytes": {
+            "baseline": [
+              505950,
+              505950
+            ],
+            "optimized": [
+              505950,
+              505950
+            ]
+          },
+          "synthetic_2x2_bytes": {
+            "baseline": 1515420,
+            "optimized": 1515420
+          },
+          "optimized_synthetic_txid": "cc7443fd964567dbac894455cd053c94b60b93f3d1f65e30bf5471c35b33b33e",
+          "funded_regtest": {
+            "funding": {
+              "bytes": 503624,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 5354,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        }
+      }
+    },
+    "pure-ml-dsa-65": {
+      "use_hint_and_w1_script_bytes": {
+        "baseline": 30536,
+        "optimized": 13506
+      },
+      "sighash_modes": {
+        "0x41": {
+          "output_lock_bytes": {
+            "baseline": [
+              320863,
+              320862
+            ],
+            "optimized": [
+              303833,
+              303832
+            ]
+          },
+          "unlock_bytes": {
+            "baseline": [
+              3477,
+              3477
+            ],
+            "optimized": [
+              3477,
+              3477
+            ]
+          },
+          "synthetic_2x2_bytes": {
+            "baseline": 648801,
+            "optimized": 614741
+          },
+          "optimized_synthetic_txid": "abdaba8c23845421dc67618d37514e6fced59f51020c6b913482471db7be11c8",
+          "funded_regtest": {
+            "funding": {
+              "bytes": 607889,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 7118,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        },
+        "0x61": {
+          "output_lock_bytes": {
+            "baseline": [
+              320860,
+              320866
+            ],
+            "optimized": [
+              303830,
+              303836
+            ]
+          },
+          "unlock_bytes": {
+            "baseline": [
+              645171,
+              645171
+            ],
+            "optimized": [
+              611111,
+              611111
+            ]
+          },
+          "synthetic_2x2_bytes": {
+            "baseline": 1932194,
+            "optimized": 1830014
+          },
+          "optimized_synthetic_txid": "7a03f3bb6d913e78d8f1d36611634977bd54a43de8f83ef73d5189abc41c11c8",
+          "funded_regtest": {
+            "funding": {
+              "bytes": 607890,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 7132,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        }
+      }
+    },
+    "pure-ml-dsa-87": {
+      "use_hint_and_w1_script_bytes": {
+        "baseline": 40792,
+        "optimized": 17762
+      },
+      "sighash_modes": {
+        "0x41": {
+          "output_lock_bytes": {
+            "baseline": [
+              435754,
+              435764
+            ],
+            "optimized": [
+              412724,
+              412734
+            ]
+          },
+          "unlock_bytes": {
+            "baseline": [
+              4795,
+              4795
+            ],
+            "optimized": [
+              4795,
+              4795
+            ]
+          },
+          "synthetic_2x2_bytes": {
+            "baseline": 881230,
+            "optimized": 835170
+          },
+          "optimized_synthetic_txid": "40a38d3187cdbe58511dda546ee761794180e21fcb6893c3183bd3e48e7496b6",
+          "funded_regtest": {
+            "funding": {
+              "bytes": 825688,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 9754,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        },
+        "0x61": {
+          "output_lock_bytes": {
+            "baseline": [
+              435762,
+              435780
+            ],
+            "optimized": [
+              412732,
+              412750
+            ]
+          },
+          "unlock_bytes": {
+            "baseline": [
+              876305,
+              876305
+            ],
+            "optimized": [
+              830245,
+              830245
+            ]
+          },
+          "synthetic_2x2_bytes": {
+            "baseline": 2624278,
+            "optimized": 2486098
+          },
+          "optimized_synthetic_txid": "7bd0f35f9870249d8717cffb4c76b7d8138928b0c608c5957361d21657712c4c",
+          "funded_regtest": {
+            "funding": {
+              "bytes": 825703,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 9768,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

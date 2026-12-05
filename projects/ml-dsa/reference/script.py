@@ -1,14 +1,15 @@
-"""Pure ML-DSA-44 Script verifier and BSV payment binding."""
+"""Pure ML-DSA Script verifier and BSV payment binding."""
 
 from enum import IntEnum
 from hashlib import shake_256
 from pathlib import Path
 
 from challenge_script import sample_in_ball_script
-from fips204 import CHALLENGE_BYTES, PUBLIC_KEY_BYTES
+from fips204 import CHALLENGE_BYTES, ML_DSA_44, parameters_for_key
+from polynomial import DEGREE
 from hint_script import (
-    apply_hints_before_rounding_script, apply_hints_script, apply_hints_with_packed_rounding_script,
-    apply_sparse_hints_script,
+    apply_hints_before_rounding_script, apply_hints_script, apply_hints_with_packed_nibbles_script,
+    apply_hints_with_packed_rounding_script, apply_sparse_hints_script,
 )
 from mldsa import DIGEST_BYTES
 from ntt_script import checked_equation_script, packed_response_equation_script, verification_equation_script
@@ -70,36 +71,46 @@ def _hints_script(version):
 
 def verify_message_script(public_key, message_bytes, *, context=b"", legacy=False):
     """Compile a verifier that consumes the message and signature from the stack."""
-    if legacy:
+    if legacy and parameters_for_key(public_key) == ML_DSA_44:
         challenges = _reconstruct_challenge(
             public_key, message_bytes, context=context, version=_VerifierVersion.ORIGINAL,
         )
         return challenges + asm("OP_EQUAL")
-    return _challenge_builder(public_key, message_bytes, context).emit("ml-dsa-verify-message", b"")
+    builder = _challenge_builder(public_key, message_bytes, context, packed_nibbles=not legacy)
+    return builder.emit("ml-dsa-verify-message", b"")
 
 
 def _validate_challenge_inputs(public_key, message_bytes, context):
-    if not isinstance(public_key, bytes) or len(public_key) != PUBLIC_KEY_BYTES:
-        raise ValueError("ML-DSA-44 public key must be 1,312 bytes")
+    parameters = parameters_for_key(public_key)
     if not isinstance(context, bytes) or len(context) > 255:
         raise ValueError("ML-DSA context must be at most 255 bytes")
     if type(message_bytes) is not int or message_bytes < 0:
         raise ValueError("ML-DSA message length must be a nonnegative integer")
+    return parameters
 
 
-def _challenge_builder(public_key, message_bytes, context=b""):
-    _validate_challenge_inputs(public_key, message_bytes, context)
+def _challenge_builder(public_key, message_bytes, context=b"", *, packed_nibbles=True):
+    parameters = _validate_challenge_inputs(public_key, message_bytes, context)
     shake = _shake_options(_VerifierVersion.V11)
     prefix = shake_256(public_key).digest(64) + bytes((0, len(context))) + context
+    high_bits_bytes = parameters.rows * DEGREE * parameters.high_bits // 8
+    if parameters == ML_DSA_44:
+        hints = _hints_script(_VerifierVersion.V11)
+    elif packed_nibbles:
+        hints = apply_hints_with_packed_nibbles_script(parameters)
+    else:
+        hints = apply_hints_before_rounding_script(parameters)
     kernels = {
         "ml-dsa-decode-signature": signature_decode_script(
-            compact=True, signed_response=True, sparse_hints=True, packed_response=True,
+            compact=True, signed_response=True, sparse_hints=True, packed_response=True, parameters=parameters,
         ),
-        "ml-dsa-sample-challenge": sample_in_ball_script(**shake, signed=True, search=True, find_by_borrow=True),
+        "ml-dsa-sample-challenge": sample_in_ball_script(
+            **shake, signed=True, search=True, find_by_borrow=True, parameters=parameters,
+        ),
         "ml-dsa-verify-equation": packed_response_equation_script(public_key, compact_packing=True),
-        "ml-dsa-apply-hints": _hints_script(_VerifierVersion.V11),
+        "ml-dsa-apply-hints": hints,
         "ml-dsa-hash-mu": shake256_script(len(prefix) + message_bytes, 64, **shake),
-        "ml-dsa-hash-challenge": shake256_script(64 + 768, CHALLENGE_BYTES, **shake),
+        "ml-dsa-hash-challenge": shake256_script(64 + high_bits_bytes, parameters.challenge_bytes, **shake),
     }
     vocabulary = {
         name: build_word("script", "script", lambda code, kernel=kernel: code + kernel)
@@ -113,7 +124,8 @@ def _challenge_builder(public_key, message_bytes, context=b""):
 
 
 def _reconstruct_challenge(public_key, message_bytes, *, context=b"", version):
-    _validate_challenge_inputs(public_key, message_bytes, context)
+    if _validate_challenge_inputs(public_key, message_bytes, context) != ML_DSA_44:
+        raise ValueError("historical verifier requires ML-DSA-44")
     shake = _shake_options(version)
     compact = shake["compact"]
     signed = version >= _VerifierVersion.V02
@@ -150,10 +162,11 @@ def _reconstruct_challenge(public_key, message_bytes, *, context=b"", version):
 
 
 def locking_script(public_key, *, legacy=False):
-    """Bind the Pure ML-DSA-44 verifier to the current transaction input."""
-    if legacy:
+    """Compile a payment lock, with an option to reproduce the original template."""
+    if legacy and parameters_for_key(public_key) == ML_DSA_44:
         return _historical_lock(public_key, compact=False)
-    challenges = _challenge_builder(public_key, DIGEST_BYTES).emit("ml-dsa-challenge", b"")
+    builder = _challenge_builder(public_key, DIGEST_BYTES, packed_nibbles=not legacy)
+    challenges = builder.emit("ml-dsa-challenge", b"")
     return _compile_payment_lock(challenges, compact_binding=True)
 
 
@@ -196,8 +209,11 @@ def _historical_forth_lock(public_key, *, version):
 
 def matches_lock(script, public_key):
     """Match any supported generation of the fixed-key payment template."""
-    return (script == locking_script(public_key)
-            or any(script == _historical_forth_lock(public_key, version=version)
+    if script == locking_script(public_key):
+        return True
+    if parameters_for_key(public_key) != ML_DSA_44:
+        return script == locking_script(public_key, legacy=True)
+    return (any(script == _historical_forth_lock(public_key, version=version)
                    for version in (_VerifierVersion.V10, _VerifierVersion.V09, _VerifierVersion.V08,
                                    _VerifierVersion.V07, _VerifierVersion.V06,
                                    _VerifierVersion.V05, _VerifierVersion.V04, _VerifierVersion.V03,

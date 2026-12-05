@@ -200,7 +200,7 @@ def run_wallet(project, adapter, operation, options, message):
 
     algorithm, fmt = SIGNATURE_FORMATS[project]
     public_key = hex_bytes(options["publicKey"])
-    if project == "lamport-ots":
+    if project in ("lamport-ots", "ml-dsa"):
         algorithm = adapter.signing_algorithm(public_key)
     if "signerIdentifier" in options:
         fmt = "signed-data"

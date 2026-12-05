@@ -1,6 +1,8 @@
-"""Pure ML-DSA-44 benchmark fixtures with the independent OpenSSL signer."""
+"""Pure ML-DSA benchmark fixtures with the independent OpenSSL signer."""
+from functools import partial
 import os
 
+from fips204 import ML_DSA_44, PARAMETER_SETS
 from mldsa import DIGEST_BYTES, test_only_vector
 from payment import sign_spend
 from script import locking_script
@@ -9,13 +11,13 @@ from fourthgraph.bsv.pushtx import check_binding
 from fourthgraph.bsv.transaction import Output
 
 
-def coin(label, value):
+def coin(label, value, *, parameters=ML_DSA_44):
     private_seed = seed(label)
     openssl = os.environ.get("ML_DSA_OPENSSL", "openssl")
-    public, _ = test_only_vector(private_seed, bytes(32), openssl=openssl)
+    public, _ = test_only_vector(private_seed, bytes(32), openssl=openssl, parameters=parameters)
 
     def signer(digest):
-        derived, signature = test_only_vector(private_seed, digest, openssl=openssl)
+        derived, signature = test_only_vector(private_seed, digest, openssl=openssl, parameters=parameters)
         if derived != public:
             raise ValueError("OpenSSL returned a different fixture key")
         return signature
@@ -26,7 +28,10 @@ def coin(label, value):
     return Coin(Output(value, locking_script(public)), unlock)
 
 
-TEMPLATES = {"pure-ml-dsa-44": Template(coin)}
+TEMPLATES = {
+    f"pure-{parameters.name.lower()}": Template(partial(coin, parameters=parameters))
+    for parameters in PARAMETER_SETS
+}
 
 
 def components(_samples):

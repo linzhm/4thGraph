@@ -1,6 +1,6 @@
-"""Prepare and verify an external ML-DSA-44 signature for a BSV input."""
+"""Prepare and verify an external ML-DSA signature for a BSV input."""
 
-from fips204 import verify
+from fips204 import parameters_for_key, verify
 from script import COMPANION_CODE, ORDINARY_CODE, matches_lock
 from fourthgraph.bsv.spend_authorization import DEFAULT_SIGHASH, SpendAuthorization, prepare_authorization
 from fourthgraph.bsv.transaction import Input, Transaction, amount
@@ -14,7 +14,7 @@ def authorization(tx, index, previous_amount, sighash=DEFAULT_SIGHASH) -> SpendA
 
 def current_input_unlock(auth, public_key, signature):
     if not verify(public_key, auth.checked_digest(), signature):
-        raise ValueError("invalid ML-DSA-44 signature from external signer")
+        raise ValueError(f"invalid {parameters_for_key(public_key).name} signature from external signer")
     return auth.witness(signature)
 
 
@@ -22,7 +22,7 @@ def sign_spend(tx, index, funding_raw, public_key, signer, *, sighash=DEFAULT_SI
     """Verify the funding template before requesting signer(message32).
 
     The caller authenticates funding and authorizes the intended transaction.
-    The external signer uses Pure ML-DSA-44 and the empty context.
+    The external signer uses the key's Pure ML-DSA parameter set and empty context.
     """
     if not 0 <= index < len(tx.inputs):
         raise ValueError("input index out of range")
