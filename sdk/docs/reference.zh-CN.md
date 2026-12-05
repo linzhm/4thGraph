@@ -23,7 +23,7 @@ TypeScript、Rust、Go 用偶数长度、无前缀的十六进制传递交易、
 
 普通付款默认使用 BIP143 ALL（`0x41`）。P-384 支持无同索引输出的 `SINGLE`，此时签名不承诺任何输出。其他方案要求 `SINGLE` 有同索引输出。选择 OTDA 时从可信链视图填写 `chronicleActive`。签名请求包含 `algorithm`、`payloadKind`（`digest` 或 `message`）、`signatureFormat`、`sighash`、`payload`，SM2 还提供 `userId`。 [各方案的签名方式](../README.zh-CN.md#scheme-integrations)
 
-省略重建选项即可使用所选方案的默认行为。SM2 和 Schnorr 在能缩短 OTDA 解锁脚本时自动重建。Go 的 `CompressOTDA` 为 `*bool`，用 `nil` 选择默认行为。Rust 的 `compress_otda` 为 `Option<bool>`，用 `None` 选择默认行为。要复现原样编码，Go 传入指向 `false` 的指针，Rust 传入 `Some(false)`，TypeScript 和 Python 传入 `false`。
+省略重建选项即可使用所选方案的默认行为。SM2、Schnorr 和 ML-DSA 在能缩短符合条件的 OTDA 解锁脚本时自动重建。Go 的 `CompressOTDA` 为 `*bool`，用 `nil` 选择默认行为。Rust 的 `compress_otda` 为 `Option<bool>`，用 `None` 选择默认行为。要复现原样编码，Go 传入指向 `false` 的指针，Rust 传入 `Some(false)`，TypeScript 和 Python 传入 `false`。
 
 <a name="one-time-signing"></a>
 

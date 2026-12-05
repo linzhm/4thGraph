@@ -2,6 +2,7 @@ import os
 
 from fips204 import PARAMETER_SETS
 from mldsa import test_only_vector
+from script import locking_script
 
 
 def cases():
@@ -20,4 +21,7 @@ def _case(seed, sighash, openssl, parameters):
         return signature
 
     profile = f"pure-{parameters.name.lower()}"
-    return dict(public_key=public, signer=signer, profile=profile, sighash=sighash, algorithm=profile)
+    case = dict(public_key=public, signer=signer, profile=profile, sighash=sighash, algorithm=profile)
+    if sighash == 0xe1:
+        case.update(destination=locking_script(public), reconstructed=True)
+    return case

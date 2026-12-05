@@ -27,8 +27,8 @@ class SpendAuthorization:
             raise ValueError('degenerate binding digest; rebuild before signing')
         return digest
 
-    def witness(self, signature):
-        return push(self.preimage) + push(signature) + number(int(self.companion))
+    def witness(self, signature, *, encode_preimage=push):
+        return encode_preimage(self.preimage) + push(signature) + number(int(self.companion))
 
 
 def prepare_authorization(tx, index, previous_amount, sighash, *, ordinary_code, companion_code):

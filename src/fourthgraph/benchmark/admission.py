@@ -44,10 +44,10 @@ def submit_and_mine(node, tx):
             "blocks_checked": 3}
 
 
-def admission_case(node, template, label, flag, scratch, *, turnover=False):
+def admission_case(node, template, label, flag, scratch, *, turnover=False, spend_fee=SPEND_FEE):
     coins = [template.create(f"{label}/{index}", COIN_VALUE) for index in range(2)]
     if template.deferred:
-        sponsor = native_coin(label + "/sponsor", SPEND_FEE)
+        sponsor = native_coin(label + "/sponsor", spend_fee)
     else:
         sponsor = None
     deposits = [*coins, sponsor] if sponsor else coins
@@ -73,7 +73,7 @@ def admission_case(node, template, label, flag, scratch, *, turnover=False):
         return legs
     if sponsor:
         activation = payment([(tx, 0, coins[0], flag), (tx, 1, coins[1], flag), (tx, 2, sponsor, 0x41)],
-                             [coin.activated for coin in coins], scratch, fee=SPEND_FEE)
+                             [coin.activated for coin in coins], scratch, fee=spend_fee)
         tx = activation.tx
         legs["activation"] = submit_and_mine(node, tx)
         if not legs["activation"]["mined"]:
@@ -81,13 +81,13 @@ def admission_case(node, template, label, flag, scratch, *, turnover=False):
         coins = [coin.activated for coin in coins]
     phases = ("turnover", "exit") if turnover else ("exit",)
     for phase in phases:
-        values = allocations(sum(coin.output.value for coin in coins) - SPEND_FEE, len(coins))
+        values = allocations(sum(coin.output.value for coin in coins) - spend_fee, len(coins))
         create = native_coin if phase == "exit" else template.create
         destinations = [create(f"{label}/{phase}/{index}", value) for index, value in enumerate(values)]
         if phase == "turnover" and template.deferred:
             destinations = [coin.activated for coin in destinations]
         leg = payment([(tx, index, coin, flag) for index, coin in enumerate(coins)],
-                      destinations, scratch, fee=SPEND_FEE)
+                      destinations, scratch, fee=spend_fee)
         legs[phase] = submit_and_mine(node, leg.tx)
         if not legs[phase]["mined"]:
             break

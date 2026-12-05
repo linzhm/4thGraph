@@ -24,8 +24,10 @@ def recognize(script, public_key):
 
 
 def sign_spend(tx, index, funding_raw, public_key, signer, sighash, options):
-    return authorize(tx, index, funding_raw, public_key, signer, sighash=sighash)
+    return authorize(tx, index, funding_raw, public_key, signer, sighash=sighash,
+                     compress_otda=options.get("compressOtda", True))
 
 
 def sign_previous(tx, index, previous, public_key, signer, sighash, options):
-    return authorize_previous(tx, index, previous, public_key, signer, sighash=sighash)
+    return authorize_previous(tx, index, previous, public_key, signer, sighash=sighash,
+                              compress_otda=options.get("compressOtda", True))

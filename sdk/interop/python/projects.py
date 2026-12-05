@@ -60,7 +60,11 @@ def main():
     for project in projects:
         versions = ROOT / "projects" / project / "versions"
         index = json.loads((versions / "index.json").read_text(encoding="utf-8"))
-        releases = dict.fromkeys(index[key] for key in ("current", "next") if key in index)
+        if project == "ml-dsa":
+            # This checkout emits one canonical template. Archived releases run from their own commits.
+            releases = (index.get("next", index["current"]),)
+        else:
+            releases = dict.fromkeys(index[key] for key in ("current", "next") if key in index)
         for release in releases:
             manifest = json.loads((versions / f"v{release}" / "manifest.json").read_text(encoding="utf-8"))
             vector_path = args.file.parent / f"{project}-v{release}.json"

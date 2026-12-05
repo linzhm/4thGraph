@@ -42,6 +42,8 @@ sections:
       - This checkout includes ML-DSA-65 and ML-DSA-87 for side-by-side message and payment verification
         with ML-DSA-44. The authenticated public key selects the parameter set.
         See the [parameter comparison](docs/developer.en.md#parameter-comparison).
+      - The v0.13.0 candidate introduces one canonical payment lock per public key and reconstructs the
+        native OTDA preimage in the unlock when doing so saves bytes. [OTDA reconstruction](docs/developer.en.md#otda-reconstruction)
       - Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits.
         A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind
         of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44
@@ -52,6 +54,7 @@ sections:
         regtest method](../../docs/benchmark.md#funded-regtest-measurements)
     zh-CN:
       - 这一检出版本可用同一套消息验签和付款流程[对照 ML-DSA-44、ML-DSA-65 与 ML-DSA-87](docs/developer.zh-CN.md#parameter-comparison)。参数集由经过认证的公钥确定。
+      - v0.13.0 候选版为每个公钥生成唯一的标准付款锁。在能节省字节时，钱包让解锁脚本重建原生 OTDA 原像。[OTDA 重建](docs/developer.zh-CN.md#otda-reconstruction)
       - 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式
         ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
       - 实测夹具的固定公钥付款锁约为 252 kB。如果计划对这种输出实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
@@ -251,29 +254,25 @@ sections:
   integration:
     en:
       - |-
-        Use `locking_script(public_key)` to create a compact payment output and retain
-        the authenticated 1,312-byte public key. The wallet recognizes and spends
-        the eleven earlier generations for that key. Use `locking_script(public_key, legacy=True)`
-        to reproduce the original v0.1.0 lock bytes. Before authorizing a payment, verify the
-        funding amount, outpoint and confirmations. Call `sign_payment`
-        for a single-input payment or `sign_spend` for an already prepared input.
-        The callback signs the supplied 32 bytes as the message with Pure ML-DSA-44
-        and an empty context. It returns the 2,420-byte standard signature for
-        verification and witness assembly. The message verifier can separately test
-        variable-length messages and permitted contexts. [Wallet source](reference/payment.py)
-      - |-
-        Fixed-key script generation can serialize different keys to slightly different
-        lengths. In OTDA ALL, each witness carries the full serialized outputs, which
-        amplifies the savings from smaller output locks.
+        Call `locking_script(public_key)` with the authenticated raw key to generate the canonical lock.
+        Verify the funding amount, outpoint, and confirmations before signing. Use `sign_payment` for a
+        single-input payment or `sign_spend` for a prepared input. The callback signs the supplied 32 bytes
+        in Pure ML-DSA mode with empty context and returns the raw signature for that key's parameter set.
+        Use the matching archived release to spend outputs created with earlier templates.
+        [Wallet source](reference/payment.py) · [Version archives](versions/index.json)
+      - OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions
+        with version greater than 1 can use lossless reconstruction to reduce the repeated witness data.
+        [Wallet SDK options](docs/sdk.en.md#otda)
     zh-CN:
       - |-
-        1. 调用 `locking_script(public_key)` 生成新版付款输出，并保存经认证的完整公钥。钱包可用同一公钥识别和花费此前十一版锁。用 `locking_script(public_key, legacy=True)` 可复现最初的 v0.1.0 锁。签名前核对 outpoint、金额、确认数和预期收款输出。
+        1. 用经认证的原始公钥调用 `locking_script(public_key)` 生成标准付款锁。签名前核对 outpoint、金额、确认数和预期收款输出。花费采用早期模板创建的输出时，使用对应的归档版本。
         2. 单输入付款用 `sign_payment`，已排好输入输出的交易逐输入调用 `sign_spend`。付款支持 BIP143 与 Chronicle OTDA 的十二种签名模式，无配对 OTDA SINGLE 使用伴随绑定。
-        3. 外部签名器把收到的 32 字节作为纯模式的消息，使用空上下文并返回 2,420 字节签名。钱包验签后构造解锁脚本。通用消息验签可另行指定上下文和消息长度。
-      - '[付款接口](reference/payment.py) · [付款验收矩阵](reference/payment-acceptance.md) · [验证绑定实现](../../src/fourthgraph/bsv/pushtx.py)'
+        3. 外部签名器把收到的 32 字节作为纯模式消息，使用空上下文并返回该公钥参数集的原始签名。钱包验签后组装解锁脚本。Chronicle 激活后，版本号大于 1 的交易可以重建 OTDA 原像，缩小解锁脚本。
+      - '[付款接口](reference/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)'
   transactions:
     en:
-      - BSV Node 1.2.3 and the pinned chain-gang validate these transactions with supplied prevouts. Sizes are in
+      - The v0.13.0 candidate compares literal and reconstructed OTDA ALL witnesses for two-input, two-output fixtures. The complete input tests and funded regtest replay are recorded separately. [Candidate measurements](docs/developer.en.md#otda-measurements)
+      - This table records the v0.11.0 fixtures. BSV Node 1.2.3 and the pinned chain-gang validate these transactions with supplied prevouts. Sizes are in
         bytes and follow input and output order. `× n` indicates n equal sizes. The development evaluator lacks
         the comparison opcodes needed for stack measurements. The two-input, two-output transactions measured 520,616
         bytes for BIP143 ALL and 1,551,168 bytes for OTDA ALL in v0.10.0.
@@ -283,7 +282,8 @@ sections:
         | `pure-ml-dsa-44` · `0x41` | 2×2 | 251,702 / 251,704 | 2,588 × 2 | 251,701 × 2 | 508,700 | — / — | — |
         | `pure-ml-dsa-44` · `0x61` | 2×2 | 251,708 / 251,700 | 505,950 × 2 | 251,694 / 251,700 | 1,515,420 | — / — | — |
     zh-CN:
-      - BSV Node 1.2.3 和项目固定的 chain-gang 版本用显式提供的上一输出验证了新版锁的完整交易。表中大小以字节计，按输入和输出顺序排列，`× n` 表示相同大小重复 n 次。开发求值器缺少所需的比较指令，暂无栈峰值。v0.10.0
+      - v0.13.0 候选版在两进两出的 OTDA ALL 夹具上对照直接推入原像和重建原像的见证。完整输入验证和已入资 regtest 复放有各自的记录。[候选版测量](docs/developer.zh-CN.md#otda-measurements)
+      - 下表记录 v0.11.0 的夹具。BSV Node 1.2.3 和项目固定的 chain-gang 版本用显式提供的上一输出验证了完整交易。表中大小以字节计，按输入和输出顺序排列，`× n` 表示相同大小重复 n 次。开发求值器缺少所需的比较指令，暂无栈峰值。v0.10.0
         的两进两出夹具在 BIP143 ALL 和 OTDA ALL 下分别为 520,616 和 1,551,168 字节。
       - |-
         | 模板与模式 | 输入×输出 | 上一输出锁定 | 解锁 | 新输出锁定 | 整笔 | 主栈 / 备用栈 | 两栈载荷 |
@@ -292,7 +292,7 @@ sections:
         | `pure-ml-dsa-44` · `0x61` | 2×2 | 251,708 / 251,700 | 505,950 × 2 | 251,694 / 251,700 | 1,515,420 | — / — | — |
   lifecycle:
     en:
-      - Each marginal cell shows the **change in total bytes (output locks / input unlocks / other bytes)**. Other
+      - This table records the v0.11.0 lifecycle fixtures. Each marginal cell shows the **change in total bytes (output locks / input unlocks / other bytes)**. Other
         bytes include values, outpoints, sequence numbers, and CompactSize fields. Previous locks identify the coins
         being spent and belong to their funding transactions. Both lifecycle totals include native P2PKH funding
         and exit. The second adds one payment between project outputs.
@@ -303,7 +303,7 @@ sections:
         | `pure-ml-dsa-44` · `0x61` | 3×2 | 506,102 (-4 / 506,061 / 45) | 2×3 | 755,130 (251,697 / 503,420 / 13) | 508,946 | 2,024,357 |
       - '[Unified benchmark and reproduction](../../docs/benchmark.md)'
     zh-CN:
-      - 每个边际单元格为 **新增整笔字节（输出锁定脚本 / 输入解锁脚本 / 其余序列化字节）**。其余字节包括金额、outpoint、序列号和 CompactSize 等字段。上一输出脚本列用于说明被花费的锁，该脚本长度属于此前创建
+      - 下表记录 v0.11.0 的生命周期夹具。每个边际单元格为 **新增整笔字节（输出锁定脚本 / 输入解锁脚本 / 其余序列化字节）**。其余字节包括金额、outpoint、序列号和 CompactSize 等字段。上一输出脚本列用于说明被花费的锁，该脚本长度属于此前创建
         UTXO 的交易。生命周期从原生 P2PKH 入金开始，以原生 P2PKH 退出，周转列在两者之间增加一次项目内转付。
       - |-
         | 模板与模式 | 加输入后 | 加输入成本 | 加输出后 | 加输出成本 | 入金与直接退出 | 含一次周转 |

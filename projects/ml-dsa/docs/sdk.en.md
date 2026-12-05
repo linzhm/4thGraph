@@ -2,7 +2,7 @@
 
 [简体中文](sdk.zh-CN.md) · [Developer guide](developer.en.md#sdk) · [Wallet quickstart](../../../sdk/README.md)
 
-Use the expected raw public key to create and recognize the lock. The key determines the parameter set, and an explicit template must match it. Pass the exact 32-byte payload to Pure ML-DSA with empty context. The SDK verifies the signature before assembling the unlocking script. Public fixtures require OpenSSL 3.5 or later. Set `ML_DSA_OPENSSL` if your executable is outside PATH.
+Use the expected raw public key to create and recognize the canonical lock. The key determines the parameter set, and an explicit template must match it. Pass the exact 32-byte payload to Pure ML-DSA with empty context. The SDK verifies the signature before assembling the unlocking script. Public fixtures require OpenSSL 3.5 or later. Set `ML_DSA_OPENSSL` if your executable is outside PATH.
 
 | Template and signer algorithm | Raw public key (B) | Raw signature (B) |
 | --- | ---: | ---: |
@@ -42,6 +42,14 @@ const signedHex = wallet.signPayment({
 ```
 
 Use `signInput` for a prepared transaction. Supply the transaction, its input index and the corresponding prevout. See the [call table](../../../sdk/docs/reference.md#calls-and-data) for the matching Rust, Go, and Python interfaces.
+
+<a name="otda"></a>
+
+### Sign with OTDA
+
+For OTDA `ALL`, set `sighash: 0x61` and set `chronicleActive` from your trusted chain view. For a transaction with version greater than 1 under active Chronicle, the wallet will reconstruct the OTDA preimage in the unlocking Script when that encoding is smaller. The signer still receives the 32-byte SHA256d of the native preimage. Set `compressOtda: false` to produce a literal witness for the same lock. [Options in each SDK](../../../sdk/docs/reference.md#calls-and-data) · [Reconstruction details](developer.en.md#otda-reconstruction)
+
+For inputs created with an earlier lock template, use the SDK from the archived version that created the output. The `pure-ml-dsa-*` names select the signature algorithm and key parameters, while the current checkout supplies the lock bytes. [Version archives](../versions/index.json)
 
 ## Verify a signer before funding
 

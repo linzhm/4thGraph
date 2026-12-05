@@ -22,6 +22,8 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 This checkout includes ML-DSA-65 and ML-DSA-87 for side-by-side message and payment verification with ML-DSA-44. The authenticated public key selects the parameter set. See the [parameter comparison](docs/developer.en.md#parameter-comparison).
 
+The v0.13.0 candidate introduces one canonical payment lock per public key and reconstructs the native OTDA preimage in the unlock when doing so saves bytes. [OTDA reconstruction](docs/developer.en.md#otda-reconstruction)
+
 Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits. A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44 with an empty context. Key and signature validation, transaction binding, and node admission each have their own evidence. [Reproduction steps](#reproduce-the-checks)
 
 The fixed-key payment lock is about 252 kB in the measured fixtures. Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
@@ -154,24 +156,20 @@ The arithmetic and SHAKE scripts are also independently replayable. [Determinist
 
 ## Developer and wallet integration
 
-Use `locking_script(public_key)` to create a compact payment output and retain
-the authenticated 1,312-byte public key. The wallet recognizes and spends
-the eleven earlier generations for that key. Use `locking_script(public_key, legacy=True)`
-to reproduce the original v0.1.0 lock bytes. Before authorizing a payment, verify the
-funding amount, outpoint and confirmations. Call `sign_payment`
-for a single-input payment or `sign_spend` for an already prepared input.
-The callback signs the supplied 32 bytes as the message with Pure ML-DSA-44
-and an empty context. It returns the 2,420-byte standard signature for
-verification and witness assembly. The message verifier can separately test
-variable-length messages and permitted contexts. [Wallet source](reference/payment.py)
+Call `locking_script(public_key)` with the authenticated raw key to generate the canonical lock.
+Verify the funding amount, outpoint, and confirmations before signing. Use `sign_payment` for a
+single-input payment or `sign_spend` for a prepared input. The callback signs the supplied 32 bytes
+in Pure ML-DSA mode with empty context and returns the raw signature for that key's parameter set.
+Use the matching archived release to spend outputs created with earlier templates.
+[Wallet source](reference/payment.py) · [Version archives](versions/index.json)
 
-Fixed-key script generation can serialize different keys to slightly different
-lengths. In OTDA ALL, each witness carries the full serialized outputs, which
-amplifies the savings from smaller output locks.
+OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions with version greater than 1 can use lossless reconstruction to reduce the repeated witness data. [Wallet SDK options](docs/sdk.en.md#otda)
 
 ## Complete transactions and stack measurements
 
-BSV Node 1.2.3 and the pinned chain-gang validate these transactions with supplied prevouts. Sizes are in bytes and follow input and output order. `× n` indicates n equal sizes. The development evaluator lacks the comparison opcodes needed for stack measurements. The two-input, two-output transactions measured 520,616 bytes for BIP143 ALL and 1,551,168 bytes for OTDA ALL in v0.10.0.
+The v0.13.0 candidate compares literal and reconstructed OTDA ALL witnesses for two-input, two-output fixtures. The complete input tests and funded regtest replay are recorded separately. [Candidate measurements](docs/developer.en.md#otda-measurements)
+
+This table records the v0.11.0 fixtures. BSV Node 1.2.3 and the pinned chain-gang validate these transactions with supplied prevouts. Sizes are in bytes and follow input and output order. `× n` indicates n equal sizes. The development evaluator lacks the comparison opcodes needed for stack measurements. The two-input, two-output transactions measured 520,616 bytes for BIP143 ALL and 1,551,168 bytes for OTDA ALL in v0.10.0.
 
 | Template and mode | Inputs×outputs | Previous locks | Unlocks | New locks | Total | Main / alt items | Stack payload |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -180,7 +178,7 @@ BSV Node 1.2.3 and the pinned chain-gang validate these transactions with suppli
 
 ## Marginal and lifecycle costs
 
-Each marginal cell shows the **change in total bytes (output locks / input unlocks / other bytes)**. Other bytes include values, outpoints, sequence numbers, and CompactSize fields. Previous locks identify the coins being spent and belong to their funding transactions. Both lifecycle totals include native P2PKH funding and exit. The second adds one payment between project outputs.
+This table records the v0.11.0 lifecycle fixtures. Each marginal cell shows the **change in total bytes (output locks / input unlocks / other bytes)**. Other bytes include values, outpoints, sequence numbers, and CompactSize fields. Previous locks identify the coins being spent and belong to their funding transactions. Both lifecycle totals include native P2PKH funding and exit. The second adds one payment between project outputs.
 
 | Template and mode | Added-input shape | Added-input bytes | Added-output shape | Added-output bytes | Fund and exit | One turnover |
 | --- | --- | --- | --- | --- | --- | --- |

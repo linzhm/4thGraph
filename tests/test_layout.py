@@ -87,10 +87,14 @@ class LayoutTests(unittest.TestCase):
                 self.assertTrue(all(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) for version in ordered))
                 self.assertEqual(ordered, sorted(set(ordered), key=lambda version: tuple(map(int, version.split(".")))))
                 current = index["current"]
+                archived = index.get("archived_candidates", [])
+                self.assertEqual(archived, [version for version in ordered[ordered.index(current) + 1:]
+                                            if version in archived])
+                active = [version for version in ordered if version not in archived]
                 if "next" in index:
-                    self.assertEqual([current, index["next"]], ordered[-2:])
+                    self.assertEqual([current, index["next"]], active[-2:])
                 else:
-                    self.assertEqual(current, ordered[-1])
+                    self.assertEqual(current, active[-1])
                 if "sdk_default" in index:
                     self.assertIn(index["sdk_default"], ordered[:ordered.index(current) + 1])
                 self.assertEqual({path.name for path in versions.iterdir() if path.is_dir()},
