@@ -116,11 +116,14 @@ def run(args):
     if args.management_lifecycle:
         profile.update(id="demo-70-issued-proof-managed-v1", burn_record_domain=BURN_DOMAIN,
                        manager_key=manager_key.hex(), state_encoding="owner33-signed-magnitude-units-v1")
+        if args.signed_funding:
+            profile.update(id="demo-70-issued-proof-managed-p2pkh-v1", companion_funding="signed-p2pkh-v1")
     if args.regtest:
         from demo70_regtest import ManagedRegtest
 
         verifier_outputs = 8 if args.full_lifecycle else 6 if args.include_burns else 5 if args.include_merge else 4
-        regtest = ManagedRegtest(profile["bootstrap_sats"], VERIFIER_SATS, verifier_outputs=verifier_outputs)
+        regtest = ManagedRegtest(profile["bootstrap_sats"], VERIFIER_SATS, verifier_outputs=verifier_outputs,
+                                 signed_funding=args.signed_funding)
     identity = bytes.fromhex(digest(profile))
     sponsor = fixture_key(profile["proof_funding_role"])
     sponsor_pubkey = sponsor.verifying_key.to_string("compressed")
@@ -144,6 +147,8 @@ def run(args):
     pins = {"policy-digest": identity, "verifier-script-field-sha256": verifier_field_hash}
     if args.management_lifecycle:
         source, entry = "token-proof-management.fth", "continuing-proof-managed-token"
+        if args.signed_funding:
+            source, entry = "token-proof-managed-funding.fth", "continuing-proof-managed-funded-token"
         pins["manager-key"] = manager_key
     merge_verifier = None
     if args.include_merge:
@@ -430,6 +435,10 @@ def run(args):
                           wallet_views={name: f"{name}.view.json" for name in wallet_views})
         write(out / "continuing-proof-report.json", report)
         write(out / "prover-manifest.json", build_manifest(out, report))
+        if args.signed_funding:
+            from demo70_deployment import export_deployment
+
+            write(out / "deployment.operator.json", export_deployment(out, report, regtest.capital.serialize().hex()))
 
     if args.dual_issuance:
         splits = []
@@ -603,6 +612,7 @@ def main():
     parser.add_argument("--full-lifecycle", action="store_true", help="continue the dual issuance merge through payment and both burns")
     parser.add_argument("--include-burns", action="store_true", help="burn the managed recipient's coin in two steps")
     parser.add_argument("--regtest", action="store_true", help="fund and mine the management fixture on an isolated regtest")
+    parser.add_argument("--signed-funding", action="store_true", help="use P2PKH funding in the managed regtest policy")
     args = parser.parse_args()
     try:
         require(not args.regtest or args.management_lifecycle or args.dual_issuance,
@@ -610,6 +620,8 @@ def main():
         require(not args.include_burns or args.management_lifecycle, "include-burns requires --management-lifecycle")
         require(not args.include_merge or args.dual_issuance, "include-merge requires --dual-issuance")
         require(not args.full_lifecycle or args.include_merge, "full-lifecycle requires --include-merge")
+        require(not args.signed_funding or (args.management_lifecycle and args.regtest),
+                "signed-funding requires --management-lifecycle and --regtest")
         require(command("git", "rev-parse", "HEAD", cwd=args.toolchain).strip() == LINKER
                 and not command("git", "status", "--porcelain", cwd=args.toolchain).strip(),
                 "use the clean pinned #240 linker checkout")

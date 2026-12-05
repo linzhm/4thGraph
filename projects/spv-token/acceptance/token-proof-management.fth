@@ -24,8 +24,7 @@ bytes-param: manager-key 33 ;
     op-2drop
 ;
 
-: continuing-proof-managed-token ( -- script )
-    bsv-empty token-proof-context
+: token-managed-action ( script -- script )
     op-2 op-pick op-size op-nip op-2 op-numequal op-if
         token-management-outputs
         op-fromaltstack op-drop manager-key bsv-push op-toaltstack
@@ -37,4 +36,8 @@ bytes-param: manager-key 33 ;
         op-endif
     op-endif
     token-proof-holder-check
+;
+
+: continuing-proof-managed-token ( -- script )
+    bsv-empty token-proof-context token-managed-action
 ;

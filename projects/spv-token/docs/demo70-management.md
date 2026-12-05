@@ -39,3 +39,8 @@ python projects/spv-token/proofs/replay_demo70_regtest_wallet.py \
 报告标出节点接受并出块的交易及其费用。`*.view.json` 从节点导出所选链头、交易 Merkle 路径与精确出点观察。Carol 和 Dave 分别用独立钱包验收同一条链。Carol 的钱包从解冻时观测到的出点重建实际入块的再花字节，并在后续视图验证该出点已花费。公网实际中继、入块和资金联测继续在 #233 验收。 [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
 
 在上述出块命令中追加 `--include-burns`，可以在同一管理策略下继续销毁 Dave 的代币。Dave 先销毁 9 单位，再从实际剩余出点销毁 9 单位。最终链视图记录 Alice 保留的 12 单位找零、Dave 余币已花费和两笔已入块的销毁记录。回放程序逐字节重建两笔销毁，核对 30 单位发行量等于 18 单位累计销毁加 12 单位剩余。 [Demo #231](https://github.com/linzhm/4thGraph/issues/231)
+## Signed P2PKH funding
+
+Add `--signed-funding` to the same isolated management run to select `demo-70-issued-proof-managed-p2pkh-v1`. All staged capital outputs use a standard P2PKH lock. The node checks each capital signature, and the token lock authenticates the exact verifier funding transaction and its output Script. The verifier output retains the fixed value committed by this profile. The run exports the deployment manifest and native signing inputs in `deployment.operator.json`.
+
+The independent CLI prepares and assembles the same anchor funding, issuer-rights spend, mint and verifier funding transactions from their exact inputs, commitments and external signatures. Running the wallet replay also checks the managed settlement and onward receipt using the node's original Merkle evidence. The profile is exercised with test-only proving artifacts and the isolated raised-limit fee policy. Qualifying the actual funded public Testnet route remains under [#233](https://github.com/linzhm/4thGraph/issues/233).
