@@ -11,8 +11,9 @@ import sys
 from types import MappingProxyType
 
 from fourthgraph.bsv.pushtx import PUBLIC, binding_der
-from fourthgraph.bsv.script import asm, encode_num, is_compressed_public_key, number, push, without_codeseparators
-from fourthgraph.bsv.transaction import CHRONICLE, FORKID, SIGHASH_ALL, Input, Outpoint, Output, Transaction, hash256, preimage_forkid, preimage_otda
+from fourthgraph.bsv.script import asm, encode_num, is_compressed_public_key, number, push
+from fourthgraph.bsv.spend import SignRequest, UTXO, signing_preimage, signing_request
+from fourthgraph.bsv.transaction import CHRONICLE, FORKID, SIGHASH_ALL, Input, Outpoint, Output, Transaction, hash256
 
 from fourthgraph.compiler.api import word_artifact
 from fourthgraph.compiler.source import (
@@ -252,34 +253,6 @@ def work_lock(index, code, owner, join_code, data_prefix, versions):
 
 
 @dataclass(frozen=True)
-class UTXO:
-    parent: Transaction
-    vout: int
-
-    @property
-    def outpoint(self):
-        return Outpoint(self.parent.txid_wire(), self.vout)
-
-    @property
-    def output(self):
-        return self.parent.outputs[self.vout]
-
-
-@dataclass(frozen=True)
-class SignRequest:
-    step: str
-    outpoint: Outpoint
-    authorizer: str
-    public_key: bytes
-    sighash: int
-    digest: bytes
-    transaction: Transaction
-    previous_output: Output
-    witness_data: tuple[bytes, ...]
-    input_index: int = 0
-
-
-@dataclass(frozen=True)
 class Draft:
     template: Template
     tx: Transaction
@@ -296,9 +269,7 @@ class Draft:
         return tuple(utxo.parent for utxo in self.previous)
 
     def preimage(self, index, script_code):
-        if self.sighash & CHRONICLE:
-            return preimage_otda(self.tx, index, without_codeseparators(script_code), self.sighash)
-        return preimage_forkid(self.tx, index, self.previous[index].output.value, script_code, self.sighash)
+        return signing_preimage(self.tx, index, self.previous[index], script_code, self.sighash)
 
     def signing_requests(self):
         if len(self.tx.inputs) != len(self.previous) or len(self.previous) != len(self.payload):
@@ -325,9 +296,8 @@ class Draft:
         for index, (utxo, owners) in enumerate(zip(self.previous, roles, strict=True)):
             if not owners:
                 continue
-            digest = hash256(self.preimage(index, utxo.output.script))
-            requests.extend(SignRequest(self.template.name, utxo.outpoint, owner, self.keys[owner], self.sighash, digest,
-                                        self.tx, utxo.output, self.payload[index], index) for owner in owners)
+            requests.extend(signing_request(self.template.name, self.tx, index, utxo, owner, self.keys[owner],
+                                            self.sighash, utxo.output.script, self.payload[index]) for owner in owners)
         return tuple(requests)
 
     def seal(self, sign: Callable[[SignRequest], bytes]):

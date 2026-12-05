@@ -19,6 +19,7 @@ from fourthgraph.workflow.protocol import (
 )
 from fourthgraph.workflow.protocol import normalize_sighash_family, normalize_target
 from fourthgraph.bsv.script import asm, encode_num, number, push
+from fourthgraph.bsv.spend import build_spend
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 
 STATE_VALUE = (ROOT_VALUE + TERMINAL_VALUE) // 2
@@ -401,7 +402,7 @@ class WorkflowContracts:
                 previous = (utxo, UTXO(utxo.parent, template.inputs[1].vout))
                 payload = ((encode_num(value), encode_num(route)), (encode_num(value),))
                 roles = self.input_authorizers(template)
-        tx = Transaction(tuple(Input(item.outpoint.txid, item.vout) for item in previous), outputs, version=version)
+        tx = build_spend(previous, outputs, version=version)
         selector = False if self.plan.program.recovery else None
         context = self.contexts.get(name)
         draft = Draft(template, tx, previous, payload, self.keys, selector, roles,
