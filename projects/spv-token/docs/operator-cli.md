@@ -72,12 +72,25 @@ For a token receipt, end the path at the transaction containing the expected out
 
 ## Testnet connection
 
+The read-only preflight can verify a known public transaction against a locally pinned block without RPC. From the repository root, use the recorded BSV Testnet Chronicle activation checkpoint and its coinbase transaction.
+
+```sh
+fixtures=projects/spv-token/fixtures/testnet-preflight
+"$working/spv-token" testnet-preflight \
+  --checkpoint "$fixtures/chronicle-checkpoint.json" \
+  --probe "$fixtures/chronicle-coinbase.json"
+```
+
+The CLI hashes the header and transaction bytes and verifies transaction inclusion against the pinned Merkle root. Current confirmations and spend status require live evidence. A `spv-token.testnet-probe/1` file carries `height`, `header` (80-byte hex), `txid` in display order, `raw` transaction hex, `index`, `leaf_count` and `siblings` in wire order. The fixture's coinbase is the block's only transaction. [Public block data](https://api.whatsonchain.com/v1/bsv/test/block/height/1713168)
+
 Configure a validating BSV testnet node reachable over loopback and a checkpoint picked independently of the payment sender. The checkpoint file uses `{"network":"testnet","height":...,"block_hash":"..."}` with the block ID in display order. Use the corresponding RPC authentication cookie.
 
 ```sh
 "$working/spv-token" testnet-preflight --rpc-url "$TESTNET_RPC" \
   --cookie "$TESTNET_COOKIE" --checkpoint "$TESTNET_CHECKPOINT"
 ```
+
+With a connected node, add `--probe` to verify a known transaction at any height on the sampled adopted chain. The CLI checks the probe block hash and the sampled tip again before reporting confirmation depth. Use `testnet-preflight` for BSV chain evidence and `verify` for a Token receipt.
 
 For a receipt on testnet, select `--checkpoint`, `--rpc-url` and `--cookie` in place of `--headers`. Use a testnet policy and receipt. The CLI obtains the adopted headers at the proof heights from the configured validating node and checks the Merkle branches locally. It checks the sampled tip and receipt block IDs again before returning. A matching `gettxout` response yields a tip-scoped unspent observation. An absent observation remains unknown.
 

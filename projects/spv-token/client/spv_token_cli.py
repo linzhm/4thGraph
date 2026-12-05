@@ -144,10 +144,11 @@ def main(project):
     demo.add_argument("--rebuild", action="store_true", help="reassemble all nine transactions with archived proofs")
     demo.add_argument("--export", type=Path, help="rebuild and export operator inputs to a new directory")
     demo.add_argument("--output", type=Path)
-    preflight = commands.add_parser("testnet-preflight", help="inspect a configured local BSV testnet RPC")
-    preflight.add_argument("--rpc-url", required=True)
-    preflight.add_argument("--cookie", type=Path, required=True)
+    preflight = commands.add_parser("testnet-preflight", help="check a pinned BSV testnet header or a local node")
+    preflight.add_argument("--rpc-url")
+    preflight.add_argument("--cookie", type=Path)
     preflight.add_argument("--checkpoint", type=Path, required=True)
+    preflight.add_argument("--probe", type=Path, help="verify a known transaction in the selected block")
     preflight.add_argument("--output", type=Path)
     submit = commands.add_parser("testnet-submit", help="submit an already assembled spend to the configured testnet node")
     submit.add_argument("--rpc-url", required=True)
@@ -200,9 +201,16 @@ def main(project):
         elif args.command == "demo":
             result = run_demo(args.archive, rebuild=args.rebuild, export=args.export)
         elif args.command == "testnet-preflight":
-            from testnet_rpc import preflight_report
+            from testnet_rpc import preflight_checkpoint, preflight_report
 
-            result = preflight_report(args.rpc_url, args.cookie, read(args.checkpoint))
+            checkpoint = read(args.checkpoint)
+            probe = read(args.probe) if args.probe else None
+            if args.rpc_url is not None and args.cookie is not None:
+                result = preflight_report(args.rpc_url, args.cookie, checkpoint, probe)
+            elif args.rpc_url is None and args.cookie is None and probe is not None:
+                result = preflight_checkpoint(checkpoint, probe)
+            else:
+                raise ValueError("provide both the RPC URL and cookie or a transaction probe at the checkpoint")
         else:
             from testnet_rpc import TestnetNode
 

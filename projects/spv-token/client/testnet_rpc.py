@@ -1,4 +1,4 @@
-"""Read-only observations from an operator-configured BSV testnet node."""
+"""BSV testnet evidence from a pinned header or an operator-configured node."""
 
 from base64 import b64encode
 from decimal import Decimal
@@ -9,6 +9,18 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from lifecycle import integer, wire
 from shared.transaction import Transaction, hash256
+from wallet_receipt import BlockInclusion
+
+
+MAX_HEIGHT = (1 << 32) - 1
+PROBE_SCHEMA = "spv-token.testnet-probe/1"
+
+
+def testnet_checkpoint(checkpoint):
+    if checkpoint["network"] != "testnet":
+        raise ValueError("checkpoint must be explicitly configured for BSV testnet")
+    return {"height": integer(checkpoint["height"], maximum=MAX_HEIGHT),
+            "block_hash": wire(checkpoint["block_hash"], 32).hex()}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -23,8 +35,7 @@ class TestnetNode:
                 or endpoint.username is not None or endpoint.password is not None
                 or endpoint.query or endpoint.fragment or endpoint.path not in ("", "/")):
             raise ValueError("use a loopback BSV node RPC endpoint without embedded credentials")
-        if checkpoint["network"] != "testnet":
-            raise ValueError("checkpoint must be explicitly configured for BSV testnet")
+        pin = testnet_checkpoint(checkpoint)
         self.url = url
         self.auth = b64encode(cookie.read_bytes().strip()).decode("ascii")
         self.http = build_opener(ProxyHandler({}), NoRedirect())
@@ -34,10 +45,10 @@ class TestnetNode:
         self.version = self.rpc("getnetworkinfo")["subversion"]
         if "Bitcoin SV" not in self.version:
             raise ValueError("RPC node is not running Bitcoin SV")
-        self.height = integer(chain["blocks"], maximum=(1 << 32) - 1)
+        self.height = integer(chain["blocks"], maximum=MAX_HEIGHT)
         self.tip = wire(chain["bestblockhash"], 32).hex()
-        self.checkpoint_height = integer(checkpoint["height"], maximum=self.height)
-        self.checkpoint = wire(checkpoint["block_hash"], 32).hex()
+        self.checkpoint_height = integer(pin["height"], maximum=self.height)
+        self.checkpoint = pin["block_hash"]
         if self.block_at(self.checkpoint_height) != self.checkpoint:
             raise ValueError("the node chain does not contain the pinned checkpoint")
         if self.block_at(self.height) != self.tip:
@@ -155,7 +166,42 @@ class AdoptedTestnetHeaders:
         self.node.ensure_tip()
 
 
-def preflight_report(url, cookie, checkpoint):
+def verify_probe(probe, header, height):
+    if probe["schema"] != PROBE_SCHEMA or integer(probe["height"], maximum=MAX_HEIGHT) != height:
+        raise ValueError("expected a testnet transaction probe at the selected height")
+    if wire(probe["header"], 80) != header:
+        raise ValueError("probe header does not match the selected block")
+    raw = wire(probe["raw"])
+    if len(raw) == 64:
+        raise ValueError("64-byte transactions are ambiguous in a Bitcoin Merkle proof")
+    txid = Transaction.parse(raw).txid_wire()
+    if txid[::-1] != wire(probe["txid"], 32):
+        raise ValueError("probe transaction bytes do not match the selected txid")
+    inclusion = BlockInclusion(header, height, probe["index"], probe["leaf_count"],
+                               tuple(wire(sibling, 32) for sibling in probe["siblings"]))
+    inclusion.verify(txid)
+    return {"txid": txid[::-1].hex(), "height": height, "block_hash": inclusion.block_hash()[::-1].hex(),
+            "index": inclusion.index}
+
+
+def preflight_checkpoint(checkpoint, probe):
+    pin = testnet_checkpoint(checkpoint)
+    header = wire(probe["header"], 80)
+    if hash256(header)[::-1].hex() != pin["block_hash"]:
+        raise ValueError("probe header does not match the pinned testnet checkpoint")
+    return {"network": "testnet", "evidence": "pinned-testnet-header", "checkpoint": pin,
+            "probe": verify_probe(probe, header, pin["height"]), "inclusion": "verified",
+            "confirmations": None, "current_spend": "unknown"}
+
+
+def preflight_report(url, cookie, checkpoint, probe=None):
     node = TestnetNode(url, cookie, checkpoint)
-    node.ensure_tip()
-    return {**node.report(), "inclusion": "unchecked", "current_spend": "unknown"}
+    result = {**node.report(), "inclusion": "unchecked", "current_spend": "unknown"}
+    if probe is None:
+        node.ensure_tip()
+        return result
+    chain = AdoptedTestnetHeaders(node)
+    height = integer(probe["height"], maximum=node.height)
+    observed = verify_probe(probe, chain[height], height)
+    chain.ensure_snapshot()
+    return {**result, "probe": observed, "inclusion": "verified", "confirmations": len(chain) - height}

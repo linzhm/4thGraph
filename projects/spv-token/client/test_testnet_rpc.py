@@ -3,6 +3,8 @@
 from io import StringIO
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -11,7 +13,10 @@ from archive_operations import ArchiveOperations
 from lifecycle import parse_policy
 from shared.transaction import Transaction, hash256
 from spv_token_cli import receive
-from testnet_rpc import AdoptedTestnetHeaders, TestnetNode, preflight_report
+from testnet_rpc import AdoptedTestnetHeaders, PROBE_SCHEMA, TestnetNode, preflight_checkpoint, preflight_report
+
+
+PROJECT = Path(__file__).resolve().parents[1]
 
 
 class FixtureRPC:
@@ -63,6 +68,30 @@ class FixtureRPC:
 
 
 class TestnetReceiptTests(unittest.TestCase):
+    def test_public_checkpoint_probe_without_a_node(self):
+        fixture = PROJECT / "fixtures/testnet-preflight"
+        checkpoint_path = fixture / "chronicle-checkpoint.json"
+        probe_path = fixture / "chronicle-coinbase.json"
+        checkpoint, probe = (json.loads(path.read_text()) for path in (checkpoint_path, probe_path))
+        cli = [sys.executable, str(PROJECT / "spv-token"), "testnet-preflight", "--checkpoint", str(checkpoint_path)]
+        with tempfile.TemporaryDirectory() as directory:
+            observed = subprocess.run(cli + ["--probe", str(probe_path)], cwd=directory, capture_output=True, check=True)
+        result = json.loads(observed.stdout)
+        self.assertEqual(result["inclusion"], "verified")
+        self.assertIsNone(result["confirmations"])
+        self.assertEqual(result["current_spend"], "unknown")
+        self.assertEqual(result["probe"]["txid"], probe["txid"])
+        with self.assertRaisesRegex(ValueError, "pinned testnet checkpoint"):
+            preflight_checkpoint(dict(checkpoint, block_hash="00" * 32), probe)
+        with self.assertRaisesRegex(ValueError, "selected height"):
+            preflight_checkpoint(checkpoint, dict(probe, height=probe["height"] - 1))
+        with self.assertRaisesRegex(ValueError, "selected txid"):
+            preflight_checkpoint(checkpoint, dict(probe, txid="11" * 32))
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            preflight_checkpoint(checkpoint, dict(probe, raw="00" * 64))
+        with self.assertRaisesRegex(ValueError, "Merkle"):
+            preflight_checkpoint(checkpoint, dict(probe, siblings=["22" * 32]))
+
     def test_preflight_and_receipt_use_only_a_pinned_node_tip(self):
         path = Path(__file__).resolve().parents[1] / "fixtures/two-slot-lifecycle-regtest"
         archive = ArchiveOperations(path)
@@ -79,6 +108,13 @@ class TestnetReceiptTests(unittest.TestCase):
             url = "http://127.0.0.1:1"
             preflight = preflight_report(url, cookie, checkpoint)
             self.assertEqual(preflight["inclusion"], "unchecked")
+            height = packet["payment"]["height"]
+            probe = {**packet["payment"], "schema": PROBE_SCHEMA, "txid": tx.txid(),
+                     "header": headers["headers"][height]}
+            observed = preflight_report(url, cookie, checkpoint, probe)
+            self.assertEqual(observed["inclusion"], "verified")
+            self.assertEqual(observed["probe"]["txid"], tx.txid())
+            self.assertEqual(observed["confirmations"], 2)
             node = TestnetNode(url, cookie, checkpoint)
             chain = AdoptedTestnetHeaders(node)
             receipt = receive(config, expectation, chain, packet)
@@ -90,6 +126,8 @@ class TestnetReceiptTests(unittest.TestCase):
             rpc.later_tip = "00" * 32
             with self.assertRaisesRegex(ValueError, "changed tips"):
                 chain.ensure_snapshot()
+            with self.assertRaisesRegex(ValueError, "changed tips"):
+                preflight_report(url, cookie, checkpoint, probe)
             rpc.network = "main"
             with self.assertRaisesRegex(ValueError, "not on testnet"):
                 preflight_report(url, cookie, checkpoint)
