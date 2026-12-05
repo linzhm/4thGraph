@@ -72,6 +72,20 @@ For a token receipt, end the path at the transaction containing the expected out
 
 For the management candidate, set `state_encoding` to `owner33-signed-magnitude-units-v1` in the locally pinned policy. A token expectation includes a boolean `frozen`. To verify the freeze, end the ordered requests with `freeze-carol.input.json`. For the subsequent active output, append `unfreeze-carol.input.json` and select its new outpoint. The JSON receipt records the verified owner, units, and frozen state. Save it with `--output` alongside the signed path to replay the same result after a restart. [Management acceptance #253](https://github.com/linzhm/4thGraph/issues/253)
 
+### Prepare and assemble managed transactions
+
+The managed candidate supports `freeze`, `unfreeze` and `transfer` under the same policy. Add the local `manager_key` and explicit `network` to the lineage policy. The intent selects the exact `token` parent with `transaction` hex and `vout`, and supplies the raw `verifier` funding parent as hex. For `transfer`, add `recipient` with compressed `owner` and integer `units`. The CLI derives change and satoshi amounts from the selected parent and this candidate's fixed layout.
+
+```sh
+"$working/spv-token" prepare freeze --policy policy.json --intent intent.json --output requests.json
+"$working/spv-token" assemble freeze --policy policy.json --intent intent.json \
+  --signatures signatures.json --proof proof.json --context context.json
+```
+
+`prepare` produces an unsigned transaction, the two ForkID ALL digests and the full circuit witness input under `proving.witness`. The signatures file contains hex DER values without sighash bytes, keyed by `manager` and `sponsor` for management or `holder` and `sponsor` for transfer. The proof file contains `packet` (the raw 1,248-byte data element from the selected Groth16 prover/linker) and `public_signals`. These signals may also come from the prover's `public.json` through `--public-signals`. Use the linked verifier and its proving artifacts for the pinned policy. The managed demo builder exports these inputs for the sample transitions. [Management PR #254](https://github.com/linzhm/4thGraph/pull/254)
+
+The context supplies `spend_height` and `input_heights` ordered by token input and verifier input. `assemble` recomputes the exact transaction, uses both external signatures and the proof data, and verifies both inputs in the pinned engine before emitting signed bytes. Verify a managed receipt separately with `verify-lineage`.
+
 ## Testnet connection
 
 The read-only preflight can verify a known public transaction against a locally pinned block without RPC. From the repository root, use the recorded BSV Testnet Chronicle activation checkpoint and its coinbase transaction.

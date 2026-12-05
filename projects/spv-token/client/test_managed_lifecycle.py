@@ -1,0 +1,54 @@
+"""Managed preparation with small pinned templates and no prover dependency."""
+
+from hashlib import sha256
+import unittest
+
+from managed_lifecycle import ManagedPrepared, SEPARATOR, VERIFIER_SATS
+from proof_lineage import MANAGED_STATE, POLICY_SCHEMA
+from shared.pushtx import PUBLIC
+from shared.script import asm, push
+from shared.transaction import Input, Output, Transaction
+
+
+MANAGER = b"\x03" + PUBLIC[1:]
+CODE = asm("OP_1")
+
+
+def typed_fixture(*, frozen=False):
+    state = PUBLIC + bytes([18 | (0x80 if frozen else 0)])
+    token = Transaction((Input(bytes(32), 1),), (Output(2000, push(state) + SEPARATOR + CODE),))
+    suffix = push(PUBLIC) + asm("OP_CHECKSIGVERIFY") + push(PUBLIC) + asm("OP_CHECKSIG")
+    verifier_lock = CODE + SEPARATOR + suffix
+    verifier = Transaction((Input(bytes(32), 2),), (Output(VERIFIER_SATS, verifier_lock),))
+    policy = {"schema": POLICY_SCHEMA, "state_encoding": MANAGED_STATE, "network": "regtest",
+              "manager_key": MANAGER.hex(), "anchor": "33" * 32 + ":0", "profile_sha256": "44" * 32,
+              "token_code_sha256": sha256(CODE).hexdigest(), "verifier_lock_sha256": sha256(verifier_lock).hexdigest()}
+    intent = {"token": {"transaction": token.serialize().hex(), "vout": 0}, "verifier": verifier.serialize().hex(),
+              "recipient": {"owner": MANAGER.hex(), "units": 12}}
+    return policy, intent
+
+
+class ManagedPreparationTests(unittest.TestCase):
+    def test_manager_prepares_only_a_state_flip_of_the_selected_output(self):
+        for name, frozen in (("freeze", False), ("unfreeze", True)):
+            with self.subTest(name=name):
+                policy, intent = typed_fixture(frozen=frozen)
+                plan = ManagedPrepared.build(policy, name, intent)
+                expected = push(PUBLIC + bytes([18 | (0x80 if not frozen else 0)])) + SEPARATOR + CODE
+                self.assertEqual(plan.transaction.outputs, (Output(1900, expected),))
+                signer, sponsor = plan.signer_request()["roles"]
+                self.assertEqual((signer["vin"], signer["role"], signer["key"]), (0, "manager", MANAGER.hex()))
+                self.assertEqual((sponsor["vin"], sponsor["role"], sponsor["key"]), (1, "sponsor", PUBLIC.hex()))
+                with self.assertRaisesRegex(ValueError, "current state"):
+                    ManagedPrepared.build(policy, "freeze" if frozen else "unfreeze", intent)
+
+    def test_holder_cannot_prepare_payment_from_a_frozen_output(self):
+        policy, intent = typed_fixture(frozen=True)
+        with self.assertRaisesRegex(ValueError, "frozen token"):
+            ManagedPrepared.build(policy, "transfer", intent)
+        policy, intent = typed_fixture()
+        plan = ManagedPrepared.build(policy, "transfer", intent)
+        self.assertEqual([output.value for output in plan.transaction.outputs], [700, 1200])
+        self.assertEqual(plan.signer_request()["roles"][0]["role"], "holder")
+        with self.assertRaisesRegex(ValueError, "public signals"):
+            plan.assemble(policy, {}, {}, ["0"] * 4, {})

@@ -158,8 +158,12 @@ def main(project):
     args = parser.parse_args()
     try:
         if args.command in {"prepare", "assemble"}:
+            from managed_lifecycle import ManagedPrepared
+            from proof_lineage import POLICY_SCHEMA as LINEAGE_POLICY_SCHEMA
+
             config = read(args.policy)
-            prepared = Prepared.build(config, args.action, read(args.intent))
+            operation = ManagedPrepared if config["schema"] == LINEAGE_POLICY_SCHEMA else Prepared
+            prepared = operation.build(config, args.action, read(args.intent))
             if args.command == "prepare":
                 result = {"signing": prepared.signer_request(), "proving": prepared.proving_request()}
             else:
@@ -169,7 +173,7 @@ def main(project):
                 transaction = prepared.assemble(config, read(args.signatures), proof, signals, read(args.context))
                 result = {"txid": transaction.txid(), "signed_transaction": transaction.serialize().hex(),
                           "network": config["network"], "script": "verified", "engine": engine,
-                          "policy_digest": prepared.policy.digest.hex(),
+                          "policy_digest": prepared.policy_digest.hex(),
                           "inclusion": "unchecked", "current_spend": "unknown"}
         elif args.command == "verify":
             engine = pinned_engine()

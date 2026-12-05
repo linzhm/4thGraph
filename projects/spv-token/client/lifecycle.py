@@ -132,6 +132,10 @@ class Prepared:
     statement: bytes
     public: tuple
 
+    @property
+    def policy_digest(self):
+        return self.policy.digest
+
     @classmethod
     def build(cls, configuration, name, request):
         policy = parse_policy(configuration)
