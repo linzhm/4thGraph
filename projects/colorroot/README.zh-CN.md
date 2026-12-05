@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# ColorRoot v0.1.2
+# ColorRoot v0.1.3
 
 [English](README.md) · [4thGraph](../../README.zh-CN.md) · [项目目录](../README.zh-CN.md) · [版本](versions/index.json)
 
@@ -15,6 +15,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `forth/policy.fth` | 发行、转移、拆分和合并的有界数量规则。 |
+| `forth/settlement-batch.fth` | 将实际验证器输入绑定到已批准的批次出点。 |
 | `reference/payment_intent.py` | 构造并检查转移交易正文、染色聪数守恒与普通 BSV 费用。 |
 | `reference/issuance_intent.py` | 检查本机配置的发行出点、初始供应及独立 BSV 资金。 |
 | `reference/zk_handoff.py` | 核对已批准的交易正文和实际输入角色，再交给共用分离式凭证验证器。 |
@@ -31,8 +32,8 @@
 ## 复现方法
 
 ```sh
-cargo build --locked --manifest-path projects/colorroot/demo/lineage_guest/Cargo.toml
-PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo -p 'test_lineage*.py'
+PYTHONPATH=src:projects/colorroot/demo python -c 'from contract import script_code; print(len(script_code(batched=True)))'
+PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo
 ```
 
 在仓库根目录运行本地 Forth 校验。复验归档需要

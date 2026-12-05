@@ -14,7 +14,10 @@ from fourthgraph.bsv.spend import UTXO, build_spend, signing_request
 from fourthgraph.bsv.transaction import Input, Output, Transaction, hash256
 from fourthgraph.replay.workflow import TestKeys
 
-from contract import SettlementPolicy, decode_token_script, script_code, token_output, token_signing_request, token_unlock
+from contract import (
+    SettlementPolicy, decode_token_script, make_batch_policy, script_code, token_output,
+    token_signing_request, token_unlock,
+)
 from issuance_intent import build_issuance
 from payment_intent import SIGHASH, TokenState, TransferPolicy, _owner_lock, build_transfer
 from prover import ProofTools, setup
@@ -27,11 +30,14 @@ SPONSOR_FUNDING = 2_000_000
 PREPARATION_FUNDING = 500_000
 PROOF_FUNDING_SATS = 0
 POLICY_DOMAIN = b"ColorRoot/test-dye-v1\x00"
+BATCH_POLICY_DOMAIN = b"ColorRoot/test-dye-batch-v1\x00"
+VERIFIER_SLOTS = {label: vout for vout, label in enumerate(("payment", "respend", "split", "left", "right", "merge"))}
 
 
-def _policy_digest(anchor):
+def _policy_digest(anchor, *, batched=False):
     ident = anchor.outpoint
-    return sha256(POLICY_DOMAIN + ident.txid + ident.vout.to_bytes(4, "little")
+    domain = BATCH_POLICY_DOMAIN if batched else POLICY_DOMAIN
+    return sha256(domain + ident.txid + ident.vout.to_bytes(4, "little")
                   + SUPPLY.to_bytes(8, "little")).digest()
 
 
@@ -40,7 +46,7 @@ def _json(path, payload):
 
 
 class Demo:
-    def __init__(self, directory, tools, *, mine=False):
+    def __init__(self, directory, tools, *, mine=False, batch_verifier=False):
         self.directory = directory
         self.directory.mkdir(parents=True, exist_ok=True)
         self.tools = tools
@@ -60,6 +66,8 @@ class Demo:
         self.transactions = {}
         self.cases = {}
         self.receipt_checks = {}
+        self.batch_verifier = batch_verifier
+        self.batch_verifier_tx = None
 
     def _record(self, tx):
         self.transactions[tx.txid()] = tx.serialize().hex()
@@ -115,15 +123,23 @@ class Demo:
             _json(self.directory / "transactions.json", self.transactions)
             raise RegtestAdmissionError(admission)
 
-    def _companion(self, label):
-        funding = self._ordinary_funding("proof-" + label, "settle", PREPARATION_FUNDING)
+    def _prepare_verifiers(self, label, count, **extra):
+        funding = self._ordinary_funding("proof-" + label, "settle", count * PREPARATION_FUNDING)
         output = Output(PROOF_FUNDING_SATS, self.build.verifier_lock)
-        draft = build_spend((funding,), (output,))
+        draft = build_spend((funding,), (output,) * count)
         request = signing_request("colorroot-prepare-proof", draft, 0, funding, "settle",
                                   self.keys.public["settle"], SIGHASH, funding.output.script)
         signed = self._sign_p2pkh(draft, "settle", request)
-        self._check("prepare-" + label, signed, (funding.parent,), fee_sats=funding.output.value - output.value)
-        return UTXO(signed, 0)
+        self._check("prepare-" + label, signed, (funding.parent,),
+                    fee_sats=funding.output.value - count * output.value, **extra)
+        return signed
+
+    def _companion(self, label):
+        if self.batch_verifier:
+            if self.batch_verifier_tx is None:
+                raise ValueError("prepare the verifier batch before spending")
+            return UTXO(self.batch_verifier_tx, VERIFIER_SLOTS[label])
+        return UTXO(self._prepare_verifiers(label, 1), 0)
 
     def _transfer_policy(self, companion=None):
         def open_lock(script):
@@ -170,23 +186,26 @@ class Demo:
             raise ValueError("proof material uses a different companion signing view")
         proof_sig = self._sign("settle", proof_request) + bytes([SIGHASH])
         signed = signed.with_script(proof_request.input_index, push(proof_sig) + push(proof.preimage) + proof.packet)
+        funding = {"verifier_funding_txid": companion.parent.txid(), "verifier_funding_vout": companion.vout,
+                   "verifier_preparation_case": "prepare-verifier-batch"} if self.batch_verifier else {}
         self._check(label, signed, parents, fee_sats=intent.budget.fee_sats,
                     colored_sats=[output.value for output in outputs],
-                    proof_public_signals=proof.public_signals, proof_sha256=proof.proof_sha256)
+                    proof_public_signals=proof.public_signals, proof_sha256=proof.proof_sha256, **funding)
         self._check_received(label, signed, companion, destinations)
         return signed, parents
 
     def _check_received(self, label, transaction, companion, destinations):
         # Each recipient verifies an exact output with an empty local store and
-        # the same locally provisioned test VK. The only parent supplied here
-        # is the executing proof companion for the current payment.
+        # the same locally provisioned test VK. The legacy receipt includes
+        # its companion parent. The batch profile already identifies it.
         proof_path = self.build.output / "proofs" / label / "proof.json"
         proof_document = json.loads(proof_path.read_bytes())
         path = self.directory / "receipts"
         path.mkdir(exist_ok=True)
         for vout, (owner, sats) in enumerate(destinations):
             coin = UTXO(transaction, vout)
-            receipt = make_receipt(transaction, vout, companion, proof_document)
+            receipt = make_receipt(transaction, vout, companion, proof_document,
+                                   include_companion_parent=not self.batch_verifier)
             name = f"{label}-{vout}"
             _json(path / f"{name}.json", receipt)
             self.receipt_checks[name] = self.receiver.verify(
@@ -195,20 +214,34 @@ class Demo:
 
     def run(self, *, quick=False):
         anchor = self._ordinary_funding("issuer-anchor", "operator", SUPPLY)
-        self.policy_id = _policy_digest(anchor)
+        self.policy_id = _policy_digest(anchor, batched=self.batch_verifier)
         self.build = setup(output=self.directory / "proof", tools=self.tools,
                            public_key=self.keys.public["settle"], policy_digest=self.policy_id,
                            companion_sats=PROOF_FUNDING_SATS)
-        self.contract = SettlementPolicy(anchor.outpoint, self.policy_id, self.build.verifier_field_hash)
+        batch_profile = {}
+        if self.batch_verifier:
+            self.batch_verifier_tx = self._prepare_verifiers("verifier-batch", len(VERIFIER_SLOTS),
+                                                            slots=VERIFIER_SLOTS)
+            self.contract = make_batch_policy(anchor.outpoint, self.policy_id, self.batch_verifier_tx,
+                                              self.build.verifier_lock)
+            batch_profile = {
+                "settlement_profile_version": 2,
+                "verifier_funding_txid": self.batch_verifier_tx.txid(),
+                "verifier_slots": len(VERIFIER_SLOTS),
+            }
+        else:
+            self.contract = SettlementPolicy(anchor.outpoint, self.policy_id, self.build.verifier_field_hash)
         vk = self.build.output / "colorroot_spend_view.TEST-ONLY.vk.json"
         vk_digest = sha256(vk.read_bytes()).hexdigest()
-        self.receiver = SettlementVerifier(self.contract, self.build.script_code, vk, vk_digest, self.tools.snarkjs)
+        self.receiver = SettlementVerifier(self.contract, self.build.script_code, vk, vk_digest, self.tools.snarkjs,
+                                           batch_verifier_lock=self.build.verifier_lock if self.batch_verifier else None)
         _json(self.directory / "settlement-profile.json", {
             "issuance_anchor": anchor.outpoint.text(), "policy_sha256": self.policy_id.hex(),
-            "token_script_code_sha256": sha256(script_code()).hexdigest(),
+            "token_script_code_sha256": sha256(script_code(batched=self.batch_verifier)).hexdigest(),
             "companion_script_field_sha256": self.build.verifier_field_hash.hex(),
             "companion_script_code": self.build.script_code.hex(), "verification_key_sha256": vk_digest,
             "scope": "locally approved test-only settlement verifier configuration",
+            **batch_profile,
         })
         mint = self._mint(anchor)
         full, _ = self._transfer("payment", (UTXO(mint, 0),), ("alice",), (("bob", SUPPLY),))
@@ -250,10 +283,12 @@ def main():
         parser.add_argument("--" + option, type=Path, required=True)
     parser.add_argument("--mine", action="store_true", help="submit and mine on fresh peerless regtest")
     parser.add_argument("--quick", action="store_true", help="run issuance and two consecutive 1→1 transfers")
+    parser.add_argument("--batch-verifier", action="store_true",
+                        help="fund six proof verifier slots in one transaction before issuance")
     args = parser.parse_args()
     tools = ProofTools(spv_checkout=args.spv_checkout.resolve(), linker_checkout=args.linker_checkout.resolve(),
                        circom=args.circom.resolve(), snarkjs=args.snarkjs.resolve(), ptau=args.ptau.resolve())
-    Demo(args.output.resolve(), tools, mine=args.mine).run(quick=args.quick)
+    Demo(args.output.resolve(), tools, mine=args.mine, batch_verifier=args.batch_verifier).run(quick=args.quick)
     print(args.output / "report.json")
 
 

@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# ColorRoot v0.1.2
+# ColorRoot v0.1.3
 
 [简体中文](README.zh-CN.md) · [4thGraph](../../README.md) · [Project index](../README.md) · [Versions](versions/index.json)
 
@@ -15,6 +15,7 @@ A satoshi-denominated BSV fungible-asset experiment using the SPV Token zk proof
 | Entry point | Purpose |
 | --- | --- |
 | `forth/policy.fth` | Bounded quantity predicates for issuance, transfer, split and merge. |
+| `forth/settlement-batch.fth` | Bind the actual verifier input to a preapproved batch slot. |
 | `reference/payment_intent.py` | Build and audit a transfer body, budget the fee and request the sponsor signature. |
 | `reference/issuance_intent.py` | Check the locally configured issuer outpoint, initial supply and separate BSV funding. |
 | `reference/zk_handoff.py` | Bind the approved transaction body and actual input roles before shared detached receipt verification. |
@@ -32,8 +33,8 @@ of a confirmed output. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sd
 ## Reproduce the checks
 
 ```sh
-cargo build --locked --manifest-path projects/colorroot/demo/lineage_guest/Cargo.toml
-PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo -p 'test_lineage*.py'
+PYTHONPATH=src:projects/colorroot/demo python -c 'from contract import script_code; print(len(script_code(batched=True)))'
+PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo
 ```
 
 From the repository root, run the local Forth check and the compatibility

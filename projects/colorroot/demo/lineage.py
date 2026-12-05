@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from fourthgraph.bsv.transaction import Outpoint, Output, Transaction, amount, hash256
 
-from contract import SettlementPolicy, open_token_lock, script_code
+from contract import BATCH_SLOTS, BatchSettlementPolicy, SettlementPolicy, open_token_lock, script_code
 from lineage_inclusion import verify_lineage_inclusion
 from settlement_receipt import parse_outpoint
 
@@ -23,6 +23,16 @@ CLAIM_DOMAIN = b"ColorRoot/confirmed-lineage/v1\0"
 MAX_WITNESS_BYTES = 8 * 1024 * 1024
 MAX_WITNESS_TXS = 64
 MAX_TX_BYTES = 2_000_000
+LineagePolicy = SettlementPolicy | BatchSettlementPolicy
+
+
+def policy_script_code(policy: LineagePolicy) -> bytes:
+    return script_code(batched=True) if isinstance(policy, BatchSettlementPolicy) else script_code()
+
+
+def check_batch_companion(policy: LineagePolicy, point: Outpoint) -> None:
+    if isinstance(policy, BatchSettlementPolicy) and not policy.approves_verifier(point):
+        raise ValueError("incorrect proof companion batch slot")
 
 
 def _outpoint_wire(point: Outpoint) -> bytes:
@@ -36,10 +46,10 @@ def _field(raw: bytes) -> bytes:
     return len(raw).to_bytes(4, "little") + raw
 
 
-def encode_witness(*, policy: SettlementPolicy, target: Outpoint,
+def encode_witness(*, policy: LineagePolicy, target: Outpoint,
                    transactions: Iterable[Transaction]) -> bytes:
     """Serialize bounded private transaction data for the SPV Token zkVM runner."""
-    frame = bytearray(WITNESS_DOMAIN + policy.identity() + _outpoint_wire(target) + _field(script_code()))
+    frame = bytearray(WITNESS_DOMAIN + policy.identity() + _outpoint_wire(target) + _field(policy_script_code(policy)))
     count_offset = len(frame)
     frame.extend(bytes(4))
     count = 0
@@ -55,16 +65,16 @@ def encode_witness(*, policy: SettlementPolicy, target: Outpoint,
     return _field(frame)
 
 
-def receipt_claim(policy: SettlementPolicy, target: Outpoint, output: Output) -> bytes:
+def receipt_claim(policy: LineagePolicy, target: Outpoint, output: Output) -> bytes:
     """The verifier independently derives the expected 32-byte journal."""
     token = open_token_lock(policy, output)
     if token is None:
         raise ValueError("expected a canonical ColorRoot output")
-    return hash256(CLAIM_DOMAIN + policy.identity() + sha256(script_code()).digest() + _outpoint_wire(target)
+    return hash256(CLAIM_DOMAIN + policy.identity() + sha256(policy_script_code(policy)).digest() + _outpoint_wire(target)
                    + amount(token.sats) + token.owner_key + hash256(output.serialize()))
 
 
-def select_witness_transactions(policy: SettlementPolicy, target: Outpoint,
+def select_witness_transactions(policy: LineagePolicy, target: Outpoint,
                                 transactions: Mapping[bytes, Transaction]) -> tuple[Transaction, ...]:
     """Select data from the sender's store. The guest validates its wire and roles."""
     selected = {}
@@ -80,28 +90,45 @@ def select_witness_transactions(policy: SettlementPolicy, target: Outpoint,
             raise ValueError(f"sender is missing ancestor transaction {txid[::-1].hex()}")
         processed.add(txid)
         selected[txid] = tx
-        for txin in tx.inputs:
+        transfer = not tx.inputs or tx.inputs[0].outpoint() != anchor
+        if transfer and len(tx.inputs) not in (3, 4):
+            raise ValueError("transaction has no authorized issuance anchor or valid transfer shape")
+        parents = tx.inputs
+        if transfer and isinstance(policy, BatchSettlementPolicy):
+            companion = tx.inputs[-1]
+            check_batch_companion(policy, Outpoint(companion.txid, companion.vout))
+            parents = tx.inputs[:-1]
+        for txin in parents:
             previous = transactions.get(txin.txid)
             if previous is None:
                 raise ValueError(f"sender is missing previous transaction {txin.txid[::-1].hex()}")
             selected[txin.txid] = previous
-        if not tx.inputs or tx.inputs[0].outpoint() != anchor:
-            if len(tx.inputs) not in (3, 4):
-                raise ValueError("transaction has no authorized issuance anchor or valid transfer shape")
+        if transfer:
             pending.extend(txin.txid for txin in tx.inputs[:-2])
     return tuple(selected.values())
 
 
-def load_policy(path: Path) -> SettlementPolicy:
+def load_policy(path: Path) -> LineagePolicy:
     profile = json.loads(path.read_bytes())
-    if sha256(script_code()).hexdigest() != profile["token_script_code_sha256"]:
+    anchor = parse_outpoint(profile["issuance_anchor"])
+    rule_id = bytes.fromhex(profile["policy_sha256"])
+    lock_hash = bytes.fromhex(profile["companion_script_field_sha256"])
+    if "verifier_funding_txid" in profile or "verifier_slots" in profile:
+        funding_txid = profile["verifier_funding_txid"]
+        slots = profile["verifier_slots"]
+        if type(funding_txid) is not str or len(funding_txid) != 64 or type(slots) is not int or slots != BATCH_SLOTS:
+            raise ValueError("invalid approved ColorRoot proof companion batch")
+        policy = BatchSettlementPolicy(anchor, rule_id, bytes.fromhex(funding_txid)[::-1], lock_hash)
+    else:
+        policy = SettlementPolicy(anchor, rule_id, lock_hash)
+    policy.identity()
+    if sha256(policy_script_code(policy)).hexdigest() != profile["token_script_code_sha256"]:
         raise ValueError("local contract build differs from the approved ColorRoot profile")
-    return SettlementPolicy(parse_outpoint(profile["issuance_anchor"]), bytes.fromhex(profile["policy_sha256"]),
-                            bytes.fromhex(profile["companion_script_field_sha256"]))
+    return policy
 
 
 def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats: int,
-                             expected_owner: bytes, policy: SettlementPolicy, evidence: Mapping,
+                             expected_owner: bytes, policy: LineagePolicy, evidence: Mapping,
                              active_header: Callable[[int], str | None], proof: Path,
                              approved_image_id: bytes, verifier: "Risc0Verifier",
                              approved_base_image_id: bytes | None = None) -> dict:

@@ -18,7 +18,7 @@ from fourthgraph.bsv.transaction import Outpoint, Transaction
 from fourthgraph.replay.workflow import TestKeys
 
 from contract import SIGHASH, SettlementPolicy
-from lineage import encode_witness, load_policy, receipt_claim, verify_confirmed_receipt
+from lineage import encode_witness, load_policy, receipt_claim, select_witness_transactions, verify_confirmed_receipt
 from lineage_risc0 import Risc0Verifier
 from settlement_receipt import parse_outpoint
 
@@ -90,8 +90,8 @@ class LineageTest(unittest.TestCase):
             cls.transactions = {txid: Transaction.parse(bytes.fromhex(raw)) for txid, raw in json.load(archive).items()}
         cls.cases = {name: cls.transactions[entry["txid"]] for name, entry in report["cases"].items()}
 
-    def invoke(self, target, transactions):
-        witness = encode_witness(policy=self.policy, target=target, transactions=transactions)
+    def invoke(self, target, transactions, *, policy=None):
+        witness = encode_witness(policy=policy or self.policy, target=target, transactions=transactions)
         with TemporaryDirectory(prefix="colorroot-lineage-test-") as scratch:
             request = Path(scratch) / "witness.bin"
             journal = Path(scratch) / "journal.bin"
@@ -128,6 +128,34 @@ class LineageTest(unittest.TestCase):
                 missing = self.cases[parent_name].txid()
                 remaining = [tx for txid, tx in self.transactions.items() if txid != missing]
                 self.assert_lineage_rejected(target, remaining, "missing ancestor transaction")
+
+    def test_batch_lineage_uses_the_actual_slot_without_opening_the_batch_parent(self):
+        archive = ARCHIVE.parent / "v0.1.3"
+        policy = load_policy(archive / "settlement-profile.json")
+        cases = json.loads((archive / "regtest.json").read_bytes())["cases"]
+        with lzma.open(archive / "transactions.json.xz", "rt", encoding="utf-8") as raw:
+            transactions = {bytes.fromhex(txid)[::-1]: Transaction.parse(bytes.fromhex(wire))
+                            for txid, wire in json.load(raw).items()}
+        batch = transactions.pop(policy.verifier_funding_txid)
+        merged = transactions[bytes.fromhex(cases["merge"]["txid"])[::-1]]
+        target = Outpoint(merged.txid_wire(), 0)
+        selected = select_witness_transactions(policy, target, transactions)
+        self.assertNotIn(batch, selected)
+        passed, journal = self.invoke(target, selected, policy=policy)
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        self.assertEqual(journal, receipt_claim(policy, target, merged.outputs[0]))
+
+        respend = transactions[bytes.fromhex(cases["respend"]["txid"])[::-1]]
+        for changes, failure in (({"vout": 6}, "incorrect proof companion batch slot"),
+                                 ({"txid": bytes(32)}, "incorrect proof companion batch slot"),
+                                 ({"vout": 0}, "a verifier batch slot was consumed twice")):
+            with self.subTest(changes=changes):
+                changed = replace(respend, inputs=(*respend.inputs[:-1], replace(respend.inputs[-1], **changes)))
+                target = Outpoint(changed.txid_wire(), 0)
+                verdict, journal = self.invoke(target, (*selected, changed), policy=policy)
+                self.assertNotEqual(verdict.returncode, 0)
+                self.assertIn(failure, verdict.stderr)
+                self.assertIsNone(journal)
 
     def test_wrong_parent_output_index_rejects(self):
         merge = self.cases["merge"]

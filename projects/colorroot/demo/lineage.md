@@ -88,3 +88,5 @@ python projects/colorroot/demo/lineage_relay.py --output "$OUT/relay" \
 ```
 
 用 `--through issuance` 只复验已归档发行。用 `--through payment` 或 `--through respend` 运行至指定阶段。再次运行同一输出目录会先独立复验已存在的收据。全部已有回执的检查可省略出证工具，只提供已获准的 image ID 和验证器。每笔回执分别记录交易、证明和包含证据的字节数。CPU 出证环境可用 `COLORROOT_SEGMENT_PO2` 调整本地续证宿主的分段上限。 [演示入口](lineage_relay.py)
+
+CR03 批次演示使用 `v0.1.3` 归档及对应的本地批准头链、基础镜像和续证镜像。用 `lineage.py prepare` 构造见证时，CR03 从实际 `vin` 核对获准批次出点，见证省去整个批次资金交易。实测合并见证为 340,111 B，使用 3 个 zkVM 分段。旧版相同形状为 4,648,101 B 和 22 个分段。该结果来自 guest 执行与公开摘要复核。CR03 续跑需先生成本批次发行的独立基础收据。 [CR03 溯源镜像](../versions/v0.1.3/lineage-profile.json) · [执行记录](../versions/v0.1.3/lineage-execution.json)

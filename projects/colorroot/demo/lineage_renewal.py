@@ -8,8 +8,11 @@ from pathlib import Path
 from fourthgraph.bsv.native_payments import p2pkh_lock
 from fourthgraph.bsv.transaction import Outpoint, Output, Transaction, amount, hash256
 
-from contract import SettlementPolicy, open_token_lock, script_code, token_output
-from lineage import MAX_TX_BYTES, MAX_WITNESS_BYTES, _field, _outpoint_wire, load_policy, receipt_claim
+from contract import open_token_lock, token_output
+from lineage import (
+    MAX_TX_BYTES, MAX_WITNESS_BYTES, LineagePolicy, _field, _outpoint_wire, check_batch_companion,
+    load_policy, policy_script_code, receipt_claim,
+)
 from settlement_receipt import parse_outpoint
 
 
@@ -40,7 +43,7 @@ def _renewed_claim(images: bytes, claim: bytes) -> bytes:
     return hash256(CLAIM_DOMAIN + images + claim)
 
 
-def renewal_claim(*, policy: SettlementPolicy, target: Outpoint, output: Output,
+def renewal_claim(*, policy: LineagePolicy, target: Outpoint, output: Output,
                   renewal_image_id: bytes, base_image_id: bytes) -> bytes:
     """Derive the expected renewal journal from the exact received TxOut."""
     images = _checked_images(renewal_image_id, base_image_id)
@@ -66,7 +69,7 @@ def _parent_openings(policy, parents):
     return tuple(opened)
 
 
-def predecessor_claims(*, policy: SettlementPolicy, parents: tuple[ParentReceiptClaim, ...],
+def predecessor_claims(*, policy: LineagePolicy, parents: tuple[ParentReceiptClaim, ...],
                        renewal_image_id: bytes, base_image_id: bytes) -> tuple[tuple[bytes, bytes], ...]:
     """Derive the required predecessor image ID and journal for each receipt in vin order."""
     images = _checked_images(renewal_image_id, base_image_id)
@@ -97,7 +100,7 @@ def _colored_outputs(policy, transaction):
     return colored
 
 
-def encode_renewal_witness(*, policy: SettlementPolicy, target: Outpoint, transaction: Transaction,
+def encode_renewal_witness(*, policy: LineagePolicy, target: Outpoint, transaction: Transaction,
                            parents: tuple[ParentReceiptClaim, ...], renewal_image_id: bytes,
                            base_image_id: bytes) -> bytes:
     """Encode the finalized payment and parent openings for the shared recursive prover.
@@ -118,6 +121,7 @@ def encode_renewal_witness(*, policy: SettlementPolicy, target: Outpoint, transa
             or len(set(points)) != len(points) or policy.anchor in points
             or any(not txin.script or txin.sequence != 0xffffffff for txin in inputs)):
         raise ValueError("renewal requires distinct finalized transfer inputs")
+    check_batch_companion(policy, points[-1])
     colored_in = _parent_openings(policy, parents)
     if tuple(parent.outpoint for parent in parents) != points[:-2]:
         raise ValueError("predecessors must match all actual colored input outpoints in vin order")
@@ -131,7 +135,7 @@ def encode_renewal_witness(*, policy: SettlementPolicy, target: Outpoint, transa
 
     openings = b"".join(bytes([parent.kind]) + amount(token.sats) + token.owner_key
                         for parent, token in zip(parents, colored_in, strict=True))
-    body = WITNESS_DOMAIN + images + identity + target_wire + _field(script_code()) + _field(raw) + openings
+    body = WITNESS_DOMAIN + images + identity + target_wire + _field(policy_script_code(policy)) + _field(raw) + openings
     if len(body) > MAX_WITNESS_BYTES:
         raise ValueError("renewal witness exceeds the ColorRoot proof profile")
     return _field(body)

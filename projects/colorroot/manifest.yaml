@@ -11,6 +11,10 @@ entry_points:
     description:
       en: Bounded quantity predicates for issuance, transfer, split and merge.
       zh-CN: 发行、转移、拆分和合并的有界数量规则。
+  - name: forth/settlement-batch.fth
+    description:
+      en: Bind the actual verifier input to a preapproved batch slot.
+      zh-CN: 将实际验证器输入绑定到已批准的批次出点。
   - name: reference/payment_intent.py
     description:
       en: Build and audit a transfer body, budget the fee and request the sponsor signature.

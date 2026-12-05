@@ -14,8 +14,8 @@ from tempfile import TemporaryDirectory
 
 from fourthgraph.bsv.transaction import Outpoint, Transaction, hash256
 
-from contract import SUPPLY, SettlementPolicy, open_token_lock, token_output
-from lineage import load_policy
+from contract import SUPPLY, BatchSettlementPolicy, open_token_lock, token_output
+from lineage import LineagePolicy, check_batch_companion, load_policy
 from lineage_inclusion import verify_lineage_inclusion
 from lineage_renewal import BASE, RECURSIVE, ParentReceiptClaim, encode_renewal_witness, predecessor_claims, renewal_claim
 from settlement_receipt import parse_outpoint
@@ -81,7 +81,7 @@ def anchored_headers(archive: Path, pins: dict[int, str]) -> dict[int, str]:
     return trusted
 
 
-def plans(archive: Path, profile: SettlementPolicy, active_headers: dict[int, str],
+def plans(archive: Path, profile: LineagePolicy, active_headers: dict[int, str],
           through: str) -> tuple[PacketPlan, ...]:
     """Check the archived fixture independently against local header pins before proving."""
     report = _report(archive)
@@ -111,6 +111,8 @@ def plans(archive: Path, profile: SettlementPolicy, active_headers: dict[int, st
             expected_inputs = 4 if stage == "merge" else 3
             if len(tx.inputs) != expected_inputs:
                 raise ValueError(f"{stage}: wrong input count for the fixture")
+            companion = tx.inputs[-1]
+            check_batch_companion(profile, Outpoint(companion.txid, companion.vout))
             parents = tuple(Outpoint(item.txid, item.vout) for item in tx.inputs[:-2])
             if any(parent not in produced or parent in consumed for parent in parents) or len(set(parents)) != len(parents):
                 raise ValueError(f"{stage}: unrelated or already consumed parent outpoint")
@@ -165,7 +167,7 @@ def _receive(step: PacketPlan, proof: Path, args, block_hash: str) -> tuple[dict
 
 
 def _prove(step: PacketPlan, proof: Path, claims: tuple[ParentReceiptClaim, ...],
-           parent_proofs: tuple[Path, ...], profile: SettlementPolicy, args) -> dict:
+           parent_proofs: tuple[Path, ...], profile: LineagePolicy, args) -> dict:
     """Renew from verified receipt claims and the current transaction only."""
     if not all((args.renewal_host, args.r0vm, args.renewal_image)):
         raise ValueError(f"{step.label}: a new proof requires the renewal host, r0vm and renewal image")
@@ -192,6 +194,17 @@ def _prove(step: PacketPlan, proof: Path, claims: tuple[ParentReceiptClaim, ...]
 def run_relay(args) -> dict:
     """Publish one verified packet per outpoint and reuse only reverified proofs."""
     profile = load_policy(args.profile)
+    if isinstance(profile, BatchSettlementPolicy):
+        if args.base_image_id is None or args.active_headers is None:
+            raise ValueError("the batched relay requires a locally approved base image ID and archived header pins")
+    else:
+        if args.base_image_id is None:
+            base_profile = json.loads((BASE_ARCHIVE / "lineage-profile.json").read_bytes())
+            args.base_image_id = bytes.fromhex(base_profile["guest_image_id"])
+        if args.active_headers is None:
+            args.active_headers = BASE_ARCHIVE / "trusted-regtest-headers.json"
+        if args.base_receipt is None:
+            args.base_receipt = BASE_ARCHIVE / "issuance-receipt.bin.xz"
     active = anchored_headers(args.archive, load_headers(args.active_headers))
     steps = plans(args.archive, profile, active, args.through)
     cached = {}
@@ -226,6 +239,8 @@ def run_relay(args) -> dict:
         elif step.parents:
             received, inclusion_bytes, proof_hash = _receive(step, proof, args, block_hash)
         else:
+            if args.base_receipt is None:
+                raise ValueError("a new relay requires an issuance receipt for the approved base image")
             with TemporaryDirectory(dir=out) as scratch:
                 candidate = Path(scratch) / "receipt.bin"
                 seed = args.base_receipt.read_bytes()
@@ -267,8 +282,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, default=SETTLEMENT, help="confirmed settlement demo directory")
     parser.add_argument("--profile", type=Path, help="locally approved settlement profile")
-    parser.add_argument("--active-headers", type=Path, default=BASE_ARCHIVE / "trusted-regtest-headers.json")
-    parser.add_argument("--base-receipt", type=Path, default=BASE_ARCHIVE / "issuance-receipt.bin.xz")
+    parser.add_argument("--active-headers", type=Path, help="locally approved archived header pins")
+    parser.add_argument("--base-receipt", type=Path, help="issuance receipt for the locally approved base image")
     parser.add_argument("--base-image-id", type=bytes.fromhex, help="locally approved base guest")
     parser.add_argument("--checkpoint-verify", type=Path, required=True)
     parser.add_argument("--through", choices=STAGES, default="merge")
@@ -279,9 +294,6 @@ def main() -> None:
     args = parser.parse_args()
     if args.profile is None:
         args.profile = args.archive / "settlement-profile.json"
-    if args.base_image_id is None:
-        base = json.loads((BASE_ARCHIVE / "lineage-profile.json").read_bytes())
-        args.base_image_id = bytes.fromhex(base["guest_image_id"])
     if args.through != "issuance" and args.renewal_image_id is None:
         parser.error("renewal requires a locally approved image ID")
     for name, value in vars(args).items():

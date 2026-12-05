@@ -2,7 +2,7 @@
 
 [协议](../docs/spec.zh-CN.md) · [Protocol](../docs/spec.en.md) · [Proof build](proof/README.md) · [Confirmed issuance provenance](lineage.md)
 
-One colored satoshi is one CR. The demo issues a single 10,000-satoshi colored output. It makes a full payment and spends the exact received outpoint, splits the balance into 4,000 and 6,000 satoshis, transfers both outputs independently, and merges the resulting outputs back into 10,000 satoshis. Each holder signs their own input. The P2PKH sponsor pays the settlement fee and receives its ordinary BSV change. Each payment uses a separately funded zero-satoshi Groth16 verifier input.
+One colored satoshi is one CR. The demo issues a single 10,000-satoshi colored output. It makes a full payment and spends the exact received outpoint, splits the balance into 4,000 and 6,000 satoshis, transfers both outputs independently, and merges the resulting outputs back into 10,000 satoshis. Each holder signs their own input. The P2PKH sponsor pays the settlement fee and receives its ordinary BSV change. Each payment spends its own zero-satoshi Groth16 verifier output.
 
 From the repository root, install the pinned chain-gang engine, ECDSA fixture dependency, Go, Node.js, Circom 2.2.3 and snarkjs 0.7.6. Set `SPV_CHECKOUT` and `LINKER_CHECKOUT` to clean checkouts at the revisions in the proof build guide. Set `CIRCOM`, `SNARKJS` and `PTAU` to the executable and transcript paths. The P18 transcript is checked by SHA-256 before setup. [Proof build prerequisites](proof/README.md)
 
@@ -31,3 +31,25 @@ python projects/colorroot/demo/settlement_receipt.py "$demo/receipts/payment-0.j
   --vk "$demo/proof/colorroot_spend_view.TEST-ONLY.vk.json" --snarkjs "$SNARKJS" \
   --expected-outpoint "$EXPECTED_OUTPOINT" --expected-sats 10000 --expected-owner "$EXPECTED_OWNER_HEX"
 ```
+
+## Batch verifier funding
+
+Add `--batch-verifier` to the isolated regtest command and use a fresh output directory. The demo prepares one transaction with six approved zero-satoshi Groth16 verifier outputs before issuance. Its txid is recorded in the token lock. Each transfer commits to the actual verifier outpoint and spends a distinct slot. The holder witness and the settlement receipt carry the current payment without repeating the batch funding transaction.
+
+```bash
+bash tools/verify_node.sh --profile long-script -- \
+  python projects/colorroot/demo/lifecycle.py "${args[@]}" --mine --batch-verifier \
+  --output projects/colorroot/workspace/settlement-batch-regtest
+```
+
+To verify a batch receipt, use its local settlement profile, verifying key and `--batch-verifier-lock "$demo/proof/verifier.script"` with the receipt command above. The batch transaction and verifier lock are approved once at setup. All six slots can be consumed by the full demonstration. [Batch Forth covenant](../forth/settlement-batch.fth)
+
+BSV Node 1.2.3 mined the 1,697,888-byte batch funding transaction and all seven asset transactions. The fixed test fees were the same in both profiles. [Batch transactions](../versions/v0.1.3/regtest.json) · [Fee and byte comparison](../versions/v0.1.3/batch-comparison.json)
+
+| Settlement | Separate verifier funding | Batch verifier funding |
+| --- | ---: | ---: |
+| Full payment | 323,431 B | 34,192 B |
+| Split | 348,779 B | 55,460 B |
+| Merge | 1,279,348 B | 124,421 B |
+
+Using the same RISC Zero execution policy, the bounded merge witness went from 4,648,101 bytes and 22 segments to 340,111 bytes and 3 segments. These measurements cover guest execution. Generating the new succinct receipt is a separate step. [Lineage execution](../versions/v0.1.3/lineage-execution.json)

@@ -4,6 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const WITNESS_DOMAIN: &[u8] = b"ColorRoot/lineage-witness/v1\0";
 const CLAIM_DOMAIN: &[u8] = b"ColorRoot/confirmed-lineage/v1\0";
+const LEGACY_TAG: &[u8] = b"CR\x02";
+const BATCH_TAG: &[u8] = b"CR\x03";
+const VERIFIER_SLOTS: u32 = 6;
 const SUPPLY: u64 = 10_000;
 const MAX_MONEY: u64 = 2_100_000_000_000_000;
 const MAX_WITNESS_TXS: usize = 64;
@@ -146,6 +149,14 @@ fn p2pkh(script: &[u8]) -> bool {
     script.len() == 25 && script[..3] == [0x76, 0xa9, 0x14] && script[23..] == [0x88, 0xac]
 }
 
+fn check_identity_tag(identity: &[u8; 103]) -> Check<()> {
+    if identity.starts_with(LEGACY_TAG) || identity.starts_with(BATCH_TAG) {
+        Ok(())
+    } else {
+        Err("wrong ColorRoot covenant tag")
+    }
+}
+
 impl<'a> Graph<'a> {
     fn get(&self, point: &Point) -> Check<(&Tx<'a>, &Output<'a>)> {
         let tx = self.txs.get(&txid(point)).ok_or("missing ancestor transaction")?;
@@ -208,15 +219,34 @@ impl<'a> Graph<'a> {
         self.check_change(change, sponsor)
     }
 
+    fn check_batch_companion(&self, point: &Point) -> Check<()> {
+        if self.identity.starts_with(BATCH_TAG)
+            && (point[..32] != self.identity[71..]
+                || u32::from_le_bytes(point[32..].try_into().unwrap()) >= VERIFIER_SLOTS)
+        {
+            return Err("incorrect proof companion batch slot");
+        }
+        Ok(())
+    }
+
     fn transfer(&self, tx: &Tx, walk: &mut Traversal) -> Check<()> {
         if !matches!(tx.inputs.len(), 3 | 4) {
             return Err("no authorized issuance anchor and invalid transfer input shape");
         }
         let token_count = tx.inputs.len() - 2;
         let sponsor = self.ordinary(&tx.inputs[token_count].point)?;
-        let (_, companion) = self.get(&tx.inputs[token_count + 1].point)?;
-        if companion.value != 0 || (self.hash)(companion.script_field) != self.identity[71..] {
-            return Err("incorrect proof companion prevout");
+        let companion_point = &tx.inputs[token_count + 1].point;
+        if self.identity.starts_with(BATCH_TAG) {
+            // The locally approved batch txid identifies the verifier outputs on the adopted chain.
+            self.check_batch_companion(companion_point)?;
+            if !walk.consumed.insert(*companion_point) {
+                return Err("a verifier batch slot was consumed twice");
+            }
+        } else {
+            let (_, companion) = self.get(companion_point)?;
+            if companion.value != 0 || (self.hash)(companion.script_field) != self.identity[71..] {
+                return Err("incorrect proof companion prevout");
+            }
         }
         let mut colored_in = 0;
         for input in &tx.inputs[..token_count] {
@@ -291,9 +321,7 @@ pub fn prove_reachable(body: &[u8], hash: Sha256) -> Check<Hash> {
         return Err("wrong lineage witness domain");
     }
     let identity: [u8; 103] = r.array()?;
-    if identity[..3] != *b"CR\x02" {
-        return Err("wrong ColorRoot covenant tag");
-    }
+    check_identity_tag(&identity)?;
     let anchor = identity[3..39].try_into().unwrap();
     let point = r.array()?;
     let script_code = r.cut(32_768)?;

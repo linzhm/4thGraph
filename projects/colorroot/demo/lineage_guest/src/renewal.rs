@@ -1,8 +1,8 @@
 //! Recursively verify predecessor receipts while binding a new receipt to real transaction bytes.
 
 use super::{
-    p2pkh, sha256d, txid, Check, Cursor, Graph, Hash, Output, Point, Sha256, Tx, MAX_TX_BYTES,
-    MAX_WITNESS_BYTES,
+    check_identity_tag, p2pkh, sha256d, txid, Check, Cursor, Graph, Hash, Output, Point, Sha256,
+    Tx, MAX_TX_BYTES, MAX_WITNESS_BYTES,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -57,9 +57,7 @@ pub fn prove_renewal(
         return Err("renewal and base image IDs must differ");
     }
     let identity: [u8; 103] = r.array()?;
-    if identity[..3] != *b"CR\x02" {
-        return Err("wrong ColorRoot covenant tag");
-    }
+    check_identity_tag(&identity)?;
     let anchor: Point = identity[3..39].try_into().unwrap();
     let target: Point = r.array()?;
     let script_code = r.cut(32_768)?;
@@ -94,6 +92,7 @@ pub fn prove_renewal(
     }
     let current_claim = graph.claim(&target, chosen)?;
     let colored_in_count = tx.inputs.len() - 2;
+    graph.check_batch_companion(&tx.inputs[colored_in_count + 1].point)?;
     let mut colored_out_count = 0;
     let mut colored_out = 0;
     for output in &tx.outputs {

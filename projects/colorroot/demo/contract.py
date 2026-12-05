@@ -15,8 +15,11 @@ from fourthgraph.compiler.wordsets import script_word
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "forth" / "settlement.fth"
+BATCH_SOURCE = SOURCE.with_name("settlement-batch.fth")
 SIGHASH = FORKID | SIGHASH_ALL
 TAG = b"CR\x02"
+BATCH_TAG = b"CR\x03"
+BATCH_SLOTS = 6
 MAX_UNITS = SUPPLY = 10_000
 STATE_SIZE = 136
 SEPARATOR = asm("OP_CODESEPARATOR")
@@ -29,13 +32,43 @@ class SettlementPolicy:
     proof_lock_hash: bytes
 
     def identity(self) -> bytes:
-        if (not isinstance(self.anchor, Outpoint) or type(self.anchor.vout) is not int
-                or not 0 <= self.anchor.vout < 2**32
-                or any(type(digest) is not bytes or len(digest) != 32
-                       for digest in (self.anchor.txid, self.rule_id, self.proof_lock_hash))):
-            raise ValueError("invalid ColorRoot settlement policy identity")
-        return (TAG + self.anchor.txid + self.anchor.vout.to_bytes(4, "little")
-                + self.rule_id + self.proof_lock_hash)
+        return _identity(TAG, self.anchor, self.rule_id, self.proof_lock_hash)
+
+
+@dataclass(frozen=True)
+class BatchSettlementPolicy:
+    anchor: Outpoint
+    rule_id: bytes
+    verifier_funding_txid: bytes
+    proof_lock_hash: bytes
+
+    def identity(self) -> bytes:
+        if type(self.proof_lock_hash) is not bytes or len(self.proof_lock_hash) != 32:
+            raise ValueError("invalid approved verifier lock-field hash")
+        return _identity(BATCH_TAG, self.anchor, self.rule_id, self.verifier_funding_txid)
+
+    def approves_verifier(self, outpoint: Outpoint) -> bool:
+        return (outpoint.txid == self.verifier_funding_txid and type(outpoint.vout) is int
+                and 0 <= outpoint.vout < BATCH_SLOTS)
+
+
+def _identity(tag, anchor, rule_id, commitment):
+    if (not isinstance(anchor, Outpoint) or type(anchor.vout) is not int
+            or not 0 <= anchor.vout < 2**32
+            or any(type(digest) is not bytes or len(digest) != 32 for digest in (anchor.txid, rule_id, commitment))):
+        raise ValueError("invalid ColorRoot settlement policy identity")
+    return tag + anchor.txid + anchor.vout.to_bytes(4, "little") + rule_id + commitment
+
+
+def make_batch_policy(anchor: Outpoint, rule_id: bytes, batch: Transaction, verifier_lock: bytes) -> BatchSettlementPolicy:
+    """Pin a finalized funding transaction with six approved zero-satoshi verifier outputs."""
+    if type(verifier_lock) is not bytes or not verifier_lock:
+        raise ValueError("expected the approved verifier lock")
+    if batch.outputs[:BATCH_SLOTS] != (Output(0, verifier_lock),) * BATCH_SLOTS:
+        raise ValueError("batch must start with six approved zero-satoshi verifier outputs")
+    policy = BatchSettlementPolicy(anchor, rule_id, batch.txid_wire(), proof_field_hash(verifier_lock))
+    policy.identity()
+    return policy
 
 
 @dataclass(frozen=True)
@@ -56,7 +89,7 @@ def _native_context_required(_):
 
 
 @cache
-def script_code() -> bytes:
+def script_code(*, batched: bool = False) -> bytes:
     vocabulary = {
         "unsigned-le": script_word(
             "bytes", "cell", push(b"\x00") + asm("OP_CAT OP_BIN2NUM"),
@@ -71,27 +104,30 @@ def script_code() -> bytes:
             _native_context_required, may_fail=True,
         ),
     }
-    compiler = SourceCompiler(SOURCE.read_text(), vocabulary=vocabulary, source_path=SOURCE)
+    source = BATCH_SOURCE if batched else SOURCE
+    compiler = SourceCompiler(source.read_text(), vocabulary=vocabulary, source_path=source)
     lock = compile_word(compiler.words["settle"], "safe", check_input_ranges=False).script
-    code = asm("OP_DEPTH OP_8 OP_NUMEQUALVERIFY") + lock
+    depth = 7 if batched else 8
+    code = asm(f"OP_DEPTH OP_{depth} OP_NUMEQUALVERIFY") + lock
     if not 253 <= len(code) < 32_768 - STATE_SIZE - 3:
         raise ValueError("compiled token script is outside the demo CompactSize profile")
     return code
 
 
-def token_output(policy: SettlementPolicy, owner_key: bytes, value_sats: int) -> Output:
+def token_output(policy: SettlementPolicy | BatchSettlementPolicy, owner_key: bytes, value_sats: int) -> Output:
     if type(value_sats) is not int or not 1 <= value_sats <= MAX_UNITS or not is_compressed_public_key(owner_key):
         raise ValueError("invalid token satoshis or compressed holder key")
     return Output(value_sats, _token_script(policy, owner_key))
 
 
 def _token_script(policy, owner_key):
-    return push(policy.identity() + owner_key) + SEPARATOR + script_code()
+    return push(policy.identity() + owner_key) + SEPARATOR + script_code(batched=isinstance(policy, BatchSettlementPolicy))
 
 
-def decode_token_script(policy: SettlementPolicy, script: bytes) -> bytes | None:
+def decode_token_script(policy: SettlementPolicy | BatchSettlementPolicy, script: bytes) -> bytes | None:
     """Decode the holder from an exact approved token script."""
-    if not script.startswith(bytes((0x4c, STATE_SIZE)) + TAG):
+    tag = BATCH_TAG if isinstance(policy, BatchSettlementPolicy) else TAG
+    if not script.startswith(bytes((0x4c, STATE_SIZE)) + tag):
         return None
     owner = script[105:STATE_SIZE + 2]
     if not is_compressed_public_key(owner) or _token_script(policy, owner) != script:
@@ -99,7 +135,7 @@ def decode_token_script(policy: SettlementPolicy, script: bytes) -> bytes | None
     return owner
 
 
-def open_token_lock(policy: SettlementPolicy, output: Output) -> Token | None:
+def open_token_lock(policy: SettlementPolicy | BatchSettlementPolicy, output: Output) -> Token | None:
     """Open the holder and amount at a resolved TxOut."""
     owner = decode_token_script(policy, output.script)
     if owner is None:
@@ -110,7 +146,7 @@ def open_token_lock(policy: SettlementPolicy, output: Output) -> Token | None:
 
 
 def token_signing_request(tx: Transaction, vin: int, previous: tuple[UTXO, ...],
-                          policy: SettlementPolicy) -> SignRequest:
+                          policy: SettlementPolicy | BatchSettlementPolicy) -> SignRequest:
     """Create an ALL/ForkID holder request and exact previous-output openings."""
     count = len(tx.inputs)
     if count not in (3, 4) or len(previous) != count or not 0 <= vin < count - 2:
@@ -122,20 +158,27 @@ def token_signing_request(tx: Transaction, vin: int, previous: tuple[UTXO, ...],
     token = open_token_lock(policy, target.output)
     if token is None:
         raise ValueError("current input is not a ColorRoot token")
+    batched = isinstance(policy, BatchSettlementPolicy)
+    if batched and not policy.approves_verifier(proof.outpoint):
+        raise ValueError("proof vin does not spend an approved batch slot")
     if proof.output.value or proof_field_hash(proof.output.script) != policy.proof_lock_hash:
         raise ValueError("proof vin does not spend the approved zero-sat verifier")
     partner = previous[1 - vin].parent.serialize() if count == 4 else b""
     ordered = b"".join(output.serialize() for output in tx.outputs)
     points = b"".join(txin.outpoint() for txin in tx.inputs)
-    preimage = signing_preimage(tx, vin, target, script_code(), SIGHASH)
-    fields = (points, partner, sponsor.parent.serialize(), proof.parent.serialize(), ordered, preimage)
-    return signing_request("colorroot-sat-settlement", tx, vin, target, "holder", token.owner_key, SIGHASH,
-                           script_code(), fields)
+    code = script_code(batched=batched)
+    preimage = signing_preimage(tx, vin, target, code, SIGHASH)
+    parent = () if batched else (proof.parent.serialize(),)
+    fields = (points, partner, sponsor.parent.serialize(), *parent, ordered, preimage)
+    step = "colorroot-sat-batch-settlement" if batched else "colorroot-sat-settlement"
+    return signing_request(step, tx, vin, target, "holder", token.owner_key, SIGHASH, code, fields)
 
 
 def token_unlock(request: SignRequest, der_signature: bytes) -> bytes:
     """Insert the external holder signature before the ForkID preimage."""
-    if request.sighash != SIGHASH or request.authorizer != "holder" or len(request.witness_data) != 6:
+    sizes = {"colorroot-sat-settlement": 6, "colorroot-sat-batch-settlement": 5}
+    if (request.sighash != SIGHASH or request.authorizer != "holder"
+            or len(request.witness_data) != sizes.get(request.step)):
         raise ValueError("expected the token's ALL/ForkID holder request")
     *fields, preimage = request.witness_data
     return b"".join(push(field) for field in (*fields, der_signature + bytes([SIGHASH]), preimage))

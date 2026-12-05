@@ -1,0 +1,14 @@
+{
+  "guest_image": {
+    "bytes": 315320,
+    "file": "lineage-image.bin.xz",
+    "sha256": "c3c68a1ac425cd30e2e21a6c9636fabe2f7cc2c94f0118f30ea5fd3c6c2aed6d"
+  },
+  "guest_image_id": "04d53ad2b0f727e2b3843c0f4a34a66c96b18d6da91b99cba5ee3bbfd03fe1bb",
+  "network": "bsv-regtest",
+  "renewal_guest_image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+  "risc_zero_version": "3.1.0",
+  "scope": "CR03 archived batch lineage guest execution profile",
+  "settlement_profile": "settlement-profile.json",
+  "spv_tool_revision": "11c919ab9f87de22ddbbb94bf701f61f6ab2d874"
+}
