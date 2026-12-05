@@ -187,16 +187,54 @@ def run(toolchain, output):
     return result
 
 
+def run_testnet(toolchain, output):
+    sys.path.insert(0, str(toolchain / "src"))
+    try:
+        from testnet_evidence import TOOLCHAIN as CHAIN_TOOLCHAIN, preflight
+
+        head = subprocess.check_output(["git", "-C", str(toolchain), "rev-parse", "HEAD"], text=True)
+        changes = subprocess.check_output(["git", "-C", str(toolchain), "status", "--porcelain"], text=True)
+        require(head.strip() == CHAIN_TOOLCHAIN and not changes,
+                f"use a clean chain evidence checkout at {CHAIN_TOOLCHAIN}")
+        profile_path = ROOT / "testnet.json"
+        profile = json.loads(profile_path.read_bytes())
+        output.mkdir()
+        result = preflight(profile)
+        result["profile_sha256"] = sha256(profile_path.read_bytes()).hexdigest()
+        write_json(output / "testnet-preflight.json", result)
+        lines = ["# BSV testnet read-only preflight", "", f"Status **{result['status']}**."]
+        if result["status"] == "passed":
+            payment = result["known_payment"]
+            tip = result["sampled_provider_tip"]
+            lines.extend([
+                f"Provider tip sampled at height {tip['height']} with hash `{tip['hash']}`.",
+                f"Merkle inclusion checked for `{payment['outpoint']}` at the pinned checkpoint.",
+                "Depth at the sampled tip and current outpoint status are unknown.",
+            ])
+        else:
+            lines.append(f"Diagnostic `{result['diagnostic']}`.")
+        lines.append("Testnet Token receipt and onward spend are pending.")
+        (output / "testnet-preflight.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return result
+    finally:
+        sys.path.pop(0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--toolchain", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path, help="new directory for native 4thGraph receipts")
+    parser.add_argument("--testnet-preflight", action="store_true",
+                        help="opt in to read-only BSV testnet header and payment lookup")
     args = parser.parse_args()
     try:
-        result = run(args.toolchain.resolve(), args.output.resolve())
+        runner = run_testnet if args.testnet_preflight else run
+        result = runner(args.toolchain.resolve(), args.output.resolve())
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
+    if args.testnet_preflight and result["status"] != "passed":
+        parser.exit(2, f"testnet preflight {result['status']}; see {args.output / 'testnet-preflight.json'}\n")
 
 
 if __name__ == "__main__":
