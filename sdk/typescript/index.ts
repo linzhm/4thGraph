@@ -8,6 +8,7 @@ export interface Config {
 export interface Recognition {
   template: string;
   ownerHash160?: string;
+  ownerSha256?: string;
 }
 export type Signer = (...arguments_: Uint8Array[]) => Uint8Array;
 export interface Output {
@@ -95,8 +96,9 @@ export interface WalletRecognition extends Recognition {
   targetScriptSha256?: string;
   targetTxOutHash256?: string;
 }
-export type LockRequest = ({ publicKey: string; ownerHash160?: never } |
-  { ownerHash160: string; publicKey?: never }) & { valueSats?: string };
+export type LockRequest = ({ publicKey: string; ownerHash160?: never; ownerSha256?: never } |
+  { ownerHash160: string; publicKey?: never; ownerSha256?: never } |
+  { ownerSha256: string; publicKey?: never; ownerHash160?: never }) & { valueSats?: string };
 export interface InputRequest {
   prevout: Prevout;
   transaction: string;

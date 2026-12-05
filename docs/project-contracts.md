@@ -2,17 +2,20 @@
 
 [简体中文](project-contracts.zh-CN.md)
 
-A project package pairs exact Script bytes, parameter slots, signing anchors, a fixture set, and a project WASM module. The manifest identifies the build and spending paths. The host opens the package approved by its digest and checks the actual parent output before requesting authorization. R1 ordinary payment and PELS Counter are the two fixture projects.
+A project package pairs exact Script bytes, parameter slots, signing anchors, a fixture set, and a project WASM module. The manifest identifies the build and spending paths. The host opens the package approved by its digest and checks the actual parent output before requesting authorization.
 
 ```sh
 export PYTHONPATH=src:.
 python3 tools/build_project_contract.py p2pkh-r1 workspace/r1-package --verify
 python3 tools/build_project_contract.py pels-counter workspace/counter-package --verify
+4thg project-contract build p2pkh-p384 workspace/p384-package --verify
 ```
 
-Verification uses pinned chain-gang and the repository's offline fixture keys. `--smoke` uses fresh R1 keys in memory. `--with-bsv-node` also checks a configured local regtest node. The host requires Node.js for the WASI preview1 runtime. A public replay can verify the receipt with the approved manifest hash and the actual transactions recorded in the receipt.
+Verification uses pinned chain-gang and the repository's offline fixture keys. `--smoke` uses fresh payment keys in memory. `--with-bsv-node` also checks a configured local regtest node. The host requires Node.js for the WASI preview1 runtime. A public replay can verify the receipt with the approved manifest hash and the actual transactions recorded in the receipt. Install the checkout with `python -m pip install -e .` to use `4thg project-contract build` and `4thg project-contract verify`.
 
 The R1 package uses the frozen v0.6.0 ordinary-path Script. The builder checks its layout and hash against the approved wallet bundle and builds the WASM reactor independently. [Archived wallet bundle](../projects/p2pkh-r1/versions/v0.6.0/contract/manifest.json)
+
+The P-384 package compiles its fixed-width owner binding from Forth and exposes all 12 ForkID and Chronicle payment paths. The external signer returns an ASN.1 DER P-384 signature. Signed Chronicle paths take `chronicle_active` from the trusted chain context. An unpaired Chronicle SINGLE may prepare a manifest-approved ForkID companion and returns `companion: true`. [P-384 ABI and build commands](../projects/p2pkh-p384/docs/spec.en.md#4thgraph-and-the-wallet-abi)
 
 The generic ABI exposes `recognize`, `prepare_spend`, and `assemble_unlock`. Supply an explicit integer for `prevout.amount`, including zero. The module returns `MissingContext` when that amount is missing or `null`. R1 and PELS Counter use BIP143 ALL. The neutral settlement bundle pairs one exact lock with BIP143 ALL and Chronicle OTDA ALL. Each settlement path records its authenticated fields, signature anchor, chain context and witness layout. The host recalculates the selected preimage and the verifier replays both paths against the same actual fixture parent. PELS Counter advances modulo 2³². [Commands and failure cases](project-contracts.zh-CN.md) · [Host implementation](../src/fourthgraph/workflow/project_contract.py)
 

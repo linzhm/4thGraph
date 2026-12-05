@@ -13,12 +13,88 @@ from fourthgraph.bsv.transaction import Input, Output, Transaction
 CALLBACKS = {
     "p2pk-p2pkh-baseline": ("ecdsa-secp256k1", "digest", "der-low-s"),
     "p2pkh-r1": ("ecdsa-p256", "digest", "raw-rs"),
+    "p2pkh-p384": ("ecdsa-p384", "digest", "der"),
     "p2pkh-sm2": ("sm2", "message", "raw-rs"),
     "p2pkh-schnorr": ("schnorr-secp256k1", "message", "bip340"),
     "lamport-ots": ("lamport-ots", "digest", "raw"),
     "wots-plus": ("wots-plus", "digest", "raw"),
     "ml-dsa": ("pure-ml-dsa-44", "message", "raw"),
 }
+
+
+def p384_vectors(node, profiles):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    adapter_for("p2pkh-p384")
+    from p384_payment import CURRENT_TEMPLATE, HASH160_TEMPLATE, LEGACY_TEMPLATE
+
+    private = ec.derive_private_key(5, ec.SECP384R1())
+    key = private.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    for profile in (CURRENT_TEMPLATE, HASH160_TEMPLATE, LEGACY_TEMPLATE):
+        if not profiles or profile in profiles:
+            yield from p384_layout_vectors(node, private, key, profile)
+
+
+def p384_layout_vectors(node, private, key, profile):
+    from hashlib import new
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, utils
+    from fourthgraph.workflow.preimage_constructor import build as build_preimage
+    from fourthgraph.compiler.preimage import compile_preimage
+    from p384_payment import CURRENT_TEMPLATE, LEGACY_TEMPLATE, ORDINARY_CODE, authorization, lock_for_public_key, unlocking_script
+    from witness import forkid_constructor, reconstruction
+
+    lock = lock_for_public_key(key, template=profile)
+    owner = sha256(key).digest()
+    owner_field = "ownerSha256"
+    if profile != LEGACY_TEMPLATE:
+        owner = new("ripemd160", owner).digest()
+        owner_field = "ownerHash160"
+    funding = Transaction((Input(b"\x78" * 32, 0),), (Output(1, b"\x51"), Output(10_000, lock)))
+    cases = [(0x41, False, False, False), (0x41, True, False, False), (0xc2, False, False, False),
+             (0x61, False, True, True), (0x63, False, True, True)]
+    if profile == CURRENT_TEMPLATE:
+        cases.append((0x41, False, False, True))
+    for mode, sign_message, compress, active in cases:
+        tx = Transaction((Input(funding.txid_wire(), 1),), (Output(9_900, lock if compress else b"\x51"),), version=2)
+        auth = authorization(tx, 0, 10_000, mode)
+        payload = sha256(auth.preimage).digest() if sign_message else auth.digest()
+        digest_algorithm = hashes.SHA256() if sign_message else utils.Prehashed(hashes.SHA256())
+        der = private.sign(payload, ec.ECDSA(digest_algorithm, deterministic_signing=True))
+        witness = unlocking_script(auth, key, der, template=profile)
+        tail = witness[len(push(auth.preimage)):]
+        if compress:
+            if profile == CURRENT_TEMPLATE:
+                plan = compile_preimage(tx, 0, auth, (reconstruction(profile),), chronicle_active=True,
+                                        witness_tail_bytes=len(tail))
+                program = plan.program
+            else:
+                plan = build_preimage({
+                    "parent_hex": funding.serialize().hex(), "transaction_hex": tx.serialize().hex(), "input_index": 0,
+                    "sighash": mode, "script_code_hex": ORDINARY_CODE.hex(), "chronicle_active": active,
+                    "templates": [{"script_hex": lock.hex(), "fields": [{"offset": lock.index(owner), "length": len(owner)}]}],
+                    "witness_tail_bytes": len(tail),
+                })
+                program = bytes.fromhex(plan["program_hex"])
+            reconstructed = program + tail
+            assert len(reconstructed) < len(witness)
+            witness = reconstructed
+        elif profile == CURRENT_TEMPLATE and active:
+            witness = forkid_constructor(tx, 0, auth) + tail
+            assert len(witness) == 316
+        signed = tx.with_script(0, witness)
+        assert chain_verdict(signed, (funding,))
+        if node:
+            assert node.verdicts(signed, (funding,)) == [True]
+        yield {
+            "profile": profile, "lock": lock.hex(), "vout": 1,
+            "recognition": {"template": profile, owner_field: owner.hex()},
+            "request": {"funding": funding.serialize().hex(), "transaction": tx.serialize().hex(), "publicKey": key.hex(),
+                        "sighash": mode, "chronicleActive": active, "signMessage": sign_message, "compressOtda": compress},
+            "outputs": [{"script": out.script.hex(), "valueSats": str(out.value)} for out in tx.outputs],
+            "signature": der.hex(), "arguments": [payload.hex()], "signed": signed.serialize().hex(),
+        }
 
 
 def r1_vectors(project, directory, node, profiles=()):
@@ -148,6 +224,14 @@ def replay(project, rows):
         assert client.recognize(b"\x00" + lock[1:], public_key=key, **scoped) is None
         if (owner := row["recognition"].get("ownerHash160")) and not row.get("existingOutput"):
             assert client.create_lock(owner_hash160=bytes.fromhex(owner), **scoped) == lock
+        if owner := row["recognition"].get("ownerSha256"):
+            assert client.create_lock(owner_sha256=bytes.fromhex(owner)) == lock
+            try:
+                client.create_lock(owner_hash160=bytes.fromhex(owner[:40]))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("P-384 accepted a HASH160 owner commitment")
         if project == "p2pkh-r1-deferred":
             if row["profile"] == "v0.3.0" and request["sighash"] == 0x43:
                 assert WalletClient(project).create_lock(public_key=key, **scoped) == lock
@@ -218,8 +302,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     project, path, profiles = args.project, args.file.resolve(), args.profile
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if "REGTEST_COOKIE" in os.environ else None
-    rows = (list(r1_vectors(project, path.parent, node, profiles)) if project.startswith("p2pkh-r1")
-            else generate(project, node, profiles))
+    if project == "p2pkh-p384":
+        rows = list(p384_vectors(node, profiles))
+    elif project.startswith("p2pkh-r1"):
+        rows = list(r1_vectors(project, path.parent, node, profiles))
+    else:
+        rows = generate(project, node, profiles)
     if not rows or set(profiles).difference(row["profile"] for row in rows):
         parser.error(f"{project} has no vectors for one or more requested profiles")
     replay(project, rows)

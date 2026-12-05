@@ -380,6 +380,7 @@ LIBRARIES = {
             build_parameters=PELS_SUCCESSOR_BUILD_PARAMETERS,
             transaction_context=PELS_SUCCESSOR_TRANSACTION_CONTEXT),
     ), WALLET_BACKEND),
+    "std/wallet/r1-points": wallet_library("r1-points", (), accumulator="script"),
     "std/wallet/r1": wallet_library("r1", ("r1-lock",), accumulator="script", parameters=(
         ("owner-hash", "20-byte P-256 public-key hash"), ("optimize", "Select the R1 doubling rewrite"),
     )),

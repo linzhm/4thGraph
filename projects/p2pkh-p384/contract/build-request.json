@@ -1,0 +1,10 @@
+{
+  "schema": "4thgraph.build-request/1",
+  "source": "../forth/payment-lock-inverse.fth",
+  "kind": "script-builder",
+  "entry": "payment-lock",
+  "options": {"optimize": true},
+  "bindings": {
+    "owner-hash160": "0000000000000000000000000000000000000000"
+  }
+}

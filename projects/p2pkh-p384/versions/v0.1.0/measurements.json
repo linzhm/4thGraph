@@ -1,0 +1,7 @@
+{
+  "scope": "one input spending a synthetic P2PKH-P384 parent to one OP_1 output",
+  "sighash": "0x41",
+  "lock_bytes": 67064,
+  "unlock_bytes": 407,
+  "transaction_bytes": 470
+}

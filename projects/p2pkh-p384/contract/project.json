@@ -1,0 +1,25 @@
+{
+  "profile": "p2pkh-p384",
+  "template_version": "0.3.0",
+  "bundle_version": "0.4.0",
+  "role": "owner",
+  "signer": {
+    "algorithm": "ecdsa-p384",
+    "public_key_format": "sec1-uncompressed",
+    "payload_kind": "digest",
+    "digest": "sha256d-preimage",
+    "signature_format": "der",
+    "max_signature_bytes": 104
+  },
+  "module": "holder.wasm",
+  "parameters": [
+    {
+      "name": "owner_hash160",
+      "offset": 331,
+      "length": 20
+    }
+  ],
+  "fixture": "p384-payment-hash160-inverse",
+  "witness_payload_bytes": 193,
+  "optional_exports": ["build_lock"]
+}

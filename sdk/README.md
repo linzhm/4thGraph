@@ -32,6 +32,7 @@ Expect template `p2pkh`, a 25-byte locking script, and a transaction ID. The exa
 | --- | --- | --- |
 | Native P2PK and P2PKH | secp256k1 digest, low-S DER | [Native SDK](../projects/p2pk-p2pkh-baseline/docs/sdk.en.md#quickstart) |
 | P2PKH-R1 | P-256 digest or device-hashed message, 64-byte `r ∥ s` | [R1 SDK](../projects/p2pkh-r1/docs/sdk.en.md#quickstart) |
+| P2PKH-P384 | 32-byte digest or SHA-256 message for the signer, DER | [P-384 SDK](../projects/p2pkh-p384/docs/sdk.en.md#quickstart) |
 | P2PKH-R1-Deferred | Activation builds the unlocking script from the committed R1 output | [Deferred SDK](../projects/p2pkh-r1-deferred/docs/sdk.en.md#quickstart) |
 | P2PKH-SM2 | SM2 message and user ID, 64-byte `r ∥ s` or DER SignedData | [SM2 SDK](../projects/p2pkh-sm2/docs/sdk.en.md#quickstart) |
 | P2PKH-Schnorr | 32-byte BSV transaction message, 64-byte BIP340 signature | [Schnorr SDK](../projects/p2pkh-schnorr/docs/sdk.en.md#quickstart) |

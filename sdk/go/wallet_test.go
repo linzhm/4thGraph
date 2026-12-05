@@ -63,6 +63,12 @@ func TestWalletReplay(t *testing.T) {
 					t.Fatalf("incorrect owner lock: %v", err)
 				}
 			}
+			if recognized.OwnerSHA256 != "" && !row.ExistingOutput {
+				byOwner, err := wallet.CreateLock(ctx, LockRequest{OwnerSHA256: recognized.OwnerSHA256, ValueSats: value})
+				if err != nil || byOwner != lock {
+					t.Fatalf("incorrect SHA-256 owner lock: %v", err)
+				}
+			}
 			if row.Signature == nil {
 				request := Activation{Prevout: prevout, Transaction: row.Request.Transaction, InputIndex: row.Request.InputIndex,
 					Sighash: row.Request.Sighash, ChronicleActive: row.Request.ChronicleActive}

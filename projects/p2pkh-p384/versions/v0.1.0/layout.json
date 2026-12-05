@@ -1,0 +1,9 @@
+{
+  "lock_bytes": 67064,
+  "owner_offset": 331,
+  "owner_bytes": 32,
+  "zero_owner_sha256": "0dce240e2eab0842fac147d3da4ad84bff04b88b5d8aa14b43342af4cb107984",
+  "ordinary_script_code": "616168ac",
+  "companion_script_code": "636161ad67ab616168ac",
+  "payload_bytes": 241
+}

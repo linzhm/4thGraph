@@ -2,7 +2,7 @@
 
 [English](project-contracts.md)
 
-项目包将已编译的精确 Script、清单及对应 WASM 配对。下面以 R1 普通付款和 PELS Counter 为两个应用示例。
+项目包将已编译的精确 Script、清单及对应 WASM 配对。R1、P-384 和 PELS Counter 各有对应的项目包。
 
 ### 做一次构造测试
 
@@ -15,12 +15,15 @@ export PYTHONPATH=src:.
 python tools/build_project_contract.py p2pkh-r1 workspace/holder --smoke
 ```
 
-`workspace/holder/smoke.json` 记录临时密钥这一轮的结果。冷构建相同工具、源码与参数得到相同 Script、模块与 manifest。临时密钥每轮不同，因此公钥、实例化的锁和交易也会不同。可重复的回归使用固定公开测试密钥或该路径约定的无签名见证。下面两条命令重建包，实跑固定夹具，将签后交易与实际父交易交给 chain-gang 并生成 `receipt.json`。
+`workspace/holder/smoke.json` 记录临时密钥这一轮的结果。冷构建相同工具、源码与参数得到相同 Script、模块与 manifest。临时密钥每轮不同，因此公钥、实例化的锁和交易也会不同。可重复的回归使用固定公开测试密钥或该路径约定的无签名见证。下面的命令重建包，实跑固定夹具，将签后交易与实际父交易交给 chain-gang 并生成 `receipt.json`。
 
 ```sh
 python tools/build_project_contract.py p2pkh-r1 workspace/holder --verify
 python tools/build_project_contract.py pels-counter workspace/counter --verify
+4thg project-contract build p2pkh-p384 workspace/p384-holder --verify
 ```
+
+用 `python -m pip install -e .` 安装源码检出后，可以使用 `4thg project-contract build` 和 `4thg project-contract verify`。P-384 从 Forth 编译定宽收款承诺的锁，WASM 支持全部 12 种 ForkID 和 Chronicle 付款路径。宿主签名器返回 ASN.1 DER 编码的 P-384 签名。签名型 Chronicle 路径从可信链环境取得 `chronicle_active`。无配对 Chronicle SINGLE 可使用清单批准的 ForkID 伴随原像，此时准备结果包含 `companion: true`。 [P-384 ABI 与构建命令](../projects/p2pkh-p384/docs/spec.zh-CN.md#4thgraph-和钱包-abi)
 
 下面的命令用保存的公开材料重放签后交易。也可对 `smoke.json` 做相同重放。批准值来自仓库中这版 R1 包的清单。可用 `--public-key HEX` 指定本地选定的公开身份。默认实跑及重放的级别均为 `chain-only`，引擎判定中的 `bsv_node` 记录为 `not_run`。
 
