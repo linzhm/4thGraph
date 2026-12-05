@@ -96,7 +96,7 @@ def authorization(tx, index, previous_amount, sighash=DEFAULT_SIGHASH):
                                  ordinary_code=ORDINARY_CODE, companion_code=COMPANION_CODE)
 
 
-def unlocking_script(auth, public_key, signature_der, *, template=HASH160_TEMPLATE):
+def unlocking_script(auth, public_key, signature_der, *, template=CURRENT_TEMPLATE):
     """Check an external DER signature, then encode the canonical witness."""
     if template not in TEMPLATES:
         raise ValueError('unsupported P-384 lock template')

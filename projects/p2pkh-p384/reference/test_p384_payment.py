@@ -120,6 +120,7 @@ class P384PaymentTests(unittest.TestCase):
             return high_s
 
         signed = sign_payment(self.funding.serialize(), 0, outputs, 2_000, self.public, external_signer)
+        self.assertEqual(unlocking_script(auth, self.public, high_s), signed.inputs[0].script)
         self.check(signed, (self.funding,), [True])
         self.check(signed, (self.funding,), [True], chronicle=False)
         start = len(push(auth.preimage)) + 2  # OP_PUSHDATA1 and the 193-byte length.
