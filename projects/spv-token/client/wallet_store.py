@@ -8,7 +8,7 @@ import sqlite3
 from lifecycle import integer, wire
 from managed_lifecycle import ManagedPrepared
 from proof_lineage import ACTIVE_STATE, MANAGED_STATE, parse_outpoint, verify_lineage
-from shared.transaction import hash256
+from shared.transaction import Transaction, hash256
 from spv_payment import RegtestHeaderChain
 from wallet_receipt import BlockInclusion
 
@@ -22,11 +22,11 @@ def normalize_outpoint(value):
     return f"{txid[::-1].hex()}:{vout}"
 
 
-def checked_receipt(policy, expectation, requests):
+def checked_receipt(policy, expectation, requests, *, wallet_checkpoints=None):
     if (policy.get("network") not in ("regtest", "testnet") or policy.get("state_encoding") not in (MANAGED_STATE, ACTIVE_STATE)
             or expectation.get("kind") != "token"):
         raise ValueError("wallet storage requires a supported Demo-70 token expectation and explicit network")
-    verified = verify_lineage(policy, expectation, requests)
+    verified = verify_lineage(policy, expectation, requests, wallet_checkpoints=wallet_checkpoints)
     profile = policy.get("profile")
     if profile is not None:
         if sha256(canonical(profile).encode()).hexdigest() != verified["profile_sha256"]:
@@ -56,7 +56,13 @@ def load_coin(path, outpoint):
     if not path.is_file():
         raise ValueError("wallet database does not exist")
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        row = db.execute("SELECT receipt FROM token_receipts WHERE outpoint = ?", (outpoint,)).fetchone()
+        row = None
+        if has_table(db, "token_receipts"):
+            row = db.execute("SELECT receipt FROM token_receipts WHERE outpoint = ?", (outpoint,)).fetchone()
+        if row is None and has_table(db, "verified_checkpoints"):
+            saved = load_checkpoint(db, outpoint)
+            if saved is not None:
+                return saved, saved["verified"]
     if row is None:
         raise ValueError("exact token outpoint is not in this wallet")
     record = json.loads(row[0])
@@ -64,6 +70,62 @@ def load_coin(path, outpoint):
     if verified["outpoint"] != outpoint:
         raise ValueError("stored receipt does not match the wallet outpoint")
     return record, verified
+
+
+def has_table(db, name):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
+def load_checkpoint(db, outpoint):
+    row = db.execute("SELECT receipt FROM verified_checkpoints WHERE outpoint = ?", (outpoint,)).fetchone()
+    return None if row is None else json.loads(row[0])
+
+
+def save_checkpoint(path, policy, raw, verified, evidence):
+    # This table is local wallet state. Checkpoints are created by a replay, never imported from another wallet.
+    txid, vout = parse_outpoint(verified["outpoint"])
+    tx = Transaction.parse(wire(raw))
+    if tx.txid_wire() != txid or vout >= len(tx.outputs):
+        raise ValueError("checkpoint output differs from the verified outpoint")
+    verified = {**verified, "stages": [verified["stages"][-1]],
+                "output_sha256": sha256(tx.outputs[vout].serialize()).hexdigest(), "checkpoint_evidence": evidence}
+    record = {"policy": policy, "requests": [{"transaction_hex": raw}], "verified": verified}
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS verified_checkpoints(outpoint TEXT PRIMARY KEY, receipt TEXT NOT NULL) WITHOUT ROWID")
+        added = db.execute("INSERT INTO verified_checkpoints VALUES (?, ?) ON CONFLICT(outpoint) DO NOTHING",
+                           (verified["outpoint"], canonical(record))).rowcount == 1
+        if not added:
+            saved = load_checkpoint(db, verified["outpoint"])
+            if (saved["policy"] != policy or saved["verified"]["stages"] != verified["stages"]
+                    or saved["verified"]["output_sha256"] != verified["output_sha256"]):
+                raise ValueError("the wallet already has a different checkpoint for this outpoint")
+    return {**verified, "wallet_checkpoint": "added" if added else "already_known"}
+
+
+def checkpoint_coin(path, outpoint):
+    record, verified = load_coin(path, outpoint)
+    evidence = verified.get("checkpoint_evidence", "issuance-lineage-replay")
+    return save_checkpoint(path, record["policy"], record["requests"][-1]["transaction_hex"], verified, evidence)
+
+
+def renew_coin(path, policy, expectation, request):
+    tx = Transaction.parse(wire(request["transaction_hex"]))
+    if not path.is_file():
+        raise ValueError("wallet database does not exist")
+    checkpoints = {}
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        if not has_table(db, "verified_checkpoints"):
+            raise ValueError("wallet contains no locally verified checkpoints")
+        for txin in tx.inputs[:-1]:
+            outpoint = f"{txin.txid[::-1].hex()}:{txin.vout}"
+            checkpoint = load_checkpoint(db, outpoint)
+            if checkpoint is None:
+                raise ValueError(f"missing wallet checkpoint for token input {outpoint}")
+            if checkpoint["policy"] != policy or checkpoint["verified"]["outpoint"] != outpoint:
+                raise ValueError(f"wallet checkpoint differs from the selected policy or outpoint {outpoint}")
+            checkpoints[outpoint] = checkpoint["verified"]
+    verified = checked_receipt(policy, expectation, [request], wallet_checkpoints=checkpoints)
+    return save_checkpoint(path, policy, request["transaction_hex"], verified, "direct-parent-script-replay")
 
 
 def observed_at_tip(view, tip_hash, outpoint):

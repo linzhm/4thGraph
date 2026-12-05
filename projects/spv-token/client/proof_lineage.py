@@ -37,8 +37,10 @@ def token_state(output, code_hash, *, managed, active_only=False):
     return {"owner": owner, "units": integer(script[34], minimum=1, maximum=70 if active_only else 255)}
 
 
-def verify_lineage(policy, expectation, requests):
-    if policy["schema"] != POLICY_SCHEMA or len(requests) < 3:
+def verify_lineage(policy, expectation, requests, *, wallet_checkpoints=None):
+    """Verify from the issuance anchor or from checkpoints read from this wallet's database."""
+    renewing = wallet_checkpoints is not None
+    if policy["schema"] != POLICY_SCHEMA or (len(requests) != 1 if renewing else len(requests) < 3):
         raise ValueError("expected the Demo-70 policy and ordered issuance-right, mint and proof spends")
     anchor = parse_outpoint(policy["anchor"])
     code = wire(policy["token_code_sha256"], 32)
@@ -74,7 +76,7 @@ def verify_lineage(policy, expectation, requests):
     replayed = {}
     seen_inputs = set()
     stages = []
-    rights = []
+    rights = set()
     used_merge_verifier = False
     for index, request in enumerate(requests):
         request_activation = integer(request["activation_height"], maximum=MAX_UINT32)
@@ -92,7 +94,10 @@ def verify_lineage(policy, expectation, requests):
         parent_bytes = tuple(wire(p) for p in request["parents"])
         input_count = len(spend.inputs)
         max_inputs = 3 if merge_verifier is not None else 2
-        allowed_inputs = input_count == 1 if index == 0 else 1 <= input_count <= max_inputs
+        if renewing:
+            allowed_inputs = 2 <= input_count <= max_inputs
+        else:
+            allowed_inputs = input_count == 1 if index == 0 else 1 <= input_count <= max_inputs
         if not allowed_inputs or len(parent_bytes) != input_count or len(heights) != input_count:
             raise ValueError("unexpected number of inputs, parents or creation heights for the lineage stage")
         proof_spend = input_count > 1
@@ -110,7 +115,19 @@ def verify_lineage(policy, expectation, requests):
             seen_inputs.add(outpoint)
 
         source_txids = ()
-        if index == 0:
+        if renewing:
+            for txin, parent, height in zip(spend.inputs[:-1], parents[:-1], heights[:-1], strict=True):
+                outpoint = f"{txin.txid[::-1].hex()}:{txin.vout}"
+                checkpoint = wallet_checkpoints.get(outpoint)
+                if checkpoint is None:
+                    raise ValueError(f"missing wallet checkpoint for token input {outpoint}")
+                if (checkpoint["stages"][-1]["replay_height"] != height
+                        or checkpoint["output_sha256"] != sha256(parent.outputs[txin.vout].serialize()).hexdigest()):
+                    raise ValueError(f"direct parent differs from the wallet checkpoint for {outpoint}")
+                if "issuance_right" in checkpoint:
+                    rights.add(checkpoint["issuance_right"])
+                rights.update(checkpoint.get("issuance_rights", ()))
+        elif index == 0:
             token_input = spend.inputs[0]
             if (token_input.txid, token_input.vout) != anchor:
                 raise ValueError("issuance does not spend the approved anchor")
@@ -129,7 +146,7 @@ def verify_lineage(policy, expectation, requests):
         if index and not proof_spend:
             if token_state(spend.outputs[0], code, managed=managed, active_only=active_only).get("frozen"):
                 raise ValueError("managed tokens must be minted in the active state")
-            rights.append(f"{rights_txid[::-1].hex()}:{spend.inputs[0].vout}")
+            rights.add(f"{rights_txid[::-1].hex()}:{spend.inputs[0].vout}")
         if proof_spend:
             for txin, parent in zip(spend.inputs[:-1], parents[:-1], strict=True):
                 token_state(parent.outputs[txin.vout], code, managed=managed, active_only=active_only)
@@ -172,9 +189,13 @@ def verify_lineage(policy, expectation, requests):
                 "script": "verified", "inclusion": "unchecked", "current_spend": "unknown", "stages": stages}
     if right_count > 1:
         if len(rights) == 1:
-            verified["issuance_right"] = rights[0]
+            verified["issuance_right"] = next(iter(rights))
         else:
             verified["issuance_rights"] = sorted(rights)
     if used_merge_verifier:
         verified["merge_verifier_lock_sha256"] = merge_verifier.hex()
+    if renewing:
+        verified.update(scope="wallet-local-parent-checkpoints", output_sha256=sha256(selected.serialize()).hexdigest(),
+                        ancestor_transactions_replayed=0,
+                        execution_verifier_lock_sha256=(merge_verifier if used_merge_verifier else verifier).hex())
     return verified
