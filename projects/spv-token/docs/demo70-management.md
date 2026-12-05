@@ -64,6 +64,8 @@ The budget profile pins the companion output amount in the holder Script, ForkID
 
 With the prior budgeted run as `$OUTPUT`, use a CLI that supports native deployment preflight. The replay checks the original signed bytes against the actual current outputs and node Scripts on a fresh peerless BSV regtest. The runner submits to that isolated node after recording the read-only verdict and exports fresh block and onward outpoint evidence. The CLI's Testnet network and checkpoint checks remain part of the public entry point.
 
+The replay also obtains the onward transaction's Merkle receipt via the node RPC and exports a spent parent's receipt from its signed bytes and height. It verifies both packets through the managed recipient path against the same adopted tip. The resulting `onward.receipt.json` and `source.receipt.json` use the same format as `testnet-receipt`.
+
 ```sh
 PYTHONPATH="projects/spv-token/acceptance:projects/spv-token/reference:projects/spv-token/recursion:projects/groth16/reference:.:$TOOLCHAIN/src" \
   bash shared/verify_node.sh --profile raised -- \

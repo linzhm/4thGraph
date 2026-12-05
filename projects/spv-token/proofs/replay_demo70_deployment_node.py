@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 from demo70_regtest import ManagedRegtest
+from replay_demo70_regtest_wallet import CAROL, DAVE
 from shared.transaction import Transaction
 
 
@@ -35,7 +36,8 @@ class RegtestPreflight:
         self.methods = []
 
     def rpc(self, method, *params):
-        require(method in ("gettxout", "getmempoolinfo", "verifyscript", "getrawtransaction"),
+        require(method in ("gettxout", "getmempoolinfo", "verifyscript", "getrawtransaction", "getblockhash",
+                           "getblockheader", "getmerkleproof2"),
                 f"unexpected method in read-only deployment preflight: {method}")
         self.methods.append(method)
         return self.transport.rpc(method, *params)
@@ -46,6 +48,17 @@ class RegtestPreflight:
 
     def ensure_tip(self):
         require(self.transport.rpc("getbestblockhash") == self.tip, "regtest tip changed during preflight")
+
+    def block_at(self, height):
+        return self.transport.block_at(height)
+
+    def header(self, block):
+        return self.transport.header(block)
+
+    def observe(self, transaction, vout):
+        from testnet_rpc import observe_outpoint
+
+        return observe_outpoint(self, transaction, vout)
 
 
 def run(cli, evidence, out):
@@ -66,13 +79,14 @@ def run(cli, evidence, out):
     # Import the same adapter packaged with the CLI. The test passes it only an isolated regtest RPC.
     sys.path[:0] = [str(cli / "projects/spv-token/client"), str(cli / "projects/spv-token/reference"),
                    str(cli / "projects/spv-token/recursion"), str(cli)]
-    from managed_testnet import submit_managed
-    from testnet_rpc import BsvRpc
+    from managed_testnet import live_receipt, submit_managed
+    from testnet_rpc import BsvRpc, export_probe
 
     transport = BsvRpc(node.rpc.url, Path(os.environ["REGTEST_COOKIE"]))
     native = {operation["txid"]: operation for operation in deployment["operations"].values()}
     native_count = 0
     stages, received = {}, None
+    receipts = None
     restored = None
     for name, previous_run in order[1:]:
         directory = out / name
@@ -118,10 +132,30 @@ def run(cli, evidence, out):
             received = {"received": node.wallet_view(tx, 0), "source": node.wallet_view(restored, 0, spender=tx)}
             require(received["received"]["observation"]["status"] == "unspent"
                     and received["source"]["observation"]["status"] == "spent", "missing actual payment or re-spend evidence")
+            snapshot = RegtestPreflight(transport)
+            onward = export_probe(snapshot, tx.txid())
+            source_height = stages["unfreeze-carol"]["mined"]["height"]
+            source = export_probe(snapshot, restored.txid(), height=source_height, raw=restored.serialize())
+            require(snapshot.methods.count("getrawtransaction") == 1 and snapshot.methods.count("getmerkleproof2") == 2,
+                    "a supplied signed source transaction must need only its Merkle proof")
+            requests = [read(evidence / report["cases"][stage]["spend_request"])
+                        for stage in report["lineage_replay"][:report["lineage_replay"].index(name) + 1]]
+            verified = live_receipt(snapshot, policy, {"outpoint": f"{tx.txid()}:0", "kind": "token", "units": 18,
+                                                       "owner": DAVE, "frozen": False}, requests, onward)
+            spent = live_receipt(snapshot, policy, {"outpoint": f"{restored.txid()}:0", "kind": "token", "units": 18,
+                                                    "owner": CAROL, "frozen": False}, requests[:-1], source, onward)
+            require(verified["inclusion"] == "verified" and verified["current_spend"] == "unspent"
+                    and spent["current_spend"] == "spent" and spent["observation_source"] == "included-spending-proof",
+                    "exported Merkle receipts must independently verify inclusion and exact re-spend")
+            save(out / "onward.receipt.json", onward)
+            save(out / "source.receipt.json", source)
+            receipts = {"received": verified, "source": spent, "rpc_methods": snapshot.methods}
 
     require(native_count == 9 and len(stages) == 15 and received is not None, "expected the complete signed budget lifecycle")
+    require(receipts is not None, "expected the receipt export and independent reuse")
     return {"scope": "isolated-regtest-node-admission", "native_preflight_count": native_count,
-            "proof_preflight_count": len(stages) - native_count, "stages": stages, "onward_wallet_views": received}
+            "proof_preflight_count": len(stages) - native_count, "stages": stages, "onward_wallet_views": received,
+            "exported_receipts": receipts}
 
 
 def main():
