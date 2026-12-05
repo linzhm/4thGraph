@@ -44,3 +44,18 @@ python projects/spv-token/proofs/replay_demo70_regtest_wallet.py \
 Add `--signed-funding` to the same isolated management run to select `demo-70-issued-proof-managed-p2pkh-v1`. All staged capital outputs use a standard P2PKH lock. The node checks each capital signature, and the token lock authenticates the exact verifier funding transaction and its output Script. The verifier output retains the fixed value committed by this profile. The run exports the deployment manifest and native signing inputs in `deployment.operator.json`.
 
 The independent CLI prepares and assembles the same anchor funding, issuer-rights spend, mint and verifier funding transactions from their exact inputs, commitments and external signatures. Running the wallet replay also checks the managed settlement and onward receipt using the node's original Merkle evidence. The profile is exercised with test-only proving artifacts and the isolated raised-limit fee policy. Qualifying the actual funded public Testnet route remains under [#233](https://github.com/linzhm/4thGraph/issues/233).
+
+### Managed fee budget
+
+For the signed P2PKH fixture, add `--fee-budget "$BUDGET"` and use `shared/verify_node.sh --profile raised` to run with the isolated node's 500 satoshi/kB mining fee setting. The budget file for the verified run was:
+
+```json
+{
+  "companion_satoshis": 200000,
+  "companion_funding_fee_satoshis": 150000,
+  "issuance_anchor_satoshis": 13000,
+  "issuance_right_satoshis": 5000
+}
+```
+
+The budget profile pins the companion output amount in the holder Script, ForkID signing view and Groth16 circuit. The issuer's anchor and right amounts preserve explicit fees for the native issuance transactions. Each companion's funding fee is paid by its P2PKH input. The fixture records the byte size and fee of every actual mined transaction. This test uses the isolated node's raised Script time limits and test-only keys. Public Testnet uses the fee and validation policy of the operator's selected node. [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
