@@ -53,3 +53,25 @@ python projects/colorroot/demo/lineage_risc0.py --toolchain "$CR_RISC0_TOOLS" pr
 ```
 
 归档镜像的批准 ID 与 SHA-256 记录在策略文件。原生测试用同一份 Rust 溯源关系验证发行、异父分支与合并，并拒绝替换祖先索引、缺少任一父币、同锁同金额的假发行以及分支双花。证明配置最多使用 64 笔前序数据和 8 MiB 见证。新的收据由支付方重新读取所需交易生成。 [策略文件](../versions/v0.1.2/lineage-profile.json) · [溯源测试](test_lineage.py)
+
+## 递归续证试验
+
+续证发送端从本笔定稿交易提取实际代币输入，为每个输入按 `vin` 顺序指定一份获准的前序收据。当前定稿交易仍按原始字节参与哈希。算法只读取本笔定稿交易及前序收据与输出字段。原始结算见证本身可能包含直接父数据。钱包核验外层续证 image ID，并用同一个 ID 和获准的基础 image ID 重建 journal。合并续证必须核对两个前序声明。
+
+用 `lineage_risc0.py --toolchain "$CR_RISC0_TOOLS" build --renewal --build-dir "$BUILD"` 构建续证镜像。`parents.json` 是按实际代币输入排序的 JSON 数组，每个对象包括 `kind`、`outpoint`、`colored_sats`、`owner_key` 和 `receipt`。`kind` 为 `0` 表示基础溯源收据，为 `1` 表示续证收据。`receipt` 可使用相对于该 JSON 的路径。
+
+```bash
+python projects/colorroot/demo/lineage_renewal.py --profile "$PROFILE" \
+  --transaction "$CURRENT_TX" --target "$TARGET" --parents "$PARENTS" \
+  --renewal-image-id "$RENEWAL_IMAGE_ID" --base-image-id "$BASE_IMAGE_ID" --output "$OUT"
+cargo build --locked --manifest-path projects/colorroot/demo/lineage_guest/renewal_host/Cargo.toml
+host=projects/colorroot/demo/lineage_guest/renewal_host/target/debug/colorroot-renewal-host
+"$host" execute "$R0VM" "$BUILD/renewal-image.bin" "$OUT/witness.bin" \
+  "$OUT/journal.bin" "$RENEWAL_IMAGE_ID" - "$OUT/assumptions.json"
+"$host" prove "$R0VM" "$BUILD/renewal-image.bin" "$OUT/witness.bin" \
+  "$OUT/journal.bin" "$RENEWAL_IMAGE_ID" "$OUT/renewed-receipt.bin" "$OUT/assumptions.json"
+```
+
+收款端用 `lineage.py verify` 核验续证收据时，将 `--approved-image-id` 设为续证 image ID，并增加 `--approved-base-image-id`。
+
+第一笔真实付款已在 RISC Zero 执行阶段消费归档的发行收据，得到与收款端一致的 journal。去掉该收据，运行时会拒绝前序证明。完整续证证明与收款复验待完成。 [续证接口](lineage_renewal.py) · [续证 guest](lineage_guest/zkvm/src/bin/colorroot-lineage-renewal-guest.rs)

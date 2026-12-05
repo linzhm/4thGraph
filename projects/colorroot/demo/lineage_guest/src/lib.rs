@@ -316,14 +316,7 @@ pub fn prove_reachable(body: &[u8], hash: Sha256) -> Check<Hash> {
     }
     let graph = Graph { identity, anchor, script_code, txs, hash };
     let output = graph.visit(&point, &mut Traversal::default())?;
-    let mut claim = CLAIM_DOMAIN.to_vec();
-    claim.extend_from_slice(&identity);
-    claim.extend_from_slice(&hash(script_code));
-    claim.extend_from_slice(&point);
-    claim.extend_from_slice(&output.value.to_le_bytes());
-    claim.extend_from_slice(&graph.holder(output)?);
-    claim.extend_from_slice(&sha256d(hash, output.wire));
-    Ok(sha256d(hash, &claim))
+    graph.claim(&point, output)
 }
 
 pub fn prove_frame(frame: &[u8], hash: Sha256) -> Check<Hash> {
@@ -334,3 +327,19 @@ pub fn prove_frame(frame: &[u8], hash: Sha256) -> Check<Hash> {
     }
     prove_reachable(body, hash)
 }
+
+impl Graph<'_> {
+    fn claim(&self, point: &Point, output: &Output) -> Check<Hash> {
+        let mut claim = CLAIM_DOMAIN.to_vec();
+        claim.extend_from_slice(&self.identity);
+        claim.extend_from_slice(&(self.hash)(self.script_code));
+        claim.extend_from_slice(point);
+        claim.extend_from_slice(&output.value.to_le_bytes());
+        claim.extend_from_slice(&self.holder(output)?);
+        claim.extend_from_slice(&sha256d(self.hash, output.wire));
+        Ok(sha256d(self.hash, &claim))
+    }
+}
+
+mod renewal;
+pub use renewal::prove_renewal;

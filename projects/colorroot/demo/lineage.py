@@ -103,7 +103,8 @@ def load_policy(path: Path) -> SettlementPolicy:
 def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats: int,
                              expected_owner: bytes, policy: SettlementPolicy, evidence: Mapping,
                              active_header: Callable[[int], str | None], proof: Path,
-                             approved_image_id: bytes, verifier: "Risc0Verifier") -> dict:
+                             approved_image_id: bytes, verifier: "Risc0Verifier",
+                             approved_base_image_id: bytes | None = None) -> dict:
     """Verify confirmation and zk lineage using only the received transaction and proof."""
     from lineage_risc0 import verify_receipt
 
@@ -114,14 +115,21 @@ def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats
     token = open_token_lock(policy, selected)
     if token is None or (token.sats, token.owner_key) != (expected_sats, expected_owner):
         raise ValueError("wrong received ColorRoot amount or owner")
-    journal = receipt_claim(policy, expected, selected)
+    if approved_base_image_id is None:
+        journal = receipt_claim(policy, expected, selected)
+    else:
+        from lineage_renewal import renewal_claim
+
+        journal = renewal_claim(policy=policy, target=expected, output=selected,
+                                renewal_image_id=approved_image_id, base_image_id=approved_base_image_id)
     verified = verify_receipt(verifier, proof, approved_image_id, journal)
     return {
         "outpoint": expected.text(), "colored_sats": token.sats, "owner_key": token.owner_key.hex(),
         "issuance_anchor": policy.anchor.text(), "journal": journal.hex(),
         "zk_lineage": "verified", "image_id": verified.image_id, "proof_bytes": verified.receipt_bytes,
         "proof_verify_seconds": verified.native_verify_seconds, "inclusion": "verified", "height": evidence["height"],
-        "chained_receipt_recursion": "not_run", "spend_observation": "unknown",
+        "chained_receipt_recursion": "not_run" if approved_base_image_id is None else "verified",
+        "spend_observation": "unknown",
     }
 
 
@@ -153,6 +161,7 @@ def _receive(args):
         evidence=json.loads(args.inclusion.read_bytes()), active_header=lambda height: headers.get(str(height)),
         proof=args.proof, approved_image_id=args.approved_image_id,
         verifier=Risc0Verifier(checkpoint_verify=args.checkpoint_verify.resolve()),
+        approved_base_image_id=args.approved_base_image_id,
     )
     print(json.dumps(result, indent=2))
 
@@ -172,6 +181,7 @@ def main():
     receive.add_argument("--expected-sats", type=int, required=True)
     receive.add_argument("--expected-owner", type=bytes.fromhex, required=True)
     receive.add_argument("--approved-image-id", type=bytes.fromhex, required=True)
+    receive.add_argument("--approved-base-image-id", type=bytes.fromhex, help="base image ID for a renewed receipt")
     for command in (prepare, receive):
         command.add_argument("--profile", type=Path, required=True, help="locally approved settlement profile")
         command.add_argument("--target", type=parse_outpoint, required=True)

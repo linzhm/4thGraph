@@ -16,6 +16,7 @@ RISC0_VERSION = "3.1.0"
 MANIFEST = Path(__file__).resolve().parent / "lineage_guest" / "zkvm" / "Cargo.toml"
 TARGET = "riscv32im-risc0-zkvm-elf"
 GUEST = "colorroot-lineage-guest"
+RENEWAL_GUEST = "colorroot-lineage-renewal-guest"
 GUEST_RUSTFLAGS = (
     "-C passes=lower-atomic -C link-arg=-Ttext=0x00200800 "
     "-C link-arg=--fatal-warnings -C panic=abort --cfg getrandom_backend=\"custom\""
@@ -96,7 +97,7 @@ def _image_id(tools: Risc0Toolchain, image: Path) -> bytes:
     return bytes.fromhex(image_id)
 
 
-def build_guest(tools: Risc0Toolchain, build_dir: Path) -> GuestImage:
+def build_guest(tools: Risc0Toolchain, build_dir: Path, *, renewal: bool = False) -> GuestImage:
     """Compile the locked guest and report the image ID for local approval."""
     build_dir = build_dir.resolve()
     build_dir.mkdir(parents=True, exist_ok=True)
@@ -111,12 +112,13 @@ def build_guest(tools: Risc0Toolchain, build_dir: Path) -> GuestImage:
         CARGO_TARGET_DIR=str(target_dir),
         PATH=os.pathsep.join((str(tools.rustc.parent), str(tools.guest_rustc.parent), os.defpath)),
     )
+    guest = RENEWAL_GUEST if renewal else GUEST
     _run(
         tools.cargo, "build", "--locked", "--release", "--manifest-path", MANIFEST,
-        "--target", TARGET, "--bin", GUEST, env=env,
+        "--target", TARGET, "--bin", guest, env=env,
     )
-    image = build_dir / "image.bin"
-    _run(tools.checkpoint_image, target_dir / TARGET / "release" / GUEST, image)
+    image = build_dir / ("renewal-image.bin" if renewal else "image.bin")
+    _run(tools.checkpoint_image, target_dir / TARGET / "release" / guest, image)
     return GuestImage(image=image, image_id=_image_id(tools, image))
 
 
@@ -174,6 +176,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="action", required=True)
     build = commands.add_parser("build", help="compile the locked ColorRoot guest")
     build.add_argument("--build-dir", required=True, type=Path)
+    build.add_argument("--renewal", action="store_true", help="build the receipt-renewal guest")
     prove = commands.add_parser("prove", help="prove a private lineage witness")
     for field in ("image", "witness", "journal", "receipt"):
         prove.add_argument(f"--{field}", required=True, type=Path)
@@ -182,7 +185,7 @@ def main() -> None:
     try:
         tools = Risc0Toolchain(**json.loads(args.toolchain.read_bytes()))
         if args.action == "build":
-            guest = build_guest(tools, args.build_dir)
+            guest = build_guest(tools, args.build_dir, renewal=args.renewal)
             result = {"image": str(guest.image), "image_id": guest.image_id.hex()}
         else:
             result = asdict(prove_receipt(
