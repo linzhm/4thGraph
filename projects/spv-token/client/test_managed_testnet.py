@@ -1,5 +1,6 @@
 """Test the managed node adapter with exact outpoints and deterministic RPC replies."""
 
+from hashlib import sha256
 from io import StringIO
 import json
 from pathlib import Path
@@ -25,13 +26,14 @@ class ManagedRPC(FixtureRPC):
     def __init__(self, headers, transaction):
         super().__init__(headers, transaction)
         self.verdicts = ["ok", "ok"]
+        self.mempool_min_fee = 0.00000001
 
     def open(self, request, *, timeout):
         payload = json.loads(request.data)
         method, params = payload["method"], payload["params"]
         if method == "getmempoolinfo":
             self.methods.append(method)
-            return StringIO(json.dumps({"result": {"mempoolminfee": 0.00000001}, "error": None}))
+            return StringIO(json.dumps({"result": {"mempoolminfee": self.mempool_min_fee}, "error": None}))
         if method == "verifyscript":
             self.methods.append(method)
             expected = [{"tx": self.transaction.serialize().hex(), "n": n, "prevblockhash": self.tip, "reportflags": True}
@@ -103,14 +105,48 @@ class ManagedTestnetTests(unittest.TestCase):
             self.assertEqual((checked["node_script"], checked["submission"], checked["fee_satoshis"]),
                              ("verified", "unchecked", 1100))
             self.assertEqual(checked["observed_fee_policy"]["mempool_min_satoshis_per_kb"], 1)
+            self.assertTrue(checked["meets_observed_fee_floor"])
+            rpc.mempool_min_fee = 1
+            insufficient = submit_managed(node, config, artifact, check_only=True)
+            self.assertEqual(insufficient["node_script"], "verified")
+            self.assertFalse(insufficient["meets_observed_fee_floor"])
             rpc.verdicts = ["ok", "timeout"]
             self.assertEqual(submit_managed(node, config, artifact, check_only=True)["node_script"], "timeout")
             self.assertEqual(rpc.submissions, [])
             self.assertEqual(submit_managed(node, config, artifact)["submission"], "accepted-by-node")
-            self.assertEqual(rpc.methods.count("verifyscript"), 2)
+            self.assertEqual(rpc.methods.count("verifyscript"), 3)
             rpc.funding.clear()
             self.assertEqual(submit_managed(node, config, artifact)["submission"], "already-known")
             self.assertEqual(rpc.submissions, [tx.serialize().hex()])
             rpc.submissions.clear()
             with self.assertRaisesRegex(ValueError, "input is unavailable"):
+                submit_managed(node, config, artifact, check_only=True)
+
+    def test_signed_funding_checks_the_selected_companion_amount(self):
+        config, intent = typed_fixture()
+        profile = {"companion_funding": "signed-p2pkh-v1", "proof_funding_satoshis": 200_000}
+        identity = sha256(json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        config.update(network="testnet", profile=profile, profile_sha256=identity)
+        template = Transaction.parse(bytes.fromhex(intent["verifier"]))
+        verifier = Transaction(template.inputs, (Output(200_000, template.outputs[0].script),)).with_script(0, b"\x01\x01")
+        plan = ManagedPrepared.build(config, "transfer", {**intent, "verifier": verifier.serialize().hex()})
+        self.assertEqual(int.from_bytes(plan.preimages[1][-52:-44], "little"), 200_000)
+
+        tx = plan.transaction
+        artifact = {"network": "testnet", "script": "verified", "policy_digest": identity,
+                    "signed_transaction": tx.serialize().hex(), "txid": tx.txid()}
+        rpc = ManagedRPC([GENESIS.hex()], tx)
+        pin = {"network": "testnet", "height": 0, "block_hash": hash256(GENESIS)[::-1].hex()}
+        for txin, parent in zip(tx.inputs, plan.parents, strict=True):
+            previous = parent.outputs[txin.vout]
+            rpc.funding[parent.txid(), txin.vout] = {"bestblock": rpc.tip, "value": previous.value / 100_000_000,
+                                                  "scriptPubKey": {"hex": previous.script.hex()}}
+        with TemporaryDirectory() as directory, patch("testnet_rpc.build_opener", return_value=rpc):
+            cookie = Path(directory) / "cookie"
+            cookie.write_text("synthetic:fixture")
+            node = TestnetNode("http://127.0.0.1:1", cookie, pin)
+            checked = submit_managed(node, config, artifact, check_only=True)
+            self.assertEqual(checked["fee_satoshis"], 200_100)
+            rpc.funding[verifier.txid(), 0]["value"] = 0.00001
+            with self.assertRaisesRegex(ValueError, "pinned verifier Script and value"):
                 submit_managed(node, config, artifact, check_only=True)

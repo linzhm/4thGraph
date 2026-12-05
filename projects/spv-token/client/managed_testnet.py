@@ -4,7 +4,7 @@ from decimal import Decimal
 from hashlib import sha256
 
 from lifecycle import integer, wire
-from managed_lifecycle import VERIFIER_SATS
+from managed_lifecycle import companion_funding
 from proof_lineage import MANAGED_STATE, POLICY_SCHEMA, parse_outpoint, token_state, verify_lineage
 from shared.transaction import Output, Transaction
 from testnet_rpc import AdoptedTestnetHeaders, verify_probe
@@ -83,7 +83,8 @@ def funding_inputs(node, policy, tx):
         outputs.append(Output(node_amount(row["value"]), wire(row["scriptPubKey"]["hex"])))
     token, verifier = outputs
     token_state(token, wire(policy["token_code_sha256"], 32), managed=True)
-    if verifier.value != VERIFIER_SATS or sha256(verifier.script).digest() != wire(policy["verifier_lock_sha256"], 32):
+    _, verifier_sats = companion_funding(policy)
+    if verifier.value != verifier_sats or sha256(verifier.script).digest() != wire(policy["verifier_lock_sha256"], 32):
         raise ValueError("funding observation does not match the pinned verifier Script and value")
     return outputs
 
@@ -112,7 +113,11 @@ def submit_managed(node, policy, artifact, *, check_only=False):
     minimum = node.rpc("getmempoolinfo").get("mempoolminfee")
     limits = {"relay_satoshis_per_kb": node_amount(relay) if relay is not None else None,
               "mempool_min_satoshis_per_kb": node_amount(minimum) if minimum is not None else None}
-    result.update(fee_satoshis=fee, transaction_bytes=len(raw), observed_fee_policy=limits)
+    available_floors = [rate for rate in limits.values() if rate is not None]
+    floor_fee = (max(available_floors) * len(raw) + 999) // 1_000 if available_floors else None
+    result.update(fee_satoshis=fee, transaction_bytes=len(raw), observed_fee_policy=limits,
+                  fee_satoshis_at_observed_floor=floor_fee,
+                  meets_observed_fee_floor=(fee >= floor_fee) if floor_fee is not None else None)
     node.ensure_tip()
     if not check_only:
         if node.rpc("sendrawtransaction", signed_hex) != txid:

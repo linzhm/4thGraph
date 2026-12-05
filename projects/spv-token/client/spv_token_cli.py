@@ -312,7 +312,8 @@ def main(project):
             if config["schema"] == LINEAGE_POLICY_SCHEMA:
                 node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
                 result = submit_managed(node, config, signed, check_only=args.check_only)
-                if args.check_only and result["node_script"] in ("rejected", "timeout"):
+                if args.check_only and (result["node_script"] in ("rejected", "timeout")
+                                        or result.get("meets_observed_fee_floor") is False):
                     status = 1
             elif args.check_only:
                 raise ValueError("node Script precheck requires a managed Demo-70 policy")
