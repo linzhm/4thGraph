@@ -21,6 +21,7 @@ A satoshi-denominated BSV fungible-asset experiment using the SPV Token zk proof
 | `reference/check_spv_archive.py` | Replay the pinned SPV Token proof fixtures through the shared cryptographic and transaction checks. |
 | `demo/lifecycle.py` | Execute a test issuance and Groth16-required transfers in Script or on an isolated regtest node. |
 | `demo/lineage.py` | Prepare a sender's private lineage witness or verify a confirmed output with a RISC Zero receipt. |
+| `demo/lineage_relay.py` | Replay renewable receipts across confirmed payments, split outputs and a two-parent merge. |
 
 ## Algorithm and execution
 

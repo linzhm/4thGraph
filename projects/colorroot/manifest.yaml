@@ -35,6 +35,10 @@ entry_points:
     description:
       en: Prepare a sender's private lineage witness or verify a confirmed output with a RISC Zero receipt.
       zh-CN: 构造发送者的私有溯源见证，或用 RISC Zero 收据核验已确认的输出。
+  - name: demo/lineage_relay.py
+    description:
+      en: Replay renewable receipts across confirmed payments, split outputs and a two-parent merge.
+      zh-CN: 逐笔复验已确认的付款、两个拆分输出及异父合并的续证收据。
 sections:
   algorithm:
     en:

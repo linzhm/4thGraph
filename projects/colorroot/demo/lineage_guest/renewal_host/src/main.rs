@@ -61,7 +61,10 @@ fn verify_receipt(receipt: &Receipt, image_id: Digest, journal: &[u8; 32]) -> Re
 fn load_parents(manifest: &Path) -> Result<Vec<Parent>> {
     let files: Vec<ParentFile> = serde_json::from_slice(&read(manifest)?)
         .with_context(|| format!("parsing {}", manifest.display()))?;
-    ensure!((1..=2).contains(&files.len()), "expected one or two parents");
+    ensure!(
+        (1..=2).contains(&files.len()),
+        "expected one or two parents"
+    );
     let directory = manifest.parent().unwrap_or_else(|| Path::new("."));
     let mut parents: Vec<Parent> = Vec::with_capacity(files.len());
     for file in files {
@@ -91,9 +94,16 @@ fn load_parents(manifest: &Path) -> Result<Vec<Parent>> {
     Ok(parents)
 }
 
-fn executor_env(witness: &[u8], parents: &[Parent]) -> Result<ExecutorEnv<'static>> {
+fn executor_env(
+    witness: &[u8],
+    parents: &[Parent],
+    segment_po2: Option<u32>,
+) -> Result<ExecutorEnv<'static>> {
     let mut builder = ExecutorEnv::builder();
     builder.write_slice(witness);
+    if let Some(limit) = segment_po2 {
+        builder.segment_limit_po2(limit);
+    }
     for parent in parents {
         builder.add_assumption(parent.receipt.clone());
     }
@@ -120,7 +130,8 @@ fn main() -> Result<()> {
         "unset RISC0_DEV_MODE"
     );
     let args: Vec<String> = env::args().skip(1).collect();
-    let [mode, r0vm, image, witness, journal, approved_image, destination, manifest] = args.as_slice()
+    let [mode, r0vm, image, witness, journal, approved_image, destination, manifest] =
+        args.as_slice()
     else {
         bail!("usage: colorroot-renewal-host execute|prove R0VM IMAGE_FILE WITNESS_FILE JOURNAL_FILE APPROVED_RENEWAL_IMAGE_ID OUTPUT_RECEIPT PARENT_ASSUMPTIONS_JSON");
     };
@@ -150,9 +161,17 @@ fn main() -> Result<()> {
         .try_into()
         .map_err(|_| anyhow!("expected exactly 32 raw journal bytes"))?;
     let parents = load_parents(Path::new(manifest))?;
+    let segment_po2 = env::var("COLORROOT_SEGMENT_PO2")
+        .ok()
+        .map(|value| {
+            value
+                .parse::<u32>()
+                .context("invalid COLORROOT_SEGMENT_PO2")
+        })
+        .transpose()?;
 
     let started = Instant::now();
-    let session = prover.execute(executor_env(&witness, &parents)?, &image)?;
+    let session = prover.execute(executor_env(&witness, &parents, segment_po2)?, &image)?;
     let execute_seconds = started.elapsed().as_secs_f64();
     ensure!(
         session.exit_code == ExitCode::Halted(0) && session.journal.bytes.as_slice() == journal,
@@ -175,6 +194,7 @@ fn main() -> Result<()> {
         "journal": hex::encode(journal),
         "provided_parent_receipts": parents.len(),
         "parent_receipt_bytes": parents.iter().map(|parent| parent.receipt_bytes).collect::<Vec<_>>(),
+        "segment_limit_po2": segment_po2,
         "segments": session.segments.len(),
         "user_cycles": session.cycles(),
         "execute_seconds": execute_seconds,
@@ -182,12 +202,13 @@ fn main() -> Result<()> {
     if let Some(destination) = destination {
         let started = Instant::now();
         let result = prover.prove_with_opts(
-            executor_env(&witness, &parents)?,
+            executor_env(&witness, &parents, segment_po2)?,
             &image,
             &ProverOpts::succinct(),
         )?;
         let prove_seconds = started.elapsed().as_secs_f64();
-        verify_receipt(&result.receipt, image_id, &journal).context("checking successor receipt")?;
+        verify_receipt(&result.receipt, image_id, &journal)
+            .context("checking successor receipt")?;
         let raw = receipt_encoding().serialize(&result.receipt)?;
         write_new_receipt(destination, &raw)?;
         report["status"] = json!("proved_and_verified");

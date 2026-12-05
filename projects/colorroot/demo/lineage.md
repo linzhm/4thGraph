@@ -75,3 +75,16 @@ host=projects/colorroot/demo/lineage_guest/renewal_host/target/debug/colorroot-r
 收款端用 `lineage.py verify` 核验续证收据时，将 `--approved-image-id` 设为续证 image ID，并增加 `--approved-base-image-id`。
 
 第一笔真实付款已在 RISC Zero 执行阶段消费归档的发行收据，得到与收款端一致的 journal。去掉该收据，运行时会拒绝前序证明。完整续证证明与收款复验待完成。 [续证接口](lineage_renewal.py) · [续证 guest](lineage_guest/zkvm/src/bin/colorroot-lineage-renewal-guest.rs)
+
+## 可续跑的收付款演示
+
+`lineage_relay.py` 从归档发行收据开始，按已签名并入块的交易依次续证首次付款、收款再花、拆分、两路分别转付和异父合并。拆分的两个 `vout` 各有独立的收据。每个收款端在空目录的独立进程中复验本笔原文、包含证据和收据。区块哈希从本机预配置的 regtest 区块哈希沿归档头链向前核对。收款端分别记录包含和当前花费状态。
+
+```bash
+python projects/colorroot/demo/lineage_relay.py --output "$OUT/relay" \
+  --checkpoint-verify "$CHECKPOINT_VERIFY" --renewal-host "$host" --r0vm "$R0VM" \
+  --renewal-image "$BUILD/renewal-image.bin" --renewal-image-id "$RENEWAL_IMAGE_ID" \
+  --through merge
+```
+
+用 `--through issuance` 只复验已归档发行。用 `--through payment` 或 `--through respend` 运行至指定阶段。再次运行同一输出目录会先独立复验已存在的收据。全部已有回执的检查可省略出证工具，只提供已获准的 image ID 和验证器。每笔回执分别记录交易、证明和包含证据的字节数。CPU 出证环境可用 `COLORROOT_SEGMENT_PO2` 调整本地续证宿主的分段上限。 [演示入口](lineage_relay.py)
