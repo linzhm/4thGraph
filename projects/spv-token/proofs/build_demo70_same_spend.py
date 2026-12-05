@@ -77,14 +77,14 @@ def limb_values(raw):
     return [int.from_bytes(raw[i:i + 16], "big") for i in range(0, len(raw), 16)]
 
 
-def compile_and_setup(args, out, preimage_template, policy_digest):
-    paths = [f"projects/spv-token/circuits/{CIRCUIT}.circom",
+def compile_and_setup(args, out, preimage_template, policy_digest, *, circuit=CIRCUIT):
+    paths = [f"projects/spv-token/circuits/{circuit}.circom",
              "projects/groth16/circuits/sha256_bytes.circom", "projects/groth16/circuits/mimo_relation.circom"]
     for name in paths:
         target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)
-    context = out / "projects/spv-token/circuits/demo70_same_spend_context.circom"
+    context = out / f"projects/spv-token/circuits/{circuit}_context.circom"
     context.write_text(
         "pragma circom 2.2.3;\n"
         f"function sameSpendPreimageTemplate() {{ return {list(preimage_template)}; }}\n"
@@ -93,13 +93,13 @@ def compile_and_setup(args, out, preimage_template, policy_digest):
     require("circom compiler 2.2.3" in version, "use pinned Circom 2.2.3")
     log = command(args.circom, paths[0], "--prime", "bls12381", "--r1cs", "--wasm", "--O1", cwd=out)
     (out / "compile.log").write_text(log, encoding="utf-8")
-    r1cs = out / f"{CIRCUIT}.r1cs"
+    r1cs = out / f"{circuit}.r1cs"
     dims = r1cs_dimensions(r1cs)
     require(dims["public_inputs"] == 4 and dims["public_outputs"] == 0, "expected four public limbs")
     ptau_pin = checksum(args.ptau)
     require(ptau_pin == args.ptau_sha256, "prepared phase-one file differs from supplied digest")
-    zkey = out / f"{CIRCUIT}.TEST-ONLY.zkey"
-    vk = out / f"{CIRCUIT}.TEST-ONLY.vk.json"
+    zkey = out / f"{circuit}.TEST-ONLY.zkey"
+    vk = out / f"{circuit}.TEST-ONLY.vk.json"
     start = perf_counter()
     log = command(args.snarkjs, "groth16", "setup", r1cs, args.ptau, zkey, cwd=out)
     (out / "setup.log").write_text(log, encoding="utf-8")
@@ -115,7 +115,8 @@ def compile_and_setup(args, out, preimage_template, policy_digest):
     return zkey, vk, dims, p
 
 
-def link_lock(toolchain, out, vk, suffix, bindings):
+def link_lock(toolchain, out, vk, suffix, bindings, *,
+              source="token-same-spend.fth", entry="same-spend-lock"):
     helper = toolchain / "projects/groth16-bls12-381/reference/four_input_v1.py"
     spec = spec_from_file_location("four_input_v1", helper)
     module = module_from_spec(spec)
@@ -124,8 +125,8 @@ def link_lock(toolchain, out, vk, suffix, bindings):
     component.mkdir()
     _, linked, linker = module.link_source(component, vk, checksum(vk))
     options = [part for key, value in bindings.items() for part in ("--bind-bytes", f"{key}={value.hex()}")]
-    log = command(sys.executable, "-m", "fourthgraph.cli", "build", ACCEPTANCE / "token-same-spend.fth",
-                  "--kind", "script-builder", "--entry", "same-spend-lock", "--link-groth16",
+    log = command(sys.executable, "-m", "fourthgraph.cli", "build", ACCEPTANCE / source,
+                  "--kind", "script-builder", "--entry", entry, "--link-groth16",
                   component / "source/link.json", *options, cwd=toolchain)
     result = json.loads(log)
     write(out / "same-spend-lock-build.json", result)
