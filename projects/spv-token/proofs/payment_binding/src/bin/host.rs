@@ -18,6 +18,7 @@ struct ReceivedCoin {
     outpoint: Outpoint,
     owner: Vec<u8>,
     units: u8,
+    frozen: bool,
 }
 
 fn codec() -> impl Options {
@@ -171,6 +172,7 @@ fn verify_received_lineage(
         || coin.outpoint != expected.outpoint
         || coin.owner != expected.owner
         || coin.units != expected.units
+        || coin.frozen != expected.frozen
     {
         return Err(
             "receipt does not prove the locally expected token output under the approved policy"
@@ -211,7 +213,7 @@ fn prove_lineage(
         }
         builder.add_assumption(assumption);
         (
-            Step::Transfer {
+            Step::Transition {
                 vout: expected.coin.outpoint.vout,
                 predecessor,
             },

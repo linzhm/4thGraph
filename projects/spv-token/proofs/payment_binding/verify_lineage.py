@@ -30,6 +30,7 @@ def verify(args):
         raise ValueError("receipt backend did not verify the expected token outpoint")
     return {"scope": "consensus-anchored-demo70-lineage", "proof": "verified", "inclusion": "verified",
             "selected_output": f'{txid[::-1].hex()}:{expected["outpoint"]["vout"]}', "units": verified["coin"]["units"],
+            "frozen": verified["coin"]["frozen"],
             "transfer_count": verified["transfer_count"], "height": opening["height"], "block_hash": block_hash,
             "current_spend": "unknown", "ancestor_transactions_replayed": 0}
 

@@ -88,6 +88,8 @@ def run(cli, evidence, out, renewal=None):
     native_count = 0
     stages, received = {}, None
     issuance_receipts = {}
+    management_receipts = {}
+    management_stages = ("freeze-carol", "unfreeze-carol")
     first_payment_receipt = None
     receipts, wallet_run = None, None
     restored = None
@@ -153,19 +155,21 @@ def run(cli, evidence, out, renewal=None):
         node.include(name, tx, parents, height=previous_run["height"])
         stages[name] = {"preflight": checked, "rpc_methods": preflight.methods,
                         "mined": node.fixture.evidence["transactions"][name]}
-        if name in ("genesis-right", "authorized-mint", "first-payment"):
+        if name in ("genesis-right", "authorized-mint", "first-payment", *management_stages):
             snapshot = RegtestPreflight(transport)
             height = previous_run["height"]
             receipt = export_probe(snapshot, tx.txid(), height=height, raw=tx.serialize())
             selected_header = snapshot.header(snapshot.block_at(height))
-            verified_issuance = verify_probe(receipt, selected_header, height)
-            require(verified_issuance["block_hash"] == stages[name]["mined"]["blockhash"],
+            verified_block = verify_probe(receipt, selected_header, height)
+            require(verified_block["block_hash"] == stages[name]["mined"]["blockhash"],
                     f"{name}: receipt differs from the mined block")
             save(directory / "inclusion.receipt.json", receipt)
             if name == "first-payment":
-                first_payment_receipt = verified_issuance
+                first_payment_receipt = verified_block
+            elif name in management_stages:
+                management_receipts[name] = verified_block
             else:
-                issuance_receipts[name] = verified_issuance
+                issuance_receipts[name] = verified_block
         if name == "unfreeze-carol":
             restored = tx
         if name == "restored-holder-transfer":
@@ -207,12 +211,14 @@ def run(cli, evidence, out, renewal=None):
 
     require(native_count == 9 and len(stages) == 15 and received is not None, "expected the complete signed budget lifecycle")
     require(receipts is not None, "expected the receipt export and independent reuse")
-    require(len(issuance_receipts) == 2 and first_payment_receipt is not None,
-            "expected verified receipts for the issuance right, mint and first payment")
+    require(len(issuance_receipts) == 2 and first_payment_receipt is not None
+            and len(management_receipts) == len(management_stages),
+            "expected verified receipts for issuance, first payment, freeze and unfreeze")
     result = {"scope": "isolated-regtest-node-admission", "native_preflight_count": native_count,
               "proof_preflight_count": len(stages) - native_count, "stages": stages, "onward_wallet_views": received,
               "exported_receipts": receipts, "issuance_receipts": issuance_receipts,
-              "first_payment_receipt": first_payment_receipt, "wallet_evidence": "live-wallets.json"}
+              "first_payment_receipt": first_payment_receipt, "management_receipts": management_receipts,
+              "wallet_evidence": "live-wallets.json"}
     if renewal is not None:
         from demo70_renewal_metrics import measure
 

@@ -1,4 +1,4 @@
-"""Open the actual Demo-70 mint and two payments from an isolated replay."""
+"""Open the actual Demo-70 mint and its successors from an isolated replay."""
 
 import argparse
 from hashlib import sha256
@@ -32,7 +32,7 @@ def selected(packet, block):
     return Transaction.parse(raw), raw
 
 
-def prepare(evidence, node, output):
+def prepare(evidence, node, output, management=False):
     deployment = read(evidence / "deployment.operator.json")
     approval = deployment["policy"]
     report = read(node / "summary.json")
@@ -69,43 +69,52 @@ def prepare(evidence, node, output):
     save(output / "policy.json", policy)
     (output / "right.wire").write_bytes(right_wire)
 
-    def case(name, tx, raw, packet, block, vout, step, sighash=None):
+    def case(name, tx, raw, packet, block, vout, transfer_count, *, frozen=False, sighash=None):
         selected_output = tx.outputs[vout]
         state = token_state(selected_output, code_hash, managed=True)
-        if state["frozen"]:
-            raise ValueError("expected an active successor")
+        if state["frozen"] != frozen:
+            raise ValueError(f"{name} has an unexpected freeze state")
         coin = {"outpoint": outpoint(tx.txid_wire(), vout), "output_sha256": list(sha256(selected_output.serialize()).digest()),
-                "owner": list(bytes.fromhex(state["owner"])), "units": state["units"], "satoshis": selected_output.value}
-        expected = {"policy_sha256": list(policy_hash), "coin": coin, "transfer_count": step,
-                    "token_input": outpoint(tx.inputs[0].txid, tx.inputs[0].vout) if step else None,
-                    "verifier_forkid_all": list(sighash) if step else None}
+                "owner": list(bytes.fromhex(state["owner"])), "units": state["units"], "frozen": frozen,
+                "satoshis": selected_output.value}
+        expected = {"policy_sha256": list(policy_hash), "coin": coin, "transfer_count": transfer_count,
+                    "token_input": outpoint(tx.inputs[0].txid, tx.inputs[0].vout) if sighash is not None else None,
+                    "verifier_forkid_all": list(sighash) if sighash is not None else None}
         directory = output / name
         directory.mkdir()
         (directory / "payment.wire").write_bytes(raw)
         save(directory / "expect.json", expected)
         save(directory / "recipient.json", {"policy_sha256": list(policy_hash), "outpoint": coin["outpoint"],
-                                            "owner": coin["owner"], "units": coin["units"]})
+                                            "owner": coin["owner"], "units": coin["units"], "frozen": frozen})
         save(directory / "inclusion.json", {key: packet[key] for key in ("header", "height", "index", "leaf_count", "siblings")})
         save(directory / "checkpoint.json", {"network": "regtest", "height": block["height"], "block_hash": block["block_hash"]})
 
     case("mint", mint, mint_wire, mint_packet, mint_block, 0, 0)
-    renewal = node / "renewal/renewal-hop-1"
-    latest_packet = read(renewal / "receipt.json")
-    latest_height = report["wallet_local_renewal"]["hops"][0]
-    latest_block = {"height": latest_height["height"], "txid": latest_height["txid"],
-                    "block_hash": hash256(bytes.fromhex(latest_packet["header"]))[::-1].hex()}
+    cases = [("first", read(node / "first-payment/inclusion.receipt.json"), report["first_payment_receipt"],
+              first_request, 0 if management else 1, 1, False)]
+    if management:
+        for name, stage, frozen in (("freeze", "freeze-carol", True), ("unfreeze", "unfreeze-carol", False)):
+            packet = read(node / stage / "inclusion.receipt.json")
+            block = report["management_receipts"][stage]
+            request = read(evidence / fixture["cases"][stage]["spend_request"])
+            cases.append((name, packet, block, request, 0, 1, frozen))
+    else:
+        renewal = node / "renewal/renewal-hop-1"
+        latest_packet = read(renewal / "receipt.json")
+        latest_height = report["wallet_local_renewal"]["hops"][0]
+        latest_block = {"height": latest_height["height"], "txid": latest_height["txid"],
+                        "block_hash": hash256(bytes.fromhex(latest_packet["header"]))[::-1].hex()}
+        cases.append(("second", latest_packet, latest_block, read(renewal / "spend-request.json"), 0, 2, False))
     previous = (mint.txid_wire(), 0)
-    for name, packet, block, request, vout, count in (
-        ("first", read(node / "first-payment/inclusion.receipt.json"), report["first_payment_receipt"], first_request, 1, 1),
-        ("second", latest_packet, latest_block, read(renewal / "spend-request.json"), 0, 2),
-    ):
+    for name, packet, block, request, vout, count, frozen in cases:
         tx, raw = selected(packet, block)
         if (tx.inputs[0].txid, tx.inputs[0].vout) != previous or raw.hex() != request["transaction_hex"]:
-            raise ValueError("expected two actual consecutive spends of the approved mint")
+            raise ValueError(f"{name} does not spend the preceding approved output in the selected replay")
         _, code = funding_lock(Transaction.parse(bytes.fromhex(request["parents"][1])), lock_hash, signed=signed, satoshis=sats)
         if code != script_code:
             raise ValueError("payment uses a different companion scriptCode")
-        case(name, tx, raw, packet, block, vout, count, hash256(preimage_all(tx, 1, sats, script_code)))
+        case(name, tx, raw, packet, block, vout, count, frozen=frozen,
+             sighash=hash256(preimage_all(tx, 1, sats, script_code)))
         previous = (tx.txid_wire(), vout)
 
 
@@ -113,8 +122,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("evidence", "node", "output"):
         parser.add_argument(f"--{flag}", type=Path, required=True)
+    parser.add_argument("--management", action="store_true", help="follow the first holder's freeze and unfreeze")
     args = parser.parse_args()
     try:
-        prepare(args.evidence, args.node, args.output)
+        prepare(args.evidence, args.node, args.output, args.management)
     except (KeyError, OSError, ValueError) as error:
         parser.exit(1, f"prepare lineage: {error}\n")

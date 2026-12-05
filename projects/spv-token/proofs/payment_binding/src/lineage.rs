@@ -40,6 +40,7 @@ pub struct Coin {
     pub output_sha256: [u8; 32],
     pub owner: Vec<u8>,
     pub units: u8,
+    pub frozen: bool,
     pub satoshis: u64,
 }
 
@@ -61,7 +62,7 @@ pub struct Journal {
 #[derive(Serialize, Deserialize)]
 pub enum Step {
     Issue,
-    Transfer { vout: u32, predecessor: Journal },
+    Transition { vout: u32, predecessor: Journal },
 }
 
 struct Output<'a> {
@@ -82,20 +83,23 @@ fn read_output<'a>(cursor: &mut Cursor<'a>) -> Result<Output<'a>, &'static str> 
     })
 }
 
-fn active<'a>(output: &Output<'a>, code: &[u8; 32]) -> Result<(&'a [u8], u8), &'static str> {
+fn token_state<'a>(
+    output: &Output<'a>,
+    code: &[u8; 32],
+) -> Result<(&'a [u8], u8, bool), &'static str> {
     let script = output.script;
     if script.len() <= 36
         || script[0] != 34
         || !matches!(script[1], 2 | 3)
         || script[35] != 0xab
-        || !(1..=70).contains(&script[34])
+        || !(1..=70).contains(&(script[34] & 0x7f))
         || sha(&script[36..]) != *code
         || output.satoshis == 0
         || output.satoshis > MAX_MONEY
     {
-        return Err("expected an active output under the pinned Demo-70 token Script");
+        return Err("expected an output under the pinned Demo-70 token Script");
     }
-    Ok((&script[1..34], script[34]))
+    Ok((&script[1..34], script[34] & 0x7f, script[34] & 0x80 != 0))
 }
 
 fn issuance_opening(raw: &[u8]) -> Result<(Outpoint, Output<'_>), &'static str> {
@@ -134,8 +138,8 @@ pub fn issue(policy: &Policy, right: &[u8], mint: &[u8]) -> Result<Lineage, &'st
     {
         return Err("mint does not descend from the exact approved issuance right and anchor");
     }
-    let (holder, units) = active(&mint_output, &policy.token_code_sha256)?;
-    if units != 30 {
+    let (holder, units, frozen) = token_state(&mint_output, &policy.token_code_sha256)?;
+    if units != 30 || frozen {
         return Err("expected the approved 30-unit managed issuance");
     }
     Ok(Lineage {
@@ -148,6 +152,7 @@ pub fn issue(policy: &Policy, right: &[u8], mint: &[u8]) -> Result<Lineage, &'st
             output_sha256: policy.mint_output_sha256,
             owner: holder.to_vec(),
             units,
+            frozen,
             satoshis: mint_output.satoshis,
         },
         transfer_count: 0,
@@ -166,7 +171,7 @@ fn short_push<'a>(cursor: &mut Cursor<'a>) -> Result<&'a [u8], &'static str> {
 
 /// Derive the next statement. The caller must verify the predecessor receipt
 /// under the same image before treating this result as a verified lineage.
-pub fn transfer(
+pub fn renew(
     policy: &Policy,
     previous: &Lineage,
     raw: &[u8],
@@ -199,49 +204,72 @@ pub fn transfer(
     cursor.input()?;
     let count = cursor.compact()?;
     let paid = read_output(&mut cursor)?;
-    let (recipient, paid_units) = active(&paid, &policy.token_code_sha256)?;
+    let (recipient, paid_units, paid_frozen) = token_state(&paid, &policy.token_code_sha256)?;
     let mut witness = Cursor {
         data: token_witness,
         offset: 0,
     };
     short_push(&mut witness)?;
-    if short_push(&mut witness)? != policy.profile_sha256
-        || short_push(&mut witness)? != [&recipient[..], &[paid_units]].concat()
-    {
-        return Err("expected the ordinary Demo-70 transfer action for output zero");
+    if short_push(&mut witness)? != policy.profile_sha256 {
+        return Err("payment witness does not select the approved Demo-70 policy");
     }
-    let (paid_and_change, sats, owner, units, value) = if count == 2 {
-        let change = read_output(&mut cursor)?;
-        let (change_owner, change_units) = active(&change, &policy.token_code_sha256)?;
-        if change_owner != previous.coin.owner || change.satoshis != 1200 {
-            return Err("change is not locked to the previous holder with the approved amount");
+    let action = short_push(&mut witness)?;
+    let management = matches!(action, b"FZ" | b"UF");
+    let (owner, units, value) = if management {
+        let freezes = action == b"FZ";
+        if count != 1
+            || vout != 0
+            || previous.coin.frozen == freezes
+            || paid_frozen != freezes
+            || recipient != previous.coin.owner
+            || paid_units != previous.coin.units
+            || paid.satoshis.checked_add(100) != Some(previous.coin.satoshis)
+        {
+            return Err(
+                "management must toggle freeze state and preserve the holder and token units",
+            );
         }
-        let (owner, units, value) = if vout == 0 {
-            (recipient, paid_units, paid.satoshis)
-        } else {
-            (change_owner, change_units, change.satoshis)
-        };
-        (
-            u16::from(paid_units) + u16::from(change_units),
-            paid.satoshis + change.satoshis,
-            owner,
-            units,
-            value,
-        )
+        (recipient, paid_units, paid.satoshis)
     } else {
-        (
-            u16::from(paid_units),
-            paid.satoshis,
-            recipient,
-            paid_units,
-            paid.satoshis,
-        )
+        if previous.coin.frozen || paid_frozen || action != [&recipient[..], &[paid_units]].concat()
+        {
+            return Err("ordinary transfer requires active state and the exact output-zero action");
+        }
+        let (total_units, total_sats, selected) = if count == 2 {
+            let change = read_output(&mut cursor)?;
+            let (change_owner, change_units, change_frozen) =
+                token_state(&change, &policy.token_code_sha256)?;
+            if change_owner != previous.coin.owner || change_frozen || change.satoshis != 1200 {
+                return Err(
+                    "change must remain active with the previous holder and approved satoshis",
+                );
+            }
+            let selected = if vout == 0 {
+                (recipient, paid_units, paid.satoshis)
+            } else {
+                (change_owner, change_units, change.satoshis)
+            };
+            (
+                u16::from(paid_units) + u16::from(change_units),
+                paid.satoshis + change.satoshis,
+                selected,
+            )
+        } else {
+            (
+                u16::from(paid_units),
+                paid.satoshis,
+                (recipient, paid_units, paid.satoshis),
+            )
+        };
+        if total_units != u16::from(previous.coin.units)
+            || total_sats.checked_add(100) != Some(previous.coin.satoshis)
+        {
+            return Err(
+                "transfer does not preserve the token units or the fixed satoshi deduction",
+            );
+        }
+        selected
     };
-    if paid_and_change != u16::from(previous.coin.units)
-        || sats.checked_add(100) != Some(previous.coin.satoshis)
-    {
-        return Err("transfer does not preserve the token units or the fixed satoshi deduction");
-    }
     Ok(Lineage {
         policy_sha256,
         coin: Coin {
@@ -249,11 +277,12 @@ pub fn transfer(
             output_sha256: binding.output_sha256,
             owner: owner.to_vec(),
             units,
+            frozen: paid_frozen,
             satoshis: value,
         },
         transfer_count: previous
             .transfer_count
-            .checked_add(1)
+            .checked_add(u32::from(!management))
             .ok_or("lineage depth overflow")?,
         token_input: Some(binding.token_input),
         verifier_forkid_all: Some(binding.verifier_forkid_all),
