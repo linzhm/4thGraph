@@ -179,6 +179,14 @@ def main(project):
     preflight.add_argument("--checkpoint", type=Path, required=True)
     preflight.add_argument("--probe", type=Path, help="verify a known transaction in the selected block")
     preflight.add_argument("--output", type=Path)
+    receipt = commands.add_parser("testnet-receipt", help="export a mined transaction's Merkle receipt from the Testnet node")
+    receipt.add_argument("--rpc-url", required=True)
+    receipt.add_argument("--txid", required=True)
+    receipt.add_argument("--height", type=int, help="confirmed block height if the node cannot look up the transaction")
+    for flag in ("cookie", "checkpoint"):
+        receipt.add_argument(f"--{flag}", type=Path, required=True)
+    receipt.add_argument("--signed", type=Path, help="assembled transaction bytes for export without a node transaction lookup")
+    receipt.add_argument("--output", type=Path)
     submit = commands.add_parser("testnet-submit", help="submit an already assembled spend to the configured testnet node")
     submit.add_argument("--rpc-url", required=True)
     for flag in ("cookie", "checkpoint", "policy", "signed"):
@@ -303,6 +311,12 @@ def main(project):
                 result = preflight_checkpoint(checkpoint, probe)
             else:
                 raise ValueError("provide both the RPC URL and cookie or a transaction probe at the checkpoint")
+        elif args.command == "testnet-receipt":
+            from testnet_rpc import TestnetNode, export_probe
+
+            node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
+            raw = wire(read(args.signed)["signed_transaction"]) if args.signed else None
+            result = export_probe(node, args.txid, height=args.height, raw=raw)
         else:
             from managed_testnet import submit_managed
             from proof_lineage import POLICY_SCHEMA as LINEAGE_POLICY_SCHEMA
