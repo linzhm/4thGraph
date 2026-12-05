@@ -4,6 +4,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import sqlite3
 from struct import pack
 import subprocess
 import sys
@@ -32,7 +33,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def run(cli, evidence, out):
+def run(cli, evidence, out, *, check_local_renewal=False):
     report = read(evidence / "continuing-proof-report.json")
     profile = report["profile"]
     require(report["chain_inclusion"] == "isolated-regtest-confirmed" and profile["issuance_right_count"] == 2,
@@ -136,6 +137,7 @@ def run(cli, evidence, out):
               "profile_sha256": report["profile_sha256"], "merge_parents": list(receipts.values()), "change": changes,
               "merge_status": report.get("merge_status", "requires-merge-enabled-policy")}
     if "merge" not in report:
+        require(not check_local_renewal, "local renewal requires the mined full lifecycle fixture")
         return result
 
     if "merge" in report["operator_operations"]:
@@ -190,6 +192,7 @@ def run(cli, evidence, out):
             "issued supply differs from the four remaining outputs")
     result.update(merge_outputs=merged, post_merge_supply=70)
     if "onward_payment" not in report:
+        require(not check_local_renewal, "local renewal requires the mined full lifecycle fixture")
         return result
 
     payment = report["onward_payment"]
@@ -247,6 +250,58 @@ def run(cli, evidence, out):
     result["lifecycle"] = {"r1_before_payment": merged["merge-recipient"], "r1_after_payment": sent,
                            "r2_received": r2_received, "r2_partial_remainder": partial_remainder,
                            "burn_records": records, "terminal": terminal, "outstanding_units": 31}
+    if check_local_renewal:
+        def renew(db, name, coin):
+            expected = save(out / f"renew-{name}.expect.json", {"kind": "token", **coin})
+            return call("wallet", "renew", "--db", db, "--policy", policy, "--expect", expected,
+                        "--spend-request", requests[name])
+
+        checks = {}
+        expected_merge = save(out / "renew-merge.expect.json", {"kind": "token", **r1})
+        for holder in ("r1", "r2"):
+            wallet = out / f"{holder}-checkpoint.sqlite"
+            for branch, coin in zip(("a", "b"), report["merge"]["inputs"], strict=True):
+                expected = save(out / f"renew-{holder}-{branch}.expect.json", {"kind": "token", **coin})
+                call("wallet", "import", "--db", wallet, "--policy", policy, "--expect", expected,
+                     *request_flags(report["lineages"][branch]))
+                call("wallet", "checkpoint", "--db", wallet, "--outpoint", coin["outpoint"])
+                if branch == "a":
+                    call("wallet", "renew", "--db", wallet, "--policy", policy, "--expect", expected_merge,
+                         "--spend-request", requests["merge"], error="missing wallet checkpoint for token input")
+
+            # Remove the replay history from this temporary receiver database before testing renewals.
+            with sqlite3.connect(wallet) as db:
+                db.execute("DROP TABLE token_receipts")
+                db.execute("VACUUM")
+            if holder == "r1":
+                wrong = read(requests["merge"])
+                wrong["utxo_heights"][0] -= 1
+                call("wallet", "renew", "--db", wallet, "--policy", policy, "--expect", expected_merge,
+                     "--spend-request", save(out / "renew-wrong-height.json", wrong),
+                     error="direct parent differs from the wallet checkpoint")
+                wrong_policy = save(out / "renew-wrong-policy.json", {**pins, "profile_sha256": "00" * 32})
+                call("wallet", "renew", "--db", wallet, "--policy", wrong_policy, "--expect", expected_merge,
+                     "--spend-request", requests["merge"], error="wallet checkpoint differs from the selected policy")
+
+            checkpoint = renew(wallet, "merge", r1)
+            require(checkpoint["issuance_rights"] == [f"{rights_txid}:0", f"{rights_txid}:1"]
+                    and checkpoint["execution_verifier_lock_sha256"] == pins["merge_verifier_lock_sha256"],
+                    "the renewed merge checkpoint must retain both issuance rights and its execution verifier")
+            require(renew(wallet, "merge", r1)["wallet_checkpoint"] == "already_known",
+                    "repeated renewal must preserve one wallet checkpoint")
+            hops = [checkpoint]
+            if holder == "r2":
+                hops.extend((renew(wallet, "onward-payment", r2), renew(wallet, "partial-burn", remainder)))
+            for row in hops:
+                require(row["scope"] == "wallet-local-parent-checkpoints" and row["ancestor_transactions_replayed"] == 0
+                        and len(row["stages"]) == 1, "renewal must validate one current stage with zero ancestor replays")
+            view_name = "merge-recipient" if holder == "r1" else "r2-remainder"
+            restored = restore(wallet, view_name, hops[-1]["outpoint"])
+            require(restored["inclusion"] == "verified" and restored["current_spend"] == "unspent",
+                    "a locally renewed outpoint must match the mined wallet receipt")
+            checks[holder] = {"renewals": hops, "restored": restored}
+        result["wallet_local_renewal"] = {"wallets": checks, "ancestor_transactions_replayed": 0,
+                                          "portable_recursive_renewal": "pending"}
     return result
 
 
@@ -254,10 +309,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True)
+    parser.add_argument("--check-local-renewal", action="store_true", help="check bounded renewal in two independently seeded wallets")
     args = parser.parse_args()
     try:
         with TemporaryDirectory(prefix="spv-dual-regtest-wallets-") as directory:
-            result = run(args.cli.resolve(), args.evidence.resolve(), Path(directory))
+            result = run(args.cli.resolve(), args.evidence.resolve(), Path(directory),
+                         check_local_renewal=args.check_local_renewal)
     except (OSError, KeyError, ValueError) as error:
         parser.exit(1, f"dual issuance wallet replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
