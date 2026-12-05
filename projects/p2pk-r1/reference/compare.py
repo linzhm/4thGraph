@@ -159,6 +159,10 @@ def main():
         for name, actual in (("lock.hex", build.script), ("otda-constructor.hex", build.pattern.program)):
             if bytes.fromhex((ARCHIVED / name).read_text()) != actual:
                 raise ValueError(f"rebuilt artifact differs from {name}")
+        from sample_payment import SAMPLE, verify
+
+        node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"])
+        _, _, report["payment_sample"] = verify(node, json.loads(SAMPLE.read_bytes()), build.script)
     text = json.dumps(report, indent=2) + "\n"
     if args.output:
         args.output.write_text(text)

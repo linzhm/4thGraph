@@ -5,7 +5,9 @@
     "lock.hex",
     "otda-constructor.hex"
   ],
-  "fixtures": [],
+  "fixtures": [
+    "fixtures/payment-sample.json"
+  ],
   "evidence": [
     "measurements.json"
   ],

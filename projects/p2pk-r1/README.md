@@ -19,7 +19,7 @@ P2PK-R1 lets a P-256 device key spend directly on BSV. Funding uses the full pub
 
 On the same P-256 arithmetic and PUSHTX binding as P2PKH-R1, the fixed-key window control moves public-key validation to build time and retains the v0.8.0 window calculation.
 
-The compiler tried unsigned and signed joint combs. It selected three signed teeth per scalar for the release fixture, with 86 rows and 85 doublings. The table stores 32 representatives. The compiler emits the lock and a constructor for the same bytes. [Forth entry](forth/p2pk-r1.fth) · [Protocol](docs/spec.en.md)
+The compiler tried unsigned and signed joint combs. It selected three signed teeth per scalar for the release fixture, with 86 rows and 85 doublings. The table stores 32 representatives. The compiler emits the lock and a constructor for the same bytes. [Forth entry](forth/p2pk-r1.fth) · [Protocol](docs/spec.en.md) · [Lee's fixed-key comparison](https://x.com/i/article/2093133411955384320)
 
 ## Reproduce the checks
 
@@ -31,6 +31,17 @@ PYTHONPATH=src:.:projects/p2pkh-r1/reference:projects/p2pkh-r1/forth:projects/p2
 ```
 
 The build uses one public test key and emits both scripts in JSON. The verification command rebuilds the frozen bytes and checks the measured spend sizes on BSV Node and chain-gang. It also checks a wrong owner signature, a wrong inverse, an extra public key and changed locktime.
+
+### One lock, two signing modes
+
+One regtest funding transaction creates two outputs with the same 29,209 B lock and the same amount. Each sample spends one output and pays back to that lock. BIP143 ALL (`0x41`) spends output 0 in **29,533 B**. Chronicle OTDA ALL (`0x61`) spends output 1 in **34,105 B** using the OTDA constructor. Both spends were mined. The archived fixture contains the exact witnesses and references the versioned lock bytes. [Payment sample](versions/v0.1.0/fixtures/payment-sample.json)
+
+To export all three wire transactions from the archived fixture, run the command below. It verifies with chain-gang. The release replay also runs BSV Node and checks both activation contexts and a changed-locktime rejection.
+
+```sh
+PYTHONPATH=src:.:projects/p2pkh-r1/reference:projects/p2pkh-r1/forth:projects/p2pk-r1/forth \
+  python projects/p2pk-r1/reference/sample_payment.py --raw > /tmp/p2pk-r1-payments.json
+```
 
 ## Complete transactions and stack measurements
 
