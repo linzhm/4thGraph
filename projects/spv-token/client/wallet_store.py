@@ -125,10 +125,12 @@ def chain_status(verified, view):
                 confirmation = "threshold_met" if confirmations >= threshold else "insufficient"
                 inclusion = "verified"
 
-    scope, status = observed_at_tip(view, tip_hash, verified["outpoint"])
+    is_burn = verified.get("kind") == "burn"
+    scope, status = ("not_applicable", "unknown") if is_burn else observed_at_tip(view, tip_hash, verified["outpoint"])
     replay_height_matches = included_height is not None and included_height == verified["stages"][-1]["replay_height"]
-    spendable = confirmation == "threshold_met" and status == "unspent" and not verified["frozen"] and replay_height_matches
-    observation = view.get("observation") if isinstance(view.get("observation"), dict) else {}
+    spendable = (confirmation == "threshold_met" and status == "unspent" and not verified.get("frozen")
+                 and replay_height_matches)
+    observation = view.get("observation") if not is_burn and isinstance(view.get("observation"), dict) else {}
     return {"inclusion": inclusion, "confirmations": confirmations, "confirmation": confirmation,
             "included_height": included_height, "replay_height_matches_inclusion": replay_height_matches,
             "current_spend": status, "observation_scope": scope, "observation_source": observation.get("source"),

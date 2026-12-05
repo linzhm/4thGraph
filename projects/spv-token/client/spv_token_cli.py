@@ -144,6 +144,7 @@ def main(project):
     lineage.add_argument("--checkpoint", type=Path)
     lineage.add_argument("--rpc-url")
     lineage.add_argument("--cookie", type=Path)
+    lineage.add_argument("--chain-view", type=Path, help="independently selected local regtest inclusion evidence")
     lineage.add_argument("--output", type=Path)
     wallet = commands.add_parser("wallet", help="store, restore and spend from exact verified token receipts")
     wallet_commands = wallet.add_subparsers(dest="wallet_command", required=True)
@@ -230,6 +231,8 @@ def main(project):
             expected = read(args.expect)
             requests = [read(path) for path in args.spend_request]
             node_arguments = args.receipt, args.checkpoint, args.rpc_url, args.cookie
+            if args.chain_view and (any(node_arguments) or args.spending_proof):
+                raise ValueError("select either a regtest view or live testnet receipt verification")
             if all(node_arguments):
                 from managed_testnet import live_receipt
                 from testnet_rpc import TestnetNode
@@ -241,6 +244,13 @@ def main(project):
                 raise ValueError("live lineage verification requires the receipt, checkpoint, RPC URL and cookie")
             else:
                 result = verify_lineage(config, expected, requests)
+                if args.chain_view:
+                    from wallet_store import chain_status
+
+                    result["network"] = config["network"]
+                    result.update(chain_status(result, read(args.chain_view)))
+                    if result["confirmation"] != "threshold_met" or not result["replay_height_matches_inclusion"]:
+                        status = 1
             result["engine"] = engine
         elif args.command == "wallet":
             from wallet_store import import_coin, prepare_payment, show_coin

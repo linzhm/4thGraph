@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 
 from lifecycle import integer, public_key, select_parent, wire
-from proof_lineage import MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
+from proof_lineage import BURN_DOMAIN, MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
 from shared.chain_gang import validate_at_heights
 from shared.pushtx import PUBLIC
 from shared.script import asm, push
@@ -53,10 +53,23 @@ def transition(config, name, request, current, previous, code):
             raise ValueError(f"cannot {name} a token in its current state")
         next_token = successor(code, owner, units, available, frozen=name == "freeze")
         return MANAGEMENT_ACTIONS[name], (next_token,), public_key(config["manager_key"]), "manager"
-    if name != "transfer":
-        raise ValueError("the managed Demo-70 profile supports freeze, unfreeze and transfer")
+    if name not in ("transfer", "burn"):
+        raise ValueError("the managed Demo-70 profile supports freeze, unfreeze, transfer and burn")
     if current["frozen"]:
-        raise ValueError("a frozen token cannot be transferred")
+        raise ValueError("a frozen token cannot be transferred or burned")
+    if name == "burn":
+        spec = request["burn"]
+        if not isinstance(spec, dict) or spec.keys() != {"units"}:
+            raise ValueError("expected the exact burn unit amount")
+        amount = integer(spec["units"], minimum=1, maximum=units)
+        remaining = units - amount
+        if remaining:
+            refund = successor(code, owner, remaining, available)
+        else:
+            refund = Output(integer(available, minimum=1), push(owner) + asm("OP_CHECKSIG"))
+        action = bytes([amount])
+        record = BURN_DOMAIN + wire(config["profile_sha256"], 32) + action
+        return action, (refund, Output(0, asm("OP_0 OP_RETURN") + push(record))), owner, "holder"
     recipient = public_key(request["recipient"]["owner"])
     amount = integer(request["recipient"]["units"], minimum=1, maximum=units)
     change = units - amount

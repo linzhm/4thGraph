@@ -4,7 +4,7 @@ from hashlib import sha256
 import unittest
 
 from managed_lifecycle import ManagedPrepared, SEPARATOR, VERIFIER_SATS
-from proof_lineage import MANAGED_STATE, POLICY_SCHEMA
+from proof_lineage import BURN_DOMAIN, MANAGED_STATE, POLICY_SCHEMA
 from shared.pushtx import PUBLIC
 from shared.script import asm, push
 from shared.transaction import Input, Output, Transaction
@@ -52,3 +52,20 @@ class ManagedPreparationTests(unittest.TestCase):
         self.assertEqual(plan.signer_request()["roles"][0]["role"], "holder")
         with self.assertRaisesRegex(ValueError, "public signals"):
             plan.assemble(policy, {}, {}, ["0"] * 4, {})
+
+    def test_partial_and_full_burn_preserve_the_holder_and_bind_the_record(self):
+        policy, intent = typed_fixture()
+        for amount in (9, 18):
+            with self.subTest(amount=amount):
+                plan = ManagedPrepared.build(policy, "burn", {**intent, "burn": {"units": amount}})
+                remaining = 18 - amount
+                refund = push(PUBLIC + bytes([remaining])) + SEPARATOR + CODE if remaining else (
+                    push(PUBLIC) + asm("OP_CHECKSIG"))
+                record = asm("OP_0 OP_RETURN") + push(BURN_DOMAIN + bytes.fromhex(policy["profile_sha256"]) + bytes([amount]))
+                self.assertEqual(plan.transaction.outputs, (Output(1900, refund), Output(0, record)))
+                self.assertEqual(plan.signer_request()["roles"][0]["key"], PUBLIC.hex())
+        with self.assertRaisesRegex(ValueError, "exact burn unit"):
+            ManagedPrepared.build(policy, "burn", {**intent, "burn": {"units": 9, "recipient": MANAGER.hex()}})
+        frozen_policy, frozen_intent = typed_fixture(frozen=True)
+        with self.assertRaisesRegex(ValueError, "frozen token"):
+            ManagedPrepared.build(frozen_policy, "burn", {**frozen_intent, "burn": {"units": 9}})

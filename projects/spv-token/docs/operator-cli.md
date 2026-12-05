@@ -74,7 +74,7 @@ For the management candidate, set `state_encoding` to `owner33-signed-magnitude-
 
 ### Prepare and assemble managed transactions
 
-The managed candidate supports `freeze`, `unfreeze` and `transfer` under the same policy. Add the local `manager_key` and explicit `network` to the lineage policy. The intent selects the exact `token` parent with `transaction` hex and `vout`, and supplies the raw `verifier` funding parent as hex. For `transfer`, add `recipient` with compressed `owner` and integer `units`. The CLI derives change and satoshi amounts from the selected parent and this candidate's fixed layout.
+The managed candidate supports `freeze`, `unfreeze`, `transfer` and `burn` under the same policy. Add the local `manager_key` and explicit `network` to the lineage policy. The intent selects the exact `token` parent with `transaction` hex and `vout`, and supplies the raw `verifier` funding parent as hex. For `transfer`, add `recipient` with compressed `owner` and integer `units`. For `burn`, set `burn.units` to the amount consumed from the active token. The CLI derives the surviving token or full-burn satoshi refund from the original holder and writes the amount and policy into the zero-satoshi burn record at `vout` 1.
 
 ```sh
 "$working/spv-token" prepare freeze --policy policy.json --intent intent.json --output requests.json
@@ -85,6 +85,8 @@ The managed candidate supports `freeze`, `unfreeze` and `transfer` under the sam
 `prepare` produces an unsigned transaction, the two ForkID ALL digests and the full circuit witness input under `proving.witness`. The signatures file contains hex DER values without sighash bytes, keyed by `manager` and `sponsor` for management or `holder` and `sponsor` for transfer. The proof file contains `packet` (the raw 1,248-byte data element from the selected Groth16 prover/linker) and `public_signals`. These signals may also come from the prover's `public.json` through `--public-signals`. Use the linked verifier and its proving artifacts for the pinned policy. The managed demo builder exports these inputs for the sample transitions. [Management PR #254](https://github.com/linzhm/4thGraph/pull/254)
 
 The context supplies `spend_height` and `input_heights` ordered by token input and verifier input. `assemble` recomputes the exact transaction, uses both external signatures and the proof data, and verifies both inputs in the pinned engine before emitting signed bytes. Verify a managed receipt separately with `verify-lineage`.
+
+To verify a mined regtest burn, provide `--chain-view` with the locally selected headers and the burn transaction's Merkle path. Select `kind: "burn"`, its exact `txid:vout` and the expected burned units. The result reports inclusion separately from the replayed Script and proof verdicts. A failed inclusion, replay-height or confirmation check returns a nonzero exit status with the JSON report. The burn record carries no available token balance.
 
 ## Restore a wallet receipt and prepare the next transfer
 
