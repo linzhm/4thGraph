@@ -12,6 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 TOOLCHAIN = "a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3"
+TESTNET_TOOLCHAIN = "2c831ea869b9910e8e638273d45167a072554b15"
 PATH_SPEC = "8cd36a1eeef97476ecb3c5fa46f1fa718a0a3f8d82f6557053c81b6bf4d16b16"
 ARCHIVE = ROOT.parent / "fixtures/two-slot-lifecycle-regtest/packets.json.xz"
 ARCHIVE_SHA256 = "23cc1864a2e46a2fcbe0729bccc235016e898c96596b4f83b4c39c39eca06c94"
@@ -47,18 +48,20 @@ def cli_report(toolchain, output, name, *arguments, exit_code=0):
 
 
 def run_testnet(toolchain, output):
+    head = subprocess.check_output(["git", "-C", str(toolchain), "rev-parse", "HEAD"], text=True)
+    changes = subprocess.check_output(["git", "-C", str(toolchain), "status", "--porcelain"], text=True)
+    require(head.strip() == TESTNET_TOOLCHAIN and not changes,
+            f"use a clean chain evidence checkout at {TESTNET_TOOLCHAIN}")
+
     sys.path.insert(0, str(toolchain / "src"))
     try:
-        from testnet_evidence import TOOLCHAIN as CHAIN_TOOLCHAIN, preflight
+        from testnet_evidence import preflight
 
-        head = subprocess.check_output(["git", "-C", str(toolchain), "rev-parse", "HEAD"], text=True)
-        changes = subprocess.check_output(["git", "-C", str(toolchain), "status", "--porcelain"], text=True)
-        require(head.strip() == CHAIN_TOOLCHAIN and not changes,
-                f"use a clean chain evidence checkout at {CHAIN_TOOLCHAIN}")
         profile_path = ROOT / "testnet.json"
         profile = json.loads(profile_path.read_bytes())
         output.mkdir()
         result = preflight(profile)
+        result["chain_toolchain_revision"] = TESTNET_TOOLCHAIN
         result["profile_sha256"] = sha256(profile_path.read_bytes()).hexdigest()
         write_json(output / "testnet-preflight.json", result)
         lines = ["# BSV testnet read-only preflight", "", f"Status **{result['status']}**."]

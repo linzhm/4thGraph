@@ -13,7 +13,6 @@ from fourthgraph.replay.chain_evidence import (
 
 NETWORK = "bsv-testnet"
 TESTNET_SOURCE = "https://api.whatsonchain.com/v1/bsv/test"
-TOOLCHAIN = "2c831ea869b9910e8e638273d45167a072554b15"
 
 
 def hash_id(value):
@@ -96,7 +95,7 @@ def preflight(profile, get=fetch):
 
     result = {"schema": "4thgraph.spv-token.testnet-preflight/1", "network": NETWORK,
               "header_source": headers, "transaction_source": payments, "token_acceptance": "not_run",
-              "chain_toolchain_revision": TOOLCHAIN, "inputs": source_data}
+              "inputs": source_data}
     try:
         info = read(headers, "/chain/info")
         if info["chain"] != "test":

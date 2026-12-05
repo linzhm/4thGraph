@@ -1,16 +1,73 @@
 """Offline transport and attributed-state controls for the testnet adapter."""
 
+import builtins
 from hashlib import sha256
 import json
 from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from urllib.error import URLError
 
 from fourthgraph.bsv.transaction import Outpoint, hash256
 from fourthgraph.replay.chain_evidence import MerkleProof, OutpointObservation
+import run
+import testnet_evidence
 from testnet_evidence import NETWORK, TESTNET_SOURCE, preflight, replay, tsc_proof
 
 PROFILE = json.loads(Path(__file__).with_name("testnet.json").read_bytes())
+
+
+class TestTestnetLaunch(unittest.TestCase):
+    def test_checks_checkout_before_loading_adapter(self):
+        original_import = builtins.__import__
+        original_path = sys.path.copy()
+        cases = (
+            (run.TESTNET_TOOLCHAIN, "", True),
+            (run.TOOLCHAIN, "", False),
+            (run.TESTNET_TOOLCHAIN, " M tracked.txt\n", False),
+        )
+        for head, changes, approved in cases:
+            with self.subTest(head=head, changes=changes), TemporaryDirectory() as folder:
+                checkout = Path(folder) / "checkout"
+                output = Path(folder) / "report"
+                checkout_src = str(checkout / "src")
+                replies = {("rev-parse", "HEAD"): head + "\n", ("status", "--porcelain"): changes}
+                calls = []
+
+                def git(command, *, text):
+                    self.assertEqual(command[:3], ["git", "-C", str(checkout)])
+                    self.assertTrue(text)
+                    self.assertEqual(sys.path, original_path)
+                    args = tuple(command[3:])
+                    calls.append(args)
+                    return replies[args]
+
+                def load(name, *args, **kwargs):
+                    if name == "testnet_evidence":
+                        self.assertEqual(sys.path[0], checkout_src)
+                        calls.append("import")
+                    return original_import(name, *args, **kwargs)
+
+                def offline(profile):
+                    calls.append("preflight")
+                    self.assertEqual(profile, PROFILE)
+                    return preflight(profile, lambda *_: b'{"chain":"main"}')
+
+                with patch.object(run.subprocess, "check_output", git), \
+                        patch.object(testnet_evidence, "preflight", offline), \
+                        patch.object(builtins, "__import__", load):
+                    if approved:
+                        report = run.run_testnet(checkout, output)
+                        self.assertEqual(report["chain_toolchain_revision"], run.TESTNET_TOOLCHAIN)
+                        self.assertEqual(report["diagnostic"], "provider network mismatch")
+                    else:
+                        with self.assertRaisesRegex(ValueError, "use a clean chain evidence checkout"):
+                            run.run_testnet(checkout, output)
+                        self.assertFalse(output.exists())
+                self.assertEqual(calls, [*replies, *(["import", "preflight"] if approved else [])])
+                self.assertEqual(sys.path, original_path)
 
 
 class TestTestnetEvidence(unittest.TestCase):
