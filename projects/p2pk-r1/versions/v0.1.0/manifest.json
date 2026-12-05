@@ -6,10 +6,13 @@
     "otda-constructor.hex"
   ],
   "fixtures": [
-    "fixtures/payment-sample.json"
+    "fixtures/payment-sample.json",
+    "fixtures/brendan-funding.hex",
+    "fixtures/brendan-spend.hex"
   ],
   "evidence": [
-    "measurements.json"
+    "measurements.json",
+    "brendan-comparison.json"
   ],
   "integration": "docs/spec.en.md",
   "requires": {

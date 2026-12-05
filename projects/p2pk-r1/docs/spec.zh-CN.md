@@ -18,3 +18,9 @@
 锁检查 `1 ≤ r,s,s⁻¹ < n` 及 `s × s⁻¹ ≡ 1 mod n`。外部设备对原像的双 SHA‑256 签名，脚本用 PUSHTX 把同一原像绑定到节点正在验证的交易。普通路径的 scriptCode 是 `68ac`。无配对 OTDA SINGLE 沿用 R1 的伴随授权规则。 [R1 授权与覆盖范围](../../p2pkh-r1/docs/spec.zh-CN.md) · [Forth 入口](../forth/p2pk-r1.fth)
 
 接入方用 `compile_lock` 从公钥构建锁，并向 `unlock` 提供外部 `sign_digest(digest32)` 回调，返回 64 字节签名。用于复现的私钥来自仓库的公开测试夹具。 [编译入口](../forth/compile_p2pk_r1.py) · [付款代码](../reference/payment.py) · [版本实测](../versions/v0.1.0/measurements.json)
+
+## 可选的 BIP143 ALL 短见证
+
+用 `--compact-bip143` 编译锁，并在 `unlock` 中设置 `compact_bip143=True`。对交易版本 2、单输入、最终 sequence 且 locktime 为零的 BIP143 ALL 花费，见证可用一次推送依次携带 36 字节 outpoint、32 字节 hashOutputs、用最短 Script 数字编码的上一输出金额、64 字节签名及 32 字节逆元。
+
+锁重建完整 BIP143 原像，再执行共用的授权检查。其他交易形状和签名模式使用普通见证。可选构造的 OTDA 重建程序按其实际锁字节生成。 [带资金对照](../versions/v0.1.0/brendan-comparison.json)

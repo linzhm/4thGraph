@@ -37,3 +37,24 @@ REQUIRE ../../p2pkh-r1/forth/r1-baseline.fth
 : p2pk-r1-lock ( script -- script )
     p2pk-r1-before p256.fixed-mul2 p2pk-r1-after
 ;
+
+: p2pk-r1-expand-bip143 ( script -- script )
+    ( One item contains outpoint, hashOutputs, amount, signature and inverse. )
+    op-depth op-1 op-numequal op-if
+        op-size 96 bsv-num op-sub op-split 64 bsv-num op-split
+        op-toaltstack op-toaltstack
+        36 bsv-num op-split 32 bsv-num op-split
+        op-bin2num op-8 op-num2bin op-swap op-toaltstack op-toaltstack
+        ( Build the BIP143 ALL preimage for the one-input version-2 profile. )
+        op-dup op-hash256 op-2 op-4 op-num2bin op-swap op-cat
+        bytes-hex ffffffff bsv-push op-hash256 op-cat op-swap op-cat
+        bytes-hex 0268ac bsv-push op-cat op-fromaltstack op-cat
+        bytes-hex ffffffff bsv-push op-cat op-fromaltstack op-cat
+        bytes-hex 0000000041000000 bsv-push op-cat
+        op-fromaltstack op-fromaltstack op-0
+    op-endif
+;
+
+: p2pk-r1-compact-lock ( script -- script )
+    p2pk-r1-expand-bip143 p2pk-r1-lock
+;

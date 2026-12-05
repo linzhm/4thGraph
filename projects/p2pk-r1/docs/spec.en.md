@@ -18,3 +18,9 @@ The selected construction stores a table of affine points derived from the recip
 The lock enforces `1 ≤ r,s,s⁻¹ < n` and verifies `s × s⁻¹ ≡ 1 mod n`. The external signer signs the double SHA-256 of the same preimage the lock binds to the current transaction through PUSHTX. The ordinary scriptCode is `68ac`. Unpaired OTDA SINGLE follows the shared companion authorization rules. [R1 authorization and coverage](../../p2pkh-r1/docs/spec.en.md) · [Forth entry](../forth/p2pk-r1.fth)
 
 Integrators supply the public key to `compile_lock` and an external `sign_digest(digest32)` callback to `unlock`. The callback returns the raw 64-byte signature. The repeatable benchmark takes private keys from the repository's public test fixture. [Compiler](../forth/compile_p2pk_r1.py) · [Payment host code](../reference/payment.py) · [Version evidence](../versions/v0.1.0/measurements.json)
+
+## Compact BIP143 ALL option
+
+Compile the lock with `--compact-bip143` and set `compact_bip143=True` in `unlock`. For a version-2, one-input BIP143 ALL spend with final sequence and zero locktime, the witness can be one push. It contains the 36-byte outpoint, 32-byte hashOutputs, the previous amount as a minimally encoded Script number, the 64-byte signature and the 32-byte inverse hint.
+
+The lock rebuilds the full BIP143 preimage and feeds the same authorization checks. The signing helper uses the ordinary witness for other transaction shapes or signing modes. An OTDA constructor for the compact variant reconstructs that exact lock. [Funded comparison](../versions/v0.1.0/brendan-comparison.json)

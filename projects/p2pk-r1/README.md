@@ -55,4 +55,14 @@ PYTHONPATH=src:.:projects/p2pkh-r1/reference:projects/p2pkh-r1/forth:projects/p2
 
 The byte count of a specialized lock can vary with its public key. The two recipient locks in the signed-comb fixture are 29,212 B and 29,221 B. The original window control has a larger OTDA ALL spend because the two different fixed-key outputs use separate constructors.
 
-For one input and one single-byte `OP_TRUE` output, the signed-comb build spends **323 B**. Brendan Lee's confirmed BSV testnet example has a **29,584 B** lock and a **231 B** spend of that shape. Our lock is **375 B** shorter for the measured key. The spend uses a 260 B witness, 90 B more than Lee's, and its length prefix adds another 2 B. [Version measurements](versions/v0.1.0/measurements.json) · [Lee's funding](https://test.whatsonchain.com/tx/51c53430fe63108a2a1ddd231253df069fb424cc6f1bb0ee60b4b07792d3579a) · [Lee's spend](https://test.whatsonchain.com/tx/476611a431172df767a73349522536fa78d63a83b560efbb695b853bf60b4b80)
+#### Comparison with Brendan Lee
+
+Rebuilding Lee's two published signed-comb tables identifies the fixed public key. With that key, our standard lock is **29,224 B** and the opt-in compact BIP143 lock is **29,295 B**. The confirmed testnet lock is **29,584 B**. [Same-key comparison](versions/v0.1.0/brendan-comparison.json) · [Lee's funding](https://test.whatsonchain.com/tx/51c53430fe63108a2a1ddd231253df069fb424cc6f1bb0ee60b4b07792d3579a)
+
+With one input, one `OP_TRUE` output and the same 4,600 → 4,500 sat amounts, the optional witness spends **229 B** in regtest with our public test key. Lee's testnet spend is **231 B**. On our one-input turnover fixture, the offer of a compact witness changes BIP143 ALL from **29,533 B to 29,511 B** and OTDA ALL from **34,105 B to 34,249 B**. Both paths and ordinary BIP143 passed BSV Node and chain-gang replay. [Comparison evidence](versions/v0.1.0/brendan-comparison.json) · [Lee's spend](https://test.whatsonchain.com/tx/476611a431172df767a73349522536fa78d63a83b560efbb695b853bf60b4b80)
+
+```sh
+PYTHONPATH=src:.:projects/p2pkh-r1/reference:projects/p2pkh-r1/forth:projects/p2pk-r1/forth \
+  REGTEST_MIN_MINING_FEE=0.000004 bash tools/verify_node.sh --profile raised -- \
+  python projects/p2pk-r1/reference/compare_brendan.py --check-release
+```

@@ -5,10 +5,14 @@ import unittest
 
 from ecdsa.ellipticcurve import INFINITY
 
-from compile_p2pk_r1 import COMBS, lower, validated_point
+from compile_p2pk_r1 import COMBS, compile_lock, lower, validated_point
 from fourthgraph.bsv.evaluate import evaluate
 from fourthgraph.bsv.script import asm, decode_num, encode_num
+from fourthgraph.bsv.transaction import MAX_MONEY, Input, Output, Transaction
 from msm_lowering import B3, FIELD, GENERATOR, ORDER, clear_window_table
+from payment import unlock
+from signature import authorization
+from tx_engine import Tx
 
 
 def point_bytes(point):
@@ -51,3 +55,30 @@ class FixedKeyTests(unittest.TestCase):
                             self.assertNotEqual(z % FIELD, 0)
                             self.assertEqual((x % FIELD, y % FIELD),
                                              (z * expected.x() % FIELD, z * expected.y() % FIELD))
+
+    def test_compact_bip143_amount_boundaries_and_fallback(self):
+        key = point_bytes(GENERATOR)
+        standard = compile_lock(key, "signed-comb-3")
+        compact = compile_lock(key, "signed-comb-3", compact_bip143=True)
+        adapter = compact.script[:-len(standard.script)]
+
+        def signed(_digest):
+            return (1).to_bytes(32, "big") * 2  # Test the witness layout.
+
+        tx = Transaction((Input(bytes(32), 1),), (Output(1, b"\x51"),))
+        for amount in (0, 127, 128, 4600, 450000, MAX_MONEY):
+            with self.subTest(amount=amount):
+                auth = authorization(Tx.parse(tx.serialize()), 0, amount, 0x41)
+                spend = unlock(tx, 0, amount, 0x41, signed, compact_bip143=True)
+                items, alt = evaluate(spend.inputs[0].script)
+                self.assertEqual((len(items), alt), (1, []))
+                self.assertEqual(evaluate(adapter, items),
+                                 ([auth.preimage, signed(auth.digest()), b"\x01" + bytes(31), b""], []))
+        for candidate, sighash in (
+                (Transaction(tx.inputs, tx.outputs, locktime=1), 0x41),
+                (Transaction((*tx.inputs, Input(bytes(32), 2)), tx.outputs), 0x41),
+                (tx, 0x61),
+        ):
+            with self.subTest(sighash=sighash, tx=candidate):
+                self.assertEqual(unlock(candidate, 0, 4600, sighash, signed, compact_bip143=True),
+                                 unlock(candidate, 0, 4600, sighash, signed))

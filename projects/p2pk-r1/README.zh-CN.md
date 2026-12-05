@@ -55,4 +55,14 @@ PYTHONPATH=src:.:projects/p2pkh-r1/reference:projects/p2pkh-r1/forth:projects/p2
 
 锁字节数随公钥略有变化。夹具里有符号 comb 的两个收款锁分别为 29,212 B 和 29,221 B。原窗口对照组的 OTDA ALL 付款变大，因为两个不同公钥的输出各用一份重建程序。
 
-对同为一进一出、输出为单字节 `OP_TRUE` 的交易，4thGraph 实测花费为 **323 B**。Brendan Lee 的 BSV 测试网样本锁为 **29,584 B**、花费为 **231 B**。本夹具的锁短 **375 B**，见证多 90 B，另有 2 B 的长度前缀差。 [版本实测](versions/v0.1.0/measurements.json) · [Lee 的入金](https://test.whatsonchain.com/tx/51c53430fe63108a2a1ddd231253df069fb424cc6f1bb0ee60b4b07792d3579a) · [Lee 的花费](https://test.whatsonchain.com/tx/476611a431172df767a73349522536fa78d63a83b560efbb695b853bf60b4b80)
+#### 与 Brendan Lee 的对照
+
+用 Lee 公开锁里的两张有符号 comb 表核对固定公钥。用同一公钥生成的 4thGraph 标准锁为 **29,224 B**，启用 BIP143 短见证的锁为 **29,295 B**。他的测试网锁为 **29,584 B**。 [同公钥对照](versions/v0.1.0/brendan-comparison.json) · [Lee 的入金](https://test.whatsonchain.com/tx/51c53430fe63108a2a1ddd231253df069fb424cc6f1bb0ee60b4b07792d3579a)
+
+按同样的一进一出、`OP_TRUE` 输出和 4,600 → 4,500 sat 金额，用我们的公开测试密钥在 regtest 实测短见证花费为 **229 B**，Lee 的测试网花费为 **231 B**。在我们的一进一出续转夹具中，启用短见证后 BIP143 ALL 从 **29,533 B 降为 29,511 B**，OTDA ALL 从 **34,105 B 增为 34,249 B**。两条路径和普通 BIP143 都通过了 BSV Node 与 chain-gang 复放。 [带资金对照](versions/v0.1.0/brendan-comparison.json) · [Lee 的花费](https://test.whatsonchain.com/tx/476611a431172df767a73349522536fa78d63a83b560efbb695b853bf60b4b80)
+
+```sh
+PYTHONPATH=src:.:projects/p2pkh-r1/reference:projects/p2pkh-r1/forth:projects/p2pk-r1/forth \
+  REGTEST_MIN_MINING_FEE=0.000004 bash tools/verify_node.sh --profile raised -- \
+  python projects/p2pk-r1/reference/compare_brendan.py --check-release
+```

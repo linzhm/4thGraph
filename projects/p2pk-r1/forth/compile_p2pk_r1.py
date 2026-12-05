@@ -14,7 +14,7 @@ from comb import Comb
 from compile_r1 import ENTRY_SOURCES, PAYMENT_ENTRY
 from fourthgraph.bsv.evaluate import evaluate
 from fourthgraph.bsv.otda_reconstruction import Reconstruction
-from fourthgraph.bsv.script import asm, number
+from fourthgraph.bsv.script import asm, number, push
 from fourthgraph.compiler.method_search import replay_order
 from fourthgraph.compiler.script_builder import ScriptBuilder, build_word
 from msm_lowering import clear_window_table, share_reconstruction_fragments
@@ -33,9 +33,11 @@ class Build:
     pattern: Reconstruction
     candidate: str
     public_key: bytes
+    compact_bip143: bool = False
 
     def metadata(self):
         return {"construction": self.candidate, "public_key_hex": self.public_key.hex(),
+                **({"compact_bip143": True} if self.compact_bip143 else {}),
                 "lock_bytes": len(self.script), "lock_sha256": sha256(self.script).hexdigest(),
                 "otda_constructor_bytes": len(self.pattern.program),
                 "otda_constructor_sha256": sha256(self.pattern.program).hexdigest()}
@@ -75,7 +77,7 @@ def lower(point, candidate):
     return plan.pieces(point, optimizer.double, affine), (optimizer.double, affine), plan.slots
 
 
-def compile_lock(public_key, candidate):
+def compile_lock(public_key, candidate, *, compact_bip143=False):
     point = validated_point(public_key)
     pieces, kernels, table_slots = lower(point, candidate)
     cleanup = clear_window_table(table_slots)
@@ -84,24 +86,30 @@ def compile_lock(public_key, candidate):
         "bsv-owner": build_word("", "bytes", lambda: bytes(20)),
         "p256.fixed-mul2": build_word("script", "script", lambda script: script + mul2),
     })
-    lock = compiler.emit("p2pk-r1-lock", b"")
+    entry = "p2pk-r1-compact-lock" if compact_bip143 else "p2pk-r1-lock"
+    lock = compiler.emit(entry, b"")
     before = compiler.emit("p2pk-r1-before", b"")
     after = cleanup + compiler.emit("p2pk-r1-after", b"")
     constructor = share_reconstruction_fragments(
         b"", before, pieces, after, kernels, stack_repeat=True, adjacent_kernels=True,
     ) + asm("OP_CAT")
+    if compact_bip143:
+        adapter = compiler.emit("p2pk-r1-expand-bip143", b"")
+        constructor = push(adapter) + constructor + asm("OP_CAT")
     if evaluate(constructor) != ([lock], []):
         raise ValueError("OTDA constructor does not reproduce the lock")
-    return Build(lock, Reconstruction(constructor, (lock,), ()), candidate, public_key)
+    return Build(lock, Reconstruction(constructor, (lock,), ()), candidate, public_key, compact_bip143)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--public-key", type=bytes.fromhex, required=True)
     parser.add_argument("--candidate", choices=CANDIDATES)
+    parser.add_argument("--compact-bip143", action="store_true",
+                        help="accept the compact witness for a one-input BIP143 ALL spend")
     args = parser.parse_args()
     try:
-        builds = [compile_lock(args.public_key, name) for name in
+        builds = [compile_lock(args.public_key, name, compact_bip143=args.compact_bip143) for name in
                   ((args.candidate,) if args.candidate else CANDIDATES)]
     except ValueError as error:
         parser.error(str(error))
