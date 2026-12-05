@@ -336,18 +336,22 @@ def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, c
     else:
         code += _pack_signed_response(input_count, challenge_bytes, signed_challenge=signed_challenge)
     restore = asm("OP_FROMALTSTACK") * DEGREE
-    code += restore
+    if compact_packing:
+        # The radix is no longer needed. Add the packed bias to coefficient
+        # zero, so the constant term contributes it to every forward output.
+        code += asm("OP_NIP") + restore + number(DEGREE) + asm("OP_ROLL OP_ADD")
+    else:
+        code += restore
 
     order = list(reversed(range(DEGREE)))
     code += (_paired_butterflies(order, inverse=False) if paired
              else _butterflies(order, inverse=False, compact=True))
     if compact_packing:
-        # Keep the forward bias and modulus above the unconsumed coefficients.
-        code += number(DEGREE) + asm("OP_ROLL") + _Q
+        code += _Q
     for coefficient in range(DEGREE):
-        code += _take(order, coefficient, above=2 if compact_packing else 0, compact=True)
-        bias_depth = 2 if compact_packing else len(order) + 1
-        code += number(bias_depth) + asm("OP_PICK OP_ADD")
+        code += _take(order, coefficient, above=int(compact_packing), compact=True)
+        if not compact_packing:
+            code += number(len(order) + 1) + asm("OP_PICK OP_ADD")
         code += number(_LANE_BYTES * input_count + extra_byte) + asm("OP_NUM2BIN")
         if packed_response:
             code += _pack_pointwise_rows(rows, coefficient, input_count, shared_modulus=compact_packing,
@@ -365,7 +369,7 @@ def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, c
 
     # All forward coefficients have been consumed. The altstack holds one
     # packed coefficient per inverse butterfly input, with row zero low.
-    code += asm("OP_2DROP OP_DROP") if compact_packing else asm("OP_2DROP")
+    code += asm("OP_DROP") if compact_packing else asm("OP_2DROP")
     code += _packed_bias(row_count, offset) + restore
     order = list(reversed(range(DEGREE)))
     code += (_paired_butterflies(order, inverse=True) if paired

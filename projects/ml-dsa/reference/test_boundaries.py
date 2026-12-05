@@ -8,7 +8,9 @@ import unittest
 
 from challenge_script import sample_from_stream_script
 from check_chain_gang import _case
-from fips204 import CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, ML_DSA_65, ML_DSA_87, SAMPLE_IN_BALL_BYTES, _pack, _use_hint
+from fips204 import (
+    CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, ML_DSA_65, ML_DSA_87, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, _pack, _use_hint,
+)
 from hint_script import apply_hints_with_packed_nibbles_script, apply_hints_with_packed_rounding_script
 from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _LANE_BYTES, transform_script
 from polynomial import DEGREE, MODULUS, ntt
@@ -99,26 +101,30 @@ class BoundaryTests(unittest.TestCase):
         self.check_cases(packed_response_check_script(), cases)
 
     def test_hint_wire_endpoints_padding_and_order(self):
-        empty = bytes(HINT_WEIGHT_LIMIT + HINT_ROWS)
-        max_indices = range(DEGREE - HINT_WEIGHT_LIMIT, DEGREE)
-        valid_max = bytes(max_indices) + bytes((0, 0, 0, HINT_WEIGHT_LIMIT))
-        across_rows = b'\xff\xff' + bytes(HINT_WEIGHT_LIMIT - 2) + bytes((1, 1, 1, 2))
-        cases = [
-            ('empty hints', (empty,), b''),
-            ('highest weight and last index', (valid_max,), _indices(3 * DEGREE + i for i in max_indices)),
-            ('same byte index in different rows', (across_rows,), _indices((DEGREE - 1, 4 * DEGREE - 1))),
-            ('hint vector too short', (empty[:-1],), None),
-            ('hint vector too long', (empty + b'\x00',), None),
-        ]
-        bad_endpoints = ((0, 0, 0, HINT_WEIGHT_LIMIT + 1), (0, 0, 0, 255), (1, 0, 0, 0))
-        for endpoints in bad_endpoints:
-            cases.append((f'out of range endpoints {endpoints}', (bytes(HINT_WEIGHT_LIMIT) + bytes(endpoints),), None))
-        for label, used in (('duplicate index', b'\xff\xff'), ('descending indices', b'\xff\xfe')):
-            cases.append((label, (used + bytes(HINT_WEIGHT_LIMIT - 2) + bytes((2, 2, 2, 2)),), None))
-        for padding in (1, 0x80):
-            cases.append((f'nonzero padding byte {padding}',
-                          (bytes(HINT_WEIGHT_LIMIT - 1) + bytes((padding,)) + bytes(HINT_ROWS),), None))
-        self.check_cases(hint_decode_script(sparse=True), cases)
+        for parameters in PARAMETER_SETS:
+            rows, weight = parameters.rows, parameters.hint_weight
+            empty = bytes(weight + rows)
+            max_indices = range(DEGREE - weight, DEGREE)
+            valid_max = bytes(max_indices) + bytes(rows - 1) + bytes((weight,))
+            across_rows = b'\xff\xff' + bytes(weight - 2) + bytes((1,)) * (rows - 1) + b'\x02'
+            cases = [
+                ('empty hints', (empty,), b''),
+                ('highest weight and last index', (valid_max,), _indices((rows - 1) * DEGREE + i for i in max_indices)),
+                ('same byte index in different rows', (across_rows,), _indices((DEGREE - 1, rows * DEGREE - 1))),
+                ('hint vector too short', (empty[:-1],), None),
+                ('hint vector too long', (empty + b'\x00',), None),
+            ]
+            bad_endpoints = (bytes(rows - 1) + bytes((weight + 1,)), bytes(rows - 1) + b'\xff',
+                             b'\x01' + bytes(rows - 1))
+            for endpoints in bad_endpoints:
+                cases.append((f'out of range endpoints {endpoints}', (bytes(weight) + endpoints,), None))
+            for label, used in (('duplicate index', b'\xff\xff'), ('descending indices', b'\xff\xfe')):
+                cases.append((label, (used + bytes(weight - 2) + b'\x02' * rows,), None))
+            for padding in (1, 0x80):
+                cases.append((f'nonzero padding byte {padding}',
+                              (bytes(weight - 1) + bytes((padding,)) + bytes(rows),), None))
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(hint_decode_script(sparse=True, parameters=parameters), cases)
 
     def test_sparse_hint_index_and_split_bounds(self):
         count = HINT_ROWS * DEGREE

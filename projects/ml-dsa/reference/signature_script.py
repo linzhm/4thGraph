@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 from fips204 import GAMMA1, ML_DSA_44, RESPONSE_BITS, RESPONSE_NORM_LIMIT
 from ntt_script import COEFFICIENT_BYTES
 from polynomial import DEGREE, MODULUS
-from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.bsv.script import asm, number, push, tile_top
 
 CHALLENGE_BYTES = 32
 RESPONSE_COUNT = HINT_ROWS = 4
@@ -146,39 +146,57 @@ def _compact_hint_decode(*, sparse, parameters):
         code += (number(depth) + asm('OP_PICK')) * 2 + asm('OP_LESSTHANOREQUAL OP_VERIFY')
     code += asm('OP_2DUP OP_LESSTHANOREQUAL OP_VERIFY') + number(parameters.rows)
     code += asm('OP_ROLL OP_SWAP OP_SPLIT')
-    code += asm('OP_SIZE OP_0 OP_SWAP OP_NUM2BIN OP_EQUALVERIFY OP_TOALTSTACK')
+    code += asm('OP_SIZE OP_0 OP_SWAP OP_NUM2BIN OP_EQUALVERIFY')
+    if sparse:
+        return code + asm('OP_SIZE OP_SWAP OP_TOALTSTACK') + _sparse_hint_indices(parameters)
 
-    # [earlier endpoints, (msb), cursor, output, previous index, remaining].
+    # [earlier endpoints, msb, cursor, output, previous index, remaining].
     # Global indices increase across row boundaries, including empty rows.
     bitmap_bytes = parameters.rows * DEGREE // 8
-    if sparse:
-        code += asm('OP_0 OP_0')
-    else:
-        code += push(b'\x80' + bytes(bitmap_bytes - 1))
-        code += asm('OP_0 OP_0') + number(bitmap_bytes) + asm('OP_NUM2BIN')
+    code += asm('OP_TOALTSTACK')
+    code += push(b'\x80' + bytes(bitmap_bytes - 1))
+    code += asm('OP_0 OP_0') + number(bitmap_bytes) + asm('OP_NUM2BIN')
     code += asm('OP_1NEGATE OP_FROMALTSTACK')
     index = asm('OP_SIZE OP_0NOTEQUAL OP_IF OP_1 OP_SPLIT OP_SWAP') + _UNSIGNED
-    mask_slots = 0 if sparse else 1
-    index += asm('OP_4 OP_PICK') + number(6 + mask_slots) + asm('OP_PICK OP_GREATERTHANOREQUAL')
-    for depth in range(8, 8 + parameters.rows - 2):
-        index += asm('OP_5 OP_PICK') + number(depth + mask_slots)
+    index += asm('OP_4 OP_PICK OP_7 OP_PICK OP_GREATERTHANOREQUAL')
+    for depth in range(9, 9 + parameters.rows - 2):
+        index += asm('OP_5 OP_PICK') + number(depth)
         index += asm('OP_PICK OP_GREATERTHANOREQUAL OP_ADD')
     index += number(DEGREE) + asm('OP_MUL OP_ADD OP_DUP OP_3 OP_PICK OP_GREATERTHAN OP_VERIFY OP_ROT OP_DROP')
     index += asm('OP_DUP OP_2 OP_NUM2BIN')
-    if sparse:
-        index += asm('OP_3 OP_ROLL OP_SWAP OP_CAT')
-    else:
-        # Convert the global index to a big-endian shift count for a LSB-first bitmap.
-        index += push(b'\x07\x00') + asm('OP_XOR OP_BIN2NUM')
-        index += asm('OP_5 OP_PICK OP_SWAP OP_RSHIFT OP_3 OP_ROLL OP_OR')
+    # Convert the global index to a big-endian shift count for a LSB-first bitmap.
+    index += push(b'\x07\x00') + asm('OP_XOR OP_BIN2NUM')
+    index += asm('OP_5 OP_PICK OP_SWAP OP_RSHIFT OP_3 OP_ROLL OP_OR')
     index += asm('OP_ROT OP_ROT OP_SWAP')
     index += asm('OP_TOALTSTACK OP_TOALTSTACK OP_SWAP OP_1ADD OP_SWAP '
                  'OP_FROMALTSTACK OP_FROMALTSTACK OP_ENDIF')
     code += index * parameters.hint_weight
     code += asm('OP_2DROP OP_TOALTSTACK')
-    remaining = parameters.rows + int(not sparse)
+    remaining = parameters.rows + 1
     code += asm('OP_2DROP') * (remaining // 2) + asm('OP_DROP') * (remaining % 2)
     return code + asm('OP_FROMALTSTACK')
+
+
+def _sparse_hint_indices(parameters):
+    """Pair each occupied hint byte with its row byte and check ascending order."""
+    # Turn validated cumulative endpoints into one row byte per occupied slot.
+    # A zero-width row contributes an empty string, including at either end.
+    code = bytearray(asm('OP_0'))
+    tile = tile_top(parameters.hint_weight)
+    for row in reversed(range(1, parameters.rows)):
+        code += asm('OP_SWAP OP_2 OP_PICK OP_SUB')
+        code += number(row) + tile + asm('OP_SWAP OP_SPLIT OP_DROP OP_SWAP OP_CAT')
+    code += asm('OP_SWAP OP_0 OP_SWAP OP_NUM2BIN OP_SWAP OP_CAT')
+    code += asm('OP_0 OP_1NEGATE OP_FROMALTSTACK')
+
+    # The state is [row bytes, output, previous index, index bytes]. Each
+    # pair is already a nonnegative two-byte little-endian global index.
+    index = asm('OP_SIZE OP_0NOTEQUAL OP_IF OP_1 OP_SPLIT OP_SWAP')
+    index += asm('OP_4 OP_ROLL OP_1 OP_SPLIT OP_TOALTSTACK OP_CAT OP_DUP OP_BIN2NUM')
+    index += asm('OP_DUP OP_4 OP_PICK OP_GREATERTHAN OP_VERIFY OP_3 OP_ROLL OP_DROP')
+    index += asm('OP_TOALTSTACK OP_ROT OP_SWAP OP_CAT OP_FROMALTSTACK OP_ROT')
+    index += asm('OP_FROMALTSTACK OP_SWAP OP_2SWAP OP_ROT OP_ENDIF')
+    return bytes(code) + index * parameters.hint_weight + asm('OP_2DROP OP_NIP')
 
 
 @cache

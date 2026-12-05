@@ -23,7 +23,7 @@
 
 ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
 
-v0.14.0 候选版缩小共用的 NTT 和 SHAKE256 脚本内核。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
+v0.15.0 候选版缩小 NTT、稀疏提示解码、挑战采样和付款绑定脚本。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
 
 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式 ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
 
@@ -122,6 +122,8 @@ v0.11.0 将非零接受掩码减一后与原掩码异或，利用结果的最短
 [付款接口](reference/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)
 
 ## 完整交易与栈测量
+
+v0.15.0 候选版对照 v0.14.0 的付款锁和两进两出交易尺寸。[紧凑付款锁测量](docs/developer.zh-CN.md#compact-lock-measurements)
 
 v0.14.0 候选版记录三套参数的付款锁尺寸和两种 `ALL` 模式的交易尺寸。[候选版测量](docs/developer.zh-CN.md#kernel-measurements)
 

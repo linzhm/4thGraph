@@ -85,16 +85,23 @@ def _runtime_fragment(takes, gives, code):
     return Primitive(tuple(takes.split()), tuple(gives.split()), code, run, "Script runtime", may_fail=True)
 
 
+def payment_binding_fragments():
+    """Build the compact preimage and current-input checks used by the lock."""
+    authorization = authorization_checks(ORDINARY_CODE, COMPANION_CODE, compact=True, compact_shape=True)
+    binding = check_binding(COMPANION_CODE, compact=True, compact_companion=True)
+    return authorization, binding
+
+
 def compile_payment_body(public_key, *, encode_pointwise=number):
     """Compile the payment body offline for template generation and checks."""
     challenges = _challenge_builder(public_key, DIGEST_BYTES, encode_pointwise=encode_pointwise).emit(
         "ml-dsa-challenge", b"",
     )
+    authorization, binding = payment_binding_fragments()
     vocabulary = {
-        "check-authorization": _runtime_fragment(
-            "bytes bytes bytes", "bytes bytes", authorization_checks(ORDINARY_CODE, COMPANION_CODE)),
+        "check-authorization": _runtime_fragment("bytes bytes bytes", "bytes bytes", authorization),
         "reconstruct-challenge": _runtime_fragment("bytes bytes", "bytes bytes", challenges),
-        "bind-input": _runtime_fragment("bytes", "cell", check_binding(COMPANION_CODE, compact=True)),
+        "bind-input": _runtime_fragment("bytes", "cell", binding),
     }
     frontend = SourceCompiler(_PAYMENT_SOURCE.read_text(encoding="ascii"), vocabulary=vocabulary,
                               source_path=_PAYMENT_SOURCE)

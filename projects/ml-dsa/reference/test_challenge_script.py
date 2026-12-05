@@ -3,7 +3,7 @@
 import unittest
 
 from challenge_script import sample_from_stream_script, sample_in_ball_script
-from fips204 import CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, SAMPLE_IN_BALL_BYTES, sample_challenge
+from fips204 import CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, sample_challenge
 from polynomial import DEGREE, MODULUS
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.script import asm, push
@@ -56,15 +56,19 @@ class ChallengeScriptTests(unittest.TestCase):
                 self.check(script, stream[:-1], None)
 
     def test_search_skips_one_above_each_selection_index(self):
-        first = DEGREE - CHALLENGE_WEIGHT
-        draws = b''.join(bytes((i + 1, i)) for i in range(first, DEGREE - 1)) + b'\xff'
-        stream = (b'\x55' * CHALLENGE_SIGN_BYTES + draws).ljust(SAMPLE_IN_BALL_BYTES, b'\x00')
-        coefficients = [0] * first + [(-1 if i % 2 == 0 else 1) for i in range(CHALLENGE_WEIGHT)]
-        code = push(stream) + sample_from_stream_script(signed=True, search=True, find_by_borrow=True)
-        code += push(pack(coefficients, signed=True)) + asm('OP_EQUAL')
-        script = Script()
-        script.append_data(code)
-        self.assertTrue(Context(script=script, tx_version=1).evaluate())
+        for parameters in PARAMETER_SETS:
+            with self.subTest(parameters=parameters.name):
+                first = DEGREE - parameters.challenge_weight
+                draws = b''.join(bytes((i + 1, i)) for i in range(first, DEGREE - 1)) + b'\xff'
+                stream = (b'\x55' * CHALLENGE_SIGN_BYTES + draws).ljust(SAMPLE_IN_BALL_BYTES, b'\x00')
+                coefficients = [0] * first + [(-1 if i % 2 == 0 else 1) for i in range(parameters.challenge_weight)]
+                code = push(stream) + sample_from_stream_script(
+                    signed=True, search=True, find_by_borrow=True, parameters=parameters,
+                )
+                code += push(pack(coefficients, signed=True)) + asm('OP_EQUAL')
+                script = Script()
+                script.append_data(code)
+                self.assertTrue(Context(script=script, tx_version=1).evaluate())
 
 
 if __name__ == '__main__':

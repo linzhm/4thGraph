@@ -62,12 +62,12 @@ def _search_sample_script(challenge_weight, *, find_by_borrow):
     width = number(DEGREE)
     fit = number(DEGREE + 1) + asm('OP_NUM2BIN') + width + asm('OP_SPLIT OP_DROP')
 
-    # [guard mask, byte multiplier, padding, signs, polynomial, unread draws].
+    # [guard mask, byte multiplier, padding, signs, active polynomial prefix, unread draws].
     code = asm('OP_TOALTSTACK')
     for seed in (push(b'\x80'), asm('OP_1'), push(b'\xff')):
         code += seed + asm('OP_DUP OP_CAT') * (DEGREE.bit_length() - 1)
     code += asm('OP_FROMALTSTACK OP_8 OP_SPLIT OP_SWAP') + _UNSIGNED
-    code += asm('OP_0') + width + asm('OP_NUM2BIN OP_ROT')
+    code += asm('OP_0') + number(first) + asm('OP_NUM2BIN OP_ROT')
 
     # Fill unread positions with 0xff, which rejects for i below 255.
     # The guard bit permits subtraction without borrowing across bytes.
@@ -92,19 +92,20 @@ def _search_sample_script(challenge_weight, *, find_by_borrow):
     # Consume up to and including the first acceptable byte. The last
     # selection accepts every byte, but still requires a remaining draw.
     read = asm('OP_SPLIT OP_NIP OP_1 OP_SPLIT OP_SWAP') + _UNSIGNED
-    replace = _replace_lane(asm('OP_1'), b'')
-    get_entry = asm('OP_SWAP OP_TOALTSTACK OP_2DUP OP_SPLIT OP_NIP OP_1 OP_SPLIT OP_DROP')
-    save_entry = asm('OP_TOALTSTACK OP_SWAP')
-    set_sign = asm('OP_SWAP OP_2 OP_PICK OP_2 OP_MOD OP_IF OP_1NEGATE OP_ELSE OP_1 OP_ENDIF OP_1 OP_NUM2BIN')
-    advance = asm('OP_SWAP OP_2 OP_DIV OP_SWAP OP_FROMALTSTACK')
+    # Append the sign at i, then exchange it with the coefficient at j.
+    # When j equals i the suffix contains only the new sign.
+    update = asm('OP_SWAP OP_TOALTSTACK OP_ROT OP_DUP OP_2 OP_DIV OP_TOALTSTACK')
+    update += asm('OP_2 OP_MOD OP_IF OP_1NEGATE OP_ELSE OP_1 OP_ENDIF')
+    update += asm('OP_ROT OP_SWAP OP_CAT OP_SWAP OP_SPLIT OP_SIZE OP_1SUB OP_DUP OP_0NOTEQUAL OP_IF')
+    update += asm('OP_SPLIT OP_SWAP OP_1 OP_SPLIT OP_SWAP OP_CAT OP_CAT OP_ELSE OP_DROP OP_ENDIF')
+    update += asm('OP_CAT OP_FROMALTSTACK OP_SWAP OP_FROMALTSTACK')
     for i in range(first, DEGREE):
         if i == DEGREE - 1:
             code += asm('OP_0')
         else:
             threshold = number(i - 127) + asm('OP_7 OP_PICK OP_MUL OP_SUB')
             code += padded + test + threshold + accepted_mask + search
-        code += read + get_entry + save_entry + number(i) + asm('OP_FROMALTSTACK') + replace
-        code += set_sign + replace + advance
+        code += read + update
     return code + asm('OP_DROP OP_TOALTSTACK OP_2DROP OP_2DROP OP_FROMALTSTACK')
 
 

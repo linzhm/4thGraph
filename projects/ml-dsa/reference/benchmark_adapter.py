@@ -7,7 +7,6 @@ from mldsa import DIGEST_BYTES, test_only_vector
 from payment import sign_spend
 from payment_template import locking_script
 from fourthgraph.benchmark.cases import Coin, Template, seed
-from fourthgraph.bsv.pushtx import check_binding
 from fourthgraph.bsv.transaction import Output
 
 
@@ -37,13 +36,11 @@ TEMPLATES = {
 
 
 def components(_samples):
-    from script import COMPANION_CODE, ORDINARY_CODE, _challenge_kernels
+    from script import _challenge_kernels, payment_binding_fragments
     from test_payment import TEST_SEED
-    from fourthgraph.bsv.pushtx import authorization_checks
 
     openssl = os.environ.get("ML_DSA_OPENSSL", "openssl")
-    authorization_bytes = len(authorization_checks(ORDINARY_CODE, COMPANION_CODE))
-    binding_bytes = len(check_binding(COMPANION_CODE, compact=True))
+    authorization_bytes, binding_bytes = map(len, payment_binding_fragments())
     sizes = {}
     for parameters in PARAMETER_SETS:
         key, _ = test_only_vector(TEST_SEED, bytes(DIGEST_BYTES), openssl=openssl, parameters=parameters)
