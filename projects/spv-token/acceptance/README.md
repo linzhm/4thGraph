@@ -39,11 +39,11 @@ The selected demo receipt profile specifies detached BLS12-381 Groth16 receipts.
 
 ## Isolated recipients and regtest
 
-Add both adapter checkouts to the same command to record the recipient and chain evidence. Pin [#225](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` and [#226](https://github.com/linzhm/4thGraph/pull/226) at `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119`.
+Set `EVIDENCE_CHECKOUT` to a clean checkout of the merged dev commit `2c831ea869b9910e8e638273d45167a072554b15` and pass it for both evidence adapters. Keep `FOURTHGRAPH` at the CLI revision pinned above. Historical reports used the draft revisions `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` for chain evidence and `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119` for detached receipts. [#225](https://github.com/linzhm/4thGraph/pull/225) · [#226](https://github.com/linzhm/4thGraph/pull/226)
 
 ```sh
 python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
-  --chain-toolchain "$CHAIN_EVIDENCE_CHECKOUT" --proof-toolchain "$DETACHED_RECEIPT_CHECKOUT" \
+  --chain-toolchain "$EVIDENCE_CHECKOUT" --proof-toolchain "$EVIDENCE_CHECKOUT" \
   --output "$reports/local" --require-demo
 ```
 
@@ -54,7 +54,7 @@ For independent node admission on Linux, use the toolchain’s peerless BSV Node
 ```sh
 bash "$FOURTHGRAPH/tools/verify_node.sh" --profile default -- \
   python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
-  --chain-toolchain "$CHAIN_EVIDENCE_CHECKOUT" --proof-toolchain "$DETACHED_RECEIPT_CHECKOUT" \
+  --chain-toolchain "$EVIDENCE_CHECKOUT" --proof-toolchain "$EVIDENCE_CHECKOUT" \
   --isolated-regtest --output "$reports/regtest"
 ```
 

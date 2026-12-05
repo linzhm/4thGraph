@@ -161,18 +161,20 @@ def replay_archived_actions(toolchain, output, archive_bytes):
     return outcomes
 
 
-EVIDENCE_DRAFTS = {
-    "chain_evidence": ("73e58f6aaa9f1f614b933f72cca1a8ffc4db33de", "replay"),
-    "detached_receipt": ("b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119", "verification"),
+EVIDENCE_TOOLCHAIN = "2c831ea869b9910e8e638273d45167a072554b15"
+EVIDENCE_MODULES = {
+    "chain_evidence": "replay",
+    "detached_receipt": "verification",
 }
 
 
-def load_evidence_draft(checkout, module):
-    revision, package = EVIDENCE_DRAFTS[module]
+def load_evidence_adapter(checkout, module):
+    package = EVIDENCE_MODULES[module]
     cwd = str(checkout.resolve())
     head = subprocess.check_output(["git", "-C", cwd, "rev-parse", "HEAD"], text=True).strip()
     changes = subprocess.check_output(["git", "-C", cwd, "status", "--porcelain"], text=True)
-    require(head == revision and not changes, f"use a clean {module} checkout at {revision}")
+    require(head == EVIDENCE_TOOLCHAIN and not changes,
+            f"use a clean {module} checkout at {EVIDENCE_TOOLCHAIN}")
     name = f"fourthgraph.{package}.{module}"
     path = checkout / "src" / "fourthgraph" / package / f"{module}.py"
     spec = spec_from_file_location(name, path)
@@ -195,8 +197,8 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
         if chain_toolchain:
             from wallet_fixture import FixtureEvidence
 
-            chain = load_evidence_draft(chain_toolchain, "chain_evidence")
-            detached = load_evidence_draft(proof_toolchain, "detached_receipt")
+            chain = load_evidence_adapter(chain_toolchain, "chain_evidence")
+            detached = load_evidence_adapter(proof_toolchain, "detached_receipt")
             evidence = FixtureEvidence(output, chain, detached, regtest)
     finally:
         sys.path.pop(0)
@@ -273,7 +275,7 @@ def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_
         "schema": "4thgraph.spv-token.acceptance/1",
         "scope": "model, local Forth, synthetic authorization Script and archived Script",
         "toolchain_revision": TOOLCHAIN,
-        "fixture_evidence_revisions": {name: spec[0] for name, spec in EVIDENCE_DRAFTS.items()}
+        "fixture_evidence_revisions": dict.fromkeys(EVIDENCE_MODULES, EVIDENCE_TOOLCHAIN)
         if chain_toolchain else None,
         "archive_sha256": ARCHIVE_SHA256,
         "fixture_sha256": {name: sha256((ROOT / name).read_bytes()).hexdigest() for name in sources},
@@ -301,8 +303,8 @@ def main():
     parser.add_argument("--output", required=True, type=Path, help="new directory for native 4thGraph receipts")
     parser.add_argument("--require-demo", action="store_true",
                         help="exit nonzero while mandatory fresh lifecycle gates remain open")
-    parser.add_argument("--chain-toolchain", type=Path, help="pinned #225 checkout")
-    parser.add_argument("--proof-toolchain", type=Path, help="pinned #226 checkout")
+    parser.add_argument("--chain-toolchain", type=Path, help=f"clean dev checkout at {EVIDENCE_TOOLCHAIN}")
+    parser.add_argument("--proof-toolchain", type=Path, help="same dev checkout as --chain-toolchain")
     parser.add_argument("--isolated-regtest", action="store_true",
                         help="admit the fixture through the existing peerless regtest launcher")
     args = parser.parse_args()
