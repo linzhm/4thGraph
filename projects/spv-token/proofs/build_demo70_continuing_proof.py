@@ -13,7 +13,9 @@ from build_demo70_same_spend import (
 )
 
 CIRCUIT = "demo70_continuing_proof"
+MERGE_CIRCUIT = "demo70_merge_proof"
 VERIFIER_SATS = 1000
+MERGE_TOKEN_FEE = 500
 BURN_DOMAIN = "4thGraph/demo70/burn/v1"
 FREEZE, UNFREEZE = b"FZ", b"UF"
 PROJECT = ACCEPTANCE.parent
@@ -85,6 +87,10 @@ def run(args):
     })
     if args.dual_issuance:
         profile["burn_record_domain"] = BURN_DOMAIN
+        if args.include_merge:
+            profile.update(id="demo-70-dual-issued-merge-proof-v1", merge_circuit=MERGE_CIRCUIT,
+                           merge_layout="two-token-inputs-and-proof-companion-v1",
+                           merge_token_fee=MERGE_TOKEN_FEE)
     else:
         profile["id"] = "demo-70-issued-continuing-proof-v1"
     if args.burn_lifecycle:
@@ -97,7 +103,8 @@ def run(args):
     if args.regtest:
         from demo70_regtest import ManagedRegtest
 
-        regtest = ManagedRegtest(profile["bootstrap_sats"], VERIFIER_SATS, verifier_outputs=6 if args.include_burns else 4)
+        verifier_outputs = 6 if args.include_burns else 5 if args.include_merge else 4
+        regtest = ManagedRegtest(profile["bootstrap_sats"], VERIFIER_SATS, verifier_outputs=verifier_outputs)
     identity = bytes.fromhex(digest(profile))
     sponsor = fixture_key(profile["proof_funding_role"])
     sponsor_pubkey = sponsor.verifying_key.to_string("compressed")
@@ -122,6 +129,23 @@ def run(args):
     if args.management_lifecycle:
         source, entry = "token-proof-management.fth", "continuing-proof-managed-token"
         pins["manager-key"] = manager_key
+    merge_verifier = None
+    if args.include_merge:
+        merge_dir = out / "merge"
+        merge_dir.mkdir()
+        draft = Transaction((Input(bytes(32), 0), Input(bytes(32), 0), Input(bytes(32), 0)), ())
+        merge_template = bytearray(preimage_all(draft, 2, VERIFIER_SATS, suffix))
+        require(len(merge_template) == 227, "unexpected merge preimage width")
+        merge_template[4:36] = bytes(32)
+        merge_template[187:219] = bytes(32)
+        merge_zkey, merge_vk, merge_dims, merge_params = compile_and_setup(
+            args, merge_dir, merge_template, identity, circuit=MERGE_CIRCUIT)
+        merge_verifier, merge_linker = link_lock(args.toolchain, merge_dir, merge_vk, suffix, {
+            "policy-packet": b"".join(value.to_bytes(16, "little") for value in limb_values(identity)),
+            "holder-key": sponsor_pubkey, "binding-key": PUBLIC,
+        }, source="token-proof-companion.fth", entry="continuing-proof-companion")
+        source, entry = "token-proof-merge.fth", "continuing-proof-merge-token"
+        pins["merge-verifier-script-field-sha256"] = sha256(blob(merge_verifier)).digest()
     token = compile_lock(args.toolchain, out, "continuing-token-build", source, entry, pins)
     separator = asm("OP_CODESEPARATOR")
 
@@ -149,7 +173,7 @@ def run(args):
         "chain_inclusion": "not_run", "recursive_predecessor_proof": "not_run", "cases": cases,
     }
     calculator = out / f"{CIRCUIT}_js/generate_witness.js"
-    wasm = calculator.parent / f"{CIRCUIT}.wasm"
+    merge_calculator = out / f"merge/{MERGE_CIRCUIT}_js/generate_witness.js"
 
     def sign(key, preimage):
         return key.sign_digest_deterministic(hash256(preimage), hashfunc=sha256,
@@ -194,21 +218,24 @@ def run(args):
         record = BURN_DOMAIN.encode("ascii") + b"\0" + identity + bytes([receipt_units])
         return refund, Output(0, asm("OP_0 OP_RETURN") + push(record))
 
-    def make_proof(name, view, prevouts):
+    def make_proof(name, view, prevouts, *, merging=False):
+        witness_calculator, circuit, proving_key, verification_key, linked = (
+            (merge_calculator, MERGE_CIRCUIT, merge_zkey, merge_vk, merge_linker) if merging else
+            (calculator, CIRCUIT, zkey, vk, linker))
         public = [str(value) for value in limb_values(identity + hash256(view))]
         data = {**dict(zip(FIELDS, public, strict=True)), "preimage": list(view), "ordered_prevouts": list(prevouts)}
         witness, wtns = out / f"{name}.witness.json", out / f"{name}.wtns"
         proof, signals = out / f"{name}.proof.json", out / f"{name}.public.json"
         write(witness, data)
         start = perf_counter()
-        command("node", calculator, wasm, witness, wtns, cwd=out)
-        command(args.snarkjs, "groth16", "prove", zkey, wtns, proof, signals, cwd=out)
+        command("node", witness_calculator, witness_calculator.parent / f"{circuit}.wasm", witness, wtns, cwd=out)
+        command(args.snarkjs, "groth16", "prove", proving_key, wtns, proof, signals, cwd=out)
         elapsed = perf_counter() - start
         require(read(signals) == public, "independent preimage differs from circuit public values")
-        require("OK!" in command(args.snarkjs, "groth16", "verify", vk, signals, proof, cwd=out),
+        require("OK!" in command(args.snarkjs, "groth16", "verify", verification_key, signals, proof, cwd=out),
                 "independent Groth16 verifier rejected")
-        packet, _ = script_operations(linker.verifier.witness(
-            public_signals(signals.read_bytes()), proof.read_text(), sources=linker.inputs))
+        packet, _ = script_operations(linked.verifier.witness(
+            public_signals(signals.read_bytes()), proof.read_text(), sources=linked.inputs))
         return packet, checksum(proof), elapsed
 
     def replay(name, parent, material, height, packet, *, expected="accepted"):
@@ -260,6 +287,90 @@ def run(args):
             require(validate_spend(request)["status"] == "accepted", f"{name}: receiver replay rejected")
             parent = spend
 
+    def prove_merge(received, terminal_inputs):
+        left, right = received
+        recipient = manifest["coins"]["r1"]
+        merge_change = manifest["coins"]["merge-change"]
+        owners = tuple(right["recipient"] for right in profile["rights"])
+        require(merge_change["holder"] == owners[0]
+                and sum(r["units"] for r in terminal_inputs) == recipient["units"] + merge_change["units"],
+                "merge change or supply differs from the approved fixture")
+        funding = (regtest.fund_verifier(5, merge_verifier, VERIFIER_SATS) if regtest else
+                   Transaction((Input(sha256(identity + b"\x05").digest(), 0),),
+                               (Output(VERIFIER_SATS, merge_verifier),)))
+        parents = left, right, funding
+        inputs = tuple(Input(parent.txid_wire(), 0) for parent in parents)
+        prevouts = b"".join(txin.outpoint() for txin in inputs)
+        amount = left.outputs[0].value + right.outputs[0].value - MERGE_TOKEN_FEE - 1200
+        outputs = (token_output(recipient["holder"], recipient["units"], amount),
+                   token_output(owners[0], merge_change["units"], 1200))
+        recipient_state = state(recipient["holder"], recipient["units"])
+        height, heights = regtest.context(parents) if regtest else (11, [9, 10, 3])
+
+        def assemble(final_outputs, *, wrong_holder=False, wrong_parent=False, omit_proof=False):
+            tx = Transaction(inputs, final_outputs)
+            proof_view = preimage_all(tx, 2, VERIFIER_SATS, suffix)
+            for side, parent in enumerate(received):
+                view = preimage_all(tx, side, parent.outputs[0].value, token)
+                key = fixture_key(owners[0] if wrong_holder and side == 1 else owners[side])
+                other = received[side if wrong_parent and side == 0 else 1 - side]
+                witness = b"".join(map(push, (sign(key, view), identity, recipient_state, other.serialize(),
+                                                bytes([side]), funding.serialize(), prevouts, view)))
+                tx = tx.with_script(side, witness)
+            if omit_proof:
+                return tx, proof_view
+            return tx.with_script(2, push(sign(sponsor, proof_view)) + push(proof_view)), proof_view
+
+        def verify(name, tx, expected):
+            raw = tx.serialize()
+            request = {"schema": "4thgraph.spend-request/1", "transaction_hex": raw.hex(),
+                       "parents": [p.serialize().hex() for p in parents], "spend_height": height,
+                       "activation_height": 2, "utxo_heights": heights}
+            result = validate_spend(request)
+            write(out / f"{name}.input.json", request)
+            write(out / f"{name}.script.json", result)
+            require(result["status"] == expected and result["txid"] == tx.txid(), f"{name}: {result}")
+            if regtest:
+                if expected == "accepted":
+                    regtest.include(name, tx, parents, height=height)
+                else:
+                    regtest.reject(name, tx)
+            cases[name] = {"spend_request": f"{name}.input.json", "script": expected, "txid": tx.txid(),
+                           "token_prevouts": [row["outpoint"] for row in terminal_inputs],
+                           "verifier_prevout": Outpoint(funding.txid_wire(), 0).text(),
+                           "wire_sha256": sha256(raw).hexdigest(), "wire_bytes": len(raw),
+                           "successor_outpoints": [Outpoint(tx.txid_wire(), i).text() for i in range(len(tx.outputs))]}
+
+        tx, proof_view = assemble(outputs)
+        packet, proof_sha, elapsed = make_proof("merge", proof_view, prevouts, merging=True)
+        broken, _ = assemble(outputs, wrong_holder=True)
+        verify("merge-wrong-second-holder", broken.with_script(2, broken.inputs[2].script + packet), "rejected")
+        broken, _ = assemble(outputs, wrong_parent=True)
+        verify("merge-wrong-other-parent", broken.with_script(2, broken.inputs[2].script + packet), "rejected")
+        broken, _ = assemble(outputs, omit_proof=True)
+        verify("merge-missing-proof", broken, "rejected")
+        redirected = outputs[0], token_output(owners[1], merge_change["units"], 1200)
+        broken, broken_view = assemble(redirected)
+        bad_packet, _, _ = make_proof("merge-redirected-change", broken_view, prevouts, merging=True)
+        verify("merge-redirected-change", broken.with_script(2, broken.inputs[2].script + bad_packet), "rejected")
+        merged = tx.with_script(2, tx.inputs[2].script + packet)
+        verify("merge", merged, "accepted")
+        cases["merge"].update(proof_sha256=proof_sha, witness_and_prove_seconds=elapsed,
+                              proof_view_sha256d=hash256(proof_view).hex())
+
+        terminal = []
+        for vout, coin in enumerate((recipient, merge_change)):
+            terminal.append({"outpoint": Outpoint(merged.txid_wire(), vout).text(), "units": coin["units"],
+                             "owner": state(coin["holder"], coin["units"])[:33].hex()})
+        if regtest:
+            wallet_views["merge-recipient"] = regtest.wallet_view(merged, 0)
+            wallet_views["merge-change"] = regtest.wallet_view(merged, 1)
+            for name, parent in zip(("a", "b"), received, strict=True):
+                wallet_views[f"merge-input-{name}-spent"] = regtest.wallet_view(parent, 0, spender=merged)
+        return {"inputs": terminal_inputs, "outputs": terminal, "height": height if regtest else None,
+                "verifier_script_field_sha256": pins["merge-verifier-script-field-sha256"].hex(),
+                "verifier_bytes": len(merge_verifier), "circuit": merge_dims, "parameters": merge_params}
+
     def finish():
         if regtest:
             for name, view in wallet_views.items():
@@ -306,6 +417,13 @@ def run(args):
                       merge_status="requires-merge-enabled-policy",
                       terminal=terminal, change=change, ordered_transactions=["genesis-right", "authorized-mint-a",
                           "authorized-mint-b", "split-a", "split-b", "transfer-a", "transfer-b"])
+        if args.include_merge:
+            merge = prove_merge(received, merge_inputs)
+            terminal = merge["outputs"] + change
+            require(sum(row["units"] for row in terminal) == profile["issued_units"], "merge changed issued supply")
+            report.update(scope="dual issued 70-unit proof-required merge fixture", merge=merge, terminal=terminal,
+                          merge_status="isolated-regtest-confirmed" if regtest else "script-verified")
+            report["ordered_transactions"].append("merge")
         report["operator_operations"] = export_operator_operations(out, report)
         finish()
         return
@@ -429,6 +547,7 @@ def main():
     mode.add_argument("--burn-lifecycle", action="store_true", help="exercise partial and full burn under one proof policy")
     mode.add_argument("--management-lifecycle", action="store_true", help="exercise manager and holder transitions")
     mode.add_argument("--dual-issuance", action="store_true", help="exercise both issuance rights and transfer both merge parents")
+    parser.add_argument("--include-merge", action="store_true", help="settle a merge of the two independently issued parents")
     parser.add_argument("--include-burns", action="store_true", help="burn the managed recipient's coin in two steps")
     parser.add_argument("--regtest", action="store_true", help="fund and mine the management fixture on an isolated regtest")
     args = parser.parse_args()
@@ -436,6 +555,7 @@ def main():
         require(not args.regtest or args.management_lifecycle or args.dual_issuance,
                 "regtest requires --management-lifecycle or --dual-issuance")
         require(not args.include_burns or args.management_lifecycle, "include-burns requires --management-lifecycle")
+        require(not args.include_merge or args.dual_issuance, "include-merge requires --dual-issuance")
         require(command("git", "rev-parse", "HEAD", cwd=args.toolchain).strip() == LINKER
                 and not command("git", "status", "--porcelain", cwd=args.toolchain).strip(),
                 "use the clean pinned #240 linker checkout")

@@ -1,6 +1,6 @@
 # BSV SPV Token
 
-This project develops an experimental BSV UTXO token protocol with receiver-side verification. Its first bridge application uses an EVM reserve to back a BSV token with source-chain USDC. The current test profile is the **Two-Slot Lifecycle**, named for its two business input and output slots.
+This project develops an experimental BSV UTXO token protocol with receiver-side verification. Demo-70 tests standalone issuance and payments. The archived Two-Slot Lifecycle also tests a bridge backed by USDC in an EVM reserve.
 
 [Design conditions](#design-conditions) · [Implementation challenges](#implementation-challenges) · [Current progress](#current-progress) · [Roadmap](#roadmap) · [Replay the evidence](#replay-the-evidence)
 
@@ -35,14 +35,15 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 | **Two-Slot Lifecycle** | Independent BSV Node 1.2.3 regtest and a local Anvil reserve confirmed three mints, two successive transfers with different parents, freeze and unfreeze, partial burn, and final burn. Both redemptions settled. The reserve and outstanding BSV supply ended at **225** fixture units each. |
 | **Receiver verification and size** | All nine recorded BSV actions can be replayed from the stored headers, transactions, and Merkle branches. Bob re-spent a verified receipt. Two successive transfers in the same shape showed **0 B** of history growth. Settlement was **212,506 B** per action. An ordinary transfer used **673,539 B** including verifier and companion funding. |
 | **Python Groth16 proving** | The prover consumes standard BLS12-381 `.zkey` and `.wtns` inputs, runs number-theoretic transforms on Metal, and uses arkworks for curve operations. Standard-parameter component runs include a split and a real token parent checkpoint. The nine lifecycle witness assignments were also checked in Python. |
-| **Where verification stops today** | The recorded full lifecycle used its original test parameters. The standard Python lifecycle still needs a matching `2^24` parameter setup and fresh node inclusion. Ordinary transfers in the tested profile require two active token inputs and two positive token outputs. Public testnet work has reached read-only preflight. |
+| **Demo-70** | The isolated regtest supports single-token transfers with optional change. The managed profile has also run through freeze, unfreeze and both burns. The dual-issuance profile mined the merge of 18 and 27 units into 40 and 5 with a measured `2^18` prover domain and test-only verification keys. [Dual issuance and merge](docs/demo70-dual-issuance.md) |
+| **Public Testnet** | Read-only preflight has verified chain evidence. The funded receipt and onward spend are tracked in [#233](https://github.com/linzhm/4thGraph/issues/233). |
 
 [Lifecycle evidence and measurements](docs/two-slot-lifecycle.md) · [Python proving and parameters](docs/python-proving.md) · [Requirements and evidence walkthrough](docs/protocol-requirements-walkthrough.md)
 
 ## Roadmap
 
-1. **Enable payment from a single received coin.** Support `1→1`, change, and single-coin freeze and redemption. Prove on regtest that an independent recipient can re-spend with only the received coin and a BSV fee input.
-2. **Reproduce the complete lifecycle with standard Python proving.** Publish the pinned circuit and assignment artifacts, obtain or generate matching BLS12-381 parameters, and repeat the nine actions and negative cases on an independent node.
+1. **Finish the one-command Demo-70 run.** Continue from the merged 40-unit outpoint through the next payment, partial and full burns, and reconcile the remaining 31 units. [Protocol #230](https://github.com/linzhm/4thGraph/issues/230) · [Demo #231](https://github.com/linzhm/4thGraph/issues/231)
+2. **Renew recipient proofs.** Publish compatible artifacts and demonstrate that two independent wallets can renew the exact received-outpoint proofs using direct-parent evidence. [Proof #228](https://github.com/linzhm/4thGraph/issues/228)
 3. **Reduce complete payment cost and measure width.** Reduce repeated verifier funding and reconstruction bytes. Measure baseline and marginal input/output cost for small shapes, then test wider distinct-parent batches with both node and wallet acceptance.
 4. **Exercise the bridge on public testnets.** Deploy a test reserve, fund the signing and BSV paths, and verify deposit, mint, burn, release, replay protection, and reconciliation under the available node policy.
 

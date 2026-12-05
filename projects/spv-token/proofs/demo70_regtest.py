@@ -76,7 +76,7 @@ class ManagedRegtest:
                 raise
             self.rejections[name] = str(failure)
         else:
-            raise ValueError("regtest accepted the forbidden frozen spend")
+            raise ValueError(f"regtest accepted the forbidden spend {name}")
 
     def inclusion(self, transaction, chain):
         packet = included_packet(self.fixture, self.labels[transaction.txid()], self.node_wire(transaction))
