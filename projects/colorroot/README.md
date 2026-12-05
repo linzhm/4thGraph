@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# ColorRoot v0.1.3
+# ColorRoot v0.1.4
 
 [简体中文](README.zh-CN.md) · [4thGraph](../../README.md) · [Project index](../README.md) · [Versions](versions/index.json)
 
@@ -35,8 +35,8 @@ of a confirmed output. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sd
 ## Reproduce the checks
 
 ```sh
-PYTHONPATH=src:projects/colorroot/demo python -c 'from contract import script_code; print(len(script_code(batched=True)))'
-PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo
+Use the documented regtest settlement invocation with --batch-verifier --payment-series
+PYTHONPATH=src python projects/colorroot/demo/benchmark_archive.py --payment-series
 ```
 
 From the repository root, run the local Forth check and the compatibility

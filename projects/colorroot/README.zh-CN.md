@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# ColorRoot v0.1.3
+# ColorRoot v0.1.4
 
 [English](README.md) · [4thGraph](../../README.zh-CN.md) · [项目目录](../README.zh-CN.md) · [版本](versions/index.json)
 
@@ -34,8 +34,8 @@
 ## 复现方法
 
 ```sh
-PYTHONPATH=src:projects/colorroot/demo python -c 'from contract import script_code; print(len(script_code(batched=True)))'
-PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo
+Use the documented regtest settlement invocation with --batch-verifier --payment-series
+PYTHONPATH=src python projects/colorroot/demo/benchmark_archive.py --payment-series
 ```
 
 在仓库根目录运行本地 Forth 校验。复验归档需要

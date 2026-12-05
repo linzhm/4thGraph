@@ -63,4 +63,4 @@ PYTHONPATH=src python projects/colorroot/demo/benchmark_archive.py \
   --samples 5 --snarkjs "$SNARKJS"
 ```
 
-加 `--payment-series` 复验同一 CR03 策略下的五笔连续 `1→1`。五笔均转移 10,000 染色聪，结算原文为 34,191–34,194 B，且都由 BSV Node 1.2.3 入块。 [五跳原始交易复验](../versions/v0.1.4/archive-replay.json)
+加 `--payment-series` 复验同一 CR03 策略下的五笔连续 `1→1`。五笔均转移 10,000 染色聪，结算原文为 34,191–34,194 B，且都由 BSV Node 1.2.3 入块。五笔的 zk 收据均为 223,290 B，完整收款材料维持在 258,124–258,127 B，收款方额外读取祖先交易为零。CPU 出证每跳约 213–217 秒。 [五跳原始交易复验](../versions/v0.1.4/archive-replay.json) · [五跳 zk 回执](../versions/v0.1.4/lineage-evidence.json)

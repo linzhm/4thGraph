@@ -381,6 +381,25 @@ class LineageRelayResumeTest(unittest.TestCase):
                 run_relay(series)
             self.assertFalse((series.output / "issuance-0/receipt.bin").exists())
 
+    def test_all_five_archived_payments_verify_with_same_size_and_exact_predecessors(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            args = self.batch_args(SERIES_RELEASE, Path(directory) / "series", "hop-5")
+            report = run_relay(args)
+            steps = report["steps"]
+            self.assertTrue(report["complete"])
+            self.assertEqual([step["case"] for step in steps],
+                             ["issuance-0", "payment-0", "respend-0", "hop-3-0", "hop-4-0", "hop-5-0"])
+            self.assertEqual([step["recipient_packet_bytes"] for step in steps[1:]],
+                             [258_125, 258_124, 258_127, 258_126, 258_127])
+            for previous, step in zip(steps[:-1], steps[1:], strict=True):
+                with self.subTest(case=step["case"]):
+                    self.assertEqual(step["parents"], [{"outpoint": previous["recipient"]["outpoint"],
+                                                       "verified_receipt_sha256": previous["receipt_sha256"]}])
+                    self.assertEqual(step["recipient"]["proof_bytes"], 223_290)
+                    self.assertEqual(step["recipient"]["chained_receipt_recursion"], "verified")
+                    self.assertEqual(step["recipient"]["colored_sats"], 10_000)
+                    self.assertEqual(step["recipient_extra_ancestor_transactions"], 0)
+
     def test_valid_receipt_resumes_with_a_fresh_recipient_after_metadata_is_lost(self):
         with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
             output = Path(directory) / "relay"

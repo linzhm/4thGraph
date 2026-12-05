@@ -114,4 +114,6 @@ python projects/colorroot/demo/lineage_relay.py --archive "$release" \
 
 续证时可解压归档的 `renewal-image.bin.xz`，并提供 `--renewal-image`、`--renewal-host` 和 `--r0vm`。新发行需要自身的基础收据。
 
+将以上命令的 `release` 切换到 `projects/colorroot/versions/v0.1.4`、`--through` 切换到 `hop-5`，即可复验独立发行后五笔同形状付款。五跳各转移 10,000 染色聪，收据恒为 223,290 B。包含本笔原文和区块证据的完整收款材料为 258,124–258,127 B。每跳由 CPU 出证约 213–217 秒，原生验真约 12–14 ms。收款进程额外读取祖先交易为零。 [五跳实测回执](../versions/v0.1.4/lineage-evidence.json)
+
 用 `lineage.py prepare` 构造有界见证时，CR03 从实际 `vin` 核对获准批次出点。合并见证为 340,111 B，使用 3 个 zkVM 分段。旧版相同形状为 4,648,101 B 和 22 个分段。这组数字来自有界 guest 执行，单独记录于续证耗时与收据大小。 [CR03 溯源镜像](../versions/v0.1.3/lineage-profile.json) · [执行记录](../versions/v0.1.3/lineage-execution.json)

@@ -60,7 +60,7 @@ The six confirmed settlements consume the batch's six slots. At the archived cha
 
 ## Five consecutive payments
 
-Use `--batch-verifier --payment-series` for the equal-shape series. BSV Node 1.2.3 mined the issuance and five successive 10,000-satoshi payments. Each `vin 0` spends `vout 0` of the preceding transaction. Each payment uses a fresh ordinary sponsor, spends its own verifier slot and emits ordinary sponsor change. The five payments measured 34,191–34,194 B and consumed five of six verifier slots. [Series raw replay](../versions/v0.1.4/archive-replay.json) · [Regtest evidence](../versions/v0.1.4/regtest.json)
+Use `--batch-verifier --payment-series` for the equal-shape series. BSV Node 1.2.3 mined the issuance and five successive 10,000-satoshi payments. Each `vin 0` spends `vout 0` of the preceding transaction. Each payment uses a fresh ordinary sponsor, spends its own verifier slot and emits ordinary sponsor change. The five payments measured 34,191–34,194 B and consumed five of six verifier slots. Each isolated recipient verified a 223,290-byte proof with no separate ancestor transactions. [Series raw replay](../versions/v0.1.4/archive-replay.json) · [Regtest evidence](../versions/v0.1.4/regtest.json) · [Five-hop receipts](../versions/v0.1.4/lineage-evidence.json)
 
 ## Covenant rejection fixtures
 

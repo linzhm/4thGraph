@@ -38,3 +38,5 @@ The detached handoff uses the shared interface from #226. Its fixture covers the
 ## Receipt renewal acceptance
 
 Isolated CR03 recipients verified issuance, two successive 1→1 payments, both split outputs, independent payments of those outputs and the final merge using both actual predecessor receipts. Separate results record transaction inclusion, confirmations and spend observations. Negative fixtures exercise a false anchor, incorrect outpoint, duplicate outpoint, missing proof, wrong signature, inflation, extra output, swapped statement and substituted verification key. [Verified CR03 receipts](../versions/v0.1.3/lineage-evidence.json) · [Covenant controls](../versions/v0.1.3/covenant-controls.json) · [Native renewal controls](../versions/v0.1.3/renewal-guard-checks.json)
+
+Across five equal-shape CR03 payments, each isolated recipient verified one 223,290-byte receipt and read zero additional ancestor transactions. The report records measured CPU proving time, peak RSS, witness bytes and predecessor receipt count. [Five-hop receipts](../versions/v0.1.4/lineage-evidence.json) · [Settlement costs](../versions/v0.1.4/archive-replay.json)

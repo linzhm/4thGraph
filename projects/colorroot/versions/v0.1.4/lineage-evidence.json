@@ -1,5 +1,5 @@
 {
-  "complete": false,
+  "complete": true,
   "cross_issuance_receipt_control": {
     "check": "receipt proves a different checkpoint digest",
     "expected_issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
@@ -109,6 +109,218 @@
       },
       "recipient_extra_ancestor_transactions": 0,
       "recipient_packet_bytes": 258125
+    },
+    {
+      "case": "respend-0",
+      "current_tx_bytes": 34191,
+      "inclusion_bytes": 643,
+      "parents": [
+        {
+          "outpoint": "3fa28b8f94f813ec5f9a8c21262772ca99365bc51fef73812060333c25353182:0",
+          "verified_receipt_sha256": "d1c1b52efbed85c45f318809ad05ba836b8c9e5aea351e8f8d76b7c044820ca0"
+        }
+      ],
+      "proof_reused": false,
+      "proving": {
+        "execute_seconds": 0.086704442,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "journal": "d368dba7bda076c297bbcaaf2d11826a244029a45c82343650a9af79ae94e4e1",
+        "parent_receipt_bytes": [
+          223290
+        ],
+        "private_witness_bytes": 44961,
+        "prove_seconds": 213.111499155,
+        "provided_parent_receipts": 1,
+        "segments": 1,
+        "status": "proved_and_verified",
+        "successor_receipt_bytes": 223290,
+        "user_cycles": 373799
+      },
+      "r0vm_sampled_peak_rss_kib": 4820676,
+      "receipt_file": "respend-0.lineage-receipt.bin.xz",
+      "receipt_sha256": "3cca7cb211df06ab4be03ad76d26f1c05f24a0523712c16422142e7fe4c782ac",
+      "recipient": {
+        "chained_receipt_recursion": "verified",
+        "colored_sats": 10000,
+        "confirmation_basis": "local_active_tip",
+        "confirmations": 7,
+        "height": 110,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "inclusion": "verified",
+        "issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
+        "journal": "d368dba7bda076c297bbcaaf2d11826a244029a45c82343650a9af79ae94e4e1",
+        "outpoint": "5e47b788c038088c69ed181fb9bd1fd381c734ee5cd73df6d9878a3f2429592b:0",
+        "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
+        "proof_bytes": 223290,
+        "proof_verify_seconds": 0.01224,
+        "spend_observation": "unknown",
+        "trusted_tip": {
+          "block_hash": "2abcebb0e65ae633dd938e4b0bc1c85e779bb3d7e6481577de6df436c4bad6d9",
+          "height": 116
+        },
+        "zk_lineage": "verified"
+      },
+      "recipient_extra_ancestor_transactions": 0,
+      "recipient_packet_bytes": 258124
+    },
+    {
+      "case": "hop-3-0",
+      "current_tx_bytes": 34194,
+      "inclusion_bytes": 643,
+      "parents": [
+        {
+          "outpoint": "5e47b788c038088c69ed181fb9bd1fd381c734ee5cd73df6d9878a3f2429592b:0",
+          "verified_receipt_sha256": "3cca7cb211df06ab4be03ad76d26f1c05f24a0523712c16422142e7fe4c782ac"
+        }
+      ],
+      "proof_reused": false,
+      "proving": {
+        "execute_seconds": 0.081000914,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "journal": "e1103ea38074b850afb7e58998b62ff093a2358dcac4a6ea9c4bbf92480ecc8a",
+        "parent_receipt_bytes": [
+          223290
+        ],
+        "private_witness_bytes": 44964,
+        "prove_seconds": 212.956366335,
+        "provided_parent_receipts": 1,
+        "segments": 1,
+        "status": "proved_and_verified",
+        "successor_receipt_bytes": 223290,
+        "user_cycles": 373726
+      },
+      "r0vm_sampled_peak_rss_kib": 4806404,
+      "receipt_file": "hop-3-0.lineage-receipt.bin.xz",
+      "receipt_sha256": "7fdada6e1e12f25db9cd0317e7673b8631ee6dabf7321de71c9598b3c4c105ac",
+      "recipient": {
+        "chained_receipt_recursion": "verified",
+        "colored_sats": 10000,
+        "confirmation_basis": "local_active_tip",
+        "confirmations": 5,
+        "height": 112,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "inclusion": "verified",
+        "issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
+        "journal": "e1103ea38074b850afb7e58998b62ff093a2358dcac4a6ea9c4bbf92480ecc8a",
+        "outpoint": "9934c538aa6f1c55e59e86c506616f24d59863e1431a39abb62572d574e54307:0",
+        "owner_key": "0354b960f6092fdb97ea5122cb140addee06d30b27c7e33b9fc855bd0e1f7c0926",
+        "proof_bytes": 223290,
+        "proof_verify_seconds": 0.012013,
+        "spend_observation": "unknown",
+        "trusted_tip": {
+          "block_hash": "2abcebb0e65ae633dd938e4b0bc1c85e779bb3d7e6481577de6df436c4bad6d9",
+          "height": 116
+        },
+        "zk_lineage": "verified"
+      },
+      "recipient_extra_ancestor_transactions": 0,
+      "recipient_packet_bytes": 258127
+    },
+    {
+      "case": "hop-4-0",
+      "current_tx_bytes": 34193,
+      "inclusion_bytes": 643,
+      "parents": [
+        {
+          "outpoint": "9934c538aa6f1c55e59e86c506616f24d59863e1431a39abb62572d574e54307:0",
+          "verified_receipt_sha256": "7fdada6e1e12f25db9cd0317e7673b8631ee6dabf7321de71c9598b3c4c105ac"
+        }
+      ],
+      "proof_reused": false,
+      "proving": {
+        "execute_seconds": 0.040373722,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "journal": "e96a0b53285be5e9cbcec35b2db83423c0414fcf24b343a7dc1f10f7bbfbca08",
+        "parent_receipt_bytes": [
+          223290
+        ],
+        "private_witness_bytes": 44963,
+        "prove_seconds": 212.804098866,
+        "provided_parent_receipts": 1,
+        "segments": 1,
+        "status": "proved_and_verified",
+        "successor_receipt_bytes": 223290,
+        "user_cycles": 373623
+      },
+      "r0vm_sampled_peak_rss_kib": 4820368,
+      "receipt_file": "hop-4-0.lineage-receipt.bin.xz",
+      "receipt_sha256": "e93f28fdde75b1c245afd919bc7d1fcbc0b1017e7dab5b8ef6de04a2d1e024c1",
+      "recipient": {
+        "chained_receipt_recursion": "verified",
+        "colored_sats": 10000,
+        "confirmation_basis": "local_active_tip",
+        "confirmations": 3,
+        "height": 114,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "inclusion": "verified",
+        "issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
+        "journal": "e96a0b53285be5e9cbcec35b2db83423c0414fcf24b343a7dc1f10f7bbfbca08",
+        "outpoint": "5fdf34b8996328782a48894eb5cb1abd3a9fb4ab3dc77d56d607e9cda4ec811b:0",
+        "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
+        "proof_bytes": 223290,
+        "proof_verify_seconds": 0.013505,
+        "spend_observation": "unknown",
+        "trusted_tip": {
+          "block_hash": "2abcebb0e65ae633dd938e4b0bc1c85e779bb3d7e6481577de6df436c4bad6d9",
+          "height": 116
+        },
+        "zk_lineage": "verified"
+      },
+      "recipient_extra_ancestor_transactions": 0,
+      "recipient_packet_bytes": 258126
+    },
+    {
+      "case": "hop-5-0",
+      "current_tx_bytes": 34194,
+      "inclusion_bytes": 643,
+      "parents": [
+        {
+          "outpoint": "5fdf34b8996328782a48894eb5cb1abd3a9fb4ab3dc77d56d607e9cda4ec811b:0",
+          "verified_receipt_sha256": "e93f28fdde75b1c245afd919bc7d1fcbc0b1017e7dab5b8ef6de04a2d1e024c1"
+        }
+      ],
+      "proof_reused": false,
+      "proving": {
+        "execute_seconds": 0.05375506,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "journal": "815997c39b9944cffe194dbb09ef42613728785d51060951c9c63bc96ad5467b",
+        "parent_receipt_bytes": [
+          223290
+        ],
+        "private_witness_bytes": 44964,
+        "prove_seconds": 213.728407317,
+        "provided_parent_receipts": 1,
+        "segments": 1,
+        "status": "proved_and_verified",
+        "successor_receipt_bytes": 223290,
+        "user_cycles": 373641
+      },
+      "r0vm_sampled_peak_rss_kib": 4806068,
+      "receipt_file": "hop-5-0.lineage-receipt.bin.xz",
+      "receipt_sha256": "9ae258a6234e188748126aed396ed5c679804589a809271739d4df940ecfe394",
+      "recipient": {
+        "chained_receipt_recursion": "verified",
+        "colored_sats": 10000,
+        "confirmation_basis": "local_active_tip",
+        "confirmations": 1,
+        "height": 116,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "inclusion": "verified",
+        "issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
+        "journal": "815997c39b9944cffe194dbb09ef42613728785d51060951c9c63bc96ad5467b",
+        "outpoint": "ae2eb575adde4bcafb2d1caf036502a2b23816344d8d84ec938093069765fef3:0",
+        "owner_key": "0354b960f6092fdb97ea5122cb140addee06d30b27c7e33b9fc855bd0e1f7c0926",
+        "proof_bytes": 223290,
+        "proof_verify_seconds": 0.012042,
+        "spend_observation": "unknown",
+        "trusted_tip": {
+          "block_hash": "2abcebb0e65ae633dd938e4b0bc1c85e779bb3d7e6481577de6df436c4bad6d9",
+          "height": 116
+        },
+        "zk_lineage": "verified"
+      },
+      "recipient_extra_ancestor_transactions": 0,
+      "recipient_packet_bytes": 258127
     }
   ],
   "through": "hop-5",
