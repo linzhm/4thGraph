@@ -2,7 +2,7 @@
 
 from regtest_support import confirmed
 from shared.transaction import Transaction
-from spv_payment import RegtestHeaderChain, TxInclusion
+from spv_payment import RegtestHeaderChain, TxInclusion, read_packet
 from wallet_receipt import BlockInclusion
 
 
@@ -25,15 +25,6 @@ def confirmed_packet(rpc, txid, block_hash=None):
     if Transaction.parse(raw).txid() != txid:
         raise ValueError("wrong raw transaction")
     return packet
-
-
-def read_packet(chain, packet):
-    height = packet["height"]
-    if type(height) is not int or not 0 <= height < len(chain.headers):
-        raise ValueError("unexpected packet block height")
-    inclusion = BlockInclusion(chain.headers[height], height, packet["index"], packet["leaf_count"],
-                               tuple(bytes.fromhex(sibling) for sibling in packet["siblings"]))
-    return TxInclusion(bytes.fromhex(packet["raw"]), inclusion)
 
 
 def packet_from_raw(rpc, raw, block_hash):

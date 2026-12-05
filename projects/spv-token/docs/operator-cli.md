@@ -1,0 +1,148 @@
+# SPV Token operator CLI
+
+The `spv-token` executable works from a Token checkout or as an executable archive. It uses the existing [Two-Slot Lifecycle](two-slot-lifecycle.md) policy. Operators prepare unsigned transactions, take separate requests to their signer and prover, then assemble signed bytes. Private keys stay with the signer.
+
+## Build and replay the demo
+
+From the repository root, activate a Python 3.11+ virtual environment and run:
+
+```sh
+python -m pip install -r projects/spv-token/client/requirements.txt
+working=$(mktemp -d)
+python projects/spv-token/client/build_cli.py --output "$working/spv-token"
+"$working/spv-token" demo --export "$working/examples" --output "$working/demo.json"
+```
+
+The executable archive includes the application code and demo evidence. It uses Python and the same pinned chain-gang and ECDSA dependencies wherever it runs. The demo rechecks nine previously mined regtest actions, including issuance, two transfers, freeze, unfreeze, partial burn and final burn. Export also reconstructs each signed transaction with its recorded proof and signatures, runs every input, and checks byte equality before writing examples. The resulting statuses refer to the archived regtest headers and spent-output observations remain unknown.
+
+## Prepare and assemble
+
+This example uses the exported test data. An operator can supply the same file shapes from locally approved policy and actual transaction parents.
+
+```sh
+example="$working/examples/freeze-carol"
+"$working/spv-token" prepare freeze \
+  --policy "$working/examples/policy.json" --intent "$example/intent.json" \
+  --output "$working/requests.json"
+"$working/spv-token" assemble freeze \
+  --policy "$working/examples/policy.json" --intent "$example/intent.json" \
+  --signatures "$example/signatures.json" --proof "$example/proof.json" \
+  --context "$example/context.json" --output "$working/signed.json"
+```
+
+- **Policy** is a local `spv-token.two-slot-policy/1` JSON file. It pins the network, Chronicle activation height, asset descriptor, verifier Script SHA-256, snarkjs verification key, layout and the compressed issuer and manager public keys. The descriptor encodes the issuance outpoint as 36 wire-order bytes.
+- **Intent** includes the raw `companion` and `verifier` funding transactions and two ordered `inputs`. Each input supplies its raw `transaction`, a numeric `vout`, and the raw `companion` of an earlier lifecycle transaction when needed.
+- **Signing** returns the unsigned transaction, authority keys and digests. Supply two raw 70-byte DER signatures in `roles`, plus a `funding` map keyed by the actual numeric input index written as a string. Supply DER hex without the sighash byte. An issuer also needs to authorize the source deposit event before signing an issuance.
+- **Proving** returns the hex `statement`, hex `parent_witness` and two ordered public signals. An external prover can use the [standard witness exporter](python-proving.md#完整生命周期) with matching circuit assignments and parameters. The signed transaction uses the exact configured VK. Supply the two signals as `public_signals` in a combined proof JSON, or pass snarkjs `public.json` with `--public-signals`.
+- **Assembly context** carries `spend_height` and four ordered `input_heights` from the operator's validating source. Assembly validates the signed Script under that context and emits a signed transaction and txid. Confirmation is a separate check.
+
+| Action | Intent fields |
+| --- | --- |
+| `issue` | `units`, compressed `owner`, and the 32-byte hex `deposit_event`. Consumes the issuance slot and a regular fee coin. |
+| `transfer` | Two positive `outputs` with integer `units` and compressed `owner`. Consumes two active token inputs. |
+| `freeze` / `unfreeze` | A nonempty list of distinct `slots` from `0` and `1`. The tool derives replacement outputs from the actual input amounts and owners. |
+| `burn` | Two `outputs` for surviving token slots, using `null` for an empty slot, and `burn` with `recipient`, `units`, and optional `fee`. |
+
+## Verify an exact receipt
+
+```sh
+"$working/spv-token" verify --policy "$working/examples/policy.json" \
+  --expect "$example/expect.json" --headers "$example/headers.json" \
+  --receipt "$example/receipt.json"
+```
+
+Provide the intended `txid:vout` and expected owner, amount and state locally. The sender supplies the payment and actual parent Merkle packets. The wallet supplies the adopted regtest headers. The check independently replays all input Scripts, applies the approved policy, and reports inclusion depth and current spend status separately.
+
+## Replay an issued Demo-70 path offline
+
+`verify-lineage` accepts the signed spend requests from the [Demo-70 proof-burn builder](https://github.com/linzhm/4thGraph/pull/251). The recipient selects a policy file independently. Set `schema` to `spv-token.demo70-lineage-policy/1` and pin `anchor` (`txid:vout` in display order), `profile_sha256`, `token_code_sha256`, `verifier_lock_sha256` (SHA-256 of the raw verifier locking Script) and `chronicle_activation_height`. The public fixture uses activation height 2 and a test-only verifier. The fixture report gives candidate digests for review.
+
+The local expectation file selects an output of the last spend. It contains `outpoint`, `units`, and `kind` (`token` or `burn`). A token expectation also includes the compressed `owner` public key. To check the final burn, use the final burn transaction's `:1` outpoint, `"kind": "burn"` and `"units": 9`.
+
+```sh
+"$working/spv-token" verify-lineage --policy demo70-policy.json --expect final-burn.json \
+  --spend-request "$burns/genesis-right.input.json" \
+  --spend-request "$burns/authorized-mint.input.json" \
+  --spend-request "$burns/first-payment.input.json" \
+  --spend-request "$burns/partial-burn.input.json" \
+  --spend-request "$burns/full-burn.input.json"
+```
+
+For a token receipt, end the path at the transaction containing the expected output. The CLI checks each exact parent and runs both the token and proof-companion Scripts for each transfer or burn at the supplied heights. This candidate uses one token parent per proof spend. The receipt reports offline Script results with `inclusion: unchecked` and `current_spend: unknown`. Compact predecessor receipt renewal is tracked in [#228](https://github.com/linzhm/4thGraph/issues/228).
+
+For the management candidate, set `state_encoding` to `owner33-signed-magnitude-units-v1` in the locally pinned policy. A token expectation includes a boolean `frozen`. To verify the freeze, end the ordered requests with `freeze-carol.input.json`. For the subsequent active output, append `unfreeze-carol.input.json` and select its new outpoint. The JSON receipt records the verified owner, units, and frozen state. Save it with `--output` alongside the signed path to replay the same result after a restart. [Management acceptance #253](https://github.com/linzhm/4thGraph/issues/253)
+
+For the dual-issuance candidate, set `state_encoding` to `owner33-unsigned-units-v1` and `issuance_right_count` to `2` in the pinned policy. Start each receipt with the same anchor spend and follow the selected mint and its actual successors. Every receipt reports which issuance-right outpoint it consumed. The active-only policy supports holder operations and rejects management requests. [Protocol #230](https://github.com/linzhm/4thGraph/issues/230)
+
+### Prepare and assemble managed transactions
+
+The managed candidate supports `freeze`, `unfreeze`, `transfer` and `burn` under the same policy. Add the local `manager_key` and explicit `network` to the lineage policy. The intent selects the exact `token` parent with `transaction` hex and `vout`, and supplies the raw `verifier` funding parent as hex. For `transfer`, add `recipient` with compressed `owner` and integer `units`. For `burn`, set `burn.units` to the amount consumed from the active token. The CLI derives the surviving token or full-burn satoshi refund from the original holder and writes the amount and policy into the zero-satoshi burn record at `vout` 1.
+
+```sh
+"$working/spv-token" prepare freeze --policy policy.json --intent intent.json --output requests.json
+"$working/spv-token" assemble freeze --policy policy.json --intent intent.json \
+  --signatures signatures.json --proof proof.json --context context.json
+```
+
+`prepare` produces an unsigned transaction, the two ForkID ALL digests and the full circuit witness input under `proving.witness`. The signatures file contains hex DER values without sighash bytes, keyed by `manager` and `sponsor` for management or `holder` and `sponsor` for transfer. The proof file contains `packet` (the raw 1,248-byte data element from the selected Groth16 prover/linker) and `public_signals`. These signals may also come from the prover's `public.json` through `--public-signals`. Use the linked verifier and its proving artifacts for the pinned policy. The managed demo builder exports these inputs for the sample transitions. [Management PR #254](https://github.com/linzhm/4thGraph/pull/254)
+
+The context supplies `spend_height` and `input_heights` ordered by token input and verifier input. `assemble` recomputes the exact transaction, uses both external signatures and the proof data, and verifies both inputs in the pinned engine before emitting signed bytes. Verify a managed receipt separately with `verify-lineage`.
+
+To verify a mined regtest burn, provide `--chain-view` with the locally selected headers and the burn transaction's Merkle path. Select `kind: "burn"`, its exact `txid:vout` and the expected burned units. The result reports inclusion separately from the replayed Script and proof verdicts. A failed inclusion, replay-height or confirmation check returns a nonzero exit status with the JSON report. The burn record carries no available token balance.
+
+## Restore a wallet receipt and prepare the next transfer
+
+The Demo-70 wallet stores the original receipt by exact `txid:vout` in a local SQLite file. Import takes the independently selected policy, expected output and the ordered spend requests used by `verify-lineage`. Repeating the same verified import returns `already_known`. If the pinned policy contains its original `profile` manifest, the wallet checks the manifest hash before displaying its `asset_id`.
+
+```sh
+"$working/spv-token" wallet import --db wallet.sqlite --policy policy.json --expect received.json \
+  --spend-request "$evidence/genesis-right.input.json" \
+  --spend-request "$evidence/authorized-mint.input.json" \
+  --spend-request "$evidence/first-payment.input.json"
+"$working/spv-token" wallet show --db wallet.sqlite --outpoint "$outpoint"
+"$working/spv-token" wallet prepare --db wallet.sqlite --outpoint "$outpoint" \
+  --chain-view local-view.json --intent onward.json --output plan.json
+```
+
+For `wallet prepare`, the new intent supplies `recipient` and the verifier funding parent. The wallet obtains the token parent from the saved receipt and returns an exact `intent` for `assemble` alongside the signing and proving requests. `--offline-preview` generates an unsigned preview with unknown availability. A frozen wallet output cannot be used for a transfer.
+
+Choose `--chain-view` independently of the payment sender. The offline regtest view file carries `network`, `headers` (consecutive 80-byte headers from genesis), `tip_hash` in display order and optional `min_confirmations`. Add a `proof` with `block_hash`, `index`, `leaf_count` and `siblings` in wire order for inclusion. For spend observation, pin `observation_source` and provide `observation` with `network`, `source`, `evidence_id`, exact `outpoint`, `tip_hash` and `status` (`unspent` or `spent`). A view can also report inclusion with an unknown spend status. Wallet preparation against a view requires sufficient confirmations at the replay height and an unspent observation from the selected source at that tip. [Chain evidence #216](https://github.com/linzhm/4thGraph/issues/216) · [Wallet #229](https://github.com/linzhm/4thGraph/issues/229)
+
+## Testnet connection
+
+The read-only preflight can verify a known public transaction against a locally pinned block without RPC. From the repository root, use the recorded BSV Testnet Chronicle activation checkpoint and its coinbase transaction.
+
+```sh
+fixtures=projects/spv-token/fixtures/testnet-preflight
+"$working/spv-token" testnet-preflight \
+  --checkpoint "$fixtures/chronicle-checkpoint.json" \
+  --probe "$fixtures/chronicle-coinbase.json"
+```
+
+The CLI hashes the header and transaction bytes and verifies transaction inclusion against the pinned Merkle root. Current confirmations and spend status require live evidence. A `spv-token.testnet-probe/1` file carries `height`, `header` (80-byte hex), `txid` in display order, `raw` transaction hex, `index`, `leaf_count` and `siblings` in wire order. The fixture's coinbase is the block's only transaction. [Public block data](https://api.whatsonchain.com/v1/bsv/test/block/height/1713168)
+
+Configure a validating BSV testnet node reachable over loopback and a checkpoint picked independently of the payment sender. The checkpoint file uses `{"network":"testnet","height":...,"block_hash":"..."}` with the block ID in display order. Use the corresponding RPC authentication cookie.
+
+```sh
+"$working/spv-token" testnet-preflight --rpc-url "$TESTNET_RPC" \
+  --cookie "$TESTNET_COOKIE" --checkpoint "$TESTNET_CHECKPOINT"
+```
+
+With a connected node, add `--probe` to verify a known transaction at any height on the sampled adopted chain. The CLI checks the probe block hash and the sampled tip again before reporting confirmation depth. Use `testnet-preflight` for BSV chain evidence and `verify` for a Token receipt.
+
+For a receipt on testnet, select `--checkpoint`, `--rpc-url` and `--cookie` in place of `--headers`. Use a testnet policy and receipt. The CLI obtains the adopted headers at the proof heights from the configured validating node and checks the Merkle branches locally. It checks the sampled tip and receipt block IDs again before returning. A matching `gettxout` response yields a tip-scoped unspent observation. An absent observation remains unknown.
+
+For a managed receipt, use `verify-lineage` with the ordered requests and a testnet policy. Add `--receipt` with a `spv-token.testnet-probe/1` file for the exact final transaction and pass the same RPC and checkpoint flags. The CLI checks the replay height, signed transaction bytes, and inclusion at the adopted node tip. Add `--spending-proof` with a second probe when the exact output was later spent. The result attributes the state to the current node observation or the included spending proof.
+
+```sh
+"$working/spv-token" testnet-submit --check-only --signed signed.json --policy policy.json \
+  --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" --checkpoint "$TESTNET_CHECKPOINT"
+```
+
+Use `--check-only` for a managed transaction before submission. The CLI checks both actual funding outputs at the sampled tip and calls the node's read-only `verifyscript`, using its configured limits and flags. It reports the observed relay and mempool fee rates, exact transaction fee and bytes, and per-input Script results. A timeout or rejected Script exits with status 1 and retains the JSON report. Mempool acceptance and mined inclusion are separate checks.
+
+Use `testnet-submit` for an explicitly assembled, funded transaction. It supports both the Two-Slot layout and the managed profile. The returned txid records node acceptance. Use the applicable receipt verification command for confirmation. Funded public lifecycle acceptance is tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
+
+## 简体中文
+
+`spv-token` 可从仓库直接运行，也可打成独立可执行包。上面的 `demo --export` 复放 9 个归档动作，按原字节重新组装，并导出每个动作的策略、意图、签名、证明和收款凭证。新交易用 `prepare` 生成给签名器和出证器的请求，再用 `assemble` 检查全部输入和输出。测试网模式通过本机验证节点核对采用链和精确出点，公共链联测结果由 #233 单独验收。

@@ -1,0 +1,116 @@
+"""Test the managed node adapter with exact outpoints and deterministic RPC replies."""
+
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from managed_lifecycle import ManagedPrepared
+from managed_testnet import live_receipt, submit_managed
+from shared.transaction import Input, Output, Transaction, hash256
+from test_managed_lifecycle import typed_fixture
+from test_spv_payment import GENESIS, child_header
+from test_testnet_rpc import FixtureRPC
+from testnet_rpc import PROBE_SCHEMA, TestnetNode
+
+
+def probe(transaction, header, height):
+    return {"schema": PROBE_SCHEMA, "raw": transaction.serialize().hex(), "txid": transaction.txid(),
+            "header": header.hex(), "height": height, "index": 0, "leaf_count": 1, "siblings": []}
+
+
+class ManagedRPC(FixtureRPC):
+    def __init__(self, headers, transaction):
+        super().__init__(headers, transaction)
+        self.verdicts = ["ok", "ok"]
+
+    def open(self, request, *, timeout):
+        payload = json.loads(request.data)
+        method, params = payload["method"], payload["params"]
+        if method == "getmempoolinfo":
+            self.methods.append(method)
+            return StringIO(json.dumps({"result": {"mempoolminfee": 0.00000001}, "error": None}))
+        if method == "verifyscript":
+            self.methods.append(method)
+            expected = [{"tx": self.transaction.serialize().hex(), "n": n, "prevblockhash": self.tip, "reportflags": True}
+                        for n in range(len(self.transaction.inputs))]
+            if params != [expected, False, 5000]:
+                raise AssertionError("node Script check must use the observed tip and let the node load both inputs")
+            return StringIO(json.dumps({"result": [{"result": name, "flags": 3997710} for name in self.verdicts],
+                                        "error": None}))
+        return super().open(request, timeout=timeout)
+
+
+class ManagedTestnetTests(unittest.TestCase):
+    def test_exact_live_receipt_and_adopted_spending_proof(self):
+        previous = Transaction((Input(bytes(32), 1),), (Output(2000, b"\x51"),))
+        payment = Transaction((Input(previous.txid_wire(), 0),), (Output(1900, b"\x51"), Output(50, b"\x51")))
+        spend = Transaction((Input(payment.txid_wire(), 0),), (Output(1800, b"\x51"),))
+        sibling_spend = Transaction((Input(payment.txid_wire(), 1),), (Output(25, b"\x51"),))
+        h1 = child_header(GENESIS, payment.txid_wire())
+        h2 = child_header(h1, spend.txid_wire())
+        h3 = child_header(h2, sibling_spend.txid_wire())
+        receipt = probe(payment, h1, 1)
+        request = [{"transaction_hex": receipt["raw"]}]
+        config = dict(typed_fixture()[0], network="testnet")
+        rpc = ManagedRPC([header.hex() for header in (GENESIS, h1, h2, h3)], payment)
+        pin = {"network": "testnet", "height": 0, "block_hash": hash256(GENESIS)[::-1].hex()}
+        verified = {"outpoint": payment.txid() + ":0", "stages": [{"replay_height": 1}]}
+        with (TemporaryDirectory() as directory, patch("testnet_rpc.build_opener", return_value=rpc),
+              patch("managed_testnet.verify_lineage", return_value=verified)):
+            cookie = Path(directory) / "cookie"
+            cookie.write_text("synthetic:fixture")
+            node = TestnetNode("http://127.0.0.1:1", cookie, pin)
+            result = live_receipt(node, config, {}, request, receipt)
+            self.assertEqual((result["inclusion"], result["confirmations"], result["current_spend"]),
+                             ("verified", 3, "unspent"))
+            with self.assertRaisesRegex(ValueError, "conflicts"):
+                live_receipt(node, config, {}, request, receipt, probe(spend, h2, 2))
+            rpc.observation = False
+            self.assertEqual(live_receipt(node, config, {}, request, receipt)["current_spend"], "unknown")
+            self.assertEqual(live_receipt(node, config, {}, request, receipt, probe(spend, h2, 2))["current_spend"], "spent")
+            with self.assertRaisesRegex(ValueError, "exact verified outpoint"):
+                live_receipt(node, config, {}, request, receipt, probe(sibling_spend, h3, 3))
+            with self.assertRaisesRegex(ValueError, "verified replay height"):
+                live_receipt(node, config, {}, request, dict(receipt, height=2))
+            with self.assertRaisesRegex(ValueError, "verified lineage transaction"):
+                live_receipt(node, config, {}, request, probe(spend, h2, 2))
+            rpc.later_tip = "11" * 32
+            with self.assertRaisesRegex(ValueError, "changed tips"):
+                live_receipt(node, config, {}, request, receipt)
+        self.assertEqual(rpc.submissions, [])
+
+    def test_script_precheck_is_read_only_and_submission_uses_node_admission(self):
+        config, intent = typed_fixture()
+        config.update(network="testnet")
+        plan = ManagedPrepared.build(config, "freeze", intent)
+        tx = plan.transaction
+        artifact = {"network": "testnet", "script": "verified", "policy_digest": config["profile_sha256"],
+                    "signed_transaction": tx.serialize().hex(), "txid": tx.txid()}
+        rpc = ManagedRPC([GENESIS.hex()], tx)
+        pin = {"network": "testnet", "height": 0, "block_hash": hash256(GENESIS)[::-1].hex()}
+        for txin, parent in zip(tx.inputs, plan.parents, strict=True):
+            prevout = parent.outputs[txin.vout]
+            rpc.funding[parent.txid(), txin.vout] = {"bestblock": rpc.tip, "value": prevout.value / 100_000_000,
+                                                  "scriptPubKey": {"hex": prevout.script.hex()}}
+        with TemporaryDirectory() as directory, patch("testnet_rpc.build_opener", return_value=rpc):
+            cookie = Path(directory) / "cookie"
+            cookie.write_text("synthetic:fixture")
+            node = TestnetNode("http://127.0.0.1:1", cookie, pin)
+            checked = submit_managed(node, config, artifact, check_only=True)
+            self.assertEqual((checked["node_script"], checked["submission"], checked["fee_satoshis"]),
+                             ("verified", "unchecked", 1100))
+            self.assertEqual(checked["observed_fee_policy"]["mempool_min_satoshis_per_kb"], 1)
+            rpc.verdicts = ["ok", "timeout"]
+            self.assertEqual(submit_managed(node, config, artifact, check_only=True)["node_script"], "timeout")
+            self.assertEqual(rpc.submissions, [])
+            self.assertEqual(submit_managed(node, config, artifact)["submission"], "accepted-by-node")
+            self.assertEqual(rpc.methods.count("verifyscript"), 2)
+            rpc.funding.clear()
+            self.assertEqual(submit_managed(node, config, artifact)["submission"], "already-known")
+            self.assertEqual(rpc.submissions, [tx.serialize().hex()])
+            rpc.submissions.clear()
+            with self.assertRaisesRegex(ValueError, "input is unavailable"):
+                submit_managed(node, config, artifact, check_only=True)
