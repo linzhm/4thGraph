@@ -81,13 +81,23 @@ def run(cli, evidence, out):
                    str(cli / "projects/spv-token/recursion"), str(cli)]
     from managed_testnet import live_receipt, submit_managed
     from testnet_rpc import BsvRpc, export_probe
+    from wallet_store import import_coin, prepare_payment, show_coin
 
     transport = BsvRpc(node.rpc.url, Path(os.environ["REGTEST_COOKIE"]))
     native = {operation["txid"]: operation for operation in deployment["operations"].values()}
     native_count = 0
     stages, received = {}, None
-    receipts = None
+    receipts, wallet_run = None, None
     restored = None
+    carol_wallet, dave_wallet = out / "carol.sqlite", out / "dave.sqlite"
+
+    def lineage_requests(last_stage):
+        lineage = report["lineage_replay"]
+        return [read(evidence / report["cases"][stage]["spend_request"]) for stage in lineage[:lineage.index(last_stage) + 1]]
+
+    def expected_coin(transaction, owner):
+        return {"outpoint": f"{transaction.txid()}:0", "kind": "token", "units": 18, "owner": owner, "frozen": False}
+
     for name, previous_run in order[1:]:
         directory = out / name
         directory.mkdir()
@@ -103,7 +113,22 @@ def run(cli, evidence, out):
             original, parents = request["transaction_hex"], request["parents"]
 
         pin = bootstrap_file if name == "issuance-anchor" else policy_file
-        intent = save(directory / "intent.json", operation["intent"])
+        wanted = operation["intent"]
+        if name == "restored-holder-transfer":
+            snapshot = RegtestPreflight(transport)
+            source_before = export_probe(snapshot, restored.txid())
+            source_expected = expected_coin(restored, CAROL)
+            imported = import_coin(carol_wallet, policy, source_expected, lineage_requests("unfreeze-carol"))
+            require(imported["wallet_import"] == "added", "expected an independently imported source coin")
+            next_payment = {key: value for key, value in wanted.items() if key != "token"}
+            wallet_run = prepare_payment(carol_wallet, source_expected["outpoint"], next_payment,
+                                         node=snapshot, receipt=source_before)
+            require(wallet_run["intent"] == wanted and wallet_run["wallet"]["verifier_funding"]["current_spend"] == "unspent"
+                    and wallet_run["proving"]["public_signals"] == operation["proof"]["public_signals"],
+                    "wallet must use both exact available inputs for the mined transfer")
+            save(directory / "wallet-plan.json", wallet_run)
+            wanted = wallet_run["intent"]
+        intent = save(directory / "intent.json", wanted)
         signatures = save(directory / "signatures.json", operation["signatures"])
         context = save(directory / "context.json", operation["context"])
         command = [sys.executable, str(cli), "assemble", operation["action"], "--policy", str(pin),
@@ -138,24 +163,38 @@ def run(cli, evidence, out):
             source = export_probe(snapshot, restored.txid(), height=source_height, raw=restored.serialize())
             require(snapshot.methods.count("getrawtransaction") == 1 and snapshot.methods.count("getmerkleproof2") == 2,
                     "a supplied signed source transaction must need only its Merkle proof")
-            requests = [read(evidence / report["cases"][stage]["spend_request"])
-                        for stage in report["lineage_replay"][:report["lineage_replay"].index(name) + 1]]
-            verified = live_receipt(snapshot, policy, {"outpoint": f"{tx.txid()}:0", "kind": "token", "units": 18,
-                                                       "owner": DAVE, "frozen": False}, requests, onward)
-            spent = live_receipt(snapshot, policy, {"outpoint": f"{restored.txid()}:0", "kind": "token", "units": 18,
-                                                    "owner": CAROL, "frozen": False}, requests[:-1], source, onward)
+            requests = lineage_requests(name)
+            recipient_expected = expected_coin(tx, DAVE)
+            source_expected = expected_coin(restored, CAROL)
+            verified = live_receipt(snapshot, policy, recipient_expected, requests, onward)
+            spent = live_receipt(snapshot, policy, source_expected, requests[:-1], source, onward)
             require(verified["inclusion"] == "verified" and verified["current_spend"] == "unspent"
                     and spent["current_spend"] == "spent" and spent["observation_source"] == "included-spending-proof",
                     "exported Merkle receipts must independently verify inclusion and exact re-spend")
             save(out / "onward.receipt.json", onward)
             save(out / "source.receipt.json", source)
             receipts = {"received": verified, "source": spent, "rpc_methods": snapshot.methods}
+            imported = import_coin(dave_wallet, policy, recipient_expected, requests)
+            require(imported["wallet_import"] == "added", "expected a new independent recipient wallet")
+            recipient_wallet = show_coin(dave_wallet, recipient_expected["outpoint"], node=snapshot, receipt=onward)
+            source_wallet = show_coin(carol_wallet, source_expected["outpoint"], node=snapshot, receipt=source, spending=onward)
+            require(recipient_wallet["spendable_at_selected_tip"] and source_wallet["current_spend"] == "spent"
+                    and not source_wallet["spendable_at_selected_tip"], "wallets disagree with the actual onward spend")
+            try:
+                prepare_payment(carol_wallet, source_expected["outpoint"], next_payment,
+                                node=snapshot, receipt=source, spending=onward)
+            except ValueError as error:
+                require("confirmed, unspent evidence" in str(error), "expected a spent-source rejection")
+            else:
+                raise ValueError("spent wallet source produced a new signing request")
+            save(out / "live-wallets.json", {"prepared_wallet": wallet_run["wallet"], "source_after": source_wallet,
+                                              "recipient": recipient_wallet, "spent_source_prepare": "rejected"})
 
     require(native_count == 9 and len(stages) == 15 and received is not None, "expected the complete signed budget lifecycle")
     require(receipts is not None, "expected the receipt export and independent reuse")
     return {"scope": "isolated-regtest-node-admission", "native_preflight_count": native_count,
             "proof_preflight_count": len(stages) - native_count, "stages": stages, "onward_wallet_views": received,
-            "exported_receipts": receipts}
+            "exported_receipts": receipts, "wallet_evidence": "live-wallets.json"}
 
 
 def main():

@@ -66,6 +66,8 @@ With the prior budgeted run as `$OUTPUT`, use a CLI that supports native deploym
 
 The replay also obtains the onward transaction's Merkle receipt via the node RPC and exports a spent parent's receipt from its signed bytes and height. It verifies both packets through the managed recipient path against the same adopted tip. The resulting `onward.receipt.json` and `source.receipt.json` use the same format as `testnet-receipt`.
 
+The replay separately imports Carol's exact receipt into a local wallet and prepares her onward payment only after checking that both the token and verifier funding outputs are unspent at the sampled node tip. It assembles the original mined bytes from that wallet's input. After confirmation it independently stores Dave's receipt and confirms Carol's exact input was spent. `live-wallets.json` records both verdicts, the inputs selected at preparation, and rejection when the spent source is used for another plan.
+
 ```sh
 PYTHONPATH="projects/spv-token/acceptance:projects/spv-token/reference:projects/spv-token/recursion:projects/groth16/reference:.:$TOOLCHAIN/src" \
   bash shared/verify_node.sh --profile raised -- \
