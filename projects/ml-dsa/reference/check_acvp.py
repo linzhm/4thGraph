@@ -1,10 +1,10 @@
-"""Replay NIST ACVP external Pure ML-DSA-44 sigVer vectors in Python and Script."""
+"""Replay NIST ACVP external Pure ML-DSA sigVer vectors in Python and Script."""
 
 import argparse
 import json
 from pathlib import Path
 
-from fips204 import verify
+from fips204 import ML_DSA_44, PARAMETER_SETS, verify
 from script import verify_message_script
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.script import asm, push
@@ -35,6 +35,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('prompt', type=Path)
     parser.add_argument('expected', type=Path)
+    parser.add_argument('--parameter-set', choices=tuple(parameters.name for parameters in PARAMETER_SETS),
+                        default=ML_DSA_44.name)
     args = parser.parse_args()
     prompts = json.loads(args.prompt.read_text())
     expected = json.loads(args.expected.read_text())
@@ -51,7 +53,8 @@ def main():
     count = 0
     mismatches = []
     for group_id, group in prompt_groups.items():
-        if (group['parameterSet'], group['signatureInterface'], group.get('preHash')) != ('ML-DSA-44', 'external', 'pure'):
+        if (group['parameterSet'], group['signatureInterface'], group.get('preHash')) != (
+                args.parameter_set, 'external', 'pure'):
             continue
         cases = by_unique_id(group['tests'], 'tcId')
         verdicts = by_unique_id(expected_groups[group_id]['tests'], 'tcId')
@@ -66,8 +69,8 @@ def main():
                 mismatches.append((group_id, case_id))
             count += 1
     if not count:
-        raise ValueError('no external Pure ML-DSA-44 vectors')
-    print(f'ML-DSA-44: {count - len(mismatches)}/{count} ACVP results matched in Python and Script')
+        raise ValueError(f'no external Pure {args.parameter_set} vectors')
+    print(f'{args.parameter_set}: {count - len(mismatches)}/{count} ACVP results matched in Python and Script')
     if mismatches:
         print(f'Mismatched (group ID, case ID) pairs: {mismatches}')
     return bool(mismatches)

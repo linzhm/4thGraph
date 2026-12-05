@@ -1,8 +1,8 @@
-"""ML-DSA-44 SampleInBall with an explicit Script XOF budget."""
+"""ML-DSA SampleInBall with an explicit Script XOF budget."""
 
 from functools import cache
 
-from fips204 import CHALLENGE_BYTES, CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, SAMPLE_IN_BALL_BYTES
+from fips204 import CHALLENGE_SIGN_BYTES, ML_DSA_44, SAMPLE_IN_BALL_BYTES
 from shake_script import shake256_script
 from fourthgraph.bsv.script import asm, number, push
 from polynomial import DEGREE, MODULUS
@@ -38,15 +38,15 @@ def _sample_byte(width, *, signed):
 
 
 @cache
-def sample_from_stream_script(*, signed=False, search=False, find_by_borrow=False):
+def sample_from_stream_script(*, signed=False, search=False, find_by_borrow=False, parameters=ML_DSA_44):
     """Decode a SHAKE256 prefix into three-byte residues or one-byte signed coefficients."""
     width = 1 if signed else _COEFFICIENT_BYTES
     shape = asm('OP_SIZE') + number(SAMPLE_IN_BALL_BYTES) + asm('OP_NUMEQUALVERIFY')
     if search and signed:
-        return shape + _search_sample_script(find_by_borrow=find_by_borrow)
+        return shape + _search_sample_script(parameters.challenge_weight, find_by_borrow=find_by_borrow)
     shape += number(CHALLENGE_SIGN_BYTES) + asm('OP_SPLIT OP_SWAP')
     shape += _UNSIGNED + asm('OP_0')
-    shape += number(DEGREE * width) + asm('OP_NUM2BIN') + number(DEGREE - CHALLENGE_WEIGHT)
+    shape += number(DEGREE * width) + asm('OP_NUM2BIN') + number(DEGREE - parameters.challenge_weight)
     draws = _sample_byte(width, signed=signed) * (SAMPLE_IN_BALL_BYTES - CHALLENGE_SIGN_BYTES)
     # Discard all sampler state before returning the one exhaustion error.
     end = number(DEGREE) + asm('OP_NUMEQUAL OP_IF OP_NIP OP_NIP '
@@ -54,9 +54,9 @@ def sample_from_stream_script(*, signed=False, search=False, find_by_borrow=Fals
     return shape + draws + end
 
 
-def _search_sample_script(*, find_by_borrow):
+def _search_sample_script(challenge_weight, *, find_by_borrow):
     """Find one acceptable byte per selection using parallel comparisons."""
-    first = DEGREE - CHALLENGE_WEIGHT
+    first = DEGREE - challenge_weight
     assert DEGREE == 256 and 128 <= first < DEGREE
     assert SAMPLE_IN_BALL_BYTES - CHALLENGE_SIGN_BYTES < DEGREE
     width = number(DEGREE)
@@ -111,9 +111,10 @@ def _search_sample_script(*, find_by_borrow):
 @cache
 def sample_in_ball_script(*, compact=True, optimize=True, packed_rows=True, packed_state=True,
                           stream_rows=True, vector_bytes=False, direct_absorb=False, signed=False,
-                          search=False, find_by_borrow=False):
-    """Replace c-tilde32 with the packed coefficients of c."""
-    shake = shake256_script(CHALLENGE_BYTES, SAMPLE_IN_BALL_BYTES, compact=compact, optimize=optimize,
+                          search=False, find_by_borrow=False, parameters=ML_DSA_44):
+    """Replace the encoded challenge with the packed coefficients of c."""
+    shake = shake256_script(parameters.challenge_bytes, SAMPLE_IN_BALL_BYTES, compact=compact, optimize=optimize,
                             packed_rows=packed_rows, packed_state=packed_state, stream_rows=stream_rows,
                             vector_bytes=vector_bytes, direct_absorb=direct_absorb)
-    return shake + sample_from_stream_script(signed=signed, search=search, find_by_borrow=find_by_borrow)
+    return shake + sample_from_stream_script(signed=signed, search=search, find_by_borrow=find_by_borrow,
+                                             parameters=parameters)

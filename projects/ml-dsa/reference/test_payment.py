@@ -1,4 +1,4 @@
-"""Complete ML-DSA-44 payments across Chronicle activation contexts."""
+"""Complete ML-DSA payments across Chronicle activation contexts."""
 
 from dataclasses import replace
 from hashlib import sha256
@@ -10,11 +10,13 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from fips204 import CHALLENGE_BYTES, GAMMA1, RESPONSE_BITS, RESPONSE_NORM_LIMIT, SIGNATURE_BYTES, _pack, _unpack
+from fips204 import (
+    CHALLENGE_BYTES, GAMMA1, ML_DSA_65, ML_DSA_87, RESPONSE_BITS, RESPONSE_NORM_LIMIT, SIGNATURE_BYTES, _pack, _unpack,
+)
 from mldsa import test_only_vector as make_test_vector
 from payment import authorization, sign_spend
 from script import _VerifierVersion, _historical_forth_lock, _historical_lock, locking_script
-from sdk_adapter import recognize
+from sdk_adapter import lock, recognize
 from signature_script import HINT_ROWS, HINT_WEIGHT_LIMIT, RESPONSE_COUNT, RESPONSE_PACKED_BYTES
 from polynomial import DEGREE
 from fourthgraph.bsv.chain_gang import validate_at_heights
@@ -63,17 +65,50 @@ class PaymentTests(unittest.TestCase):
         tx = Transaction(inputs, outputs, version=version)
         return sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer, sighash=flag)
 
-    def check_spend(self, spend, expected, height, creation_heights):
+    def check_spend(self, spend, expected, height, creation_heights, *, parents=None):
+        if parents is None:
+            parents = self.parents
         arguments = {'spend_height': height, 'activation_height': 3, 'utxo_heights': creation_heights}
         if expected:
-            validate_at_heights(spend, self.parents, **arguments)
+            validate_at_heights(spend, parents, **arguments)
         else:
             with self.assertRaisesRegex(ValueError, 'Error evaluating the script'):
-                validate_at_heights(spend, self.parents, **arguments)
+                validate_at_heights(spend, parents, **arguments)
         if executable := os.environ.get('ML_DSA_BSVS'):
-            self.check_lean(executable, spend, self.parents, expected, height, creation_heights)
+            self.check_lean(executable, spend, parents, expected, height, creation_heights)
         if cookie_path := os.environ.get('REGTEST_COOKIE'):
-            self.check_node(cookie_path, spend, self.parents, expected, height, creation_heights)
+            self.check_node(cookie_path, spend, parents, expected, height, creation_heights)
+
+    def test_larger_parameter_sets_bind_actual_spends(self):
+        for parameters in (ML_DSA_65, ML_DSA_87):
+            def vector(message):
+                return make_test_vector(TEST_SEED, message, openssl=self.openssl, parameters=parameters)
+
+            key, placeholder = vector(bytes(32))
+            profile = f'pure-{parameters.name.lower()}'
+            script = lock(key, profile)
+            self.assertEqual(recognize(script, key), {'template': profile})
+            with self.assertRaisesRegex(ValueError, 'does not match'):
+                lock(key, 'pure-ml-dsa-44')
+            other = self.parents[0]
+            funding = Transaction((Input(b'\x61' * 32, 0),), (Output(10_000, script),))
+            parents = (other, funding)
+            inputs = tuple(Input(parent.txid_wire(), 0) for parent in parents)
+            for flag, version, height, creation in ((0x41, 1, 2, 1), (0x61, 2, 4, 3), (0x63, 2, 4, 3)):
+                with self.subTest(parameters=parameters.name, sighash=flag):
+                    # Input 1 has no same-index output in the SINGLE case.
+                    tx = Transaction(inputs, (Output(10_900, b'\x51'),), version=version)
+                    spend = sign_spend(tx, 1, funding.serialize(), key, lambda digest: vector(digest)[1], sighash=flag)
+                    auth = authorization(spend, 1, funding.outputs[0].value, flag)
+                    self.assertEqual(auth.companion, flag == 0x63)
+                    self.check_spend(spend, True, height, (creation,) * 2, parents=parents)
+                    self.check_spend(spend.with_script(1, auth.witness(placeholder)), False, height,
+                                     (creation,) * 2, parents=parents)
+                    self.check_spend(spend.with_script(1, auth.witness(self.signer(auth.checked_digest()))), False,
+                                     height, (creation,) * 2, parents=parents)
+                    if flag != 0x63:
+                        changed = replace(spend, outputs=(Output(10_899, b'\x51'),))
+                        self.check_spend(changed, False, height, (creation,) * 2, parents=parents)
 
     def check_lean(self, executable, spend, parents, expected, height, creation_heights):
         prevouts = []

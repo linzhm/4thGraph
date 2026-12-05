@@ -1,4 +1,4 @@
-# Pure ML-DSA-44 developer guide
+# Pure ML-DSA developer guide
 
 [简体中文](developer.zh-CN.md) · [Project overview](../README.md)
 
@@ -10,7 +10,15 @@ FIPS 204 pure-mode signature verification, with a separate BSV payment wrapper t
 
 ## Protocol specification
 
-The public key is 1,312 bytes and the signature is 2,420 bytes. The detached verifier uses a caller-supplied message and the configured context. A payment signs the 32-byte transaction authorization as the message, using the empty context. The lock accounts for the FIPS 204 response bounds, hint encoding and Appendix C sampling budget, as well as BSV input binding.
+The authenticated raw public key selects the parameter set. The detached verifier uses the requested message and context. A payment signs the 32-byte transaction authorization as a Pure ML-DSA message with empty context. Each lock enforces the parameter set's FIPS 204 response bound, hint encoding, and challenge size, the Appendix C sampling budget, and BSV input binding.
+
+| Parameter set | NIST category | Public key (B) | Signature (B) |
+| --- | ---: | ---: | ---: |
+| ML-DSA-44 | 2 | 1,312 | 2,420 |
+| ML-DSA-65 | 3 | 1,952 | 3,309 |
+| ML-DSA-87 | 5 | 2,592 | 4,627 |
+
+ML-DSA-65 and ML-DSA-87 share the fixed-public-key NTT and SHAKE256 Script builders with ML-DSA-44. The comparison uses coefficient-by-coefficient rounding for their four-bit high parts. Released ML-DSA-44 locks use the original rounding and encoding paths.
 
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [Verification and payment entry points](../README.md) · [Transaction authorization](../reference/payment.py)
 
@@ -26,7 +34,21 @@ The large lock warrants explicit admission-policy verification in the intended e
 
 ## Validation and measurements
 
-The payment acceptance domain has 640 rows. Cross-checks include 80 Wycheproof cases and 15 external NIST ACVP pure-mode vectors. The deterministic v0.11.0 lock is 251,704 bytes, and compiled sizes vary slightly by public key. A two-input, two-output OTDA ALL payment measures 1,515,420 bytes. The development evaluator lacks the comparison opcodes needed for ML-DSA stack measurements. [Script and transaction sizes](../README.md#script-sizes)
+The ML-DSA-44 payment acceptance domain has 640 rows. Its baseline includes 80 Wycheproof cases. The development evaluator lacks the comparison opcodes needed for ML-DSA stack measurements. [Script and transaction sizes](../README.md#script-sizes)
+
+<a name="parameter-comparison"></a>
+
+### Parameter comparison
+
+These are two-input, two-output fixtures. Each transaction spends two ML-DSA outputs and creates two outputs of the same parameter set. The Script test profile verifies the inputs against supplied prevouts on BSV Node 1.2.3 and the pinned chain-gang.
+
+| Parameter set | New output locks in the `0x41` fixture (B) | Whole transaction, BIP143 ALL (B) | Whole transaction, OTDA ALL (B) |
+| --- | ---: | ---: | ---: |
+| ML-DSA-44 | 251,701 / 251,701 | 508,700 | 1,515,420 |
+| ML-DSA-65 | 320,863 / 320,862 | 648,801 | 1,932,194 |
+| ML-DSA-87 | 435,754 / 435,764 | 881,230 | 2,624,278 |
+
+Both engines rejected a locktime change with the original witnesses. Each parameter set matched all 15 external Pure NIST ACVP cases in the Python and Script verifiers. The default-policy isolated regtest also mined funding and exit to native P2PKH in each ALL mode. The two-input, two-output comparison measures synthetic payments. [Measurements](../versions/v0.12.0/measurements.json) · [Reproduction commands](../versions/v0.12.0/manifest.json) · [Pinned NIST ACVP corpus](https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigVer-FIPS204)
 
 Use Python 3.12 and OpenSSL 3.5 or later. See the [project replay commands](../README.md#reproduce-the-checks), [deterministic fixture](../versions/v0.1.0/deterministic.json), and [payment matrix](../reference/payment-acceptance.md).
 
@@ -34,6 +56,6 @@ Use Python 3.12 and OpenSSL 3.5 or later. See the [project replay commands](../R
 
 ## SDK and reference interfaces
 
-Follow the [unified ML-DSA wallet guide](sdk.en.md) to create outputs and sign a payment or a prepared input. The external signer applies Pure ML-DSA-44 to the requested 32-byte message with an empty context and returns the raw 2,420-byte signature.
+Follow the [unified ML-DSA wallet guide](sdk.en.md) to create outputs and sign a payment or a prepared input. The wallet request identifies the parameter set from the expected key. The external signer signs the requested 32-byte message in Pure mode with empty context and returns a raw signature of the indicated size.
 
 [Wallet source](../reference/payment.py) · [Signature and fixture interfaces](../reference/mldsa.py) · [Script compiler](../reference/script.py)

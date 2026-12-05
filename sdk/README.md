@@ -38,7 +38,7 @@ Expect template `p2pkh`, a 25-byte locking script, and a transaction ID. The exa
 | P2PKH-Schnorr | 32-byte BSV transaction message, 64-byte BIP340 signature | [Schnorr SDK](../projects/p2pkh-schnorr/docs/sdk.en.md#quickstart) |
 | Lamport OTS | 32-byte digest, 8,192-byte signature | [Lamport SDK](../projects/lamport-ots/docs/sdk.en.md#quickstart) |
 | WOTS+ | 32-byte digest, 2,144-byte signature | [WOTS+ SDK](../projects/wots-plus/docs/sdk.en.md#quickstart) |
-| Pure ML-DSA-44 | 32-byte message with empty context, 2,420-byte signature | [ML-DSA SDK](../projects/ml-dsa/docs/sdk.en.md#quickstart) |
+| Pure ML-DSA-44 / 65 / 87 | 32-byte message with empty context, 2,420 / 3,309 / 4,627-byte signature | [ML-DSA SDK](../projects/ml-dsa/docs/sdk.en.md#quickstart) |
 
 <a name="calls-and-data"></a><a name="调用与数据"></a><a name="one-time-signing"></a><a name="troubleshooting"></a><a name="replay-the-baseline"></a>
 

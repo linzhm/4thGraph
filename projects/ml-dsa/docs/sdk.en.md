@@ -1,8 +1,14 @@
-# Pure ML-DSA-44 wallet SDK
+# Pure ML-DSA wallet SDK
 
 [简体中文](sdk.zh-CN.md) · [Developer guide](developer.en.md#sdk) · [Wallet quickstart](../../../sdk/README.md)
 
-Use the expected 1,312-byte public key to create and recognize the lock. Pass the exact 32-byte payload as the message to Pure ML-DSA-44 with an empty context. The signature is 2,420 bytes. The SDK verifies it before assembling the unlocking script. Public fixture generation needs OpenSSL 3.5 or later. Set `ML_DSA_OPENSSL` if your executable is outside PATH.
+Use the expected raw public key to create and recognize the lock. The key determines the parameter set, and an explicit template must match it. Pass the exact 32-byte payload to Pure ML-DSA with empty context. The SDK verifies the signature before assembling the unlocking script. Public fixtures require OpenSSL 3.5 or later. Set `ML_DSA_OPENSSL` if your executable is outside PATH.
+
+| Template and signer algorithm | Raw public key (B) | Raw signature (B) |
+| --- | ---: | ---: |
+| `pure-ml-dsa-44` | 1,312 | 2,420 |
+| `pure-ml-dsa-65` | 1,952 | 3,309 |
+| `pure-ml-dsa-87` | 2,592 | 4,627 |
 
 <a name="quickstart"></a>
 
@@ -39,7 +45,7 @@ Use `signInput` for a prepared transaction. Supply the transaction, its input in
 
 ## Verify a signer before funding
 
-Use the raw 1,312-byte ML-DSA-44 public key from your signer when creating and recognizing the lock. Pass the 32-byte SDK payload as the message to Pure ML-DSA-44 with an empty context. Confirm that the provider returns the raw 2,420-byte signature. A deliberately changed payload should fail the integration test.
+The example uses ML-DSA-44. For a comparison with ML-DSA-65 or ML-DSA-87, use the matching key and template from the table. Dispatch on the request's `algorithm` and use the indicated Pure ML-DSA signer. A deliberately changed payload or a signature from a different parameter set should fail the integration test.
 
 Start with the offline example to check message handling. Then replay the payment through both engines and verify a funded spend separately under the target script-size and validation policy. Lock size depends on the public-key fixture, so measure with the actual receive key. [Funded regtest guide](../../../docs/benchmark.md#funded-regtest-measurements)
 

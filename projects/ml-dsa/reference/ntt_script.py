@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 from fourthgraph.bsv.script import asm, number, push
-from fips204 import GAMMA1, RESPONSE_BITS, verification_key_rows
+from fips204 import ML_DSA_44, parameters_for_key, verification_key_rows
 from polynomial import DEGREE, MODULUS, twiddle
 
 COEFFICIENT_BYTES = 3
@@ -269,7 +269,8 @@ def checked_equation_script(public_key, *, packed=True, paired=True, signed_chal
 def packed_response_equation_script(public_key, *, compact_packing=False):
     """Reconstruct rows from one-byte c and an already range-checked wire z."""
     return _packed_equation(_scaled_key_rows(public_key), paired=True, signed_challenge=True,
-                            packed_response=True, compact_packing=compact_packing)
+                            packed_response=True, compact_packing=compact_packing,
+                            parameters=parameters_for_key(public_key))
 
 
 def _scaled_key_rows(public_key):
@@ -331,19 +332,20 @@ def _packed_bias(lanes, offset):
     return number(offset * sum(_LANE_RADIX ** index for index in range(lanes)))
 
 
-def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, compact_packing=False):
+def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, compact_packing=False,
+                     parameters=ML_DSA_44):
     input_count, row_count = len(rows[0]), len(rows)
     offset = _positive_lane_offset() if paired else _LANE_OFFSET
     read_lane = _READ_POSITIVE_LANE if paired else _READ_LANE
     extra_byte = 0 if paired else 1
     challenge_bytes = DEGREE if signed_challenge else POLYNOMIAL_BYTES
-    response_bytes = DEGREE * RESPONSE_BITS // 8 if packed_response else POLYNOMIAL_BYTES
+    response_bytes = DEGREE * parameters.response_bits // 8 if packed_response else POLYNOMIAL_BYTES
     code = bytearray(asm("OP_SIZE") + number(challenge_bytes + (input_count - 1) * response_bytes)
                      + asm("OP_NUMEQUALVERIFY"))
     code += asm("OP_TOALTSTACK") + number(_LANE_RADIX) + _packed_bias(input_count, offset)
     code += asm("OP_FROMALTSTACK")
     if packed_response:
-        code += _pack_wire_response(input_count, response_bytes, compact_packing=compact_packing)
+        code += _pack_wire_response(input_count, response_bytes, parameters, compact_packing=compact_packing)
     else:
         code += _pack_signed_response(input_count, challenge_bytes, signed_challenge=signed_challenge)
     restore = asm("OP_FROMALTSTACK") * DEGREE
@@ -399,31 +401,34 @@ def _pack_signed_response(input_count, challenge_bytes, *, signed_challenge):
     return code + asm("OP_2DROP") * (input_count // 2) + asm("OP_DROP") * (input_count % 2)
 
 
-def _pack_wire_response(input_count, response_bytes, *, compact_packing=False):
+def _pack_wire_response(input_count, response_bytes, parameters, *, compact_packing=False):
     unsigned = push(b"\x00") + asm("OP_CAT OP_BIN2NUM")
-    bias = number(GAMMA1)
+    bias = number(parameters.gamma1)
     if compact_packing:
-        # Complementing each 18-bit u makes it z + gamma1 - 1. Subtract
-        # that constant across the four packed response lanes at once.
+        # Complementing each encoded u makes it z + gamma1 - 1. Subtract
+        # that constant across the packed response lanes at once.
         unsigned = asm("OP_INVERT") + unsigned
-        bias = _packed_bias(input_count - 1, GAMMA1 - 1)
-    code = asm("OP_TOALTSTACK") + bias + number(1 << RESPONSE_BITS) + asm("OP_FROMALTSTACK")
+        bias = _packed_bias(input_count - 1, parameters.gamma1 - 1)
+    code = asm("OP_TOALTSTACK") + bias + number(1 << parameters.response_bits) + asm("OP_FROMALTSTACK")
     code += number(DEGREE) + asm("OP_SPLIT")
     split = number(response_bytes) + asm("OP_SPLIT OP_SWAP") + unsigned + asm("OP_SWAP")
     code += split * (input_count - 2) + unsigned
 
-    # The top five items are the challenge tail and the four z tails.
-    # Each z tail is an unsigned little-endian integer. Pull its low 18 bits
-    # and advance the tail while forming the wide NTT input lane.
-    challenge = asm("OP_4 OP_ROLL OP_1 OP_SPLIT OP_SWAP OP_BIN2NUM")
-    response = asm("OP_5 OP_ROLL OP_DUP OP_7 OP_PICK OP_MOD")
-    response += b"" if compact_packing else asm("OP_8 OP_PICK OP_SWAP OP_SUB")
-    response += asm("OP_SWAP OP_7 OP_PICK OP_DIV OP_ROT OP_10 OP_PICK OP_MUL OP_ROT OP_ADD")
+    # The challenge tail and the z tails are on top. Pull one coefficient
+    # from each tail while forming the wide NTT input lane.
+    challenge = number(input_count - 1) + asm("OP_ROLL OP_1 OP_SPLIT OP_SWAP OP_BIN2NUM")
+    wire_radix = number(input_count + 2) + asm("OP_PICK")
+    response = number(input_count) + asm("OP_ROLL OP_DUP") + wire_radix + asm("OP_MOD")
+    if not compact_packing:
+        response += number(input_count + 3) + asm("OP_PICK OP_SWAP OP_SUB")
+    response += asm("OP_SWAP") + wire_radix + asm("OP_DIV OP_ROT")
+    response += number(input_count + 5) + asm("OP_PICK OP_MUL OP_ROT OP_ADD")
     pack = challenge + response * (input_count - 1)
     if compact_packing:
-        pack += asm("OP_7 OP_PICK OP_SUB")
+        pack += number(input_count + 2) + asm("OP_PICK OP_SUB")
     code += (pack + asm("OP_TOALTSTACK")) * DEGREE
-    return code + asm("OP_2DROP OP_2DROP OP_2DROP OP_DROP")
+    remaining = input_count + 2  # polynomial tails, response bias and wire radix
+    return code + asm("OP_2DROP") * (remaining // 2) + asm("OP_DROP") * (remaining % 2)
 
 
 def _pack_pointwise_rows(rows, coefficient, input_count, *, shared_modulus=False):

@@ -31,7 +31,7 @@
 | [P2PKH-SM2](p2pkh-sm2/README.zh-CN.md) | [v1.11.0](p2pkh-sm2/versions/v1.11.0/manifest.json) | 验证原始 SM2 和 SignedData 付款并复放符合条件的 OTDA 原像重建 | [SM2 签名器](p2pkh-sm2/docs/sdk.zh-CN.md#quickstart) |
 | [Lamport OTS](lamport-ots/README.zh-CN.md) | [v0.1.0](lamport-ots/versions/v0.1.0/manifest.json) | 对照完整公钥和公钥承诺两种 SHA-256 一次性签名付款锁 | [一次性签名器](lamport-ots/docs/sdk.zh-CN.md#quickstart) |
 | [WOTS+](wots-plus/README.zh-CN.md) | [v0.12.0](wots-plus/versions/v0.12.0/manifest.json) | 构建紧凑 Winternitz 付款锁并复放 OTDA 原像重建 | [一次性签名器](wots-plus/docs/sdk.zh-CN.md#quickstart) |
-| [纯模式 ML-DSA-44](ml-dsa/README.zh-CN.md) | [v0.11.0](ml-dsa/versions/v0.11.0/manifest.json) | 构建并复放使用空签名上下文的纯模式 ML-DSA-44 付款 | [FIPS 204 签名器](ml-dsa/docs/sdk.zh-CN.md#quickstart) |
+| [纯模式 ML-DSA](ml-dsa/README.zh-CN.md) | [v0.11.0](ml-dsa/versions/v0.11.0/manifest.json) | 复放 ML-DSA-44 付款，并在 [v0.12.0 候选版](ml-dsa/versions/v0.12.0/manifest.json)对照 44、65 和 87 | [FIPS 204 签名器](ml-dsa/docs/sdk.zh-CN.md#quickstart) |
 
 当前版本链接指向各项目的发布清单，包含固定构建、夹具和回放命令。[BLS12-381](groth16-bls12-381/versions/index.json)、[Lamport OTS](lamport-ots/versions/index.json) 和 [P2PKH-SM2](p2pkh-sm2/versions/index.json) 的索引还列出下一轮候选版。[P2PKH-R1](p2pkh-r1/versions/index.json) 和 [P2PKH-SM2](p2pkh-sm2/versions/index.json) 的索引另行记录钱包 SDK 默认版。
 
