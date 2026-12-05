@@ -1,6 +1,6 @@
 # SPV Token acceptance through 4thGraph
 
-[简体中文](#简体中文) · [Application issue #214](https://github.com/linzhm/4thGraph/issues/214)
+[Fresh Demo-70 lifecycle](#fresh-demo-70-lifecycle-on-a-peerless-regtest-node) · [简体中文](#简体中文) · [Application issue #214](https://github.com/linzhm/4thGraph/issues/214)
 
 Use a separate, clean 4thGraph checkout at [`a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3`](https://github.com/linzhm/4thGraph/commit/a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3). Install the test signer dependency and the pinned chain-gang package in the Python environment used for replay. Run the following from the Token checkout root.
 
@@ -215,7 +215,22 @@ The regtest bootstrap, signed spends, blocks and txids are specific to each fres
 
 An independent reviewer should rerun from separate checkouts with the pinned revisions and use the native reports to compare verdicts. An unexpected CLI exit or verdict stops the run. The application release status stays `pending` until the open gates have matching evidence.
 
+## Fresh Demo-70 lifecycle on a peerless regtest node
+
+The same launcher also builds and mines the full active-only Demo-70 workflow with fresh proofs. Use the pinned #240 linker checkout and a standalone `spv-token` from #252 with dual-parent receipt support. The command starts a fresh BSV Node 1.2.3 regtest, verifies the lifecycle, and then replays the resulting receipts through the standalone CLI in separate wallets. Use a new output path. [Tool versions and proof parameters](../docs/demo70-dual-issuance.md)
+
+```sh
+python projects/spv-token/acceptance/run.py --fresh-demo70 \
+  --toolchain "$TOOLCHAIN" --circom "$CIRCOM" --snarkjs "$SNARKJS" \
+  --ptau "$PTAU" --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --spv-token-cli "$SPV_TOKEN_CLI" --output "$OUTPUT"
+```
+
+`summary.md` reports the actual mined transactions. `summary.json` adds settlement and funding measurements, `wallet.json` records exact outpoints and adopted-tip observations, and `evidence/continuing-proof-report.json` identifies the policy and both proof builds. Two issuance rights mint 70 units. The merge produces 40 and 5, R1 spends its 40 for 39 to R2 and 1 in change, and R2 burns 9 then 30. Outputs of 12, 13, 5 and 1 remain outstanding. The sample uses test-only keys. `--require-demo` surfaces the remaining [compact proof renewal gate #228](https://github.com/linzhm/4thGraph/issues/228) as exit status 2 after writing the evidence.
+
 ## 简体中文
+
+加上 `--fresh-demo70` 可在一个隔离节点里生成新证明并出块，再用独立 CLI 验证 R1 和 R2 的收款、实际花费和销毁回执。命令和依赖见上面的单步入口，结果保留机器回执和人工摘要。
 
 SPV Token 作为 4thGraph 的验收应用。按上面的命令，用独立干净的固定版本工具链运行。应用负责夹具、归档格式转换和预期结果，CPN、Forth、出点绑定和 Script 判定由 4thGraph 执行。输出目录保留原生回执和 `summary.json`，可供独立复核。
 

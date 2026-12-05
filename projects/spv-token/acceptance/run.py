@@ -358,6 +358,53 @@ def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_
     return result
 
 
+def run_fresh_demo70(args):
+    project = ROOT.parent
+    repo = ROOT.parents[2]
+    proof_dir = project / "proofs"
+    output = args.output.resolve()
+    output.mkdir()
+    evidence = output / "evidence"
+    subprocess.run([
+        "bash", str(repo / "shared/verify_node.sh"), "--profile", "managed-demo", "--",
+        sys.executable, str(proof_dir / "build_demo70_continuing_proof.py"),
+        "--dual-issuance", "--include-merge", "--full-lifecycle", "--regtest", "--output", str(evidence),
+        "--toolchain", str(args.toolchain.resolve()), "--circom", str(args.circom.resolve()),
+        "--snarkjs", str(args.snarkjs.resolve()), "--ptau", str(args.ptau.resolve()), "--ptau-sha256", args.ptau_sha256,
+    ], cwd=repo, check=True, stdout=sys.stderr)
+    wallet_run = subprocess.run([
+        sys.executable, str(proof_dir / "replay_demo70_dual_wallet.py"),
+        "--cli", str(args.spv_token_cli.resolve()), "--evidence", str(evidence),
+    ], cwd=output, check=True, stdout=subprocess.PIPE, text=True)
+    wallet = json.loads(wallet_run.stdout)
+    wallet_report = write_json(output / "wallet.json", wallet)
+    proof_report = evidence / "continuing-proof-report.json"
+    proof = json.loads(proof_report.read_bytes())
+    require(wallet["lifecycle"]["outstanding_units"] == proof["burn"]["outstanding_units"] == 31,
+            "independent wallets did not reconcile the expected final supply")
+    node_tx = proof["node"]["transactions"]
+    result = {"schema": "4thgraph.spv-token.fresh-lifecycle/1", "scope": "isolated-regtest-confirmed",
+              "profile": proof["profile"]["id"], "profile_sha256": proof["profile_sha256"],
+              "proof_report": str(proof_report.relative_to(output)), "wallet_report": wallet_report.name,
+              "application_release": "pending", "pending": {"compact_receipt_renewal": 228},
+              "issued_units": proof["burn"]["issued_units"], "burned_units": proof["burn"]["burned_units"],
+              "outstanding_units": proof["burn"]["outstanding_units"],
+              "transactions": {name: node_tx[name] for name in proof["ordered_transactions"]},
+              "bundle": {"settlement_bytes": sum(node_tx[name]["bytes"] for name in proof["ordered_transactions"]),
+                         "including_funding_bytes": sum(row["bytes"] for row in node_tx.values()),
+                         "including_funding_fees_satoshis": sum(row["fee_satoshis"] for row in node_tx.values())}}
+    write_json(output / "summary.json", result)
+    lines = ["# Demo-70 fresh regtest lifecycle", "", f"Profile `{result['profile']}` and digest `{result['profile_sha256']}`.",
+             "", "Issued 70 units and burned 39. Four independently verified outputs retain 31 units.",
+             "", "| Stage | Transaction ID | Height | Wire bytes |", "| --- | --- | ---: | ---: |",
+             *(f"| {name} | `{row['txid']}` | {row['height']} | {row['bytes']} |"
+               for name, row in result["transactions"].items()),
+             "", "See `wallet.json` for independently verified receipts, inclusion and adopted-tip observations.",
+             "Compact receipt renewal remains tracked in #228."]
+    (output / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--toolchain", required=True, type=Path)
@@ -374,14 +421,27 @@ def main():
                         help="replay the separate fixed transfer candidate lock through native Script")
     parser.add_argument("--token-lock-successors", action="store_true",
                         help="replay both actual successor outputs of the separate continuing lock through native Script")
+    parser.add_argument("--fresh-demo70", action="store_true", help="mine and independently replay the fresh Demo-70 lifecycle")
+    for flag in ("circom", "snarkjs", "ptau", "spv-token-cli"):
+        parser.add_argument(f"--{flag}", type=Path)
+    parser.add_argument("--ptau-sha256")
     args = parser.parse_args()
     if (args.proof_view_package is None) != (args.proof_view_package_sha256 is None):
         parser.error("--proof-view-package and --proof-view-package-sha256 must be supplied together")
     proof_view = (args.proof_view_package.resolve(), args.proof_view_package_sha256) if args.proof_view_package else None
+    if args.fresh_demo70:
+        if not all((args.circom, args.snarkjs, args.ptau, args.ptau_sha256, args.spv_token_cli)):
+            parser.error("--fresh-demo70 requires --circom, --snarkjs, --ptau, --ptau-sha256 and --spv-token-cli")
+        if any((args.chain_toolchain, args.proof_toolchain, args.isolated_regtest, proof_view, args.token_lock_candidate,
+                args.token_lock_successors)):
+            parser.error("the fresh lifecycle uses its own node and proof fixtures")
     try:
-        result = run(args.toolchain.resolve(), args.output.resolve(), args.chain_toolchain,
-                     args.proof_toolchain, args.isolated_regtest, proof_view=proof_view,
-                     token_lock_candidate=args.token_lock_candidate, token_lock_successors=args.token_lock_successors)
+        if args.fresh_demo70:
+            result = run_fresh_demo70(args)
+        else:
+            result = run(args.toolchain.resolve(), args.output.resolve(), args.chain_toolchain,
+                         args.proof_toolchain, args.isolated_regtest, proof_view=proof_view,
+                         token_lock_candidate=args.token_lock_candidate, token_lock_successors=args.token_lock_successors)
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
