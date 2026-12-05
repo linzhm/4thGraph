@@ -86,6 +86,24 @@ The managed candidate supports `freeze`, `unfreeze` and `transfer` under the sam
 
 The context supplies `spend_height` and `input_heights` ordered by token input and verifier input. `assemble` recomputes the exact transaction, uses both external signatures and the proof data, and verifies both inputs in the pinned engine before emitting signed bytes. Verify a managed receipt separately with `verify-lineage`.
 
+## Restore a wallet receipt and prepare the next transfer
+
+The managed token wallet stores the original receipt by exact `txid:vout` in a local SQLite file. Import takes the independently selected policy, expected output and the ordered spend requests used by `verify-lineage`. Repeating the same verified import returns `already_known`. If the pinned policy contains its original `profile` manifest, the wallet checks the manifest hash before displaying its `asset_id`.
+
+```sh
+"$working/spv-token" wallet import --db wallet.sqlite --policy policy.json --expect received.json \
+  --spend-request "$evidence/genesis-right.input.json" \
+  --spend-request "$evidence/authorized-mint.input.json" \
+  --spend-request "$evidence/first-payment.input.json"
+"$working/spv-token" wallet show --db wallet.sqlite --outpoint "$outpoint"
+"$working/spv-token" wallet prepare --db wallet.sqlite --outpoint "$outpoint" \
+  --chain-view local-view.json --intent onward.json --output plan.json
+```
+
+For `wallet prepare`, the new intent supplies `recipient` and the verifier funding parent. The wallet obtains the token parent from the saved receipt and returns an exact `intent` for `assemble` alongside the signing and proving requests. `--offline-preview` generates an unsigned preview with unknown availability. A frozen wallet output cannot be used for a transfer.
+
+Choose `--chain-view` independently of the payment sender. The offline regtest view file carries `network`, `headers` (consecutive 80-byte headers from genesis), `tip_hash` in display order and optional `min_confirmations`. Add a `proof` with `block_hash`, `index`, `leaf_count` and `siblings` in wire order for inclusion. For spend observation, pin `observation_source` and provide `observation` with `network`, `source`, `evidence_id`, exact `outpoint`, `tip_hash` and `status` (`unspent` or `spent`). A view can also report inclusion with an unknown spend status. Wallet preparation against a view requires sufficient confirmations at the replay height and an unspent observation from the selected source at that tip. [Chain evidence #216](https://github.com/linzhm/4thGraph/issues/216) · [Wallet #229](https://github.com/linzhm/4thGraph/issues/229)
+
 ## Testnet connection
 
 The read-only preflight can verify a known public transaction against a locally pinned block without RPC. From the repository root, use the recorded BSV Testnet Chronicle activation checkpoint and its coinbase transaction.

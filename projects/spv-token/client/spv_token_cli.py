@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+from sqlite3 import Error as SQLiteError
 import sys
 from tempfile import TemporaryDirectory
 from urllib.error import URLError
@@ -139,6 +140,24 @@ def main(project):
         lineage.add_argument(f"--{flag}", type=Path, required=True)
     lineage.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat in lineage order")
     lineage.add_argument("--output", type=Path)
+    wallet = commands.add_parser("wallet", help="store, restore and spend from exact verified token receipts")
+    wallet_commands = wallet.add_subparsers(dest="wallet_command", required=True)
+    store = wallet_commands.add_parser("import", help="verify and store a managed token receipt once")
+    for flag in ("policy", "expect"):
+        store.add_argument(f"--{flag}", type=Path, required=True)
+    store.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat in lineage order")
+    show = wallet_commands.add_parser("show", help="restore a token receipt and display separate chain evidence")
+    onward = wallet_commands.add_parser("prepare", help="prepare a payment from the restored token outpoint")
+    for operation in (store, show, onward):
+        operation.add_argument("--db", type=Path, required=True)
+        operation.add_argument("--output", type=Path)
+    for operation in (show, onward):
+        operation.add_argument("--outpoint", required=True)
+    show.add_argument("--chain-view", type=Path)
+    source = onward.add_mutually_exclusive_group(required=True)
+    source.add_argument("--chain-view", type=Path)
+    source.add_argument("--offline-preview", action="store_true")
+    onward.add_argument("--intent", type=Path, required=True)
     demo = commands.add_parser("demo", help="replay the archived nine-action Two-Slot lifecycle")
     demo.add_argument("--archive", type=Path, default=project / "fixtures/two-slot-lifecycle-regtest")
     demo.add_argument("--rebuild", action="store_true", help="reassemble all nine transactions with archived proofs")
@@ -202,6 +221,20 @@ def main(project):
             engine = pinned_engine()
             result = verify_lineage(read(args.policy), read(args.expect), [read(path) for path in args.spend_request])
             result["engine"] = engine
+        elif args.command == "wallet":
+            from wallet_store import import_coin, prepare_payment, show_coin
+
+            engine = pinned_engine()
+            if args.wallet_command == "import":
+                result = import_coin(args.db, read(args.policy), read(args.expect), [read(p) for p in args.spend_request])
+            else:
+                view = read(args.chain_view) if args.chain_view else None
+                if args.wallet_command == "show":
+                    result = show_coin(args.db, args.outpoint, view)
+                else:
+                    result = prepare_payment(args.db, args.outpoint, read(args.intent), view=view,
+                                             offline_preview=args.offline_preview)
+            result["engine"] = engine
         elif args.command == "demo":
             result = run_demo(args.archive, rebuild=args.rebuild, export=args.export)
         elif args.command == "testnet-preflight":
@@ -225,7 +258,7 @@ def main(project):
             node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
             result = node.submit(policy, read(args.signed))
         write(args.output, result)
-    except (OSError, URLError, KeyError, IndexError, TypeError, ValueError, RuntimeError) as error:
+    except (OSError, URLError, KeyError, IndexError, TypeError, ValueError, RuntimeError, SQLiteError) as error:
         print(f"spv-token: {error}", file=sys.stderr)
         return 1
     return 0
