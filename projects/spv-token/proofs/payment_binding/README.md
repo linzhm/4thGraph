@@ -31,3 +31,7 @@ target/release/payment-binding verify "$APPROVED_GUEST_IMAGE_ID" "$EXPECTED_PAYM
 ```
 
 The recipient pins the program image ID from its own approved build and checks every field of the expected payment statement. Verification of a serialized receipt uses the pinned image ID and expected statement. Build with `--features host` for the verification-only executable.
+
+## Measured run
+
+Each output check used 404,241 user cycles in one segment with a `2^20` cycle limit. Guest execution took 47–50 ms on the test machine. Creating the 225,058-byte succinct receipt for the 18-unit output took 341.1 seconds on four CPUs. An independent verifier with the locally pinned guest image and expected statement verified the serialized receipt with the signed transaction absent. It rejected the same proof against the change output or a different image ID. The guest also rejected a transaction with changed unlocking bytes against the original expected statement, even though the changed bytes preserved the ForkID ALL digest.
