@@ -31,17 +31,29 @@ bytes-param: verifier-script-field-sha256 32 ;
     pels-read-script-code op-toaltstack op-bin2num
 ;
 
-: continuing-proof-token ( -- script )
-    ( After CODESEPARATOR: [signature policy recipient parent prevouts preimage current]. )
-    bsv-empty op-depth 7 bsv-num op-numequalverify
+: token-proof-context ( script -- script )
+    ( Runtime: signature policy action parent prevouts preimage current -- signature action current previous-satoshis. )
+    op-depth 7 bsv-num op-numequalverify
     op-5 op-roll policy-digest bsv-push op-equalverify
     op-swap op-dup op-hash256 pels-bind-digest op-drop
     op-over token-owner op-toaltstack
     token-assert-companion token-read-two-input-context
+;
+
+: token-proof-assert-transfer ( script -- script )
+    ( Runtime: signature recipient current previous-satoshis -- signature. )
     op-over token-units op-3 op-pick token-units op-sub
     op-dup op-0 op-greaterthanorequal op-verify
     op-fromaltstack token-ordered-outputs op-hash256 op-fromaltstack op-equalverify
     op-2drop op-2drop op-drop
+;
+
+: token-proof-holder-check ( script -- script )
+    ( Runtime: signature | alt: current owner. )
     op-dup op-size op-1sub op-split op-nip bytes-hex 41 bsv-push op-equalverify
     op-fromaltstack op-checksig
+;
+
+: continuing-proof-token ( -- script )
+    bsv-empty token-proof-context token-proof-assert-transfer token-proof-holder-check
 ;

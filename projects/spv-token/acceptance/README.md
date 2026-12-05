@@ -161,6 +161,24 @@ python projects/spv-token/proofs/build_demo70_continuing_proof.py \
 
 The same run records the trusted fixture anchor, actual issuance-right and mint transactions, first payment of 18 to Carol with 12 Alice change, and Carol's re-spend of that exact first vout to Dave. Both use the same test VK and produce individually verified proofs. Replaying the second payment with the verifier witness missing or the first proof substituted must reject. The receipt replays all actual token parents from its pinned synthetic root. This is a fresh proof at each spend. Recursive predecessor-proof verification, chain status, approval and general issuance remain separate.
 
+### Partially burn and then retire the rest of an issued coin
+
+`demo-70-issued-proof-burn-v1` uses the same issuance and companion-verifier construction with a separate Token lock and profile. It starts at the synthetic issuer anchor and creates the actual 30-unit mint. Alice pays Carol 18 and keeps 12. Carol burns 9 from the actual receipt at vout 0, then consumes the actual 9-unit remainder in a full burn. Both burns use fresh same-transaction proofs with the same test VK as the first payment. Alice's 12-unit change keeps the same proof-requiring lock.
+
+The [burn Script](token-proof-burns.fth) assigns a one-byte action to burn units. The Token input authenticates its owner, its ordered prevouts and the approved companion parent as in #250. It checks a positive burn bounded by its current units, subtracts it, and reconstructs the entire ordered output vector. A partial burn puts a same-owner, same-policy Token remainder at vout 0. A full burn puts an ordinary owner P2PK satoshi refund there. Both put a zero-satoshi `OP_0 OP_RETURN` record at vout 1 with the domain `4thGraph/demo70/burn/v1`, a zero terminator, the 32-byte policy digest and the one-byte burn amount. These records encode local retirement within this candidate. Reserve release and bridge evidence remain separate.
+
+```sh
+python projects/spv-token/proofs/build_demo70_continuing_proof.py \
+  --burn-lifecycle --toolchain "$LINKER_CHECKOUT" \
+  --circom "$CIRCOM" --snarkjs "$SNARKJS" --ptau "$PTAU" \
+  --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --output "$reports/burns"
+```
+
+The machine report records each exact consumed outpoint, both burn record outpoints, the actual re-spent remainder and final 30 = 18 retired + 12 remaining. A full burn with its proof omitted fails the companion input. A fixture with an independently valid view proof and a wrong burn-record amount fails the Token input. The companion sponsor supplies and signs a separate 1,000-satoshi synthetic verifier output each time. The Token witness carries that explicit funding parent, retaining the roughly 287 kB transaction baseline. Default node policy remains a gate distinct from long-script replay. Each spend verifies a fresh proof of its view. Prior-proof recursion and chain observations are separate checks.
+
+The original #250 Token lock and frozen detached receipt ABI remain in use for their own outputs. Because the old Token lock reconstructs its own successor code, its existing outputs cannot silently gain the burn mode.
+
 ## Isolated recipients and regtest
 
 Add both adapter checkouts to the same command to record the recipient and chain evidence. Pin [#225](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` and [#226](https://github.com/linzhm/4thGraph/pull/226) at `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119`.

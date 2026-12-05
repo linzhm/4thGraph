@@ -1,4 +1,4 @@
-"""Prove two consecutive issued transfers with the same companion verifier."""
+"""Replay issued transfers or a proof-gated burn lifecycle with one verifier."""
 
 import argparse
 from hashlib import sha256
@@ -14,6 +14,7 @@ from build_demo70_same_spend import (
 
 CIRCUIT = "demo70_continuing_proof"
 VERIFIER_SATS = 1000
+BURN_DOMAIN = "4thGraph/demo70/burn/v1"
 
 
 def run(args):
@@ -35,6 +36,8 @@ def run(args):
         "continuation": "same_token_and_required_proof_companion_v1",
         "proof_funding_role": "proof-funding", "proof_funding_satoshis": VERIFIER_SATS,
     }
+    if args.burn_lifecycle:
+        profile.update(id="demo-70-issued-proof-burn-v1", burn_record_domain=BURN_DOMAIN)
     identity = bytes.fromhex(digest(profile))
     sponsor = fixture_key(profile["proof_funding_role"])
     sponsor_pubkey = sponsor.verifying_key.to_string("compressed")
@@ -53,8 +56,9 @@ def run(args):
     require(tuple(script_operations(verifier[:script_code_offset]))[-1] == asm("OP_CODESEPARATOR"),
             "companion lacks its compact signing anchor")
     verifier_field_hash = sha256(blob(verifier)).digest()
-    token = compile_lock(args.toolchain, out, "continuing-token-build", "token-proof-successors.fth",
-                         "continuing-proof-token",
+    source, entry = ("token-proof-burns.fth", "continuing-proof-burn-token") if args.burn_lifecycle else (
+        "token-proof-successors.fth", "continuing-proof-token")
+    token = compile_lock(args.toolchain, out, "continuing-token-build", source, entry,
                          {"policy-digest": identity, "verifier-script-field-sha256": verifier_field_hash})
     separator = asm("OP_CODESEPARATOR")
 
@@ -73,24 +77,37 @@ def run(args):
         return key.sign_digest_deterministic(hash256(preimage), hashfunc=sha256,
                                              sigencode=sigencode_der_canonize) + b"\x41"
 
-    def build_transfer(parent, holder, receiver, input_units, units, seed):
+    def build_spend(parent, holder, input_units, action, outputs, seed):
         previous = parent.outputs[0]
         require(previous == token_output(holder, input_units, previous.value), "incorrect current token state")
         # A new synthetic verifier funding output for each ordinary fixture spend.
         funding = Transaction((Input(sha256(identity + bytes([seed])).digest(), 0),),
                               (Output(VERIFIER_SATS, verifier),))
-        change = input_units - units
-        outputs = [token_output(receiver, units, previous.value - 100 - (1200 if change else 0))]
-        if change:
-            outputs.append(token_output(holder, change, 1200))
         draft = Transaction((Input(parent.txid_wire(), 0), Input(funding.txid_wire(), 0)), tuple(outputs))
         prevouts = b"".join(i.outpoint() for i in draft.inputs)
         token_view = preimage_all(draft, 0, previous.value, token)
         proof_view = preimage_all(draft, 1, VERIFIER_SATS, suffix)
-        token_witness = b"".join(map(push, (sign(fixture_key(holder), token_view), identity, state(receiver, units),
+        token_witness = b"".join(map(push, (sign(fixture_key(holder), token_view), identity, action,
                                            funding.serialize(), prevouts, token_view)))
         proof_witness_prefix = push(sign(sponsor, proof_view)) + push(proof_view)
         return draft, funding, prevouts, token_view, proof_view, token_witness, proof_witness_prefix
+
+    def build_transfer(parent, holder, receiver, input_units, units, seed):
+        change = input_units - units
+        outputs = [token_output(receiver, units, parent.outputs[0].value - 100 - (1200 if change else 0))]
+        if change:
+            outputs.append(token_output(holder, change, 1200))
+        return build_spend(parent, holder, input_units, state(receiver, units), outputs, seed)
+
+    def burn_outputs(parent, holder, input_units, units, receipt_units):
+        remaining = input_units - units
+        previous_value = parent.outputs[0].value - 100
+        if remaining:
+            refund = token_output(holder, remaining, previous_value)
+        else:
+            refund = Output(previous_value, push(state(holder, 0)[:33]) + asm("OP_CHECKSIG"))
+        record = BURN_DOMAIN.encode("ascii") + b"\0" + identity + bytes([receipt_units])
+        return refund, Output(0, asm("OP_0 OP_RETURN") + push(record))
 
     def make_proof(name, view, prevouts):
         public = [str(value) for value in limb_values(identity + hash256(view))]
@@ -131,24 +148,56 @@ def run(args):
                        "successor_outpoints": [Outpoint(signed.txid_wire(), i).text() for i in range(len(signed.outputs))]}
         return signed
 
-    first_material = build_transfer(mint, profile["mint_holder"], profile["recipient"], 30, 18, 1)
-    proof_a, hash_a, elapsed_a = make_proof("first-payment", first_material[4], first_material[2])
-    first = replay("first-payment", mint, first_material, 6, proof_a)
-    second_material = build_transfer(first, profile["recipient"], "dave", 18, 18, 2)
-    proof_b, hash_b, elapsed_b = make_proof("second-payment", second_material[4], second_material[2])
-    second = replay("second-payment", first, second_material, 7, proof_b)
-    cases["first-payment"].update(proof_sha256=hash_a, witness_and_prove_seconds=elapsed_a)
-    cases["second-payment"].update(proof_sha256=hash_b, witness_and_prove_seconds=elapsed_b)
-    replay("second-missing-proof", first, second_material, 7, b"", expected="rejected")
-    replay("second-mismatched-proof", first, second_material, 7, proof_a, expected="rejected")
-    require("Invalid proof" in command(args.snarkjs, "groth16", "verify", vk, out / "second-payment.public.json",
-                                       out / "first-payment.proof.json", cwd=out, expected=1),
-            "unexpected mismatch verdict")
+    def prove_spend(name, parent, material, height, *, expected="accepted"):
+        packet, proof_sha, elapsed = make_proof(name, material[4], material[2])
+        signed = replay(name, parent, material, height, packet, expected=expected)
+        cases[name].update(proof_sha256=proof_sha, witness_and_prove_seconds=elapsed)
+        return signed, packet
+
+    holder = profile["recipient"]
+    first_material = build_transfer(mint, profile["mint_holder"], holder, 30, 18, 1)
+    first, first_proof = prove_spend("first-payment", mint, first_material, 6)
+    ordered = ["genesis-right", "authorized-mint", "first-payment"]
+    terminal = [{"outpoint": Outpoint(first.txid_wire(), 1).text(), "units": 12}]
+
+    if args.burn_lifecycle:
+        partial_outputs = burn_outputs(first, holder, 18, 9, 9)
+        partial_material = build_spend(first, holder, 18, b"\x09", partial_outputs, 2)
+        partial, _ = prove_spend("partial-burn", first, partial_material, 7)
+        full_outputs = burn_outputs(partial, holder, 9, 9, 9)
+        full_material = build_spend(partial, holder, 9, b"\x09", full_outputs, 3)
+        full, _ = prove_spend("full-burn", partial, full_material, 8)
+        replay("full-burn-missing-proof", partial, full_material, 8, b"", expected="rejected")
+        wrong_outputs = burn_outputs(partial, holder, 9, 9, 8)
+        wrong_record = build_spend(partial, holder, 9, b"\x09", wrong_outputs, 3)
+        prove_spend("full-burn-wrong-record", partial, wrong_record, 8, expected="rejected")
+        cases["full-burn-wrong-record"]["rejected_input_index"] = 0
+        require(partial.outputs == partial_outputs and full.outputs == full_outputs,
+                "accepted burn spend outputs differ from fixture")
+        ordered += ["partial-burn", "full-burn"]
+        burn = {"issued_units": 30, "burned_units": 18, "outstanding_units": 12,
+                "partial": {"input_units": 18, "burned_units": 9, "continuing_units": 9,
+                            "continuing_outpoint": Outpoint(partial.txid_wire(), 0).text(),
+                            "record_outpoint": Outpoint(partial.txid_wire(), 1).text()},
+                "full": {"input_units": 9, "burned_units": 9, "continuing_units": 0,
+                         "refund_outpoint": Outpoint(full.txid_wire(), 0).text(),
+                         "refund_satoshis": full.outputs[0].value,
+                         "record_outpoint": Outpoint(full.txid_wire(), 1).text()}}
+    else:
+        second_material = build_transfer(first, holder, "dave", 18, 18, 2)
+        second, _ = prove_spend("second-payment", first, second_material, 7)
+        replay("second-missing-proof", first, second_material, 7, b"", expected="rejected")
+        replay("second-mismatched-proof", first, second_material, 7, first_proof, expected="rejected")
+        require("Invalid proof" in command(args.snarkjs, "groth16", "verify", vk, out / "second-payment.public.json",
+                                           out / "first-payment.proof.json", cwd=out, expected=1),
+                "unexpected mismatch verdict")
+        ordered.append("second-payment")
+        require(second.outputs == (token_output("dave", 18, 1600),), "terminal recipient state differs")
+        terminal.insert(0, {"outpoint": Outpoint(second.txid_wire(), 0).text(), "units": 18})
 
     approved = Outpoint(bootstrap.txid_wire(), 0).text()
     previous = approved
     prior_wire = bootstrap.serialize().hex()
-    ordered = ("genesis-right", "authorized-mint", "first-payment", "second-payment")
     for name in ordered:
         request = read(out / cases[name]["spend_request"])
         pay = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
@@ -157,7 +206,6 @@ def run(args):
                 f"{name}: receipt does not start from the selected lineage")
         require(validate_spend(request)["status"] == "accepted", f"{name}: receiver replay rejected")
         previous, prior_wire = Outpoint(pay.txid_wire(), 0).text(), pay.serialize().hex()
-    require(second.outputs == (token_output("dave", 18, 1600),), "terminal recipient state differs")
 
     report = {
         "schema": "4thgraph.spv-token.issued-proof-continuation/1", "scope": "isolated proof-required continuation test",
@@ -166,11 +214,12 @@ def run(args):
         "circuit": dimensions, "parameters": params, "token_code_sha256": sha256(token).hexdigest(),
         "token_code_bytes": len(token), "verifier_sha256": sha256(verifier).hexdigest(),
         "verifier_bytes": len(verifier), "verifier_script_field_sha256": verifier_field_hash.hex(),
-        "terminal": [{"outpoint": previous, "units": 18},
-                     {"outpoint": Outpoint(first.txid_wire(), 1).text(), "units": 12}],
+        "terminal": terminal,
         "terminal_requires_proof_companion": True, "chain_inclusion": "not_run",
         "recursive_predecessor_proof": "not_run", "cases": cases,
     }
+    if args.burn_lifecycle:
+        report.update(scope="isolated same-policy partial and full burn test", burn=burn)
     write(out / "continuing-proof-report.json", report)
 
 
@@ -179,6 +228,7 @@ def main():
     for name in ("output", "toolchain", "circom", "snarkjs", "ptau"):
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve(), required=True)
     parser.add_argument("--ptau-sha256", required=True)
+    parser.add_argument("--burn-lifecycle", action="store_true", help="exercise partial and full burn under one proof policy")
     args = parser.parse_args()
     try:
         require(command("git", "rev-parse", "HEAD", cwd=args.toolchain).strip() == LINKER
