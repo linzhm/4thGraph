@@ -74,3 +74,9 @@ PYTHONPATH="projects/spv-token/acceptance:projects/spv-token/reference:projects/
   python projects/spv-token/proofs/replay_demo70_deployment_node.py \
   --cli "$SPV_TOKEN_CLI" --evidence "$OUTPUT" --output "$REPLAY_OUTPUT"
 ```
+
+### 五跳续接测量
+
+在上述回放命令加上 `--renewal-toolchain "$TOOLCHAIN" --renewal-snarkjs "$SNARKJS"`。回放先在两个独立钱包验证 12 单位找零的原始发行路径并记录检查点，然后移除这两个测试库的路径记录。每跳用同一策略生成新的无找零支付和 Groth16 证明，在独立 BSV regtest 检查和出块。两个钱包各从本地检查点、直接父交易和本跳链证据验证新出点。
+
+`renewal/summary.json` 按跳记录结算和资金交易、直接父交易、见证文件、证明包、回执的字节数，以及生成见证和出证的合计耗时。出证使用原始 `prover-manifest.json` 中匹配该策略的制品。新钱包从发行锚重建信任所需的可携带递归凭证继续在 #228 验收。 [新出证与凭证续接 #228](https://github.com/linzhm/4thGraph/issues/228)

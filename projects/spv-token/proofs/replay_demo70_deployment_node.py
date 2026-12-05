@@ -61,7 +61,7 @@ class RegtestPreflight:
         return observe_outpoint(self, transaction, vout)
 
 
-def run(cli, evidence, out):
+def run(cli, evidence, out, renewal=None):
     report = read(evidence / "continuing-proof-report.json")
     budget = report["deployment_fee_budget"]
     deployment = read(evidence / "deployment.operator.json")
@@ -192,19 +192,33 @@ def run(cli, evidence, out):
 
     require(native_count == 9 and len(stages) == 15 and received is not None, "expected the complete signed budget lifecycle")
     require(receipts is not None, "expected the receipt export and independent reuse")
-    return {"scope": "isolated-regtest-node-admission", "native_preflight_count": native_count,
-            "proof_preflight_count": len(stages) - native_count, "stages": stages, "onward_wallet_views": received,
-            "exported_receipts": receipts, "wallet_evidence": "live-wallets.json"}
+    result = {"scope": "isolated-regtest-node-admission", "native_preflight_count": native_count,
+              "proof_preflight_count": len(stages) - native_count, "stages": stages, "onward_wallet_views": received,
+              "exported_receipts": receipts, "wallet_evidence": "live-wallets.json"}
+    if renewal is not None:
+        from demo70_renewal_metrics import measure
+
+        directory = out / "renewal"
+        directory.mkdir()
+        result["wallet_local_renewal"] = measure(cli, evidence, directory, node, lambda: RegtestPreflight(transport),
+                                                 policy, report, *renewal)
+        save(directory / "summary.json", result["wallet_local_renewal"])
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("cli", "evidence", "output"):
         parser.add_argument(f"--{flag}", type=lambda p: Path(p).resolve(), required=True)
+    parser.add_argument("--renewal-toolchain", type=lambda p: Path(p).resolve(), help="pinned linker for five fresh renewal hops")
+    parser.add_argument("--renewal-snarkjs", type=lambda p: Path(p).resolve(), help="snarkjs for five fresh renewal hops")
     args = parser.parse_args()
+    if (args.renewal_toolchain is None) != (args.renewal_snarkjs is None):
+        parser.error("provide --renewal-toolchain and --renewal-snarkjs together")
+    renewal = (args.renewal_toolchain, args.renewal_snarkjs) if args.renewal_toolchain else None
     try:
         args.output.mkdir()
-        result = save(args.output / "summary.json", run(args.cli, args.evidence, args.output))
+        result = save(args.output / "summary.json", run(args.cli, args.evidence, args.output, renewal))
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"deployment CLI failed: {error.stderr}\n")
     except (KeyError, OSError, ValueError) as error:
