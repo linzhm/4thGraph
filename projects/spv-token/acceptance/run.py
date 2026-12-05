@@ -3,6 +3,7 @@
 import argparse
 from copy import deepcopy
 from hashlib import sha256
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 import lzma
 import os
@@ -154,7 +155,28 @@ def replay_archived_actions(toolchain, output, archive_bytes):
     return outcomes
 
 
-def check_local_fixture(toolchain, output):
+EVIDENCE_DRAFTS = {
+    "chain_evidence": ("73e58f6aaa9f1f614b933f72cca1a8ffc4db33de", "replay"),
+    "detached_receipt": ("b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119", "verification"),
+}
+
+
+def load_evidence_draft(checkout, module):
+    revision, package = EVIDENCE_DRAFTS[module]
+    cwd = str(checkout.resolve())
+    head = subprocess.check_output(["git", "-C", cwd, "rev-parse", "HEAD"], text=True).strip()
+    changes = subprocess.check_output(["git", "-C", cwd, "status", "--porcelain"], text=True)
+    require(head == revision and not changes, f"use a clean {module} checkout at {revision}")
+    name = f"fourthgraph.{package}.{module}"
+    path = checkout / "src" / "fourthgraph" / package / f"{module}.py"
+    spec = spec_from_file_location(name, path)
+    result = module_from_spec(spec)
+    sys.modules[name] = result
+    spec.loader.exec_module(result)
+    return result
+
+
+def check_local_fixture(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False):
     from lifecycle import run_fixture, spend_request
 
     def replay(name, tx, inputs, height):
@@ -174,8 +196,20 @@ def check_local_fixture(toolchain, output):
         row, = report["results"]
         require(row["accepted"] and row["forth_compiled_script_executed"],
                 f"{name}: local Forth accounting rejected bound slots")
+        return {"status": "accepted", "receipt": f"{receipt}.json"}
 
-    return run_fixture(replay, replay_balance)
+    evidence = regtest = None
+    if isolated_regtest:
+        from regtest_fixture import Regtest
+
+        regtest = Regtest()
+    if chain_toolchain is not None:
+        from wallet_fixture import FixtureEvidence
+
+        chain = load_evidence_draft(chain_toolchain, "chain_evidence")
+        detached = load_evidence_draft(proof_toolchain, "detached_receipt")
+        evidence = FixtureEvidence(output, chain, detached, regtest)
+    return run_fixture(replay, replay_balance, evidence, regtest)
 
 
 def write_summary(output, result):
@@ -186,31 +220,41 @@ def write_summary(output, result):
         f"Policy `{fixture['policy_id']}` on fixture asset `{fixture['asset_id']}`.", "",
         f"Minted {supply['minted']}, burned {supply['burned']}, remaining {supply['remaining']} units.",
         "Both independently authorized pre-merge transfers contribute their actual output.",
-        "Each new transaction passed independent offline input Script replay at supplied heights.", "",
+        "Each new transaction passed independent offline input Script replay at the recorded heights.",
+        f"The signed lifecycle totals {fixture['bundle_measurement']['transaction_bytes']} wire bytes "
+        f"and {fixture['bundle_measurement']['input_script_bytes']} input Script bytes.", "",
         "| Stage | Transaction ID | Script |",
         "| --- | --- | --- |",
         *(f"| {row['stage']} | `{row['txid']}` | {row['script']['status']} |"
           for row in fixture["transactions"]), "",
         "See `summary.json` and the native requests for exact input and output slots.",
-        "Fresh proof, chain evidence, recipient acceptance and node admission are pending.",
+        "Fresh proof and proof-backed recipient acceptance are pending.",
+        (f"R1 and R2 used separate fixture stores. Chain scope is {fixture['chain_view']['scope']}."
+         if fixture["recipients"] else "Fixture wallet and chain adapters were not selected."),
+        ("All main fixture transactions were admitted and mined by the isolated node."
+         if fixture["bootstrap_admission"] else "Node admission was not run."),
     ]
     (output / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run(toolchain, output):
+def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False):
     def git(*arguments):
         return subprocess.check_output(["git", "-C", str(toolchain), *arguments], text=True).strip()
 
     require(git("rev-parse", "HEAD") == TOOLCHAIN and not git("status", "--porcelain"),
             f"use a clean 4thGraph checkout at {TOOLCHAIN}")
+    require((chain_toolchain is None) == (proof_toolchain is None),
+            "provide both --chain-toolchain and --proof-toolchain for fixture wallet evidence")
+    require(not isolated_regtest or chain_toolchain is not None,
+            "--isolated-regtest requires both chain and proof adapter checkouts")
     archive_bytes = ARCHIVE.read_bytes()
     require(sha256(archive_bytes).hexdigest() == ARCHIVE_SHA256, "unexpected archived payment packet digest")
     output.mkdir()
     sources = ("lifecycle.cpn.json", "conservation.json", "conservation.fth", "cases.json",
-               "profile.json", "lifecycle.py", "run.py")
+               "profile.json", "lifecycle.py", "run.py", "wallet_fixture.py", "regtest_fixture.py")
     sys.path.insert(0, str(toolchain / "src"))
     try:
-        local_fixture = check_local_fixture(toolchain, output)
+        local_fixture = check_local_fixture(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest)
     finally:
         sys.path.pop(0)
     result = {
@@ -218,6 +262,8 @@ def run(toolchain, output):
         "scope": "local fixture transactions and Forth, model and archived Script",
         "local_fixture": local_fixture,
         "toolchain_revision": TOOLCHAIN,
+        "fixture_evidence_revisions": {name: spec[0] for name, spec in EVIDENCE_DRAFTS.items()}
+        if chain_toolchain else None,
         "archive_sha256": ARCHIVE_SHA256,
         "fixture_sha256": {name: sha256((ROOT / name).read_bytes()).hexdigest() for name in sources},
         "model": check_model(toolchain, output),
@@ -228,9 +274,9 @@ def run(toolchain, output):
         "pending": {
             "selected proof-backed Token locking Script": [193, 205, 228],
             "detached proof verification and renewal": [215, 228],
-            "independent chain inclusion and current spend status": [216, 229],
+            "proof-backed wallet acceptance and durable spend eligibility": [216, 228, 229],
             "composed Token WASM assembly": [205],
-            "same-shape depth and width measurements": [206, 208],
+            "proof-equipped bundle measurements": [206, 208, 228],
         },
     }
     write_json(output / "summary.json", result)
@@ -244,9 +290,14 @@ def main():
     parser.add_argument("--output", required=True, type=Path, help="new directory for native 4thGraph receipts")
     parser.add_argument("--require-demo", action="store_true",
                         help="exit nonzero while mandatory fresh lifecycle gates remain open")
+    parser.add_argument("--chain-toolchain", type=Path, help="pinned #225 checkout")
+    parser.add_argument("--proof-toolchain", type=Path, help="pinned #226 checkout")
+    parser.add_argument("--isolated-regtest", action="store_true",
+                        help="admit the fixture through the existing peerless regtest launcher")
     args = parser.parse_args()
     try:
-        result = run(args.toolchain.resolve(), args.output.resolve())
+        result = run(args.toolchain.resolve(), args.output.resolve(), args.chain_toolchain,
+                     args.proof_toolchain, args.isolated_regtest)
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))

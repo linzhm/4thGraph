@@ -29,6 +29,29 @@ Each newly built transaction gets parsed again, matched to the fixture’s exact
 
 Read `summary.md` and `summary.json` from the same run. Exact wire transactions, parent bytes and Script receipts are written as `fixture-*.input.json` and `fixture-*.json`. Model and archived Script receipts keep their existing names and scope. Add `--require-demo` to the command for the full acceptance gate. It emits the same evidence and exits 2 while mandatory gates are open.
 
+## Isolated recipients and regtest
+
+Add both adapter checkouts to the same command to record the recipient and chain evidence. Pin [#225](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` and [#226](https://github.com/linzhm/4thGraph/pull/226) at `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119`.
+
+```sh
+python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
+  --chain-toolchain "$CHAIN_EVIDENCE_CHECKOUT" --proof-toolchain "$DETACHED_RECEIPT_CHECKOUT" \
+  --output "$reports/local" --require-demo
+```
+
+R1 and R2 get separate stores. Duplicate imports add no record. A reopened store loads the actual prevout and its current-hop material. Missing and sibling receipt controls are rejected. The selected proof build, parameters and VK are still unavailable, so the credited units are fixture units and the full acceptance gate exits 2.
+
+For independent node admission on Linux, use the toolchain’s peerless BSV Node launcher. It starts a fresh isolated regtest and verifies the node binary digest.
+
+```sh
+bash "$FOURTHGRAPH/tools/verify_node.sh" --profile default -- \
+  python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
+  --chain-toolchain "$CHAIN_EVIDENCE_CHECKOUT" --proof-toolchain "$DETACHED_RECEIPT_CHECKOUT" \
+  --isolated-regtest --output "$reports/regtest"
+```
+
+The regtest bootstrap, signed spends, blocks and txids are specific to each fresh node. The policy, role order, exact input/output binding and reported terminal supply follow the same fixture. Each stage records its node admission and Merkle proof, plus separately attributed outpoint observations. The offline run uses deterministic synthetic headers and local fixture observations. Neither mode counts these as proof-backed Token receipt acceptance.
+
 ## Red-team review gates
 
 | Gate | Evidence in this slice | Remaining acceptance |
