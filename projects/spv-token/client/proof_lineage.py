@@ -10,6 +10,7 @@ from shared.transaction import Transaction
 
 POLICY_SCHEMA = "spv-token.demo70-lineage-policy/1"
 REQUEST_SCHEMA = "4thgraph.spend-request/1"
+MANAGED_STATE = "owner33-signed-magnitude-units-v1"
 BURN_DOMAIN = b"4thGraph/demo70/burn/v1\0"
 MAX_UINT32 = (1 << 32) - 1
 
@@ -23,12 +24,16 @@ def parse_outpoint(value):
     return wire(txid, 32)[::-1], integer(int(index), maximum=MAX_UINT32)
 
 
-def token_state(output, code_hash):
+def token_state(output, code_hash, *, managed):
     script = output.script
     if (len(script) <= 36 or script[0] != 34 or script[35] != OPS["OP_CODESEPARATOR"]
             or sha256(script[36:]).digest() != code_hash):
         raise ValueError("output does not carry the pinned token Script")
-    return {"owner": public_key(script[1:34].hex()).hex(), "units": integer(script[34], minimum=1)}
+    owner = public_key(script[1:34].hex()).hex()
+    if managed:
+        return {"owner": owner, "units": integer(script[34] & 0x7f, minimum=1, maximum=70),
+                "frozen": bool(script[34] & 0x80)}
+    return {"owner": owner, "units": integer(script[34], minimum=1)}
 
 
 def verify_lineage(policy, expectation, requests):
@@ -38,13 +43,25 @@ def verify_lineage(policy, expectation, requests):
     code = wire(policy["token_code_sha256"], 32)
     verifier = wire(policy["verifier_lock_sha256"], 32)
     identity = wire(policy["profile_sha256"], 32)
+    encoding = policy.get("state_encoding")
+    if encoding not in (None, MANAGED_STATE):
+        raise ValueError("unsupported Demo-70 token state encoding")
+    managed = encoding == MANAGED_STATE
     activation = integer(policy["chronicle_activation_height"], maximum=MAX_UINT32)
     target_txid, target_vout = parse_outpoint(expectation["outpoint"])
     kind = expectation["kind"]
     if kind not in ("token", "burn"):
         raise ValueError("expected an output kind of token or burn")
     expected_units = integer(expectation["units"], minimum=1, maximum=255)
-    expected_owner = public_key(expectation["owner"]).hex() if kind == "token" else None
+    expected_state = {"units": expected_units}
+    if kind == "token":
+        expected_state["owner"] = public_key(expectation["owner"]).hex()
+        if managed:
+            if type(expectation.get("frozen")) is not bool:
+                raise ValueError("managed token expectations must pin whether the output is frozen")
+            expected_state["frozen"] = expectation["frozen"]
+        elif "frozen" in expectation:
+            raise ValueError("the pinned token policy does not support a frozen-state expectation")
 
     prior_raw = None
     prior_height = None
@@ -85,9 +102,10 @@ def verify_lineage(policy, expectation, requests):
         elif token_input.txid != prior_txid or parent_bytes[0] != prior_raw or heights[0] != prior_height:
             raise ValueError("lineage does not spend the preceding transaction at its replay height")
         if index == 1:
-            token_state(spend.outputs[0], code)
+            if token_state(spend.outputs[0], code, managed=managed).get("frozen"):
+                raise ValueError("managed tokens must be minted in the active state")
         if proof_spend:
-            token_state(parents[0].outputs[token_input.vout], code)
+            token_state(parents[0].outputs[token_input.vout], code, managed=managed)
             companion = parents[1].outputs[spend.inputs[1].vout]
             if sha256(companion.script).digest() != verifier:
                 raise ValueError("proof input does not spend the pinned verifier Script")
@@ -104,9 +122,9 @@ def verify_lineage(policy, expectation, requests):
         raise ValueError("expected outpoint must select an output of the final spend")
     selected = spend.outputs[target_vout]
     if kind == "token":
-        receipt = token_state(selected, code)
-        if receipt != {"owner": expected_owner, "units": expected_units}:
-            raise ValueError("selected token does not match the expected owner and units")
+        receipt = token_state(selected, code, managed=managed)
+        if receipt != expected_state:
+            raise ValueError("selected token does not match the expected owner, units or frozen state")
     else:
         record = bytes((OPS["OP_0"], OPS["OP_RETURN"])) + push(BURN_DOMAIN + identity + bytes([expected_units]))
         if selected.value != 0 or selected.script != record:

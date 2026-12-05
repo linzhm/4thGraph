@@ -70,6 +70,8 @@ The local expectation file selects an output of the last spend. It contains `out
 
 For a token receipt, end the path at the transaction containing the expected output. The CLI checks each exact parent and runs both the token and proof-companion Scripts for each transfer or burn at the supplied heights. This candidate uses one token parent per proof spend. The receipt reports offline Script results with `inclusion: unchecked` and `current_spend: unknown`. Compact predecessor receipt renewal is tracked in [#228](https://github.com/linzhm/4thGraph/issues/228).
 
+For the management candidate, set `state_encoding` to `owner33-signed-magnitude-units-v1` in the locally pinned policy. A token expectation includes a boolean `frozen`. To verify the freeze, end the ordered requests with `freeze-carol.input.json`. For the subsequent active output, append `unfreeze-carol.input.json` and select its new outpoint. The JSON receipt records the verified owner, units, and frozen state. Save it with `--output` alongside the signed path to replay the same result after a restart. [Management acceptance #253](https://github.com/linzhm/4thGraph/issues/253)
+
 ## Testnet connection
 
 The read-only preflight can verify a known public transaction against a locally pinned block without RPC. From the repository root, use the recorded BSV Testnet Chronicle activation checkpoint and its coinbase transaction.
