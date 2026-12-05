@@ -57,6 +57,29 @@ def issuer_profile(manifest):
     }
 
 
+def dual_issuer_profile(manifest):
+    policy, coins = manifest["policy"], manifest["coins"]
+    anchor = coins["genesis-anchor"]
+    rights = []
+    for name in ("a", "b"):
+        right, minted, split, change, recipient = (coins[f"{i}"] for i in (
+            f"mint-right-{name}", f"mint-{name}", f"split-{name}", f"split-{name}-change", f"transferred-{name}"))
+        require(right["holder"] == policy["issuer"] and right["units"] == minted["units"]
+                and split["holder"] == change["holder"] == minted["holder"]
+                and split["units"] == recipient["units"] and split["units"] + change["units"] == minted["units"],
+                f"invalid issuance or independent-transfer fixture for right {name}")
+        rights.append({"id": name, "units": minted["units"], "right_sats": right["satoshis"],
+                       "mint_sats": minted["satoshis"], "mint_holder": minted["holder"],
+                       "split_units": split["units"], "change_units": change["units"], "recipient": recipient["holder"]})
+    totals = [right["units"] for right in rights]
+    require(anchor["holder"] == policy["issuer"] and totals == policy["issuance_rights"] == [30, 40]
+            and sum(totals) == policy["max_units"] == 70, "invalid fixed dual issuance rights")
+    return {"id": "demo-70-dual-issued-proof-v1", "approval": "test-only", "asset_id": policy["asset_id"],
+            "base_policy_sha256": digest(policy), "issuer": policy["issuer"], "bootstrap_sats": anchor["satoshis"],
+            "issuance_right_count": 2, "issued_units": sum(totals), "rights": rights,
+            "state_encoding": "owner33-unsigned-units-v1", "disabled_actions": policy["disabled_actions"]}
+
+
 def successors(toolchain, out, profile, identity):
     # The continuing lock reconstructs its own actual Script and preserves its policy constant.
     code = compile_lock(toolchain, out, "issued-successors-build", "token-successors.fth",
@@ -72,27 +95,40 @@ def successors(toolchain, out, profile, identity):
 
 
 def construct_issuance(toolchain, out, profile, identity, proof_lock, *, regtest=None):
+    minted = Output(profile["previous_satoshis"], proof_lock)
+    bootstrap, (mint,), cases = _construct_rights(toolchain, out, profile, identity, ((profile["right_sats"], minted),),
+                                                 regtest=regtest)
+    return bootstrap, mint, cases
+
+
+def construct_dual_issuance(toolchain, out, profile, identity, proof_locks, *, regtest=None):
+    specs = tuple((right["right_sats"], Output(right["mint_sats"], proof_lock))
+                  for right, proof_lock in zip(profile["rights"], proof_locks, strict=True))
+    return _construct_rights(toolchain, out, profile, identity, specs, regtest=regtest)
+
+
+def _construct_rights(toolchain, out, profile, identity, specs, *, regtest):
     issuer = fixture_key(profile["issuer"])
     pubkey = issuer.verifying_key.to_string("compressed")
-    minted = Output(profile["previous_satoshis"], proof_lock)
     stages = {}
 
-    def lock(name, prev_sats, output):
+    def lock(name, prev_sats, outputs):
         return compile_lock(toolchain, out, f"{name}-build", "token-lock-candidate.fth", "candidate-token-lock", {
-            "transition-commitment": hash256(identity + hash256(output.serialize())),
+            "transition-commitment": hash256(identity + hash256(b"".join(output.serialize() for output in outputs))),
             "previous-amount": amount(prev_sats), "owner-key": pubkey,
         })
 
-    right_lock = lock("mint-right", profile["right_sats"], minted)
-    right = Output(profile["right_sats"], right_lock)
-    bootstrap_lock = lock("issuance-anchor", profile["bootstrap_sats"], right)
+    suffixes = ("-a", "-b") if len(specs) == 2 else ("",)
+    rights = tuple(Output(sats, lock("mint-right" + suffix, sats, (minted,)))
+                   for suffix, (sats, minted) in zip(suffixes, specs, strict=True))
+    bootstrap_lock = lock("issuance-anchor", profile["bootstrap_sats"], rights)
     anchor = Output(profile["bootstrap_sats"], bootstrap_lock)
     bootstrap = (regtest.anchor(anchor) if regtest else
                  Transaction((Input(sha256(identity + b"issuance-anchor").digest(), 0),), (anchor,)))
 
-    def spend(name, parent, output, height, signer=issuer, expected="accepted"):
-        previous = parent.outputs[0]
-        tx = Transaction((Input(parent.txid_wire(), 0),), (output,))
+    def spend(name, parent, vout, outputs, height, signer=issuer, expected="accepted"):
+        previous = parent.outputs[vout]
+        tx = Transaction((Input(parent.txid_wire(), vout),), outputs)
         preimage = preimage_all(tx, 0, previous.value, previous.script)
         signature = signer.sign_digest_deterministic(hash256(preimage), hashfunc=sha256,
                                                      sigencode=sigencode_der_canonize)
@@ -107,20 +143,32 @@ def construct_issuance(toolchain, out, profile, identity, proof_lock, *, regtest
         require(result["txid"] == tx.txid() and result["status"] == expected, f"{name}: {result}")
         if regtest and expected == "accepted":
             regtest.include(name, tx, (parent,), height=height)
+        elif regtest and len(specs) == 2:
+            regtest.reject(name, tx)
         write(out / f"{name}.input.json", request)
         write(out / f"{name}.script.json", result)
         stages[name] = {"spend_request": f"{name}.input.json", "script": expected, "txid": tx.txid(),
-                        "prevout": Outpoint(parent.txid_wire(), 0).text(),
+                        "prevout": Outpoint(parent.txid_wire(), vout).text(),
                         "wire_sha256": sha256(tx.serialize()).hexdigest(),
                         "selected_output": Outpoint(tx.txid_wire(), 0).text(),
-                        "output_script_sha256": sha256(output.script).hexdigest()}
+                        "output_script_sha256": sha256(outputs[0].script).hexdigest(),
+                        "successor_outpoints": [Outpoint(tx.txid_wire(), i).text() for i in range(len(outputs))]}
         return tx
 
-    genesis = spend("genesis-right", bootstrap, right, 4)
-    mint = spend("authorized-mint", genesis, minted, 5)
-    spend("mint-wrong-signer", genesis, minted, 5, signer=fixture_key(profile["mint_holder"]), expected="rejected")
-    spend("mint-wrong-output", genesis, Output(minted.value - 1, minted.script), 5, expected="rejected")
-    return bootstrap, mint, stages
+    if len(rights) == 2:
+        spend("genesis-swapped-rights", bootstrap, 0, rights[::-1], 4, expected="rejected")
+    genesis = spend("genesis-right", bootstrap, 0, rights, 4)
+    mints = []
+    for vout, (suffix, (_, minted)) in enumerate(zip(suffixes, specs, strict=True)):
+        height = 5 + vout
+        if len(rights) == 2:
+            spend("mint-wrong-right" + suffix, genesis, vout, (specs[1 - vout][1],), height, expected="rejected")
+        holder = profile["rights"][vout]["mint_holder"] if len(rights) == 2 else profile["mint_holder"]
+        spend("mint-wrong-signer" + suffix, genesis, vout, (minted,), height, signer=fixture_key(holder), expected="rejected")
+        spend("mint-wrong-output" + suffix, genesis, vout, (Output(minted.value - 1, minted.script),), height,
+              expected="rejected")
+        mints.append(spend("authorized-mint" + suffix, genesis, vout, (minted,), height))
+    return bootstrap, tuple(mints), stages
 
 
 def verify_delivery(approved_anchor, payment_outputs, requests):
