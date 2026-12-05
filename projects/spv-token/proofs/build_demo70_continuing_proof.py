@@ -18,6 +18,40 @@ BURN_DOMAIN = "4thGraph/demo70/burn/v1"
 FREEZE, UNFREEZE = b"FZ", b"UF"
 
 
+def export_management_operations(out, report):
+    from fourthgraph.bsv.script import script_operations
+    from fourthgraph.bsv.transaction import Transaction
+
+    def der(push):
+        require(push[0] == len(push) - 1 and push[-1] == 0x41, "expected a direct push of a ForkID ALL signature")
+        return push[1:-1].hex()
+
+    operations = {}
+    for name, action, role in (("first-payment", "transfer", "holder"), ("freeze-carol", "freeze", "manager"),
+                               ("unfreeze-carol", "unfreeze", "manager"),
+                               ("restored-holder-transfer", "transfer", "holder")):
+        request = read(out / report["cases"][name]["spend_request"])
+        signed = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
+        token, verifier = signed.inputs
+        token_signature = next(script_operations(token.script))
+        sponsor_signature, _, packet = script_operations(verifier.script)
+        require(packet[0] == 0x4d and int.from_bytes(packet[1:3], "little") == len(packet) - 3,
+                "expected one canonical proof data push")
+        intent = {"token": {"transaction": request["parents"][0], "vout": token.vout},
+                  "verifier": request["parents"][1]}
+        if action == "transfer":
+            state = signed.outputs[0].script[1:35]
+            intent["recipient"] = {"owner": state[:33].hex(), "units": state[33]}
+        material = {"action": action, "intent": intent,
+                    "signatures": {role: der(token_signature), "sponsor": der(sponsor_signature)},
+                    "proof": {"packet": packet[3:].hex(), "public_signals": read(out / f"{name}.public.json")},
+                    "context": {"spend_height": request["spend_height"], "input_heights": request["utxo_heights"]}}
+        path = out / f"{name}.operator.json"
+        write(path, material)
+        operations[name] = path.name
+    return operations
+
+
 def run(args):
     from ecdsa.util import sigencode_der_canonize
     from fourthgraph.bsv.pushtx import PUBLIC
@@ -268,7 +302,8 @@ def run(args):
     if args.burn_lifecycle:
         report.update(scope="isolated same-policy partial and full burn test", burn=burn)
     if args.management_lifecycle:
-        report.update(scope="isolated same-policy freeze, unfreeze and holder re-spend test", management=management)
+        report.update(scope="isolated same-policy freeze, unfreeze and holder re-spend test", management=management,
+                      operator_operations=export_management_operations(out, report))
     write(out / "continuing-proof-report.json", report)
 
 

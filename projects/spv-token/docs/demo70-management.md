@@ -17,3 +17,5 @@ python projects/spv-token/proofs/build_demo70_continuing_proof.py \
 ```
 
 查看输出目录中的 `continuing-proof-report.json`。其中记录发行锚、策略、管理员公钥、出证参数、精确输入与输出、各笔 Script 判决和出证耗时。拒绝用例覆盖错误和缺失管理员签名、篡改数量、冻结期间普通转移或销毁、缺失证明和沿用前序交易证明。这些交易用合成父交易在本地执行。公网节点政策以及采用链与花费状态由测试网联调单独验收。 [管理验收 #253](https://github.com/linzhm/4thGraph/issues/253) · [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
+
+四份 `*.operator.json` 各自包含 `action`、`intent`、`signatures`、`proof` 和 `context`，可拆成独立 CLI 的输入文件。`proof.packet` 是证明见证的数据内容。Shell 回放只需独立 CLI 和这些文件，出证器仍可单独运行。 [CLI PR #252](https://github.com/linzhm/4thGraph/pull/252)
