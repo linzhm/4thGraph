@@ -182,7 +182,8 @@ def load_evidence_draft(checkout, module):
     return result
 
 
-def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest, *, proof_view=None):
+def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest, *,
+                        proof_view=None, token_lock_candidate=False):
     profile = json.loads((ROOT / "lifecycle-profile.json").read_bytes())
     sys.path.insert(0, str(toolchain / "src"))
     try:
@@ -194,6 +195,9 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
             receipt = check_proof_view(*proof_view, policy=profile["policy"])
             receipt["fixture_sha256"] = sha256((ROOT / "proof_view_fixture.py").read_bytes()).hexdigest()
             write_json(output / "proof-view.json", receipt)
+
+        if token_lock_candidate:
+            from token_lock_fixture import check_token_lock
 
         evidence = regtest = None
         if isolated_regtest:
@@ -237,6 +241,18 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
     if proof_view:
         result["proof_view_experiment"] = {"report": "proof-view.json", "status": receipt["status"],
                                            "scope": receipt["scope"]}
+    if token_lock_candidate:
+        def compile_lock(bindings):
+            parameters = [arg for name, value in bindings.items() for arg in ("--bind-bytes", f"{name}={value.hex()}")]
+            return cli_report(toolchain, output, "token-lock-build", "build", ROOT / "token-lock-candidate.fth",
+                              "--kind", "script-builder", "--entry", "candidate-token-lock", *parameters)
+
+        reference = json.loads((output / "demo-transfer.input.json").read_bytes())
+        lock_evidence = check_token_lock(profile, reference, compile_lock, replay)
+        lock_evidence["fixture_sha256"] = sha256((ROOT / "token_lock_fixture.py").read_bytes()).hexdigest()
+        write_json(output / "token-lock-candidate.json", lock_evidence)
+        result["token_lock_candidate"] = {"report": "token-lock-candidate.json",
+                                          "status": lock_evidence["status"], "scope": lock_evidence["scope"]}
     write_json(output / "demo-profile.json", result)
     write_human_summary(output, result)
     summary = {"policy_sha256": result["policy_sha256"], "scope": result["scope"],
@@ -244,6 +260,8 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
                "proof": result["proof"]["status"], "node": result["node"]}
     if proof_view:
         summary["proof_view_experiment"] = result["proof_view_experiment"]
+    if token_lock_candidate:
+        summary["token_lock_candidate"] = result["token_lock_candidate"]
     return summary
 
 
@@ -268,10 +286,15 @@ def write_human_summary(output, profile):
         lines.extend(["", "The optional inert proof-view check passed. See `proof-view.json` for the unchanged "
                       "ForkID ALL view, changed wire identities, and input and output controls. "
                       "The evidence covers host ABI and serialization. Token Script authentication remains pending."])
+    if "token_lock_candidate" in profile:
+        lines.extend(["", "The optional fixed candidate lock passed independent Script replay. See "
+                      "`token-lock-candidate.json` for exact prevouts, profiles, output commitments "
+                      "and rejection controls. The experiment uses a separate synthetic parent."])
     (output / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False, *, proof_view=None):
+def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False, *,
+        proof_view=None, token_lock_candidate=False):
     def git(*arguments):
         return subprocess.check_output(["git", "-C", str(toolchain), *arguments], text=True).strip()
 
@@ -297,7 +320,7 @@ def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_
         "model": check_model(toolchain, output),
         "conservation": check_conservation(toolchain, output),
         "demo_profile": replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest,
-                                            proof_view=proof_view),
+                                            proof_view=proof_view, token_lock_candidate=token_lock_candidate),
         "archived_path": check_archived_path(toolchain, output),
         "archived_actions": replay_archived_actions(toolchain, output, archive_bytes),
         "application_release": "pending",
@@ -325,13 +348,16 @@ def main():
                         help="admit the fixture through the existing peerless regtest launcher")
     parser.add_argument("--proof-view-package", type=Path, help="four-input test-only ABI v1 manifest for the inert probe")
     parser.add_argument("--proof-view-package-sha256", help="independently pinned digest of the test manifest")
+    parser.add_argument("--token-lock-candidate", action="store_true",
+                        help="replay the separate fixed transfer candidate lock through native Script")
     args = parser.parse_args()
     if (args.proof_view_package is None) != (args.proof_view_package_sha256 is None):
         parser.error("--proof-view-package and --proof-view-package-sha256 must be supplied together")
     proof_view = (args.proof_view_package.resolve(), args.proof_view_package_sha256) if args.proof_view_package else None
     try:
         result = run(args.toolchain.resolve(), args.output.resolve(), args.chain_toolchain,
-                     args.proof_toolchain, args.isolated_regtest, proof_view=proof_view)
+                     args.proof_toolchain, args.isolated_regtest, proof_view=proof_view,
+                     token_lock_candidate=args.token_lock_candidate)
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
