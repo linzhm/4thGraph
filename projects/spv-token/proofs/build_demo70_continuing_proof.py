@@ -11,9 +11,8 @@ from time import perf_counter
 from build_demo70_same_spend import (
     ACCEPTANCE, FIELDS, LINKER, checksum, command, compile_and_setup, limb_values, link_lock, read, require, write,
 )
+from demo70_prover_manifest import CONTINUING as CIRCUIT, MERGE as MERGE_CIRCUIT, build_manifest
 
-CIRCUIT = "demo70_continuing_proof"
-MERGE_CIRCUIT = "demo70_merge_proof"
 VERIFIER_SATS = 1000
 MERGE_TOKEN_FEE = 500
 BURN_DOMAIN = "4thGraph/demo70/burn/v1"
@@ -430,6 +429,7 @@ def run(args):
                           node_rejections=regtest.rejections,
                           wallet_views={name: f"{name}.view.json" for name in wallet_views})
         write(out / "continuing-proof-report.json", report)
+        write(out / "prover-manifest.json", build_manifest(out, report))
 
     if args.dual_issuance:
         splits = []
