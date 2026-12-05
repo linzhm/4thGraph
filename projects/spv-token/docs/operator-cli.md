@@ -177,6 +177,15 @@ Configure a validating BSV testnet node reachable over loopback and a checkpoint
 
 With a connected node, add `--probe` to verify a known transaction at any height on the sampled adopted chain. The CLI checks the probe block hash and the sampled tip again before reporting confirmation depth. Use `testnet-preflight` for BSV chain evidence and `verify` for a Token receipt.
 
+Export the Merkle receipt for an exact confirmed transaction with `testnet-receipt`. It returns the `spv-token.testnet-probe/1` JSON used directly by `verify-lineage`. The command reads the node's adopted header and a Merkle branch for the selected txid. It verifies the branch and checks that the sampled tip and block still agree before writing the receipt.
+
+```sh
+"$working/spv-token" testnet-receipt --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" \
+  --checkpoint checkpoint.json --txid "$TXID" --output receipt.json
+```
+
+When the node cannot look up a transaction by ID, provide its confirmed `--height` and an `--signed` JSON file containing the original `signed_transaction` hex. The node supplies the branch at that height and the CLI checks the supplied bytes against the requested txid. This works for an already-spent transaction on a node with the block's Merkle tree available. For Token acceptance, use both the exported packet and the approved lineage requests. For spent status, supply the second exported packet for the exact spending transaction.
+
 For a receipt on testnet, select `--checkpoint`, `--rpc-url` and `--cookie` in place of `--headers`. Use a testnet policy and receipt. The CLI obtains the adopted headers at the proof heights from the configured validating node and checks the Merkle branches locally. It checks the sampled tip and receipt block IDs again before returning. A matching `gettxout` response yields a tip-scoped unspent observation. An absent observation remains unknown.
 
 For a managed receipt, use `verify-lineage` with the ordered requests and a testnet policy. Add `--receipt` with a `spv-token.testnet-probe/1` file for the exact final transaction and pass the same RPC and checkpoint flags. The CLI checks the replay height, signed transaction bytes, and inclusion at the adopted node tip. Add `--spending-proof` with a second probe when the exact output was later spent. The result attributes the state to the current node observation or the included spending proof.

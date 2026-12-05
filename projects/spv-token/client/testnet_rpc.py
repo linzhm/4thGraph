@@ -57,6 +57,15 @@ class BsvRpc:
             raise ValueError(f"RPC {method} rejected the request ({detail['code']}): {detail['message']}")
         return result["result"]
 
+    def block_at(self, height):
+        return wire(self.rpc("getblockhash", height), 32).hex()
+
+    def header(self, block):
+        raw = wire(self.rpc("getblockheader", block, False), 80)
+        if hash256(raw)[::-1].hex() != block:
+            raise ValueError("RPC header bytes do not match their block ID")
+        return raw
+
 
 class TestnetNode(BsvRpc):
     def __init__(self, url, cookie, checkpoint):
@@ -79,29 +88,13 @@ class TestnetNode(BsvRpc):
             raise ValueError("the node's reported tip does not match its block at that height")
         self.header(self.checkpoint)
         self.header(self.tip)
-    def block_at(self, height):
-        return wire(self.rpc("getblockhash", height), 32).hex()
-
-    def header(self, block):
-        raw = wire(self.rpc("getblockheader", block, False), 80)
-        if hash256(raw)[::-1].hex() != block:
-            raise ValueError("RPC header bytes do not match their block ID")
-        return raw
 
     def ensure_tip(self):
         if wire(self.rpc("getbestblockhash"), 32).hex() != self.tip:
             raise ValueError("the testnet node changed tips during verification")
 
     def observe(self, transaction, vout):
-        row = self.rpc("gettxout", transaction.txid(), vout, True)
-        if not row or wire(row["bestblock"], 32).hex() != self.tip:
-            return "unknown"
-        output = transaction.outputs[vout]
-        value = row["value"]
-        if (wire(row["scriptPubKey"]["hex"]) != output.script
-                or type(value) not in (int, Decimal) or value * 100_000_000 != output.value):
-            raise ValueError("RPC outpoint observation disagrees with the verified output")
-        return "unspent"
+        return observe_outpoint(self, transaction, vout)
 
     def report(self):
         return {"network": "testnet", "node": self.version, "evidence": "local-node-rpc",
@@ -137,6 +130,18 @@ class TestnetNode(BsvRpc):
             raise ValueError("the testnet node returned a different submitted transaction ID")
         return {"network": "testnet", "txid": txid, "submission": "accepted-by-node",
                 "inclusion": "unchecked", "current_spend": "unknown"}
+
+
+def observe_outpoint(node, transaction, vout):
+    row = node.rpc("gettxout", transaction.txid(), vout, True)
+    if not row or wire(row["bestblock"], 32).hex() != node.tip:
+        return "unknown"
+    output = transaction.outputs[vout]
+    value = row["value"]
+    if (wire(row["scriptPubKey"]["hex"]) != output.script
+            or type(value) not in (int, Decimal) or value * 100_000_000 != output.value):
+        raise ValueError("RPC outpoint observation disagrees with the verified output")
+    return "unspent"
 
 
 class AdoptedTestnetHeaders:
@@ -187,6 +192,74 @@ def verify_probe(probe, header, height):
     inclusion.verify(txid)
     return {"txid": txid[::-1].hex(), "height": height, "block_hash": inclusion.block_hash()[::-1].hex(),
             "index": inclusion.index}
+
+
+def proof_nodes(proof, txid, block, leaf_count):
+    if (proof.get("targetType", "hash") != "hash" or wire(proof["target"], 32).hex() != block
+            or wire(proof["txOrId"], 32).hex() != txid):
+        raise ValueError("node Merkle proof identifies a different transaction or block")
+    index = integer(proof["index"], maximum=leaf_count - 1)
+    nodes = proof["nodes"]
+    if not isinstance(nodes, list) or len(nodes) != (leaf_count - 1).bit_length():
+        raise ValueError("node Merkle proof has the wrong number of nodes")
+    siblings = []
+    position, width, current = index, leaf_count, wire(txid, 32)[::-1]
+    for entry in nodes:
+        if entry == "*":
+            if (position ^ 1) < width:
+                raise ValueError("node Merkle proof uses an unexpected duplicate-last marker")
+            sibling = current
+        else:
+            sibling = wire(entry, 32)[::-1]
+        siblings.append(sibling.hex())
+        current = hash256(sibling + current if position & 1 else current + sibling)
+        position //= 2
+        width = (width + 1) // 2
+    return index, siblings
+
+
+def export_probe(node, txid, *, height=None, raw=None):
+    """Build an independently verifiable inclusion packet for a selected mined transaction."""
+    txid = wire(txid, 32).hex()
+    reported_block = None
+    if height is None:
+        transaction = node.rpc("getrawtransaction", txid, True)
+        if "blockhash" not in transaction:
+            raise ValueError("the node has not confirmed the selected transaction")
+        reported_block = wire(transaction["blockhash"], 32).hex()
+        metadata = node.rpc("getblockheader", reported_block, True)
+        height = metadata["height"]
+        if raw is None:
+            raw = wire(transaction["hex"])
+    height = integer(height, maximum=node.height)
+    chain = AdoptedTestnetHeaders(node)
+    header = chain[height]
+    block = hash256(header)[::-1].hex()
+    if reported_block is None:
+        metadata = node.rpc("getblockheader", block, True)
+    elif reported_block != block:
+        raise ValueError("the transaction's reported block is outside the adopted chain")
+    if (wire(metadata["hash"], 32).hex() != block or integer(metadata["height"], maximum=node.height) != height
+            or wire(metadata["merkleroot"], 32)[::-1] != header[36:68]):
+        raise ValueError("node header metadata differs from the adopted block")
+    if "num_tx" not in metadata:
+        raise ValueError("the node has no transaction count for the selected block")
+    leaf_count = integer(metadata["num_tx"], minimum=1, maximum=MAX_HEIGHT)
+    if raw is None:
+        raw = wire(node.rpc("getrawtransaction", txid, False))
+    if hash256(raw)[::-1].hex() != txid:
+        raise ValueError("raw transaction bytes do not match the selected txid")
+
+    if leaf_count == 1:
+        index, siblings = 0, []
+    else:
+        proof = node.rpc("getmerkleproof2", block, txid, False, "hash", "json")
+        index, siblings = proof_nodes(proof, txid, block, leaf_count)
+    probe = {"schema": PROBE_SCHEMA, "txid": txid, "raw": raw.hex(), "header": header.hex(), "height": height,
+             "index": index, "leaf_count": leaf_count, "siblings": siblings}
+    verify_probe(probe, header, height)
+    chain.ensure_snapshot()
+    return probe
 
 
 def preflight_checkpoint(checkpoint, probe):
