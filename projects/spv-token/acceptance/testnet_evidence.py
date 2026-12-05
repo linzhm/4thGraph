@@ -96,7 +96,7 @@ def preflight(profile, get=fetch):
 
     result = {"schema": "4thgraph.spv-token.testnet-preflight/1", "network": NETWORK,
               "header_source": headers, "transaction_source": payments, "token_acceptance": "not_run",
-              "proof_toolchain": TOOLCHAIN, "inputs": source_data}
+              "chain_toolchain_revision": TOOLCHAIN, "inputs": source_data}
     try:
         info = read(headers, "/chain/info")
         if info["chain"] != "test":
