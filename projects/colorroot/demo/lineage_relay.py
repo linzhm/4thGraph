@@ -151,9 +151,11 @@ def _receive(step: PacketPlan, proof: Path, args, block_hash: str,
         tx_file = packet / "transaction.bin"
         proof_file = packet / "receipt.bin"
         inclusion_file = packet / "inclusion.json"
+        profile_file = packet / "local-profile.json"
         headers_file = packet / "local-headers.json"
         tx_file.write_bytes(step.transaction.serialize())
         copyfile(proof, proof_file)
+        copyfile(args.profile, profile_file)
         _json(inclusion_file, step.inclusion)
         headers = {step.inclusion["height"]: block_hash}
         if tip is not None:
@@ -161,7 +163,7 @@ def _receive(step: PacketPlan, proof: Path, args, block_hash: str,
         _json(headers_file, headers)
         image = args.base_image_id if not step.parents else args.renewal_image_id
         command = [sys.executable, str(DEMO / "lineage.py"), "verify",
-                   "--profile", str(args.profile), "--transaction", str(tx_file), "--proof", str(proof_file),
+                   "--profile", str(profile_file), "--transaction", str(tx_file), "--proof", str(proof_file),
                    "--inclusion", str(inclusion_file), "--active-headers", str(headers_file),
                    "--target", step.outpoint.text(), "--expected-sats", str(step.sats),
                    "--expected-owner", step.owner.hex(), "--checkpoint-verify", str(args.checkpoint_verify),

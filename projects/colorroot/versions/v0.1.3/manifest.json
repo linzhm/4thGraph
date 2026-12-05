@@ -2,7 +2,7 @@
   "version": "0.1.3",
   "previous": "0.1.2",
   "status": "development-batch-settlement",
-  "scope": "Six-slot CR03 verifier funding and Groth16 settlement mined on BSV Node. Independent recipients verified issuance, two full payments, both split outputs and separate payments of each output with RISC Zero receipts. The two-parent merge's renewal guest was executed with both receipts.",
+  "scope": "Six-slot CR03 verifier funding and Groth16 settlement mined on BSV Node. Independent recipients verified the issuance, two full payments, both split outputs, each branch payment and the final two-parent merge using RISC Zero receipts.",
   "artifacts": [
     "settlement-profile.json",
     "test-only-vk.json",
@@ -25,6 +25,7 @@
     "split-1.lineage-receipt.bin.xz",
     "left-0.lineage-receipt.bin.xz",
     "right-0.lineage-receipt.bin.xz",
+    "merge-0.lineage-receipt.bin.xz",
     "trusted-regtest-headers.json",
     "covenant-controls-transactions.json.xz"
   ],

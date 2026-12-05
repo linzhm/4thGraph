@@ -330,14 +330,14 @@ class LineageRelayResumeTest(unittest.TestCase):
             checkpoint_verify=Path(CHECKPOINT_VERIFY).resolve(),
         )
 
-    def test_archived_cr03_receipts_replay_through_both_confirmed_split_outputs(self):
+    def test_archived_cr03_receipts_replay_through_the_two_parent_merge(self):
         images = json.loads((BATCH_RELEASE / "lineage-profile.json").read_bytes())
         pins_file = BATCH_RELEASE / "trusted-regtest-headers.json"
         pins = load_headers(pins_file)
         tip_height = max(pins)
         with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
             args = Namespace(
-                output=Path(directory) / "relay", through="split", archive=BATCH_RELEASE,
+                output=Path(directory) / "relay", through="merge", archive=BATCH_RELEASE,
                 profile=BATCH_RELEASE / "settlement-profile.json", active_headers=pins_file,
                 base_image_id=bytes.fromhex(images["guest_image_id"]), base_receipt=None,
                 renewal_image_id=bytes.fromhex(images["renewal_guest_image_id"]), renewal_host=None,
@@ -346,7 +346,10 @@ class LineageRelayResumeTest(unittest.TestCase):
             report = run_relay(args)
             self.assertTrue(report["complete"])
             self.assertEqual(tuple(step["case"] for step in report["steps"]),
-                             ("issuance-0", "payment-0", "respend-0", "split-0", "split-1"))
+                             ("issuance-0", "payment-0", "respend-0", "split-0", "split-1", "left-0", "right-0", "merge-0"))
+            left, right, merge = report["steps"][-3:]
+            self.assertEqual([entry["outpoint"] for entry in merge["parents"]],
+                             [left["recipient"]["outpoint"], right["recipient"]["outpoint"]])
             for step in report["steps"]:
                 with self.subTest(case=step["case"]):
                     recipient = step["recipient"]
@@ -356,6 +359,7 @@ class LineageRelayResumeTest(unittest.TestCase):
                     self.assertEqual(recipient["trusted_tip"], {"height": tip_height, "block_hash": pins[tip_height]})
                     self.assertEqual(recipient["spend_observation"], "unknown")
                     self.assertEqual(recipient["zk_lineage"], "verified")
+                    self.assertEqual(step["recipient_extra_ancestor_transactions"], 0)
 
     def test_valid_receipt_resumes_with_a_fresh_recipient_after_metadata_is_lost(self):
         with TemporaryDirectory() as directory, redirect_stdout(StringIO()):

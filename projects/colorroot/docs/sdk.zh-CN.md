@@ -44,5 +44,5 @@ PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s proje
 ## 递归续证验收
 
 1. CR03 已用获准证明配置完成一次发行和两笔连续全额付款。两个收款进程从空目录验真，第二笔实际消费第一笔的收款出点。 [CR03 回执](../versions/v0.1.3/lineage-evidence.json)
-2. 补齐付款加代币找零和异父合并。正例以相同锚、各自持有人、全部实际输入为准。反例覆盖同模板同金额的异锚币、错误或重复出点、缺前序凭证、错签、超发一单位、额外输出、互换声明和替换 VK。回执标明失败检查与对应实际槽位。
+2. CR03 已复验拆分的两个输出、两路各自转付，以及使用全部实际父币收据的异父合并。拒绝回执记录异锚、错签、错误父出点、超一聪、额外输出、缺前序收据和互换声明的检查槽位。 [真实续证结果](../versions/v0.1.3/lineage-evidence.json) · [合约拒绝回执](../versions/v0.1.3/covenant-controls.json) · [续证拒绝回执](../versions/v0.1.3/renewal-guard-checks.json)
 3. 固定形状复测至少五跳，记录凭证大小、验证次数、直接父读取、早期祖先读取量、出证时间和峰值资源。链上费用按专用准备、验证器资金和结算全程统计。新交易重放和 regtest 入块单独标记。

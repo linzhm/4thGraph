@@ -95,7 +95,7 @@ python projects/colorroot/demo/lineage_relay.py --output "$OUT/relay" \
 
 ## 从空目录复验 CR03 归档收据
 
-用随版本固定的测试策略和头链复验真实发行、首笔付款、收款再花、拆分的两个输出及两路转付。拆分的两个出点分别获得 4,000 和 6,000 染色聪。收据均为 223,290 B，交换两个 `vout` 对应的收据会被拒绝。应用应独立配置认可的网络、策略和 image ID。 [已验证的收据](../versions/v0.1.3/lineage-evidence.json)
+用随版本固定的测试策略和头链，从空目录复验发行、连续两次付款、拆分的两个输出、两路转付和异父合并。拆分的两个出点分别获得 4,000 和 6,000 染色聪。交换两个 `vout` 的收据会被拒绝。合并结果为 10,000 染色聪，收据为 223,290 B，收款材料共 348,354 B。本机 CPU 出证约 415 秒，实测本机凭证核验约 12 ms。应用应独立配置认可的网络、策略和 image ID。 [已验证的收据](../versions/v0.1.3/lineage-evidence.json)
 
 ```bash
 export PYTHONPATH="$PWD/src"
@@ -109,7 +109,7 @@ print(profile["guest_image_id"], profile["renewal_guest_image_id"])
 python projects/colorroot/demo/lineage_relay.py --archive "$release" \
   --active-headers "$release/trusted-regtest-headers.json" \
   --base-image-id "$base_id" --renewal-image-id "$renewal_id" \
-  --checkpoint-verify "$CHECKPOINT_VERIFY" --output "$out" --through right
+  --checkpoint-verify "$CHECKPOINT_VERIFY" --output "$out" --through merge
 ```
 
 续证时可解压归档的 `renewal-image.bin.xz`，并提供 `--renewal-image`、`--renewal-host` 和 `--r0vm`。新发行需要自身的基础收据。

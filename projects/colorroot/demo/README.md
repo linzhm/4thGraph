@@ -54,7 +54,7 @@ BSV Node 1.2.3 mined the 1,697,888-byte batch funding transaction and all seven 
 | Split | 348,779 B | 55,460 B |
 | Merge | 1,279,348 B | 124,421 B |
 
-Using the same RISC Zero execution policy, the bounded merge witness went from 4,648,101 bytes and 22 segments to 340,111 bytes and 3 segments. Independent CR03 wallets verified the issuance, both consecutive payments and both split outputs with 223,290-byte succinct receipts and zero ancestor transactions per recipient. [Bounded merge execution](../versions/v0.1.3/lineage-execution.json) · [Verified receipt measurements](../versions/v0.1.3/lineage-evidence.json)
+Using the same RISC Zero execution policy, the bounded merge witness went from 4,648,101 bytes and 22 segments to 340,111 bytes and 3 segments. The separate recursive merge proved a 135,233-byte witness against two verified predecessor receipts. Independent CR03 wallets verified all eight outputs in the lifecycle with 223,290-byte succinct receipts and zero ancestor transactions per recipient. [Bounded merge execution](../versions/v0.1.3/lineage-execution.json) · [Verified receipt measurements](../versions/v0.1.3/lineage-evidence.json)
 
 The six confirmed settlements consume the batch's six slots. At the archived chain tip, the final 10,000-satoshi token output was unspent and its batch had zero approved slots available. The separate-funding profile prepares a new verifier output for each transfer. [Archived script and slot replay](../versions/v0.1.3/archive-replay.json)
 

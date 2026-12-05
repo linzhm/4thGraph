@@ -50,7 +50,7 @@
       "outpoint": "e1ac8355282df4d2d79f0de6bed0e7c9a411ef009d59606891f51c3d6b3eb34e:0",
       "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
       "proof_bytes": 223290,
-      "proof_verify_seconds": 0.022148,
+      "proof_verify_seconds": 0.01283,
       "spend_observation": "unknown",
       "trusted_tip": {
         "block_hash": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b",
@@ -103,7 +103,7 @@
       "outpoint": "955355837e5548f64d4b6b8f600e84b9c542c7cc3b5a89c318ce2632eb6d58de:0",
       "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
       "proof_bytes": 223290,
-      "proof_verify_seconds": 0.01279,
+      "proof_verify_seconds": 0.020897,
       "spend_observation": "unknown",
       "trusted_tip": {
         "block_hash": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b",
@@ -113,6 +113,64 @@
     },
     "recipient_extra_ancestor_transactions": 0,
     "recipient_packet_bytes": 258124
+  },
+  "merge-0": {
+    "memory_scope": "Linux /proc VmHWM sampled every 2 s during CPU proving",
+    "parents": [
+      {
+        "outpoint": "955355837e5548f64d4b6b8f600e84b9c542c7cc3b5a89c318ce2632eb6d58de:0",
+        "verified_receipt_sha256": "7ce089e67415522c469061b9d0c75d608ff4d0079244cf43d1d28130ff3c7f2b"
+      },
+      {
+        "outpoint": "31936f293d00b3d0f3d7ea2fcb2b7fb3eb33f972ecc14b8acb8c671da67660ed:0",
+        "verified_receipt_sha256": "3bb4d79ce772540433e382b4ff14d3fdbdd53e053e8cde8e2fe59f59ca01daed"
+      }
+    ],
+    "proof": {
+      "bytes": 223290,
+      "file": "merge-0.lineage-receipt.bin.xz",
+      "sha256": "7e5caca092d93e06bdf0231b7e45c671c8029fd6499d944564b40004bde3839f"
+    },
+    "proving": {
+      "execute_seconds": 0.053953049,
+      "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+      "journal": "00861b00f68f54c7c50fa86d62eb5613fa68618f129c0a5aba188a59c186eb2a",
+      "parent_receipt_bytes": [
+        223290,
+        223290
+      ],
+      "private_witness_bytes": 135233,
+      "prove_seconds": 414.928341095,
+      "provided_parent_receipts": 2,
+      "segments": 1,
+      "status": "proved_and_verified",
+      "successor_receipt_bytes": 223290,
+      "user_cycles": 608885
+    },
+    "r0vm_sampled_peak_rss_kib": 9587056,
+    "recipient": {
+      "chained_receipt_recursion": "verified",
+      "colored_sats": 10000,
+      "confirmation_basis": "local_active_tip",
+      "confirmations": 1,
+      "height": 118,
+      "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+      "inclusion": "verified",
+      "issuance_anchor": "2690fe06c9330333aacbfee755f0b5d1fd65ce39d1f21e97ba7f2d5aef79bfc1:0",
+      "journal": "00861b00f68f54c7c50fa86d62eb5613fa68618f129c0a5aba188a59c186eb2a",
+      "outpoint": "bb521709a368dcddebe7deb051d204739a1088f68f4379a7f1c21bf6d1f4f452:0",
+      "owner_key": "029161e487c96291e13bb1617803ca688e0cd30f89d92071bc55e55faac43287c2",
+      "proof_bytes": 223290,
+      "proof_verify_seconds": 0.012013,
+      "spend_observation": "unknown",
+      "trusted_tip": {
+        "block_hash": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b",
+        "height": 118
+      },
+      "zk_lineage": "verified"
+    },
+    "recipient_extra_ancestor_transactions": 0,
+    "recipient_packet_bytes": 348354
   },
   "network": "bsv-regtest",
   "payment-0": {
@@ -154,7 +212,7 @@
       "outpoint": "32043ab10e765aea5a97e727fe6577c9159b7fe2c87098cb653a93443e347922:0",
       "owner_key": "0354b960f6092fdb97ea5122cb140addee06d30b27c7e33b9fc855bd0e1f7c0926",
       "proof_bytes": 223290,
-      "proof_verify_seconds": 0.012362,
+      "proof_verify_seconds": 0.01255,
       "spend_observation": "unknown",
       "trusted_tip": {
         "block_hash": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b",
@@ -205,7 +263,7 @@
       "outpoint": "0025d8a927422038ced484717b4dfde93c8f621352947b215ca2ec4055bd1ae6:0",
       "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
       "proof_bytes": 223290,
-      "proof_verify_seconds": 0.012114,
+      "proof_verify_seconds": 0.039828,
       "spend_observation": "unknown",
       "trusted_tip": {
         "block_hash": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b",
@@ -258,7 +316,7 @@
       "outpoint": "31936f293d00b3d0f3d7ea2fcb2b7fb3eb33f972ecc14b8acb8c671da67660ed:0",
       "owner_key": "0354b960f6092fdb97ea5122cb140addee06d30b27c7e33b9fc855bd0e1f7c0926",
       "proof_bytes": 223290,
-      "proof_verify_seconds": 0.012375,
+      "proof_verify_seconds": 0.012799,
       "spend_observation": "unknown",
       "trusted_tip": {
         "block_hash": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b",
@@ -318,7 +376,7 @@
       "outpoint": "58a323bf8b553be9db1abaaeab11f9508eab751b76df87f7c212d6b1645699ea:0",
       "owner_key": "0354b960f6092fdb97ea5122cb140addee06d30b27c7e33b9fc855bd0e1f7c0926",
       "proof_bytes": 223290,
-      "proof_verify_seconds": 0.011952,
+      "proof_verify_seconds": 0.012138,
       "spend_observation": "unknown",
       "trusted_tip": {
         "block_hash": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b",
@@ -378,7 +436,7 @@
       "outpoint": "58a323bf8b553be9db1abaaeab11f9508eab751b76df87f7c212d6b1645699ea:1",
       "owner_key": "029161e487c96291e13bb1617803ca688e0cd30f89d92071bc55e55faac43287c2",
       "proof_bytes": 223290,
-      "proof_verify_seconds": 0.01225,
+      "proof_verify_seconds": 0.013341,
       "spend_observation": "unknown",
       "trusted_tip": {
         "block_hash": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b",
