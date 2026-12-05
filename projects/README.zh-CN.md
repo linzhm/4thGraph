@@ -4,34 +4,36 @@
 
 ## 合约与证明
 
-| 项目 | 构建与验证 |
-| --- | --- |
-| [PELS 计数器](pels-counter/README.zh-CN.md) | 编译状态转换并复放逐笔递增的合约 |
-| [CPN 工作流示例](workflow-examples/README.zh-CN.md) | 从 Forth 生成 CPN、比较交易计划并复放入金示例 |
-| [证明计数器](proof-counter/README.zh-CN.md) | 用 Script、Circom 或证明后端构建同一个公开状态转换 |
-| [BLS12-381 Groth16](groth16-bls12-381/README.zh-CN.md) | 编译模块化 Forth 验证器并回放入金花费 |
-| [BLS12-377 Groth16](groth16-bls12-377/README.zh-CN.md) | 编译固定声明的 Forth 验证器和配套 WASM 并在 Chronicle 回放 |
-| [BW6-761 Groth16](groth16-bw6-761/README.zh-CN.md) | 编译固定声明的 Forth 验证器，经 WASM 构建锁和见证并复验花费 |
-| [BN254 Groth16](groth16-bn254/README.zh-CN.md) | 构建固定声明的 Forth 验证器并在 Chronicle 回放 |
-| [Winterfell BLAKE3 STARK](stark-counter/README.zh-CN.md) | 使用参考哈希配置为公开计数器出证并复放 |
-| [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.zh-CN.md) | 构建 SHA-256 配置并对照 BSV 轨迹开封锁 |
-| [Plonky3 + SHA-256 FRI STARK 验证器](plonky3-stark-verifier/README.zh-CN.md) | 用 BSV Script 验证原生 BabyBear Fibonacci 证明 |
-| [Goldilocks + SHA-256 FRI STARK 验证器](goldilocks-stark-verifier/README.zh-CN.md) | 在 Goldilocks 和二次扩域上验证同一个 Fibonacci AIR |
+| 项目 | 当前版本 | 构建与验证 |
+| --- | --- | --- |
+| [PELS 计数器](pels-counter/README.zh-CN.md) | [v0.1.0](pels-counter/versions/v0.1.0/manifest.json) | 编译递增计数合约，并通过 WASM ABI 回放带资金的计数步骤 |
+| [CPN 工作流示例](workflow-examples/README.zh-CN.md) | [v0.1.0](workflow-examples/versions/v0.1.0/manifest.json) | 对照 Forth 生成的 CPN 交易计划并复放带资金的工作流 |
+| [证明计数器](proof-counter/README.zh-CN.md) | [v0.1.0](proof-counter/versions/v0.1.0/manifest.json) | 把公开计数状态转换编译为 Script 或 Circom，并复放使用证明后端的花费 |
+| [BLS12-381 Groth16](groth16-bls12-381/README.zh-CN.md) | [v0.13.0](groth16-bls12-381/versions/v0.13.0/manifest.json) | 编译模块化 Forth 验证器并复放固定的 Genesis 和 Chronicle 花费 |
+| [BLS12-377 Groth16](groth16-bls12-377/README.zh-CN.md) | [v0.6.0](groth16-bls12-377/versions/v0.6.0/manifest.json) | 编译一份 Script 锁和 WASM 包，用同一固定验证密钥验证多条公开声明 |
+| [BW6-761 Groth16](groth16-bw6-761/README.zh-CN.md) | [v0.5.0](groth16-bw6-761/versions/v0.5.0/manifest.json) | 编译接收运行时公开输入的固定密钥验证器，并通过 WASM 构造锁和见证 |
+| [BN254 Groth16](groth16-bn254/README.zh-CN.md) | [v0.7.0](groth16-bn254/versions/v0.7.0/manifest.json) | 编译带持钥人授权的 Forth 验证器，并在 Chronicle 复放固定声明花费 |
+| [Winterfell BLAKE3 STARK](stark-counter/README.zh-CN.md) | [v0.1.0](stark-counter/versions/v0.1.0/manifest.json) | 在宿主验证透明的 BLAKE3 计数证明，并与编译后的 Script 结果对照 |
+| [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.zh-CN.md) | [v0.2.0](stark-winterfell-sha256/versions/v0.2.0/manifest.json) | 编译 SHA-256 哈希层，并在 BSV 上复放真实 Winterfell 轨迹开封 |
+| [Plonky3 + SHA-256 FRI STARK 验证器](plonky3-stark-verifier/README.zh-CN.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | 在 BSV Script 中验证 16 行 Fibonacci AIR 的原生 Plonky3 BabyBear 证明 |
+| [Goldilocks + SHA-256 FRI STARK 验证器](goldilocks-stark-verifier/README.zh-CN.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | 验证 Goldilocks 及其二次扩域上的 16 行 Fibonacci AIR |
 
 ## 付款与签名方案
 
-| 项目 | 构建与验证 | 钱包接入 |
-| --- | --- | --- |
-| [原生 P2PK 与 P2PKH](p2pk-p2pkh-baseline/README.zh-CN.md) | 构建付款锁并复放基准交易 | [secp256k1](p2pk-p2pkh-baseline/docs/sdk.zh-CN.md#quickstart) |
-| [P2PK-R1](p2pk-r1/README.zh-CN.md) | 编译固定公钥的 P-256 comb 并对照带资金付款 | [接入外部签名器](p2pk-r1/docs/spec.zh-CN.md#花费输入) |
-| [P2PKH-R1](p2pkh-r1/README.zh-CN.md) | 对照 P-256 参考锁与 Forth 编译版 | [P-256 设备签名器](p2pkh-r1/docs/sdk.zh-CN.md#quickstart) |
-| [P2PKH-R1-Deferred](p2pkh-r1-deferred/README.zh-CN.md) | 在入金之后启用 P-256 锁 | [启用与付款](p2pkh-r1-deferred/docs/sdk.zh-CN.md#quickstart) |
-| [P2PKH-P384](p2pkh-p384/README.zh-CN.md) | 构建并复放以 SHA-256 承诺公钥的 P-384 付款锁 | [外部 P-384 签名器](p2pkh-p384/docs/spec.zh-CN.md#quickstart) |
-| [P2PKH-Schnorr](p2pkh-schnorr/README.zh-CN.md) | 构建并测试 BIP340 锁 | [BIP340 与 MuSig2](p2pkh-schnorr/docs/sdk.zh-CN.md#quickstart) |
-| [P2PKH-SM2](p2pkh-sm2/README.zh-CN.md) | 验证 SM2 签名和 SignedData | [SM2 签名器](p2pkh-sm2/docs/sdk.zh-CN.md#quickstart) |
-| [Lamport OTS](lamport-ots/README.zh-CN.md) | 比较完整公钥锁和公钥承诺锁 | [一次性签名器](lamport-ots/docs/sdk.zh-CN.md#quickstart) |
-| [WOTS+](wots-plus/README.zh-CN.md) | 对照 Winternitz 见证与锁定模板 | [一次性签名器](wots-plus/docs/sdk.zh-CN.md#quickstart) |
-| [纯模式 ML-DSA-44](ml-dsa/README.zh-CN.md) | 复放纯模式 ML-DSA-44 花费 | [FIPS 204 签名器](ml-dsa/docs/sdk.zh-CN.md#quickstart) |
+| 项目 | 当前版本 | 构建与验证 | 钱包接入 |
+| --- | --- | --- | --- |
+| [原生 P2PK 与 P2PKH](p2pk-p2pkh-baseline/README.zh-CN.md) | [v0.1.0](p2pk-p2pkh-baseline/versions/v0.1.0/manifest.json) | 构建原生 secp256k1 锁并复放 BIP143 和 Chronicle OTDA 付款 | [secp256k1](p2pk-p2pkh-baseline/docs/sdk.zh-CN.md#quickstart) |
+| [P2PK-R1](p2pk-r1/README.zh-CN.md) | [v0.1.0](p2pk-r1/versions/v0.1.0/manifest.json) | 为完整 P-256 公钥预计算点表并复放带资金的付款 | [接入外部签名器](p2pk-r1/docs/spec.zh-CN.md#花费输入) |
+| [P2PKH-R1](p2pkh-r1/README.zh-CN.md) | [v0.8.0](p2pkh-r1/versions/v0.8.0/manifest.json) | 编译 HASH160 P-256 付款锁并复放 BIP143 和 OTDA 花费 | [P-256 设备签名器](p2pkh-r1/docs/sdk.zh-CN.md#quickstart) |
+| [P2PKH-R1-Deferred](p2pkh-r1-deferred/README.zh-CN.md) | [v0.3.0](p2pkh-r1-deferred/versions/v0.3.0/manifest.json) | 先入金到紧凑承诺锁，再在同索引输出上启用完整 P-256 锁 | [启用与付款](p2pkh-r1-deferred/docs/sdk.zh-CN.md#quickstart) |
+| [P2PKH-P384](p2pkh-p384/README.zh-CN.md) | [v0.3.0](p2pkh-p384/versions/v0.3.0/manifest.json) | 编译 HASH160 P-384 锁并复放 BIP143 和 Chronicle OTDA 花费 | [P-384 钱包 SDK](p2pkh-p384/docs/sdk.zh-CN.md#quickstart) · [WASM ABI](p2pkh-p384/docs/spec.zh-CN.md#4thgraph-和钱包-abi) |
+| [P2PKH-Schnorr](p2pkh-schnorr/README.zh-CN.md) | [v0.17.0](p2pkh-schnorr/versions/v0.17.0/manifest.json) | 为 BIP340 仅含 x 坐标的公钥构造 HASH160 锁并复放付款路径 | [BIP340 与 MuSig2](p2pkh-schnorr/docs/sdk.zh-CN.md#quickstart) |
+| [P2PKH-SM2](p2pkh-sm2/README.zh-CN.md) | [v1.11.0](p2pkh-sm2/versions/v1.11.0/manifest.json) | 验证原始 SM2 和 SignedData 付款并复放符合条件的 OTDA 原像重建 | [SM2 签名器](p2pkh-sm2/docs/sdk.zh-CN.md#quickstart) |
+| [Lamport OTS](lamport-ots/README.zh-CN.md) | [v0.1.0](lamport-ots/versions/v0.1.0/manifest.json) | 对照完整公钥和公钥承诺两种 SHA-256 一次性签名付款锁 | [一次性签名器](lamport-ots/docs/sdk.zh-CN.md#quickstart) |
+| [WOTS+](wots-plus/README.zh-CN.md) | [v0.12.0](wots-plus/versions/v0.12.0/manifest.json) | 构建紧凑 Winternitz 付款锁并复放 OTDA 原像重建 | [一次性签名器](wots-plus/docs/sdk.zh-CN.md#quickstart) |
+| [纯模式 ML-DSA-44](ml-dsa/README.zh-CN.md) | [v0.11.0](ml-dsa/versions/v0.11.0/manifest.json) | 构建并复放使用空签名上下文的纯模式 ML-DSA-44 付款 | [FIPS 204 签名器](ml-dsa/docs/sdk.zh-CN.md#quickstart) |
+
+当前版本链接指向各项目的发布清单，包含固定构建、夹具和回放命令。[BLS12-381](groth16-bls12-381/versions/index.json)、[Lamport OTS](lamport-ots/versions/index.json) 和 [P2PKH-SM2](p2pkh-sm2/versions/index.json) 的索引还列出下一轮候选版。[P2PKH-R1](p2pkh-r1/versions/index.json) 和 [P2PKH-SM2](p2pkh-sm2/versions/index.json) 的索引另行记录钱包 SDK 默认版。
 
 ## 交易测试
 
@@ -44,7 +46,7 @@ PYTHONPATH=src:. python tests/project_transactions.py
 bash tools/verify_node.sh -- python tests/project_transactions.py
 ```
 
-第一条命令使用 chain-gang，第二条还会向 BSV Node 提供明确的上一输出并逐输入验证。每笔成功交易都会保留原见证、改动锁定时间并验证拒绝。两个计数器项目还会对错误后继或终端输出重新构造见证并验证拒绝。输出包含交易 ID 和序列化大小。入金出块复放、更多签名模式和证明后端见各项目指南。
+第一条命令使用 chain-gang，第二条还会向 BSV Node 提供明确的上一输出并逐输入验证。每笔成功交易都会保留原见证、改动锁定时间并验证拒绝。两个计数器项目还会对错误后继或终端输出重新构造见证并验证拒绝。输出包含交易 ID 和序列化大小。P2PKH-P384 提供独立的项目包验收和 SDK 复放命令。 [P-384 复现方法](p2pkh-p384/README.zh-CN.md#复现方法)
 
 ## 项目工作区
 
@@ -70,4 +72,4 @@ bash tools/verify_node.sh -- python tests/project_transactions.py
 
 每个 `versions/vX.Y.Z/manifest.json` 记录上一版、编译产物、公开测试夹具、实测记录、接入指南，以及从仓库根目录执行的构建与验证命令。产物、夹具和报告使用相对于版本目录的路径。接入指南和可选的 `shared_data` 使用相对于项目的路径，后者指向沿用的旧版数据。依赖另一个项目时，用 `requires` 固定对方版本。
 
-下一轮以当前版为基线，用同一夹具验证。将选定的锁、对应重建程序、该轮夹具和复放结果放入新的版本目录，选版后更新索引和首页。原本没有版本号的项目从仓库已有基线开始编号。运行 `PYTHONPATH=src:. python -m unittest discover -s tests -p test_layout.py` 检查版本索引和链接。 [P2PKH-R1 版本索引](p2pkh-r1/versions/index.json) · [v0.7.0 构建与复放](p2pkh-r1/versions/v0.7.0/manifest.json)
+下一轮以当前版为基线，用同一夹具验证。将选定的锁、对应重建程序、该轮夹具和复放结果放入新的版本目录，选版后更新索引和首页。原本没有版本号的项目从仓库已有基线开始编号。运行 `PYTHONPATH=src:. python -m unittest discover -s tests -p test_layout.py` 检查版本索引和链接。 [P2PKH-R1 版本索引](p2pkh-r1/versions/index.json) · [v0.8.0 构建与复放](p2pkh-r1/versions/v0.8.0/manifest.json)

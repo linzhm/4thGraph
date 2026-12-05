@@ -4,28 +4,28 @@ title:
   en: P2PKH-P384
   zh-CN: P2PKH-P384
 summary:
-  en: A recipient-committed BSV payment lock for external P-384 ECDSA signers.
-  zh-CN: 使用收款人公钥承诺、支持外部 P-384 ECDSA 签名器的 BSV 付款锁。
+  en: A BSV payment lock with HASH160 receiving, P-384 owner signatures, and support for both BIP143 ForkID and Chronicle OTDA.
+  zh-CN: 使用 HASH160 收款和 P-384 持钥人签名的 BSV 付款锁，支持 BIP143 ForkID 和 Chronicle OTDA。
 entry_points:
+  - name: WalletClient.create_lock
+    description:
+      en: Build the selected template from the recipient's 20-byte HASH160 commitment.
+      zh-CN: 用收款人的 20 字节 HASH160 承诺构造指定模板的锁。
+  - name: WalletClient.sign_input
+    description:
+      en: Recognize the prevout and sign the selected input with an external DER signer.
+      zh-CN: 识别上一输出，用外部签名器返回的 DER 签名填入指定输入。
   - name: 4thg build
     description:
       en: Compile the standalone Forth lock with a fixed-width owner commitment.
-      zh-CN: 从独立 Forth 源码编译付款锁，编译时绑定定宽的收款承诺。
+      zh-CN: 从独立 Forth 源码编译付款锁，绑定定宽收款承诺。
   - name: 4thg project-contract build
     description:
       en: Bundle the compiled lock with the WASM wallet ABI and fixtures.
       zh-CN: 打包编译后的锁、WASM 钱包 ABI 和验收夹具。
-  - name: lock_for_commitment
-    description:
-      en: Compile a lock from the recipient’s 20-byte HASH160 commitment.
-      zh-CN: 用收款人的 20 字节 HASH160 承诺构造付款锁。
-  - name: sign_spend
-    description:
-      en: Fill a prepared input with a signature from an external DER signer.
-      zh-CN: 用外部签名器返回的 DER 签名填入指定交易输入。
 setup:
   en:
-    - Use Python 3.12 and Rust/Cargo for the verification environment. Use Go 1.25.14 to reproduce the bundled WASM and Node.js 24 to run its WASI ABI.
+    - Run the commands from the repository root. The replay environment uses Python 3.12 and Rust/Cargo. The archived WASM uses Go 1.25.14 and runs through the Node.js 24 WASI ABI.
     - |-
       ```sh
       python3.12 -m venv workspace/p384
@@ -34,7 +34,7 @@ setup:
       python -m pip install -e .
       ```
   zh-CN:
-    - 验收环境使用 Python 3.12 和 Rust/Cargo。用 Go 1.25.14 复现发布包中的 WASM，用 Node.js 24 运行 WASI ABI。
+    - 在仓库根目录运行。复放环境使用 Python 3.12 和 Rust/Cargo。归档 WASM 用 Go 1.25.14 构建，通过 Node.js 24 的 WASI ABI 运行。
     - |-
       ```sh
       python3.12 -m venv workspace/p384
@@ -43,26 +43,63 @@ setup:
       python -m pip install -e .
       ```
 sections:
+  use_cases:
+    en:
+      - "P2PKH-P384 lets a wallet with a P-384 signer keep the pay-to-public-key-hash flow. Send the chain, template identifier and 20-byte commitment in a payment request. The payer uses those fields to construct the output. The recipient reveals the 97-byte uncompressed SEC 1 public key when spending. [Receiving format](docs/spec.en.md)"
+      - "P-384 provides classical owner authorization. PUSHTX uses public secp256k1 parameters to bind the signed preimage to the input. Cheaper secp256k1 key recovery alone leaves that binding intact under the stated signature, hash and node assumptions. Migration spends an existing output under its original rules and creates a new P2PKH-P384 output. [Security boundary](docs/spec.en.md#secp256k1-security-boundary) · [Migration overview](docs/announcement.en.md)"
+    zh-CN:
+      - "支持 P-384 签名器的钱包可以沿用先交付公钥哈希、花费时再公开公钥的流程。收款请求携带链、模板标识和 20 字节承诺，付款方据此构造输出。花费时公开 97 字节的 SEC 1 未压缩公钥。 [收款格式](docs/spec.zh-CN.md)"
+      - "P-384 在经典密码模型下提供持钥授权。PUSHTX 用公开的 secp256k1 参数将已签原像绑定到当前输入。在规范列出的签名、哈希和节点前提下，单独降低 secp256k1 求钥成本不会削弱这条绑定。迁移资金时按旧锁的规则花费，再创建新的 P2PKH-P384 输出。 [安全边界](docs/spec.zh-CN.md#secp256k1-security-boundary) · [迁移说明（英文）](docs/announcement.en.md)"
   algorithm:
     en:
-      - The lock verifies the P-384 public key and signature over SHA256d(P). Shared PUSHTX binds that digest to the current BSV input.
-      - The lock handles ForkID and Chronicle OTDA ALL, NONE and SINGLE, each with optional ANYONECANPAY. A single-input payment defaults to ForkID ALL. [Protocol and integration](docs/spec.en.md)
+      - "Script checks `HASH160(Q)` and verifies the P-384 signature on `SHA256d(P)` with a three-bit joint window. The unlocking script leaves the preimage, the 193-byte `Q || r || w` payload and a branch selector. PUSHTX passes a signature derived from the same digest to the node's native check. [Protocol and wire format](docs/spec.en.md#spending) · [Forth entry](forth/payment-lock-inverse.fth) · [Template layout](versions/v0.3.0/layout.json)"
+      - "Both digest families support ALL, NONE and SINGLE, each with optional ANYONECANPAY. Ordinary payments default to BIP143 ForkID ALL (`0x41`). OTDA ALL (`0x61`) requires an active Chronicle context. For unpaired OTDA SINGLE, a companion BIP143 check binds the spent outpoint and amount. Outputs remain outside that branch's signature coverage. [Sighash coverage](docs/spec.en.md#spending)"
     zh-CN:
-      - 锁核对 P-384 公钥及其对 SHA256d(P) 的签名。共用 PUSHTX 将摘要绑定到当前 BSV 输入。
-      - 支持 ForkID 和 Chronicle OTDA 的 ALL、NONE 和 SINGLE，各可选 ANYONECANPAY。单输入付款默认使用 ForkID ALL。 [协议及接入](docs/spec.zh-CN.md)
+      - "Script 核对 `HASH160(Q)`，用三位联合窗口验证 P-384 签名是否覆盖 `SHA256d(P)`。解锁脚本在栈上留下原像、193 字节的 `Q || r || w` 载荷和分支标记。PUSHTX 用同一摘要生成节点原生验签所需的签名。 [协议与编码](docs/spec.zh-CN.md#花费) · [Forth 入口](forth/payment-lock-inverse.fth) · [模板布局](versions/v0.3.0/layout.json)"
+      - "两种摘要算法均支持 ALL、NONE 和 SINGLE，各可选 ANYONECANPAY。普通付款默认用 BIP143 ForkID ALL（`0x41`）。OTDA ALL（`0x61`）要求 Chronicle 已激活。无配对的 OTDA SINGLE 通过 BIP143 伴随检查绑定所花费的 outpoint 和金额，该分支的签名覆盖范围不含输出。 [签名覆盖](docs/spec.zh-CN.md#花费)"
   reproduction:
     en:
-      - The v0.4.0 project bundle pairs the v0.3.0 HASH160 lock with a WASM ABI for all 12 sighash modes. It includes the binary template, Script listing and fixture receipt. [Bundle](versions/v0.3.0/contract/manifest.json) · [Receipt](versions/v0.3.0/contract/receipt.json)
-      - The shared wallet SDK exposes the project in Python, TypeScript, Go and Rust. [Wallet SDK](docs/sdk.en.md#quickstart)
-      - The reference suite checks complete inputs in chain-gang and BSV Node 1.2.3, including all 12 sighash modes, unpaired SINGLE and fee sponsorship. [Acceptance fixtures](reference/test_p384_payment.py)
+      - "Bundle v0.4.0 contains the v0.3.0 binary lock, Script listing, WASM module, ABI manifest and fixtures. The `4thg build` request compiles the zero-commitment template. The project-contract check rebuilds the package and replays the fixture spends. [Build request](contract/build-request.json) · [Bundle](versions/v0.3.0/contract/manifest.json) · [Dual-engine receipt](versions/v0.3.0/contract/receipt.json)"
+      - "The SDK replays the same vectors in Python, TypeScript, Go and Rust. The reference suite covers all 12 sighash modes, unpaired SINGLE, both historical templates, wrong-owner rejection and fee sponsorship. [Public acceptance tests](reference/test_p384_payment.py)"
     zh-CN:
-      - v0.4.0 项目包为 v0.3.0 HASH160 锁提供覆盖全部 12 种 SIGHASH 的 WASM ABI，并包含二进制模板、Script 清单和验收回执。 [构建清单](versions/v0.3.0/contract/manifest.json) · [验收回执](versions/v0.3.0/contract/receipt.json)
-      - Python、TypeScript、Go 和 Rust 均可通过统一钱包 SDK 使用 P-384。 [钱包 SDK](docs/sdk.zh-CN.md#quickstart)
-      - 参考用例在 chain-gang 和 BSV Node 1.2.3 上复放完整输入，覆盖 12 种 SIGHASH、无配对 SINGLE 和手续费赞助。 [验收用例](reference/test_p384_payment.py)
+      - "v0.4.0 项目包包含 v0.3.0 二进制锁、Script 清单、WASM 模块、ABI 清单和测试夹具。上面的 `4thg build` 请求编译零承诺模板，项目包验收命令重建项目包并复验夹具交易。 [构建请求](contract/build-request.json) · [项目包](versions/v0.3.0/contract/manifest.json) · [双引擎回执](versions/v0.3.0/contract/receipt.json)"
+      - "Python、TypeScript、Go 和 Rust SDK 复放同一组向量。参考测试覆盖 12 种 SIGHASH、无配对 SINGLE、两种历史模板、错误所有者拒绝和手续费赞助。 [公开验收用例](reference/test_p384_payment.py)"
   script_sizes:
     en:
-      - The v0.3.0 lock is 58,527 bytes and the compact signature payload is 193 bytes. A single-input ForkID ALL unlock is 359 bytes with a literal preimage and 316 bytes with Chronicle v2 reconstruction. [Measurements](versions/v0.3.0/measurements.json)
-      - Across a single-input funding, payment with change, and final spend, the v0.3.0 wallet path uses 118,074 bytes with ForkID ALL and 122,650 bytes with OTDA ALL. [Lifecycle comparison](versions/v0.3.0/measurements.json)
+      - |-
+        | HASH160 payment template | Owner signature | Locking script per output |
+        | --- | --- | ---: |
+        | P2PKH-R1 v0.8.0 | P-256 ECDSA | 41,114 B |
+        | P2PKH-P384 v0.3.0 | P-384 ECDSA | 58,527 B |
+      - "P-384 adds 17,413 B per new output in this comparison. The v0.3.0 signature payload is 193 B. The single-input ForkID ALL unlocking script is 359 B with the WASM ABI's literal preimage and 316 B with the SDK's eligible Chronicle v2 reconstruction. [R1 measurements](../p2pkh-r1/versions/v0.8.0/measurements.json) · [P-384 measurements](versions/v0.3.0/measurements.json)"
     zh-CN:
-      - v0.3.0 的锁为 58,527 字节，紧凑签名载荷为 193 字节。单输入 ForkID ALL 的解锁脚本使用字面原像时为 359 字节，使用 Chronicle v2 原像重建时为 316 字节。 [实测](versions/v0.3.0/measurements.json)
-      - 单输入的入金、带找零付款、退出三笔签后交易合计，v0.3.0 的 ForkID ALL 路径为 118,074 字节，OTDA ALL 路径为 122,650 字节。 [整链路对照](versions/v0.3.0/measurements.json)
+      - |-
+        | HASH160 付款模板 | 持钥人签名 | 单个输出的锁定脚本 |
+        | --- | --- | ---: |
+        | P2PKH-R1 v0.8.0 | P-256 ECDSA | 41,114 B |
+        | P2PKH-P384 v0.3.0 | P-384 ECDSA | 58,527 B |
+      - "本组对照中，P-384 每个新输出的锁增加 17,413 B。v0.3.0 的签名载荷为 193 B。单输入 ForkID ALL 解锁脚本用 WASM ABI 的字面原像时为 359 B，用 SDK 在符合条件的 Chronicle v2 交易中重建原像时为 316 B。 [R1 测量](../p2pkh-r1/versions/v0.8.0/measurements.json) · [P-384 测量](versions/v0.3.0/measurements.json)"
+  integration:
+    en:
+      - "Select `p2pkh-p384` and pin `v0.3.0` in the unified wallet SDK. Before signing, the calling wallet verifies the actual prevout, recognizes its template, and checks recipient, amount, change, fee and sighash against the approved payment. The external signer returns a DER P-384 signature. The SDK can also spend existing v0.1.0 and v0.2.0 outputs by recognizing the actual script. [SDK quickstart](docs/sdk.en.md#quickstart)"
+      - "WASM callers can use `build_lock`, `recognize`, `prepare_spend` and `assemble_unlock` with the approved versioned manifest. The ABI uses a literal preimage. SDK preimage reconstruction is available for eligible Chronicle v2 spends. [ABI integration](docs/spec.en.md#4thgraph-and-the-wallet-abi)"
+    zh-CN:
+      - "在统一钱包 SDK 中选择 `p2pkh-p384` 并固定 `v0.3.0`。签名前由钱包核验实际上一输出、识别模板，并按照已批准的付款检查收款人、金额、找零、手续费和 SIGHASH。外部签名器返回 DER 编码的 P-384 签名。SDK 也能识别和花费 v0.1.0、v0.2.0 的已有输出。 [SDK 快速上手](docs/sdk.zh-CN.md#quickstart)"
+      - "WASM 调用方通过已批准的版本清单使用 `build_lock`、`recognize`、`prepare_spend` 和 `assemble_unlock`。ABI 使用字面原像，符合条件的 Chronicle v2 花费可用 SDK 重建原像。 [ABI 接入](docs/spec.zh-CN.md#4thgraph-和钱包-abi)"
+  transactions:
+    en:
+      - "The single-input v0.3.0 lifecycle fixture counts three signed transactions. It starts with a native P2PKH deposit, makes a payment with P-384 change and spends that change back to native P2PKH. The deposit uses BIP143 ALL. The payment and exit use the mode in the table with eligible Chronicle v2 reconstruction. [Lifecycle fixture and transaction IDs](versions/v0.3.0/measurements.json)"
+      - |-
+        | Payment and exit mode | Three signed transactions |
+        | --- | ---: |
+        | BIP143 ForkID ALL | 118,074 B |
+        | Chronicle OTDA ALL | 122,650 B |
+      - "Test-coin lifecycles for both modes were mined on isolated BSV Node 1.2.3 regtest with raised policy limits and replayed with chain-gang. Target wallet payment approval, hardware signer and mainnet relay validation are tracked separately. [Rollout tracking](https://github.com/linzhm/4thGraph/issues/220)"
+    zh-CN:
+      - "v0.3.0 单输入生命周期夹具计入三笔签后交易。先用原生 P2PKH 入金，再付款并创建 P-384 找零，最后将找零花回原生 P2PKH。入金使用 BIP143 ALL，付款和退出使用表中的模式，并为符合条件的 Chronicle v2 交易重建原像。 [生命周期夹具与交易 ID](versions/v0.3.0/measurements.json)"
+      - |-
+        | 付款和退出模式 | 三笔签后交易合计 |
+        | --- | ---: |
+        | BIP143 ForkID ALL | 118,074 B |
+        | Chronicle OTDA ALL | 122,650 B |
+      - "两种模式的测试币链路均在放宽策略的隔离 BSV Node 1.2.3 regtest 中入块，并通过 chain-gang 复放。目标钱包的付款审批、硬件签名器和主网转发仍需验收。 [上线跟踪](https://github.com/linzhm/4thGraph/issues/220)"
