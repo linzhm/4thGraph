@@ -105,6 +105,26 @@ The same signed payment creates 39 and 1 units at vout 0 and vout 1. The recipie
 
 The test starts from a supplied synthetic 40-unit state. Admission from a real issuer, merge and burn rules, chain inclusion, recipient renewal and production key policy remain open. The existing full-txid detached receipt format stays in use. Binding Groth16 in the same input needs a separately versioned proof relation and VK that use the authenticated view. #240's neutral VK belongs to its neutral relation, and #239's detached statement hashes the final signed wire. Neither supplied statement format gives this lock the required spend-proof relation. The large verifier's default execution limit remains a separate measurement from this continuing lock.
 
+### Prove and verify a fixed transfer in the same spend
+
+`demo-70-same-spend-transfer-candidate-v1` is a separate one-transition test profile. It starts with a synthetic 2,500-satoshi input for the fixture R1 key and pins the same ordered 39+1 successor outputs as #243. Those outputs retain the #243 continuing lock. The candidate's own parent lock is a new lock. It embeds a newly generated test VK and uses a fixed 70-byte `scriptCode` after its executed `OP_CODESEPARATOR`. Keeping the compact suffix independent of the VK, proof and witness lets the statement be compiled before funding and allows the proof to be part of the final spend.
+
+The [circuit](../circuits/demo70_same_spend.circom) pins the version, sequence, compact signed code, previous amount, ordered output hash, locktime and `0x41` mode. It checks `hashPrevouts = HASH256(executing wire outpoint)` and hashes the complete 227-byte preimage. The four public values are two unsigned 128-bit limbs of the versioned policy digest followed by two limbs of this ForkID digest, in big-endian half order. The only variable transaction field in this fixture is the exact executing outpoint, including its derived `hashPrevouts`. The VK can validate distinct funding instances within that shape.
+
+The [composed lock](token-same-spend.fth) checks the supplied context, derives the public values in existing #240 LE128 packet encoding, and feeds them to the linked Groth16 Script. The unlocking Script supplies the proof and auxiliary fields but carries no public scalar packet. The public values are accepted only if the proof verifies and the historical-style deferred `CHECKSIGVERIFY`/PUSHTX checks authenticate this same preimage and the holder's authorization at the compact suffix. The complete final signed bytes therefore preserve the proved view. The #239 detached receipt separately commits to a final txid and outpoint.
+
+First produce the historical #243 successor report with the pinned `--token-lock-successors` command above. Then use the clean #240 checkout at `51645882ee4af490c303a714197d1181af29165b`, the pinned chain-gang dependency, Circom 2.2.3 and snarkjs 0.7.6. Set `CIRCOM`, `SNARKJS` and `PTAU` to the corresponding executable and prepared phase-one file paths.
+
+```sh
+python projects/spv-token/proofs/build_demo70_same_spend.py \
+  --toolchain "$LINKER_CHECKOUT" --successor-report "$reports/successors" \
+  --circom "$CIRCOM" --snarkjs "$SNARKJS" --ptau "$PTAU" \
+  --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --output "$reports/same-spend"
+```
+
+The selected file is the prepared Cardano BLS12-381 `pot23_final_18.ptau`. The locally created phase-two key is test-only. The script measures the R1CS and proving-key domain, proves two funding instances, checks both with snarkjs and the composed input Script, then checks a mismatched proof and an altered-output witness. It writes the exact final transactions, parents and result in `same-spend-report.json`. Proof bytes and the final transaction IDs may vary on a fresh run. Independent node replay uses those saved bytes under both the default and `long-script` test profiles. This slice leaves the root issuance proof, repeated proof-backed transitions, approval, node admission and chain observations pending.
+
 ## Isolated recipients and regtest
 
 Add both adapter checkouts to the same command to record the recipient and chain evidence. Pin [#225](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` and [#226](https://github.com/linzhm/4thGraph/pull/226) at `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119`.
@@ -152,4 +172,5 @@ SPV Token 作为 4thGraph 的验收应用。按上面的命令，用独立干净
 - **同笔证明与收款回执**。历史双槽在 `vin 1` 验证 ForkID ALL 签名原像，另从业务字段重建 Groth16 声明。可选 ABI 实验验证填入惰性见证后原像保持不变，其他输入或未选输出变化则改变原像。分离式回执继续绑定最终签名后的实际 txid、vout 和输出字节。实际 Token 锁认证、正式证明和链状态仍待接入。 [实验命令](#replay-the-optional-experiment)
 - **独立候选锁**。现有 Forth 组件已在实际输入 Script 中认证 ForkID ALL 原像、单一前序出点、固定前序金额、候选 profile、完整有序输出与持有人签名。离线样例只覆盖一笔合成 40 → 39 + 1 固定转账，后继沿用原夹具锁。正式证明、代币谱系和链状态仍待接入。 [复现命令](#replay-the-separate-candidate-lock)
 - **同规则后继**。独立候选从已认证原像提取继续执行代码，在 Script 中重建收款和找零锁并核对实际有序输出。R2 和 R1 从同一付款的实际两个出点分别再花。合成初始币的发行谱系和正式同笔证明仍待接入。 [复现命令](#replay-both-same-policy-successors)
+- **固定同笔证明**。另一个测试候选把四公开 limb 绑定到实际 ForkID ALL 原像。Script 自行重算四值供 #240 的验证组件使用，再由原生验签认证同一原像及持有人。两个真实出证的合成实例在同一测试 VK 下复验。发行谱系与生产批准另行验收。 [复现命令](#prove-and-verify-a-fixed-transfer-in-the-same-spend)
 - **独立红队关卡**优先复核两名冷收款人的验真和续证。分离式证明交接与链状态回放分别见 [#215](https://github.com/linzhm/4thGraph/issues/215) 和 [#216](https://github.com/linzhm/4thGraph/issues/216)。统一编译回放、WASM 组装和测量沿用 [#206](https://github.com/linzhm/4thGraph/issues/206)、[#205](https://github.com/linzhm/4thGraph/issues/205) 和 [#208](https://github.com/linzhm/4thGraph/issues/208)。应用发布仍为 `pending`。
