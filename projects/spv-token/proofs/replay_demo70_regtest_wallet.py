@@ -41,8 +41,11 @@ def run(cli, evidence, out):
     requests = {name: evidence / report["cases"][name]["spend_request"] for name in ordered}
     views = {name: evidence / path for name, path in report["wallet_views"].items()}
 
-    def call(*args):
+    def call(*args, error=None):
         result = subprocess.run([sys.executable, str(cli), *map(str, args)], capture_output=True, text=True)
+        if error is not None:
+            require(result.returncode == 1 and error in result.stderr, f"expected rejection containing {error!r}")
+            return None
         require(result.returncode == 0, result.stderr.strip())
         return json.loads(result.stdout)
 
@@ -101,6 +104,38 @@ def run(cli, evidence, out):
                 "carol_restored_stale": stale, "carol_restored_spent": spent, "dave_received": dave}
     result = {"network": "regtest", "chain_evidence": "mined-peerless-bsv-node", "receipts": receipts,
               "assembled_txid": signed["txid"]}
+    if profile.get("companion_funding") == "signed-p2pkh-v1":
+        deployment = read(evidence / "deployment.operator.json")
+        approved = deployment["policy"]
+        require({key: value for key, value in approved.items() if key != "issuance"} == read(policy_file),
+                "deployment and recipient policies differ")
+        deployment_policy = save(out / "deployment-policy.json", approved)
+        bootstrap_policy = save(out / "bootstrap-policy.json", {key: value for key, value in approved.items() if key != "anchor"})
+        results = {}
+        for name, operation in deployment["operations"].items():
+            pin = bootstrap_policy if name == "anchor-funding" else deployment_policy
+            intent = save(out / f"{name}.intent.json", operation["intent"])
+            signatures = save(out / f"{name}.signatures.json", operation["signatures"])
+            context = save(out / f"{name}.context.json", operation["context"])
+            args = (operation["action"], "--policy", pin, "--intent", intent)
+            prepared = call("prepare", *args)
+            require(prepared["proving"] is None and prepared["signing"]["fee_satoshis"] > 0,
+                    "native deployment must state the fee and request only a signature")
+            rebuilt = call("assemble", *args, "--signatures", signatures, "--context", context)
+            require(rebuilt["signed_transaction"] == operation["signed_transaction"] and rebuilt["txid"] == operation["txid"],
+                    f"{name}: independent CLI did not reconstruct the mined deployment transaction")
+            results[name] = {"txid": rebuilt["txid"], "byte_exact": True, "fee_satoshis": prepared["signing"]["fee_satoshis"]}
+
+        require(f'{results["anchor-funding"]["txid"]}:0' == approved["anchor"], "funded anchor does not match the approved outpoint")
+        anchor_intent = deployment["operations"]["anchor-funding"]["intent"]
+        changed_fee = save(out / "wrong-funding-fee.json", {**anchor_intent, "fee_satoshis": anchor_intent["fee_satoshis"] + 1})
+        call("prepare", "fund", "--policy", bootstrap_policy, "--intent", changed_fee,
+             error="output does not match the locally approved deployment Script and amount")
+        mint_intent = deployment["operations"]["issuer-mint"]["intent"]
+        changed_lock = save(out / "wrong-mint-lock.json", {**mint_intent, "output_scripts": ["51"]})
+        call("prepare", "issue", "--policy", deployment_policy, "--intent", changed_lock,
+             error="output does not match the locally approved deployment Script and amount")
+        result["deployment"] = results
     if "burn" in report:
         for name in ("partial-burn", "full-burn"):
             material = read(evidence / report["operator_operations"][name])

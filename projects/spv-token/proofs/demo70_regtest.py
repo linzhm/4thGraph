@@ -14,7 +14,7 @@ from spv_regtest import header_chain, included_packet
 
 
 class ManagedRegtest:
-    def __init__(self, anchor_sats, verifier_sats, *, verifier_outputs=4):
+    def __init__(self, anchor_sats, verifier_sats, *, verifier_outputs=4, signed_funding=False):
         self.fixture = Regtest(os.environ["REGTEST_URL"], Path(os.environ["REGTEST_COOKIE"]))
         self.rpc = self.fixture.node
         if self.rpc.call("getconnectioncount") or self.rpc.call("getblockcount"):
@@ -25,11 +25,13 @@ class ManagedRegtest:
         reserve = coinbase.outputs[0].value - sum(allocations) - fee
         if reserve <= 0:
             raise ValueError("regtest subsidy is insufficient for the demo")
-        outputs = tuple(RegtestOutput(value, asm("OP_1")) for value in allocations)
+        allocation_lock = coinbase.outputs[0].script if signed_funding else asm("OP_1")
+        outputs = tuple(RegtestOutput(value, allocation_lock) for value in allocations)
         outputs += (RegtestOutput(reserve, coinbase.outputs[0].script),
                     RegtestOutput(0, asm("OP_0 OP_RETURN") + push(b"SPV Token Demo-70 managed regtest")))
         funding = RegtestTransaction((RegtestInput(coinbase.txid_wire(), 0),), outputs)
         key = SigningKey.from_secret_exponent(11, curve=SECP256k1)
+        self.funding_key = key if signed_funding else None
         self.capital = self.fixture.include("setup", sign_p2pkh(funding, coinbase, 0, key), (coinbase,))
         self.fixture.evidence["transactions"]["setup"]["fee_satoshis"] = fee
         self.funding = {}
@@ -51,9 +53,10 @@ class ManagedRegtest:
         return transaction
 
     def fund_output(self, name, slot, output):
-        # The setup transaction uses OP_TRUE outputs so the proof of the companion
-        # funding transaction can authenticate this exact empty-script input.
         tx = Transaction((Input(self.capital.txid_wire(), slot),), (output,))
+        if self.funding_key is not None:
+            signed = sign_p2pkh(self.node_wire(tx), self.capital, slot, self.funding_key)
+            tx = Transaction.parse(signed.serialize())
         return self.include(name, tx, (self.capital,))
 
     def anchor(self, output):

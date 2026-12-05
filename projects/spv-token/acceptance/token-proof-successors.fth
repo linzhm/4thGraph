@@ -13,14 +13,18 @@ bytes-param: verifier-script-field-sha256 32 ;
     op-sha256 verifier-script-field-sha256 bsv-push op-equalverify
 ;
 
-: token-assert-companion ( script -- script )
-    ( Runtime: parent prevouts current-state authenticated-preimage -- current-state preimage. )
+: token-companion-context ( script -- script )
+    ( Runtime: parent prevouts current-state authenticated-preimage -- current-state preimage outpoint parent. )
     op-2 op-roll
     op-over op-4 op-split op-nip 32 bsv-num op-split op-drop
     op-over op-size 72 bsv-num op-numequalverify op-hash256 op-equalverify
     op-dup 36 bsv-num op-split op-drop
     op-2 op-pick 68 bsv-num op-split op-nip 36 bsv-num op-split op-drop op-equalverify
-    36 bsv-num op-split op-nip op-3 op-roll token-assert-companion-parent
+    36 bsv-num op-split op-nip op-3 op-roll
+;
+
+: token-assert-companion ( script -- script )
+    token-companion-context token-assert-companion-parent
 ;
 
 : token-read-two-input-context ( script -- script )
@@ -31,12 +35,16 @@ bytes-param: verifier-script-field-sha256 32 ;
     pels-read-script-code op-toaltstack op-bin2num
 ;
 
-: token-proof-context ( script -- script )
-    ( Runtime: signature policy action parent prevouts preimage current -- signature action current previous-satoshis. )
+: token-proof-state-context ( script -- script )
     op-depth 7 bsv-num op-numequalverify
     op-5 op-roll policy-digest bsv-push op-equalverify
     op-swap op-dup op-hash256 pels-bind-digest op-drop
     op-over token-owner op-toaltstack
+;
+
+: token-proof-context ( script -- script )
+    ( Runtime: signature policy action parent prevouts preimage current -- signature action current previous-satoshis. )
+    token-proof-state-context
     token-assert-companion token-read-two-input-context
 ;
 
