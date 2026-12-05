@@ -13,7 +13,7 @@ from fourthgraph.replay.chain_evidence import (
 
 NETWORK = "bsv-testnet"
 TESTNET_SOURCE = "https://api.whatsonchain.com/v1/bsv/test"
-TOOLCHAIN = "73e58f6aaa9f1f614b933f72cca1a8ffc4db33de"
+TOOLCHAIN = "2c831ea869b9910e8e638273d45167a072554b15"
 
 
 def hash_id(value):

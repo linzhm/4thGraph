@@ -36,7 +36,7 @@ An independent reviewer should rerun from separate checkouts with the pinned rev
 
 ## BSV testnet read-only preflight
 
-The local launcher remains the default. Opt in with the pinned [#216 chain evidence draft](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` in a separate clean checkout:
+The local launcher remains the default. To opt in, set `CHAIN_EVIDENCE_CHECKOUT` to a clean checkout of the merged [dev commit `2c831ea869b9910e8e638273d45167a072554b15`](https://github.com/linzhm/4thGraph/commit/2c831ea869b9910e8e638273d45167a072554b15), which includes the chain evidence adapter from [#225](https://github.com/linzhm/4thGraph/pull/225).
 
 ```sh
 python projects/spv-token/acceptance/run.py --testnet-preflight --toolchain "$CHAIN_EVIDENCE_CHECKOUT" --output "$reports/testnet"
