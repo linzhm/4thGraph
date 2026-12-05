@@ -46,6 +46,9 @@ def main(argv):
     if argv and argv[0] == "verify-path":
         from fourthgraph.workflow.path_verify import main as run_path
         return run_path(argv[1:])
+    if argv and argv[0] == "verify-chain-evidence":
+        from fourthgraph.workflow.chain_evidence import main as run_chain_evidence
+        return run_chain_evidence(argv[1:])
     if argv and argv[0] == "build-forth-wasm":
         from fourthgraph.workflow.forth_wasm import main as build_forth_wasm
         return build_forth_wasm(argv[1:])
@@ -70,6 +73,7 @@ def main(argv):
     commands.add_parser("verify-linear-certificate", help="verify a bounded rational linear certificate")
     commands.add_parser("solve-linear", help="solve a bounded rational linear system and verify its certificate")
     commands.add_parser("verify-path", help="check a supplied path and replay archived input scripts")
+    commands.add_parser("verify-chain-evidence", help="verify inclusion and report tip-scoped spend observations")
     commands.add_parser("compile-forth-cpn", help="compile a bounded Forth CPN assertion")
     commands.add_parser("build-forth-wasm", help="bundle a bounded Forth lock and numeric WASM constructor")
     commands.add_parser("evaluate-formulas", help="evaluate explicitly wired Forth constraints")

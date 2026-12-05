@@ -1,0 +1,9 @@
+{
+  "anchor": "e76dbabbf058a05ec6a7b8122ab99090d7a6a7b14ed036afe2350d6ce81e4d06",
+  "anchor_height": 100,
+  "min_confirmations": 2,
+  "network": "synthetic",
+  "observation_source": "fixture-observer",
+  "schema_version": 1,
+  "snapshot_sha256": "c5b64379e8f099a8ea04feea99e6912a423f81efd15d82ae74132600b01e32d2"
+}
