@@ -242,7 +242,8 @@ def write_human_summary(output, profile):
         f"Minted 70 units and burned 39. Outstanding supply is {profile['outstanding_units']} units.",
         f"The signed lifecycle totals {measured['bytes']} wire bytes and {measured['input_script_bytes']} input Script bytes.",
         "", "| Stage | Transaction ID | Input Script |", "| --- | --- | --- |",
-        *(f"| {stage} | `{row['txid']}` | {row['script']} |" for stage, row in profile["main"].items()),
+        *(f"| {stage} | `{profile['main'][stage]['txid']}` | {profile['main'][stage]['script']} |"
+          for stage in profile["stage_order"]),
         "", "See `demo-profile.json` for the exact input and output slots, policy, proof status and evidence.",
         "Fresh proof and proof-backed recipient acceptance are pending.",
     ]

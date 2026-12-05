@@ -188,7 +188,8 @@ def assemble(profile, replay, evidence=None, regtest=None):
         for slot, coin in enumerate(vout):
             if coins[coin]["kind"] != "burn-receipt":
                 state[coin] = (tx, slot, height)
-        row = {"txid": tx.txid(), "script": "accepted", "bytes": len(tx.serialize()), "script_receipt": script,
+        row = {"txid": tx.txid(), "height": height, "script": "accepted", "bytes": len(tx.serialize()),
+               "script_receipt": script,
                "input_script_bytes": sum(len(item.script) for item in tx.inputs),
                "output_script_bytes": sum(len(item.script) for item in tx.outputs),
                "vin": [record(coin, parent, slot) for coin, (parent, slot, _) in zip(vin, parents, strict=True)],
@@ -216,7 +217,8 @@ def assemble(profile, replay, evidence=None, regtest=None):
             "bootstrap_admission": bootstrap_admission, "bundle_measurement": measured,
             "chain_view": evidence.view() if evidence else None,
             "recipients": evidence.recipients if evidence else None,
-            "test_public_keys": {holder: key.hex() for holder, key in public.items()}, "main": main,
+            "test_public_keys": {holder: key.hex() for holder, key in public.items()},
+            "stage_order": list(main), "main": main,
             "alternate": {"after": alternate["after"], "step": alternate["step"]["id"], **branch},
             "remaining": remaining, "outstanding_units": sum(remaining.values()),
             "controls": {"wrong-merge-holder": "script_rejected"}}
