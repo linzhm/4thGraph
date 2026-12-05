@@ -17,7 +17,7 @@ snarkjs zkey export verificationkey "$cctp_build/freeze.zkey" "$cctp_build/verif
 
 同一套命令也适用于 [拆分电路](../circuits/split_commitment.circom) 和 [守恒电路](../circuits/conservation.circom)。拆分要求 `2^18`，守恒要求 `2^19`。将新密钥配置给新测试发行锚的验证器。旧锁内的验证密钥约束对应旧策略的花费。 [snarkjs 官方设置流程](https://github.com/iden3/snarkjs#15-setup)
 
-复用 Cardano PPOT 时，先用 `snarkjs powersoftau verify` 验证所选 `.ptau`，将其中的最终贡献和 beacon 对照公布的仪式记录，再为 CCTP 的 `.r1cs` 做专属第二阶段。2026-11-25 实测 `2^22` 下载支持范围请求，`2^23` 的公开链接返回 403。`2^22` 可用于现有 3,433 B 代币父检查点电路，完整生命周期需要更大的参数或更小的电路。 [Cardano 参数表](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files) · [公布的 beacon 记录](https://github.com/p0tion-tools/cardano-ppot/blob/main/0041_beacon/pot23_beacon_record.txt)
+复用 Cardano PPOT 时，先用 `snarkjs powersoftau verify` 验证所选 `.ptau`，将其中的最终贡献和 beacon 对照公布的仪式记录，再为 CCTP 的 `.r1cs` 做专属第二阶段。2026-11-25 实测 `2^22` 下载支持范围请求，`2^23` 的公开链接返回 403。`2^22` 可用于当时的 3,433 B 代币父检查点电路。 [Cardano 参数表](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files) · [公布的 beacon 记录](https://github.com/p0tion-tools/cardano-ppot/blob/main/0041_beacon/pot23_beacon_record.txt)
 
 本机使用的 Cardano `2^18` 文件 SHA-256 为 `5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4`。原版 snarkjs 0.7.6 已验证其中的贡献链、保留的幂及 Lagrange 段。41 轮记录中的最终 challenge 摘要和 beacon 字段与发布记录一致。拆分电路的 `.zkey` 通过 `zkey verify`，Python 生成的已入块证明通过 `groth16 verify`。截短文件的验证覆盖保留的参数，整份仪式最终 challenge 的全量哈希检测需要 `2^23` 原档。 [验收记录](../fixtures/python-snarkjs-regtest.json) · [snarkjs 校验源码](https://github.com/iden3/snarkjs/blob/v0.7.6/src/powersoftau_verify.js)
 
@@ -38,9 +38,11 @@ python3 projects/groth16/reference/python_prover.py \
 
 ## 完整生命周期
 
-同一份已验收关系已导出标准 `.r1cs`。Python 读取离线赋值规则，按原线序生成标准见证。该关系有 **13,787,986** 条约束、**12,061,957** 根线和两个公开输入。完整新密钥需要容量至少为 `2^24` 的 BLS12-381 Groth16 第一阶段材料。Cardano 公布的已准备参数列表止于 `2^23`。 [Cardano 参数列表](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files)
+历史双槽关系已导出标准 `.r1cs`。Python 读取离线赋值规则，按原线序生成标准见证。该版本有 **13,787,986** 条约束、**12,061,957** 根线和两个公开输入。若为这份历史电路走原有 BLS12-381 Groth16 路线重新设置密钥，所需域为 `2^24`。Cardano 公布的已准备参数列表止于 `2^23`。 [Cardano 参数列表](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files)
 
-完整生命周期的九个归档动作通过了 Python 约束检查。换一个真实父交易字节的负例被拒。新的生命周期 `.zkey` 和重新入块仍待第一阶段参数。 [生命周期入口和验收](two-slot-lifecycle.md)
+双槽归档的九个动作通过了 Python 约束检查。改变实际父交易字节的对照被拒绝。该版本使用标准参数重新出证及入块仍待实测。 [生命周期入口和验收](two-slot-lifecycle.md)
+
+当前 Demo 的参数随选定电路和出证后端确定。验收记录包含电路与见证格式的标识、公开输入和填充后的实际域、匹配的参数与验证密钥。已有兼容材料可复用。最终以同一策略的新证明、收款验真和续证回执为准。 [出证验收 #228](https://github.com/linzhm/4thGraph/issues/228)
 
 ## 父交易检查点
 
