@@ -38,8 +38,8 @@ def evidence_files(directory):
 
 def deliver(version, dual, managed, node, output):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT):
-        raise ValueError("commit tracked changes before packaging the recorded source revision")
+    if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
+        raise ValueError("build the delivery from a clean checkout of the recorded source revision")
     dual_report, dual_files = evidence_files(dual / "evidence")
     managed_report, managed_files = evidence_files(managed)
     node_report = read(node / "summary.json")
