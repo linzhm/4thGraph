@@ -27,6 +27,19 @@ def write(path, value):
             output.write(text)
 
 
+def live_wallet_arguments(args):
+    inputs = args.receipt, args.checkpoint, args.rpc_url, args.cookie
+    if not any(inputs) and args.spending_proof is None:
+        return {}
+    if args.chain_view or getattr(args, "offline_preview", False) or not all(inputs):
+        raise ValueError("live wallet verification requires the receipt, checkpoint, RPC URL and cookie as its only chain source")
+    from testnet_rpc import TestnetNode
+
+    node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
+    return {"node": node, "receipt": read(args.receipt),
+            "spending": read(args.spending_proof) if args.spending_proof else None}
+
+
 def pinned_engine():
     version = chain_metadata()
     if version["commit"] != CONTEXT_PIN:
@@ -163,10 +176,17 @@ def main(project):
         operation.add_argument("--output", type=Path)
     for operation in (checkpoint, show, onward):
         operation.add_argument("--outpoint", required=True)
-    show.add_argument("--chain-view", type=Path)
+    show_source = show.add_mutually_exclusive_group()
+    show_source.add_argument("--chain-view", type=Path)
+    show_source.add_argument("--receipt", type=Path, help="inclusion receipt for the configured Testnet node")
     source = onward.add_mutually_exclusive_group(required=True)
     source.add_argument("--chain-view", type=Path)
+    source.add_argument("--receipt", type=Path, help="inclusion receipt for the configured Testnet node")
     source.add_argument("--offline-preview", action="store_true")
+    for operation in (show, onward):
+        for flag in ("checkpoint", "cookie", "spending-proof"):
+            operation.add_argument(f"--{flag}", type=Path)
+        operation.add_argument("--rpc-url")
     onward.add_argument("--intent", type=Path, required=True)
     demo = commands.add_parser("demo", help="replay the archived nine-action Two-Slot lifecycle")
     demo.add_argument("--archive", type=Path, default=project / "fixtures/two-slot-lifecycle-regtest")
@@ -292,11 +312,12 @@ def main(project):
                 result = renew_coin(args.db, read(args.policy), read(args.expect), read(args.spend_request))
             else:
                 view = read(args.chain_view) if args.chain_view else None
+                live = live_wallet_arguments(args)
                 if args.wallet_command == "show":
-                    result = show_coin(args.db, args.outpoint, view)
+                    result = show_coin(args.db, args.outpoint, view, **live)
                 else:
                     result = prepare_payment(args.db, args.outpoint, read(args.intent), view=view,
-                                             offline_preview=args.offline_preview)
+                                             offline_preview=args.offline_preview, **live)
             result["engine"] = engine
         elif args.command == "demo":
             result = run_demo(args.archive, rebuild=args.rebuild, export=args.export)

@@ -200,25 +200,46 @@ def chain_status(verified, view):
             "observed_tip": {"height": len(block_ids) - 1, "block_hash": tip_hash}}
 
 
-def show_coin(path, outpoint, view=None):
-    _, verified = load_coin(path, outpoint)
-    return {**verified, **chain_status(verified, view)}
+def wallet_chain_status(record, verified, view, *, node=None, receipt=None, spending=None):
+    if node is None:
+        if receipt is not None or spending is not None:
+            raise ValueError("live wallet evidence requires the selected testnet node")
+        return chain_status(verified, view)
+    if view is not None or receipt is None:
+        raise ValueError("live wallet verification requires its inclusion receipt and a single chain source")
+    from managed_testnet import live_chain_status, require_policy
+
+    require_policy(record["policy"])
+    raw = wire(record["requests"][-1]["transaction_hex"])
+    return live_chain_status(node, verified, raw, receipt, spending)
 
 
-def prepare_payment(path, outpoint, request, *, view=None, offline_preview=False):
+def show_coin(path, outpoint, view=None, *, node=None, receipt=None, spending=None):
     record, verified = load_coin(path, outpoint)
-    result = {**verified, **chain_status(verified, view)}
+    return {**verified, **wallet_chain_status(record, verified, view, node=node, receipt=receipt, spending=spending)}
+
+
+def prepare_payment(path, outpoint, request, *, view=None, offline_preview=False, node=None, receipt=None, spending=None):
+    if offline_preview and (view is not None or node is not None):
+        raise ValueError("an offline wallet preview uses no chain view")
+    record, verified = load_coin(path, outpoint)
+    result = {**verified, **wallet_chain_status(record, verified, view, node=node, receipt=receipt, spending=spending)}
     if verified.get("frozen"):
         raise ValueError("a frozen wallet output cannot be transferred")
     if not offline_preview and not result["spendable_at_selected_tip"]:
         raise ValueError("wallet transfer requires confirmed, unspent evidence at the selected tip")
-    if offline_preview and view is not None:
-        raise ValueError("an offline wallet preview uses no chain view")
     if "token" in request:
         raise ValueError("the token input is selected from the stored wallet receipt")
     _, vout = parse_outpoint(verified["outpoint"])
     token = {"transaction": record["requests"][-1]["transaction_hex"], "vout": vout}
     intent = {**request, "token": token}
     prepared = ManagedPrepared.build(record["policy"], "transfer", intent)
+    if node is not None:
+        verifier = prepared.parents[1]
+        if node.observe(verifier, 0) != "unspent":
+            raise ValueError("wallet transfer requires an unspent verifier funding output at the selected tip")
+        node.ensure_tip()
+        result["verifier_funding"] = {"outpoint": f"{verifier.txid()}:0", "current_spend": "unspent",
+                                      "observation_source": "validating-node-gettxout"}
     return {"wallet": result, "intent": intent, "signing": prepared.signer_request(), "proving": prepared.proving_request(),
             "preparation": "offline-preview" if offline_preview else "observed-token-at-tip"}

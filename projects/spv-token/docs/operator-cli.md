@@ -190,6 +190,17 @@ For a receipt on testnet, select `--checkpoint`, `--rpc-url` and `--cookie` in p
 
 For a managed receipt, use `verify-lineage` with the ordered requests and a testnet policy. Add `--receipt` with a `spv-token.testnet-probe/1` file for the exact final transaction and pass the same RPC and checkpoint flags. The CLI checks the replay height, signed transaction bytes, and inclusion at the adopted node tip. Add `--spending-proof` with a second probe when the exact output was later spent. The result attributes the state to the current node observation or the included spending proof.
 
+After `wallet import`, the same receipt can be checked against the selected Testnet node directly from the saved wallet outpoint. `wallet show` reports its confirmation depth and spend observation. `wallet prepare` checks that the exact token and verifier funding outputs are unspent at the same sampled tip before returning signer and prover requests.
+
+```sh
+"$working/spv-token" wallet show --db wallet.sqlite --outpoint "$OUTPOINT" \
+  --receipt receipt.json --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" --checkpoint checkpoint.json
+"$working/spv-token" wallet prepare --db wallet.sqlite --outpoint "$OUTPOINT" --intent onward.json \
+  --receipt receipt.json --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" --checkpoint checkpoint.json
+```
+
+An optional `--spending-proof` lets the wallet attribute the spent state to the exact included spending transaction. Missing availability, a frozen or spent coin, a missing verifier output, and a changed node tip each prevent preparation.
+
 ```sh
 "$working/spv-token" testnet-submit --check-only --signed signed.json --policy policy.json \
   --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" --checkpoint "$TESTNET_CHECKPOINT"

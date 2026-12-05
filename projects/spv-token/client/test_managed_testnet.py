@@ -1,9 +1,11 @@
 """Test the managed node adapter with exact outpoints and deterministic RPC replies."""
 
+from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 from io import StringIO
 import json
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -13,10 +15,12 @@ from managed_lifecycle import ManagedPrepared
 from managed_testnet import live_receipt, submit_managed
 from shared.pushtx import PUBLIC
 from shared.transaction import Input, Output, Transaction, hash256
+from spv_token_cli import main
 from test_managed_lifecycle import typed_fixture
 from test_spv_payment import GENESIS, child_header
 from test_testnet_rpc import FixtureRPC
 from testnet_rpc import PROBE_SCHEMA, TestnetNode
+from wallet_store import import_coin
 
 
 def probe(transaction, header, height):
@@ -48,6 +52,69 @@ class ManagedRPC(FixtureRPC):
 
 
 class ManagedTestnetTests(unittest.TestCase):
+    def test_wallet_cli_restores_and_prepares_only_when_live_inputs_are_unspent(self):
+        config, intent = typed_fixture()
+        config["network"] = "testnet"
+        token = Transaction.parse(bytes.fromhex(intent.pop("token")["transaction"]))
+        verifier = Transaction.parse(bytes.fromhex(intent["verifier"]))
+        spend = Transaction((Input(token.txid_wire(), 0),), (Output(1800, b"\x51"),))
+        first = child_header(GENESIS, token.txid_wire())
+        second = child_header(first, spend.txid_wire())
+        rpc = ManagedRPC([GENESIS.hex(), first.hex(), second.hex()], token)
+        pin = {"network": "testnet", "height": 0, "block_hash": hash256(GENESIS)[::-1].hex()}
+        funding = {"bestblock": rpc.tip, "value": verifier.outputs[0].value / 100_000_000,
+                   "scriptPubKey": {"hex": verifier.outputs[0].script.hex()}}
+        rpc.funding[verifier.txid(), 0] = funding
+        expected = {"outpoint": f"{token.txid()}:0", "kind": "token"}
+        verified = {**expected, "profile_sha256": config["profile_sha256"], "frozen": False, "stages": [{"replay_height": 1}]}
+        with (TemporaryDirectory() as directory, patch("testnet_rpc.build_opener", return_value=rpc),
+              patch("wallet_store.verify_lineage", return_value=verified)):
+            root = Path(directory)
+            cookie = root / "cookie"
+            cookie.write_text("synthetic:fixture")
+            for name, result in (("checkpoint", pin), ("receipt", probe(token, first, 1)), ("intent", intent),
+                                 ("spending", probe(spend, second, 2))):
+                (root / f"{name}.json").write_text(json.dumps(result))
+            wallet = root / "wallet.sqlite"
+            import_coin(wallet, config, expected, [{"transaction_hex": token.serialize().hex()}])
+            options = ["--db", str(wallet), "--outpoint", expected["outpoint"], "--rpc-url", "http://127.0.0.1:1",
+                       "--cookie", str(cookie), "--receipt", str(root / "receipt.json"),
+                       "--checkpoint", str(root / "checkpoint.json")]
+
+            def invoke(command, *extra, error=None):
+                output, stderr = StringIO(), StringIO()
+                with (patch.object(sys, "argv", ["spv-token", "wallet", command, *options, *extra]),
+                      redirect_stdout(output), redirect_stderr(stderr)):
+                    status = main(root)
+                if error is not None:
+                    self.assertEqual(status, 1)
+                    self.assertIn(error, stderr.getvalue())
+                    self.assertEqual(output.getvalue(), "")
+                    return None
+                self.assertEqual(status, 0, stderr.getvalue())
+                return json.loads(output.getvalue())
+
+            shown = invoke("show")
+            self.assertEqual((shown["inclusion"], shown["current_spend"], shown["confirmations"]), ("verified", "unspent", 2))
+            prepare = ("--intent", str(root / "intent.json"))
+            transfer = invoke("prepare", *prepare)
+            self.assertEqual(transfer["intent"]["token"], {"transaction": token.serialize().hex(), "vout": 0})
+            self.assertEqual(transfer["wallet"]["verifier_funding"]["outpoint"], f"{verifier.txid()}:0")
+            rpc.funding.clear()
+            invoke("prepare", *prepare, error="unspent verifier funding output")
+            rpc.funding[verifier.txid(), 0] = funding
+            verified["frozen"] = True
+            invoke("prepare", *prepare, error="a frozen wallet output")
+            verified["frozen"] = False
+            rpc.observation = False
+            self.assertEqual(invoke("show")["current_spend"], "unknown")
+            spending = ("--spending-proof", str(root / "spending.json"))
+            self.assertEqual(invoke("show", *spending)["current_spend"], "spent")
+            invoke("prepare", *prepare, *spending, error="confirmed, unspent evidence")
+            rpc.later_tip = "11" * 32
+            invoke("show", error="changed tips")
+        self.assertNotIn("sendrawtransaction", rpc.methods)
+
     def test_deployment_submission_checks_exact_funding_and_approved_outputs(self):
         config, _ = typed_fixture()
         config.pop("anchor")

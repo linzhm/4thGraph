@@ -22,16 +22,22 @@ def require_policy(policy, *, require_anchor=True):
 def live_receipt(node, policy, expectation, requests, receipt, spending=None):
     require_policy(policy)
     result = verify_lineage(policy, expectation, requests)
-    raw = wire(requests[-1]["transaction_hex"])
+    return {**result, **live_chain_status(node, result, wire(requests[-1]["transaction_hex"]), receipt, spending)}
+
+
+def live_chain_status(node, verified, raw, receipt, spending=None):
     if wire(receipt["raw"]) != raw:
         raise ValueError("receipt bytes differ from the verified lineage transaction")
     height = integer(receipt["height"], maximum=node.height)
-    if height != result["stages"][-1]["replay_height"]:
+    if height != verified["stages"][-1]["replay_height"]:
         raise ValueError("receipt block height differs from the verified replay height")
     chain = AdoptedTestnetHeaders(node)
     inclusion = verify_probe(receipt, chain[height], height)
-    txid, vout = parse_outpoint(result["outpoint"])
-    observed = node.observe(Transaction.parse(raw), vout)
+    txid, vout = parse_outpoint(verified["outpoint"])
+    transaction = Transaction.parse(raw)
+    if txid != transaction.txid_wire() or vout >= len(transaction.outputs):
+        raise ValueError("live receipt does not contain the exact verified outpoint")
+    observed = node.observe(transaction, vout)
     spending_evidence = None
     observation_source = "validating-node-gettxout" if observed == "unspent" else None
     if spending is not None:
@@ -46,9 +52,11 @@ def live_receipt(node, policy, expectation, requests, receipt, spending=None):
         observed = "spent"
         observation_source = "included-spending-proof"
     chain.ensure_snapshot()
-    return {**result, **node.report(), "receipt_block": inclusion["block_hash"], "included_height": height,
+    return {**node.report(), "receipt_block": inclusion["block_hash"], "included_height": height,
             "inclusion": "verified", "confirmations": len(chain) - height, "current_spend": observed,
-            "observation_source": observation_source, "spending_evidence": spending_evidence}
+            "confirmation": "threshold_met", "replay_height_matches_inclusion": True,
+            "observation_source": observation_source, "spending_evidence": spending_evidence,
+            "spendable_at_selected_tip": observed == "unspent" and verified.get("kind") == "token" and not verified.get("frozen")}
 
 
 def node_amount(value):
