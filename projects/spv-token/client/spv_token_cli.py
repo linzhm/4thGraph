@@ -152,12 +152,16 @@ def main(project):
     for flag in ("policy", "expect"):
         store.add_argument(f"--{flag}", type=Path, required=True)
     store.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat with each parent before its spend")
+    checkpoint = wallet_commands.add_parser("checkpoint", help="retain a verified exact outpoint in this wallet")
+    renew = wallet_commands.add_parser("renew", help="verify a direct successor from this wallet's parent checkpoints")
+    for flag in ("policy", "expect", "spend-request"):
+        renew.add_argument(f"--{flag}", type=Path, required=True)
     show = wallet_commands.add_parser("show", help="restore a token receipt and display separate chain evidence")
     onward = wallet_commands.add_parser("prepare", help="prepare a payment from the restored token outpoint")
-    for operation in (store, show, onward):
+    for operation in (store, checkpoint, renew, show, onward):
         operation.add_argument("--db", type=Path, required=True)
         operation.add_argument("--output", type=Path)
-    for operation in (show, onward):
+    for operation in (checkpoint, show, onward):
         operation.add_argument("--outpoint", required=True)
     show.add_argument("--chain-view", type=Path)
     source = onward.add_mutually_exclusive_group(required=True)
@@ -256,11 +260,15 @@ def main(project):
                         status = 1
             result["engine"] = engine
         elif args.command == "wallet":
-            from wallet_store import import_coin, prepare_payment, show_coin
+            from wallet_store import checkpoint_coin, import_coin, prepare_payment, renew_coin, show_coin
 
             engine = pinned_engine()
             if args.wallet_command == "import":
                 result = import_coin(args.db, read(args.policy), read(args.expect), [read(p) for p in args.spend_request])
+            elif args.wallet_command == "checkpoint":
+                result = checkpoint_coin(args.db, args.outpoint)
+            elif args.wallet_command == "renew":
+                result = renew_coin(args.db, read(args.policy), read(args.expect), read(args.spend_request))
             else:
                 view = read(args.chain_view) if args.chain_view else None
                 if args.wallet_command == "show":

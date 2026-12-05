@@ -120,6 +120,18 @@ The Demo-70 wallet stores the original receipt by exact `txid:vout` in a local S
 
 For `wallet prepare`, the new intent supplies `recipient` and the verifier funding parent. The wallet obtains the token parent from the saved receipt and returns an exact `intent` for `assemble` alongside the signing and proving requests. `--offline-preview` generates an unsigned preview with unknown availability. A frozen wallet output cannot be used for a transfer.
 
+### Verify a new spend from a wallet-local checkpoint
+
+Use `wallet checkpoint` after importing a receipt verified from the pinned issuance anchor. The checkpoint records the exact outpoint, serialized output digest, validated creation height and selected policy in the local wallet database. `wallet renew` reads the exact predecessor checkpoints from that same database, verifies the new spend and its required companion Script against the supplied direct parents, and retains the resulting output. A merge requires a local checkpoint for each token input.
+
+```sh
+"$working/spv-token" wallet checkpoint --db wallet.sqlite --outpoint "$outpoint"
+"$working/spv-token" wallet renew --db wallet.sqlite --policy policy.json \
+  --expect successor.json --spend-request successor.input.json
+```
+
+The new receipt records the actual verifying Script and the exact selected output. `wallet show` can combine it with an independently selected chain view. Checkpoints rely on the integrity of that wallet database. A first receipt in a separate wallet still verifies its lineage from the approved issuance anchor. Portable recursive receipt renewal continues under [#228](https://github.com/linzhm/4thGraph/issues/228).
+
 Choose `--chain-view` independently of the payment sender. The offline regtest view file carries `network`, `headers` (consecutive 80-byte headers from genesis), `tip_hash` in display order and optional `min_confirmations`. Add a `proof` with `block_hash`, `index`, `leaf_count` and `siblings` in wire order for inclusion. For spend observation, pin `observation_source` and provide `observation` with `network`, `source`, `evidence_id`, exact `outpoint`, `tip_hash` and `status` (`unspent` or `spent`). A view can also report inclusion with an unknown spend status. Wallet preparation against a view requires sufficient confirmations at the replay height and an unspent observation from the selected source at that tip. [Chain evidence #216](https://github.com/linzhm/4thGraph/issues/216) · [Wallet #229](https://github.com/linzhm/4thGraph/issues/229)
 
 ## Testnet connection
