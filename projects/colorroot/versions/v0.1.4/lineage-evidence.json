@@ -1,0 +1,118 @@
+{
+  "complete": false,
+  "cross_issuance_receipt_control": {
+    "check": "receipt proves a different checkpoint digest",
+    "expected_issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
+    "expected_outpoint": "736afbef9544c1b534e0d62f9613407597d8f49841c0732b229be129ce91e3b6:0",
+    "other_issuance_anchor": "2690fe06c9330333aacbfee755f0b5d1fd65ce39d1f21e97ba7f2d5aef79bfc1:0",
+    "other_verified_receipt_outpoint": "e1ac8355282df4d2d79f0de6bed0e7c9a411ef009d59606891f51c3d6b3eb34e:0",
+    "same_approved_guest_image": "04d53ad2b0f727e2b3843c0f4a34a66c96b18d6da91b99cba5ee3bbfd03fe1bb",
+    "same_colored_satoshis": 10000,
+    "same_holder_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
+    "status": "rejected",
+    "wrote_receipt_to_recipient": false
+  },
+  "memory_scope": "Linux /proc VmHWM sampled every 3 s during CPU proving",
+  "network": "bsv-regtest",
+  "risc_zero_version": "3.1.0",
+  "scope": "Five equal-shape regtest payments and one issuance across independently verified recipient processes",
+  "steps": [
+    {
+      "case": "issuance-0",
+      "current_tx_bytes": 10973,
+      "inclusion_bytes": 643,
+      "parents": [],
+      "proof_reused": false,
+      "proving": {
+        "image_id": "04d53ad2b0f727e2b3843c0f4a34a66c96b18d6da91b99cba5ee3bbfd03fe1bb",
+        "journal_digest": "3c4abc1cb8dcf38ba9c3712d0cf0d2a33bc75b5d1e447febed19f3cbc8b6491e",
+        "native_verify_seconds": 0.012429,
+        "prove_seconds": 192.06334907699966,
+        "receipt_bytes": 223290
+      },
+      "r0vm_sampled_peak_rss_kib": 4814632,
+      "receipt_file": "issuance-receipt.bin.xz",
+      "receipt_sha256": "c02ad360fc879d026a9890232b68692aefe2562a2fd2d7e3e55932c3abbc044d",
+      "recipient": {
+        "chained_receipt_recursion": "not_run",
+        "colored_sats": 10000,
+        "confirmation_basis": "local_active_tip",
+        "confirmations": 11,
+        "height": 106,
+        "image_id": "04d53ad2b0f727e2b3843c0f4a34a66c96b18d6da91b99cba5ee3bbfd03fe1bb",
+        "inclusion": "verified",
+        "issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
+        "journal": "3c4abc1cb8dcf38ba9c3712d0cf0d2a33bc75b5d1e447febed19f3cbc8b6491e",
+        "outpoint": "736afbef9544c1b534e0d62f9613407597d8f49841c0732b229be129ce91e3b6:0",
+        "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
+        "proof_bytes": 223290,
+        "proof_verify_seconds": 0.012796,
+        "spend_observation": "unknown",
+        "trusted_tip": {
+          "block_hash": "2abcebb0e65ae633dd938e4b0bc1c85e779bb3d7e6481577de6df436c4bad6d9",
+          "height": 116
+        },
+        "zk_lineage": "verified"
+      },
+      "recipient_extra_ancestor_transactions": 0,
+      "recipient_packet_bytes": 234906
+    },
+    {
+      "case": "payment-0",
+      "current_tx_bytes": 34192,
+      "inclusion_bytes": 643,
+      "parents": [
+        {
+          "outpoint": "736afbef9544c1b534e0d62f9613407597d8f49841c0732b229be129ce91e3b6:0",
+          "verified_receipt_sha256": "c02ad360fc879d026a9890232b68692aefe2562a2fd2d7e3e55932c3abbc044d"
+        }
+      ],
+      "proof_reused": false,
+      "proving": {
+        "execute_seconds": 0.079565965,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "journal": "937b2a8b56ec86de97d22b9410610dfc681719fbbfef4840decbc8be595bf278",
+        "parent_receipt_bytes": [
+          223290
+        ],
+        "private_witness_bytes": 44962,
+        "prove_seconds": 217.281829375,
+        "provided_parent_receipts": 1,
+        "segments": 1,
+        "status": "proved_and_verified",
+        "successor_receipt_bytes": 223290,
+        "user_cycles": 355713
+      },
+      "r0vm_sampled_peak_rss_kib": 4819176,
+      "receipt_file": "payment-0.lineage-receipt.bin.xz",
+      "receipt_sha256": "d1c1b52efbed85c45f318809ad05ba836b8c9e5aea351e8f8d76b7c044820ca0",
+      "recipient": {
+        "chained_receipt_recursion": "verified",
+        "colored_sats": 10000,
+        "confirmation_basis": "local_active_tip",
+        "confirmations": 9,
+        "height": 108,
+        "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+        "inclusion": "verified",
+        "issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
+        "journal": "937b2a8b56ec86de97d22b9410610dfc681719fbbfef4840decbc8be595bf278",
+        "outpoint": "3fa28b8f94f813ec5f9a8c21262772ca99365bc51fef73812060333c25353182:0",
+        "owner_key": "0354b960f6092fdb97ea5122cb140addee06d30b27c7e33b9fc855bd0e1f7c0926",
+        "proof_bytes": 223290,
+        "proof_verify_seconds": 0.012311,
+        "spend_observation": "unknown",
+        "trusted_tip": {
+          "block_hash": "2abcebb0e65ae633dd938e4b0bc1c85e779bb3d7e6481577de6df436c4bad6d9",
+          "height": 116
+        },
+        "zk_lineage": "verified"
+      },
+      "recipient_extra_ancestor_transactions": 0,
+      "recipient_packet_bytes": 258125
+    }
+  ],
+  "through": "hop-5",
+  "trusted_header_pins": {
+    "116": "2abcebb0e65ae633dd938e4b0bc1c85e779bb3d7e6481577de6df436c4bad6d9"
+  }
+}

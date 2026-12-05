@@ -25,6 +25,7 @@ VERSIONS = Path(__file__).resolve().parents[1] / "versions"
 ARCHIVE = VERSIONS / "v0.1.1"
 BASE_RELEASE = VERSIONS / "v0.1.2"
 BATCH_RELEASE = VERSIONS / "v0.1.3"
+SERIES_RELEASE = VERSIONS / "v0.1.4"
 CHECKPOINT_VERIFY = os.environ.get("CR_CHECKPOINT_VERIFY")
 RENEWAL_ID = bytes.fromhex("9022767c511543096f1ecb0948050b33aca5809bedbe5fa0b9c780e86fb899d2")
 BRANCH_HEADERS = {
@@ -330,19 +331,22 @@ class LineageRelayResumeTest(unittest.TestCase):
             checkpoint_verify=Path(CHECKPOINT_VERIFY).resolve(),
         )
 
+    def batch_args(self, archive, output, through):
+        images = json.loads((archive / "lineage-profile.json").read_bytes())
+        return Namespace(
+            output=output, through=through, archive=archive, profile=archive / "settlement-profile.json",
+            active_headers=archive / "trusted-regtest-headers.json",
+            base_image_id=bytes.fromhex(images["guest_image_id"]), base_receipt=None,
+            renewal_image_id=bytes.fromhex(images["renewal_guest_image_id"]), renewal_host=None,
+            r0vm=None, renewal_image=None, checkpoint_verify=Path(CHECKPOINT_VERIFY).resolve(),
+        )
+
     def test_archived_cr03_receipts_replay_through_the_two_parent_merge(self):
-        images = json.loads((BATCH_RELEASE / "lineage-profile.json").read_bytes())
         pins_file = BATCH_RELEASE / "trusted-regtest-headers.json"
         pins = load_headers(pins_file)
         tip_height = max(pins)
         with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
-            args = Namespace(
-                output=Path(directory) / "relay", through="merge", archive=BATCH_RELEASE,
-                profile=BATCH_RELEASE / "settlement-profile.json", active_headers=pins_file,
-                base_image_id=bytes.fromhex(images["guest_image_id"]), base_receipt=None,
-                renewal_image_id=bytes.fromhex(images["renewal_guest_image_id"]), renewal_host=None,
-                r0vm=None, renewal_image=None, checkpoint_verify=Path(CHECKPOINT_VERIFY).resolve(),
-            )
+            args = self.batch_args(BATCH_RELEASE, Path(directory) / "relay", "merge")
             report = run_relay(args)
             self.assertTrue(report["complete"])
             self.assertEqual(tuple(step["case"] for step in report["steps"]),
@@ -360,6 +364,22 @@ class LineageRelayResumeTest(unittest.TestCase):
                     self.assertEqual(recipient["spend_observation"], "unknown")
                     self.assertEqual(recipient["zk_lineage"], "verified")
                     self.assertEqual(step["recipient_extra_ancestor_transactions"], 0)
+
+    def test_other_issuance_receipt_with_the_same_image_amount_and_holder_is_rejected(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            output = Path(directory)
+            series = self.batch_args(SERIES_RELEASE, output / "series", "issuance")
+            batch = self.batch_args(BATCH_RELEASE, output / "batch", "issuance")
+            current = run_relay(series)["steps"][0]["recipient"]
+            other = run_relay(batch)["steps"][0]["recipient"]
+            self.assertEqual((current["image_id"], current["colored_sats"], current["owner_key"]),
+                             (other["image_id"], other["colored_sats"], other["owner_key"]))
+            self.assertNotEqual(current["issuance_anchor"], other["issuance_anchor"])
+            series.output = output / "wrong"
+            series.base_receipt = BATCH_RELEASE / "issuance-receipt.bin.xz"
+            with self.assertRaisesRegex(ValueError, "different checkpoint digest"):
+                run_relay(series)
+            self.assertFalse((series.output / "issuance-0/receipt.bin").exists())
 
     def test_valid_receipt_resumes_with_a_fresh_recipient_after_metadata_is_lost(self):
         with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
