@@ -147,36 +147,49 @@ def run(args):
 
     out = args.output
     out.mkdir()
-    request = read(args.successor_report / "demo-continuing-payment.input.json")
-    reference = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
-    verdict = validate_spend(request)
-    require(reference.txid() == SUCCESSOR_PAYMENT and verdict["status"] == "accepted"
-            and verdict["txid"] == reference.txid() and len(reference.outputs) == 2,
-            "expected the independently checked #243 payment")
-    reference_report = read(args.successor_report / "token-lock-successors.json")
-    require(reference_report["cases"]["payment"]["txid"] == reference.txid(),
-            "successor report and raw payment differ")
-    output_hash = hash256(b"".join(o.serialize() for o in reference.outputs))
-    holder = fixture_key("r1")
+    os.environ["PYTHONPATH"] = str(args.toolchain / "src")
+    if args.issued_first_payment:
+        from demo70_issued_fixture import construct_issuance, issuer_profile, receive_issued, successors
+
+        profile = issuer_profile(read(ACCEPTANCE / "lifecycle-profile.json"))
+        identity = bytes.fromhex(digest(profile))
+        outputs = successors(args.toolchain, out, profile, identity)
+        previous_sats = profile["previous_satoshis"]
+        holder = fixture_key(profile["mint_holder"])
+    else:
+        request = read(args.successor_report / "demo-continuing-payment.input.json")
+        reference = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
+        verdict = validate_spend(request)
+        require(reference.txid() == SUCCESSOR_PAYMENT and verdict["status"] == "accepted"
+                and verdict["txid"] == reference.txid() and len(reference.outputs) == 2,
+                "expected the independently checked #243 payment")
+        reference_report = read(args.successor_report / "token-lock-successors.json")
+        require(reference_report["cases"]["payment"]["txid"] == reference.txid(),
+                "successor report and raw payment differ")
+        outputs = reference.outputs
+        previous_sats = PREVIOUS_SATS
+        holder = fixture_key("r1")
+
+    output_hash = hash256(b"".join(o.serialize() for o in outputs))
     holder_pubkey = holder.verifying_key.to_string("compressed")
     suffix = push(holder_pubkey) + asm("OP_CHECKSIGVERIFY") + push(PUBLIC) + asm("OP_CHECKSIG")
-    profile = {"id": PROFILE, "approval": "test-only", "candidate_input_units": 40,
-               "successor_units": [39, 1], "candidate_holder_key": holder_pubkey.hex(),
-               "base_policy_sha256": reference_report["candidate"]["base_policy_sha256"],
-               "ordered_outputs_sha256d": output_hash.hex(),
-               "successor_policy_sha256": reference_report["candidate_sha256"],
-               "previous_satoshis": PREVIOUS_SATS, "script_code_sha256": sha256(suffix).hexdigest()}
-    identity = bytes.fromhex(digest(profile))
-    template_tx = Transaction((Input(bytes(32), 0),), reference.outputs)
-    template = bytearray(preimage_all(template_tx, 0, PREVIOUS_SATS, suffix))
+    if not args.issued_first_payment:
+        profile = {"id": PROFILE, "approval": "test-only", "candidate_input_units": 40,
+                   "successor_units": [39, 1], "candidate_holder_key": holder_pubkey.hex(),
+                   "base_policy_sha256": reference_report["candidate"]["base_policy_sha256"],
+                   "ordered_outputs_sha256d": output_hash.hex(),
+                   "successor_policy_sha256": reference_report["candidate_sha256"],
+                   "previous_satoshis": previous_sats, "script_code_sha256": sha256(suffix).hexdigest()}
+        identity = bytes.fromhex(digest(profile))
+    template_tx = Transaction((Input(bytes(32), 0),), outputs)
+    template = bytearray(preimage_all(template_tx, 0, previous_sats, suffix))
     require(len(template) == 227, "unexpected ForkID preimage length")
     template[4:36] = bytes(32)
     zkey, vk, dimensions, parameters = compile_and_setup(args, out, template, identity)
 
-    os.environ["PYTHONPATH"] = str(args.toolchain / "src")
     lock, linker = link_lock(args.toolchain, out, vk, suffix, {
         "policy-packet": b"".join(value.to_bytes(16, "little") for value in limb_values(identity)),
-        "output-hash": output_hash, "previous-amount": amount(PREVIOUS_SATS),
+        "output-hash": output_hash, "previous-amount": amount(previous_sats),
         "holder-key": holder_pubkey, "binding-key": PUBLIC,
     })
     code_offset = len(lock) - len(suffix)
@@ -218,14 +231,14 @@ def run(args):
             public_signals(public.read_bytes()), proof.read_text(), sources=linker.inputs))
         return packet, proof, public, proof_seconds
 
-    def script_spend(name, parent, tx, packet, proof, public, *, rejected=False):
+    def script_spend(name, parent, tx, packet, proof, public, *, rejected=False, context=CONTEXT):
         preimage = executing_preimage(tx, parent)
         signature = holder.sign_digest_deterministic(hash256(preimage), hashfunc=sha256,
                                                      sigencode=sigencode_der_canonize)
         tx = tx.with_script(0, push(signature + b"\x41") + push(preimage) + packet)
         require(executing_preimage(tx, parent) == preimage, "inserted proof changed the final executing view")
         data = {"schema": "4thgraph.spend-request/1", "transaction_hex": tx.serialize().hex(),
-                "parents": [parent.serialize().hex()], **CONTEXT}
+                "parents": [parent.serialize().hex()], **context}
         write(out / f"{name}.input.json", data)
         result = validate_spend(data)
         write(out / f"{name}.script.json", result)
@@ -238,23 +251,39 @@ def run(args):
                     proof_sha256=checksum(proof), executing_preimage_sha256d=hash256(preimage).hex(),
                     successor_outpoints=[Outpoint(tx.txid_wire(), i).text() for i in range(len(tx.outputs))])
 
-    cases = {}
-    fixtures = []
-    for index, name in enumerate(("first", "second"), 1):
-        parent = Transaction((Input(bytes([index]) * 32, 0),), (Output(PREVIOUS_SATS, lock),))
-        tx = draft(parent, reference.outputs)
+    cases, controls, issuance = {}, {}, {}
+    if args.issued_first_payment:
+        bootstrap, parent, issued_cases = construct_issuance(args.toolchain, out, profile, identity, lock)
+        tx = draft(parent, outputs)
+        name = "first-issued-payment"
         packet, proof, signals, elapsed = prove(name, parent, tx)
-        cases[name] = script_spend(name, parent, tx, packet, proof, signals)
-        cases[name]["witness_and_prove_seconds"] = elapsed
-        fixtures.append((parent, tx, packet, proof, signals))
+        context = {**CONTEXT, "spend_height": 6, "utxo_heights": [5]}
+        delivered = script_spend(name, parent, tx, packet, proof, signals, context=context)
+        delivered["witness_and_prove_seconds"] = elapsed
+        anchor = Outpoint(bootstrap.txid_wire(), 0).text()
+        cases = {**issued_cases, name: delivered}
+        issuance = receive_issued(out, anchor, outputs)
+        controls = {"mint_wrong_signer": cases["mint-wrong-signer"]["script"],
+                    "mint_wrong_output": cases["mint-wrong-output"]["script"],
+                    "mismatched_mint_parent": issuance["mismatched_mint_parent"]}
+    else:
+        fixtures = []
+        for index, name in enumerate(("first", "second"), 1):
+            parent = Transaction((Input(bytes([index]) * 32, 0),), (Output(previous_sats, lock),))
+            tx = draft(parent, outputs)
+            packet, proof, signals, elapsed = prove(name, parent, tx)
+            cases[name] = script_spend(name, parent, tx, packet, proof, signals)
+            cases[name]["witness_and_prove_seconds"] = elapsed
+            fixtures.append((parent, tx, packet, proof, signals))
 
-    require(cases["first"]["public_inputs"] != cases["second"]["public_inputs"], "two instances need distinct views")
-    _, _, first_packet, first_proof, _ = fixtures[0]
-    parent, tx, _, _, second_signals = fixtures[1]
-    rejected_offline = command(args.snarkjs, "groth16", "verify", vk, second_signals, first_proof, cwd=out, expected=1)
-    require("Invalid proof" in rejected_offline, "unexpected offline rejection reason")
-    cases["mismatched-proof"] = script_spend("mismatched-proof", parent, tx, first_packet, first_proof,
-                                            second_signals, rejected=True)
+        require(cases["first"]["public_inputs"] != cases["second"]["public_inputs"], "two instances need distinct views")
+        _, _, first_packet, first_proof, _ = fixtures[0]
+        parent, tx, _, _, second_signals = fixtures[1]
+        rejected_offline = command(args.snarkjs, "groth16", "verify", vk, second_signals, first_proof, cwd=out, expected=1)
+        require("Invalid proof" in rejected_offline, "unexpected offline rejection reason")
+        cases["mismatched-proof"] = script_spend("mismatched-proof", parent, tx, first_packet, first_proof,
+                                                second_signals, rejected=True)
+        controls["mismatched_proof_offline"] = "rejected"
     altered = draft(parent, (tx.outputs[0], replace(tx.outputs[1], value=tx.outputs[1].value - 1)))
     witness("changed-output", executing_preimage(altered, parent), expected=1)
     report = dict(schema="4thgraph.spv-token.same-spend-evidence/1", scope="isolated fixed transfer test only",
@@ -262,15 +291,29 @@ def run(args):
                   reference_successor_payment=SUCCESSOR_PAYMENT, public_fields=FIELDS,
                   circuit=dimensions, parameters=parameters, verifier_script_sha256=sha256(lock).hexdigest(),
                   verifier_script_bytes=len(lock), script_code_offset=code_offset, cases=cases,
-                  controls={"mismatched_proof_offline": "rejected", "changed_output_witness": "rejected"},
+                  controls={**controls, "changed_output_witness": "rejected"},
                   chain_inclusion="not_run", recursive_lineage="not_run")
+    if args.issued_first_payment:
+        del report["reference_successor_payment"]
+        report.update(scope="anchored first issuance and fixed proof-enforcing payment; isolated test only",
+                      issuance=issuance, ordered_outputs_sha256d=output_hash.hex())
+        report["successors"] = [
+            {"outpoint": point, "holder": owner, "units": units, "satoshis": output.value,
+             "lock_sha256": sha256(output.script).hexdigest(), "requires_same_spend_proof": False}
+            for point, owner, units, output in zip(cases["first-issued-payment"]["successor_outpoints"],
+                                                  (profile["recipient"], profile["mint_holder"]),
+                                                  profile["successor_units"], outputs, strict=True)
+        ]
     write(out / "same-spend-report.json", report)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("output", "successor-report", "toolchain", "circom", "snarkjs", "ptau"):
+    for name in ("output", "toolchain", "circom", "snarkjs", "ptau"):
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve(), required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--successor-report", type=lambda p: Path(p).resolve())
+    source.add_argument("--issued-first-payment", action="store_true")
     parser.add_argument("--ptau-sha256", required=True)
     args = parser.parse_args()
     try:
