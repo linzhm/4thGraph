@@ -31,3 +31,11 @@ Omitting `-outer-dir` measures the compiled constraints and evaluation domain. T
 ```
 
 The receiver derives those four signals independently. Ownership, origin, inclusion and current unspent status each require their corresponding transaction, lineage or chain evidence. The outer key is for this experiment. [Cold-wallet acceptance #228](https://github.com/linzhm/4thGraph/issues/228)
+
+## Next cold-wallet check
+
+Generate the detached claim after the payment has been signed and its wire `txid` is fixed. Bind the authorized issuance anchor, policy, exact selected `txid:vout` and serialized token output to the recursive statement. At a renewal, authenticate the exact current input outpoint against the predecessor statement and check the current transaction and its successor state. A merge needs both distinct token input claims. The recipient selects the approved recursive verifier and checks the actual outpoint with inclusion and tip-scoped spend evidence. The first acceptance test should use a minted output and its first two on-chain payments, then reject a swapped parent, a different selected output and a different issuance anchor.
+
+## Measured run
+
+The source receipts verified against the recorded regtest headers at heights 120 and 128. The outer circuit compiled to 1,893,145 constraints and a `2^21` domain. Local test setup took 443.5 seconds on the four-CPU cloud environment. The two proof files were 292 bytes each and took 20.3 and 19.9 seconds to produce after setup. Both serialized proofs passed verification in a separate extracted directory with only the expected public signals and the locally pinned outer key. The solver rejected a swapped proof, altered policy limb and altered ForkID limb. The standalone verifier also rejected mismatched signals and an altered key pin.
