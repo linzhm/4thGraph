@@ -20,7 +20,7 @@ PROJECT = ACCEPTANCE.parent
 ROOT = PROJECT.parents[1]
 
 
-def export_management_operations(out, report):
+def export_operator_operations(out, report):
     from fourthgraph.bsv.script import script_operations
     from fourthgraph.bsv.transaction import Transaction
 
@@ -29,8 +29,11 @@ def export_management_operations(out, report):
         return push[1:-1].hex()
 
     operations = {}
-    stages = [("first-payment", "transfer", "holder"), ("freeze-carol", "freeze", "manager"),
-              ("unfreeze-carol", "unfreeze", "manager"), ("restored-holder-transfer", "transfer", "holder")]
+    if "lineages" in report:
+        stages = [(name, "transfer", "holder") for name in ("split-a", "split-b", "transfer-a", "transfer-b")]
+    else:
+        stages = [("first-payment", "transfer", "holder"), ("freeze-carol", "freeze", "manager"),
+                  ("unfreeze-carol", "unfreeze", "manager"), ("restored-holder-transfer", "transfer", "holder")]
     if "burn" in report:
         stages += [("partial-burn", "burn", "holder"), ("full-burn", "burn", "holder")]
     for name, action, role in stages:
@@ -66,7 +69,7 @@ def run(args):
     from fourthgraph.bsv.spend_validation import validate_spend
     from fourthgraph.bsv.transaction import Input, Outpoint, Output, Transaction, blob, hash256, preimage_all
     from fourthgraph.verification.bls12381.verifier import public_signals
-    from demo70_issued_fixture import compile_lock, construct_issuance, issuer_profile
+    from demo70_issued_fixture import compile_lock, construct_dual_issuance, construct_issuance, dual_issuer_profile, issuer_profile
     from lifecycle_profile import digest, fixture_key
 
     out = args.output
@@ -74,12 +77,16 @@ def run(args):
     os.environ["PYTHONPATH"] = str(args.toolchain / "src")
     regtest = None
     wallet_views = {}
-    profile = {
-        **issuer_profile(read(ACCEPTANCE / "lifecycle-profile.json")),
-        "id": "demo-70-issued-continuing-proof-v1",
+    manifest = read(ACCEPTANCE / "lifecycle-profile.json")
+    profile = dual_issuer_profile(manifest) if args.dual_issuance else issuer_profile(manifest)
+    profile.update({
         "continuation": "same_token_and_required_proof_companion_v1",
         "proof_funding_role": "proof-funding", "proof_funding_satoshis": VERIFIER_SATS,
-    }
+    })
+    if args.dual_issuance:
+        profile["burn_record_domain"] = BURN_DOMAIN
+    else:
+        profile["id"] = "demo-70-issued-continuing-proof-v1"
     if args.burn_lifecycle:
         profile.update(id="demo-70-issued-proof-burn-v1", burn_record_domain=BURN_DOMAIN)
     manager = fixture_key("manager")
@@ -109,7 +116,7 @@ def run(args):
     require(tuple(script_operations(verifier[:script_code_offset]))[-1] == asm("OP_CODESEPARATOR"),
             "companion lacks its compact signing anchor")
     verifier_field_hash = sha256(blob(verifier)).digest()
-    source, entry = ("token-proof-burns.fth", "continuing-proof-burn-token") if args.burn_lifecycle else (
+    source, entry = ("token-proof-burns.fth", "continuing-proof-burn-token") if args.burn_lifecycle or args.dual_issuance else (
         "token-proof-successors.fth", "continuing-proof-token")
     pins = {"policy-digest": identity, "verifier-script-field-sha256": verifier_field_hash}
     if args.management_lifecycle:
@@ -124,8 +131,23 @@ def run(args):
     def token_output(holder, units, sats, *, frozen=False):
         return Output(sats, push(state(holder, units, frozen=frozen)) + separator + token)
 
-    mint_lock = token_output(profile["mint_holder"], profile["issued_units"], profile["previous_satoshis"]).script
-    bootstrap, mint, cases = construct_issuance(args.toolchain, out, profile, identity, mint_lock, regtest=regtest)
+    if args.dual_issuance:
+        mint_locks = tuple(token_output(right["mint_holder"], right["units"], right["mint_sats"]).script
+                           for right in profile["rights"])
+        bootstrap, mints, cases = construct_dual_issuance(args.toolchain, out, profile, identity, mint_locks, regtest=regtest)
+    else:
+        mint_lock = token_output(profile["mint_holder"], profile["issued_units"], profile["previous_satoshis"]).script
+        bootstrap, mint, cases = construct_issuance(args.toolchain, out, profile, identity, mint_lock, regtest=regtest)
+    approved = Outpoint(bootstrap.txid_wire(), 0).text()
+    report = {
+        "schema": "4thgraph.spv-token.issued-proof-continuation/1", "scope": "isolated proof-required continuation test",
+        "profile": profile, "profile_sha256": identity.hex(), "toolchain_revision": LINKER,
+        "approved_anchor": approved, "public_fields": FIELDS, "circuit": dimensions, "parameters": params,
+        "token_code_sha256": sha256(token).hexdigest(), "token_code_bytes": len(token),
+        "verifier_sha256": sha256(verifier).hexdigest(), "verifier_bytes": len(verifier),
+        "verifier_script_field_sha256": verifier_field_hash.hex(), "terminal_requires_proof_companion": True,
+        "chain_inclusion": "not_run", "recursive_predecessor_proof": "not_run", "cases": cases,
+    }
     calculator = out / f"{CIRCUIT}_js/generate_witness.js"
     wasm = calculator.parent / f"{CIRCUIT}.wasm"
 
@@ -210,7 +232,8 @@ def run(args):
         if regtest:
             if expected == "accepted":
                 regtest.include(name, signed, parents, height=height)
-            elif name in {"frozen-holder-transfer", "full-burn-wrong-record"}:
+            elif name in {"frozen-holder-transfer", "full-burn-wrong-record", "transfer-b-missing-proof",
+                          "transfer-b-management-disallowed"}:
                 regtest.reject(name, signed)
         cases[name] = {"spend_request": f"{name}.input.json", "script": expected, "txid": signed.txid(),
                        "prevout": Outpoint(parent.txid_wire(), 0).text(),
@@ -225,6 +248,66 @@ def run(args):
         signed = replay(name, parent, material, height, packet, expected=expected)
         cases[name].update(proof_sha256=proof_sha, witness_and_prove_seconds=elapsed)
         return signed, packet
+
+    def replay_lineage(path, right_vout=0):
+        parent = bootstrap
+        for index, name in enumerate(path):
+            request = read(out / cases[name]["spend_request"])
+            spend = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
+            expected_vout = right_vout if index == 1 else 0
+            require(request["parents"][0] == parent.serialize().hex() and spend.inputs[0].txid == parent.txid_wire()
+                    and spend.inputs[0].vout == expected_vout, f"{name}: unexpected actual lineage input")
+            require(validate_spend(request)["status"] == "accepted", f"{name}: receiver replay rejected")
+            parent = spend
+
+    def finish():
+        if regtest:
+            for name, view in wallet_views.items():
+                write(out / f"{name}.view.json", view)
+            report.update(chain_inclusion="isolated-regtest-confirmed", node=regtest.fixture.evidence,
+                          node_rejections=regtest.rejections,
+                          wallet_views={name: f"{name}.view.json" for name in wallet_views})
+        write(out / "continuing-proof-report.json", report)
+
+    if args.dual_issuance:
+        splits = []
+        for index, (right, minted) in enumerate(zip(profile["rights"], mints, strict=True)):
+            holder = right["mint_holder"]
+            material = build_transfer(minted, holder, holder, right["units"], right["split_units"], index + 1)
+            split, _ = prove_spend(f'split-{right["id"]}', minted, material, 7 + index)
+            splits.append(split)
+
+        lineages, merge_inputs, change, received = {}, [], [], []
+        for index, (right, split) in enumerate(zip(profile["rights"], splits, strict=True)):
+            name, holder, units = right["id"], right["recipient"], right["split_units"]
+            material = build_transfer(split, right["mint_holder"], holder, units, units, index + 3)
+            if name == "b":
+                replay("transfer-b-missing-proof", split, material, 9 + index, b"", expected="rejected")
+                frozen = token_output(right["mint_holder"], units, split.outputs[0].value - 100, frozen=True)
+                attempted_freeze = build_spend(split, right["mint_holder"], units, FREEZE, (frozen,), index + 3,
+                                               signer=manager)
+                prove_spend("transfer-b-management-disallowed", split, attempted_freeze, 9 + index, expected="rejected")
+            receipt, _ = prove_spend(f"transfer-{name}", split, material, 9 + index)
+            received.append(receipt)
+            lineages[name] = ["genesis-right", f"authorized-mint-{name}", f"split-{name}", f"transfer-{name}"]
+            replay_lineage(lineages[name], right_vout=index)
+            merge_inputs.append({"outpoint": Outpoint(receipt.txid_wire(), 0).text(), "units": units,
+                                 "owner": fixture_key(holder).verifying_key.to_string("compressed").hex()})
+            change.append({"outpoint": Outpoint(split.txid_wire(), 1).text(), "units": right["change_units"],
+                           "owner": fixture_key(right["mint_holder"]).verifying_key.to_string("compressed").hex()})
+        if regtest:
+            for right, split, receipt in zip(profile["rights"], splits, received, strict=True):
+                wallet_views[f'transfer-{right["id"]}'] = regtest.wallet_view(receipt, 0)
+                wallet_views[f'change-{right["id"]}'] = regtest.wallet_view(split, 1)
+        terminal = merge_inputs + change
+        require(sum(row["units"] for row in terminal) == profile["issued_units"], "dual issuance supply differs")
+        require(len({row["outpoint"].split(":")[0] for row in merge_inputs}) == 2, "merge parents must be distinct")
+        report.update(scope="dual issued 70-unit pre-merge fixture", lineages=lineages, merge_inputs=merge_inputs,
+                      terminal=terminal, change=change, ordered_transactions=["genesis-right", "authorized-mint-a",
+                          "authorized-mint-b", "split-a", "split-b", "transfer-a", "transfer-b"])
+        report["operator_operations"] = export_operator_operations(out, report)
+        finish()
+        return
 
     def prove_burn_pair(parent, holder, height, seed):
         partial_outputs = burn_outputs(parent, holder, 18, 9, 9)
@@ -322,29 +405,8 @@ def run(args):
         require(second.outputs == (token_output("dave", 18, 1600),), "terminal recipient state differs")
         terminal.insert(0, {"outpoint": Outpoint(second.txid_wire(), 0).text(), "units": 18})
 
-    approved = Outpoint(bootstrap.txid_wire(), 0).text()
-    previous = approved
-    prior_wire = bootstrap.serialize().hex()
-    for name in ordered:
-        request = read(out / cases[name]["spend_request"])
-        pay = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
-        require(request["parents"][0] == prior_wire and
-                Outpoint(pay.inputs[0].txid, pay.inputs[0].vout).text() == previous,
-                f"{name}: receipt does not start from the selected lineage")
-        require(validate_spend(request)["status"] == "accepted", f"{name}: receiver replay rejected")
-        previous, prior_wire = Outpoint(pay.txid_wire(), 0).text(), pay.serialize().hex()
-
-    report = {
-        "schema": "4thgraph.spv-token.issued-proof-continuation/1", "scope": "isolated proof-required continuation test",
-        "profile": profile, "profile_sha256": identity.hex(), "toolchain_revision": LINKER,
-        "approved_anchor": approved, "lineage_replay": list(ordered), "public_fields": FIELDS,
-        "circuit": dimensions, "parameters": params, "token_code_sha256": sha256(token).hexdigest(),
-        "token_code_bytes": len(token), "verifier_sha256": sha256(verifier).hexdigest(),
-        "verifier_bytes": len(verifier), "verifier_script_field_sha256": verifier_field_hash.hex(),
-        "terminal": terminal,
-        "terminal_requires_proof_companion": True, "chain_inclusion": "not_run",
-        "recursive_predecessor_proof": "not_run", "cases": cases,
-    }
+    replay_lineage(ordered)
+    report.update(lineage_replay=ordered, terminal=terminal)
     if args.burn_lifecycle:
         report["scope"] = "isolated same-policy partial and full burn test"
     if burn is not None:
@@ -353,14 +415,8 @@ def run(args):
         scope = "isolated managed issuance through partial and full burn" if burn else (
             "isolated same-policy freeze, unfreeze and holder re-spend test")
         report.update(scope=scope, management=management,
-                      operator_operations=export_management_operations(out, report))
-    if regtest:
-        for name, view in wallet_views.items():
-            write(out / f"{name}.view.json", view)
-        report.update(chain_inclusion="isolated-regtest-confirmed", node=regtest.fixture.evidence,
-                      node_rejections=regtest.rejections,
-                      wallet_views={name: f"{name}.view.json" for name in wallet_views})
-    write(out / "continuing-proof-report.json", report)
+                      operator_operations=export_operator_operations(out, report))
+    finish()
 
 
 def main():
@@ -371,11 +427,13 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--burn-lifecycle", action="store_true", help="exercise partial and full burn under one proof policy")
     mode.add_argument("--management-lifecycle", action="store_true", help="exercise manager and holder transitions")
+    mode.add_argument("--dual-issuance", action="store_true", help="exercise both issuance rights and transfer both merge parents")
     parser.add_argument("--include-burns", action="store_true", help="burn the managed recipient's coin in two steps")
     parser.add_argument("--regtest", action="store_true", help="fund and mine the management fixture on an isolated regtest")
     args = parser.parse_args()
     try:
-        require(not args.regtest or args.management_lifecycle, "regtest requires --management-lifecycle")
+        require(not args.regtest or args.management_lifecycle or args.dual_issuance,
+                "regtest requires --management-lifecycle or --dual-issuance")
         require(not args.include_burns or args.management_lifecycle, "include-burns requires --management-lifecycle")
         require(command("git", "rev-parse", "HEAD", cwd=args.toolchain).strip() == LINKER
                 and not command("git", "status", "--porcelain", cwd=args.toolchain).strip(),
