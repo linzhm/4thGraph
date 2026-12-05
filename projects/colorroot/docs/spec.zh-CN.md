@@ -2,7 +2,7 @@
 
 [English](spec.en.md) · [SDK 需求](sdk.zh-CN.md) · [STAS 对照](stas-comparison.zh-CN.md)
 
-ColorRoot 是独立的 BSV 同质化资产实验。首版目标是在 SPV Token 的证明、认证和续证机制上运行一套固定的发行与转移策略。现有 SDK 构造和预检发行及转账，测试演示用 SPV Token 的验证器组件执行结算证明。
+ColorRoot 是独立的 BSV 同质化资产实验。现有 SDK 构造和预检发行及转账。测试演示使用 SPV Token 组件出具结算证明，并用其 RISC Zero 路径认证已确认输出的发行溯源。
 
 ## 策略与交易
 
@@ -35,8 +35,16 @@ ColorRoot 是独立的 BSV 同质化资产实验。首版目标是在 SPV Token 
 
 测试结算合约在 Script 中验证持有人签名、实际输入、染色聪数守恒及完整有序输出。后继锁的 Script 检查 33 字节公钥编码和压缩前缀，SDK 构造和收款还核对 secp256k1 曲线点。每笔转移另花费一个零聪验证器输出，证明承诺本笔的实际输入出点和完整输出。演示收款入口核对最终 `txid:vout`、锁、聪数、本笔结算证明和实际验证器见证。独立 regtest 回执记录区块包含、确认与带链尖的花费观察。 [运行结算演示](../demo/README.md) · [Forth 结算合约](../forth/settlement.fth)
 
-## 现有证据与接入缺口
+## 已确认输出的 zk 溯源
+
+出证者把本地保存的定稿交易交给 RISC Zero 3.1.0 guest。Guest 重算每笔实际 txid，从目标出点沿每个实际代币输入回溯，核对发行锚、初始供应、持有人锁、花费角色和染色聪数守恒。合并时验证两条分支，并拒绝在交易图中重复消耗任何染色出点。普通手续费和零聪验证器位由真实前序输出认证。
+
+收款人核对本机批准的 image ID、发行锚和规则、预期金额、公钥及精确出点。收款入口只消费当前原文、zk 收据及 Merkle 包含证据。区块哈希由收款人采用的有效 BSV 链提供。发行者及持有人签名、UTXO 可用性和双花约束由该链的共识验证提供。回执另行保留当前花费观察，历史包含证据不能确定当前未花费状态。 [运行溯源演示](../demo/lineage.md)
+
+出证当前使用有界交易图，最多 64 笔输入材料和 8 MiB 私有数据。续证由出证者重新读取需要的交易。只继承上一跳收据进行递归续证仍待接入。
+
+## 组件兼容性
 
 归档兼容性检查使用 SPV Token 已归档的两份 Groth16 BLS12-381 证明和固定 VK。4thGraph 通过正确公开输入并拒绝互换输入。归档入口重放两笔交易的全部 Script，并核对第二笔花费第一笔的指定输出。 [归档检查](../reference/check_spv_archive.py)
 
-发行溯源仍待接入。该证明需要认证从获准发行到精确收款出点的关系，并在异父合并时认证实际两份前序凭证。结算演示的 Groth16 电路只承诺当前交易，回执的递归溯源状态为 `not_run`。 [SPV Token 配置 #230](https://github.com/linzhm/4thGraph/issues/230) · [证明制品 #228](https://github.com/linzhm/4thGraph/issues/228)
+结算演示的 Groth16 电路承诺当前交易。其回执的递归溯源状态为 `not_run`。 [SPV Token 配置 #230](https://github.com/linzhm/4thGraph/issues/230) · [证明制品 #228](https://github.com/linzhm/4thGraph/issues/228)

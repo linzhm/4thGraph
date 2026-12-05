@@ -1,0 +1,13 @@
+{
+  "guest_image": {
+    "bytes": 314512,
+    "file": "lineage-image.bin.xz",
+    "sha256": "89c273498650c7f9b65257b0823680c957d862c84a551f990c35b5adb04a55e7"
+  },
+  "guest_image_id": "fc6cea22266213c2e4ff68f441d0385fb63ecedd84a07ef1b20cc126d53202c2",
+  "network": "bsv-regtest",
+  "risc_zero_version": "3.1.0",
+  "scope": "archived development fixture for confirmed output lineage",
+  "settlement_profile": "../v0.1.1/settlement-profile.json",
+  "spv_tool_revision": "11c919ab9f87de22ddbbb94bf701f61f6ab2d874"
+}

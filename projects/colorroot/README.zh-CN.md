@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# ColorRoot v0.1.1
+# ColorRoot v0.1.2
 
 [English](README.md) · [4thGraph](../../README.zh-CN.md) · [项目目录](../README.zh-CN.md) · [版本](versions/index.json)
 
@@ -20,17 +20,18 @@
 | `reference/zk_handoff.py` | 核对已批准的交易正文和实际输入角色，再交给共用分离式凭证验证器。 |
 | `reference/check_spv_archive.py` | 通过共用密码学与交易检查复验固定的 SPV Token 归档。 |
 | `demo/lifecycle.py` | 在 Script 回放或独立 regtest 中执行测试发行和要求 Groth16 证明的转账。 |
+| `demo/lineage.py` | 构造发送者的私有溯源见证，或用 RISC Zero 收据核验已确认的输出。 |
 
 ## 算法与执行
 
-1 染色 sat 等于 1 CR。结算演示核对实际收款出点和本笔花费证明，发行溯源待接入。
+1 染色 sat 等于 1 CR。结算合约绑定实际输入和有序输出，已确认收款用分离式 RISC Zero 收据认证发行溯源。
 [协议](docs/spec.zh-CN.md) · [SDK 需求](docs/sdk.zh-CN.md)
 
 ## 复现方法
 
 ```sh
-PYTHONPATH=src:projects/colorroot/demo python -c 'from contract import script_code; print(len(script_code()))'
-PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo
+cargo build --locked --manifest-path projects/colorroot/demo/lineage_guest/Cargo.toml
+PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo -p 'test_lineage*.py'
 ```
 
 在仓库根目录运行本地 Forth 校验。复验归档需要
@@ -43,4 +44,4 @@ PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s proje
 PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
 ```
 
-[运行结算演示](demo/README.md) · [复现原始交易对照](docs/stas-comparison.zh-CN.md)
+[运行结算演示](demo/README.md) · [验证发行溯源收据](demo/lineage.md) · [复现原始交易对照](docs/stas-comparison.zh-CN.md)

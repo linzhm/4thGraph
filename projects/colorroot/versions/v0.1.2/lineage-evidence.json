@@ -1,0 +1,52 @@
+{
+  "header_evidence": "Block hashes observed under the active tip of the original isolated BSV Node 1.2.3 run.",
+  "issuance": {
+    "controls": {
+      "reuse_for_different_confirmed_payment_same_sats": "rejected",
+      "wrong_guest_image": "rejected",
+      "wrong_owner": "rejected",
+      "wrong_sats": "rejected"
+    },
+    "guest_execution": {
+      "padded_cycles": 524288,
+      "segments": 1
+    },
+    "outpoint": "3f3d532fb252029c98fb4cbce3d7096431cd5c7608fe5755506457fbbaed036d:0",
+    "private_witness_bytes": 26146,
+    "proof": {
+      "bytes": 223290,
+      "file": "issuance-receipt.bin.xz",
+      "sha256": "3b9b782562e98f3a689bce69857faae3c4c707c6a83825520f3d32c6fb8a5115"
+    },
+    "proof_time_seconds": 185.59,
+    "recipient": {
+      "chained_receipt_recursion": "not_run",
+      "colored_sats": 10000,
+      "height": 104,
+      "image_id": "fc6cea22266213c2e4ff68f441d0385fb63ecedd84a07ef1b20cc126d53202c2",
+      "inclusion": "verified",
+      "issuance_anchor": "0d3f78d89a008a05a78f7c77f05d601b2cee164b5bd8d9045357aa69400dd925:0",
+      "journal": "be288c67b9140dade835115dae8201f467381a4ab533ddbf90170e08e7b8cc3c",
+      "outpoint": "3f3d532fb252029c98fb4cbce3d7096431cd5c7608fe5755506457fbbaed036d:0",
+      "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
+      "proof_bytes": 223290,
+      "proof_verify_seconds": 0.012695,
+      "spend_observation": "unknown",
+      "zk_lineage": "verified"
+    },
+    "witness_transactions": 3
+  },
+  "merge_native_replay": {
+    "guest_execution": {
+      "missing_left_parent": "rejected before proof emission",
+      "missing_right_parent": "rejected before proof emission",
+      "padded_cycles": 23068672,
+      "segments": 22
+    },
+    "journal": "ede73c70e8e5faf1d64e7cbe9479b52a0a23ef8667b9d73958bfc4778aafaad7",
+    "outpoint": "bf8bd95cae7f21c3ab177d5bdef791d7ff52af59b4563b19d5e82cb645d1821a:0",
+    "private_witness_bytes": 4648101,
+    "witness_transactions": 21
+  },
+  "network": "bsv-regtest"
+}

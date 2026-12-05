@@ -1,0 +1,12 @@
+{
+  "version": "0.1.2",
+  "previous": "0.1.1",
+  "status": "development-confirmed-lineage",
+  "scope": "Detached zkVM proof of a confirmed ColorRoot output's bounded ancestry, using the SPV Token RISC Zero tooling. Renewal from a previous receipt alone is pending.",
+  "artifacts": ["lineage-image.bin.xz", "lineage-profile.json"],
+  "fixtures": ["issuance-inclusion.json", "issuance-receipt.bin.xz", "issuance-transaction.bin.xz", "trusted-regtest-headers.json"],
+  "evidence": ["lineage-evidence.json"],
+  "integration": "demo/lineage.md",
+  "build": "cargo build --locked --manifest-path projects/colorroot/demo/lineage_guest/Cargo.toml",
+  "verify": "PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo -p 'test_lineage*.py'"
+}

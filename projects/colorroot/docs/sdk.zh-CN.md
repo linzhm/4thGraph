@@ -35,7 +35,11 @@ PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s proje
 
 在包含 #226 共用接口的工作树运行时，测试会进入共用验证器分支。夹具证明状态为不可用。共用接口另行记录 Script 执行和链上观察。 [交接测试](../reference/test_zk_handoff.py) · [共用接口 #226](https://github.com/linzhm/4thGraph/pull/226)
 
-## 发行溯源验收
+## 已确认输出的溯源接口
+
+`verify_confirmed_receipt` 接受指定出点、金额和持有人公钥，并验证本笔原文、RISC Zero 证明和采用链包含证据。出证端用 `encode_witness` 提交所需交易。两个接口分别使用本地批准的发行策略和 guest image ID。 [确认与出证演示](../demo/lineage.md)
+
+## 递归续证验收
 
 1. 固定匹配的 ColorRoot 电路和获准证明配置，完成一次发行和两笔连续全额付款。收款人各自从空存储验凭证，R1 用真实收到的币转付给 R2。
 2. 补齐付款加代币找零和异父合并。正例以相同锚、各自持有人、全部实际输入为准。反例覆盖同模板同金额的异锚币、错误或重复出点、缺前序凭证、错签、超发一单位、额外输出、互换声明和替换 VK。回执标明失败检查与对应实际槽位。

@@ -29,6 +29,10 @@ PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s proje
 
 The shared verifier test runs when the checkout includes the detached-receipt module merged to `dev` in #226. The fixture reports proof unavailable. The shared interface also reports Script execution and chain observation independently. [Shared handoff tests](../reference/test_zk_handoff.py)
 
-## Issuance provenance acceptance
+## Confirmed provenance API
+
+`verify_confirmed_receipt` checks the expected outpoint, amount and holder key against the current raw transaction, the RISC Zero receipt and inclusion evidence from an adopted BSV chain. The prover uses `encode_witness` to supply the needed transaction bytes. Both paths use a locally approved issuance policy and guest image ID. [Prove and verify a confirmed output](../demo/lineage.md)
+
+## Receipt renewal acceptance
 
 The remaining work needs a matching ColorRoot circuit and approved proof profile for issuance, two successive single-coin payments, split and a merge of separately transferred parents. Verify and renew in isolated recipient wallets, report inclusion and spend observations separately, and measure five equal-shape hops. Exercise the false-anchor, incorrect-outpoint, duplicate-outpoint, missing-proof, wrong-signature, inflation, extra-output, swapped-statement and substituted-VK controls at their actual slots.

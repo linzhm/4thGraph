@@ -1,6 +1,6 @@
 # ColorRoot settlement demo
 
-[协议](../docs/spec.zh-CN.md) · [Protocol](../docs/spec.en.md) · [Proof build](proof/README.md)
+[协议](../docs/spec.zh-CN.md) · [Protocol](../docs/spec.en.md) · [Proof build](proof/README.md) · [Confirmed issuance provenance](lineage.md)
 
 One colored satoshi is one CR. The demo issues a single 10,000-satoshi colored output. It makes a full payment and spends the exact received outpoint, splits the balance into 4,000 and 6,000 satoshis, transfers both outputs independently, and merges the resulting outputs back into 10,000 satoshis. Each holder signs their own input. The P2PKH sponsor pays the settlement fee and receives its ordinary BSV change. Each payment uses a separately funded zero-satoshi Groth16 verifier input.
 
@@ -22,7 +22,7 @@ Use a fresh output directory for each run. Add `--quick` to stop after the two c
 
 BSV Node 1.2.3 mined all seven colored-output transactions. The issue transaction was 13,013 bytes, the full payment was 323,431 bytes, the split was 348,779 bytes and the merge was 1,279,348 bytes. The split and merge kept 10,000 colored satoshis. The current-spend proof circuit used 252,824 constraints in a domain of 262,144. [Regtest report](../versions/v0.1.1/regtest.json) · [Raw transactions](../versions/v0.1.1/transactions.json.xz) · [Proof build](../versions/v0.1.1/proof-build.json)
 
-The settlement proof covers the actual ordered outpoints and ForkID ALL view of the current spend. A recipient can check the paid output, this proof and the actual verifier witness with no local transaction history. The standalone receipt runs the companion Script only. It reports complete-input validation and recursive issuance provenance as `not_run`. The CLI takes the expected outpoint, quantity and owner's key from the recipient, and the verifier profile and VK from local test configuration.
+The settlement proof covers the actual ordered outpoints and ForkID ALL view of the current spend. A recipient can check the paid output, this proof and the actual verifier witness with no local transaction history. The settlement receipt runs the companion Script and reports complete-input validation and recursive issuance provenance as `not_run`. The confirmed provenance path uses a separate RISC Zero receipt. [Verify a provenance receipt](lineage.md)
 
 ```bash
 demo=projects/colorroot/workspace/settlement-offline

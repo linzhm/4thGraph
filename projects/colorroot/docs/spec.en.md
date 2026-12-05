@@ -2,7 +2,7 @@
 
 [简体中文](spec.zh-CN.md) · [SDK requirements](sdk.en.md) · [STAS comparison](stas-comparison.zh-CN.md)
 
-ColorRoot is a BSV fungible-asset experiment with its own fixed issuance and transfer policy. It targets the SPV Token proof, authentication and renewal path. The SDK builds and checks issuance and transfers. The test demo uses SPV Token verifier components for the settlement proof.
+ColorRoot is a BSV fungible-asset experiment with its own fixed issuance and transfer policy. The SDK builds and checks issuance and transfers. The demo uses SPV Token verifier components for settlement and its RISC Zero proof path for confirmed issuance provenance.
 
 The initial profile uses regtest, one asset and an initial supply of 10,000 colored satoshis. One colored satoshi is one CR. The exact token output value represents its quantity, using the standard eight-byte little-endian BSV amount field. The locally configured issuance outpoint and issuer key authorize the first output. The fresh profile must also identify the compiled contract and approved proof configuration.
 
@@ -27,4 +27,10 @@ The handoff requires the finalized transaction to match the audited body and con
 
 The test covenant checks holder signatures, actual inputs, colored-value conservation and the complete ordered outputs in Script. Script checks the successor holder key's 33-byte encoding and compressed prefix. The SDK and recipient additionally check the secp256k1 point. Each transfer also spends a zero-satoshi verifier output. Its proof commits to the actual input outpoints and outputs of the current payment. The demo receiver checks the finalized `txid:vout`, script, amount, settlement proof and actual verifier witness. A separate regtest report verifies block inclusion and records current spend observations with their chain tip. [Settlement demo](../demo/README.md) · [Forth covenant](../forth/settlement.fth)
 
-The archive harness checks two historical SPV Token Groth16 proofs with the pinned historical key, rejects swapped public inputs and replays every input of both historical payments. Issuance provenance remains pending. Its proof must authenticate the authorized issuance and both actual predecessor receipts in a merge. The demo's Groth16 circuit commits to the current transaction. Its receipt records recursive provenance as `not_run`. [Archive check](../reference/check_spv_archive.py) · [Executable profile #230](https://github.com/linzhm/4thGraph/issues/230) · [Proof artifacts #228](https://github.com/linzhm/4thGraph/issues/228)
+## Confirmed issuance provenance
+
+The RISC Zero 3.1.0 guest recomputes the actual transaction IDs, follows every colored input of the selected output and authenticates the issuance anchor, fixed supply, locks, roles and amount conservation. A merge traverses both paths. The guest rejects duplicate colored spends anywhere in the graph. It authenticates the ordinary fee sponsor and zero-satoshi verifier using the actual previous outputs.
+
+The recipient supplies a locally approved image and policy, exact outpoint, amount and holder key. Verification reads the current transaction, proof and Merkle inclusion data. The recipient's adopted BSV chain supplies the trusted block hash and establishes consensus validity, including issuer and holder signatures and UTXO rules. The receipt reports active spend observations separately. The prover reads a bounded graph of at most 64 transactions and 8 MiB of private input. Renewal from the previous receipt alone remains pending. [Provenance demo](../demo/lineage.md)
+
+The historical harness checks the SPV Token Groth16 archive. The demo's separate settlement Groth16 circuit commits to the current transaction and reports recursive provenance as `not_run`. [Archive check](../reference/check_spv_archive.py)

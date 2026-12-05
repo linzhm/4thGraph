@@ -31,16 +31,20 @@ entry_points:
     description:
       en: Execute a test issuance and Groth16-required transfers in Script or on an isolated regtest node.
       zh-CN: 在 Script 回放或独立 regtest 中执行测试发行和要求 Groth16 证明的转账。
+  - name: demo/lineage.py
+    description:
+      en: Prepare a sender's private lineage witness or verify a confirmed output with a RISC Zero receipt.
+      zh-CN: 构造发送者的私有溯源见证，或用 RISC Zero 收据核验已确认的输出。
 sections:
   algorithm:
     en:
       - |-
-        A colored satoshi is one CR. The settlement demo verifies the exact received
-        output and the proof of the current spend. The full issuance provenance
-        statement is pending. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sdk.en.md)
+        A colored satoshi is one CR. The settlement covenant binds actual inputs and
+        ordered outputs. A detached RISC Zero receipt authenticates the issuance lineage
+        of a confirmed output. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sdk.en.md)
     zh-CN:
       - |-
-        1 染色 sat 等于 1 CR。结算演示核对实际收款出点和本笔花费证明，发行溯源待接入。
+        1 染色 sat 等于 1 CR。结算合约绑定实际输入和有序输出，已确认收款用分离式 RISC Zero 收据认证发行溯源。
         [协议](docs/spec.zh-CN.md) · [SDK 需求](docs/sdk.zh-CN.md)
   reproduction:
     en:
@@ -56,7 +60,7 @@ sections:
         PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
         ```
 
-        [Run the settlement demo](demo/README.md) · [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)
+        [Run the settlement demo](demo/README.md) · [Verify a lineage receipt](demo/lineage.md) · [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)
     zh-CN:
       - |-
         在仓库根目录运行本地 Forth 校验。复验归档需要
@@ -69,4 +73,4 @@ sections:
         PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
         ```
 
-        [运行结算演示](demo/README.md) · [复现原始交易对照](docs/stas-comparison.zh-CN.md)
+        [运行结算演示](demo/README.md) · [验证发行溯源收据](demo/lineage.md) · [复现原始交易对照](docs/stas-comparison.zh-CN.md)
