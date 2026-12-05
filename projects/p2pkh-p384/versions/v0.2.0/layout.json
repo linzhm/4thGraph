@@ -1,0 +1,10 @@
+{
+  "lock_bytes": 67052,
+  "owner_offset": 331,
+  "owner_bytes": 20,
+  "zero_owner_sha256": "0185e2e522ec7c4cef4f10f472310a5296d557f9252a70c6603a00e03bed831e",
+  "ordinary_script_code": "616168ac",
+  "companion_script_code": "636161ad67ab616168ac",
+  "payload_bytes": 241,
+  "owner_commitment": "hash160"
+}

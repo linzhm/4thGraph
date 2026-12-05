@@ -64,6 +64,17 @@ fn replay() {
                     lock
                 );
             }
+            if let Some(owner) = &expected.lock.owner_sha256 {
+                assert_eq!(
+                    client
+                        .create_lock(LockRequest {
+                            owner_sha256: Some(owner.clone()),
+                            ..Default::default()
+                        })
+                        .unwrap(),
+                    lock
+                );
+            }
         }
         assert_eq!(
             client

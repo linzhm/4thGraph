@@ -9,6 +9,7 @@ description = "A Forth compiler for BSV Script and multi-transaction workflows"
 requires-python = ">=3.11"
 
 [project.scripts]
+4thg = "fourthgraph.cli:main"
 4thgraph = "fourthgraph.cli:main"
 4thgraph-report = "fourthgraph.reporting:main"
 4thgraph-circuit = "fourthgraph.verification.circuit_backend:main"

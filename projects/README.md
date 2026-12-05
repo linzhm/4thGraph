@@ -26,6 +26,7 @@
 | [P2PK-R1](p2pk-r1/README.md) | Compile fixed-key P-256 combs and compare funded payments | [External digest signer](p2pk-r1/docs/spec.en.md#spend-an-input) |
 | [P2PKH-R1](p2pkh-r1/README.md) | Compare the reference P-256 lock with its Forth build | [P-256 device signer](p2pkh-r1/docs/sdk.en.md#quickstart) |
 | [P2PKH-R1-Deferred](p2pkh-r1-deferred/README.md) | Activate a P-256 lock after funding | [Activation and payment](p2pkh-r1-deferred/docs/sdk.en.md#quickstart) |
+| [P2PKH-P384](p2pkh-p384/README.md) | Build and replay a SHA-256-committed P-384 payment lock | [External P-384 signer](p2pkh-p384/docs/spec.en.md#quickstart) |
 | [P2PKH-Schnorr](p2pkh-schnorr/README.md) | Build and test a BIP340 lock | [BIP340 and MuSig2](p2pkh-schnorr/docs/sdk.en.md#quickstart) |
 | [P2PKH-SM2](p2pkh-sm2/README.md) | Verify SM2 signatures and SignedData | [SM2 signer](p2pkh-sm2/docs/sdk.en.md#quickstart) |
 | [Lamport OTS](lamport-ots/README.md) | Compare full-key and committed-key locks | [One-time signer](lamport-ots/docs/sdk.en.md#quickstart) |

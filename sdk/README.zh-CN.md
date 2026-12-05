@@ -32,6 +32,7 @@ PYTHONPATH=src:. workspace/sdk-venv/bin/python -m sdk.examples.receive_and_pay
 | --- | --- | --- |
 | 原生 P2PK/P2PKH | secp256k1 摘要，low-S DER | [原生 SDK](../projects/p2pk-p2pkh-baseline/docs/sdk.zh-CN.md#quickstart) |
 | P2PKH-R1 | P-256 摘要或交给设备散列的消息，64 字节 `r ∥ s` | [R1 SDK](../projects/p2pkh-r1/docs/sdk.zh-CN.md#quickstart) |
+| P2PKH-P384 | 32 字节摘要或供签名器执行 SHA-256 的消息，DER | [P-384 SDK](../projects/p2pkh-p384/docs/sdk.zh-CN.md#quickstart) |
 | P2PKH-R1-Deferred | 启用操作依据承诺的 R1 输出生成解锁脚本 | [Deferred SDK](../projects/p2pkh-r1-deferred/docs/sdk.zh-CN.md#quickstart) |
 | P2PKH-SM2 | SM2 消息和用户 ID，64 字节 `r ∥ s` 或 DER SignedData | [SM2 SDK](../projects/p2pkh-sm2/docs/sdk.zh-CN.md#quickstart) |
 | P2PKH-Schnorr | 32 字节 BSV 交易消息，64 字节 BIP340 签名 | [Schnorr SDK](../projects/p2pkh-schnorr/docs/sdk.zh-CN.md#quickstart) |

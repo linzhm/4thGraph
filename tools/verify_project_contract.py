@@ -11,6 +11,7 @@ import sys
 from fourthgraph.benchmark.validation import (ACTIVATION_HEIGHT, CONTEXT_PIN, NODE_FLAGS, SPEND_HEIGHT, UTXO_HEIGHT,
                                               Node, chain_metadata, chain_verdict)
 from fourthgraph.bsv.script import push, without_codeseparators
+from fourthgraph.bsv.transaction import CHRONICLE, SIGHASH_NONE, SIGHASH_SINGLE, SIGHASH_TYPES
 from fourthgraph.bsv.transaction import Input, Output, Transaction, hash256, preimage_forkid, preimage_otda
 from fourthgraph.workflow.forkid_lowering import LinkedContext
 from fourthgraph.workflow.project_contract import ContractError, ProjectContract, wire_tx
@@ -21,6 +22,16 @@ REPLAY_SCHEMA = "4thgraph.project-replay/1"
 FIXTURE_FUNDING = Input(b"\x77" * 32, 0)
 FIXTURE_AMOUNT = 100_000
 FIXTURE_FEE = 1_000
+P384_INVERSE_FIXTURE = "p384-payment-hash160-inverse"
+P384_GENERAL_FIXTURES = {"p384-payment", "p384-payment-hash160", P384_INVERSE_FIXTURE}
+P384_FIXTURES = {"p384-ordinary"} | P384_GENERAL_FIXTURES
+PAYMENT_FIXTURES = {
+    "r1-ordinary": ("owner_hash160", 20, 65),
+    "p384-ordinary": ("owner_sha256", 32, 97),
+    "p384-payment": ("owner_sha256", 32, 97),
+    "p384-payment-hash160": ("owner_hash160", 20, 97),
+    P384_INVERSE_FIXTURE: ("owner_hash160", 20, 97),
+}
 
 
 def canonical(value):
@@ -67,30 +78,38 @@ def fixture_spec(manifest, host):
         raise ContractError("UnapprovedArtifact", "fixture bytes differ from local approval")
     cases = json.loads(raw)
     fixture = cases["fixture"]
-    step_counts = {"r1-ordinary": 1, "counter-successors": 2}
+    step_counts = {**dict.fromkeys(PAYMENT_FIXTURES, 1), "counter-successors": 2}
     if (package["fixture"] != fixture or fixture not in step_counts
             or type(cases["steps"]) is not int or cases["steps"] != step_counts[fixture]):
         raise ValueError("unsupported fixture or unexpected step count")
-    is_r1 = fixture == "r1-ordinary"
-    path, = package["paths"]
+    if fixture in P384_GENERAL_FIXTURES:
+        path = "ordinary-all"
+    else:
+        path, = package["paths"]
     slot, = package["parameters"]
-    if (path, slot["name"], slot["length"], package["paths"][path]["signatures"]) != (
-        ("ordinary-all", "owner_hash160", 20, 1) if is_r1 else ("advance", "counter_u32_le", 5, 0)
-    ):
+    if fixture in PAYMENT_FIXTURES:
+        name, size, _ = PAYMENT_FIXTURES[fixture]
+        expected = ("ordinary-all", name, size, 1)
+    else:
+        expected = ("advance", "counter_u32_le", 5, 0)
+    if (path, slot["name"], slot["length"], package["paths"][path]["signatures"]) != expected:
         raise ValueError("unsupported fixture path or parameter layout")
-    return cases, is_r1, path, slice(slot["offset"], slot["offset"] + slot["length"])
+    return cases, fixture, path, slice(slot["offset"], slot["offset"] + slot["length"])
 
 
-def initial_parent(template, slot, pubkey):
+def initial_parent(template, slot, pubkey, fixture):
     lock = bytearray(template)
     if pubkey:
-        lock[slot] = new("ripemd160", sha256(pubkey).digest()).digest()
+        commitment = sha256(pubkey).digest()
+        if PAYMENT_FIXTURES[fixture][0] == "owner_hash160":
+            commitment = new("ripemd160", commitment).digest()
+        lock[slot] = commitment
     return Transaction((FIXTURE_FUNDING,), (Output(FIXTURE_AMOUNT, bytes(lock)),))
 
 
-def fixture_candidate(parent, slot, is_r1, step):
+def fixture_candidate(parent, slot, fixture, step):
     prior = parent.outputs[0]
-    if is_r1:
+    if fixture in PAYMENT_FIXTURES:
         successor = b"\x51"
     else:
         # Evaluate the expected phase independently of WASM and the receipt.
@@ -127,16 +146,19 @@ def patch(base, changes):
     return changes
 
 
-def test_keys(ephemeral):
+def test_keys(ephemeral, fixture):
     # Public, deterministic fixture keys. Never use them for a funded wallet.
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec, utils
-    key, other = ((ec.generate_private_key(ec.SECP256R1()) for _ in range(2)) if ephemeral else
-                  (ec.derive_private_key(i,ec.SECP256R1()) for i in (7,19)))
+    curve = ec.SECP384R1() if fixture in P384_FIXTURES else ec.SECP256R1()
+    key, other = ((ec.generate_private_key(curve) for _ in range(2)) if ephemeral else
+                  (ec.derive_private_key(i, curve) for i in (7, 19)))
     def public(k):
         return k.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
     def sign(message):
         sig = key.sign(message,ec.ECDSA(utils.Prehashed(hashes.SHA256()), deterministic_signing=True))
+        if fixture in P384_FIXTURES:
+            return sig
         return b"".join(x.to_bytes(32,"big") for x in utils.decode_dss_signature(sig))
     return public(key),public(other),sign
 
@@ -182,6 +204,12 @@ def run_case(host, case, inputs, parent, candidate, signed, preimage, expected_u
         if signed is None:
             raise ValueError("covered mutation requires the completed fixture spend")
         return {"status": "Verified" if verify(replace(signed, outputs=changed.outputs)) else "Rejected"}, signed
+    if entry == "build_lock":
+        try:
+            lock = host.build_lock(inputs["template"], inputs["params"])
+        except ContractError as exc:
+            return {"status": exc.status}, signed
+        return {"status": "Built", "lock_sha256": sha256(lock).hexdigest()}, signed
     return host.call(entry, inputs), signed
 
 
@@ -191,36 +219,52 @@ def verify_bundle(manifest, approval, node=None, *, ephemeral=False, include_io=
     package = host.package
     if package["fixture"] == "pels-settlement":
         return verify_settlement(manifest, host, engine, node, include_io=include_io)
-    cases, is_r1, path, slot = fixture_spec(manifest, host)
-    pub, other, sign = test_keys(ephemeral)
-    parent = initial_parent(host.template, slot, pub if is_r1 else b"")
+    cases, fixture, path, slot = fixture_spec(manifest, host)
+    is_payment = fixture in PAYMENT_FIXTURES
+    pub, other, sign = test_keys(ephemeral, fixture)
+    parent = initial_parent(host.template, slot, pub if is_payment else b"", fixture)
+    coverage = None
+    if fixture in P384_GENERAL_FIXTURES:
+        coverage = p384_coverage(host, cases, parent, pub, node, sign=sign)
     rule = package["paths"][path]
     rows, steps = [], []
     for step in range(cases["steps"]):
         prior = parent.outputs[0]
-        tx = fixture_candidate(parent, slot, is_r1, step)
+        tx = fixture_candidate(parent, slot, fixture, step)
         changed = replace(tx, outputs=(replace(tx.outputs[0], value=tx.outputs[0].value - 1),))
-        request = host.request(parent,tx,0,path,pub if is_r1 else b"")
+        request = host.request(parent,tx,0,path,pub if is_payment else b"")
         pre = preimage_forkid(tx,0,prior.value,prior.script[rule["script_code_offset"]:],rule["mode"])
-        prepared = {"candidate":sha256(tx.serialize()).hexdigest(), "input_index":0, "path":path,"mode":65,
+        prepared = {"candidate":sha256(tx.serialize()).hexdigest(), "input_index":0, "path":path, "mode":rule["mode"],
                     "outpoint":tx.inputs[0].outpoint().hex(),"preimage":pre.hex(),"digest":hash256(pre).hex()}
-        signatures = [sign(hash256(pre))] if is_r1 else []
-        if is_r1:
+        signatures = [sign(hash256(pre))] if is_payment else []
+        if fixture == "r1-ordinary":
             sys.path.insert(0,str(ROOT/"projects/p2pkh-r1/reference"))
             from signature import authorization, current_input_unlock
             from tx_engine import Tx
             auth = authorization(Tx.parse(tx.serialize()),0,prior.value,65)
             expected_unlock = current_input_unlock(auth,pub,signatures[0]).raw_serialize()
+        elif fixture in P384_FIXTURES:
+            sys.path.insert(0, str(ROOT / "projects/p2pkh-p384/reference"))
+            from p384_payment import authorization, unlocking_script
+            expected_unlock = unlocking_script(authorization(tx, 0, prior.value), pub, signatures[0],
+                                               template="v" + package["template_version"])
         else:
             expected_unlock = push(pre)
         names = {"prepared":prepared, "other_key":other.hex(),"changed_tx":wire_tx(changed),
                  "parameters":prior.script[slot].hex(),"expected_unlock":expected_unlock.hex()}
+        if fixture in P384_FIXTURES:
+            names["changed_signature"] = sign(hash256(preimage_forkid(changed, 0, prior.value,
+                                                                      prior.script[rule["script_code_offset"]:], rule["mode"]))).hex()
+            names["lock_sha256"] = sha256(prior.script).hexdigest()
         signed = None
         for case in cases["cases"]:
             entry = case["entry"]
             inputs = dict(request)
             if entry == "assemble_unlock":
                 inputs.update(prepared=prepared,authorizations=[s.hex() for s in signatures])
+            elif entry == "build_lock":
+                inputs = {"template": package["profile"] + "@" + package["template_version"],
+                          "params": {package["parameters"][0]["name"]: prior.script[slot].hex()}}
             inputs = patch(inputs, resolve(case.get("patch",{}),names))
             expected = resolve(case["expect"],names)
             verdicts = {}
@@ -248,17 +292,20 @@ def verify_bundle(manifest, approval, node=None, *, ephemeral=False, include_io=
         steps.append({**spend_summary(parent,signed), "raw_tx":signed.serialize().hex(),
                       "parent_tx":parent.serialize().hex()})
         parent = signed
-    return {"schema":RECEIPT_SCHEMA,"profile":package["profile"],"template":package["template_version"],
+    report = {"schema":RECEIPT_SCHEMA,"profile":package["profile"],"template":package["template_version"],
             "path":path, "manifest_sha256":approval,"module_sha256":package["module"]["sha256"],
             "template_sha256":package["script"]["sha256"],"fixture_sha256":package["fixtures"]["sha256"],
-            "fixture_key":("ephemeral" if ephemeral else "fixed-public-test-key") if is_r1 else "not_applicable",
-            "public_key":pub.hex() if is_r1 else None,
+            "fixture_key":("ephemeral" if ephemeral else "fixed-public-test-key") if is_payment else "not_applicable",
+            "public_key":pub.hex() if is_payment else None,
             "verification_sources":{str(f.relative_to(ROOT)):sha256(f.read_bytes()).hexdigest() for f in
                                     (Path(__file__).resolve(), ROOT/"src/fourthgraph/workflow/project_contract.py",
                                      ROOT/"src/fourthgraph/workflow/contract_runtime.mjs", ROOT/"src/fourthgraph/benchmark/validation.py")},
             "verification_level":"dual-engine" if node is not None else "chain-only",
             "node_version":node.version if node else None, "chain_gang":engine,"flags":NODE_FLAGS,"utxo_height":UTXO_HEIGHT,
             "spend_height":SPEND_HEIGHT,"activation_height":ACTIVATION_HEIGHT,"cases":rows,"steps":steps,"status":"passed"}
+    if coverage is not None:
+        report["coverage"] = coverage
+    return report
 
 
 def receipt_hex(value, field, **context):
@@ -288,9 +335,14 @@ def require_fields(received, expected, status, **context):
                                       expected=diagnostic_value(wanted), actual=diagnostic_value(actual), **context)
 
 
-def check_witness(script, prepared, pubkey, step):
+def check_witness(script, prepared, pubkey, step, fixture):
     prefix = push(bytes.fromhex(prepared["preimage"]))
-    if pubkey:
+    if fixture in P384_FIXTURES:
+        width = 193 if fixture == P384_INVERSE_FIXTURE else 241
+        head = prefix + bytes([76, width]) + pubkey
+        selector = 0x51 if prepared.get("companion") else 0
+        matched = script.startswith(head) and len(script) == len(prefix) + 2 + width + 1 and script[-1] == selector
+    elif pubkey:
         # The ordinary path carries exactly the public key, raw signature, inverse and OP_0.
         prefix += push(pubkey)
         tail = script[len(prefix):]
@@ -302,7 +354,7 @@ def check_witness(script, prepared, pubkey, step):
 
 
 def replay_receipt(manifest, approval, receipt, node=None, *, public_key=None):
-    """Validate actual fixture spends. Optional public_key is a locally selected R1 key (bytes).
+    """Validate actual fixture spends. Optional public_key is the locally selected owner key.
 
     This replays the transaction steps only. Historical case results and engine claims
     do not contribute to acceptance. No key generation, signing or assembly is performed.
@@ -312,7 +364,7 @@ def replay_receipt(manifest, approval, receipt, node=None, *, public_key=None):
         if public_key is not None:
             raise ContractError("UnexpectedPublicKey", "settlement has no wallet owner key")
         return replay_settlement(manifest, host, receipt, node)
-    cases, is_r1, path, slot = fixture_spec(manifest, host)
+    cases, fixture, path, slot = fixture_spec(manifest, host)
     package = host.package
     bindings = {"schema": RECEIPT_SCHEMA, "manifest_sha256": approval, "profile": package["profile"],
                 "template": package["template_version"], "path": path,
@@ -326,10 +378,10 @@ def replay_receipt(manifest, approval, receipt, node=None, *, public_key=None):
         raise VerificationFailure(REPLAY_SCHEMA, "step_count_mismatch", "receipt must contain every approved fixture step",
                                   expected=cases["steps"], actual=len(steps) if isinstance(steps, list) else None)
     pubkey = b""
-    if is_r1:
+    if fixture in PAYMENT_FIXTURES:
         pubkey = receipt_hex(receipt.get("public_key"), "public_key")
-        if len(pubkey) != 65 or pubkey[0] != 4:
-            raise VerificationFailure(REPLAY_SCHEMA, "invalid_receipt", "R1 requires an uncompressed P-256 public key", field="public_key")
+        if len(pubkey) != PAYMENT_FIXTURES[fixture][2] or pubkey[0] != 4:
+            raise VerificationFailure(REPLAY_SCHEMA, "invalid_receipt", "expected an uncompressed fixture public key", field="public_key")
         if public_key is not None and pubkey != public_key:
             raise VerificationFailure(REPLAY_SCHEMA, "owner_mismatch", "receipt key differs from the locally selected public key")
     else:
@@ -350,15 +402,15 @@ def replay_receipt(manifest, approval, receipt, node=None, *, public_key=None):
         if len(parent.outputs) != 1 or not host.matches(parent.outputs[0].script):
             raise VerificationFailure(REPLAY_SCHEMA, "template_mismatch", "actual parent does not carry the approved lock template", step=step)
         if step == 0:
-            expected_parent = initial_parent(host.template, slot, pubkey)
-            if is_r1 and parent.outputs[0].script[slot] != expected_parent.outputs[0].script[slot]:
+            expected_parent = initial_parent(host.template, slot, pubkey, fixture)
+            if pubkey and parent.outputs[0].script[slot] != expected_parent.outputs[0].script[slot]:
                 raise VerificationFailure(REPLAY_SCHEMA, "owner_mismatch", "public key does not own the actual lock", step=step)
             if parent != expected_parent:
                 raise VerificationFailure(REPLAY_SCHEMA, "funding_mismatch", "actual funding amount, framing or template parameters differ from the fixture", step=step)
         if len(signed.inputs) != 1 or len(signed.outputs) != 1:
             raise VerificationFailure(REPLAY_SCHEMA, "candidate_mismatch", "fixture requires one input and one output", step=step)
         candidate = signed.with_script(0, b"")
-        if candidate != fixture_candidate(parent, slot, is_r1, step):
+        if candidate != fixture_candidate(parent, slot, fixture, step):
             raise VerificationFailure(REPLAY_SCHEMA, "candidate_mismatch", "outpoint, successor or unsigned bytes differ from the approved fixture", step=step)
         summary = spend_summary(parent, signed)
         require_fields(row, summary, "step_binding_mismatch", step=step)
@@ -372,7 +424,7 @@ def replay_receipt(manifest, approval, receipt, node=None, *, public_key=None):
         except (ContractError, KeyError, TypeError) as exc:
             raise VerificationFailure(REPLAY_SCHEMA, "contract_mismatch", diagnostic_value(str(exc)), step=step,
                                       actual_status=getattr(exc, "status", type(exc).__name__)) from exc
-        check_witness(signed.inputs[0].script, prepared, pubkey, step)
+        check_witness(signed.inputs[0].script, prepared, pubkey, step, fixture)
         try:
             verdicts = check_engines(signed, parent, node)
         except (ValueError, OSError, RuntimeError, ImportError) as exc:
@@ -384,12 +436,84 @@ def replay_receipt(manifest, approval, receipt, node=None, *, public_key=None):
         observed.append({**summary, "step": step, "input_index": prepared["input_index"],
                          "candidate_sha256": prepared["candidate"], "coverage": prepared["mode"], "engines": verdicts})
         previous = signed
-    return {**bindings, "schema": REPLAY_SCHEMA, "receipt_schema": RECEIPT_SCHEMA, "status": "passed",
+    report = {**bindings, "schema": REPLAY_SCHEMA, "receipt_schema": RECEIPT_SCHEMA, "status": "passed",
             "verification_level": "chain-only" if node is None else "dual-engine", "scope": "fixture_transactions",
             "receipt_payload_sha256": digest(receipt), "public_key": pubkey.hex() if pubkey else None, "steps": observed,
             "local_public_key_checked": public_key is not None,
             "node_version": node.version if node is not None else None, "chain_gang": engine,
             "flags": NODE_FLAGS, "utxo_height": UTXO_HEIGHT, "spend_height": SPEND_HEIGHT, "activation_height": ACTIVATION_HEIGHT}
+    if fixture in P384_GENERAL_FIXTURES:
+        report["coverage"] = p384_coverage(host, cases, parent, pubkey, node, recorded=receipt.get("coverage"))
+    return report
+
+
+def p384_coverage(host, cases, parent, pub, node, *, sign=None, recorded=None):
+    """Replay the normal and unpaired paths at a nonzero input index, with output mutations."""
+    definitions = cases["coverage"]
+    paths = host.package["paths"]
+    fixture = host.package["fixture"]
+    template_version = "v" + host.package["template_version"]
+    normal = {case["path"]: case["mode"] for case in definitions if not case.get("unpaired")}
+    unpaired_modes = {case["mode"] for case in definitions if case.get("unpaired")}
+    if (normal != {name: rule["mode"] for name, rule in paths.items()} or set(normal.values()) != SIGHASH_TYPES
+            or unpaired_modes != {0x43, 0x63, 0xc3, 0xe3} or len(definitions) != 16):
+        raise ValueError("P-384 fixture must cover each approved mode and both unpaired SINGLE families")
+    if sign is None and (not isinstance(recorded, list) or len(recorded) != len(definitions)):
+        raise VerificationFailure(REPLAY_SCHEMA, "step_count_mismatch", "receipt must include all P-384 coverage cases")
+    sys.path.insert(0, str(ROOT / "projects/p2pkh-p384/reference"))
+    from p384_payment import authorization, unlocking_script
+
+    sponsor = Transaction((Input(b"\x95" * 32, 0),), (Output(10_000, b"\x51"),))
+    funding = (sponsor, parent)
+    inputs = (Input(sponsor.txid_wire(), 0, sequence=11), Input(parent.txid_wire(), 0, sequence=12))
+    result = []
+    for step, case in enumerate(definitions):
+        path, mode = case["path"], case["mode"]
+        if normal.get(path) != mode:
+            raise ValueError("unpaired fixture mode differs from its approved path")
+        is_otda, base = bool(mode & CHRONICLE), mode & 31
+        unpaired = case.get("unpaired", False)
+        outputs = (Output(109_000, b"\x51"),) if unpaired else (Output(6_000, b"\x51"), Output(103_000, b"\x51"))
+        candidate = Transaction(inputs, outputs, locktime=7)
+        auth = authorization(candidate, 1, parent.outputs[0].value, mode)
+        prepared = host.prepare(parent, candidate, 1, path, pub, chronicle_active=is_otda)
+        if (prepared["preimage"] != auth.preimage.hex() or prepared["digest"] != auth.digest().hex()
+                or prepared.get("companion", False) != auth.companion):
+            raise ValueError(f"prepared {path} differs from the P-384 reference")
+        def verify(tx, expected):
+            if chain_verdict(tx, funding) is not expected or (node is not None and node.verdicts(tx, funding) != [True, expected]):
+                raise ValueError(f"independent engine disagrees for {path} with expected result {expected}")
+            return expected
+
+        if sign is None:
+            row = recorded[step]
+            if not isinstance(row, dict):
+                raise VerificationFailure(REPLAY_SCHEMA, "invalid_receipt", "coverage case must be an object", step=step)
+            require_fields(row, {"path": path, "mode": mode, "unpaired": unpaired}, "step_binding_mismatch", step=step)
+            signed = receipt_tx(row, "raw_tx", step)
+            if len(signed.inputs) != 2 or signed.with_script(1, b"") != candidate:
+                raise VerificationFailure(REPLAY_SCHEMA, "candidate_mismatch", "coverage transaction differs from its fixture", step=step)
+        else:
+            der = sign(auth.digest())
+            signed = host.spend(parent, candidate, 1, path, pub, lambda *_: der, lambda tx: verify(tx, True),
+                                chronicle_active=is_otda)
+            if signed.inputs[1].script != unlocking_script(auth, pub, der, template=template_version):
+                raise ValueError(f"WASM witness for {path} differs from the P-384 reference")
+            if mode == 0x42:
+                changed = replace(candidate, outputs=(replace(outputs[0], value=outputs[0].value - 1), outputs[1]))
+                request = host.request(parent, changed, 1, path, pub)
+                assembled = host.call("assemble_unlock", {**request, "prepared": prepared, "authorizations": [der.hex()]})
+                if assembled["status"] != "CandidateMismatch":
+                    raise ValueError("WASM assembled a different candidate with a matching NONE digest")
+        check_witness(signed.inputs[1].script, prepared, pub, step, fixture)
+        if sign is None:
+            verify(signed, True)
+        for index, output in enumerate(outputs):
+            mutated = outputs[:index] + (replace(output, value=output.value - 1),) + outputs[index + 1:]
+            verify(replace(signed, outputs=mutated), base == SIGHASH_NONE or (base == SIGHASH_SINGLE and index != 1))
+        result.append({"path": path, "mode": mode, "unpaired": unpaired, "raw_tx": signed.serialize().hex(),
+                       "chain_gang": True, "bsv_node": True if node is not None else "not_run"})
+    return result
 
 
 def settlement_inputs(manifest, host):
@@ -519,12 +643,12 @@ def main(argv=None):
     cli.add_argument("--approved-sha256", required=True)
     cli.add_argument("--output", type=Path, required=True)
     cli.add_argument("--include-io", action="store_true")
-    cli.add_argument("--smoke", action="store_true", help="use a fresh in-memory P-256 key for the R1 fixture")
+    cli.add_argument("--smoke", action="store_true", help="use fresh in-memory keys for payment fixtures")
     cli.add_argument("--replay", metavar="RECEIPT", type=Path, help="validate signed spends without generating keys or calling a signer")
     engines = cli.add_mutually_exclusive_group()
     engines.add_argument("--with-bsv-node", action="store_true", help="also verify on the configured local BSV Node")
     engines.add_argument("--chain-only", action="store_true", help="explicitly select the default chain-gang-only replay")
-    cli.add_argument("--public-key", metavar="HEX", help="in R1 replay, require this locally selected public key")
+    cli.add_argument("--public-key", metavar="HEX", help="in payment replay, require this locally selected public key")
     args = cli.parse_args(argv)
     if args.replay is None and (args.chain_only or args.public_key is not None):
         cli.error("--chain-only and --public-key require --replay")

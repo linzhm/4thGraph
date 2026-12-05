@@ -26,6 +26,7 @@ def build(project, output):
     # Only repository-owned build adapters execute, never instructions from a wallet package.
     script, inputs = runpy.run_path(str(config/"build_script.py"))["build"]()
     policy = inputs.get("settlement_policy")
+    payment_paths = inputs.get("payment_paths")
     linker_flags = "-s -w -buildid="
     if policy is not None:
         spec["paths"] = policy["paths"]
@@ -38,6 +39,9 @@ def build(project, output):
             raise ValueError("compiled template parameters differ from the project declaration")
         generated = {"template": spec["profile"] + "@" + spec["template_version"],
                      "script": script.hex(), "slots": declared}
+        if payment_paths is not None:
+            spec["paths"] = payment_paths
+            generated["paths"] = payment_paths
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as scratch:
@@ -88,7 +92,7 @@ def build(project, output):
 
 def main(argv=None):
     cli = argparse.ArgumentParser()
-    cli.add_argument("project", choices=("p2pkh-r1", "pels-counter", "workflow-examples"))
+    cli.add_argument("project", choices=("p2pkh-r1", "p2pkh-p384", "pels-counter", "workflow-examples"))
     cli.add_argument("output", type=Path)
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--smoke", action="store_true", help="verify this local build with disposable fixture keys")

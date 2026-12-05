@@ -39,6 +39,9 @@ for (const row of vectors) {
     if (row.recognition.ownerHash160 && !row.existingOutput) {
       assert.equal(client.createLock({ ownerHash160: row.recognition.ownerHash160, ...scope }), row.lock);
     }
+    if (row.recognition.ownerSha256 && !row.existingOutput) {
+      assert.equal(client.createLock({ ownerSha256: row.recognition.ownerSha256, ...scope }), row.lock);
+    }
     const { transaction, inputIndex, ...options } = row.request;
     const signature = row.signature;
     if (signature === null) {

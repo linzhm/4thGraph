@@ -1,0 +1,9 @@
+{
+  "schema": "4thgraph.build-request/1",
+  "source": "../forth/payment-lock.fth",
+  "kind": "script-builder",
+  "entry": "payment-lock",
+  "bindings": {
+    "owner-hash160": "0000000000000000000000000000000000000000"
+  }
+}

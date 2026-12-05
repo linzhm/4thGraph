@@ -19,6 +19,7 @@ type Config struct {
 type Recognition struct {
 	Template     string `json:"template"`
 	OwnerHash160 string `json:"ownerHash160,omitempty"`
+	OwnerSHA256  string `json:"ownerSha256,omitempty"`
 }
 
 type Output struct {
@@ -168,6 +169,7 @@ type Prevout struct {
 type LockRequest struct {
 	PublicKey    string `json:"publicKey,omitempty"`
 	OwnerHash160 string `json:"ownerHash160,omitempty"`
+	OwnerSHA256  string `json:"ownerSha256,omitempty"`
 	ValueSats    string `json:"valueSats,omitempty"`
 }
 

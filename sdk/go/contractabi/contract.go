@@ -39,13 +39,14 @@ type Tx struct {
 	Locktime uint32   `json:"locktime"`
 }
 type Request struct {
-	Prevout        Prevout   `json:"prevout"`
-	Pubkey         Bytes     `json:"pubkey"`
-	Transaction    Tx        `json:"transaction"`
-	Index          int       `json:"input_index"`
-	Path           string    `json:"path"`
-	Prepared       *Prepared `json:"prepared,omitempty"`
-	Authorizations []Bytes   `json:"authorizations,omitempty"`
+	Prevout         Prevout   `json:"prevout"`
+	Pubkey          Bytes     `json:"pubkey"`
+	Transaction     Tx        `json:"transaction"`
+	Index           int       `json:"input_index"`
+	Path            string    `json:"path"`
+	ChronicleActive bool      `json:"chronicle_active,omitempty"`
+	Prepared        *Prepared `json:"prepared,omitempty"`
+	Authorizations  []Bytes   `json:"authorizations,omitempty"`
 }
 type Prepared struct {
 	Candidate Bytes  `json:"candidate"`
@@ -55,6 +56,7 @@ type Prepared struct {
 	Mode      uint32 `json:"mode"`
 	Preimage  Bytes  `json:"preimage"`
 	Digest    Bytes  `json:"digest"`
+	Companion bool   `json:"companion,omitempty"`
 }
 type Result struct {
 	Status     string    `json:"status"`
@@ -96,8 +98,30 @@ func Push(data []byte) Bytes {
 	return append(prefix, data...)
 }
 
+const (
+	sighashAll    = 1
+	sighashNone   = 2
+	sighashSingle = 3
+	forkID        = 0x40
+	chronicle     = 0x20
+	anyoneCanPay  = 0x80
+)
+
 // AllPreimage produces ordinary ForkID ALL using the project's path-specific scriptCode.
 func AllPreimage(r Request, code Bytes) (*Prepared, error) {
+	return SpendPreimage(r, code, nil, forkID|sighashAll)
+}
+
+// SpendPreimage prepares a ForkID or Chronicle authorization. An unpaired OTDA
+// SINGLE requires an approved ForkID companion scriptCode.
+func SpendPreimage(r Request, code, companionCode Bytes, mode uint32) (*Prepared, error) {
+	base := mode & 0x1f
+	if base < sighashAll || base > sighashSingle || mode > 255 || mode&forkID == 0 {
+		return nil, fmt.Errorf("unsupported sighash mode")
+	}
+	if mode&chronicle != 0 && !r.ChronicleActive {
+		return nil, fmt.Errorf("Chronicle authorization requires an active spend context")
+	}
 	t := r.Transaction
 	if r.Prevout.Amount == nil {
 		return nil, fmt.Errorf("prevout amount is required")
@@ -109,6 +133,7 @@ func AllPreimage(r Request, code Bytes) (*Prepared, error) {
 	}
 	raw := append(le32(t.Version), compact(len(t.Inputs))...)
 	var outpoints, sequences, outputs []byte
+	outputRecords := make([][]byte, len(t.Outputs))
 	for _, in := range t.Inputs {
 		if len(in.Outpoint) != 36 {
 			return nil, fmt.Errorf("expected a 36-byte wire outpoint")
@@ -119,17 +144,83 @@ func AllPreimage(r Request, code Bytes) (*Prepared, error) {
 		raw = append(raw, blob(in.Script)...)
 		raw = append(raw, le32(in.Sequence)...)
 	}
-	for _, out := range t.Outputs {
+	for index, out := range t.Outputs {
 		if out.Amount > 2100000000000000 {
 			return nil, fmt.Errorf("output amount exceeds money range")
 		}
-		outputs = append(outputs, le64(out.Amount)...)
-		outputs = append(outputs, blob(out.Lock)...)
+		outputRecords[index] = append(le64(out.Amount), blob(out.Lock)...)
+		outputs = append(outputs, outputRecords[index]...)
 	}
 	raw = append(raw, compact(len(t.Outputs))...)
 	raw = append(raw, outputs...)
 	raw = append(raw, le32(t.Locktime)...)
-	pre := bytes.Join([][]byte{le32(t.Version), hash256(outpoints), hash256(sequences), r.Prevout.Outpoint,
-		blob(code), le64(amount), le32(t.Inputs[r.Index].Sequence), hash256(outputs), le32(t.Locktime), le32(0x41)}, nil)
-	return &Prepared{Hash(raw), r.Prevout.Outpoint, r.Index, r.Path, 0x41, pre, hash256(pre)}, nil
+	unpaired := base == sighashSingle && r.Index >= len(t.Outputs)
+	companion := mode&chronicle != 0 && unpaired
+	var preimage Bytes
+	if mode&chronicle != 0 && !companion {
+		preimage = otdaPreimage(r, code, outputs, outputRecords, mode)
+	} else {
+		forkMode := mode
+		if companion {
+			if len(companionCode) == 0 {
+				return nil, fmt.Errorf("unpaired Chronicle SINGLE requires an approved companion")
+			}
+			code, forkMode = companionCode, mode&^chronicle
+		}
+		prevoutsHash, sequenceHash, outputsHash := make([]byte, 32), make([]byte, 32), make([]byte, 32)
+		if mode&anyoneCanPay == 0 {
+			prevoutsHash = hash256(outpoints)
+			if base == sighashAll {
+				sequenceHash = hash256(sequences)
+			}
+		}
+		if base == sighashAll {
+			outputsHash = hash256(outputs)
+		} else if base == sighashSingle && !unpaired {
+			outputsHash = hash256(outputRecords[r.Index])
+		}
+		preimage = bytes.Join([][]byte{le32(t.Version), prevoutsHash, sequenceHash, r.Prevout.Outpoint,
+			blob(code), le64(amount), le32(t.Inputs[r.Index].Sequence), outputsHash, le32(t.Locktime), le32(forkMode)}, nil)
+	}
+	return &Prepared{Candidate: Hash(raw), Outpoint: r.Prevout.Outpoint, Index: r.Index, Path: r.Path,
+		Mode: mode, Preimage: preimage, Digest: hash256(preimage), Companion: companion}, nil
+}
+
+// otdaPreimage receives an already cleaned scriptCode and a paired index for SINGLE.
+func otdaPreimage(r Request, code, outputs []byte, outputRecords [][]byte, mode uint32) Bytes {
+	t := r.Transaction
+	base := mode & 0x1f
+	start, end := 0, len(t.Inputs)
+	if mode&anyoneCanPay != 0 {
+		start, end = r.Index, r.Index+1
+	}
+	pre := append(le32(t.Version), compact(end-start)...)
+	for index := start; index < end; index++ {
+		input := t.Inputs[index]
+		pre = append(pre, input.Outpoint...)
+		var script []byte
+		var sequence uint32
+		if index == r.Index {
+			script, sequence = code, input.Sequence
+		} else if base == sighashAll {
+			sequence = input.Sequence
+		}
+		pre = append(pre, blob(script)...)
+		pre = append(pre, le32(sequence)...)
+	}
+	switch base {
+	case sighashAll:
+		pre = append(pre, compact(len(t.Outputs))...)
+		pre = append(pre, outputs...)
+	case sighashNone:
+		pre = append(pre, 0)
+	case sighashSingle:
+		pre = append(pre, compact(r.Index+1)...)
+		for index := 0; index < r.Index; index++ {
+			pre = append(pre, 255, 255, 255, 255, 255, 255, 255, 255, 0)
+		}
+		pre = append(pre, outputRecords[r.Index]...)
+	}
+	pre = append(pre, le32(t.Locktime)...)
+	return append(pre, le32(mode)...)
 }

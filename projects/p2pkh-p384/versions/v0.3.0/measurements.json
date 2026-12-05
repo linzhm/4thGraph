@@ -1,0 +1,343 @@
+{
+  "scope": "signed funding, payment with P-384 change, and native exit; receipt builders only receive HASH160",
+  "engine": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "bsv_node_version": 101020300,
+  "measurement_context": "signed transaction replay with identical zero-owner lock bytes and activated Chronicle v2 constructors",
+  "forkid_all_abi_fixture": {
+    "lock_bytes": 58527,
+    "payload_bytes": 193,
+    "unlock_bytes": 359,
+    "transaction_bytes": 422
+  },
+  "forkid_all_single_input_chronicle_v2_unlock_bytes": 316,
+  "otda_dictionary": {
+    "bytes": 4579,
+    "sha256": "a06665327d2c7a66d1843a90796c0379805ce166e627c26f3a14057f2af60b69"
+  },
+  "lifecycles": [
+    {
+      "template": "v0.2.0",
+      "inputs_per_payment": 1,
+      "sighash": "0x41",
+      "chain_bytes": 135310,
+      "leg_bytes": {
+        "funding": 67257,
+        "payment": 67559,
+        "exit": 494
+      }
+    },
+    {
+      "template": "v0.2.0",
+      "inputs_per_payment": 1,
+      "sighash": "0x61",
+      "chain_bytes": 142495,
+      "leg_bytes": {
+        "funding": 67257,
+        "payment": 74812,
+        "exit": 426
+      }
+    },
+    {
+      "template": "v0.2.0",
+      "inputs_per_payment": 2,
+      "sighash": "0x41",
+      "chain_bytes": 270340,
+      "leg_bytes": {
+        "funding": 134322,
+        "payment": 135040,
+        "exit": 978
+      }
+    },
+    {
+      "template": "v0.2.0",
+      "inputs_per_payment": 2,
+      "sighash": "0x61",
+      "chain_bytes": 284998,
+      "leg_bytes": {
+        "funding": 134322,
+        "payment": 149684,
+        "exit": 992
+      }
+    },
+    {
+      "template": "v0.3.0",
+      "inputs_per_payment": 1,
+      "sighash": "0x41",
+      "chain_bytes": 118074,
+      "leg_bytes": {
+        "funding": 58730,
+        "payment": 58941,
+        "exit": 403
+      }
+    },
+    {
+      "template": "v0.3.0",
+      "inputs_per_payment": 1,
+      "sighash": "0x61",
+      "chain_bytes": 122650,
+      "leg_bytes": {
+        "funding": 58730,
+        "payment": 63542,
+        "exit": 378
+      }
+    },
+    {
+      "template": "v0.3.0",
+      "inputs_per_payment": 2,
+      "sighash": "0x41",
+      "chain_bytes": 235964,
+      "leg_bytes": {
+        "funding": 117268,
+        "payment": 117852,
+        "exit": 844
+      }
+    },
+    {
+      "template": "v0.3.0",
+      "inputs_per_payment": 2,
+      "sighash": "0x61",
+      "chain_bytes": 245262,
+      "leg_bytes": {
+        "funding": 117268,
+        "payment": 127098,
+        "exit": 896
+      }
+    }
+  ],
+  "funded_sdk_regtest": {
+    "policy_profile": "raised",
+    "lifecycles": [
+      {
+        "chain_bytes": 118074,
+        "legs": {
+          "funding": {
+            "bytes": 58730,
+            "unlocks": [
+              107
+            ],
+            "txid": "b37cf01e229b31221ee1a4b9ca906c9a2b2842fd3d7bab8604c744704b488b35",
+            "engine_and_rpc_ms": 37.374,
+            "regtest": {
+              "txid": "b37cf01e229b31221ee1a4b9ca906c9a2b2842fd3d7bab8604c744704b488b35",
+              "bytes": 58730,
+              "mempool": true,
+              "mined": true,
+              "block": "751620debb27728aa882ef986e691981f7a84d9c62d076a01f191ed7a16b49d6",
+              "height": 103
+            }
+          },
+          "payment": {
+            "bytes": 58941,
+            "unlocks": [
+              316
+            ],
+            "txid": "0d81a44e962a50cc74f73b97b200fb84b0e00662280a0efb11c9ca0109d49a02",
+            "engine_and_rpc_ms": 41.339,
+            "regtest": {
+              "txid": "0d81a44e962a50cc74f73b97b200fb84b0e00662280a0efb11c9ca0109d49a02",
+              "bytes": 58941,
+              "mempool": true,
+              "mined": true,
+              "block": "6bfbf94eda6a1627b2bd4aa09f74a66a710b6862e5f2211ded477402c650069a",
+              "height": 104
+            }
+          },
+          "exit": {
+            "bytes": 403,
+            "unlocks": [
+              316
+            ],
+            "txid": "719b261ececcb675e059e6b56f734f8ed272c2bd99f3b3513dde58af83d5a4a9",
+            "engine_and_rpc_ms": 41.867,
+            "regtest": {
+              "txid": "719b261ececcb675e059e6b56f734f8ed272c2bd99f3b3513dde58af83d5a4a9",
+              "bytes": 403,
+              "mempool": true,
+              "mined": true,
+              "block": "5ff67b4357656d74bd53624939c6b327db9727c04d50aaad7ea5fb503ca578c0",
+              "height": 105
+            }
+          }
+        },
+        "chain_gang_median_ms": 20.915,
+        "inputs_per_payment": 1,
+        "sighash": "0x41"
+      },
+      {
+        "chain_bytes": 122649,
+        "legs": {
+          "funding": {
+            "bytes": 58729,
+            "unlocks": [
+              106
+            ],
+            "txid": "96b6cb4e57b84d9e7643b4405ea646a17a52e3e646dd743a3316e0caee0786ac",
+            "engine_and_rpc_ms": 2.149,
+            "regtest": {
+              "txid": "96b6cb4e57b84d9e7643b4405ea646a17a52e3e646dd743a3316e0caee0786ac",
+              "bytes": 58729,
+              "mempool": true,
+              "mined": true,
+              "block": "569738937cf54dc128b724337bc58ef26de4be12384c97dbc10715ba50f18f37",
+              "height": 107
+            }
+          },
+          "payment": {
+            "bytes": 63542,
+            "unlocks": [
+              4917
+            ],
+            "txid": "ab0bb926bd105cb03986a40ad1fced286bb0b2a8d34e55eb394c9fcb9360f82a",
+            "engine_and_rpc_ms": 42.48,
+            "regtest": {
+              "txid": "ab0bb926bd105cb03986a40ad1fced286bb0b2a8d34e55eb394c9fcb9360f82a",
+              "bytes": 63542,
+              "mempool": true,
+              "mined": true,
+              "block": "1a37ade73e185bfb94f30bfcf0949ade80e8566b3cadd328bd32be741a23d438",
+              "height": 108
+            }
+          },
+          "exit": {
+            "bytes": 378,
+            "unlocks": [
+              291
+            ],
+            "txid": "ca2b2ce88723c4baf02a627915f7cede55d3494ec0ab40773628588faf420120",
+            "engine_and_rpc_ms": 42.294,
+            "regtest": {
+              "txid": "ca2b2ce88723c4baf02a627915f7cede55d3494ec0ab40773628588faf420120",
+              "bytes": 378,
+              "mempool": true,
+              "mined": true,
+              "block": "40d872c9c1d338efd4b85901643e5a13c7baf72a9e29bc3e9996776abf6988fe",
+              "height": 109
+            }
+          }
+        },
+        "chain_gang_median_ms": 18.635,
+        "inputs_per_payment": 1,
+        "sighash": "0x61"
+      },
+      {
+        "chain_bytes": 235964,
+        "legs": {
+          "funding": {
+            "bytes": 117268,
+            "unlocks": [
+              107
+            ],
+            "txid": "d7d85ab424d4c226ddf4cd0ecded5537ea6f14941bdaf158f950d2f10bef7851",
+            "engine_and_rpc_ms": 10.383,
+            "regtest": {
+              "txid": "d7d85ab424d4c226ddf4cd0ecded5537ea6f14941bdaf158f950d2f10bef7851",
+              "bytes": 117268,
+              "mempool": true,
+              "mined": true,
+              "block": "1bb58250ec6ad8c62132493a8a4274294f78efb55dca04c3f8f7928e0c8900ac",
+              "height": 111
+            }
+          },
+          "payment": {
+            "bytes": 117852,
+            "unlocks": [
+              340,
+              340
+            ],
+            "txid": "63654dffc5889a7cf4af26bf74262f642ed76b3deb4bd08a10d36f612f95dc0a",
+            "engine_and_rpc_ms": 75.392,
+            "regtest": {
+              "txid": "63654dffc5889a7cf4af26bf74262f642ed76b3deb4bd08a10d36f612f95dc0a",
+              "bytes": 117852,
+              "mempool": true,
+              "mined": true,
+              "block": "201817e78cab3cfaaeef04f274b6154ca3f6bbfa8995efda079c0d7acfbcc72e",
+              "height": 112
+            }
+          },
+          "exit": {
+            "bytes": 844,
+            "unlocks": [
+              340,
+              340
+            ],
+            "txid": "60a8015699b867efe1b9b02d99da9aa73226c1af7c611217cd0b72e8cc330f2b",
+            "engine_and_rpc_ms": 70.45,
+            "regtest": {
+              "txid": "60a8015699b867efe1b9b02d99da9aa73226c1af7c611217cd0b72e8cc330f2b",
+              "bytes": 844,
+              "mempool": true,
+              "mined": true,
+              "block": "770ebfca5c637e61e02641bc626599307fff74a3e2708e1ed5d704003149e42a",
+              "height": 113
+            }
+          }
+        },
+        "chain_gang_median_ms": 38.712,
+        "inputs_per_payment": 2,
+        "sighash": "0x41"
+      },
+      {
+        "chain_bytes": 245261,
+        "legs": {
+          "funding": {
+            "bytes": 117267,
+            "unlocks": [
+              106
+            ],
+            "txid": "833708ea3f3cae4f87c1069ea95fe4d4626b4eb853a5c52af97dde3d9e9a9244",
+            "engine_and_rpc_ms": 4.325,
+            "regtest": {
+              "txid": "833708ea3f3cae4f87c1069ea95fe4d4626b4eb853a5c52af97dde3d9e9a9244",
+              "bytes": 117267,
+              "mempool": true,
+              "mined": true,
+              "block": "0bf4c1388fe4d9e5b72573d488c9757677d8753cf4b4d05ba9a4cf81cf342de3",
+              "height": 115
+            }
+          },
+          "payment": {
+            "bytes": 127098,
+            "unlocks": [
+              4963,
+              4963
+            ],
+            "txid": "4b64ec463e534c645e8b21ef7fb60d8046e880b560622b7240071fc5c328ce98",
+            "engine_and_rpc_ms": 79.697,
+            "regtest": {
+              "txid": "4b64ec463e534c645e8b21ef7fb60d8046e880b560622b7240071fc5c328ce98",
+              "bytes": 127098,
+              "mempool": true,
+              "mined": true,
+              "block": "12637b375d0a37c143dcd113fd2161153c0e4f3291a61f31e118353f530253ef",
+              "height": 116
+            }
+          },
+          "exit": {
+            "bytes": 896,
+            "unlocks": [
+              366,
+              366
+            ],
+            "txid": "0286144658b221f2e6468e4f0712c9799c4c0efc50b5575f7dc93f96eee927e4",
+            "engine_and_rpc_ms": 98.568,
+            "regtest": {
+              "txid": "0286144658b221f2e6468e4f0712c9799c4c0efc50b5575f7dc93f96eee927e4",
+              "bytes": 896,
+              "mempool": true,
+              "mined": true,
+              "block": "4f1659a2b838228b7b4952417eb4720e8b9e1e9ed44c447a1c025cf8a39da41b",
+              "height": 117
+            }
+          }
+        },
+        "chain_gang_median_ms": 37.951,
+        "inputs_per_payment": 2,
+        "sighash": "0x61"
+      }
+    ]
+  }
+}

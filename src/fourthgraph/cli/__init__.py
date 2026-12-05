@@ -18,6 +18,9 @@ def main(argv=None):
     if command == "contract":
         from fourthgraph.workflow.contract_plan import main as run_contract
         return run_contract(args[1:])
+    if command == "project-contract":
+        from fourthgraph.cli.project_contract import main as run_project_contract
+        return run_project_contract(args[1:])
     if command == "cpn":
         from fourthgraph.workflow.cpn_cli import main as run_cpn
         return run_cpn(args[1:])

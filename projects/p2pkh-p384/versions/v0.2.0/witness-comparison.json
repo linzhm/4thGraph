@@ -1,0 +1,135 @@
+{
+  "scope": "two P-384 inputs and two P-384 outputs, post-Chronicle script verification",
+  "lock_bytes": 67052,
+  "lock_sha256": "0185e2e522ec7c4cef4f10f472310a5296d557f9252a70c6603a00e03bed831e",
+  "timing": {
+    "engine": {
+      "version": "0.13.2",
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+    },
+    "samples_per_transaction": 11
+  },
+  "modes": {
+    "forkid-all": {
+      "literal": {
+        "witness_bytes_per_input": [
+          407,
+          407
+        ],
+        "transaction_bytes": 135040,
+        "transaction_sha256": "9d03068900773522178106eac4f6cedc18b7659f8f6ae9fbd12cadf1a02371bc",
+        "chain_gang_median_ms": 20.692,
+        "bsv_node": 101020300
+      },
+      "selected": {
+        "witness_bytes_per_input": [
+          407,
+          407
+        ],
+        "transaction_bytes": 135040,
+        "transaction_sha256": "9d03068900773522178106eac4f6cedc18b7659f8f6ae9fbd12cadf1a02371bc",
+        "chain_gang_median_ms": 19.877,
+        "bsv_node": 101020300
+      },
+      "constructors": [
+        {
+          "name": "literal",
+          "eligible": true,
+          "script_bytes": 163,
+          "input_field_bytes": 410,
+          "peak_constructor_payload_bytes": 161,
+          "sha256": "dd1f6bae914e1cd839e498874679f1e6babc071b68c0329aca175d4def1e5003"
+        },
+        {
+          "name": "literal",
+          "eligible": true,
+          "script_bytes": 163,
+          "input_field_bytes": 410,
+          "peak_constructor_payload_bytes": 161,
+          "sha256": "eaed60e49e8bff7afff38ed637eac6eab35f43cb5b8000a979d3bbb6f585dc9c"
+        }
+      ]
+    },
+    "otda-all": {
+      "literal": {
+        "witness_bytes_per_input": [
+          134479,
+          134479
+        ],
+        "transaction_bytes": 403188,
+        "transaction_sha256": "15f3fee31321c0d86aaec44c2d51b57af5b6604a6076e519e66a2636ff5a23da",
+        "chain_gang_median_ms": 20.766,
+        "bsv_node": 101020300
+      },
+      "selected": {
+        "witness_bytes_per_input": [
+          7729,
+          7729
+        ],
+        "transaction_bytes": 149684,
+        "transaction_sha256": "dc20b27c311d413d33364d6a35a827b967e96aca3a5af70df5f398791af360ad",
+        "chain_gang_median_ms": 20.0,
+        "bsv_node": 101020300
+      },
+      "constructors": [
+        {
+          "name": "template-0/repeated",
+          "eligible": true,
+          "script_bytes": 7485,
+          "input_field_bytes": 7732,
+          "peak_constructor_payload_bytes": 201262,
+          "sha256": "b08b42b14e82bcb4aafbf0cc3fe5ff3733bdb52c3d5c80b3d7f8ae3ddc74dbb8"
+        },
+        {
+          "name": "template-0/repeated",
+          "eligible": true,
+          "script_bytes": 7485,
+          "input_field_bytes": 7732,
+          "peak_constructor_payload_bytes": 201262,
+          "sha256": "0dbe7e732673a10fd5e91d6e6ff221136ece132def3c1459eef095b04407b05c"
+        }
+      ]
+    },
+    "otda-single": {
+      "literal": {
+        "witness_bytes_per_input": [
+          67414,
+          67423
+        ],
+        "transaction_bytes": 269067,
+        "transaction_sha256": "85e8f0506eb1fec65075d5d6848dfd26e806ebbac02d6e488f63a412fcea0dd6",
+        "chain_gang_median_ms": 19.816,
+        "bsv_node": 101020300
+      },
+      "selected": {
+        "witness_bytes_per_input": [
+          7667,
+          7676
+        ],
+        "transaction_bytes": 149569,
+        "transaction_sha256": "7bd61c2b8e4d2bdf8d2273faddc96043b5831e9736afed56c7e8c8749d638599",
+        "chain_gang_median_ms": 19.948,
+        "bsv_node": 101020300
+      },
+      "constructors": [
+        {
+          "name": "repeat-preimage",
+          "eligible": true,
+          "script_bytes": 7423,
+          "input_field_bytes": 7670,
+          "peak_constructor_payload_bytes": 86683,
+          "sha256": "18a0a02602634e0152f2caae218429ea43d95366771b896fae3343320483c267"
+        },
+        {
+          "name": "repeat-preimage",
+          "eligible": true,
+          "script_bytes": 7432,
+          "input_field_bytes": 7679,
+          "peak_constructor_payload_bytes": 86692,
+          "sha256": "7cd5f701972c75f96bf10f064d18fa336870888b8adad379c871f7ee3e60dab8"
+        }
+      ]
+    }
+  },
+  "reproduce": "PYTHONPATH=projects/p2pkh-p384/reference bash tools/verify_node.sh -- python projects/p2pkh-p384/reference/compare_witnesses.py --template v0.2.0"
+}

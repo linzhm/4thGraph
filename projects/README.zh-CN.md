@@ -26,6 +26,7 @@
 | [P2PK-R1](p2pk-r1/README.zh-CN.md) | 编译固定公钥的 P-256 comb 并对照带资金付款 | [接入外部签名器](p2pk-r1/docs/spec.zh-CN.md#花费输入) |
 | [P2PKH-R1](p2pkh-r1/README.zh-CN.md) | 对照 P-256 参考锁与 Forth 编译版 | [P-256 设备签名器](p2pkh-r1/docs/sdk.zh-CN.md#quickstart) |
 | [P2PKH-R1-Deferred](p2pkh-r1-deferred/README.zh-CN.md) | 在入金之后启用 P-256 锁 | [启用与付款](p2pkh-r1-deferred/docs/sdk.zh-CN.md#quickstart) |
+| [P2PKH-P384](p2pkh-p384/README.zh-CN.md) | 构建并复放以 SHA-256 承诺公钥的 P-384 付款锁 | [外部 P-384 签名器](p2pkh-p384/docs/spec.zh-CN.md#quickstart) |
 | [P2PKH-Schnorr](p2pkh-schnorr/README.zh-CN.md) | 构建并测试 BIP340 锁 | [BIP340 与 MuSig2](p2pkh-schnorr/docs/sdk.zh-CN.md#quickstart) |
 | [P2PKH-SM2](p2pkh-sm2/README.zh-CN.md) | 验证 SM2 签名和 SignedData | [SM2 签名器](p2pkh-sm2/docs/sdk.zh-CN.md#quickstart) |
 | [Lamport OTS](lamport-ots/README.zh-CN.md) | 比较完整公钥锁和公钥承诺锁 | [一次性签名器](lamport-ots/docs/sdk.zh-CN.md#quickstart) |

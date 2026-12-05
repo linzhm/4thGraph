@@ -8,10 +8,12 @@ import subprocess
 
 from fourthgraph.bsv.artifacts import script_listing
 from fourthgraph.bsv.script import without_codeseparators
-from fourthgraph.bsv.transaction import Input, hash256, preimage_forkid, preimage_otda
+from fourthgraph.bsv.spend_authorization import prepare_authorization
+from fourthgraph.bsv.transaction import CHRONICLE, SIGHASH_SINGLE, SIGHASH_TYPES, Input, hash256, preimage_forkid, preimage_otda
 
 
 ABI = "4thgraph.project-contract/1"
+MAX_ABI_BYTES = 8 * 1024 * 1024
 SETTLEMENT_FIELDS = ("version", "outpoint", "sequence", "outputs", "locktime")
 
 
@@ -66,6 +68,10 @@ class ProjectContract:
         self.package = json.loads(raw)
         if self.package["abi"] != ABI:
             raise ContractError("UnsupportedABI", "unknown project contract ABI")
+        self.max_signature_bytes = self.package.get("signer", {}).get("max_signature_bytes")
+        if self.max_signature_bytes is not None and (
+                type(self.max_signature_bytes) is not int or not 0 < self.max_signature_bytes <= MAX_ABI_BYTES // 2):
+            raise ContractError("InvalidManifest", "max_signature_bytes must fit the ABI request")
         optional = self.package.get("optional_exports", [])
         if not isinstance(optional, list) or any(not isinstance(name, str) for name in optional):
             raise ContractError("InvalidManifest", "optional_exports must be an array of names")
@@ -85,8 +91,19 @@ class ProjectContract:
         for rule in self.package["paths"].values():
             offset = rule["script_code_offset"]
             mode = rule["mode"]
-            if offset not in boundaries or rule["signatures"] not in (0, 1) or mode not in (0x41, 0x61):
+            signatures = rule["signatures"]
+            if offset not in boundaries or signatures not in (0, 1) or mode not in SIGHASH_TYPES:
                 raise ContractError("InvalidManifest", "path has invalid signature anchor or unsupported coverage")
+            if signatures == 1:
+                companion = rule.get("companion_script_code_offset")
+                chronicle = bool(mode & CHRONICLE)
+                if ("witness_layout" in rule or rule.get("requires_chronicle", False) is not chronicle
+                        or (companion is not None and (not chronicle or mode & 31 != SIGHASH_SINGLE
+                                                      or companion not in boundaries))):
+                    raise ContractError("InvalidManifest", "signed path metadata contradicts the approved coverage")
+                continue
+            if mode not in (0x41, 0x61):
+                raise ContractError("InvalidManifest", "unsigned path has unsupported coverage")
             if "witness_layout" in rule or mode == 0x61:
                 fields = list(SETTLEMENT_FIELDS) + (["previous_amount"] if mode == 0x41 else [])
                 code = self.template[offset:]
@@ -106,9 +123,12 @@ class ProjectContract:
         if method == "build_lock" and method not in self.optional_exports:
             return {"status": "UnsupportedCapability", "detail": "manifest does not declare build_lock"}
         runner = Path(__file__).with_name("contract_runtime.mjs")
+        payload = json.dumps(request)
+        if len(payload) > MAX_ABI_BYTES:
+            raise ContractError("RequestTooLarge", f"{method} request exceeds the ABI message limit")
         try:
             proc = subprocess.run(["node", "--no-warnings", str(runner), str(self.module),
-                                   self.package["module"]["sha256"], method], input=json.dumps(request),
+                                   self.package["module"]["sha256"], method], input=payload,
                                   capture_output=True, text=True, check=True, timeout=15)
             return json.loads(proc.stdout)
         except (subprocess.SubprocessError, OSError, ValueError) as exc:
@@ -167,18 +187,24 @@ class ProjectContract:
         return self.call("recognize", {"prevout":{"outpoint":Input(parent.txid_wire(), vout).outpoint().hex(),
                                                  "amount":output.value, "lock":output.script.hex()}, "pubkey":pubkey.hex()})
 
-    def request(self, parent, tx, index, path, pubkey=b""):
-        if not 0 <= index < len(tx.inputs):
+    def request(self, parent, tx, index, path, pubkey=b"", *, chronicle_active=False):
+        if type(index) is not int or not 0 <= index < len(tx.inputs):
             raise ContractError("CandidateMismatch", "invalid input index")
         txin = tx.inputs[index]
         if txin.txid != parent.txid_wire() or not 0 <= txin.vout < len(parent.outputs):
             raise ContractError("CandidateMismatch", "actual parent does not fund the selected input")
         prev = parent.outputs[txin.vout]
-        return {"prevout": {"outpoint": txin.outpoint().hex(), "lock": prev.script.hex(), "amount": prev.value},
-                "pubkey": pubkey.hex(), "transaction": wire_tx(tx), "input_index": index, "path": path}
+        request = {"prevout": {"outpoint": txin.outpoint().hex(), "lock": prev.script.hex(), "amount": prev.value},
+                   "pubkey": pubkey.hex(), "transaction": wire_tx(tx), "input_index": index, "path": path}
+        rule = self.package["paths"].get(path)
+        if rule and rule["signatures"] == 1 and rule.get("requires_chronicle"):
+            if chronicle_active is not True:
+                raise ContractError("MissingContext", "Chronicle authorization requires an active spend context")
+            request["chronicle_active"] = True
+        return request
 
-    def prepare(self, parent, tx, index, path, pubkey=b""):
-        request = self.request(parent, tx, index, path, pubkey)
+    def prepare(self, parent, tx, index, path, pubkey=b"", *, chronicle_active=False):
+        request = self.request(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
         if not self.matches(parent.outputs[tx.inputs[index].vout].script):
             raise ContractError("NoMatch", "actual prevout differs from the approved template")
         rule = self.package["paths"].get(path)
@@ -189,22 +215,44 @@ class ProjectContract:
             raise ContractError(result["status"], result.get("detail", "preparation failed"))
         prev = parent.outputs[tx.inputs[index].vout]
         code = prev.script[rule["script_code_offset"]:]
-        preimage = (preimage_otda(tx, index, without_codeseparators(code), rule["mode"])
-                    if rule["mode"] == 0x61 else preimage_forkid(tx, index, prev.value, code, rule["mode"]))
+        mode = rule["mode"]
+        companion = False
+        if rule["signatures"] == 1:
+            companion_offset = rule.get("companion_script_code_offset")
+            companion_code = b"" if companion_offset is None else prev.script[companion_offset:]
+            auth = prepare_authorization(tx, index, prev.value, mode,
+                                         ordinary_code=without_codeseparators(code) if mode & CHRONICLE else code,
+                                         companion_code=companion_code)
+            preimage, companion = auth.preimage, auth.companion
+            if companion and not companion_code:
+                raise ContractError("CandidateMismatch", "unpaired Chronicle SINGLE has no approved companion")
+        else:
+            preimage = (preimage_otda(tx, index, without_codeseparators(code), mode)
+                        if mode == 0x61 else preimage_forkid(tx, index, prev.value, code, mode))
         expected = {"candidate": sha256(tx.serialize()).hexdigest(), "outpoint": tx.inputs[index].outpoint().hex(),
-                    "input_index": index, "path": path, "mode": rule["mode"], "preimage": preimage.hex(),
+                    "input_index": index, "path": path, "mode": mode, "preimage": preimage.hex(),
                     "digest": hash256(preimage).hex()}
+        if companion:
+            expected["companion"] = True
         if tx.inputs[index].script or result["prepared"] != expected:
             raise ContractError("CandidateMismatch", "module signing materials differ from host computation")
         return expected
 
-    def spend(self, parent, tx, index, path, pubkey, authorize, verify):
+    def spend(self, parent, tx, index, path, pubkey, authorize, verify, *, chronicle_active=False):
         """Authorize this concrete candidate, then independently check the completed transaction."""
-        prepared = self.prepare(parent, tx, index, path, pubkey)
+        prepared = self.prepare(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
         rule = self.package["paths"][path]
-        # A signer can inspect the full immutable candidate/parent, path and coverage before approving.
-        signatures = [] if rule["signatures"] == 0 else [authorize(parent, tx, index, path, bytes.fromhex(prepared["digest"])).hex()]
-        request = {**self.request(parent, tx, index, path, pubkey), "prepared": prepared, "authorizations": signatures}
+        request = {**self.request(parent, tx, index, path, pubkey, chronicle_active=chronicle_active),
+                   "prepared": prepared, "authorizations": []}
+        if rule["signatures"]:
+            if self.max_signature_bytes is not None:
+                envelope = {**request, "authorizations": ["00" * self.max_signature_bytes]}
+                if len(json.dumps(envelope)) > MAX_ABI_BYTES:
+                    raise ContractError("RequestTooLarge", "assemble_unlock request exceeds the ABI message limit")
+            signature = authorize(parent, tx, index, path, bytes.fromhex(prepared["digest"]))
+            if self.max_signature_bytes is not None and len(signature) > self.max_signature_bytes:
+                raise ContractError("InvalidSignature", "signature exceeds the approved maximum size")
+            request["authorizations"] = [signature.hex()]
         result = self.call("assemble_unlock", request)
         if result["status"] != "Assembled":
             raise ContractError(result["status"], result.get("detail", "assembly failed"))

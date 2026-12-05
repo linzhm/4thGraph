@@ -1005,7 +1005,7 @@ def legacy_main(argv=None, *, cpn_action=None):
     cli = argparse.ArgumentParser(prog=f"{PROJECT_NAME} cpn {cpn_action}" if cpn_action else PROJECT_NAME,
                                   description=PROJECT_DESCRIPTION,
                                   epilog="Subcommands: inspect, build, cpn, contract, experiment, validate-spend, script-build, "
-                                         "pels-witness, preimage-constructor, curve-multiply."
+                                         "pels-witness, preimage-constructor, curve-multiply, project-contract."
                                   if not cpn_action else None)
     cli.add_argument("source", type=Path, nargs="?")
     action = cli.add_mutually_exclusive_group()
@@ -1083,6 +1083,8 @@ def legacy_main(argv=None, *, cpn_action=None):
                           "pels_words": tuple(PELS_WORDS),
                           "script_build": {"command": "script-build", "declarations": ("formula:", "assertion-graph:"),
                                            "entry_effect": "( -- script )"},
+                          "project_contract": {"command": "project-contract", "actions": ("build", "verify"),
+                                               "requires_source_checkout": True},
                           "pels_successor": {"state_option": "--pels-successor-state",
                                              "sighash_policies": ("bip143", "auto")},
                           "preimage_constructor": {"command": "preimage-constructor", "modes": ("auto", "literal"),

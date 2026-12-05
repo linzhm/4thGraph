@@ -1,0 +1,271 @@
+{
+  "abi": "4thgraph.project-contract/1",
+  "anchors": [
+    {
+      "bytes": 1,
+      "offset": 58516,
+      "op": "OP_CODESEPARATOR"
+    },
+    {
+      "bytes": 1,
+      "offset": 58520,
+      "op": "OP_CHECKSIGVERIFY"
+    },
+    {
+      "bytes": 1,
+      "offset": 58522,
+      "op": "OP_CODESEPARATOR"
+    },
+    {
+      "bytes": 1,
+      "offset": 58526,
+      "op": "OP_CHECKSIG"
+    }
+  ],
+  "bundle_version": "0.4.0",
+  "fixture": "p384-payment-hash160-inverse",
+  "fixtures": {
+    "bytes": 5972,
+    "file": "cases.json",
+    "sha256": "cdbbe8d17470b0ff7985460d3baf312708fa2722be08589e4dd7f59f03b5cffc"
+  },
+  "forth_inputs": {
+    "compiler_version": "0.2.7",
+    "libraries": [
+      {
+        "interface_sha256": null,
+        "name": "p384-joint3.fth",
+        "sha256": "5f89b3abea245d211cf6f1c21efb74039bb424ca8eb14cc32708223e742674b5"
+      },
+      {
+        "interface_sha256": null,
+        "name": "p384-point-formulas.fth",
+        "sha256": "306a3ed962f50233a8fd1ad976a16df5839bc1c1bc005de2a06892dcd8ffc639"
+      },
+      {
+        "interface_sha256": null,
+        "name": "payment-constants.fth",
+        "sha256": "9ac254b5f1b552483321fad95ad636f2466cac4a086e12dfece50fc4daa24b93"
+      },
+      {
+        "interface_sha256": null,
+        "name": "payment-inverse-core.fth",
+        "sha256": "58be756f21ed643730d2390ce3041983df8edd62bc821f47eab47dbcc12b605f"
+      },
+      {
+        "interface_sha256": "8f13bbd5b91b3741175765fe94333e7ecdcae74ef43f7e5e15e83a5dae3a166d",
+        "name": "std/bsv",
+        "sha256": "92f4510c9d3e8e0371d9b41d08f9f7e639324c9795e6d0a1c3f9779e9179b404"
+      },
+      {
+        "interface_sha256": "12c15f9054a11e7283d52bb308de4aaeeb9dd133650c44ffc75ec4b0be35bc1d",
+        "name": "std/wallet/r1-points",
+        "sha256": "572eac1f48204a98ed3814697f06697029c16e8ba14e70145f6f71d5329674a5"
+      }
+    ],
+    "payment_paths": {
+      "ordinary-all": {
+        "mode": 65,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "ordinary-all-anyonecanpay": {
+        "mode": 193,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "ordinary-none": {
+        "mode": 66,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "ordinary-none-anyonecanpay": {
+        "mode": 194,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "ordinary-single": {
+        "mode": 67,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "ordinary-single-anyonecanpay": {
+        "mode": 195,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "otda-all": {
+        "mode": 97,
+        "requires_chronicle": true,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "otda-all-anyonecanpay": {
+        "mode": 225,
+        "requires_chronicle": true,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "otda-none": {
+        "mode": 98,
+        "requires_chronicle": true,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "otda-none-anyonecanpay": {
+        "mode": 226,
+        "requires_chronicle": true,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "otda-single": {
+        "companion_script_code_offset": 58517,
+        "mode": 99,
+        "requires_chronicle": true,
+        "script_code_offset": 58523,
+        "signatures": 1
+      },
+      "otda-single-anyonecanpay": {
+        "companion_script_code_offset": 58517,
+        "mode": 227,
+        "requires_chronicle": true,
+        "script_code_offset": 58523,
+        "signatures": 1
+      }
+    },
+    "request": {
+      "bindings": {
+        "owner-hash160": "0000000000000000000000000000000000000000"
+      },
+      "entry": "payment-lock",
+      "kind": "script-builder",
+      "options": {
+        "optimize": true
+      },
+      "schema": "4thgraph.build-request/1",
+      "source": "../forth/payment-lock-inverse.fth"
+    },
+    "source_sha256": "c32071249e40cc8671886028ffad18852802998a2bf3608ad81c7ebfd5e590b2",
+    "template_parameters": [
+      {
+        "length": 20,
+        "name": "owner_hash160",
+        "offset": 331
+      }
+    ]
+  },
+  "listing": {
+    "bytes": 864571,
+    "file": "template.asm",
+    "sha256": "cb2a311fd8ac5f73691e8a21cc494453b28e6e1717977feae3b9fafd647ef4e8"
+  },
+  "module": {
+    "bytes": 5012866,
+    "file": "holder.wasm",
+    "sha256": "fd97d905e42c6ee7d7fe67797b3883074974781459c51a73246312a0bc937ead"
+  },
+  "optional_exports": [
+    "build_lock"
+  ],
+  "parameters": [
+    {
+      "length": 20,
+      "name": "owner_hash160",
+      "offset": 331
+    }
+  ],
+  "paths": {
+    "ordinary-all": {
+      "mode": 65,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "ordinary-all-anyonecanpay": {
+      "mode": 193,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "ordinary-none": {
+      "mode": 66,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "ordinary-none-anyonecanpay": {
+      "mode": 194,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "ordinary-single": {
+      "mode": 67,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "ordinary-single-anyonecanpay": {
+      "mode": 195,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "otda-all": {
+      "mode": 97,
+      "requires_chronicle": true,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "otda-all-anyonecanpay": {
+      "mode": 225,
+      "requires_chronicle": true,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "otda-none": {
+      "mode": 98,
+      "requires_chronicle": true,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "otda-none-anyonecanpay": {
+      "mode": 226,
+      "requires_chronicle": true,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "otda-single": {
+      "companion_script_code_offset": 58517,
+      "mode": 99,
+      "requires_chronicle": true,
+      "script_code_offset": 58523,
+      "signatures": 1
+    },
+    "otda-single-anyonecanpay": {
+      "companion_script_code_offset": 58517,
+      "mode": 227,
+      "requires_chronicle": true,
+      "script_code_offset": 58523,
+      "signatures": 1
+    }
+  },
+  "profile": "p2pkh-p384",
+  "role": "owner",
+  "script": {
+    "bytes": 58527,
+    "file": "template.script",
+    "sha256": "436ee65e1b8a640a13ef382967c5fceeb86dcb729ce8839bf827bb9c1ecac726"
+  },
+  "signer": {
+    "algorithm": "ecdsa-p384",
+    "digest": "sha256d-preimage",
+    "max_signature_bytes": 104,
+    "payload_kind": "digest",
+    "public_key_format": "sec1-uncompressed",
+    "signature_format": "der"
+  },
+  "template_version": "0.3.0",
+  "wasm_builder": "go version go1.25.14 linux/amd64",
+  "wasm_sources": {
+    "projects/p2pkh-p384/contract/main.go": "17c3057dcada16a4af7b897f7f6744611073002db1d8aa14c61b7a09456e9c76",
+    "sdk/go/contractabi/contract.go": "1dbf8074011293a87c7bec5f4e5da8c5963d764b0ef3017cc73b818ef74fd864",
+    "sdk/go/contractabi/reactor_wasip1.go": "41839e99c097c1b03addc736e1b6d57f4cdde5a5fe89e08701134b7431a14f60",
+    "sdk/go/contractabi/template_wasip1.go": "783e8ff09885e6ddea1f9c1aff0f020acfeb4d5a175951263901bc4594f21c11"
+  },
+  "witness_payload_bytes": 193
+}
