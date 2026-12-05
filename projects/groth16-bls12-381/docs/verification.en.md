@@ -22,6 +22,8 @@ For the standard-library example, run the v0.5.0 build and verify commands from 
 
 The funded replay uses BSV Node 1.2.3 and the pinned chain-gang binding. It deploys the same lock for each proof and mines both v2 spends before Chronicle activation. Both engines reject the swapped public statement and the proof with a G1 point outside the prime-order subgroup for each spend. The commands write their results to `projects/groth16-bls12-381/workspace/build/`. [Engine pin](../../../tools/requirements-chronicle.txt)
 
+The [four-input ABI v1 experiment](four-input-v1.md) links the verifier from Forth, assembles two distinct neutral spends in WASM and checks Script against their supplied prevouts.
+
 ## Measurements and evidence
 
 The v0.5.0 records compare automatic operand scheduling with the v0.4.0 build using the same public input configurations and proof fixture. The layout objective counts the serialized lock and witness script fields. The funded replay totals cover a complete deployment and spend, including the funding signature and transaction framing. The development evaluator measures stack peaks as byte payloads. [v0.5.0 operand measurements](../versions/v0.5.0/measurements.json) · [v0.4.0 packet measurements](../versions/v0.4.0/measurements.json) · [Version index](../versions/index.json)
