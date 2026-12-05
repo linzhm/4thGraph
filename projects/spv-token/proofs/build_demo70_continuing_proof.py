@@ -14,11 +14,23 @@ from build_demo70_same_spend import (
 from demo70_prover_manifest import CONTINUING as CIRCUIT, MERGE as MERGE_CIRCUIT, build_manifest
 
 VERIFIER_SATS = 1000
+MAX_SATOSHIS = 2_100_000_000_000_000
 MERGE_TOKEN_FEE = 500
 BURN_DOMAIN = "4thGraph/demo70/burn/v1"
 FREEZE, UNFREEZE = b"FZ", b"UF"
 PROJECT = ACCEPTANCE.parent
 ROOT = PROJECT.parents[1]
+
+
+def apply_fee_budget(profile, budget):
+    fields = {"companion_satoshis", "companion_funding_fee_satoshis", "issuance_anchor_satoshis", "issuance_right_satoshis"}
+    require(isinstance(budget, dict) and budget.keys() == fields
+            and all(type(value) is int and 0 < value <= MAX_SATOSHIS for value in budget.values()),
+            "the fee budget requires four positive satoshi amounts")
+    anchor, right = budget["issuance_anchor_satoshis"], budget["issuance_right_satoshis"]
+    require(anchor > right > profile["previous_satoshis"], "the anchor and right must leave positive issuance fees")
+    profile.update(id="demo-70-issued-proof-managed-p2pkh-budget-v1", bootstrap_sats=anchor, right_sats=right,
+                   proof_funding_satoshis=budget["companion_satoshis"])
 
 
 def export_operator_operations(out, report):
@@ -118,18 +130,23 @@ def run(args):
                        manager_key=manager_key.hex(), state_encoding="owner33-signed-magnitude-units-v1")
         if args.signed_funding:
             profile.update(id="demo-70-issued-proof-managed-p2pkh-v1", companion_funding="signed-p2pkh-v1")
+    budget = read(args.fee_budget) if args.fee_budget else None
+    if args.fee_budget is not None:
+        apply_fee_budget(profile, budget)
+    verifier_sats = profile["proof_funding_satoshis"]
     if args.regtest:
         from demo70_regtest import ManagedRegtest
 
         verifier_outputs = 8 if args.full_lifecycle else 6 if args.include_burns else 5 if args.include_merge else 4
-        regtest = ManagedRegtest(profile["bootstrap_sats"], VERIFIER_SATS, verifier_outputs=verifier_outputs,
-                                 signed_funding=args.signed_funding)
+        funding_fee = budget["companion_funding_fee_satoshis"] if budget else 2_000
+        regtest = ManagedRegtest(profile["bootstrap_sats"], verifier_sats, verifier_outputs=verifier_outputs,
+                                 signed_funding=args.signed_funding, verifier_funding_fee=funding_fee)
     identity = bytes.fromhex(digest(profile))
     sponsor = fixture_key(profile["proof_funding_role"])
     sponsor_pubkey = sponsor.verifying_key.to_string("compressed")
     suffix = push(sponsor_pubkey) + asm("OP_CHECKSIGVERIFY") + push(PUBLIC) + asm("OP_CHECKSIG")
     draft_template = Transaction((Input(bytes(32), 0), Input(bytes(32), 0)), ())
-    template = bytearray(preimage_all(draft_template, 1, VERIFIER_SATS, suffix))
+    template = bytearray(preimage_all(draft_template, 1, verifier_sats, suffix))
     require(len(template) == 227, "unexpected compact preimage width")
     template[4:36] = bytes(32)
     template[187:219] = bytes(32)  # No verifier-key dependent output bytes enter the R1CS.
@@ -149,6 +166,9 @@ def run(args):
         source, entry = "token-proof-management.fth", "continuing-proof-managed-token"
         if args.signed_funding:
             source, entry = "token-proof-managed-funding.fth", "continuing-proof-managed-funded-token"
+            if budget is not None:
+                source, entry = "token-proof-managed-budget.fth", "continuing-proof-managed-budgeted-token"
+                pins["verifier-satoshis"] = verifier_sats.to_bytes(8, "little")
         pins["manager-key"] = manager_key
     merge_verifier = None
     if args.include_merge:
@@ -193,6 +213,8 @@ def run(args):
         "verifier_script_field_sha256": verifier_field_hash.hex(), "terminal_requires_proof_companion": True,
         "chain_inclusion": "not_run", "recursive_predecessor_proof": "not_run", "cases": cases,
     }
+    if budget is not None:
+        report["deployment_fee_budget"] = budget
     calculator = out / f"{CIRCUIT}_js/generate_witness.js"
     merge_calculator = out / f"merge/{MERGE_CIRCUIT}_js/generate_witness.js"
 
@@ -204,12 +226,12 @@ def run(args):
         previous = parent.outputs[0]
         require(previous == token_output(holder, input_units, previous.value, frozen=frozen),
                 "incorrect current token state")
-        funding = (regtest.fund_verifier(seed, verifier, VERIFIER_SATS) if regtest else
-                   Transaction((Input(sha256(identity + bytes([seed])).digest(), 0),), (Output(VERIFIER_SATS, verifier),)))
+        funding = (regtest.fund_verifier(seed, verifier, verifier_sats) if regtest else
+                   Transaction((Input(sha256(identity + bytes([seed])).digest(), 0),), (Output(verifier_sats, verifier),)))
         draft = Transaction((Input(parent.txid_wire(), 0), Input(funding.txid_wire(), 0)), tuple(outputs))
         prevouts = b"".join(i.outpoint() for i in draft.inputs)
         token_view = preimage_all(draft, 0, previous.value, token)
-        proof_view = preimage_all(draft, 1, VERIFIER_SATS, suffix)
+        proof_view = preimage_all(draft, 1, verifier_sats, suffix)
         authorization = sign(signer or fixture_key(holder), token_view) if signed else b""
         token_witness = b"".join(map(push, (authorization, identity, action,
                                            funding.serialize(), prevouts, token_view)))
@@ -264,7 +286,7 @@ def run(args):
         verifier_witness = proof_witness_prefix + packet if packet else b""
         signed = draft.with_script(0, token_witness).with_script(1, verifier_witness)
         require(preimage_all(signed, 0, parent.outputs[0].value, token) == token_view
-                and preimage_all(signed, 1, VERIFIER_SATS, suffix) == proof_view,
+                and preimage_all(signed, 1, verifier_sats, suffix) == proof_view,
                 "filling witnesses changed an executing view")
         parents = parent, funding
         heights = [height - 1, 3]
@@ -613,6 +635,7 @@ def main():
     parser.add_argument("--include-burns", action="store_true", help="burn the managed recipient's coin in two steps")
     parser.add_argument("--regtest", action="store_true", help="fund and mine the management fixture on an isolated regtest")
     parser.add_argument("--signed-funding", action="store_true", help="use P2PKH funding in the managed regtest policy")
+    parser.add_argument("--fee-budget", type=Path, help="pin an explicit satoshi budget for the signed funding fixture")
     args = parser.parse_args()
     try:
         require(not args.regtest or args.management_lifecycle or args.dual_issuance,
@@ -622,6 +645,7 @@ def main():
         require(not args.full_lifecycle or args.include_merge, "full-lifecycle requires --include-merge")
         require(not args.signed_funding or (args.management_lifecycle and args.regtest),
                 "signed-funding requires --management-lifecycle and --regtest")
+        require(args.fee_budget is None or args.signed_funding, "fee-budget requires --signed-funding")
         require(command("git", "rev-parse", "HEAD", cwd=args.toolchain).strip() == LINKER
                 and not command("git", "status", "--porcelain", cwd=args.toolchain).strip(),
                 "use the clean pinned #240 linker checkout")
