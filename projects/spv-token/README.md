@@ -1,6 +1,6 @@
 # BSV SPV Token
 
-This project develops an experimental BSV UTXO token protocol with receiver-side verification. Its first bridge application uses an EVM reserve to back a BSV token with source-chain USDC. The current test profile is the **Two-Slot Lifecycle**, named for its two business input and output slots.
+This project develops an experimental BSV UTXO token protocol with receiver-side verification. Demo-70 tests standalone issuance and payments. The archived Two-Slot Lifecycle also tests a bridge backed by USDC in an EVM reserve.
 
 [Design conditions](#design-conditions) · [Implementation challenges](#implementation-challenges) · [Current progress](#current-progress) · [Roadmap](#roadmap) · [Replay the evidence](#replay-the-evidence)
 
@@ -32,21 +32,26 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 
 | Evidence | Scope |
 | --- | --- |
-| **Two-Slot Lifecycle** | Independent BSV Node 1.2.3 regtest and a local Anvil reserve confirmed three mints, two successive transfers with different parents, freeze and unfreeze, partial burn, and final burn. Both redemptions settled. The reserve and outstanding BSV supply ended at **225** fixture units each. |
+| **Two-Slot Lifecycle** | Independent BSV Node 1.2.3 regtest and a local Anvil reserve confirmed three mints, two successive transfers with different parents, freeze and unfreeze, partial burn, and final burn. Both redemptions settled. The reserve and outstanding BSV supply ended at **225** fixture units each. Ordinary payments in this profile use two active token inputs and two positive token outputs. |
 | **Receiver verification and size** | All nine recorded BSV actions can be replayed from the stored headers, transactions, and Merkle branches. Bob re-spent a verified receipt. Two successive transfers in the same shape showed **0 B** of history growth. Settlement was **212,506 B** per action. An ordinary transfer used **673,539 B** including verifier and companion funding. |
 | **Python Groth16 proving** | The prover consumes standard BLS12-381 `.zkey` and `.wtns` inputs, runs number-theoretic transforms on Metal, and uses arkworks for curve operations. Standard-parameter component runs include a split and a real token parent checkpoint. The nine lifecycle witness assignments were also checked in Python. |
-| **Where verification stops today** | The recorded full lifecycle used its original test parameters. The standard Python lifecycle still needs a matching `2^24` parameter setup and fresh node inclusion. Ordinary transfers in the tested profile require two active token inputs and two positive token outputs. Public testnet work has reached read-only preflight. |
+| **Demo-70** | The one-command isolated regtest run mints 70, merges independently transferred coins, sends 39 from R1 to R2, burns 9 and 30, and independently verifies the 31 remaining units. Both proof circuits use a measured `2^18` domain and test-only keys. The separate managed profile has also run freeze, unfreeze and both burns. [Fresh Demo-70 run](acceptance/README.md#fresh-demo-70-lifecycle-on-a-peerless-regtest-node) |
+| **Wallet checkpoints** | Two independently seeded wallets renewed five freshly proved 12-unit payments from their direct parents. All five payments mined on peerless regtest. [Renewal measurements](docs/demo70-management.md#五跳续接测量) |
+| **Public Testnet** | Read-only preflight has verified chain evidence. The funded receipt and onward spend are tracked in [#233](https://github.com/linzhm/4thGraph/issues/233). |
 
 [Lifecycle evidence and measurements](docs/two-slot-lifecycle.md) · [Python proving and parameters](docs/python-proving.md) · [Requirements and evidence walkthrough](docs/protocol-requirements-walkthrough.md)
 
 ## Roadmap
 
-1. **Enable payment from a single received coin.** Support `1→1`, change, and single-coin freeze and redemption. Prove on regtest that an independent recipient can re-spend with only the received coin and a BSV fee input.
-2. **Reproduce the complete lifecycle with standard Python proving.** Publish the pinned circuit and assignment artifacts, obtain or generate matching BLS12-381 parameters, and repeat the nine actions and negative cases on an independent node.
+1. **Qualify the standalone CLI distribution.** The merge command binds both exact token inputs, two holder approvals, the proof input and the ordered outputs. The release acceptance records the supported profiles and clean-install checks. [CLI #249](https://github.com/linzhm/4thGraph/issues/249)
+2. **Verify a portable receipt in a cold wallet.** Let an independent wallet verify the exact received outpoint under its pinned policy without a prior checkpoint or a full ancestor replay. [Proof #228](https://github.com/linzhm/4thGraph/issues/228)
 3. **Reduce complete payment cost and measure width.** Reduce repeated verifier funding and reconstruction bytes. Measure baseline and marginal input/output cost for small shapes, then test wider distinct-parent batches with both node and wallet acceptance.
 4. **Exercise the bridge on public testnets.** Deploy a test reserve, fund the signing and BSV paths, and verify deposit, mint, burn, release, replay protection, and reconciliation under the available node policy.
 
 ## Replay the evidence
+
+The [SPV Token operator CLI](docs/operator-cli.md) builds a standalone executable and exports a nine-action demo with portable signing, proving and verification inputs.
+The [standalone candidate guide](docs/release-candidate.md) documents the combined CLI package and its one-command replay.
 
 From the Script Lab root, use a Python environment with the pinned chain-gang dependency. The replay consumes the existing test transactions and runs their input verification locally.
 
