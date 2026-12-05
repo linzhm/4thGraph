@@ -67,7 +67,7 @@ def check_model(toolchain, output):
     report = cli_report(toolchain, output, "missing-right", "cpn", "check-model", control)
     unreachable = set(report["analysis"]["never_enabled"])
     require(report["ok"] and report["analysis"]["complete"]
-            and {"mint-b", "split-b", "merge", "transfer", "partial-burn", "full-burn"} <= unreachable
+            and {"mint-b", "split-b", "move-b", "merge", "transfer", "partial-burn", "full-burn"} <= unreachable
             and "mint-a" not in unreachable, "missing issuance right must block its branch and successors")
     return {"scope": evidence["scope"], "states": len(analysis["states"]), "edges": len(analysis["edges"])}
 
@@ -154,6 +154,49 @@ def replay_archived_actions(toolchain, output, archive_bytes):
     return outcomes
 
 
+def check_local_fixture(toolchain, output):
+    from lifecycle import run_fixture, spend_request
+
+    def replay(name, tx, inputs, height):
+        receipt = f"fixture-{name}"
+        request = write_json(output / f"{receipt}.input.json",
+                             spend_request(tx, inputs, height, ACTIVATION_HEIGHT))
+        report = cli_report(toolchain, output, receipt, "validate-spend", request)
+        require(report["status"] == "accepted" and report["txid"] == tx.txid(),
+                f"{name}: offline input Script replay failed")
+        return {"status": "accepted", "scope": report["scope"], "receipt": f"{receipt}.json"}
+
+    def replay_balance(name, values):
+        receipt = f"fixture-balance-{name}"
+        request = write_json(output / f"{receipt}.input.json", {"values": values})
+        report = cli_report(toolchain, output, receipt, "cpn", "evaluate-formulas",
+                            ROOT / "conservation.json", request)
+        row, = report["results"]
+        require(row["accepted"] and row["forth_compiled_script_executed"],
+                f"{name}: local Forth accounting rejected bound slots")
+
+    return run_fixture(replay, replay_balance)
+
+
+def write_summary(output, result):
+    fixture = result["local_fixture"]
+    supply = fixture["supply"]
+    lines = [
+        "# SPV Token acceptance", "",
+        f"Policy `{fixture['policy_id']}` on fixture asset `{fixture['asset_id']}`.", "",
+        f"Minted {supply['minted']}, burned {supply['burned']}, remaining {supply['remaining']} units.",
+        "Both independently authorized pre-merge transfers contribute their actual output.",
+        "Each new transaction passed independent offline input Script replay at supplied heights.", "",
+        "| Stage | Transaction ID | Script |",
+        "| --- | --- | --- |",
+        *(f"| {row['stage']} | `{row['txid']}` | {row['script']['status']} |"
+          for row in fixture["transactions"]), "",
+        "See `summary.json` and the native requests for exact input and output slots.",
+        "Fresh proof, chain evidence, recipient acceptance and node admission are pending.",
+    ]
+    (output / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def run(toolchain, output):
     def git(*arguments):
         return subprocess.check_output(["git", "-C", str(toolchain), *arguments], text=True).strip()
@@ -163,10 +206,17 @@ def run(toolchain, output):
     archive_bytes = ARCHIVE.read_bytes()
     require(sha256(archive_bytes).hexdigest() == ARCHIVE_SHA256, "unexpected archived payment packet digest")
     output.mkdir()
-    sources = ("lifecycle.cpn.json", "conservation.json", "conservation.fth", "cases.json")
+    sources = ("lifecycle.cpn.json", "conservation.json", "conservation.fth", "cases.json",
+               "profile.json", "lifecycle.py", "run.py")
+    sys.path.insert(0, str(toolchain / "src"))
+    try:
+        local_fixture = check_local_fixture(toolchain, output)
+    finally:
+        sys.path.pop(0)
     result = {
         "schema": "4thgraph.spv-token.acceptance/1",
-        "scope": "model, local Forth and archived Script",
+        "scope": "local fixture transactions and Forth, model and archived Script",
+        "local_fixture": local_fixture,
         "toolchain_revision": TOOLCHAIN,
         "archive_sha256": ARCHIVE_SHA256,
         "fixture_sha256": {name: sha256((ROOT / name).read_bytes()).hexdigest() for name in sources},
@@ -176,14 +226,15 @@ def run(toolchain, output):
         "archived_actions": replay_archived_actions(toolchain, output, archive_bytes),
         "application_release": "pending",
         "pending": {
-            "same-policy transaction construction and bindings": [193, 206],
-            "detached proof verification and renewal": [215],
-            "independent chain inclusion and current spend status": [216],
+            "selected proof-backed Token locking Script": [193, 205, 228],
+            "detached proof verification and renewal": [215, 228],
+            "independent chain inclusion and current spend status": [216, 229],
             "composed Token WASM assembly": [205],
             "same-shape depth and width measurements": [206, 208],
         },
     }
     write_json(output / "summary.json", result)
+    write_summary(output, result)
     return result
 
 
@@ -191,12 +242,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--toolchain", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path, help="new directory for native 4thGraph receipts")
+    parser.add_argument("--require-demo", action="store_true",
+                        help="exit nonzero while mandatory fresh lifecycle gates remain open")
     args = parser.parse_args()
     try:
         result = run(args.toolchain.resolve(), args.output.resolve())
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
+    if args.require_demo and result["application_release"] != "accepted":
+        parser.exit(2, f"mandatory lifecycle gates pending; see {args.output / 'summary.json'}\n")
 
 
 if __name__ == "__main__":

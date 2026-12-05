@@ -1,0 +1,39 @@
+{
+  "policy_id": "4thgraph.spv-token.lifecycle-70/v1",
+  "asset_id": "4thgraph.spv-token.demo-70",
+  "max_units": 70,
+  "holder_authorization": "secp256k1 P2PK with SIGHASH_ALL|FORKID",
+  "enabled_actions": ["genesis", "mint", "split", "transfer", "merge", "burn"],
+  "disabled_actions": ["freeze", "unfreeze", "reissue", "bridge", "reserve-release"],
+  "slot_order": "lifecycle.cpn.json inputs and outputs in wire order; full-burn has one zero-satoshi data output with no Token units",
+  "public_inputs": null,
+  "proof_profile": {
+    "status": "unavailable",
+    "circuit": null,
+    "witness_schema": null,
+    "backend": null,
+    "build_id": null,
+    "parameter_id": null,
+    "verification_key_id": null
+  },
+  "owners": {
+    "genesis-anchor": "issuer",
+    "mint-right-a": "issuer",
+    "mint-right-b": "issuer",
+    "native-fee-merge": "coordinator",
+    "native-fee-transfer": "r1",
+    "mint-a": "a",
+    "mint-b": "b",
+    "split-a": "a",
+    "split-b": "b",
+    "split-a-change": "a",
+    "split-b-change": "b",
+    "moved-a": "coordinator",
+    "moved-b": "coordinator",
+    "r1": "r1",
+    "merge-change": "coordinator",
+    "r2": "r2",
+    "r1-change": "r1",
+    "r2-burn-change": "r2"
+  }
+}

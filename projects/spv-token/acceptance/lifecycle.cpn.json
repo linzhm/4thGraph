@@ -23,6 +23,10 @@
      "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 12}},
     {"name": "split-b-change", "type": "token", "initial": 0, "capacity": 1,
      "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 13}},
+    {"name": "moved-a", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 18}},
+    {"name": "moved-b", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 27}},
     {"name": "r1", "type": "token", "initial": 0, "capacity": 1,
      "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 40}},
     {"name": "merge-change", "type": "token", "initial": 0, "capacity": 1,
@@ -135,11 +139,41 @@
       }
     },
     {
+      "name": "move-a",
+      "word": "balance",
+      "inputs": [
+        {"name": "split-a", "place": "split-a", "type": "token"}
+      ],
+      "outputs": [
+        {"name": "moved-a", "place": "moved-a", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": ["Preserve all units in a separately authorized holder transfer"],
+        "evidence": ["Bind its actual output as a direct parent of the merge"],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "move-b",
+      "word": "balance",
+      "inputs": [
+        {"name": "split-b", "place": "split-b", "type": "token"}
+      ],
+      "outputs": [
+        {"name": "moved-b", "place": "moved-b", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": ["Preserve all units in a separately authorized holder transfer"],
+        "evidence": ["Bind its actual output as a direct parent of the merge"],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
       "name": "merge",
       "word": "balance",
       "inputs": [
-        {"name": "split-a", "place": "split-a", "type": "token"},
-        {"name": "split-b", "place": "split-b", "type": "token"},
+        {"name": "moved-a", "place": "moved-a", "type": "token"},
+        {"name": "moved-b", "place": "moved-b", "type": "token"},
         {"name": "native-fee-merge", "place": "native-fee-merge", "type": "native-fee"}
       ],
       "outputs": [
