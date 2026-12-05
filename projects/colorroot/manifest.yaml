@@ -4,8 +4,8 @@ title:
   en: ColorRoot
   zh-CN: ColorRoot
 summary:
-  en: An independent BSV fungible-asset experiment using the SPV Token zk provenance path.
-  zh-CN: 对接 SPV Token zk 溯源的独立 BSV 同质化资产实验。
+  en: A satoshi-denominated BSV fungible-asset experiment using the SPV Token zk proof path.
+  zh-CN: 以染色 satoshi 计量、对接 SPV Token zk 证明路径的 BSV 同质化资产实验。
 entry_points:
   - name: forth/policy.fth
     description:
@@ -14,7 +14,7 @@ entry_points:
   - name: reference/payment_intent.py
     description:
       en: Build and audit a transfer body, budget the fee and request the sponsor signature.
-      zh-CN: 构造并检查转移交易正文，核算费用与载体，生成赞助者签名请求。
+      zh-CN: 构造并检查转移交易正文、染色聪数守恒与普通 BSV 费用。
   - name: reference/issuance_intent.py
     description:
       en: Check the locally configured issuer outpoint, initial supply and separate BSV funding.
@@ -27,16 +27,20 @@ entry_points:
     description:
       en: Replay the pinned SPV Token proof fixtures through the shared cryptographic and transaction checks.
       zh-CN: 通过共用密码学与交易检查复验固定的 SPV Token 归档。
+  - name: demo/lifecycle.py
+    description:
+      en: Execute a test issuance and Groth16-required transfers in Script or on an isolated regtest node.
+      zh-CN: 在 Script 回放或独立 regtest 中执行测试发行和要求 Groth16 证明的转账。
 sections:
   algorithm:
     en:
       - |-
-        The wallet authenticates the exact received output using the shared zk
-        receipt. A new payment binds its actual inputs and complete ordered
-        outputs. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sdk.en.md)
+        A colored satoshi is one CR. The settlement demo verifies the exact received
+        output and the proof of the current spend. The full issuance provenance
+        statement is pending. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sdk.en.md)
     zh-CN:
       - |-
-        钱包用共用 zk 凭证认证实际收到的出点。转付绑定实际输入和完整有序输出。
+        1 染色 sat 等于 1 CR。结算演示核对实际收款出点和本笔花费证明，发行溯源待接入。
         [协议](docs/spec.zh-CN.md) · [SDK 需求](docs/sdk.zh-CN.md)
   reproduction:
     en:
@@ -52,7 +56,7 @@ sections:
         PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
         ```
 
-        [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)
+        [Run the settlement demo](demo/README.md) · [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)
     zh-CN:
       - |-
         在仓库根目录运行本地 Forth 校验。复验归档需要
@@ -65,4 +69,4 @@ sections:
         PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
         ```
 
-        [复现原始交易对照](docs/stas-comparison.zh-CN.md)
+        [运行结算演示](demo/README.md) · [复现原始交易对照](docs/stas-comparison.zh-CN.md)

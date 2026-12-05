@@ -5,16 +5,11 @@ from dataclasses import dataclass
 from fourthgraph.bsv.transaction import MAX_MONEY
 
 
-CARRIER_SATS = 1_000
-
-
 @dataclass(frozen=True)
 class FeeBudget:
     fee_sats: int
     sponsor_input_sats: int
     sponsor_change_sats: int
-    carrier_topup_sats: int
-    carrier_refund_sats: int
     auxiliary_net_sats: int
 
 
@@ -28,20 +23,25 @@ def _total(values, role):
     return _sats(sum(_sats(value, role) for value in values), f"total {role}")
 
 
-def plan_fee_budget(token_input_sats, token_output_sats, sponsor_input_sats, *, fee_sats,
+def plan_fee_budget(colored_input_sats, colored_output_sats, sponsor_input_sats, *, fee_sats,
+                    issuer_input_sats=0, issuer_change_sats=0,
                     auxiliary_input_sats=(), auxiliary_output_sats=()):
-    """Compute sponsor change and carrier refund amounts for settled roles.
+    """Compute change from the ordinary sponsor's actual satoshi budget.
 
-    Each amount belongs to an actual role checked by the caller. Auxiliary
-    refunds belong in ``auxiliary_output_sats`` so that auxiliary balances fund
-    their own outputs or require additional sponsor funding. A zero change or
-    refund amount means that role is absent from the output vector.
+    The caller authenticates input and output roles. At issuance, the issuer
+    input funds the entire colored value plus any ordinary issuer change.
+    Auxiliary refunds belong in ``auxiliary_output_sats``.
     """
-    token_input_sats = tuple(token_input_sats)
-    token_output_sats = tuple(token_output_sats)
-    if any(type(value) is not int or value != CARRIER_SATS
-           for values in (token_input_sats, token_output_sats) for value in values):
-        raise ValueError(f"every token carrier must hold {CARRIER_SATS} satoshis")
+    colored_in = _total(colored_input_sats, "colored inputs")
+    colored_out = _total(colored_output_sats, "colored outputs")
+    issuer_in = _sats(issuer_input_sats, "issuance anchor")
+    issuer_change = _sats(issuer_change_sats, "issuer change")
+    if issuer_in:
+        if colored_in or issuer_in != colored_out + issuer_change:
+            raise ValueError("issuance anchor must fund the colored output and issuer change exactly")
+    elif issuer_change or colored_in != colored_out:
+        raise ValueError("colored input and output satoshi totals must match")
+
     sponsor = _sats(sponsor_input_sats, "sponsor input")
     if sponsor == 0:
         raise ValueError("sponsor input must hold positive satoshis")
@@ -52,33 +52,29 @@ def plan_fee_budget(token_input_sats, token_output_sats, sponsor_input_sats, *, 
     if auxiliary_net < 0:
         raise ValueError("auxiliary satoshis must be retained or explicitly refunded")
 
-    token_in = len(token_input_sats) * CARRIER_SATS
-    token_out = len(token_output_sats) * CARRIER_SATS
-    _sats(token_in + sponsor + auxiliary_in, "total transaction inputs")
-    topup = max(token_out - token_in, 0)
-    refund = max(token_in - token_out, 0)
-    change = sponsor - fee - topup - auxiliary_net
+    _sats(colored_in + issuer_in + sponsor + auxiliary_in, "total transaction inputs")
+    change = sponsor - fee - auxiliary_net
     if change < 0:
-        raise ValueError("sponsor input cannot cover the miner fee and satoshi top-ups")
-    return FeeBudget(fee, sponsor, change, topup, refund, auxiliary_net)
+        raise ValueError("sponsor input cannot cover the miner fee and auxiliary funding")
+    return FeeBudget(fee, sponsor, change, auxiliary_net)
 
 
-def check_fee_budget(token_input_sats, token_output_sats, sponsor_input_sats, *,
-                     sponsor_change_sats, carrier_refund_sats, auxiliary_input_sats=(),
-                     auxiliary_output_sats=(), expected_fee_sats=None):
+def check_fee_budget(colored_input_sats, colored_output_sats, sponsor_input_sats, *,
+                     sponsor_change_sats, issuer_input_sats=0, issuer_change_sats=0,
+                     auxiliary_input_sats=(), auxiliary_output_sats=(), expected_fee_sats=None):
     """Check amounts from actual outputs and return their reconciled fee budget."""
-    token_input_sats = tuple(token_input_sats)
-    token_output_sats = tuple(token_output_sats)
+    colored_input_sats = tuple(colored_input_sats)
+    colored_output_sats = tuple(colored_output_sats)
     auxiliary_input_sats = tuple(auxiliary_input_sats)
     auxiliary_output_sats = tuple(auxiliary_output_sats)
-    total_in = _total((*token_input_sats, sponsor_input_sats, *auxiliary_input_sats), "transaction inputs")
-    total_out = _total((*token_output_sats, sponsor_change_sats, carrier_refund_sats, *auxiliary_output_sats),
+    total_in = _total((*colored_input_sats, issuer_input_sats, sponsor_input_sats, *auxiliary_input_sats),
+                      "transaction inputs")
+    total_out = _total((*colored_output_sats, issuer_change_sats, sponsor_change_sats, *auxiliary_output_sats),
                        "transaction outputs")
     fee = _sats(total_in - total_out, "miner fee")
-    budget = plan_fee_budget(token_input_sats, token_output_sats, sponsor_input_sats, fee_sats=fee,
+    budget = plan_fee_budget(colored_input_sats, colored_output_sats, sponsor_input_sats, fee_sats=fee,
+                             issuer_input_sats=issuer_input_sats, issuer_change_sats=issuer_change_sats,
                              auxiliary_input_sats=auxiliary_input_sats, auxiliary_output_sats=auxiliary_output_sats)
-    if carrier_refund_sats != budget.carrier_refund_sats:
-        raise ValueError("carrier refund must equal the full released carrier amount")
     if expected_fee_sats is not None and fee != _sats(expected_fee_sats, "expected miner fee"):
         raise ValueError("actual miner fee differs from the approved fee")
     return budget

@@ -22,7 +22,7 @@ class IssuanceIntent:
     sponsor_vin: int
     sponsor: UTXO
     token_outputs: tuple[TokenOutput, ...]
-    anchor_return_vout: int
+    issuer_change_vout: int | None
     sponsor_change_vout: int | None
     budget: FeeBudget
     receipt_profile: ReceiptProfile | None
@@ -59,22 +59,22 @@ def _issuance_outputs(anchor, sponsor, token_output, policy, issuer_key, fee_sat
         raise ValueError("issuance requires a separate ordinary P2PKH sponsor input")
 
     state = _token_state(policy, token_output, "issuance token output at vout 0")
-    if state is None or not validate_units("issue-units", (state.units,)):
-        raise ValueError("issuance token output must commit to the fixed supply")
+    if state is None or not validate_units("issue-units", (token_output.value,)):
+        raise ValueError("issuance token output must hold the fixed supply of colored satoshis")
 
-    # The entire anchor balance is reserved for its return output. Its net
-    # contribution to the ordinary sponsor budget is zero.
+    issuer_change_sats = anchor.output.value - token_output.value
+    if issuer_change_sats < 0:
+        raise ValueError("issuance anchor cannot fund the fixed colored satoshi supply")
     budget = plan_fee_budget((), (token_output.value,), sponsor.output.value, fee_sats=fee_sats,
-                             auxiliary_input_sats=(anchor.output.value,),
-                             auxiliary_output_sats=(anchor.output.value,))
-    anchor_return = Output(anchor.output.value, issuer_lock)
-    change = (Output(budget.sponsor_change_sats, sponsor.output.script),) if budget.sponsor_change_sats else ()
-    return (token_output, anchor_return, *change), state, budget
+                             issuer_input_sats=anchor.output.value, issuer_change_sats=issuer_change_sats)
+    issuer_change = (Output(issuer_change_sats, issuer_lock),) if issuer_change_sats else ()
+    sponsor_change = (Output(budget.sponsor_change_sats, sponsor.output.script),) if budget.sponsor_change_sats else ()
+    return (token_output, *issuer_change, *sponsor_change), state, budget
 
 
 def build_issuance(anchor: UTXO, sponsor: UTXO, token_output: Output, *, policy: TransferPolicy,
                    issuer_key: bytes, fee_sats: int) -> IssuanceIntent:
-    """Assemble a body with the fixed supply, anchor return and sponsor change."""
+    """Assemble a body with fixed colored supply and any issuer or sponsor change."""
     outputs, _, _ = _issuance_outputs(anchor, sponsor, token_output, policy, issuer_key, fee_sats)
     tx = build_spend((anchor, sponsor), outputs)
     return check_issuance(tx, anchor, sponsor, policy=policy, issuer_key=issuer_key, fee_sats=fee_sats)
@@ -91,7 +91,9 @@ def check_issuance(tx: Transaction, anchor: UTXO, sponsor: UTXO, *, policy: Tran
     if len(points) != 2 or set(points) != {anchor.outpoint, sponsor.outpoint}:
         raise ValueError("issuance must consume the actual approved anchor and distinct sponsor only")
     if tx.outputs != outputs:
-        raise ValueError("issuance outputs differ from the fixed supply, full anchor return and sponsor change")
+        raise ValueError("issuance outputs differ from the fixed supply, issuer change and sponsor change")
+    issuer_change_vout = 1 if anchor.output.value > outputs[0].value else None
     return IssuanceIntent(tx, points.index(anchor.outpoint), anchor, issuer_key,
-                          points.index(sponsor.outpoint), sponsor, (TokenOutput(0, state),),
-                          1, 2 if budget.sponsor_change_sats else None, budget, policy.receipt_profile)
+                          points.index(sponsor.outpoint), sponsor, (TokenOutput(0, outputs[0], state),),
+                          issuer_change_vout, len(outputs) - 1 if budget.sponsor_change_sats else None,
+                          budget, policy.receipt_profile)

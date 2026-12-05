@@ -2,7 +2,7 @@
 
 [English](sdk.en.md) · [协议](spec.zh-CN.md) · [STAS 实测](stas-comparison.zh-CN.md)
 
-ColorRoot SDK 复用 4thGraph 的交易层和 SPV Token 的 zk 凭证层。ColorRoot 定义发行策略、数量和角色约束。本地实现覆盖发行及普通转账预检和凭证交接。
+ColorRoot SDK 复用 4thGraph 的交易层和 SPV Token 的 zk 凭证层。ColorRoot 定义发行策略、数量和角色约束。本地实现覆盖发行及普通转账预检和凭证交接，测试演示可实际签名并验证 Groth16 结算证明。 [运行演示](../demo/README.md)
 
 ## SDK 模型对照
 
@@ -18,13 +18,13 @@ ColorRoot SDK 复用 4thGraph 的交易层和 SPV Token 的 zk 凭证层。Color
 
 | 动作 | 当前行为 |
 | --- | --- |
-| `build_issuance` 与 `check_issuance` | 以固定发行锚和一个独立赞助输入构造并预检 10,000 单位的待签发行交易，可按实际输入分别生成发行方和赞助方的签名请求 |
+| `build_issuance` 与 `check_issuance` | 以固定发行锚和一个独立赞助输入构造并预检 10,000 染色 sat 的待签发行交易，可按实际输入分别生成发行方和赞助方的签名请求 |
 | `build_transfer` | 从实际前序输出、本机选定的代币锁解析器、收款及找零输出和费用预算，构造 `1→1`、`1→2` 或 `2→1` 待签交易 |
-| `check_transfer` | 从完整的实际输入和输出重建角色，编译执行 Forth 校验读出的整数单位，并计算 BSV 预算。返回预检过的交易及角色索引 |
+| `check_transfer` | 从完整的实际输入和输出重建角色，编译执行 Forth 校验读出的整数单位，并核算普通 BSV 费用。返回预检过的交易及角色索引 |
 | `sponsor_signing_request` | 验签名所用的公钥对应实际赞助输入的 P2PKH 锁，构造绑定完整有序交易的待签请求。改变交易主体后重新构造请求 |
 | `verify_issuance_handoff` 与 `verify_transfer_handoff` | 核对定稿交易主体，再将实际发行或代币输入索引及选定代币输出交给共用分离凭证验证入口 |
 
-每笔使用一个普通 P2PKH 赞助输入，找零回到同一个脚本。转账的可选辅助角色由本机策略固定精确输入出点和有序输出。凭证交接也核对本机批准的验证器构建标识和 VK 摘要。合并时指定一位输入持有人，全额接收释放的载体聪数。本地解析器为构造与预检读取锁中的状态，状态及其来源的认证由获准配置下的共用证明后端完成。 [发行接口](../reference/issuance_intent.py) · [转账接口](../reference/payment_intent.py) · [交接接口](../reference/zk_handoff.py) · [共用构造器和签名请求](../../../src/fourthgraph/bsv/spend.py)
+每笔转账使用一个普通 P2PKH 赞助输入和正数手续费，找零回到同一个脚本。转账的可选辅助角色由本机策略固定精确输入出点和有序输出。演示的输入依次为代币、赞助币和零聪验证器。凭证交接也核对本机批准的验证器构建标识和 VK 摘要。代币数量直接取真实代币 TxOut 的聪数，1 染色 sat = 1 CR。拆分或合并保持总染色金额不变。普通 BSV 手续费独立结算。本地解析器为构造与预检读取锁中的状态，状态及其来源的认证由获准配置下的共用证明后端完成。 [发行接口](../reference/issuance_intent.py) · [转账接口](../reference/payment_intent.py) · [交接接口](../reference/zk_handoff.py) · [共用构造器和签名请求](../../../src/fourthgraph/bsv/spend.py)
 
 在仓库根目录运行数量向量和 SDK 测试。
 
@@ -35,7 +35,7 @@ PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s proje
 
 在包含 #226 共用接口的工作树运行时，测试会进入共用验证器分支。夹具证明状态为不可用。共用接口另行记录 Script 执行和链上观察。 [交接测试](../reference/test_zk_handoff.py) · [共用接口 #226](https://github.com/linzhm/4thGraph/pull/226)
 
-## 新证明验收
+## 发行溯源验收
 
 1. 固定匹配的 ColorRoot 电路和获准证明配置，完成一次发行和两笔连续全额付款。收款人各自从空存储验凭证，R1 用真实收到的币转付给 R2。
 2. 补齐付款加代币找零和异父合并。正例以相同锚、各自持有人、全部实际输入为准。反例覆盖同模板同金额的异锚币、错误或重复出点、缺前序凭证、错签、超发一单位、额外输出、互换声明和替换 VK。回执标明失败检查与对应实际槽位。

@@ -32,10 +32,10 @@ class IssuanceIntentTest(unittest.TestCase):
         self.initial_output = self.token_output(10_000)
 
     def token_output(self, units, *, anchor=None, rule=RULE):
-        state = TokenState(anchor or self.anchor.outpoint, rule, units, HOLDER)
+        state = TokenState(anchor or self.anchor.outpoint, rule, HOLDER)
         script = b"\x6a\x20" + sha256(repr(state).encode()).digest()
         self.locks[script] = state
-        return Output(1_000, script)
+        return Output(units, script)
 
     def build(self, *, anchor=None, sponsor=None, token_output=None, issuer_key=ISSUER):
         return build_issuance(anchor or self.anchor, sponsor or self.sponsor, token_output or self.initial_output,
@@ -44,16 +44,15 @@ class IssuanceIntentTest(unittest.TestCase):
     def check(self, tx):
         return check_issuance(tx, self.anchor, self.sponsor, policy=self.policy, issuer_key=ISSUER, fee_sats=FEE)
 
-    def test_issuance_preserves_anchor_and_binds_both_signing_requests(self):
+    def test_issuance_colors_anchor_sats_and_binds_both_signing_requests(self):
         intent = self.build()
-        self.assertEqual(intent.tx.outputs, (self.initial_output, self.anchor.output,
-                                             Output(48_000, self.sponsor.output.script)))
+        self.assertEqual(intent.tx.outputs, (self.initial_output, Output(10_000, self.anchor.output.script),
+                                             Output(49_000, self.sponsor.output.script)))
         self.assertEqual(intent.token_outputs[0].vout, 0)
-        self.assertEqual(intent.token_outputs[0].state.units, 10_000)
+        self.assertEqual(intent.token_outputs[0].units, 10_000)
         self.assertEqual(intent.receipt_profile, PROFILE)
-        self.assertEqual(intent.anchor_return_vout, 1)
+        self.assertEqual(intent.issuer_change_vout, 1)
         self.assertEqual(intent.sponsor_change_vout, 2)
-        self.assertEqual(intent.budget.carrier_topup_sats, 1_000)
         self.assertEqual(intent.budget.auxiliary_net_sats, 0)
         self.assertEqual(intent.budget.fee_sats, 1_000)
         self.assertEqual(self.check(intent.tx), intent)
@@ -71,14 +70,30 @@ class IssuanceIntentTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sponsor public key"):
             intent.sponsor_signing_request(ISSUER)
 
-    def test_sponsor_covers_carrier_and_fee_with_no_implicit_anchor_funding(self):
-        exact = _previous(b"s", Output(2_000, self.sponsor.output.script))
+    def test_sponsor_covers_fee_independently_of_the_anchor(self):
+        exact = _previous(b"s", Output(1_000, self.sponsor.output.script))
         intent = self.build(sponsor=exact)
-        self.assertEqual(intent.tx.outputs, (self.initial_output, self.anchor.output))
+        self.assertEqual(intent.tx.outputs, (self.initial_output, Output(10_000, self.anchor.output.script)))
         self.assertIsNone(intent.sponsor_change_vout)
-        insufficient = _previous(b"s", Output(1_999, self.sponsor.output.script))
+        insufficient = _previous(b"s", Output(999, self.sponsor.output.script))
         with self.assertRaisesRegex(ValueError, "cannot cover"):
             self.build(sponsor=insufficient)
+
+    def test_exact_anchor_value_needs_no_issuer_change(self):
+        anchor = _previous(b"a", Output(10_000, self.anchor.output.script))
+        policy = replace(self.policy, anchor=anchor.outpoint)
+        output = self.token_output(10_000, anchor=anchor.outpoint)
+        intent = build_issuance(anchor, self.sponsor, output, policy=policy, issuer_key=ISSUER, fee_sats=FEE)
+        self.assertEqual(intent.tx.outputs, (output, Output(49_000, self.sponsor.output.script)))
+        self.assertIsNone(intent.issuer_change_vout)
+        self.assertEqual(intent.sponsor_change_vout, 1)
+
+    def test_sponsor_cannot_cover_an_anchor_shortfall(self):
+        anchor = _previous(b"a", Output(9_999, self.anchor.output.script))
+        policy = replace(self.policy, anchor=anchor.outpoint)
+        output = self.token_output(10_000, anchor=anchor.outpoint)
+        with self.assertRaisesRegex(ValueError, "anchor cannot fund"):
+            build_issuance(anchor, self.sponsor, output, policy=policy, issuer_key=ISSUER, fee_sats=FEE)
 
     def test_rejects_wrong_anchor_issuer_and_sponsor_roles(self):
         impostor = _previous(b"x", self.anchor.output)
@@ -98,35 +113,35 @@ class IssuanceIntentTest(unittest.TestCase):
             with self.subTest(inputs=inputs), self.assertRaisesRegex(ValueError, "actual approved anchor"):
                 self.check(replace(tx, inputs=inputs))
 
-    def test_rejects_redirected_or_underfunded_return_and_extra_outputs(self):
+    def test_rejects_redirected_or_underfunded_issuer_change_and_extra_outputs(self):
         tx = self.build().tx
-        token, anchor_return, change = tx.outputs
-        for outputs in ((token, replace(anchor_return, script=change.script), change),
-                        (token, replace(anchor_return, value=19_999), replace(change, value=48_001)),
-                        (token, anchor_return, change, self.token_output(1)),
-                        (token, anchor_return, change, Output(0, change.script)),
-                        (token, anchor_return)):
+        token, issuer_change, change = tx.outputs
+        for outputs in ((token, replace(issuer_change, script=change.script), change),
+                        (token, replace(issuer_change, value=9_999), replace(change, value=49_001)),
+                        (token, issuer_change, change, self.token_output(1)),
+                        (token, issuer_change, change, Output(0, change.script)),
+                        (token, issuer_change)):
             with self.subTest(outputs=outputs), self.assertRaisesRegex(ValueError, "issuance outputs differ"):
                 self.check(replace(tx, outputs=outputs))
 
     def test_rejects_noncanonical_one_sat_sponsor_change(self):
-        sponsor = _previous(b"s", Output(2_001, self.sponsor.output.script))
+        sponsor = _previous(b"s", Output(1_001, self.sponsor.output.script))
         tx = self.build(sponsor=sponsor).tx
         change = replace(tx.outputs[-1], value=True)
         with self.assertRaisesRegex(ValueError, "invalid satoshi amount"):
             check_issuance(replace(tx, outputs=(*tx.outputs[:-1], change)), self.anchor, sponsor,
                            policy=self.policy, issuer_key=ISSUER, fee_sats=FEE)
 
-    def test_rejects_oversupply_wrong_rule_wrong_carrier_and_overflow(self):
-        for units in (0, 9_999, 10_001, 2**64):
+    def test_rejects_oversupply_wrong_rule_and_overflow(self):
+        for units in (9_999, 10_001, 2**64):
             with self.subTest(units=units), self.assertRaisesRegex(ValueError, "fixed supply"):
                 self.build(token_output=self.token_output(units))
+        with self.assertRaisesRegex(ValueError, "invalid colored satoshi amount"):
+            self.build(token_output=self.token_output(0))
         with self.assertRaisesRegex(ValueError, "different issuance anchor or rule"):
             self.build(token_output=self.token_output(10_000, anchor=Outpoint(b"x" * 32, 0)))
         with self.assertRaisesRegex(ValueError, "different issuance anchor or rule"):
             self.build(token_output=self.token_output(10_000, rule="wrong-rule"))
-        with self.assertRaisesRegex(ValueError, "noncanonical carrier"):
-            self.build(token_output=replace(self.initial_output, value=999))
         huge = _previous(b"s", Output(MAX_MONEY, self.sponsor.output.script))
         with self.assertRaisesRegex(ValueError, "total transaction inputs"):
             self.build(sponsor=huge)

@@ -10,7 +10,7 @@ from fourthgraph.bsv.spend import SignRequest, UTXO, build_spend, signing_reques
 from fourthgraph.bsv.transaction import FORKID, SIGHASH_ALL, Outpoint, Output, Transaction
 
 from check_policy import validate_units
-from fee_budget import CARRIER_SATS, FeeBudget, check_fee_budget, plan_fee_budget
+from fee_budget import FeeBudget, check_fee_budget, plan_fee_budget
 
 
 SIGHASH = FORKID | SIGHASH_ALL
@@ -19,9 +19,10 @@ TRANSFERS = {(1, 1): "transfer-units", (1, 2): "split-units", (2, 1): "merge-uni
 
 @dataclass(frozen=True)
 class TokenState:
+    """Color and owner from the lock. The associated TxOut holds the amount."""
+
     anchor: Outpoint
     rule_id: str
-    units: int
     owner_key: bytes
 
 
@@ -57,11 +58,20 @@ class TokenInput:
     utxo: UTXO
     state: TokenState
 
+    @property
+    def units(self) -> int:
+        return self.utxo.output.value
+
 
 @dataclass(frozen=True)
 class TokenOutput:
     vout: int
+    output: Output
     state: TokenState
+
+    @property
+    def units(self) -> int:
+        return self.output.value
 
 
 @dataclass(frozen=True)
@@ -73,7 +83,6 @@ class TransferIntent:
     sponsor: UTXO
     auxiliary_vins: tuple[int, ...]
     auxiliary_vouts: tuple[int, ...]
-    carrier_refund_vout: int | None
     sponsor_change_vout: int | None
     budget: FeeBudget
     receipt_profile: ReceiptProfile | None
@@ -116,8 +125,8 @@ def _token_state(policy, output, location):
             raise ValueError(f"{location} has a different issuance anchor or rule")
         if not is_compressed_public_key(state.owner_key):
             raise ValueError(f"{location} has an invalid holder key")
-        if output.value != CARRIER_SATS:
-            raise ValueError(f"{location} has a noncanonical carrier value")
+        if type(output.value) is not int or output.value <= 0:
+            raise ValueError(f"{location} has an invalid colored satoshi amount")
     return state
 
 
@@ -180,18 +189,18 @@ def _token_outputs(outputs, policy):
         if state is not None:
             if i != len(tokens):
                 raise ValueError(f"token output at vout {i} follows a non-token output")
-            tokens.append(TokenOutput(i, state))
+            tokens.append(TokenOutput(i, output, state))
     return tuple(tokens)
 
 
-def _refund_lock(tokens, carrier_release, refund_key):
-    if not carrier_release:
-        if refund_key is not None:
-            raise ValueError("carrier refund destination supplied without a carrier release")
-        return None
-    if refund_key is None or not any(item.state.owner_key == refund_key for item in tokens):
-        raise ValueError("select one input holder to receive the released carrier satoshis")
-    return _owner_lock(refund_key)
+def _check_units(inputs, outputs):
+    shape = len(inputs), len(outputs)
+    entry = TRANSFERS.get(shape)
+    if entry is None:
+        raise ValueError(f"unsupported token input/output shape {shape}")
+    units = tuple(item.units for item in (*inputs, *outputs))
+    if not validate_units(entry, units):
+        raise ValueError(f"Forth conservation check rejected {entry}")
 
 
 def _auxiliary_outputs(policy, outputs):
@@ -203,68 +212,53 @@ def _auxiliary_outputs(policy, outputs):
 
 
 def build_transfer(previous: tuple[UTXO, ...], token_outputs: tuple[Output, ...], *,
-                   policy: TransferPolicy, fee_sats: int, refund_key: bytes | None = None) -> TransferIntent:
+                   policy: TransferPolicy, fee_sats: int) -> TransferIntent:
     """Assemble a body. The SPV Token adapter supplies the actual compiled locks."""
     auxiliary_outputs = _auxiliary_outputs(policy, policy.approved_auxiliary_outputs)
-    if len(_token_outputs(token_outputs, policy)) != len(token_outputs):
+    outputs = _token_outputs(token_outputs, policy)
+    if len(outputs) != len(token_outputs):
         raise ValueError("payment and token change must use the approved token lock")
     draft = build_spend(previous, (*token_outputs, *auxiliary_outputs))
     tokens, (_, sponsor), auxiliary = _input_roles(draft, previous, policy)
+    _check_units(tokens, outputs)
     budget = plan_fee_budget(
-        tuple(item.utxo.output.value for item in tokens), tuple(item.value for item in token_outputs),
+        tuple(item.units for item in tokens), tuple(item.units for item in outputs),
         sponsor.output.value, fee_sats=fee_sats,
         auxiliary_input_sats=tuple(item.output.value for _, item in auxiliary),
         auxiliary_output_sats=tuple(item.value for item in auxiliary_outputs),
     )
-    refund = _refund_lock(tokens, budget.carrier_refund_sats, refund_key)
-    refunds = (Output(budget.carrier_refund_sats, refund),) if refund is not None else ()
     change = (Output(budget.sponsor_change_sats, sponsor.output.script),) if budget.sponsor_change_sats else ()
-    tx = build_spend(previous, (*draft.outputs, *refunds, *change))
-    return check_transfer(tx, previous, policy=policy, fee_sats=fee_sats, refund_key=refund_key)
+    tx = build_spend(previous, (*draft.outputs, *change))
+    return check_transfer(tx, previous, policy=policy, fee_sats=fee_sats)
 
 
 def check_transfer(tx: Transaction, previous: tuple[UTXO, ...], *, policy: TransferPolicy,
-                   fee_sats: int, refund_key: bytes | None = None) -> TransferIntent:
+                   fee_sats: int) -> TransferIntent:
     """Preflight only. The result carries no signature, proof or chain verdict."""
-    if type(fee_sats) is not int:
-        raise ValueError("expected an approved miner fee in satoshis")
+    if type(fee_sats) is not int or fee_sats <= 0:
+        raise ValueError("expected a positive approved miner fee in satoshis")
     _check_transaction_body(tx)
     auxiliary_outputs = _auxiliary_outputs(policy, policy.approved_auxiliary_outputs)
     tokens, (sponsor_index, sponsor), auxiliary = _input_roles(tx, previous, policy)
     outputs = _token_outputs(tx.outputs, policy)
-    shape = len(tokens), len(outputs)
-    entry = TRANSFERS.get(shape)
-    if entry is None:
-        raise ValueError(f"unsupported token input/output shape {shape}")
-    units = tuple(item.state.units for item in (*tokens, *outputs))
-    if not validate_units(entry, units):
-        raise ValueError(f"Forth conservation check rejected {entry}")
+    _check_units(tokens, outputs)
 
     auxiliary_start = len(outputs)
     ordinary_start = auxiliary_start + len(auxiliary_outputs)
     if tx.outputs[auxiliary_start:ordinary_start] != auxiliary_outputs:
         raise ValueError("auxiliary outputs differ from the locally approved ordered outputs")
-    refund_script = _refund_lock(tokens, len(tokens) > len(outputs), refund_key)
     remaining = tx.outputs[ordinary_start:]
-    refund_vout = None
-    refund_sats = 0
-    if refund_script is not None:
-        if not remaining or remaining[0].script != refund_script:
-            raise ValueError("missing or incorrect carrier refund output")
-        refund_vout = ordinary_start
-        refund_sats = remaining[0].value
-        remaining = remaining[1:]
     if len(remaining) > 1 or any(o.script != sponsor.output.script or o.value == 0 for o in remaining):
         raise ValueError("incorrect sponsor change output or unexpected extra output")
     sponsor_change = remaining[0].value if remaining else 0
     budget = check_fee_budget(
-        tuple(item.utxo.output.value for item in tokens), tuple(tx.outputs[item.vout].value for item in outputs),
-        sponsor.output.value, carrier_refund_sats=refund_sats, sponsor_change_sats=sponsor_change,
+        tuple(item.units for item in tokens), tuple(item.units for item in outputs),
+        sponsor.output.value, sponsor_change_sats=sponsor_change,
         auxiliary_input_sats=tuple(item.output.value for _, item in auxiliary),
         auxiliary_output_sats=tuple(item.value for item in auxiliary_outputs),
         expected_fee_sats=fee_sats,
     )
-    change_vout = ordinary_start + int(refund_vout is not None) if remaining else None
+    change_vout = ordinary_start if remaining else None
     return TransferIntent(tx, tokens, outputs, sponsor_index, sponsor,
                           tuple(i for i, _ in auxiliary), tuple(range(auxiliary_start, ordinary_start)),
-                          refund_vout, change_vout, budget, policy.receipt_profile)
+                          change_vout, budget, policy.receipt_profile)

@@ -1,0 +1,9 @@
+{
+  "companion_script_code": "21036b0d5531304e6c0ee6f5757120c7f3ef6cc877528c1383e7950e79667b0aabf3ad210279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798ac",
+  "companion_script_field_sha256": "4146419175aa549cfb5cffeb852c44b4d2bbd91879ab55562cb1adb7d30698eb",
+  "issuance_anchor": "0d3f78d89a008a05a78f7c77f05d601b2cee164b5bd8d9045357aa69400dd925:0",
+  "policy_sha256": "45f78dad6404e8c163c5bd05fc155709dfb004941765cb5e5f06cfe31c8d22d8",
+  "scope": "locally approved test-only settlement verifier configuration",
+  "token_script_code_sha256": "59431da83d03471d2e21ce9d2fa9371d28f2bbf5be06a51c4a4febace385d90f",
+  "verification_key_sha256": "f75d127fe97df36eae6dffe84eebe10c66f6ea68cff766bb0efce4c66b033226"
+}

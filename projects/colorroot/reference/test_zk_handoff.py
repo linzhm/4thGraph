@@ -9,7 +9,6 @@ from fourthgraph.bsv.script import number
 from fourthgraph.bsv.spend import UTXO
 from fourthgraph.bsv.transaction import Input, Outpoint, Output, Transaction
 
-from fee_budget import CARRIER_SATS
 from issuance_intent import build_issuance
 from payment_intent import ReceiptProfile, TokenState, TransferPolicy, _owner_lock, build_transfer
 from zk_handoff import verify_issuance_handoff, verify_transfer_handoff
@@ -39,15 +38,13 @@ class HandoffTests(unittest.TestCase):
         # Exact fixture-only code table exercises the SDK while the new CR lock
         # is pending. None of these synthetic locks supplies zk proof evidence.
         locks = {
-            number(1): TokenState(ANCHOR, RULE, 10_000, HOLDER),
-            number(2): TokenState(ANCHOR, RULE, 4_000, OTHER_HOLDER),
-            number(3): TokenState(ANCHOR, RULE, 6_000, HOLDER),
+            number(1): TokenState(ANCHOR, RULE, HOLDER),
+            number(2): TokenState(ANCHOR, RULE, OTHER_HOLDER),
         }
         local = TransferPolicy(ANCHOR, RULE, locks.get, PROFILE)
         sponsor = _parent(b"s", Output(50_000, _owner_lock(HOLDER)))
-        token = _parent(b"t", Output(CARRIER_SATS, number(1)))
-        self.intent = build_transfer((sponsor, token), (Output(CARRIER_SATS, number(2)),
-                                                          Output(CARRIER_SATS, number(3))),
+        token = _parent(b"t", Output(10_000, number(1)))
+        self.intent = build_transfer((sponsor, token), (Output(4_000, number(2)), Output(6_000, number(1))),
                                      policy=local, fee_sats=1_000)
         self.final = self.intent.tx.with_script(0, number(4)).with_script(1, number(5))
         self.outpoint = Outpoint(self.final.txid_wire(), 0)
@@ -80,17 +77,20 @@ class HandoffTests(unittest.TestCase):
             verify_transfer_handoff("receiver", self.intent, self.final, wrong, None)
 
     def test_only_the_frozen_body_can_receive_finalized_receipts(self):
-        changed = replace(self.final, outputs=self.final.outputs[::-1])
-        with self.assertRaisesRegex(ValueError, "differs from the audited"):
-            verify_transfer_handoff("receiver", self.intent, changed, self.local, None)
+        payment, change, sponsor_change = self.final.outputs
+        for outputs in (self.final.outputs[::-1],
+                        (replace(payment, value=4_001), replace(change, value=5_999), sponsor_change)):
+            changed = replace(self.final, outputs=outputs)
+            with self.subTest(outputs=outputs), self.assertRaisesRegex(ValueError, "differs from the audited"):
+                verify_transfer_handoff("receiver", self.intent, changed, self.local, None)
         with self.assertRaisesRegex(ValueError, "complete all settlement witnesses"):
             verify_transfer_handoff("receiver", self.intent, self.intent.tx, self.local, None)
 
     def test_issuance_receipt_requires_the_actual_anchor_vin(self):
         anchor = _parent(b"a", Output(10_000, _owner_lock(HOLDER)))
         sponsor = _parent(b"s", Output(50_000, _owner_lock(OTHER_HOLDER)))
-        token = Output(CARRIER_SATS, number(1))
-        state = TokenState(anchor.outpoint, RULE, 10_000, HOLDER)
+        token = Output(10_000, number(1))
+        state = TokenState(anchor.outpoint, RULE, HOLDER)
         policy = TransferPolicy(anchor.outpoint, RULE, {token.script: state}.get, PROFILE)
         issuance = build_issuance(anchor, sponsor, token, policy=policy, issuer_key=HOLDER, fee_sats=1_000)
         finalized = issuance.tx.with_script(0, number(4)).with_script(1, number(5))
@@ -124,6 +124,7 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual((verdict.script_execution, verdict.chain_observation), ("not_run", "not_run"))
         claim, payload, opening = observed[0]
         self.assertEqual(claim.actual_output, self.final.outputs[0])
+        self.assertEqual(claim.actual_output.value, 4_000)
         self.assertEqual(claim.parents, parents)
         self.assertEqual((payload, opening), (proof.proof, proof.opening))
 
