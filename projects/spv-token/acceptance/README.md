@@ -125,6 +125,24 @@ python projects/spv-token/proofs/build_demo70_same_spend.py \
 
 The selected file is the prepared Cardano BLS12-381 `pot23_final_18.ptau`. The locally created phase-two key is test-only. The script measures the R1CS and proving-key domain, proves two funding instances, checks both with snarkjs and the composed input Script, then checks a mismatched proof and an altered-output witness. It writes the exact final transactions, parents and result in `same-spend-report.json`. Proof bytes and the final transaction IDs may vary on a fresh run. Independent node replay uses those saved bytes under both the default and `long-script` test profiles. This slice leaves the root issuance proof, repeated proof-backed transitions, approval, node admission and chain observations pending.
 
+### Authorize the 30-unit mint and spend its actual output
+
+`demo-70-issued-first-payment-candidate-v1` exercises the first allocation of the frozen 30+40 policy. The fixture pins a local bootstrap outpoint containing an issuer covenant with no minted Token state. The bootstrap spend creates the exact **30-unit issuance right** and the mint consumes that right to create the Alice output under the proof-enforcing lock. The 40-unit allocation is outside this slice. Both issuer covenants reuse the #242 lock to authenticate the executing input, issuer signature and entire output vector under one candidate digest. This follows the #238 rule that the consumed right fixes the quantity and the Two-Slot pattern of checking the authenticated issuer and exact successor. #238's detached mint VK remains tied to its old signed transaction shape and is not used for the new mint.
+
+The first proof uses the compact executing view from #244 with a new test VK for this candidate. Its actual vin consumes the signed mint's exact vout 0. The verified output vector pays Carol 18 and retains 12 for Alice. Both successor locks use #243's continuing code compiled under the **same candidate policy digest**. Those locks require native context checking, owner authorization and same-policy outputs on later spends. They do not require the first-payment Groth16 proof, so this lane has one proof-enforcing hop.
+
+Use the same linker checkout, Circom, snarkjs and prepared phase-one file as the fixed-transfer command:
+
+```sh
+python projects/spv-token/proofs/build_demo70_same_spend.py \
+  --issued-first-payment --toolchain "$LINKER_CHECKOUT" \
+  --circom "$CIRCOM" --snarkjs "$SNARKJS" --ptau "$PTAU" \
+  --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --output "$reports/issued-first-payment"
+```
+
+The recipient replay starts from the locally selected bootstrap outpoint and replays all three actual spends. It checks the exact serialized parent and selected outpoint at every hop and the final recipient outputs. The receipt rejects a mismatched mint parent. Script rejects either the wrong mint signer or an altered mint output, and the first-payment circuit rejects a changed payment output. The receipt establishes the lineage using explicit local evidence. The first-payment proof authenticates its executing view. Issuance-root admission, recursive provenance, the other issuance allocation, default node performance and proof-enforcing continuation remain separate gates. The frozen detached receipt ABI continues to bind final txid and outpoint.
+
 ## Isolated recipients and regtest
 
 Add both adapter checkouts to the same command to record the recipient and chain evidence. Pin [#225](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` and [#226](https://github.com/linzhm/4thGraph/pull/226) at `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119`.
@@ -173,4 +191,5 @@ SPV Token 作为 4thGraph 的验收应用。按上面的命令，用独立干净
 - **独立候选锁**。现有 Forth 组件已在实际输入 Script 中认证 ForkID ALL 原像、单一前序出点、固定前序金额、候选 profile、完整有序输出与持有人签名。离线样例只覆盖一笔合成 40 → 39 + 1 固定转账，后继沿用原夹具锁。正式证明、代币谱系和链状态仍待接入。 [复现命令](#replay-the-separate-candidate-lock)
 - **同规则后继**。独立候选从已认证原像提取继续执行代码，在 Script 中重建收款和找零锁并核对实际有序输出。R2 和 R1 从同一付款的实际两个出点分别再花。合成初始币的发行谱系和正式同笔证明仍待接入。 [复现命令](#replay-both-same-policy-successors)
 - **固定同笔证明**。另一个测试候选把四公开 limb 绑定到实际 ForkID ALL 原像。Script 自行重算四值供 #240 的验证组件使用，再由原生验签认证同一原像及持有人。两个真实出证的合成实例在同一测试 VK 下复验。发行谱系与生产批准另行验收。 [复现命令](#prove-and-verify-a-fixed-transfer-in-the-same-spend)
+- **首份发行权到首笔证明付款**。本地钉住发行起点，实际创建和消费 30 单位发行权，Alice 再从该 mint 的真实输出给 Carol 付 18、自留 12。收款方从本机起点逐跳核对父交易和 Script。后继保留同一候选摘要和原生接续规则，后续花费不要求首跳的 Groth16 证明。 [复现命令](#authorize-the-30-unit-mint-and-spend-its-actual-output)
 - **独立红队关卡**优先复核两名冷收款人的验真和续证。分离式证明交接与链状态回放分别见 [#215](https://github.com/linzhm/4thGraph/issues/215) 和 [#216](https://github.com/linzhm/4thGraph/issues/216)。统一编译回放、WASM 组装和测量沿用 [#206](https://github.com/linzhm/4thGraph/issues/206)、[#205](https://github.com/linzhm/4thGraph/issues/205) 和 [#208](https://github.com/linzhm/4thGraph/issues/208)。应用发布仍为 `pending`。
