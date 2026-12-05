@@ -1,0 +1,41 @@
+# Demo-70 管理策略候选
+
+`demo-70-issued-proof-managed-v1` 用一枚已发行代币演示冻结、解冻和持有人再花。发行锚本地固定。Alice 铸造 30 单位，转给 Carol 18 单位，保留 12 单位。管理员先冻结 Carol 收到的实际出点，再从冻结出点解冻。Carol 随后从解除冻结的出点把 18 单位转给 Dave。每笔管理或支付交易携带对本次交易的新证明。
+
+状态由 33 字节压缩公钥和 1 字节数量组成。数量为 1 到 70，最高位设为 1 表示冻结。管理员公钥和证明伴随锁随策略固定。冻结和解冻需要管理员签名，且只允许生成一个保持原持有人和原数量的同策略输出。普通转移和销毁要求活动状态及持有人授权。冻结币的下一步只能是由管理员授权的解冻。管理交易按夹具扣减代币输出中的 100 聪，代币单位保持不变。
+
+## 重跑
+
+使用干净的 [4thGraph 工具链 #240](https://github.com/linzhm/4thGraph/pull/240) 版本 `51645882ee4af490c303a714197d1181af29165b`，并准备 Circom 2.2.3、snarkjs 0.7.6 及 Python 项目依赖。参数使用 Cardano 公开 P18。生成的管理和持有人密钥以及 Groth16 验证密钥均用于测试。 [第一阶段参数](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files)
+
+```sh
+python projects/spv-token/proofs/build_demo70_continuing_proof.py \
+  --management-lifecycle --toolchain "$TOOLCHAIN" \
+  --circom "$CIRCOM" --snarkjs "$SNARKJS" --ptau "$PTAU" \
+  --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --output "$OUTPUT"
+```
+
+查看输出目录中的 `continuing-proof-report.json`。其中记录发行锚、策略、管理员公钥、出证参数、精确输入与输出、各笔 Script 判决和出证耗时。拒绝用例覆盖错误和缺失管理员签名、篡改数量、冻结期间普通转移或销毁、缺失证明和沿用前序交易证明。这些交易用合成父交易在本地执行。公网节点政策以及采用链与花费状态由测试网联调单独验收。 [管理验收 #253](https://github.com/linzhm/4thGraph/issues/253) · [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
+
+四份 `*.operator.json` 各自包含 `action`、`intent`、`signatures`、`proof` 和 `context`，可拆成独立 CLI 的输入文件。`proof.packet` 是证明见证的数据内容。Shell 回放只需独立 CLI 和这些文件，出证器仍可单独运行。 [CLI PR #252](https://github.com/linzhm/4thGraph/pull/252)
+
+## 在隔离节点出块
+
+`managed-demo` 启动一个全新的无对等节点 BSV Node 1.2.3 regtest。它放宽 Script 验证耗时和大小限制，并设置低费率让该测试策略的两输入结算进入本地矿工模板。管理 Demo 使用本地可花费的 coinbase，为发行锚和四笔证明资金交易创建实际父输出。
+
+```sh
+bash shared/verify_node.sh --profile managed-demo -- \
+  python projects/spv-token/proofs/build_demo70_continuing_proof.py \
+  --management-lifecycle --regtest --toolchain "$TOOLCHAIN" \
+  --circom "$CIRCOM" --snarkjs "$SNARKJS" --ptau "$PTAU" \
+  --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --output "$OUTPUT"
+
+python projects/spv-token/proofs/replay_demo70_regtest_wallet.py \
+  --cli "$SPV_TOKEN_CLI" --evidence "$OUTPUT"
+```
+
+报告标出节点接受并出块的交易及其费用。`*.view.json` 从节点导出所选链头、交易 Merkle 路径与精确出点观察。Carol 和 Dave 分别用独立钱包验收同一条链。Carol 的钱包从解冻时观测到的出点重建实际入块的再花字节，并在后续视图验证该出点已花费。公网实际中继、入块和资金联测继续在 #233 验收。 [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
+
+在上述出块命令中追加 `--include-burns`，可以在同一管理策略下继续销毁 Dave 的代币。Dave 先销毁 9 单位，再从实际剩余出点销毁 9 单位。最终链视图记录 Alice 保留的 12 单位找零、Dave 余币已花费和两笔已入块的销毁记录。回放程序逐字节重建两笔销毁，核对 30 单位发行量等于 18 单位累计销毁加 12 单位剩余。 [Demo #231](https://github.com/linzhm/4thGraph/issues/231)

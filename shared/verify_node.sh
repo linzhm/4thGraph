@@ -13,14 +13,19 @@ if [[ ! $rpc_port =~ ^[0-9]{1,5}$ ]] || (( 10#$rpc_port < 1 || 10#$rpc_port > 65
 fi
 readonly rpc_port=$((10#$rpc_port))
 policy=()
+mining_fee=0.000005
 case "$profile" in
-  script|raised)
+  script|raised|managed-demo)
     policy=(-maxtxsizepolicy=100000000 -maxscriptsizepolicy=100000000
             -maxstdtxvalidationduration=1000 -maxnonstdtxvalidationduration=2000)
     ;;
   default) ;;
   *) echo "Unknown regtest profile: $profile" >&2; exit 2 ;;
 esac
+if [[ $profile == managed-demo ]]; then
+  mining_fee=0.00000001
+  policy+=(-minrelaytxfee=0.00000001)
+fi
 node_dir=$(mktemp -d)
 node_pid=
 cleanup() {
@@ -47,7 +52,7 @@ node_bin="$node_dir/bitcoin-sv-1.2.3/bin/bitcoind"
 cli="$(dirname "$node_bin")/bitcoin-cli"
 data="$node_dir/regtest-data"
 mkdir "$data"
-"$node_bin" -regtest -server -rpcport="$rpc_port" -minminingtxfee=0.000005 -datadir="$data" \
+"$node_bin" -regtest -server -rpcport="$rpc_port" -minminingtxfee="$mining_fee" -datadir="$data" \
   -listen=0 -connect=0 -dnsseed=0 -discover=0 -genesisactivationheight=1 -chronicleactivationheight=2 \
   -excessiveblocksize=1000000000 -maxstackmemoryusageconsensus=100000000 \
   "${policy[@]}" -printtoconsole >"$node_dir/node.log" 2>&1 &
