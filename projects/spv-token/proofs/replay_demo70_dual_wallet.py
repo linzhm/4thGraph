@@ -68,7 +68,7 @@ def run(cli, evidence, out):
         return save(out / f"{name}.expect.json", {"kind": "token", "outpoint": outpoint, "owner": OWNERS[owner],
                                                   "units": units})
 
-    def prepare_and_rebuild(name, owner, *, wallet=None):
+    def prepare_and_rebuild(name, owners, *, wallet=None):
         material = read(evidence / report["operator_operations"][name])
         intent = save(out / f"{name}.intent.json", material["intent"])
         args = (material["action"], "--policy", policy, "--intent", intent)
@@ -81,13 +81,26 @@ def run(cli, evidence, out):
             require(prepared["intent"] == material["intent"], f"{name}: wallet selected a different input")
         else:
             prepared = call("prepare", *args)
-        require(prepared["signing"]["roles"][0]["key"] == owner, f"{name}: unexpected holder approval")
+        roles = prepared["signing"]["roles"]
+        require([role["key"] for role in roles[:-1]] == owners and roles[-1]["role"] == "sponsor",
+                f"{name}: unexpected holder or sponsor approval")
         require(prepared["proving"]["public_signals"] == material["proof"]["public_signals"],
                 f"{name}: proof request differs from the mined spend")
-        flags = [item for key in ("signatures", "proof", "context")
-                 for item in (f"--{key}", save(out / f"{name}.{key}.json", material[key]))]
-        signed = call("assemble", *args, *flags)
+        proof_path = save(out / f"{name}.proof.json", material["proof"])
+        context = save(out / f"{name}.context.json", material["context"])
+        approvals = save(out / f"{name}.signatures.json", material["signatures"])
+        common = (*args, "--proof", proof_path, "--context", context)
+        signed = call("assemble", *common, "--signatures", approvals)
         require(signed["signed_transaction"] == read(requests[name])["transaction_hex"], f"{name}: byte mismatch")
+        if material["action"] == "merge":
+            wrong_approvals = dict(material["signatures"], **{"holder-right": material["signatures"]["holder-left"]})
+            wrong = save(out / "merge.wrong-signatures.json", wrong_approvals)
+            call("assemble", *common, "--signatures", wrong, error="Error evaluating the script")
+            changed = {**material["intent"], "recipient": {**material["intent"]["recipient"], "units": 39}}
+            changed_intent = save(out / "merge.changed-intent.json", changed)
+            call("assemble", "merge", "--policy", policy, "--intent", changed_intent, "--proof", proof_path,
+                 "--context", context, "--signatures", approvals, error="proof public signals do not match")
+        return prepared
 
     receipts = {}
     changes = {}
@@ -95,8 +108,8 @@ def run(cli, evidence, out):
     for vout, (name, holder, receiver, incoming, change) in enumerate((
             ("a", "alice", "carol", 18, 12), ("b", "bob", "dave", 27, 13))):
         split_name, transfer_name = f"split-{name}", f"transfer-{name}"
-        prepare_and_rebuild(split_name, OWNERS[holder])
-        prepare_and_rebuild(transfer_name, OWNERS[holder])
+        prepare_and_rebuild(split_name, [OWNERS[holder]])
+        prepare_and_rebuild(transfer_name, [OWNERS[holder]])
         path = report["lineages"][name]
         outpoint = f'{report["cases"][transfer_name]["txid"]}:0'
         expected = expect(outpoint, receiver, incoming, transfer_name)
@@ -124,6 +137,17 @@ def run(cli, evidence, out):
               "merge_status": report.get("merge_status", "requires-merge-enabled-policy")}
     if "merge" not in report:
         return result
+
+    if "merge" in report["operator_operations"]:
+        assembled = prepare_and_rebuild("merge", [row["owner"] for row in report["merge"]["inputs"]])
+        roles = assembled["signing"]["roles"]
+        require([row["role"] for row in roles] == ["holder-left", "holder-right", "sponsor"]
+                and [row["outpoint"] for row in roles] == [*report["cases"]["merge"]["token_prevouts"],
+                                                           report["cases"]["merge"]["verifier_prevout"]]
+                and [row["units"] for row in assembled["signing"]["outputs"]] == [40, 5],
+                "merge signing request differs from the confirmed inputs or outputs")
+        result["merge_assembly"] = {"txid": report["cases"]["merge"]["txid"], "byte_exact": True,
+                                    "rejected": ["wrong-right-holder", "changed-payment-with-old-proof"]}
 
     ordered = report["ordered_transactions"]
 
@@ -174,7 +198,7 @@ def run(cli, evidence, out):
     r2_wallet = out / "r2.sqlite"
     require((r1["units"], r2["units"], retained["units"]) == (40, 39, 1) and retained["owner"] == r1["owner"],
             "R1 onward payment has the wrong balance or change owner")
-    prepare_and_rebuild("onward-payment", r1["owner"], wallet=(r1["outpoint"], r1_wallet, views["merge-recipient"]))
+    prepare_and_rebuild("onward-payment", [r1["owner"]], wallet=(r1["outpoint"], r1_wallet, views["merge-recipient"]))
     sent = restore(r1_wallet, "r1-payment-spent", r1["outpoint"])
     r2_expectation = save(out / "r2.expect.json", {"kind": "token", **r2})
     call("wallet", "import", "--db", r2_wallet, "--policy", policy, "--expect", r2_expectation,
@@ -188,7 +212,7 @@ def run(cli, evidence, out):
     records = []
     for phase, units in (("partial", 9), ("full", 30)):
         name = f"{phase}-burn"
-        prepare_and_rebuild(name, r2["owner"])
+        prepare_and_rebuild(name, [r2["owner"]])
         target = save(out / f"{name}.expect.json", {"kind": "burn", "units": units,
                                                    "outpoint": burn[phase]["record_outpoint"]})
         receipt = call("verify-lineage", "--policy", policy, "--expect", target, "--chain-view", views[name],

@@ -42,7 +42,7 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 
 ## Roadmap
 
-1. **Prepare and assemble a merge in the standalone CLI.** Bind both exact token inputs, the two holder approvals, the proof input and the ordered outputs. Rebuild the mined merge byte-for-byte. [CLI #249](https://github.com/linzhm/4thGraph/issues/249)
+1. **Qualify the standalone CLI distribution.** The merge command binds both exact token inputs, two holder approvals, the proof input and the ordered outputs. The release acceptance records the supported profiles and clean-install checks. [CLI #249](https://github.com/linzhm/4thGraph/issues/249)
 2. **Renew recipient proofs.** Publish compatible artifacts and demonstrate that two independent wallets can renew the exact received-outpoint proofs using direct-parent evidence. [Proof #228](https://github.com/linzhm/4thGraph/issues/228)
 3. **Reduce complete payment cost and measure width.** Reduce repeated verifier funding and reconstruction bytes. Measure baseline and marginal input/output cost for small shapes, then test wider distinct-parent batches with both node and wallet acceptance.
 4. **Exercise the bridge on public testnets.** Deploy a test reserve, fund the signing and BSV paths, and verify deposit, mint, burn, release, replay protection, and reconciliation under the available node policy.

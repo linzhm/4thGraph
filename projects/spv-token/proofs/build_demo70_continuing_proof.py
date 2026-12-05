@@ -33,6 +33,8 @@ def export_operator_operations(out, report):
     operations = {}
     if "lineages" in report:
         stages = [(name, "transfer", "holder") for name in ("split-a", "split-b", "transfer-a", "transfer-b")]
+        if "merge" in report["cases"]:
+            stages.append(("merge", "merge", None))
         if "onward-payment" in report["cases"]:
             stages.append(("onward-payment", "transfer", "holder"))
     else:
@@ -43,21 +45,29 @@ def export_operator_operations(out, report):
     for name, action, role in stages:
         request = read(out / report["cases"][name]["spend_request"])
         signed = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
-        token, verifier = signed.inputs
-        token_signature = next(script_operations(token.script))
+        *tokens, verifier = signed.inputs
         sponsor_signature, _, packet = script_operations(verifier.script)
         require(packet[0] == 0x4d and int.from_bytes(packet[1:3], "little") == len(packet) - 3,
                 "expected one canonical proof data push")
-        intent = {"token": {"transaction": request["parents"][0], "vout": token.vout},
-                  "verifier": request["parents"][1]}
-        if action == "transfer":
+        inputs = [{"transaction": parent, "vout": token.vout}
+                  for parent, token in zip(request["parents"][:-1], tokens, strict=True)]
+        intent = {"verifier": request["parents"][-1]}
+        if action == "merge":
+            intent["inputs"] = inputs
+            holders = ("holder-left", "holder-right")
+        else:
+            intent["token"], = inputs
+            holders = (role,)
+        signatures = {holder: der(next(script_operations(token.script)))
+                      for holder, token in zip(holders, tokens, strict=True)}
+        signatures["sponsor"] = der(sponsor_signature)
+        if action in {"transfer", "merge"}:
             state = signed.outputs[0].script[1:35]
             intent["recipient"] = {"owner": state[:33].hex(), "units": state[33]}
         elif action == "burn":
             burn_stage = "partial" if name == "partial-burn" else "full"
             intent["burn"] = {"units": report["burn"][burn_stage]["burned_units"]}
-        material = {"action": action, "intent": intent,
-                    "signatures": {role: der(token_signature), "sponsor": der(sponsor_signature)},
+        material = {"action": action, "intent": intent, "signatures": signatures,
                     "proof": {"packet": packet[3:].hex(), "public_signals": read(out / f"{name}.public.json")},
                     "context": {"spend_height": request["spend_height"], "input_heights": request["utxo_heights"]}}
         path = out / f"{name}.operator.json"

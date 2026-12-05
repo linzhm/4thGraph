@@ -217,7 +217,7 @@ An independent reviewer should rerun from separate checkouts with the pinned rev
 
 ## Fresh Demo-70 lifecycle on a peerless regtest node
 
-The same launcher also builds and mines the full active-only Demo-70 workflow with fresh proofs. Use the pinned #240 linker checkout and a standalone `spv-token` from #252 with dual-parent receipt support. The command starts a fresh BSV Node 1.2.3 regtest, verifies the lifecycle, and then replays the resulting receipts through the standalone CLI in separate wallets. Use a new output path. [Tool versions and proof parameters](../docs/demo70-dual-issuance.md)
+The same launcher also builds and mines the full active-only Demo-70 workflow with fresh proofs. Use the pinned #240 linker checkout and a standalone `spv-token` from #252 with `prepare merge`, `assemble merge` and dual-parent receipt verification. The command starts a fresh BSV Node 1.2.3 regtest, verifies the lifecycle, and then replays the resulting receipts through the standalone CLI in separate wallets. Use a new output path. [Tool versions and proof parameters](../docs/demo70-dual-issuance.md)
 
 ```sh
 python projects/spv-token/acceptance/run.py --fresh-demo70 \
@@ -226,7 +226,7 @@ python projects/spv-token/acceptance/run.py --fresh-demo70 \
   --spv-token-cli "$SPV_TOKEN_CLI" --output "$OUTPUT"
 ```
 
-`summary.md` reports the actual mined transactions. `summary.json` adds settlement and funding measurements, `wallet.json` records exact outpoints and adopted-tip observations, and `evidence/continuing-proof-report.json` identifies the policy and both proof builds. Two issuance rights mint 70 units. The merge produces 40 and 5, R1 spends its 40 for 39 to R2 and 1 in change, and R2 burns 9 then 30. Outputs of 12, 13, 5 and 1 remain outstanding. The sample uses test-only keys. `--require-demo` surfaces the remaining [compact proof renewal gate #228](https://github.com/linzhm/4thGraph/issues/228) as exit status 2 after writing the evidence.
+`summary.md` reports the actual mined transactions. `summary.json` adds settlement and funding measurements, `wallet.json` records the byte-exact CLI merge, exact outpoints and adopted-tip observations, and `evidence/continuing-proof-report.json` identifies the policy and both proof builds. `evidence/merge.operator.json` carries the merge intent, external approvals, proof packet and creation heights. Two issuance rights mint 70 units. The merge produces 40 and 5, R1 spends its 40 for 39 to R2 and 1 in change, and R2 burns 9 then 30. Outputs of 12, 13, 5 and 1 remain outstanding. The sample uses test-only keys. `--require-demo` surfaces the remaining [compact proof renewal gate #228](https://github.com/linzhm/4thGraph/issues/228) as exit status 2 after writing the evidence.
 
 ## 简体中文
 
