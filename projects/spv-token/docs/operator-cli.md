@@ -53,6 +53,23 @@ example="$working/examples/freeze-carol"
 
 Provide the intended `txid:vout` and expected owner, amount and state locally. The sender supplies the payment and actual parent Merkle packets. The wallet supplies the adopted regtest headers. The check independently replays all input Scripts, applies the approved policy, and reports inclusion depth and current spend status separately.
 
+## Replay an issued Demo-70 path offline
+
+`verify-lineage` accepts the signed spend requests from the [Demo-70 proof-burn builder](https://github.com/linzhm/4thGraph/pull/251). The recipient selects a policy file independently. Set `schema` to `spv-token.demo70-lineage-policy/1` and pin `anchor` (`txid:vout` in display order), `profile_sha256`, `token_code_sha256`, `verifier_lock_sha256` (SHA-256 of the raw verifier locking Script) and `chronicle_activation_height`. The public fixture uses activation height 2 and a test-only verifier. The fixture report gives candidate digests for review.
+
+The local expectation file selects an output of the last spend. It contains `outpoint`, `units`, and `kind` (`token` or `burn`). A token expectation also includes the compressed `owner` public key. To check the final burn, use the final burn transaction's `:1` outpoint, `"kind": "burn"` and `"units": 9`.
+
+```sh
+"$working/spv-token" verify-lineage --policy demo70-policy.json --expect final-burn.json \
+  --spend-request "$burns/genesis-right.input.json" \
+  --spend-request "$burns/authorized-mint.input.json" \
+  --spend-request "$burns/first-payment.input.json" \
+  --spend-request "$burns/partial-burn.input.json" \
+  --spend-request "$burns/full-burn.input.json"
+```
+
+For a token receipt, end the path at the transaction containing the expected output. The CLI checks each exact parent and runs both the token and proof-companion Scripts for each transfer or burn at the supplied heights. This candidate uses one token parent per proof spend. The receipt reports offline Script results with `inclusion: unchecked` and `current_spend: unknown`. Compact predecessor receipt renewal is tracked in [#228](https://github.com/linzhm/4thGraph/issues/228).
+
 ## Testnet connection
 
 Configure a validating BSV testnet node reachable over loopback and a checkpoint picked independently of the payment sender. The checkpoint file uses `{"network":"testnet","height":...,"block_hash":"..."}` with the block ID in display order. Use the corresponding RPC authentication cookie.

@@ -32,17 +32,17 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 
 | Evidence | Scope |
 | --- | --- |
-| **Two-Slot Lifecycle** | Independent BSV Node 1.2.3 regtest and a local Anvil reserve confirmed three mints, two successive transfers with different parents, freeze and unfreeze, partial burn, and final burn. Both redemptions settled. The reserve and outstanding BSV supply ended at **225** fixture units each. |
+| **Two-Slot Lifecycle** | Independent BSV Node 1.2.3 regtest and a local Anvil reserve confirmed three mints, two successive transfers with different parents, freeze and unfreeze, partial burn, and final burn. Both redemptions settled. The reserve and outstanding BSV supply ended at **225** fixture units each. Ordinary payments in this profile use two active token inputs and two positive token outputs. |
 | **Receiver verification and size** | All nine recorded BSV actions can be replayed from the stored headers, transactions, and Merkle branches. Bob re-spent a verified receipt. Two successive transfers in the same shape showed **0 B** of history growth. Settlement was **212,506 B** per action. An ordinary transfer used **673,539 B** including verifier and companion funding. |
 | **Python Groth16 proving** | The prover consumes standard BLS12-381 `.zkey` and `.wtns` inputs, runs number-theoretic transforms on Metal, and uses arkworks for curve operations. Standard-parameter component runs include a split and a real token parent checkpoint. The nine lifecycle witness assignments were also checked in Python. |
-| **Where verification stops today** | The recorded full lifecycle used its original test parameters. The standard Python lifecycle still needs a matching `2^24` parameter setup and fresh node inclusion. Ordinary transfers in the tested profile require two active token inputs and two positive token outputs. Public testnet work has reached read-only preflight. |
+| **Demo-70 candidate** | The standalone CLI can replay an issued 30-unit path from a locally pinned anchor and verifier. The exercised slice transfers 18 units, keeps 12 as change, and burns the received coin in two 9-unit spends. Fresh proofs used a `2^18` domain and a test-only verifier. This result is offline. The 70-unit lifecycle, receipt renewal and public testnet confirmation remain open. |
 
 [Lifecycle evidence and measurements](docs/two-slot-lifecycle.md) · [Python proving and parameters](docs/python-proving.md) · [Requirements and evidence walkthrough](docs/protocol-requirements-walkthrough.md)
 
 ## Roadmap
 
 1. **Enable payment from a single received coin.** Support `1→1`, change, and single-coin freeze and redemption. Prove on regtest that an independent recipient can re-spend with only the received coin and a BSV fee input.
-2. **Reproduce the complete lifecycle with standard Python proving.** Publish the pinned circuit and assignment artifacts, obtain or generate matching BLS12-381 parameters, and repeat the nine actions and negative cases on an independent node.
+2. **Reproduce the complete lifecycle with fresh proofs.** Pin the selected circuit and backend, publish compatible proving artifacts, and exercise the full lifecycle and its negative cases on an independent node. The selected build determines the proving domain.
 3. **Reduce complete payment cost and measure width.** Reduce repeated verifier funding and reconstruction bytes. Measure baseline and marginal input/output cost for small shapes, then test wider distinct-parent batches with both node and wallet acceptance.
 4. **Exercise the bridge on public testnets.** Deploy a test reserve, fund the signing and BSV paths, and verify deposit, mint, burn, release, replay protection, and reconciliation under the available node policy.
 

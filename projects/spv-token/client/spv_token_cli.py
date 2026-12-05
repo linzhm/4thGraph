@@ -1,4 +1,4 @@
-"""Read operator requests and run the Two-Slot application from one entry point."""
+"""Read operator requests and run SPV Token tools from one entry point."""
 
 import argparse
 import json
@@ -134,6 +134,11 @@ def main(project):
     check.add_argument("--rpc-url")
     check.add_argument("--cookie", type=Path)
     check.add_argument("--output", type=Path)
+    lineage = commands.add_parser("verify-lineage", help="replay an issued Demo-70 proof-companion path offline")
+    for flag in ("policy", "expect"):
+        lineage.add_argument(f"--{flag}", type=Path, required=True)
+    lineage.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat in lineage order")
+    lineage.add_argument("--output", type=Path)
     demo = commands.add_parser("demo", help="replay the archived nine-action Two-Slot lifecycle")
     demo.add_argument("--archive", type=Path, default=project / "fixtures/two-slot-lifecycle-regtest")
     demo.add_argument("--rebuild", action="store_true", help="reassemble all nine transactions with archived proofs")
@@ -185,6 +190,12 @@ def main(project):
                 chain.ensure_snapshot()
                 result = {**node.report(), **receipt_result(payment, "validating-testnet-node"),
                           "current_spend": observed}
+            result["engine"] = engine
+        elif args.command == "verify-lineage":
+            from proof_lineage import verify_lineage
+
+            engine = pinned_engine()
+            result = verify_lineage(read(args.policy), read(args.expect), [read(path) for path in args.spend_request])
             result["engine"] = engine
         elif args.command == "demo":
             result = run_demo(args.archive, rebuild=args.rebuild, export=args.export)
