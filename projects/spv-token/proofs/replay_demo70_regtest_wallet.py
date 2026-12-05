@@ -71,6 +71,12 @@ def run(cli, evidence, out):
         require(signed["signed_transaction"] == wire, f"{name}: wallet did not assemble the exact mined bytes")
         return signed
 
+    def rebuild(name):
+        material = read(evidence / report["operator_operations"][name])
+        intent = save(out / f"{name}.intent.json", material["intent"])
+        call("prepare", material["action"], "--policy", policy_file, "--intent", intent)
+        return assemble(name, material, intent)["txid"]
+
     def verify_selected_output(stage, view, expectation):
         flags = [item for step in ordered[:ordered.index(stage) + 1] for item in ("--spend-request", requests[step])]
         expected = save(out / f"{view}.expect.json", expectation)
@@ -80,11 +86,16 @@ def run(cli, evidence, out):
         return receipt
 
     carol = out / "carol.sqlite"
+    rebuilt = {"first-payment": rebuild("first-payment")}
     first = receive(carol, "carol-received", "first-payment", CAROL, False)
+    rebuilt["freeze-carol"] = rebuild("freeze-carol")
     frozen = receive(carol, "carol-frozen", "freeze-carol", CAROL, True)
-    restored = receive(carol, "carol-restored", "unfreeze-carol", CAROL, False)
     material = read(evidence / report["operator_operations"]["restored-holder-transfer"])
     intent = save(out / "onward.json", {key: material["intent"][key] for key in ("recipient", "verifier")})
+    call("wallet", "prepare", "--db", carol, "--outpoint", frozen["outpoint"], "--chain-view",
+         views["carol-frozen"], "--intent", intent, error="a frozen wallet output cannot be transferred")
+    rebuilt["unfreeze-carol"] = rebuild("unfreeze-carol")
+    restored = receive(carol, "carol-restored", "unfreeze-carol", CAROL, False)
     plan = call("wallet", "prepare", "--db", carol, "--outpoint", restored["outpoint"], "--chain-view",
                 views["carol-restored"], "--intent", intent)
     require(plan["intent"] == material["intent"], "wallet did not select the exact restored token parent")
@@ -103,7 +114,7 @@ def run(cli, evidence, out):
     receipts = {"carol_received": first, "carol_frozen": frozen, "carol_restored": restored,
                 "carol_restored_stale": stale, "carol_restored_spent": spent, "dave_received": dave}
     result = {"network": "regtest", "chain_evidence": "mined-peerless-bsv-node", "receipts": receipts,
-              "assembled_txid": signed["txid"]}
+              "assembled_txid": signed["txid"], "rebuilt_management_txids": rebuilt, "frozen_transfer_rejected": True}
     if profile.get("companion_funding") == "signed-p2pkh-v1":
         deployment = read(evidence / "deployment.operator.json")
         approved = deployment["policy"]

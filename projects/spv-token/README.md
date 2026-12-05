@@ -51,6 +51,7 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 ## Replay the evidence
 
 The [SPV Token operator CLI](docs/operator-cli.md) builds a standalone executable and exports a nine-action demo with portable signing, proving and verification inputs.
+The [standalone candidate guide](docs/release-candidate.md) documents the combined CLI package and its one-command replay.
 
 From the Script Lab root, use a Python environment with the pinned chain-gang dependency. The replay consumes the existing test transactions and runs their input verification locally.
 
