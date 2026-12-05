@@ -19,3 +19,21 @@ python projects/spv-token/proofs/build_demo70_continuing_proof.py \
 查看输出目录中的 `continuing-proof-report.json`。其中记录发行锚、策略、管理员公钥、出证参数、精确输入与输出、各笔 Script 判决和出证耗时。拒绝用例覆盖错误和缺失管理员签名、篡改数量、冻结期间普通转移或销毁、缺失证明和沿用前序交易证明。这些交易用合成父交易在本地执行。公网节点政策以及采用链与花费状态由测试网联调单独验收。 [管理验收 #253](https://github.com/linzhm/4thGraph/issues/253) · [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
 
 四份 `*.operator.json` 各自包含 `action`、`intent`、`signatures`、`proof` 和 `context`，可拆成独立 CLI 的输入文件。`proof.packet` 是证明见证的数据内容。Shell 回放只需独立 CLI 和这些文件，出证器仍可单独运行。 [CLI PR #252](https://github.com/linzhm/4thGraph/pull/252)
+
+## 在隔离节点出块
+
+`managed-demo` 启动一个全新的无对等节点 BSV Node 1.2.3 regtest。它放宽 Script 验证耗时和大小限制，并设置低费率让该测试策略的两输入结算进入本地矿工模板。管理 Demo 使用本地可花费的 coinbase，为发行锚和四笔证明资金交易创建实际父输出。
+
+```sh
+bash shared/verify_node.sh --profile managed-demo -- \
+  python projects/spv-token/proofs/build_demo70_continuing_proof.py \
+  --management-lifecycle --regtest --toolchain "$TOOLCHAIN" \
+  --circom "$CIRCOM" --snarkjs "$SNARKJS" --ptau "$PTAU" \
+  --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --output "$OUTPUT"
+
+python projects/spv-token/proofs/replay_demo70_regtest_wallet.py \
+  --cli "$SPV_TOKEN_CLI" --evidence "$OUTPUT"
+```
+
+报告标出节点接受并出块的交易及其费用。`*.view.json` 从节点导出所选链头、交易 Merkle 路径与精确出点观察。Carol 和 Dave 分别用独立钱包验收同一条链。Carol 的钱包从解冻时观测到的出点重建实际入块的再花字节，并在后续视图验证该出点已花费。公网实际中继、入块和资金联测继续在 #233 验收。 [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)

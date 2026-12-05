@@ -71,7 +71,7 @@ def successors(toolchain, out, profile, identity):
     return tuple(outputs)
 
 
-def construct_issuance(toolchain, out, profile, identity, proof_lock):
+def construct_issuance(toolchain, out, profile, identity, proof_lock, *, regtest=None):
     issuer = fixture_key(profile["issuer"])
     pubkey = issuer.verifying_key.to_string("compressed")
     minted = Output(profile["previous_satoshis"], proof_lock)
@@ -86,8 +86,9 @@ def construct_issuance(toolchain, out, profile, identity, proof_lock):
     right_lock = lock("mint-right", profile["right_sats"], minted)
     right = Output(profile["right_sats"], right_lock)
     bootstrap_lock = lock("issuance-anchor", profile["bootstrap_sats"], right)
-    bootstrap = Transaction((Input(sha256(identity + b"issuance-anchor").digest(), 0),),
-                            (Output(profile["bootstrap_sats"], bootstrap_lock),))
+    anchor = Output(profile["bootstrap_sats"], bootstrap_lock)
+    bootstrap = (regtest.anchor(anchor) if regtest else
+                 Transaction((Input(sha256(identity + b"issuance-anchor").digest(), 0),), (anchor,)))
 
     def spend(name, parent, output, height, signer=issuer, expected="accepted"):
         previous = parent.outputs[0]
@@ -96,11 +97,16 @@ def construct_issuance(toolchain, out, profile, identity, proof_lock):
         signature = signer.sign_digest_deterministic(hash256(preimage), hashfunc=sha256,
                                                      sigencode=sigencode_der_canonize)
         tx = tx.with_script(0, push(signature + b"\x41") + push(identity) + push(preimage))
+        heights = [height - 1]
+        if regtest:
+            height, heights = regtest.context((parent,))
         request = {"schema": "4thgraph.spend-request/1", "transaction_hex": tx.serialize().hex(),
                    "parents": [parent.serialize().hex()], "spend_height": height, "activation_height": 2,
-                   "utxo_heights": [height - 1]}
+                   "utxo_heights": heights}
         result = validate_spend(request)
         require(result["txid"] == tx.txid() and result["status"] == expected, f"{name}: {result}")
+        if regtest and expected == "accepted":
+            regtest.include(name, tx, (parent,), height=height)
         write(out / f"{name}.input.json", request)
         write(out / f"{name}.script.json", result)
         stages[name] = {"spend_request": f"{name}.input.json", "script": expected, "txid": tx.txid(),
