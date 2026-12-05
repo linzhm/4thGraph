@@ -23,6 +23,9 @@ def evidence_files(directory):
     report = read(directory / "continuing-proof-report.json")
     if report["chain_inclusion"] != "isolated-regtest-confirmed" or report["profile"]["approval"] != "test-only":
         raise ValueError("delivery requires mined regtest evidence from a test-only policy")
+    prover = read(directory / "prover-manifest.json")
+    if prover["profile_sha256"] != report["profile_sha256"]:
+        raise ValueError("prover manifest does not match the mined policy")
     names = {"continuing-proof-report.json", "prover-manifest.json"}
     names.update(report["wallet_views"].values())
     names.update(report["operator_operations"].values())
@@ -41,6 +44,8 @@ def deliver(version, dual, managed, node, output):
     managed_report, managed_files = evidence_files(managed)
     node_report = read(node / "summary.json")
     renewal = node_report["wallet_local_renewal"]
+    if node_report["scope"] != "isolated-regtest-node-admission" or len(renewal["hops"]) != 5:
+        raise ValueError("delivery requires the isolated deployment replay with five measured renewals")
     if renewal["issued_policy_sha256"] != managed_report["profile_sha256"]:
         raise ValueError("node replay and managed delivery evidence must use the same issued policy")
 
