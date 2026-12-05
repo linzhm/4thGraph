@@ -92,6 +92,18 @@ The context supplies `spend_height` and `input_heights` ordered by token input a
 
 To verify a mined regtest burn, provide `--chain-view` with the locally selected headers and the burn transaction's Merkle path. Select `kind: "burn"`, its exact `txid:vout` and the expected burned units. The result reports inclusion separately from the replayed Script and proof verdicts. A failed inclusion, replay-height or confirmation check returns a nonzero exit status with the JSON report. The burn record carries no available token balance.
 
+### Prepare and assemble a merge
+
+Use a merge-enabled Demo-70 policy with its pinned `merge_verifier_lock_sha256`. In the intent, supply two `inputs` ordered left and right, each with the raw `transaction` and `vout` set to 0 of a no-change proof payment. Supply the raw `verifier` funding transaction and the `recipient` with its compressed `owner` and integer `units`. The CLI derives the ordered outputs and returns any token change to the first holder. The signed transaction uses the pinned 500-satoshi token deduction and the 1,000-satoshi verifier contribution.
+
+```sh
+"$working/spv-token" prepare merge --policy policy.json --intent merge-intent.json --output merge-requests.json
+"$working/spv-token" assemble merge --policy policy.json --intent merge-intent.json \
+  --signatures merge-signatures.json --proof merge-proof.json --context merge-context.json
+```
+
+The signing request identifies all three exact outpoints and their ForkID ALL digests. The external signature file uses `holder-left`, `holder-right`, and `sponsor` for the raw DER signatures. Use the merge circuit with the output witness from `proving.witness` and provide the matching packet and public signals. The context orders the three input creation heights left, right, then verifier. Assembly validates all three Scripts through the pinned engine before returning the signed wire bytes. Use `verify-lineage` with both issuance paths for receipt verification. [Mined merge #256](https://github.com/linzhm/4thGraph/pull/256) · [Full lifecycle #257](https://github.com/linzhm/4thGraph/pull/257)
+
 ## Restore a wallet receipt and prepare the next transfer
 
 The Demo-70 wallet stores the original receipt by exact `txid:vout` in a local SQLite file. Import takes the independently selected policy, expected output and the ordered spend requests used by `verify-lineage`. Repeating the same verified import returns `already_known`. If the pinned policy contains its original `profile` manifest, the wallet checks the manifest hash before displaying its `asset_id`.

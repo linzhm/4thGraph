@@ -81,6 +81,45 @@ def transition(config, name, request, current, previous, code):
     return recipient + bytes([amount]), outputs, owner, "holder"
 
 
+def signing_request(name, policy_digest, transaction, authorizations, preimages):
+    return {"action": name, "policy_digest": policy_digest.hex(),
+            "unsigned_transaction": transaction.serialize().hex(),
+            "roles": [{"vin": i, "role": role, "key": key.hex(), "digest": hash256(preimage).hex(),
+                       "sighash": SIGHASH.hex()}
+                      for i, ((role, key), preimage) in enumerate(zip(authorizations, preimages, strict=True))]}
+
+
+def proving_request(policy_digest, verifier_digest, transaction, preimage, *, schema=PROOF_SCHEMA):
+    statement = policy_digest + hash256(preimage)
+    signals = [str(int.from_bytes(statement[offset:offset + 16], "big")) for offset in range(0, 64, 16)]
+    witness = {**dict(zip(FIELDS, signals, strict=True)), "preimage": list(preimage),
+               "ordered_prevouts": list(b"".join(txin.outpoint() for txin in transaction.inputs))}
+    return {"schema": schema, "policy_digest": policy_digest.hex(), "verifier_lock_sha256": verifier_digest.hex(),
+            "public_signals": signals, "witness": witness}
+
+
+def assembly_material(signatures, roles, proof, signals, proving):
+    if signals != proving["public_signals"]:
+        raise ValueError("proof public signals do not match this transaction")
+    if not isinstance(signatures, dict) or signatures.keys() != set(roles):
+        raise ValueError(f"expected external {' and '.join(roles)} signatures")
+    der = tuple(wire(signatures[name]) for name in roles)
+    if not all(8 <= len(signature) <= 72 for signature in der):
+        raise ValueError("expected raw DER signatures without a sighash byte")
+    return (tuple(signature + SIGHASH for signature in der), wire(proof["packet"], PROOF_PACKET_BYTES),
+            bytes(proving["witness"]["ordered_prevouts"]))
+
+
+def validate_assembly(config, context, signed, parents):
+    height = integer(context["spend_height"], minimum=1, maximum=MAX_UINT32)
+    activation = integer(config["chronicle_activation_height"], maximum=height)
+    heights = tuple(integer(h, minimum=activation, maximum=height) for h in context["input_heights"])
+    if len(heights) != len(signed.inputs):
+        raise ValueError("expected one creation height per actual input")
+    validate_at_heights(signed, parents, spend_height=height, activation_height=activation, utxo_heights=heights)
+    return signed
+
+
 @dataclass(frozen=True)
 class ManagedPrepared:
     name: str
@@ -122,41 +161,16 @@ class ManagedPrepared:
 
     def signer_request(self):
         authorizations = ((self.token_role, self.token_signer), ("sponsor", self.sponsor))
-        return {"action": self.name, "policy_digest": self.policy_digest.hex(),
-                "unsigned_transaction": self.transaction.serialize().hex(),
-                "roles": [{"vin": i, "role": name, "key": key.hex(), "digest": hash256(preimage).hex(),
-                           "sighash": SIGHASH.hex()}
-                          for i, ((name, key), preimage) in enumerate(zip(authorizations, self.preimages, strict=True))]}
+        return signing_request(self.name, self.policy_digest, self.transaction, authorizations, self.preimages)
 
     def proving_request(self):
-        preimage = self.preimages[1]
-        statement = self.policy_digest + hash256(preimage)
-        signals = [str(int.from_bytes(statement[offset:offset + 16], "big")) for offset in range(0, 64, 16)]
-        witness = {**dict(zip(FIELDS, signals, strict=True)), "preimage": list(preimage),
-                   "ordered_prevouts": list(b"".join(txin.outpoint() for txin in self.transaction.inputs))}
-        return {"schema": PROOF_SCHEMA, "policy_digest": self.policy_digest.hex(),
-                "verifier_lock_sha256": self.verifier_digest.hex(), "public_signals": signals, "witness": witness}
+        return proving_request(self.policy_digest, self.verifier_digest, self.transaction, self.preimages[1])
 
     def assemble(self, config, signatures, proof, signals, context):
-        proving = self.proving_request()
-        if signals != proving["public_signals"]:
-            raise ValueError("proof public signals do not match this managed transaction")
-        if not isinstance(signatures, dict) or signatures.keys() != {self.token_role, "sponsor"}:
-            raise ValueError(f"expected external {self.token_role} and sponsor signatures")
-        role_signature, sponsor_signature = (wire(signatures[name]) for name in (self.token_role, "sponsor"))
-        if not all(8 <= len(signature) <= 72 for signature in (role_signature, sponsor_signature)):
-            raise ValueError("expected raw DER signatures without a sighash byte")
-        packet = wire(proof["packet"], PROOF_PACKET_BYTES)
-        prevouts = bytes(proving["witness"]["ordered_prevouts"])
-        token_script = b"".join(map(push, (role_signature + SIGHASH, self.policy_digest, self.action,
+        (role_signature, sponsor_signature), packet, prevouts = assembly_material(
+            signatures, (self.token_role, "sponsor"), proof, signals, self.proving_request())
+        token_script = b"".join(map(push, (role_signature, self.policy_digest, self.action,
                                            self.parents[1].serialize(), prevouts, self.preimages[0])))
-        proof_script = push(sponsor_signature + SIGHASH) + push(self.preimages[1]) + push(packet)
+        proof_script = push(sponsor_signature) + push(self.preimages[1]) + push(packet)
         signed = self.transaction.with_script(0, token_script).with_script(1, proof_script)
-        height = integer(context["spend_height"], minimum=1, maximum=MAX_UINT32)
-        activation = integer(config["chronicle_activation_height"], maximum=height)
-        heights = tuple(integer(h, minimum=activation, maximum=height) for h in context["input_heights"])
-        if len(heights) != len(signed.inputs):
-            raise ValueError("expected one creation height per actual input")
-        validate_at_heights(signed, self.parents, spend_height=height, activation_height=activation,
-                            utxo_heights=heights)
-        return signed
+        return validate_assembly(config, context, signed, self.parents)

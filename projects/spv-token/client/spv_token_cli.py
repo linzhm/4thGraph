@@ -66,7 +66,7 @@ def verify(config, expectation, headers, packet):
 
 
 def action_arguments(parser):
-    parser.add_argument("action", choices=ACTIONS)
+    parser.add_argument("action", choices=(*ACTIONS, "merge"))
     parser.add_argument("--policy", type=Path, required=True)
     parser.add_argument("--intent", type=Path, required=True)
     parser.add_argument("--output", type=Path)
@@ -186,10 +186,13 @@ def main(project):
     try:
         if args.command in {"prepare", "assemble"}:
             from managed_lifecycle import ManagedPrepared
+            from merge_operation import MergePrepared
             from proof_lineage import POLICY_SCHEMA as LINEAGE_POLICY_SCHEMA
 
             config = read(args.policy)
             operation = ManagedPrepared if config["schema"] == LINEAGE_POLICY_SCHEMA else Prepared
+            if args.action == "merge":
+                operation = MergePrepared
             prepared = operation.build(config, args.action, read(args.intent))
             if args.command == "prepare":
                 result = {"signing": prepared.signer_request(), "proving": prepared.proving_request()}

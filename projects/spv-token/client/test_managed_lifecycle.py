@@ -4,6 +4,7 @@ from hashlib import sha256
 import unittest
 
 from managed_lifecycle import ManagedPrepared, SEPARATOR, VERIFIER_SATS
+from merge_operation import MergePrepared
 from proof_lineage import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, POLICY_SCHEMA
 from shared.pushtx import PUBLIC
 from shared.script import asm, push
@@ -78,3 +79,21 @@ class ManagedPreparationTests(unittest.TestCase):
         frozen_policy, frozen_intent = typed_fixture(frozen=True)
         with self.assertRaisesRegex(ValueError, "frozen token"):
             ManagedPrepared.build(frozen_policy, "burn", {**frozen_intent, "burn": {"units": 9}})
+
+    def test_merge_supports_exact_payment_and_first_holder_change(self):
+        policy, intent = typed_fixture()
+        policy.update(state_encoding=ACTIVE_STATE, issuance_right_count=2,
+                      merge_verifier_lock_sha256=policy["verifier_lock_sha256"])
+        inputs = []
+        for index, (owner, units) in enumerate(((PUBLIC, 18), (MANAGER, 27))):
+            script = push(owner + bytes([units])) + SEPARATOR + CODE
+            payment = Transaction((Input(bytes(32), index), Input(b"\x01" * 32, index)), (Output(2000, script),))
+            inputs.append({"transaction": payment.serialize().hex(), "vout": 0})
+        request = {"inputs": inputs, "verifier": intent["verifier"], "recipient": {"owner": MANAGER.hex(), "units": 40}}
+        change = MergePrepared.build(policy, "merge", request)
+        self.assertEqual([(row["owner"], row["units"], row["satoshis"]) for row in change.signer_request()["outputs"]],
+                         [(MANAGER.hex(), 40, 2300), (PUBLIC.hex(), 5, 1200)])
+        exact = MergePrepared.build(policy, "merge", {**request, "recipient": {"owner": MANAGER.hex(), "units": 45}})
+        self.assertEqual([(row["units"], row["satoshis"]) for row in exact.signer_request()["outputs"]], [(45, 3500)])
+        with self.assertRaisesRegex(ValueError, "distinct holder and verifier outpoints"):
+            MergePrepared.build(policy, "merge", {**request, "inputs": [inputs[0], inputs[0]]})
