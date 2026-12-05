@@ -7,7 +7,7 @@
 | 第一份发行权 → Alice 拆分 → Carol 接收 | 18 | 12 |
 | 第二份发行权 → Bob 拆分 → Dave 接收 | 27 | 13 |
 
-两份接收回执各自沿发行权回到同一个本地固定锚。在最终采用链尖，两份接收出点和两份找零均有独立未花费观察，总量为 70。基础示例禁用管理动作。报告中的 `merge_inputs` 给出待合并的两个实际输出及持有人。异父合并和 compact predecessor 续证继续分步验收。 [协议 #230](https://github.com/linzhm/4thGraph/issues/230) · [证明 #228](https://github.com/linzhm/4thGraph/issues/228)
+两份接收回执各自沿发行权回到同一个本地固定锚。在最终采用链尖，两份接收出点和两份找零均有独立未花费观察，总量为 70。基础示例禁用管理动作。报告中的 `merge_inputs` 记录合并前路径的两个实际输出及持有人。当前输出锁接受一个代币输入和一个验证器输入。异父合并需要先编入同一固定策略，再按该策略重跑发行和前序转移。前序证明续接继续分步验收。 [协议 #230](https://github.com/linzhm/4thGraph/issues/230) · [证明 #228](https://github.com/linzhm/4thGraph/issues/228)
 
 ## 出块与收款验收
 

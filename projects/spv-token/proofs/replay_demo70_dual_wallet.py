@@ -100,7 +100,8 @@ def run(cli, evidence, out):
     require(receipts["a"]["observed_tip"] == receipts["b"]["observed_tip"], "merge parents have different adopted tips")
     require(sum(row["units"] for row in (*receipts.values(), *changes.values())) == 70, "issued supply differs from unspent outputs")
     return {"network": "regtest", "issued_units": 70, "asset_id": profile["asset_id"],
-            "profile_sha256": report["profile_sha256"], "merge_parents": list(receipts.values()), "change": changes}
+            "profile_sha256": report["profile_sha256"], "merge_parents": list(receipts.values()), "change": changes,
+            "merge_status": report.get("merge_status", "requires-merge-enabled-policy")}
 
 
 def main():

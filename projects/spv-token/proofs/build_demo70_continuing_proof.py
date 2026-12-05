@@ -303,6 +303,7 @@ def run(args):
         require(sum(row["units"] for row in terminal) == profile["issued_units"], "dual issuance supply differs")
         require(len({row["outpoint"].split(":")[0] for row in merge_inputs}) == 2, "merge parents must be distinct")
         report.update(scope="dual issued 70-unit pre-merge fixture", lineages=lineages, merge_inputs=merge_inputs,
+                      merge_status="requires-merge-enabled-policy",
                       terminal=terminal, change=change, ordered_transactions=["genesis-right", "authorized-mint-a",
                           "authorized-mint-b", "split-a", "split-b", "transfer-a", "transfer-b"])
         report["operator_operations"] = export_operator_operations(out, report)
