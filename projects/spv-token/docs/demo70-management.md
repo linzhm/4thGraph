@@ -59,3 +59,14 @@ For the signed P2PKH fixture, add `--fee-budget "$BUDGET"` and use `shared/verif
 ```
 
 The budget profile pins the companion output amount in the holder Script, ForkID signing view and Groth16 circuit. The issuer's anchor and right amounts preserve explicit fees for the native issuance transactions. Each companion's funding fee is paid by its P2PKH input. The fixture records the byte size and fee of every actual mined transaction. This test uses the isolated node's raised Script time limits and test-only keys. Public Testnet uses the fee and validation policy of the operator's selected node. [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
+
+### Recheck deployment and settlement against an isolated node
+
+With the prior budgeted run as `$OUTPUT`, use a CLI that supports native deployment preflight. The replay checks the original signed bytes against the actual current outputs and node Scripts on a fresh peerless BSV regtest. The runner submits to that isolated node after recording the read-only verdict and exports fresh block and onward outpoint evidence. The CLI's Testnet network and checkpoint checks remain part of the public entry point.
+
+```sh
+PYTHONPATH="projects/spv-token/acceptance:projects/spv-token/reference:projects/spv-token/recursion:projects/groth16/reference:.:$TOOLCHAIN/src" \
+  bash shared/verify_node.sh --profile raised -- \
+  python projects/spv-token/proofs/replay_demo70_deployment_node.py \
+  --cli "$SPV_TOKEN_CLI" --evidence "$OUTPUT" --output "$REPLAY_OUTPUT"
+```
