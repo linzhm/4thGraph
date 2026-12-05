@@ -22,6 +22,8 @@ REQUIRE stdlib/groth16-bls12-381.fth
 
 入金回放使用 BSV Node 1.2.3 和固定的 chain-gang 绑定。回放为每份证明分别部署同一把锁，两笔 v2 花费都在 Chronicle 激活前入块。每组用例中，两种引擎都拒绝互换公开声明和 G1 点不在素数阶子群内的证明。命令将结果写到 `projects/groth16-bls12-381/workspace/build/`。[引擎版本](../../../tools/requirements-chronicle.txt)
 
+[四输入 ABI v1 实验](four-input-v1.md)通过 Forth 源链接器构锁，用 WASM 装配两份中立交易，并用各自提供的前序输出独立校验 Script。
+
 ## 测量与证据
 
 v0.5.0 沿用相同的公开输入配置和证明夹具，比较自动操作数调度与 v0.4.0 构建。布局目标计量锁与见证脚本的序列化字段。入金回放计量完整部署和花费，包含资金输入签名与交易结构。栈峰值由开发求值器按栈内数据的字节数测量。[v0.5.0 操作数实测](../versions/v0.5.0/measurements.json) · [v0.4.0 字节包实测](../versions/v0.4.0/measurements.json) · [版本索引](../versions/index.json)
