@@ -336,6 +336,13 @@ func run(vkPath, pin string, paths []string, outerDir string) error {
 
 func main() {
 	logger.SetOutput(os.Stderr)
+	if len(os.Args) > 1 && (os.Args[1] == "prove-issuance" || os.Args[1] == "verify-issuance") {
+		if err := issuanceCommand(os.Args[1], os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "verify-outer" {
 		if err := verifyOuterCommand(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
