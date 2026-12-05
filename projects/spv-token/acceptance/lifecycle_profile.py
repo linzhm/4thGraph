@@ -116,9 +116,16 @@ def fixture_output(policy_id, role, state, public_key=None):
     return Output(state["satoshis"], lock)
 
 
-def assemble(profile, replay, evidence=None, regtest=None, *, fixture_bootstrap_nonce=0):
+def sign_fixture_input(tx, index, previous, key):
     from ecdsa.util import sigencode_der_canonize
 
+    preimage = preimage_all(tx, index, previous.value, previous.script)
+    signature = key.sign_digest_deterministic(hash256(preimage), hashfunc=sha256,
+                                              sigencode=sigencode_der_canonize)
+    return tx.with_script(index, push(signature + b"\x41"))
+
+
+def assemble(profile, replay, evidence=None, regtest=None, *, fixture_bootstrap_nonce=0):
     require(type(fixture_bootstrap_nonce) is int and 0 <= fixture_bootstrap_nonce < 1 << 32
             and (regtest is None or fixture_bootstrap_nonce == 0), "bootstrap nonce requires the offline fixture")
     policy, coins = profile["policy"], profile["coins"]
@@ -171,10 +178,7 @@ def assemble(profile, replay, evidence=None, regtest=None, *, fixture_bootstrap_
         for index, (coin, (parent, vout, _)) in enumerate(zip(step["vin"], parents, strict=True)):
             previous = parent.outputs[vout]
             holder = coins[step["vin"][0] if wrong_merge_holder and index == 1 else coin]["holder"]
-            preimage = preimage_all(tx, index, previous.value, previous.script)
-            signature = keys[holder].sign_digest_deterministic(hash256(preimage), hashfunc=sha256,
-                                                               sigencode=sigencode_der_canonize)
-            tx = tx.with_script(index, push(signature + b"\x41"))
+            tx = sign_fixture_input(tx, index, previous, keys[holder])
         return tx
 
     def submit(step, state, height, *, branch=False):
