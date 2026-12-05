@@ -1,4 +1,4 @@
-"""Replay issued transfers or a proof-gated burn lifecycle with one verifier."""
+"""Replay issued transfers, burns or management with a required same-spend proof."""
 
 import argparse
 from hashlib import sha256
@@ -15,6 +15,7 @@ from build_demo70_same_spend import (
 CIRCUIT = "demo70_continuing_proof"
 VERIFIER_SATS = 1000
 BURN_DOMAIN = "4thGraph/demo70/burn/v1"
+FREEZE, UNFREEZE = b"FZ", b"UF"
 
 
 def run(args):
@@ -38,6 +39,11 @@ def run(args):
     }
     if args.burn_lifecycle:
         profile.update(id="demo-70-issued-proof-burn-v1", burn_record_domain=BURN_DOMAIN)
+    manager = fixture_key("manager")
+    manager_key = manager.verifying_key.to_string("compressed")
+    if args.management_lifecycle:
+        profile.update(id="demo-70-issued-proof-managed-v1", burn_record_domain=BURN_DOMAIN,
+                       manager_key=manager_key.hex(), state_encoding="owner33-signed-magnitude-units-v1")
     identity = bytes.fromhex(digest(profile))
     sponsor = fixture_key(profile["proof_funding_role"])
     sponsor_pubkey = sponsor.verifying_key.to_string("compressed")
@@ -58,15 +64,18 @@ def run(args):
     verifier_field_hash = sha256(blob(verifier)).digest()
     source, entry = ("token-proof-burns.fth", "continuing-proof-burn-token") if args.burn_lifecycle else (
         "token-proof-successors.fth", "continuing-proof-token")
-    token = compile_lock(args.toolchain, out, "continuing-token-build", source, entry,
-                         {"policy-digest": identity, "verifier-script-field-sha256": verifier_field_hash})
+    pins = {"policy-digest": identity, "verifier-script-field-sha256": verifier_field_hash}
+    if args.management_lifecycle:
+        source, entry = "token-proof-management.fth", "continuing-proof-managed-token"
+        pins["manager-key"] = manager_key
+    token = compile_lock(args.toolchain, out, "continuing-token-build", source, entry, pins)
     separator = asm("OP_CODESEPARATOR")
 
-    def state(holder, units):
-        return fixture_key(holder).verifying_key.to_string("compressed") + bytes([units])
+    def state(holder, units, *, frozen=False):
+        return fixture_key(holder).verifying_key.to_string("compressed") + bytes([units | (0x80 if frozen else 0)])
 
-    def token_output(holder, units, sats):
-        return Output(sats, push(state(holder, units)) + separator + token)
+    def token_output(holder, units, sats, *, frozen=False):
+        return Output(sats, push(state(holder, units, frozen=frozen)) + separator + token)
 
     mint_lock = token_output(profile["mint_holder"], profile["issued_units"], profile["previous_satoshis"]).script
     bootstrap, mint, cases = construct_issuance(args.toolchain, out, profile, identity, mint_lock)
@@ -77,9 +86,10 @@ def run(args):
         return key.sign_digest_deterministic(hash256(preimage), hashfunc=sha256,
                                              sigencode=sigencode_der_canonize) + b"\x41"
 
-    def build_spend(parent, holder, input_units, action, outputs, seed):
+    def build_spend(parent, holder, input_units, action, outputs, seed, *, frozen=False, signer=None, signed=True):
         previous = parent.outputs[0]
-        require(previous == token_output(holder, input_units, previous.value), "incorrect current token state")
+        require(previous == token_output(holder, input_units, previous.value, frozen=frozen),
+                "incorrect current token state")
         # A new synthetic verifier funding output for each ordinary fixture spend.
         funding = Transaction((Input(sha256(identity + bytes([seed])).digest(), 0),),
                               (Output(VERIFIER_SATS, verifier),))
@@ -87,17 +97,24 @@ def run(args):
         prevouts = b"".join(i.outpoint() for i in draft.inputs)
         token_view = preimage_all(draft, 0, previous.value, token)
         proof_view = preimage_all(draft, 1, VERIFIER_SATS, suffix)
-        token_witness = b"".join(map(push, (sign(fixture_key(holder), token_view), identity, action,
+        authorization = sign(signer or fixture_key(holder), token_view) if signed else b""
+        token_witness = b"".join(map(push, (authorization, identity, action,
                                            funding.serialize(), prevouts, token_view)))
         proof_witness_prefix = push(sign(sponsor, proof_view)) + push(proof_view)
         return draft, funding, prevouts, token_view, proof_view, token_witness, proof_witness_prefix
 
-    def build_transfer(parent, holder, receiver, input_units, units, seed):
+    def build_transfer(parent, holder, receiver, input_units, units, seed, *, frozen=False):
         change = input_units - units
         outputs = [token_output(receiver, units, parent.outputs[0].value - 100 - (1200 if change else 0))]
         if change:
             outputs.append(token_output(holder, change, 1200))
-        return build_spend(parent, holder, input_units, state(receiver, units), outputs, seed)
+        return build_spend(parent, holder, input_units, state(receiver, units), outputs, seed, frozen=frozen)
+
+    def build_management(parent, holder, units, seed, *, frozen, signer=manager, signed=True, next_units=None):
+        output = token_output(holder, units if next_units is None else next_units,
+                              parent.outputs[0].value - 100, frozen=not frozen)
+        return build_spend(parent, holder, units, UNFREEZE if frozen else FREEZE, (output,), seed,
+                           frozen=frozen, signer=signer, signed=signed)
 
     def burn_outputs(parent, holder, input_units, units, receipt_units):
         remaining = input_units - units
@@ -183,6 +200,36 @@ def run(args):
                          "refund_outpoint": Outpoint(full.txid_wire(), 0).text(),
                          "refund_satoshis": full.outputs[0].value,
                          "record_outpoint": Outpoint(full.txid_wire(), 1).text()}}
+    elif args.management_lifecycle:
+        freeze_material = build_management(first, holder, 18, 2, frozen=False)
+        frozen, freeze_proof = prove_spend("freeze-carol", first, freeze_material, 7)
+        wrong_manager = build_management(first, holder, 18, 2, frozen=False, signer=fixture_key(holder))
+        missing_manager = build_management(first, holder, 18, 2, frozen=False, signed=False)
+        replay("freeze-wrong-manager", first, wrong_manager, 7, freeze_proof, expected="rejected")
+        replay("freeze-missing-manager", first, missing_manager, 7, freeze_proof, expected="rejected")
+        changed_units = build_management(first, holder, 18, 2, frozen=False, next_units=17)
+        prove_spend("freeze-changed-units", first, changed_units, 7, expected="rejected")
+
+        frozen_spend = build_transfer(frozen, holder, "dave", 18, 18, 3, frozen=True)
+        prove_spend("frozen-holder-transfer", frozen, frozen_spend, 8, expected="rejected")
+        frozen_burn = build_spend(frozen, holder, 18, b"\x12", burn_outputs(frozen, holder, 18, 18, 18), 3,
+                                  frozen=True)
+        prove_spend("frozen-holder-burn", frozen, frozen_burn, 8, expected="rejected")
+        unfreeze_material = build_management(frozen, holder, 18, 3, frozen=True)
+        restored, _ = prove_spend("unfreeze-carol", frozen, unfreeze_material, 8)
+        replay("unfreeze-missing-proof", frozen, unfreeze_material, 8, b"", expected="rejected")
+        replay("unfreeze-stale-proof", frozen, unfreeze_material, 8, freeze_proof, expected="rejected")
+        recovered_spend = build_transfer(restored, holder, "dave", 18, 18, 4)
+        onward, _ = prove_spend("restored-holder-transfer", restored, recovered_spend, 9)
+
+        ordered += ["freeze-carol", "unfreeze-carol", "restored-holder-transfer"]
+        management = {"manager_key": manager_key.hex(), "units": 18,
+                      "owner": fixture_key(holder).verifying_key.to_string("compressed").hex(),
+                      "received_outpoint": Outpoint(first.txid_wire(), 0).text(),
+                      "frozen_outpoint": Outpoint(frozen.txid_wire(), 0).text(),
+                      "restored_outpoint": Outpoint(restored.txid_wire(), 0).text(),
+                      "onward_outpoint": Outpoint(onward.txid_wire(), 0).text()}
+        terminal.insert(0, {"outpoint": management["onward_outpoint"], "units": 18})
     else:
         second_material = build_transfer(first, holder, "dave", 18, 18, 2)
         second, _ = prove_spend("second-payment", first, second_material, 7)
@@ -220,6 +267,8 @@ def run(args):
     }
     if args.burn_lifecycle:
         report.update(scope="isolated same-policy partial and full burn test", burn=burn)
+    if args.management_lifecycle:
+        report.update(scope="isolated same-policy freeze, unfreeze and holder re-spend test", management=management)
     write(out / "continuing-proof-report.json", report)
 
 
@@ -228,7 +277,9 @@ def main():
     for name in ("output", "toolchain", "circom", "snarkjs", "ptau"):
         parser.add_argument("--" + name, type=lambda p: Path(p).resolve(), required=True)
     parser.add_argument("--ptau-sha256", required=True)
-    parser.add_argument("--burn-lifecycle", action="store_true", help="exercise partial and full burn under one proof policy")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--burn-lifecycle", action="store_true", help="exercise partial and full burn under one proof policy")
+    mode.add_argument("--management-lifecycle", action="store_true", help="exercise manager and holder transitions")
     args = parser.parse_args()
     try:
         require(command("git", "rev-parse", "HEAD", cwd=args.toolchain).strip() == LINKER

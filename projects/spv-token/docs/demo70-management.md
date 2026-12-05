@@ -1,0 +1,19 @@
+# Demo-70 管理策略候选
+
+`demo-70-issued-proof-managed-v1` 用一枚已发行代币演示冻结、解冻和持有人再花。发行锚本地固定。Alice 铸造 30 单位，转给 Carol 18 单位，保留 12 单位。管理员先冻结 Carol 收到的实际出点，再从冻结出点解冻。Carol 随后从解除冻结的出点把 18 单位转给 Dave。每笔管理或支付交易携带对本次交易的新证明。
+
+状态由 33 字节压缩公钥和 1 字节数量组成。数量为 1 到 70，最高位设为 1 表示冻结。管理员公钥和证明伴随锁随策略固定。冻结和解冻需要管理员签名，且只允许生成一个保持原持有人和原数量的同策略输出。普通转移和销毁要求活动状态及持有人授权。冻结币的下一步只能是由管理员授权的解冻。管理交易按夹具扣减代币输出中的 100 聪，代币单位保持不变。
+
+## 重跑
+
+使用干净的 [4thGraph 工具链 #240](https://github.com/linzhm/4thGraph/pull/240) 版本 `51645882ee4af490c303a714197d1181af29165b`，并准备 Circom 2.2.3、snarkjs 0.7.6 及 Python 项目依赖。参数使用 Cardano 公开 P18。生成的管理和持有人密钥以及 Groth16 验证密钥均用于测试。 [第一阶段参数](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files)
+
+```sh
+python projects/spv-token/proofs/build_demo70_continuing_proof.py \
+  --management-lifecycle --toolchain "$TOOLCHAIN" \
+  --circom "$CIRCOM" --snarkjs "$SNARKJS" --ptau "$PTAU" \
+  --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --output "$OUTPUT"
+```
+
+查看输出目录中的 `continuing-proof-report.json`。其中记录发行锚、策略、管理员公钥、出证参数、精确输入与输出、各笔 Script 判决和出证耗时。拒绝用例覆盖错误和缺失管理员签名、篡改数量、冻结期间普通转移或销毁、缺失证明和沿用前序交易证明。这些交易用合成父交易在本地执行。公网节点政策以及采用链与花费状态由测试网联调单独验收。 [管理验收 #253](https://github.com/linzhm/4thGraph/issues/253) · [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
