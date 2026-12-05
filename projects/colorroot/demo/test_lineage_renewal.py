@@ -5,13 +5,19 @@ from hashlib import sha256
 import json
 import lzma
 from pathlib import Path
+from subprocess import CompletedProcess
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fourthgraph.bsv.transaction import Outpoint, Transaction, hash256
 
 from contract import script_code, token_output
 from lineage import load_policy, receipt_claim
-from lineage_renewal import BASE, RECURSIVE, ParentReceiptClaim, encode_renewal_witness, predecessor_claims, renewal_claim
+from lineage_renewal import (
+    BASE, RECURSIVE, ParentReceipt, ParentReceiptClaim, encode_renewal_witness, predecessor_claims,
+    prove_renewed_receipt, renewal_claim,
+)
 
 
 ARCHIVES = Path(__file__).resolve().parents[1] / "versions"
@@ -112,6 +118,43 @@ class RenewalWireTest(unittest.TestCase):
                                                base_image_id=self.base)
         self.assertEqual(image, self.base)
         self.assertNotEqual(claimed, expected)
+
+    def test_failed_or_concurrent_renewal_does_not_replace_a_receipt(self):
+        issuance, tx = self.cases["issuance"], self.cases["payment"]
+        parent = ParentReceiptClaim(BASE, Outpoint(issuance.txid_wire(), 0), issuance.outputs[0])
+        with TemporaryDirectory() as directory:
+            scratch = Path(directory)
+            parent_path = scratch / "parent.receipt"
+            parent_path.write_bytes(b"parent receipt fixture")
+            destination = scratch / "successor.receipt"
+            options = dict(transaction=tx, target=Outpoint(tx.txid_wire(), 0), policy=self.policy,
+                           parents=(ParentReceipt(parent, parent_path),), renewal_image_id=self.renewal,
+                           base_image_id=self.base, renewal_host=parent_path, r0vm=parent_path,
+                           renewal_image=parent_path, destination=destination)
+
+            def fail(command, **_):
+                command[7].write_bytes(b"unfinished proof")
+                return CompletedProcess(command, 1, "", "test failure")
+
+            def race(command, **_):
+                command[7].write_bytes(b"new receipt")
+                destination.write_bytes(b"concurrent receipt")
+                report = dict(status="proved_and_verified", image_id=self.renewal.hex(),
+                              journal=command[5].read_bytes().hex(), successor_receipt_bytes=11)
+                return CompletedProcess(command, 0, json.dumps(report), "")
+
+            with patch("lineage_renewal.subprocess.run", side_effect=fail):
+                with self.assertRaisesRegex(RuntimeError, "test failure"):
+                    prove_renewed_receipt(**options)
+                self.assertFalse(destination.exists())
+            with patch("lineage_renewal.subprocess.run", side_effect=race) as runner:
+                with self.assertRaises(FileExistsError):
+                    prove_renewed_receipt(**options)
+                with self.assertRaisesRegex(FileExistsError, "already exists"):
+                    prove_renewed_receipt(**options)
+                runner.assert_called_once()
+            self.assertEqual(destination.read_bytes(), b"concurrent receipt")
+            self.assertEqual(tuple(scratch.glob("colorroot-renewal-*")), ())
 
 
 if __name__ == "__main__":

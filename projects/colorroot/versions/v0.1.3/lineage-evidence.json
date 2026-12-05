@@ -1,0 +1,151 @@
+{
+  "header_evidence": "Locally pinned archived BSV Node 1.2.3 chain; block inclusion replayed against that chain.",
+  "issuance": {
+    "controls": {
+      "reuse_for_different_confirmed_payment_same_sats": {
+        "check": "\"receipt proves a different checkpoint digest\"",
+        "outpoint": "32043ab10e765aea5a97e727fe6577c9159b7fe2c87098cb653a93443e347922:0",
+        "status": "rejected"
+      },
+      "wrong_guest_image": {
+        "check": "claim digest does not match the expected digest e679b172fce70e0fc1036341fd6641aca17f47754ae03e6576822128c8343fb1; expected 26d897d6c803d2cbdb2108530f2b166370ee635a5c4b54d2e7fe64116b53c813",
+        "outpoint": "e1ac8355282df4d2d79f0de6bed0e7c9a411ef009d59606891f51c3d6b3eb34e:0",
+        "status": "rejected"
+      },
+      "wrong_owner": {
+        "check": "wrong received ColorRoot amount or owner",
+        "outpoint": "e1ac8355282df4d2d79f0de6bed0e7c9a411ef009d59606891f51c3d6b3eb34e:0",
+        "status": "rejected"
+      },
+      "wrong_sats": {
+        "check": "wrong received ColorRoot amount or owner",
+        "outpoint": "e1ac8355282df4d2d79f0de6bed0e7c9a411ef009d59606891f51c3d6b3eb34e:0",
+        "status": "rejected"
+      }
+    },
+    "guest_execution": {
+      "padded_cycles": 524288,
+      "segments": 1,
+      "user_cycles": 280543
+    },
+    "parents": [],
+    "private_witness_bytes": 22064,
+    "proof": {
+      "bytes": 223290,
+      "file": "issuance-receipt.bin.xz",
+      "sha256": "db9228b5e13478be274fddf3c98a0b5da37da0807921dd4bdfa639bebe6db774"
+    },
+    "proof_time_scope": "Whole seconds from local run directory creation to final receipt publication; RISC Zero 3.1.0 CPU.",
+    "proof_wall_clock_seconds_approx": 192,
+    "recipient": {
+      "chained_receipt_recursion": "not_run",
+      "colored_sats": 10000,
+      "height": 106,
+      "image_id": "04d53ad2b0f727e2b3843c0f4a34a66c96b18d6da91b99cba5ee3bbfd03fe1bb",
+      "inclusion": "verified",
+      "issuance_anchor": "2690fe06c9330333aacbfee755f0b5d1fd65ce39d1f21e97ba7f2d5aef79bfc1:0",
+      "journal": "0538f3f0168cccc95650c396b4cfff215a799266ae990da416ce396e97d49dad",
+      "outpoint": "e1ac8355282df4d2d79f0de6bed0e7c9a411ef009d59606891f51c3d6b3eb34e:0",
+      "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
+      "proof_bytes": 223290,
+      "proof_verify_seconds": 0.015135,
+      "spend_observation": "unknown",
+      "zk_lineage": "verified"
+    },
+    "recipient_extra_ancestor_transactions": 0,
+    "recipient_packet_bytes": 234905
+  },
+  "network": "bsv-regtest",
+  "payment-0": {
+    "controls": {
+      "wrong_base_image": {
+        "check": "\"receipt proves a different checkpoint digest\"",
+        "outpoint": "32043ab10e765aea5a97e727fe6577c9159b7fe2c87098cb653a93443e347922:0",
+        "status": "rejected"
+      },
+      "wrong_renewal_image": {
+        "check": "claim digest does not match the expected digest ac3cb7420b1c7ac1d925eda049eee2226bd8dfa420855f606f85e57ea6fecadd; expected a3d20d45b6d3341651d236b9e8ae3bceb85205a67fe77b54ee9079377e681180",
+        "outpoint": "32043ab10e765aea5a97e727fe6577c9159b7fe2c87098cb653a93443e347922:0",
+        "status": "rejected"
+      }
+    },
+    "parents": [
+      {
+        "outpoint": "e1ac8355282df4d2d79f0de6bed0e7c9a411ef009d59606891f51c3d6b3eb34e:0",
+        "verified_receipt_sha256": "db9228b5e13478be274fddf3c98a0b5da37da0807921dd4bdfa639bebe6db774"
+      }
+    ],
+    "proof": {
+      "bytes": 223290,
+      "file": "payment-0.lineage-receipt.bin.xz",
+      "sha256": "85de828368277e510ce52d8f22e72cd81a934a30737fd45c7f3d11341d49338f"
+    },
+    "proof_time_scope": "Whole seconds from local run directory creation to final receipt publication; RISC Zero 3.1.0 CPU.",
+    "proof_wall_clock_seconds_approx": 217,
+    "recipient": {
+      "chained_receipt_recursion": "verified",
+      "colored_sats": 10000,
+      "height": 108,
+      "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+      "inclusion": "verified",
+      "issuance_anchor": "2690fe06c9330333aacbfee755f0b5d1fd65ce39d1f21e97ba7f2d5aef79bfc1:0",
+      "journal": "dbbf043b6c978470fe1a96e5223ee91030a5edb5bb76d80325e7c0e1e39ad2bb",
+      "outpoint": "32043ab10e765aea5a97e727fe6577c9159b7fe2c87098cb653a93443e347922:0",
+      "owner_key": "0354b960f6092fdb97ea5122cb140addee06d30b27c7e33b9fc855bd0e1f7c0926",
+      "proof_bytes": 223290,
+      "proof_verify_seconds": 0.012286,
+      "spend_observation": "unknown",
+      "zk_lineage": "verified"
+    },
+    "recipient_extra_ancestor_transactions": 0,
+    "recipient_packet_bytes": 258125
+  },
+  "respend-0": {
+    "parents": [
+      {
+        "outpoint": "32043ab10e765aea5a97e727fe6577c9159b7fe2c87098cb653a93443e347922:0",
+        "verified_receipt_sha256": "85de828368277e510ce52d8f22e72cd81a934a30737fd45c7f3d11341d49338f"
+      }
+    ],
+    "proof": {
+      "bytes": 223290,
+      "file": "respend-0.lineage-receipt.bin.xz",
+      "sha256": "0883780a8e6d1a24908b09603e15a81ced45b652405d996331f344126b724bd1"
+    },
+    "proving": {
+      "execute_seconds": 0.08008736,
+      "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+      "journal": "2b94fcc3518116d2629769846771560cab5efaef49f734d39d7261d9ceb8dac8",
+      "parent_receipt_bytes": [
+        223290
+      ],
+      "private_witness_bytes": 44962,
+      "prove_seconds": 218.7249934,
+      "provided_parent_receipts": 1,
+      "segments": 1,
+      "status": "proved_and_verified",
+      "successor_receipt_bytes": 223290,
+      "user_cycles": 357718
+    },
+    "recipient": {
+      "chained_receipt_recursion": "verified",
+      "colored_sats": 10000,
+      "height": 110,
+      "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+      "inclusion": "verified",
+      "issuance_anchor": "2690fe06c9330333aacbfee755f0b5d1fd65ce39d1f21e97ba7f2d5aef79bfc1:0",
+      "journal": "2b94fcc3518116d2629769846771560cab5efaef49f734d39d7261d9ceb8dac8",
+      "outpoint": "0025d8a927422038ced484717b4dfde93c8f621352947b215ca2ec4055bd1ae6:0",
+      "owner_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
+      "proof_bytes": 223290,
+      "proof_verify_seconds": 0.032705,
+      "spend_observation": "unknown",
+      "zk_lineage": "verified"
+    },
+    "recipient_extra_ancestor_transactions": 0,
+    "recipient_packet_bytes": 258125
+  },
+  "trusted_header_pins": {
+    "118": "22d7cd46b4c703f5575fadb61d4ba64d3ea898b809ee6a2245a077c0597c685b"
+  }
+}

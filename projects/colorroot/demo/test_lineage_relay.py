@@ -2,6 +2,7 @@
 
 from argparse import Namespace
 from contextlib import redirect_stdout
+from dataclasses import replace
 from io import StringIO
 import json
 import lzma
@@ -11,10 +12,11 @@ from shutil import copyfile
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from fourthgraph.bsv.transaction import hash256
+from fourthgraph.bsv.transaction import Transaction, hash256
 
-from lineage import load_policy, verify_confirmed_receipt
+from lineage import load_policy, receipt_claim, verify_confirmed_receipt
 from lineage_relay import _receive, anchored_headers, load_headers, plans, run_relay
 from lineage_renewal import renewal_claim
 
@@ -22,6 +24,7 @@ from lineage_renewal import renewal_claim
 VERSIONS = Path(__file__).resolve().parents[1] / "versions"
 ARCHIVE = VERSIONS / "v0.1.1"
 BASE_RELEASE = VERSIONS / "v0.1.2"
+BATCH_RELEASE = VERSIONS / "v0.1.3"
 CHECKPOINT_VERIFY = os.environ.get("CR_CHECKPOINT_VERIFY")
 RENEWAL_ID = bytes.fromhex("9022767c511543096f1ecb0948050b33aca5809bedbe5fa0b9c780e86fb899d2")
 BRANCH_HEADERS = {
@@ -30,6 +33,21 @@ BRANCH_HEADERS = {
     120: "6540a5a0c773cfe2cfc504eef69115541f0683e75b359de21419493a2e105a3b",
     124: "75abdfec78c0ab61eb52e20b472e2cea183602c0e0bf70b1b6d6e939d98f8ba0",
 }
+
+
+def _test_verifier(scratch: Path) -> Path:
+    verifier = scratch / "test-only-verifier"
+    verifier.write_text(
+        f"#!{sys.executable}\n"
+        "import pathlib, sys\n"
+        "proof = pathlib.Path(sys.argv[1]).read_bytes()\n"
+        "if proof != bytes.fromhex(sys.argv[2] + sys.argv[3]):\n"
+        "    sys.exit('test-only verifier received different expected statement')\n"
+        "print(f'kind=succinct receipt_bytes={len(proof)} native_verify_seconds=0.000000')\n",
+        encoding="utf-8",
+    )
+    verifier.chmod(0o700)
+    return verifier
 
 
 class LineageRelayTest(unittest.TestCase):
@@ -138,17 +156,7 @@ class LineageRelayTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             scratch = Path(directory)
             # Capture the verifier boundary without generating two recursive seals.
-            verifier = scratch / "test-only-verifier"
-            verifier.write_text(
-                f"#!{sys.executable}\n"
-                "import pathlib, sys\n"
-                "proof = pathlib.Path(sys.argv[1]).read_bytes()\n"
-                "if proof != bytes.fromhex(sys.argv[2] + sys.argv[3]):\n"
-                "    sys.exit('test-only verifier received different expected statement')\n"
-                "print(f'kind=succinct receipt_bytes={len(proof)} native_verify_seconds=0.000000')\n",
-                encoding="utf-8",
-            )
-            verifier.chmod(0o700)
+            verifier = _test_verifier(scratch)
             proof = scratch / "left-only-test-input"
             digest = renewal_claim(policy=self.policy, target=left.outpoint,
                                    output=left.transaction.outputs[left.outpoint.vout],
@@ -172,6 +180,136 @@ class LineageRelayTest(unittest.TestCase):
             (archive / "transactions.json").write_text(json.dumps(altered), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "payment: case references a different transaction"):
                 plans(archive, self.policy, self.active_headers, "payment")
+
+    def _batch_archive(self, scratch: Path):
+        archive = scratch / "archive"
+        archive.mkdir()
+        for name in ("regtest.json", "transactions.json.xz", "settlement-profile.json"):
+            copyfile(BATCH_RELEASE / name, archive / name)
+        profile = archive / "settlement-profile.json"
+        policy = load_policy(profile)
+        pins = BATCH_RELEASE / "trusted-regtest-headers.json"
+        issuance, payment = plans(archive, policy, anchored_headers(archive, load_headers(pins)), "payment")
+        images = json.loads((BATCH_RELEASE / "lineage-profile.json").read_bytes())
+        base_id = bytes.fromhex(images["guest_image_id"])
+        renewal_id = bytes.fromhex(images["renewal_guest_image_id"])
+        base = base_id + receipt_claim(policy, issuance.outpoint, issuance.transaction.outputs[0])
+        renewed = renewal_id + renewal_claim(policy=policy, target=payment.outpoint,
+                                             output=payment.transaction.outputs[0], renewal_image_id=renewal_id,
+                                             base_image_id=base_id)
+        (archive / "issuance-receipt.bin.xz").write_bytes(lzma.compress(base))
+        (archive / "payment-0.lineage-receipt.bin.xz").write_bytes(lzma.compress(renewed))
+        args = Namespace(output=scratch / "relay", through="payment", archive=archive, profile=profile,
+                         active_headers=pins, base_image_id=base_id, base_receipt=None, renewal_image_id=renewal_id,
+                         renewal_host=None, r0vm=None, renewal_image=None, checkpoint_verify=_test_verifier(scratch))
+        return args, base, renewed
+
+    def test_batch_archive_replays_without_prover_and_preserves_matching_proving_metrics(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            args, base, renewed = self._batch_archive(Path(directory))
+            report = run_relay(args)
+            self.assertTrue(report["complete"])
+            self.assertEqual((args.output / "issuance-0/receipt.bin").read_bytes(), base)
+            payment = args.output / "payment-0"
+            self.assertEqual((payment / "receipt.bin").read_bytes(), renewed)
+            self.assertEqual(report["steps"][-1]["recipient"]["chained_receipt_recursion"], "verified")
+
+            measurements = {"prove_seconds": 3.5, "private_witness_bytes": 540}
+            previous = {**report["steps"][-1], "proving": measurements}
+            (payment / "report.json").write_text(json.dumps(previous), encoding="utf-8")
+            self.assertEqual(run_relay(args)["steps"][-1]["proving"], measurements)
+            previous["receipt_sha256"] = "0" * 64
+            (payment / "report.json").write_text(json.dumps(previous), encoding="utf-8")
+            self.assertIsNone(run_relay(args)["steps"][-1]["proving"])
+
+    def test_explicit_batch_seed_wins_and_wrong_archived_payment_is_not_published(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            scratch = Path(directory)
+            args, base, _ = self._batch_archive(scratch)
+            (args.archive / "issuance-receipt.bin.xz").write_bytes(lzma.compress(b"wrong seed"))
+            (args.archive / "payment-0.lineage-receipt.bin.xz").write_bytes(lzma.compress(base))
+            args.base_receipt = scratch / "explicit-seed.bin"
+            args.base_receipt.write_bytes(base)
+
+            with self.assertRaisesRegex(ValueError, "(?s)payment-0: recipient rejected.*different expected statement"):
+                run_relay(args)
+            self.assertEqual((args.output / "issuance-0/receipt.bin").read_bytes(), base)
+            self.assertFalse((args.output / "payment-0/receipt.bin").exists())
+
+    def test_missing_archived_payment_uses_the_common_renewal_host(self):
+        with TemporaryDirectory() as directory, redirect_stdout(StringIO()):
+            scratch = Path(directory)
+            args, _, renewed = self._batch_archive(scratch)
+            (args.archive / "payment-0.lineage-receipt.bin.xz").unlink()
+            host = scratch / "test-only-renewal-host"
+            host.write_text(
+                f"#!{sys.executable}\n"
+                "from pathlib import Path\n"
+                "import json, sys\n"
+                "mode, vm, image, witness, journal, image_id, pending, assumptions = sys.argv[1:]\n"
+                "assert mode == 'prove' and Path(witness).stat().st_size > 0\n"
+                "assert Path(pending).parent == Path(witness).parent\n"
+                "(parent,) = json.loads(Path(assumptions).read_bytes())\n"
+                "assert Path(parent['receipt']).read_bytes() == bytes.fromhex(parent['image_id'] + parent['journal'])\n"
+                "digest = Path(journal).read_bytes()\n"
+                "proof = bytes.fromhex(image_id) + digest\n"
+                "Path(pending).write_bytes(proof)\n"
+                "print(json.dumps(dict(status='proved_and_verified', image_id=image_id, journal=digest.hex(),"
+                " successor_receipt_bytes=len(proof), prove_seconds=2.5)))\n",
+                encoding="utf-8",
+            )
+            host.chmod(0o700)
+            args.renewal_host = args.r0vm = args.renewal_image = host
+            report = run_relay(args)
+            self.assertTrue(report["complete"])
+            self.assertEqual((args.output / "payment-0/receipt.bin").read_bytes(), renewed)
+            self.assertEqual(report["steps"][-1]["proving"]["prove_seconds"], 2.5)
+
+    def test_payment_series_opens_every_previous_exact_outpoint(self):
+        with TemporaryDirectory() as directory:
+            args, _, _ = self._batch_archive(Path(directory))
+            report_path = args.archive / "regtest.json"
+            report = json.loads(report_path.read_bytes())
+            transactions_path = args.archive / "transactions.json.xz"
+            transactions = json.loads(lzma.decompress(transactions_path.read_bytes()))
+            respend_case = report["cases"]["respend"]
+            template = Transaction.parse(bytes.fromhex(transactions[respend_case["txid"]]))
+
+            def add_hop(label, tx):
+                ident = tx.txid()
+                transactions[ident] = tx.serialize().hex()
+                report["cases"][label] = {**respend_case, "txid": ident}
+                report["settlement_receipts"][f"{label}-0"] = {
+                    **report["settlement_receipts"]["respend-0"], "outpoint": f"{ident}:0",
+                }
+
+            def save():
+                report_path.write_text(json.dumps(report), encoding="utf-8")
+                transactions_path.write_bytes(lzma.compress(json.dumps(transactions).encode()))
+
+            previous = template
+            for slot, label in enumerate(("hop-3", "hop-4", "hop-5"), start=2):
+                holder = replace(template.inputs[0], txid=previous.txid_wire(), vout=0)
+                companion = replace(template.inputs[-1], vout=slot)
+                previous = replace(template, inputs=(holder, template.inputs[1], companion))
+                add_hop(label, previous)
+            save()
+            policy = load_policy(args.profile)
+            # Isolate series planning from Merkle checks for the mutated wires.
+            with patch("lineage_relay.verify_lineage_inclusion"):
+                series = plans(args.archive, policy, {}, "hop-5")
+                self.assertEqual(tuple(step.label for step in series),
+                                 ("issuance-0", "payment-0", "respend-0", "hop-3-0", "hop-4-0", "hop-5-0"))
+                self.assertEqual(tuple(step.parents for step in series[1:]),
+                                 tuple((step.outpoint,) for step in series[:-1]))
+                for through, length in (("hop-3", 4), ("hop-4", 5)):
+                    self.assertEqual(len(plans(args.archive, policy, {}, through)), length)
+
+                wrong_holder = replace(previous.inputs[0], vout=1)
+                add_hop("hop-5", replace(previous, inputs=(wrong_holder, *previous.inputs[1:])))
+                save()
+                with self.assertRaisesRegex(ValueError, "hop-5: payment must spend the previous hop's exact outpoint"):
+                    plans(args.archive, policy, {}, "hop-5")
 
 
 @unittest.skipUnless(CHECKPOINT_VERIFY, "requires the pinned SPV Token checkpoint-verify binary")

@@ -17,7 +17,7 @@ from fourthgraph.bsv.transaction import Outpoint, Transaction, hash256
 from contract import SUPPLY, BatchSettlementPolicy, open_token_lock, token_output
 from lineage import LineagePolicy, check_batch_companion, load_policy
 from lineage_inclusion import verify_lineage_inclusion
-from lineage_renewal import BASE, RECURSIVE, ParentReceiptClaim, encode_renewal_witness, predecessor_claims, renewal_claim
+from lineage_renewal import BASE, RECURSIVE, ParentReceipt, ParentReceiptClaim, prove_renewed_receipt
 from settlement_receipt import parse_outpoint
 
 
@@ -27,6 +27,7 @@ SOURCE = PROJECT.parents[1] / "src"
 SETTLEMENT = PROJECT / "versions/v0.1.1"
 BASE_ARCHIVE = PROJECT / "versions/v0.1.2"
 STAGES = ("issuance", "payment", "respend", "split", "left", "right", "merge")
+SERIES_HOPS = ("hop-3", "hop-4", "hop-5")
 
 
 @dataclass(frozen=True)
@@ -93,7 +94,9 @@ def plans(archive: Path, profile: LineagePolicy, active_headers: dict[int, str],
     produced = set()
     consumed = set()
     steps = []
-    for stage in STAGES[:STAGES.index(through) + 1]:
+    series = through in SERIES_HOPS
+    stages = ("issuance", "payment", "respend", *SERIES_HOPS) if series else STAGES
+    for stage in stages[:stages.index(through) + 1]:
         case = report["cases"][stage]
         tx = Transaction.parse(bytes.fromhex(transactions[case["txid"]]))
         if tx.txid() != case["txid"]:
@@ -114,6 +117,8 @@ def plans(archive: Path, profile: LineagePolicy, active_headers: dict[int, str],
             companion = tx.inputs[-1]
             check_batch_companion(profile, Outpoint(companion.txid, companion.vout))
             parents = tuple(Outpoint(item.txid, item.vout) for item in tx.inputs[:-2])
+            if series and parents != (steps[-1].outpoint,):
+                raise ValueError(f"{stage}: payment must spend the previous hop's exact outpoint")
             if any(parent not in produced or parent in consumed for parent in parents) or len(set(parents)) != len(parents):
                 raise ValueError(f"{stage}: unrelated or already consumed parent outpoint")
             consumed.update(parents)
@@ -166,29 +171,43 @@ def _receive(step: PacketPlan, proof: Path, args, block_hash: str) -> tuple[dict
         return json.loads(result.stdout), inclusion_file.stat().st_size, sha256(proof_file.read_bytes()).hexdigest()
 
 
-def _prove(step: PacketPlan, proof: Path, claims: tuple[ParentReceiptClaim, ...],
-           parent_proofs: tuple[Path, ...], profile: LineagePolicy, args) -> dict:
+def _prove(step: PacketPlan, proof: Path, parents: tuple[ParentReceipt, ...], profile: LineagePolicy, args) -> dict:
     """Renew from verified receipt claims and the current transaction only."""
     if not all((args.renewal_host, args.r0vm, args.renewal_image)):
         raise ValueError(f"{step.label}: a new proof requires the renewal host, r0vm and renewal image")
-    selected = {"policy": profile, "renewal_image_id": args.renewal_image_id, "base_image_id": args.base_image_id}
-    witness = encode_renewal_witness(**selected, target=step.outpoint, transaction=step.transaction, parents=claims)
-    journal = renewal_claim(**selected, target=step.outpoint, output=step.transaction.outputs[step.outpoint.vout])
-    approved = predecessor_claims(**selected, parents=claims)
-    with TemporaryDirectory(prefix="colorroot-renewal-") as scratch:
-        private = Path(scratch)
-        (private / "witness.bin").write_bytes(witness)
-        (private / "journal.bin").write_bytes(journal)
-        _json(private / "assumptions.json", [
-            {"receipt": str(path), "image_id": image.hex(), "journal": digest.hex()}
-            for path, (image, digest) in zip(parent_proofs, approved, strict=True)
-        ])
-        command = [args.renewal_host, "prove", args.r0vm, args.renewal_image, private / "witness.bin",
-                   private / "journal.bin", args.renewal_image_id.hex(), proof, private / "assumptions.json"]
-        result = subprocess.run(command, capture_output=True, text=True, check=False)
-        if result.returncode:
-            raise RuntimeError(f"{step.label}: renewal host failed: {result.stderr.strip()}")
-        return {**json.loads(result.stdout), "private_witness_bytes": len(witness)}
+    try:
+        return prove_renewed_receipt(transaction=step.transaction, target=step.outpoint, parents=parents,
+                                     policy=profile, renewal_image_id=args.renewal_image_id,
+                                     base_image_id=args.base_image_id, renewal_host=args.renewal_host,
+                                     r0vm=args.r0vm, renewal_image=args.renewal_image, destination=proof)
+    except RuntimeError as error:
+        raise RuntimeError(f"{step.label}: {error}") from error
+
+
+def _publish_archived_receipt(step: PacketPlan, source: Path, proof: Path, args, block_hash: str) -> tuple[dict, int, str]:
+    with TemporaryDirectory(dir=proof.parent) as scratch:
+        candidate = Path(scratch) / "receipt.bin"
+        raw = source.read_bytes()
+        if source.suffix == ".xz":
+            try:
+                raw = lzma.decompress(raw)
+            except lzma.LZMAError as error:
+                raise ValueError(f"{step.label}: cannot decode archived receipt {source}") from error
+        candidate.write_bytes(raw)
+        verified = _receive(step, candidate, args, block_hash)
+        os.link(candidate, proof)
+        return verified
+
+
+def _prior_proving(path: Path, case: str, proof_hash: str) -> dict | None:
+    try:
+        previous = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return None
+    if (isinstance(previous, dict) and previous.get("case") == case
+            and previous.get("receipt_sha256") == proof_hash and isinstance(previous.get("proving"), dict)):
+        return previous["proving"]
+    return None
 
 
 def run_relay(args) -> dict:
@@ -203,8 +222,13 @@ def run_relay(args) -> dict:
             args.base_image_id = bytes.fromhex(base_profile["guest_image_id"])
         if args.active_headers is None:
             args.active_headers = BASE_ARCHIVE / "trusted-regtest-headers.json"
-        if args.base_receipt is None:
-            args.base_receipt = BASE_ARCHIVE / "issuance-receipt.bin.xz"
+    base_receipt = args.base_receipt
+    if base_receipt is None:
+        archived = args.archive / "issuance-receipt.bin.xz"
+        if archived.is_file():
+            base_receipt = archived
+        elif not isinstance(profile, BatchSettlementPolicy):
+            base_receipt = BASE_ARCHIVE / "issuance-receipt.bin.xz"
     active = anchored_headers(args.archive, load_headers(args.active_headers))
     steps = plans(args.archive, profile, active, args.through)
     cached = {}
@@ -231,22 +255,22 @@ def run_relay(args) -> dict:
         prior = tuple(handoffs[parent] for parent in step.parents)
         old = step.outpoint in cached
         proving = None
-        if step.parents and not old:
-            proving = _prove(step, proof, tuple(claim for claim, _, _ in prior),
-                             tuple(path for _, path, _ in prior), profile, args)
         if old:
             received, inclusion_bytes, proof_hash = cached[step.outpoint]
-        elif step.parents:
-            received, inclusion_bytes, proof_hash = _receive(step, proof, args, block_hash)
+            proving = _prior_proving(out / "report.json", step.label, proof_hash)
         else:
-            if args.base_receipt is None:
+            source = base_receipt
+            if step.parents:
+                archived = args.archive / f"{step.label}.lineage-receipt.bin.xz"
+                source = archived if archived.is_file() else None
+            if source is not None:
+                received, inclusion_bytes, proof_hash = _publish_archived_receipt(step, source, proof, args, block_hash)
+            elif step.parents:
+                parents = tuple(ParentReceipt(claim, path) for claim, path, _ in prior)
+                proving = _prove(step, proof, parents, profile, args)
+                received, inclusion_bytes, proof_hash = _receive(step, proof, args, block_hash)
+            else:
                 raise ValueError("a new relay requires an issuance receipt for the approved base image")
-            with TemporaryDirectory(dir=out) as scratch:
-                candidate = Path(scratch) / "receipt.bin"
-                seed = args.base_receipt.read_bytes()
-                candidate.write_bytes(lzma.decompress(seed) if args.base_receipt.suffix == ".xz" else seed)
-                received, inclusion_bytes, proof_hash = _receive(step, candidate, args, block_hash)
-                os.link(candidate, proof)
         if sha256(proof.read_bytes()).hexdigest() != proof_hash:
             raise ValueError(f"{step.label}: local receipt changed after verification")
         raw = step.transaction.serialize()
@@ -283,10 +307,10 @@ def main() -> None:
     parser.add_argument("--archive", type=Path, default=SETTLEMENT, help="confirmed settlement demo directory")
     parser.add_argument("--profile", type=Path, help="locally approved settlement profile")
     parser.add_argument("--active-headers", type=Path, help="locally approved archived header pins")
-    parser.add_argument("--base-receipt", type=Path, help="issuance receipt for the locally approved base image")
+    parser.add_argument("--base-receipt", type=Path, help="override the archive's issuance receipt for the approved base image")
     parser.add_argument("--base-image-id", type=bytes.fromhex, help="locally approved base guest")
     parser.add_argument("--checkpoint-verify", type=Path, required=True)
-    parser.add_argument("--through", choices=STAGES, default="merge")
+    parser.add_argument("--through", choices=(*STAGES, *SERIES_HOPS), default="merge")
     parser.add_argument("--output", type=Path, required=True, help="write or resume output packets here")
     for name in ("renewal-host", "r0vm", "renewal-image"):
         parser.add_argument("--" + name, type=Path)

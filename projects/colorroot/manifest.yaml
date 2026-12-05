@@ -35,6 +35,10 @@ entry_points:
     description:
       en: Execute a test issuance and Groth16-required transfers in Script or on an isolated regtest node.
       zh-CN: 在 Script 回放或独立 regtest 中执行测试发行和要求 Groth16 证明的转账。
+  - name: demo/settlement_sdk.py
+    description:
+      en: Prepare a single settlement and assemble its detached signatures and proof packet.
+      zh-CN: 构造单笔结算，组装各方的分离签名和证明包。
   - name: demo/lineage.py
     description:
       en: Prepare a sender's private lineage witness or verify a confirmed output with a RISC Zero receipt.
@@ -43,6 +47,10 @@ entry_points:
     description:
       en: Replay renewable receipts across confirmed payments, split outputs and a two-parent merge.
       zh-CN: 逐笔复验已确认的付款、两个拆分输出及异父合并的续证收据。
+  - name: demo/benchmark_archive.py
+    description:
+      en: Recheck archived ColorRoot and STAS input scripts and transaction measurements.
+      zh-CN: 从原始交易复验 ColorRoot 和 STAS 的输入脚本与尺寸费用。
 sections:
   algorithm:
     en:

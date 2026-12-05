@@ -21,8 +21,10 @@
 | `reference/zk_handoff.py` | 核对已批准的交易正文和实际输入角色，再交给共用分离式凭证验证器。 |
 | `reference/check_spv_archive.py` | 通过共用密码学与交易检查复验固定的 SPV Token 归档。 |
 | `demo/lifecycle.py` | 在 Script 回放或独立 regtest 中执行测试发行和要求 Groth16 证明的转账。 |
+| `demo/settlement_sdk.py` | 构造单笔结算，组装各方的分离签名和证明包。 |
 | `demo/lineage.py` | 构造发送者的私有溯源见证，或用 RISC Zero 收据核验已确认的输出。 |
 | `demo/lineage_relay.py` | 逐笔复验已确认的付款、两个拆分输出及异父合并的续证收据。 |
+| `demo/benchmark_archive.py` | 从原始交易复验 ColorRoot 和 STAS 的输入脚本与尺寸费用。 |
 
 ## 算法与执行
 

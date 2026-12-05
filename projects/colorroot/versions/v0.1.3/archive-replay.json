@@ -1,0 +1,1982 @@
+{
+  "batch_colorroot": {
+    "archived_pin_height": 118,
+    "cases": {
+      "fund-issuance": {
+        "archived_inclusion_height": 105,
+        "elapsed_median_ms": 0.068863,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4996989164
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4994988712
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "e2d68228be86d545183a5887cca9e58c23e60a7795a7a298b6cbdeb509048ec4"
+      },
+      "fund-left": {
+        "archived_inclusion_height": 113,
+        "elapsed_median_ms": 0.065568,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4988987356
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4986986904
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "f4996ddc40aca0c46e60c140699bfd77ffa361212c79b7b8cc98d47f421ab8c1"
+      },
+      "fund-merge": {
+        "archived_inclusion_height": 117,
+        "elapsed_median_ms": 0.065678,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4984986452
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4982986000
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "1c881aefcb6e35c4e629e4108805d04609e32513d7aa0bf0d3b1c4bbd5eccba4"
+      },
+      "fund-payment": {
+        "archived_inclusion_height": 107,
+        "elapsed_median_ms": 0.06655,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4994988712
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4992988260
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "a6214df265e3ca4022c1c40c841add705a1544d3373e491790b07d9514343afe"
+      },
+      "fund-proof-verifier-batch": {
+        "archived_inclusion_height": 103,
+        "elapsed_median_ms": 0.06663,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4999989616
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          3000000,
+          4996989164
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "2decc59a76d36b4a754e5062f2e6efbed767d29ce0031a7a6788daf182bd1e61"
+      },
+      "fund-respend": {
+        "archived_inclusion_height": 109,
+        "elapsed_median_ms": 0.06655,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4992988260
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4990987808
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "e36a511ea92ba7b4eb38bb888088a97ad3ed480d9b06acba62da1ebe0601f099"
+      },
+      "fund-right": {
+        "archived_inclusion_height": 115,
+        "elapsed_median_ms": 0.066579,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4986986904
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4984986452
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "4e2f7c38d3f7c1c3eed7d0a26d959329323322bbf62ef1eea832351b38bc3f4f"
+      },
+      "fund-split": {
+        "archived_inclusion_height": 111,
+        "elapsed_median_ms": 0.06629,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4990987808
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4988987356
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "88ee07ec42208660f078c32aed4c268f83da347c5bffaf149612c690f35dd344"
+      },
+      "issuance": {
+        "archived_inclusion_height": 106,
+        "colored_outputs_sats": [
+          10000
+        ],
+        "elapsed_median_ms": 0.138618,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          106,
+          106
+        ],
+        "input_values_sats": [
+          10000,
+          2000000
+        ],
+        "output_scripts": [
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          25,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 10972,
+        "txid": "e1ac8355282df4d2d79f0de6bed0e7c9a411ef009d59606891f51c3d6b3eb34e"
+      },
+      "left": {
+        "archived_inclusion_height": 114,
+        "colored_outputs_sats": [
+          4000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          540.105711
+        ],
+        "elapsed_median_ms": 26.229175,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          21728,
+          106,
+          1552
+        ],
+        "input_values_sats": [
+          4000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          4000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          10623,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          69722
+        ],
+        "transaction_bytes": 34191,
+        "txid": "955355837e5548f64d4b6b8f600e84b9c542c7cc3b5a89c318ce2632eb6d58de"
+      },
+      "merge": {
+        "archived_inclusion_height": 118,
+        "colored_outputs_sats": [
+          10000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          484.84303
+        ],
+        "elapsed_median_ms": 27.482503,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          55957,
+          55957,
+          107,
+          1552
+        ],
+        "input_values_sats": [
+          4000,
+          6000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          10623,
+          10623,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          250179
+        ],
+        "transaction_bytes": 124421,
+        "txid": "bb521709a368dcddebe7deb051d204739a1088f68f4379a7f1c21bf6d1f4f452"
+      },
+      "missing-proof": {
+        "archived_inclusion_height": null,
+        "elapsed_median_ms": null,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          21728,
+          107,
+          0
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          10623,
+          25,
+          282942
+        ],
+        "script_accepted": false,
+        "transaction_bytes": 32638,
+        "txid": "3172fd088352e05144ad4f102d13ac280d62f5c3489a528ab0eea0d504f2f4b9"
+      },
+      "other-payment-proof": {
+        "archived_inclusion_height": null,
+        "elapsed_median_ms": null,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          21728,
+          107,
+          1552
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          10623,
+          25,
+          282942
+        ],
+        "script_accepted": false,
+        "transaction_bytes": 34192,
+        "txid": "e38bbf8baf522bca75e9f62eb17f9ec3b2b17442e35c8dbdaa44d93c98e2ab60"
+      },
+      "payment": {
+        "archived_inclusion_height": 108,
+        "colored_outputs_sats": [
+          10000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          515.337848
+        ],
+        "elapsed_median_ms": 26.199521,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          21728,
+          106,
+          1553
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          10623,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          69724
+        ],
+        "transaction_bytes": 34192,
+        "txid": "32043ab10e765aea5a97e727fe6577c9159b7fe2c87098cb653a93443e347922"
+      },
+      "prepare-verifier-batch": {
+        "archived_inclusion_height": 104,
+        "elapsed_median_ms": 1.59608,
+        "fee_sats": 3000000,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          3000000
+        ],
+        "output_scripts": [
+          282942,
+          282942,
+          282942,
+          282942,
+          282942,
+          282942
+        ],
+        "output_values_sats": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 1697888,
+        "txid": "e11ff6fb1d780c0697b101dab2147c7008d377722377a2e6974ce89ef12480bf"
+      },
+      "respend": {
+        "archived_inclusion_height": 110,
+        "colored_outputs_sats": [
+          10000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          475.507576
+        ],
+        "elapsed_median_ms": 38.523155,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          21728,
+          107,
+          1552
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          10623,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          69722
+        ],
+        "transaction_bytes": 34192,
+        "txid": "0025d8a927422038ced484717b4dfde93c8f621352947b215ca2ec4055bd1ae6"
+      },
+      "right": {
+        "archived_inclusion_height": 116,
+        "colored_outputs_sats": [
+          6000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          533.39657
+        ],
+        "elapsed_median_ms": 33.177821,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          21728,
+          106,
+          1552
+        ],
+        "input_values_sats": [
+          6000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          6000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          10623,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          69721
+        ],
+        "transaction_bytes": 34191,
+        "txid": "31936f293d00b3d0f3d7ea2fcb2b7fb3eb33f972ecc14b8acb8c671da67660ed"
+      },
+      "split": {
+        "archived_inclusion_height": 112,
+        "colored_outputs_sats": [
+          4000,
+          6000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          497.667684,
+          484.459321
+        ],
+        "elapsed_median_ms": 26.909354,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          32362,
+          107,
+          1552
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          10623,
+          10623,
+          25
+        ],
+        "output_values_sats": [
+          4000,
+          6000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          10623,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          112259,
+          112259
+        ],
+        "transaction_bytes": 55460,
+        "txid": "58a323bf8b553be9db1abaaeab11f9508eab751b76df87f7c212d6b1645699ea"
+      }
+    },
+    "confirmed_cases": 17,
+    "preparations": {
+      "count": 1,
+      "fee_sats": 3000000,
+      "transaction_bytes": 1697888
+    },
+    "scope": "archived regtest inclusion under locally pinned headers and independent input Script replay",
+    "script_replay_missing_parent": [
+      "fund-issuer-anchor"
+    ],
+    "verifier_slots": {
+      "consumed": 6,
+      "funded": 6,
+      "remaining": 0,
+      "scope": "batch slot spends confirmed on the pinned archived chain"
+    }
+  },
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  },
+  "legacy_colorroot": {
+    "archived_pin_height": 128,
+    "cases": {
+      "fund-issuance": {
+        "archived_inclusion_height": 103,
+        "elapsed_median_ms": 0.068333,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4999989616
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4997989164
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "9c1536c550cc749c438ddd6093ac7ad4a72a398e60bbe00088ee0c6e9847581b"
+      },
+      "fund-left": {
+        "archived_inclusion_height": 117,
+        "elapsed_median_ms": 0.06677,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4990486452
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4988486000
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "1e2fc807fc1290a9fc574f93f3b752593deec512f40ecb571844166d64e34fbb"
+      },
+      "fund-merge": {
+        "archived_inclusion_height": 125,
+        "elapsed_median_ms": 0.066279,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4985484644
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4983484192
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "3db475cff1e5eaced65ddc0561cf3b0225958867e11f1b18cddbf28680ce78f2"
+      },
+      "fund-payment": {
+        "archived_inclusion_height": 105,
+        "elapsed_median_ms": 0.0668,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4997989164
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4995988712
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "5ce2b7d84a861ca36d5cf5f065870e3b641ee291bed1840a997daa4611410437"
+      },
+      "fund-proof-left": {
+        "archived_inclusion_height": 118,
+        "elapsed_median_ms": 0.065928,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4988486000
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          500000,
+          4987985548
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "309fed94e252a58726d4f5080e1e2f2664781542023d283765d8348d0c9f0156"
+      },
+      "fund-proof-merge": {
+        "archived_inclusion_height": 126,
+        "elapsed_median_ms": 0.064927,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4983484192
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          500000,
+          4982983740
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "0c2c5df8b1219934ce8b569ccb600013cd8e734fb7800f495c5a77efe555b196"
+      },
+      "fund-proof-payment": {
+        "archived_inclusion_height": 106,
+        "elapsed_median_ms": 0.065568,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4995988712
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          500000,
+          4995488260
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "f3d7b67b05938501e92c377758710445ee50baa0f280c539a802f01a8a1fa619"
+      },
+      "fund-proof-respend": {
+        "archived_inclusion_height": 110,
+        "elapsed_median_ms": 0.066149,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4993487808
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          500000,
+          4992987356
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "add598c48cf3fc13fa1d4ff49ad3b73efbfbc6256d45a68afd4db0be172a6296"
+      },
+      "fund-proof-right": {
+        "archived_inclusion_height": 122,
+        "elapsed_median_ms": 0.066099,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4985985096
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          500000,
+          4985484644
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "408665de6e81ff2c4630199bb34fcb2a4a029f36119b68c05023d0df94f29659"
+      },
+      "fund-proof-split": {
+        "archived_inclusion_height": 114,
+        "elapsed_median_ms": 0.066559,
+        "fee_sats": 452,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          4990986904
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          500000,
+          4990486452
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 225,
+        "txid": "472dc7a5bf41d02bac2c23ecfb8c6725c8052fa1d4a0d2c1fe9d67a591b6703b"
+      },
+      "fund-respend": {
+        "archived_inclusion_height": 109,
+        "elapsed_median_ms": 0.065699,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4995488260
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4993487808
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "a7137c57326b287a256650768f4aebbcc14d2753314649943ca87a3eeebd5989"
+      },
+      "fund-right": {
+        "archived_inclusion_height": 121,
+        "elapsed_median_ms": 0.065618,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4987985548
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4985985096
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "c61b6bc66c55c9a91197a56fe58b76b7fae1ba3041acceff5311a22c752175e3"
+      },
+      "fund-split": {
+        "archived_inclusion_height": 113,
+        "elapsed_median_ms": 0.065658,
+        "fee_sats": 452,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          4992987356
+        ],
+        "output_scripts": [
+          25,
+          25
+        ],
+        "output_values_sats": [
+          2000000,
+          4990986904
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 226,
+        "txid": "0a6f0c92007543049e2cea45fb572d1f509ca3cccbe44162aa0dc4ed3409d502"
+      },
+      "issuance": {
+        "archived_inclusion_height": 104,
+        "colored_outputs_sats": [
+          10000
+        ],
+        "elapsed_median_ms": 0.139119,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          106,
+          107
+        ],
+        "input_values_sats": [
+          10000,
+          2000000
+        ],
+        "output_scripts": [
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          25,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 13013,
+        "txid": "3f3d532fb252029c98fb4cbce3d7096431cd5c7608fe5755506457fbbaed036d"
+      },
+      "left": {
+        "archived_inclusion_height": 120,
+        "colored_outputs_sats": [
+          4000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          529.967289
+        ],
+        "elapsed_median_ms": 25.539453,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          308925,
+          106,
+          1553
+        ],
+        "input_values_sats": [
+          4000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          4000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          12663,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          1214450
+        ],
+        "transaction_bytes": 323431,
+        "txid": "15df3dfb57530dbae6e65bdfce67e91343785fbae3575327917d5c50e756d85f"
+      },
+      "merge": {
+        "archived_inclusion_height": 128,
+        "colored_outputs_sats": [
+          10000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          529.708709
+        ],
+        "elapsed_median_ms": 25.978281,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          632400,
+          632397,
+          106,
+          1553
+        ],
+        "input_values_sats": [
+          4000,
+          6000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          12663,
+          12663,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          3126285
+        ],
+        "transaction_bytes": 1279348,
+        "txid": "bf8bd95cae7f21c3ab177d5bdef791d7ff52af59b4563b19d5e82cb645d1821a"
+      },
+      "missing-proof": {
+        "archived_inclusion_height": null,
+        "elapsed_median_ms": null,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          308925,
+          107,
+          0
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          12663,
+          25,
+          282942
+        ],
+        "script_accepted": false,
+        "transaction_bytes": 321877,
+        "txid": "b6b797acb4a2a5d953deb9c655ca2744c19ad7aacf6466bb90837fef2dd746b6"
+      },
+      "other-payment-proof": {
+        "archived_inclusion_height": null,
+        "elapsed_median_ms": null,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          308925,
+          107,
+          1552
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          12663,
+          25,
+          282942
+        ],
+        "script_accepted": false,
+        "transaction_bytes": 323431,
+        "txid": "84d6ec616ab57bfa2c35c58d490b28193ed1530a5a915f082582e6ba1e1d66d1"
+      },
+      "payment": {
+        "archived_inclusion_height": 108,
+        "colored_outputs_sats": [
+          10000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          459.884888
+        ],
+        "elapsed_median_ms": 23.568331,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          308925,
+          106,
+          1553
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          12663,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          1214453
+        ],
+        "transaction_bytes": 323431,
+        "txid": "a87f72cf86f5d14d6716a7495d28c4da4b389fe8333b3b43b55f33b10e2c0fa6"
+      },
+      "prepare-left": {
+        "archived_inclusion_height": 119,
+        "elapsed_median_ms": 0.330375,
+        "fee_sats": 500000,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          500000
+        ],
+        "output_scripts": [
+          282942
+        ],
+        "output_values_sats": [
+          0
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 283112,
+        "txid": "57192830951a0c4af03c4e7fd694d4d89514a540781f3db6ac99eddb2ad3eb5a"
+      },
+      "prepare-merge": {
+        "archived_inclusion_height": 127,
+        "elapsed_median_ms": 0.301863,
+        "fee_sats": 500000,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          500000
+        ],
+        "output_scripts": [
+          282942
+        ],
+        "output_values_sats": [
+          0
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 283112,
+        "txid": "7b9ddefa7f013f75e06d5cd8bf83cfd2644405c80cc2708d5165821dd19d3652"
+      },
+      "prepare-payment": {
+        "archived_inclusion_height": 107,
+        "elapsed_median_ms": 0.302002,
+        "fee_sats": 500000,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          500000
+        ],
+        "output_scripts": [
+          282942
+        ],
+        "output_values_sats": [
+          0
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 283113,
+        "txid": "bf03a6fe52546cb34f58e138539f1e8e9a7b9e6904d50a6c0af5168533b383a8"
+      },
+      "prepare-respend": {
+        "archived_inclusion_height": 111,
+        "elapsed_median_ms": 0.32021,
+        "fee_sats": 500000,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          500000
+        ],
+        "output_scripts": [
+          282942
+        ],
+        "output_values_sats": [
+          0
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 283112,
+        "txid": "8147e0772b870326e888933294f5607a0ffafd6303e03a93b8b697af90927d39"
+      },
+      "prepare-right": {
+        "archived_inclusion_height": 123,
+        "elapsed_median_ms": 0.302643,
+        "fee_sats": 500000,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          500000
+        ],
+        "output_scripts": [
+          282942
+        ],
+        "output_values_sats": [
+          0
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 283113,
+        "txid": "2a190b271e5d4c47ea673701fe701ff2a6cab194dc282059f05a93afdef1b0d1"
+      },
+      "prepare-split": {
+        "archived_inclusion_height": 115,
+        "elapsed_median_ms": 0.437305,
+        "fee_sats": 500000,
+        "input_scripts": [
+          107
+        ],
+        "input_values_sats": [
+          500000
+        ],
+        "output_scripts": [
+          282942
+        ],
+        "output_values_sats": [
+          0
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 283113,
+        "txid": "dec2fa56df3008e2a4670616431a2d96596fa6940b28ebdd1d59fcc420e3ad7b"
+      },
+      "respend": {
+        "archived_inclusion_height": 112,
+        "colored_outputs_sats": [
+          10000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          513.354506
+        ],
+        "elapsed_median_ms": 25.277422,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          308925,
+          107,
+          1552
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          12663,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          1214451
+        ],
+        "transaction_bytes": 323431,
+        "txid": "60f64e61db5b0461eea2fcb0e0b9baf088805d2c5c4544774aa960d71ea93826"
+      },
+      "right": {
+        "archived_inclusion_height": 124,
+        "colored_outputs_sats": [
+          6000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          588.530426
+        ],
+        "elapsed_median_ms": 25.797521,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          308927,
+          107,
+          1553
+        ],
+        "input_values_sats": [
+          6000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          6000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          12663,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          1214458
+        ],
+        "transaction_bytes": 323434,
+        "txid": "e01213ebf4157294e729bc592ab70c1d5a3d128374ed8d2ba32ca81406b75f4e"
+      },
+      "split": {
+        "archived_inclusion_height": 116,
+        "colored_outputs_sats": [
+          4000,
+          6000
+        ],
+        "current_spend_groth16": "verified",
+        "current_spend_verify_ms": [
+          586.872857,
+          505.50786
+        ],
+        "elapsed_median_ms": 24.385014,
+        "fee_sats": 1250000,
+        "input_scripts": [
+          321600,
+          106,
+          1552
+        ],
+        "input_values_sats": [
+          10000,
+          2000000,
+          0
+        ],
+        "output_scripts": [
+          12663,
+          12663,
+          25
+        ],
+        "output_values_sats": [
+          4000,
+          6000,
+          750000
+        ],
+        "previous_lock_scripts": [
+          12663,
+          25,
+          282942
+        ],
+        "script_accepted": true,
+        "settlement_receipt_json_bytes": [
+          1265151,
+          1265151
+        ],
+        "transaction_bytes": 348779,
+        "txid": "ff3920ce880017702bcb3f65dc34b07207c607bb60fd111c703afef8a0debfc6"
+      }
+    },
+    "confirmed_cases": 27,
+    "preparations": {
+      "count": 6,
+      "fee_sats": 3000000,
+      "transaction_bytes": 1698675
+    },
+    "scope": "archived regtest inclusion under locally pinned headers and independent input Script replay",
+    "script_replay_missing_parent": [
+      "fund-issuer-anchor"
+    ]
+  },
+  "script_timing_samples": 5,
+  "stas": {
+    "cases": {
+      "depth-1": {
+        "elapsed_median_ms": 0.276494,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3306,
+          106
+        ],
+        "input_values_sats": [
+          10000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6495,
+        "txid": "3edb6a81a3841dbf539b3c2dd8453d146ace9222338c70512459504ffd579362"
+      },
+      "depth-2": {
+        "elapsed_median_ms": 0.244226,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3306,
+          107
+        ],
+        "input_values_sats": [
+          10000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6496,
+        "txid": "59ea3c9d8d126209bdec6a4dcf9307e4ba9c0006d9269748b438cdb2162d0110"
+      },
+      "depth-3": {
+        "elapsed_median_ms": 0.228733,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3306,
+          106
+        ],
+        "input_values_sats": [
+          10000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6495,
+        "txid": "14859ff6febdb398a37507c124ec57955671b517e72056a5890a2cf3e79b4249"
+      },
+      "depth-4": {
+        "elapsed_median_ms": 0.225288,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3305,
+          107
+        ],
+        "input_values_sats": [
+          10000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6495,
+        "txid": "8d9704baccd75487c28324568bed6f0adc49091dae436b1097662548ae63270a"
+      },
+      "foreign-issuance": {
+        "elapsed_median_ms": 0.130776,
+        "fee_sats": 1646,
+        "input_scripts": [
+          107,
+          107
+        ],
+        "input_values_sats": [
+          10000,
+          39704
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          38058
+        ],
+        "previous_lock_scripts": [
+          25,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 3295,
+        "txid": "3d820539e91e1762af4514df2f4841add77f31454fdf59d590cff8ff9810eb78"
+      },
+      "foreign-pool": {
+        "elapsed_median_ms": 0.423114,
+        "fee_sats": 1719,
+        "input_scripts": [
+          3965,
+          3965,
+          106
+        ],
+        "input_values_sats": [
+          4000,
+          6000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48281
+        ],
+        "previous_lock_scripts": [
+          2944,
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 11162,
+        "txid": "436761cb24006c7d38505a3b1bed761615f6d69fe5e4c5c795fb2785a0614e70"
+      },
+      "foreign-preparation": {
+        "elapsed_median_ms": 0.065698,
+        "fee_sats": 296,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          50000
+        ],
+        "output_scripts": [
+          25,
+          357,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          0,
+          39704
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 593,
+        "txid": "0f3c16e1d2925a988adab686197e2e9d15fe04038232fb3f5891ed12ad6f46bd"
+      },
+      "foreign-right": {
+        "elapsed_median_ms": 0.251637,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3306,
+          107
+        ],
+        "input_values_sats": [
+          6000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          6000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6496,
+        "txid": "00f0bf49c23712c4159dc0d7e1e9bb84d8f5dba8829c6430f872960eeba4f2de"
+      },
+      "foreign-split": {
+        "elapsed_median_ms": 0.230535,
+        "fee_sats": 3122,
+        "input_scripts": [
+          3331,
+          107
+        ],
+        "input_values_sats": [
+          10000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          6000,
+          4000,
+          46878
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 9476,
+        "txid": "262e78a7ad49599f39e653bfd538edb0d0c8ccfb22f03cd12ce79b919d3fb067"
+      },
+      "issuance": {
+        "colored_outputs_sats": [
+          10000
+        ],
+        "elapsed_median_ms": 0.130876,
+        "fee_sats": 1646,
+        "input_scripts": [
+          106,
+          106
+        ],
+        "input_values_sats": [
+          10000,
+          39704
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          38058
+        ],
+        "previous_lock_scripts": [
+          25,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 3293,
+        "txid": "6afea1dfaba4db51f1a1028de77f34aa98153eb005c1ae91b1148b6ad229e3c5"
+      },
+      "left": {
+        "colored_outputs_sats": [
+          4000
+        ],
+        "elapsed_median_ms": 0.251347,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3306,
+          107
+        ],
+        "input_values_sats": [
+          4000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          4000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6496,
+        "txid": "a83847309964f0deb5ee9b0f8599f348a5f24403e4297d77b1a10650d6f29a43"
+      },
+      "merge": {
+        "colored_outputs_sats": [
+          10000
+        ],
+        "elapsed_median_ms": 0.443414,
+        "fee_sats": 1719,
+        "input_scripts": [
+          3963,
+          3965,
+          107
+        ],
+        "input_values_sats": [
+          4000,
+          6000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48281
+        ],
+        "previous_lock_scripts": [
+          2944,
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 11161,
+        "txid": "9438e6e54f35e9aa7269f5db57979e22e9980e1515164fcb3269c9656bb4ad85"
+      },
+      "payment": {
+        "colored_outputs_sats": [
+          10000
+        ],
+        "elapsed_median_ms": 0.220741,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3305,
+          106
+        ],
+        "input_values_sats": [
+          10000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6494,
+        "txid": "25537a18635a0b010ae619b1325300230f4924ede1c408b50f069e7085691798"
+      },
+      "preparation": {
+        "elapsed_median_ms": 0.06668,
+        "fee_sats": 296,
+        "input_scripts": [
+          106
+        ],
+        "input_values_sats": [
+          50000
+        ],
+        "output_scripts": [
+          25,
+          357,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          0,
+          39704
+        ],
+        "previous_lock_scripts": [
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 593,
+        "txid": "c7c4bc001b8f43e4cdda06f1695068cff5481e8d50c952d92d2572c589472d08"
+      },
+      "respend": {
+        "colored_outputs_sats": [
+          10000
+        ],
+        "elapsed_median_ms": 0.232298,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3305,
+          106
+        ],
+        "input_values_sats": [
+          10000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6494,
+        "txid": "817e846b3f76c8dba869b32b7875cde710121d1064b45d64ddfd4b5f2481de14"
+      },
+      "right": {
+        "colored_outputs_sats": [
+          6000
+        ],
+        "elapsed_median_ms": 0.236875,
+        "fee_sats": 1646,
+        "input_scripts": [
+          3306,
+          106
+        ],
+        "input_values_sats": [
+          6000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          6000,
+          48354
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 6495,
+        "txid": "54461ff739629a06d20af1ed0939db05bf8739b84ea60d2c1e69bd2d3bca7157"
+      },
+      "sdk-merge": {
+        "elapsed_median_ms": null,
+        "fee_sats": 1719,
+        "input_scripts": [
+          3305,
+          3306,
+          107
+        ],
+        "input_values_sats": [
+          4000,
+          6000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          10000,
+          48281
+        ],
+        "previous_lock_scripts": [
+          2944,
+          2944,
+          25
+        ],
+        "script_accepted": false,
+        "transaction_bytes": 9844,
+        "txid": "57385a38848c42bf72bcfa031ced528bb8a86b16616e390638d44f16526030ec"
+      },
+      "split": {
+        "colored_outputs_sats": [
+          4000,
+          6000
+        ],
+        "elapsed_median_ms": 0.237166,
+        "fee_sats": 3122,
+        "input_scripts": [
+          3330,
+          107
+        ],
+        "input_values_sats": [
+          10000,
+          50000
+        ],
+        "output_scripts": [
+          2944,
+          2944,
+          25
+        ],
+        "output_values_sats": [
+          4000,
+          6000,
+          46878
+        ],
+        "previous_lock_scripts": [
+          2944,
+          25
+        ],
+        "script_accepted": true,
+        "transaction_bytes": 9475,
+        "txid": "25c0450a64cff49ab752ff06142e3b1e4222d88519332ffcbf0373b578a4723e"
+      }
+    },
+    "fixture_pool_checks": {
+      "foreign-pool": {
+        "input_issuances": [
+          "6afea1dfaba4db51f1a1028de77f34aa98153eb005c1ae91b1148b6ad229e3c5:0",
+          "3d820539e91e1762af4514df2f4841add77f31454fdf59d590cff8ff9810eb78:0"
+        ],
+        "input_scripts_accepted": true,
+        "same_issuance_pool": false
+      },
+      "merge": {
+        "input_issuances": [
+          "6afea1dfaba4db51f1a1028de77f34aa98153eb005c1ae91b1148b6ad229e3c5:0",
+          "6afea1dfaba4db51f1a1028de77f34aa98153eb005c1ae91b1148b6ad229e3c5:0"
+        ],
+        "input_scripts_accepted": true,
+        "same_issuance_pool": true
+      }
+    },
+    "preparations": {
+      "count": 1,
+      "fee_sats": 296,
+      "transaction_bytes": 593
+    },
+    "scope": "pinned STAS SDK synthetic inputs and independent input Script replay",
+    "substituted_right_txout_identical": true
+  },
+  "timing_scope": "local wall clock; input replay includes parsing and Groth16 verification includes startup"
+}

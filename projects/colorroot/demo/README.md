@@ -18,7 +18,9 @@ bash tools/verify_node.sh --profile long-script -- \
   --output projects/colorroot/workspace/settlement-regtest
 ```
 
-Use a fresh output directory for each run. Add `--quick` to stop after the two consecutive full transfers. The key setup generates disposable artifacts and uses deterministic test signing keys. The fixed BSV fees cover this test workload. The commands emit raw transactions, proof artifacts and separate spending and receipt checks. The regtest command also records per-input `verifyscript`, mempool admission, block inclusion, and the final spend observation at the observed chain tip.
+Use a fresh output directory for each run. `--quick` runs two consecutive full transfers. `--payment-series` runs five consecutive full transfers of 10,000 colored satoshis, alternating holders and using a new sponsor UTXO per transfer. The key setup generates disposable artifacts and uses deterministic test signing keys. The fixed BSV fees cover this test workload. The commands emit raw transactions, proof artifacts and separate spending and receipt checks. The regtest command also records per-input `verifyscript`, mempool admission, block inclusion, and the final spend observation at the observed chain tip.
+
+Applications can call `prepare_settlement` for a single transfer with their own selected inputs. It exposes one immutable unsigned body to the prover and signing requests for each holder, the fee sponsor and the verifier. `PreparedSettlement.finalize` assembles the detached signatures and proof packet for full input verification. [Settlement SDK](settlement_sdk.py)
 
 BSV Node 1.2.3 mined all seven colored-output transactions. The issue transaction was 13,013 bytes, the full payment was 323,431 bytes, the split was 348,779 bytes and the merge was 1,279,348 bytes. The split and merge kept 10,000 colored satoshis. The current-spend proof circuit used 252,824 constraints in a domain of 262,144. [Regtest report](../versions/v0.1.1/regtest.json) · [Raw transactions](../versions/v0.1.1/transactions.json.xz) · [Proof build](../versions/v0.1.1/proof-build.json)
 
@@ -52,4 +54,6 @@ BSV Node 1.2.3 mined the 1,697,888-byte batch funding transaction and all seven 
 | Split | 348,779 B | 55,460 B |
 | Merge | 1,279,348 B | 124,421 B |
 
-Using the same RISC Zero execution policy, the bounded merge witness went from 4,648,101 bytes and 22 segments to 340,111 bytes and 3 segments. These measurements cover guest execution. Generating the new succinct receipt is a separate step. [Lineage execution](../versions/v0.1.3/lineage-execution.json)
+Using the same RISC Zero execution policy, the bounded merge witness went from 4,648,101 bytes and 22 segments to 340,111 bytes and 3 segments. Independent CR03 wallets verified the issuance and two consecutive payments with 223,290-byte succinct receipts and zero ancestor transactions per recipient. [Bounded merge execution](../versions/v0.1.3/lineage-execution.json) · [Verified receipt measurements](../versions/v0.1.3/lineage-evidence.json)
+
+The six confirmed settlements consume the batch's six slots. At the archived chain tip, the final 10,000-satoshi token output was unspent and its batch had zero approved slots available. The separate-funding profile prepares a new verifier output for each transfer. [Archived script and slot replay](../versions/v0.1.3/archive-replay.json)

@@ -16,6 +16,8 @@ Use a common BSV transaction stack with an application-specific ColorRoot policy
 | `build_transfer` | Build an unsigned `1→1`, `1→2` or `2→1` transfer from actual previous outputs, a local token-lock interpreter, intended token outputs and a fee budget. |
 | `check_transfer` | Reconstruct roles from all actual inputs and outputs, run compiled Forth on decoded unit amounts and reconcile the satoshi budget. Return the audited transaction and the actual role indexes. |
 | `sponsor_signing_request` | Confirm the provided key matches the sponsor's P2PKH lock and bind the signing request to the full ordered transaction. Rebuild the request after a change to the body. |
+| `prepare_settlement` | Take caller-selected colored, sponsor and verifier UTXOs. Return one immutable unsigned body and the distinct holder, sponsor and verifier signing requests. |
+| `PreparedSettlement.finalize` | Verify detached DER signatures and the proof statement, then assemble the matching input witnesses. The node executes all input scripts and the Groth16 verifier. |
 | `verify_issuance_handoff` and `verify_transfer_handoff` | Match the finalized body to the audited intent and pass the exact issuance input or token input indexes and selected token output to the shared detached-receipt verifier. |
 
 Use one P2PKH sponsor, a positive transfer fee and return any sponsor change to the same script. Optional transfer auxiliary roles require exact approved input outpoints and ordered outputs. Transfers conserve colored satoshis. A token's exact TxOut value is its CR quantity at one unit per colored satoshi. The local token-lock interpreter opens the state for construction and preflight. Authenticating the state and its provenance requires the shared proof provider for the approved profile. [Issuance API](../reference/issuance_intent.py) · [Transfer API](../reference/payment_intent.py) · [Handoff API](../reference/zk_handoff.py) · [Shared builder and signer requests](../../../src/fourthgraph/bsv/spend.py)
@@ -27,12 +29,12 @@ PYTHONPATH=src python projects/colorroot/reference/check_policy.py
 PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s projects/colorroot/reference -p 'test_*.py'
 ```
 
-The shared verifier test runs when the checkout includes the detached-receipt module merged to `dev` in #226. The fixture reports proof unavailable. The shared interface also reports Script execution and chain observation independently. [Shared handoff tests](../reference/test_zk_handoff.py)
+The detached handoff uses the shared interface from #226. Its fixture covers the interface contract. The settlement and provenance demos run their Groth16 and RISC Zero cryptographic checks separately. [Shared handoff tests](../reference/test_zk_handoff.py)
 
 ## Confirmed provenance API
 
-`verify_confirmed_receipt` checks the expected outpoint, amount and holder key against the current raw transaction, the RISC Zero receipt and inclusion evidence from an adopted BSV chain. The prover uses `encode_witness` to supply the needed transaction bytes. Both paths use a locally approved issuance policy and guest image ID. [Prove and verify a confirmed output](../demo/lineage.md)
+`verify_confirmed_receipt` checks the expected outpoint, amount and holder key against the current raw transaction, the RISC Zero receipt and inclusion evidence from an adopted BSV chain. `prove_renewed_receipt` takes the signed transaction and one or two predecessor receipts in actual input order. A base proof uses `encode_witness` to supply the required transactions. Each entry point uses a locally approved issuance policy and guest image ID. [Prove and verify a confirmed output](../demo/lineage.md) · [Per-payment renewal API](../demo/lineage_renewal.py)
 
 ## Receipt renewal acceptance
 
-The remaining work needs a matching ColorRoot circuit and approved proof profile for issuance, two successive single-coin payments, split and a merge of separately transferred parents. Verify and renew in isolated recipient wallets, report inclusion and spend observations separately, and measure five equal-shape hops. Exercise the false-anchor, incorrect-outpoint, duplicate-outpoint, missing-proof, wrong-signature, inflation, extra-output, swapped-statement and substituted-VK controls at their actual slots.
+Isolated CR03 recipients have verified issuance and two successive 1→1 payments using the approved proof profile. Split and separately transferred merge parents have confirmed settlement evidence. The receipt acceptance criteria cover both split outputs and all actual merge parents, five equal-shape hops, and separate inclusion and spend observations. Negative fixtures exercise a false anchor, incorrect outpoint, duplicate outpoint, missing proof, wrong signature, inflation, extra output, swapped statement and substituted verification key. [Verified CR03 receipts](../versions/v0.1.3/lineage-evidence.json)

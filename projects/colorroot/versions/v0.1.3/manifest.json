@@ -2,10 +2,38 @@
   "version": "0.1.3",
   "previous": "0.1.2",
   "status": "development-batch-settlement",
-  "scope": "Six-slot CR03 verifier funding and Groth16 settlement mined on BSV Node. The compact graph passed bounded lineage guest execution. New RISC Zero receipts are pending.",
-  "artifacts": ["settlement-profile.json", "test-only-vk.json", "verifier.script.xz", "lineage-image.bin.xz", "lineage-profile.json"],
-  "fixtures": ["transactions.json.xz", "proofs.json", "payment-0.receipt.json.xz", "merge-0.receipt.json.xz", "trusted-regtest-headers.json"],
-  "evidence": ["regtest.json", "proof-build.json", "proof-times.json", "batch-comparison.json", "cold-payment-check.json", "cold-merge-check.json", "lineage-execution.json"],
+  "scope": "Six-slot CR03 verifier funding and Groth16 settlement mined on BSV Node. Bounded lineage guest execution covered the compact graph. Confirmed issuance and two consecutive full payments have verified RISC Zero receipts.",
+  "artifacts": [
+    "settlement-profile.json",
+    "test-only-vk.json",
+    "verifier.script.xz",
+    "lineage-image.bin.xz",
+    "renewal-image.bin.xz",
+    "lineage-profile.json"
+  ],
+  "fixtures": [
+    "transactions.json.xz",
+    "proofs.json",
+    "payment-0.receipt.json.xz",
+    "merge-0.receipt.json.xz",
+    "issuance-receipt.bin.xz",
+    "issuance-transaction.bin.xz",
+    "issuance-inclusion.json",
+    "payment-0.lineage-receipt.bin.xz",
+    "respend-0.lineage-receipt.bin.xz",
+    "trusted-regtest-headers.json"
+  ],
+  "evidence": [
+    "regtest.json",
+    "proof-build.json",
+    "proof-times.json",
+    "batch-comparison.json",
+    "cold-payment-check.json",
+    "cold-merge-check.json",
+    "lineage-execution.json",
+    "lineage-evidence.json",
+    "archive-replay.json"
+  ],
   "integration": "demo/README.md",
   "build": "PYTHONPATH=src:projects/colorroot/demo python -c 'from contract import script_code; print(len(script_code(batched=True)))'",
   "verify": "PYTHONPATH=src:projects/colorroot/reference:projects/colorroot/demo python -m unittest discover -s projects/colorroot/demo"

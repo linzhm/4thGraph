@@ -9,19 +9,17 @@ from pathlib import Path
 
 from fourthgraph.benchmark.validation import Node, chain_metadata, chain_verdict
 from fourthgraph.bsv.engine import CONTEXT_PIN
-from fourthgraph.bsv.script import push, script_operations
+from fourthgraph.bsv.script import script_operations
 from fourthgraph.bsv.spend import UTXO, build_spend, signing_request
-from fourthgraph.bsv.transaction import Input, Output, Transaction, hash256
+from fourthgraph.bsv.transaction import Input, Output, Transaction
 from fourthgraph.replay.workflow import TestKeys
 
-from contract import (
-    SettlementPolicy, decode_token_script, make_batch_policy, script_code, token_output,
-    token_signing_request, token_unlock,
-)
+from contract import BATCH_SLOTS, SettlementPolicy, make_batch_policy, script_code, token_output
 from issuance_intent import build_issuance
-from payment_intent import SIGHASH, TokenState, TransferPolicy, _owner_lock, build_transfer
+from payment_intent import SIGHASH, _owner_lock
 from prover import ProofTools, setup
 from settlement_receipt import SettlementVerifier, make_receipt
+from settlement_sdk import p2pkh_unlock, prepare_settlement, settlement_transfer_policy
 
 
 SUPPLY = 10_000
@@ -32,6 +30,7 @@ PROOF_FUNDING_SATS = 0
 POLICY_DOMAIN = b"ColorRoot/test-dye-v1\x00"
 BATCH_POLICY_DOMAIN = b"ColorRoot/test-dye-batch-v1\x00"
 VERIFIER_SLOTS = {label: vout for vout, label in enumerate(("payment", "respend", "split", "left", "right", "merge"))}
+PAYMENT_SERIES = ("payment", "respend", "hop-3", "hop-4", "hop-5")
 
 
 def _policy_digest(anchor, *, batched=False):
@@ -68,6 +67,7 @@ class Demo:
         self.receipt_checks = {}
         self.batch_verifier = batch_verifier
         self.batch_verifier_tx = None
+        self.verifier_slots = VERIFIER_SLOTS
 
     def _record(self, tx):
         self.transactions[tx.txid()] = tx.serialize().hex()
@@ -89,8 +89,7 @@ class Demo:
         return self.keys.sign(replace(request, authorizer=role))
 
     def _sign_p2pkh(self, tx, role, request):
-        witness = push(self._sign(role, request) + bytes([request.sighash]))
-        return tx.with_script(request.input_index, witness + push(request.public_key))
+        return tx.with_script(request.input_index, p2pkh_unlock(request, self._sign(role, request)))
 
     def _check(self, name, tx, parents, *, expected_inputs=None, **extra):
         expected = all(expected_inputs) if expected_inputs is not None else True
@@ -138,18 +137,8 @@ class Demo:
         if self.batch_verifier:
             if self.batch_verifier_tx is None:
                 raise ValueError("prepare the verifier batch before spending")
-            return UTXO(self.batch_verifier_tx, VERIFIER_SLOTS[label])
+            return UTXO(self.batch_verifier_tx, self.verifier_slots[label])
         return UTXO(self._prepare_verifiers(label, 1), 0)
-
-    def _transfer_policy(self, companion=None):
-        def open_lock(script):
-            owner = decode_token_script(self.contract, script)
-            if owner is None:
-                return None
-            return TokenState(self.contract.anchor, self.policy_id.hex(), owner)
-
-        return TransferPolicy(self.contract.anchor, self.policy_id.hex(), open_lock,
-                              approved_auxiliary_inputs=(companion.outpoint,) if companion else ())
 
     def _token_output(self, role, sats):
         return token_output(self.contract, self.keys.public[role], sats)
@@ -157,7 +146,7 @@ class Demo:
     def _mint(self, anchor):
         sponsor = self._ordinary_funding("issuance", "operator", SPONSOR_FUNDING)
         intent = build_issuance(anchor, sponsor, self._token_output("alice", SUPPLY),
-                                policy=self._transfer_policy(), issuer_key=self.keys.public["operator"],
+                                policy=settlement_transfer_policy(self.contract), issuer_key=self.keys.public["operator"],
                                 fee_sats=SETTLEMENT_FEE)
         signed = self._sign_p2pkh(intent.tx, "operator", intent.issuer_signing_request())
         signed = self._sign_p2pkh(signed, "operator", intent.sponsor_signing_request(self.keys.public["operator"]))
@@ -168,27 +157,22 @@ class Demo:
     def _transfer(self, label, tokens, holders, destinations):
         sponsor = self._ordinary_funding(label, "operator", SPONSOR_FUNDING)
         companion = self._companion(label)
-        previous = (*tokens, sponsor, companion)
-        parents = tuple(utxo.parent for utxo in previous)
+        parents = tuple(utxo.parent for utxo in (*tokens, sponsor, companion))
         outputs = tuple(self._token_output(owner, sats) for owner, sats in destinations)
-        intent = build_transfer(previous, outputs, policy=self._transfer_policy(companion), fee_sats=SETTLEMENT_FEE)
-        draft = intent.tx
-        proof = self.build.prove(draft, companion, label=label)
-        signed = draft
-        for vin, holder in enumerate(holders):
-            request = token_signing_request(draft, vin, previous, self.contract)
-            signed = signed.with_script(vin, token_unlock(request, self._sign(holder, request)))
-        signed = self._sign_p2pkh(signed, "operator",
-                                  intent.sponsor_signing_request(self.keys.public["operator"]))
-        proof_request = signing_request("colorroot-proof", draft, len(previous) - 1, companion, "settle",
-                                        self.keys.public["settle"], SIGHASH, self.build.script_code)
-        if proof_request.digest != hash256(proof.preimage):
-            raise ValueError("proof material uses a different companion signing view")
-        proof_sig = self._sign("settle", proof_request) + bytes([SIGHASH])
-        signed = signed.with_script(proof_request.input_index, push(proof_sig) + push(proof.preimage) + proof.packet)
+        prepared = prepare_settlement(policy=self.contract, token_inputs=tokens, sponsor=sponsor, companion=companion,
+                                      token_outputs=outputs, fee_sats=SETTLEMENT_FEE,
+                                      sponsor_key=self.keys.public["operator"], companion_key=self.keys.public["settle"],
+                                      proof_build=self.build)
+        proof = self.build.prove(prepared.tx, prepared.companion, label=label)
+        signed = prepared.finalize(
+            holder_signatures=tuple(self._sign(holder, request)
+                                    for holder, request in zip(holders, prepared.holder_requests, strict=True)),
+            sponsor_signature=self._sign("operator", prepared.sponsor_request),
+            companion_signature=self._sign("settle", prepared.companion_request), proof=proof,
+        )
         funding = {"verifier_funding_txid": companion.parent.txid(), "verifier_funding_vout": companion.vout,
                    "verifier_preparation_case": "prepare-verifier-batch"} if self.batch_verifier else {}
-        self._check(label, signed, parents, fee_sats=intent.budget.fee_sats,
+        self._check(label, signed, parents, fee_sats=prepared.intent.budget.fee_sats,
                     colored_sats=[output.value for output in outputs],
                     proof_public_signals=proof.public_signals, proof_sha256=proof.proof_sha256, **funding)
         self._check_received(label, signed, companion, destinations)
@@ -212,7 +196,11 @@ class Demo:
                 receipt, expected_outpoint=coin.outpoint, expected_sats=sats, expected_owner=self.keys.public[owner],
             )
 
-    def run(self, *, quick=False):
+    def run(self, *, quick=False, payment_series=False):
+        if quick and payment_series:
+            raise ValueError("quick and payment-series modes are mutually exclusive")
+        if payment_series:
+            self.verifier_slots = {label: vout for vout, label in enumerate(PAYMENT_SERIES)}
         anchor = self._ordinary_funding("issuer-anchor", "operator", SUPPLY)
         self.policy_id = _policy_digest(anchor, batched=self.batch_verifier)
         self.build = setup(output=self.directory / "proof", tools=self.tools,
@@ -220,14 +208,14 @@ class Demo:
                            companion_sats=PROOF_FUNDING_SATS)
         batch_profile = {}
         if self.batch_verifier:
-            self.batch_verifier_tx = self._prepare_verifiers("verifier-batch", len(VERIFIER_SLOTS),
-                                                            slots=VERIFIER_SLOTS)
+            self.batch_verifier_tx = self._prepare_verifiers("verifier-batch", BATCH_SLOTS,
+                                                            slots=self.verifier_slots)
             self.contract = make_batch_policy(anchor.outpoint, self.policy_id, self.batch_verifier_tx,
                                               self.build.verifier_lock)
             batch_profile = {
                 "settlement_profile_version": 2,
                 "verifier_funding_txid": self.batch_verifier_tx.txid(),
-                "verifier_slots": len(VERIFIER_SLOTS),
+                "verifier_slots": BATCH_SLOTS,
             }
         else:
             self.contract = SettlementPolicy(anchor.outpoint, self.policy_id, self.build.verifier_field_hash)
@@ -253,7 +241,12 @@ class Demo:
         wrong = respend.with_script(len(respend.inputs) - 1, signature + preimage + old_packet)
         self._check("other-payment-proof", wrong, parents, expected_inputs=[True, True, False])
         last = respend
-        if not quick:
+        if payment_series:
+            holder, recipient = "alice", "bob"
+            for label in PAYMENT_SERIES[2:]:
+                last, _ = self._transfer(label, (UTXO(last, 0),), (holder,), ((recipient, SUPPLY),))
+                holder, recipient = recipient, holder
+        elif not quick:
             split, _ = self._transfer("split", (UTXO(respend, 0),), ("alice",), (("bob", 4_000), ("review", 6_000)))
             left, _ = self._transfer("left", (UTXO(split, 0),), ("bob",), (("alice", 4_000),))
             right, _ = self._transfer("right", (UTXO(split, 1),), ("review",), (("bob", 6_000),))
@@ -282,13 +275,17 @@ def main():
     for option in ("output", "spv-checkout", "linker-checkout", "circom", "snarkjs", "ptau"):
         parser.add_argument("--" + option, type=Path, required=True)
     parser.add_argument("--mine", action="store_true", help="submit and mine on fresh peerless regtest")
-    parser.add_argument("--quick", action="store_true", help="run issuance and two consecutive 1→1 transfers")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--quick", action="store_true", help="run issuance and two consecutive 1→1 transfers")
+    mode.add_argument("--payment-series", action="store_true", help="run issuance and five consecutive 1→1 transfers")
     parser.add_argument("--batch-verifier", action="store_true",
                         help="fund six proof verifier slots in one transaction before issuance")
     args = parser.parse_args()
     tools = ProofTools(spv_checkout=args.spv_checkout.resolve(), linker_checkout=args.linker_checkout.resolve(),
                        circom=args.circom.resolve(), snarkjs=args.snarkjs.resolve(), ptau=args.ptau.resolve())
-    Demo(args.output.resolve(), tools, mine=args.mine, batch_verifier=args.batch_verifier).run(quick=args.quick)
+    Demo(args.output.resolve(), tools, mine=args.mine, batch_verifier=args.batch_verifier).run(
+        quick=args.quick, payment_series=args.payment_series,
+    )
     print(args.output / "report.json")
 
 

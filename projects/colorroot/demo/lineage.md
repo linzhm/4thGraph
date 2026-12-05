@@ -74,7 +74,7 @@ host=projects/colorroot/demo/lineage_guest/renewal_host/target/debug/colorroot-r
 
 收款端用 `lineage.py verify` 核验续证收据时，将 `--approved-image-id` 设为续证 image ID，并增加 `--approved-base-image-id`。
 
-第一笔真实付款已在 RISC Zero 执行阶段消费归档的发行收据，得到与收款端一致的 journal。去掉该收据，运行时会拒绝前序证明。完整续证证明与收款复验待完成。 [续证接口](lineage_renewal.py) · [续证 guest](lineage_guest/zkvm/src/bin/colorroot-lineage-renewal-guest.rs)
+CR03 首笔已确认付款递归认证了真实的发行收据。独立收款进程验真 223,290 B 收据，耗时约 13–17 ms，读取的祖先交易为零。CPU 出证约 217 秒。将发行收据换给同金额的付款出点，或替换获准的基础或续证 image ID，都会被拒绝。 [实测回执](../versions/v0.1.3/lineage-evidence.json) · [续证接口](lineage_renewal.py) · [续证 guest](lineage_guest/zkvm/src/bin/colorroot-lineage-renewal-guest.rs)
 
 ## 可续跑的收付款演示
 
@@ -87,6 +87,27 @@ python projects/colorroot/demo/lineage_relay.py --output "$OUT/relay" \
   --through merge
 ```
 
-用 `--through issuance` 只复验已归档发行。用 `--through payment` 或 `--through respend` 运行至指定阶段。再次运行同一输出目录会先独立复验已存在的收据。全部已有回执的检查可省略出证工具，只提供已获准的 image ID 和验证器。每笔回执分别记录交易、证明和包含证据的字节数。CPU 出证环境可用 `COLORROOT_SEGMENT_PO2` 调整本地续证宿主的分段上限。 [演示入口](lineage_relay.py)
+用 `--through issuance` 只复验已归档发行。用 `--through payment` 或 `--through respend` 运行至指定阶段。用 `lifecycle.py --mine --payment-series` 生成五次等形状付款，再用 `--through hop-5` 检查完整五跳。新运行需要匹配自身发行的基础收据和本机认可的头链。再次运行同一输出目录会先独立复验已存在的收据。已有回执可使用获准的 image ID 和验证器直接验真。每笔回执分别记录交易、证明和包含证据的字节数。CPU 出证环境可用 `COLORROOT_SEGMENT_PO2` 调整续证宿主的分段上限。 [演示入口](lineage_relay.py)
 
-CR03 批次演示使用 `v0.1.3` 归档及对应的本地批准头链、基础镜像和续证镜像。用 `lineage.py prepare` 构造见证时，CR03 从实际 `vin` 核对获准批次出点，见证省去整个批次资金交易。实测合并见证为 340,111 B，使用 3 个 zkVM 分段。旧版相同形状为 4,648,101 B 和 22 个分段。该结果来自 guest 执行与公开摘要复核。CR03 续跑需先生成本批次发行的独立基础收据。 [CR03 溯源镜像](../versions/v0.1.3/lineage-profile.json) · [执行记录](../versions/v0.1.3/lineage-execution.json)
+## 从空目录复验 CR03 归档收据
+
+用随版本固定的测试策略和头链复验真实发行、首笔付款和收款再花。应用应独立配置认可的网络、策略和 image ID。
+
+```bash
+export PYTHONPATH="$PWD/src"
+release=projects/colorroot/versions/v0.1.3
+out=projects/colorroot/workspace/cold-batch-lineage
+read -r base_id renewal_id < <(python -c '
+import json, sys
+profile = json.load(open(sys.argv[1]))
+print(profile["guest_image_id"], profile["renewal_guest_image_id"])
+' "$release/lineage-profile.json")
+python projects/colorroot/demo/lineage_relay.py --archive "$release" \
+  --active-headers "$release/trusted-regtest-headers.json" \
+  --base-image-id "$base_id" --renewal-image-id "$renewal_id" \
+  --checkpoint-verify "$CHECKPOINT_VERIFY" --output "$out" --through respend
+```
+
+续证时可解压归档的 `renewal-image.bin.xz`，并提供 `--renewal-image`、`--renewal-host` 和 `--r0vm`。新发行需要自身的基础收据。
+
+用 `lineage.py prepare` 构造有界见证时，CR03 从实际 `vin` 核对获准批次出点。合并见证为 340,111 B，使用 3 个 zkVM 分段。旧版相同形状为 4,648,101 B 和 22 个分段。这组数字来自有界 guest 执行，单独记录于续证耗时与收据大小。 [CR03 溯源镜像](../versions/v0.1.3/lineage-profile.json) · [执行记录](../versions/v0.1.3/lineage-execution.json)
