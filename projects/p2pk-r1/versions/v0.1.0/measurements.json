@@ -1,0 +1,404 @@
+{
+  "release": "0.1.0",
+  "selected": "signed-comb-3",
+  "fixture_sha256": "94703c73ffb3fdfd68c87c90124d692ec46b84e848c252b218735591cfa7409b",
+  "engines": {
+    "bsv_node_version": 101020300,
+    "chain_gang": {
+      "version": "0.13.2",
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+    }
+  },
+  "local_builds": [
+    {
+      "construction": "fixed-q-window",
+      "public_key_hex": "048e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a373eb1dbde03318366d069f83a6f5900053c73633cb041b21c55e1a86c1f400b4",
+      "lock_bytes": 40614,
+      "lock_sha256": "99f7a2396bc48d9ec1ac948d44dbd2c511012e44254b691b8e56ad7f02de48ad",
+      "otda_constructor_bytes": 4804,
+      "otda_constructor_sha256": "833545d4d347034fd9199dd83c07ccc16814486c3290f3dfaba77219afd7b36b"
+    },
+    {
+      "construction": "unsigned-comb-2",
+      "public_key_hex": "048e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a373eb1dbde03318366d069f83a6f5900053c73633cb041b21c55e1a86c1f400b4",
+      "lock_bytes": 35313,
+      "lock_sha256": "d589d6a76f252c9b08f1fa07f8e628b09fc635d9c6df699b3087ed28f6419e57",
+      "otda_constructor_bytes": 3227,
+      "otda_constructor_sha256": "71ada09a67a134776ad71803f8e3ebfcb4f79c6e136dca46cb1b5d71f74c796b"
+    },
+    {
+      "construction": "unsigned-comb-3",
+      "public_key_hex": "048e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a373eb1dbde03318366d069f83a6f5900053c73633cb041b21c55e1a86c1f400b4",
+      "lock_bytes": 30091,
+      "lock_sha256": "1ac923d8c54f97063ed5b5872fc3313d11b3ccf8ca2296cfcbe3434d8c78a238",
+      "otda_constructor_bytes": 6549,
+      "otda_constructor_sha256": "bd67d25bb3868996f70e882cb9b83cab3bf507e5c58856dc8018376b4f6ffa22"
+    },
+    {
+      "construction": "signed-comb-2",
+      "public_key_hex": "048e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a373eb1dbde03318366d069f83a6f5900053c73633cb041b21c55e1a86c1f400b4",
+      "lock_bytes": 36444,
+      "lock_sha256": "88272efcd30e15fb004a38badfdda1080e4cb23a08e5837b93e6678500f74ab2",
+      "otda_constructor_bytes": 2968,
+      "otda_constructor_sha256": "01a08dd09448fb315a1d74126fb3ba35f25b9e84f9f4d587afbe9506ada1bdb1"
+    },
+    {
+      "construction": "signed-comb-3",
+      "public_key_hex": "048e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a373eb1dbde03318366d069f83a6f5900053c73633cb041b21c55e1a86c1f400b4",
+      "lock_bytes": 29209,
+      "lock_sha256": "83953af21254311dc6f438c85eb4d89760065c9a51a4a2ed9d2a3d3130660a81",
+      "otda_constructor_bytes": 4655,
+      "otda_constructor_sha256": "d498179814f6e0f6a37861b2c1bc28808febce824b3c7baec9ffe58649cbdbee"
+    },
+    {
+      "construction": "signed-comb-4",
+      "public_key_hex": "048e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a373eb1dbde03318366d069f83a6f5900053c73633cb041b21c55e1a86c1f400b4",
+      "lock_bytes": 31108,
+      "lock_sha256": "a881c647998e3f212fe095b639a912955158cc8299ac09aeaa2a493aa3ea2e98",
+      "otda_constructor_bytes": 11253,
+      "otda_constructor_sha256": "f667a5f15ebd0b804e9172a6552f5982a96d89ffdda86cae1fcf33338f91ef60"
+    }
+  ],
+  "funded_replay": {
+    "p2pkh-r1-v0.8.0": {
+      "bip143-all": {
+        "funding_txid": "074aa97965ee9386b787f826ecc4eacec6973e7b4d3101aac312e922527d21b5",
+        "payment_txid": "616241a017c4eeca7ce637595ee0ab6709b51b2d11b4dd3d2f90d1b28658152d",
+        "funding_bytes": 82373,
+        "spend_bytes": 82998,
+        "lock_bytes": [
+          41114,
+          41114
+        ],
+        "successor_lock_bytes": [
+          41114,
+          41114
+        ],
+        "unlock_bytes": [
+          326,
+          326
+        ],
+        "peak_stack_payload_bytes": 4718,
+        "constructor_bytes": [
+          5282
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "otda-all": {
+        "funding_txid": "678e3cfc20e964b15f9b0dff9459b794cd87c00745c0287cc5bb27958200f9b5",
+        "payment_txid": "eff627932ab14a44d7a679ee1254c8145bf84848c04096adca226552347aa2e2",
+        "funding_bytes": 82373,
+        "spend_bytes": 93612,
+        "lock_bytes": [
+          41114,
+          41114
+        ],
+        "successor_lock_bytes": [
+          41114,
+          41114
+        ],
+        "unlock_bytes": [
+          5633,
+          5633
+        ],
+        "peak_stack_payload_bytes": 164862,
+        "constructor_bytes": [
+          5282
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "otda-single": {
+        "funding_txid": "811b35c9ae49ae6d7589f055399f6259107ddabb4c4b860cbe00b0f9646ce9e1",
+        "payment_txid": "36c94d33697d993db467167b4b73cee981bae5ebd39b11757ee79ecfab822bd4",
+        "funding_bytes": 82373,
+        "spend_bytes": 93541,
+        "lock_bytes": [
+          41114,
+          41114
+        ],
+        "successor_lock_bytes": [
+          41114,
+          41114
+        ],
+        "unlock_bytes": [
+          5593,
+          5602
+        ],
+        "peak_stack_payload_bytes": 82630,
+        "constructor_bytes": [
+          5282
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "bip143-all-1x1-op-true": {
+        "funding_txid": "296973df04c8f8f2dc1000be4b1b7bb4a0fe7a2b098ccf6c1e5b888c0667b3a7",
+        "payment_txid": "e4ea774806844d4494bab8a08140de99be10d106eb48e519ec44688ce546fa89",
+        "funding_bytes": 41248,
+        "spend_bytes": 389,
+        "lock_bytes": [
+          41114
+        ],
+        "successor_lock_bytes": [
+          1
+        ],
+        "unlock_bytes": [
+          326
+        ],
+        "peak_stack_payload_bytes": 4712,
+        "constructor_bytes": [],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      }
+    },
+    "fixed-q-window": {
+      "bip143-all": {
+        "funding_txid": "77acf1433cede3dfc852c120bfbe73b0b749472edd07c734d802604adddb63c0",
+        "payment_txid": "b6869026a30739bf8788c94a5db9273985696fcfe0e83d0653620e53d784a759",
+        "funding_bytes": 81374,
+        "spend_bytes": 81866,
+        "lock_bytes": [
+          40614,
+          40614
+        ],
+        "successor_lock_bytes": [
+          40613,
+          40615
+        ],
+        "unlock_bytes": [
+          260,
+          260
+        ],
+        "peak_stack_payload_bytes": 4716,
+        "constructor_bytes": [
+          4803,
+          4805
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "otda-all": {
+        "funding_txid": "65c9736f92954b2bd2afa404d4a64543b92c05b02eb512721c9b8a2a46862956",
+        "payment_txid": "60679cb06a3bad1165b15f16ab6af2820846c161644da40a6a9e05e3bab08413",
+        "funding_bytes": 81374,
+        "spend_bytes": 101034,
+        "lock_bytes": [
+          40614,
+          40614
+        ],
+        "successor_lock_bytes": [
+          40613,
+          40615
+        ],
+        "unlock_bytes": [
+          9844,
+          9844
+        ],
+        "peak_stack_payload_bytes": 162797,
+        "constructor_bytes": [
+          4803,
+          4805
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "otda-single": {
+        "funding_txid": "173774d32572887427f933eeb27f089cf0e9839dfa9ad4134524cfea6b91e989",
+        "payment_txid": "e274bffdb52fa50c7fda06143528d6083ba92c8654da129dc25b36060466de82",
+        "funding_bytes": 81374,
+        "spend_bytes": 91401,
+        "lock_bytes": [
+          40614,
+          40614
+        ],
+        "successor_lock_bytes": [
+          40613,
+          40615
+        ],
+        "unlock_bytes": [
+          5022,
+          5033
+        ],
+        "peak_stack_payload_bytes": 81567,
+        "constructor_bytes": [
+          4803,
+          4805
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "bip143-all-1x1-op-true": {
+        "funding_txid": "d61d3b34ca49efc69ef79ee53d4ec17595204f2a33ed09feaca88f39124a765f",
+        "payment_txid": "4425eb6ad67f5aa6ecb185ecb27f4afa5f785a5c5ad751d628aaf55608cb1eeb",
+        "funding_bytes": 40749,
+        "spend_bytes": 323,
+        "lock_bytes": [
+          40614
+        ],
+        "successor_lock_bytes": [
+          1
+        ],
+        "unlock_bytes": [
+          260
+        ],
+        "peak_stack_payload_bytes": 4715,
+        "constructor_bytes": [],
+        "rejected_by_both_engines": [
+          "changed_locktime",
+          "different_owner",
+          "incorrect_inverse",
+          "extra_public_key"
+        ]
+      }
+    },
+    "signed-comb-3": {
+      "bip143-all": {
+        "funding_txid": "3face0b9fd351899b7c5a1da6f2933f9d408cda413a46fafc1d9d1ca8a851145",
+        "payment_txid": "67e693a69d3bff13c93b759df211989f0d6145c472cd33ce08a9b06d5a9b485d",
+        "funding_bytes": 58563,
+        "spend_bytes": 59071,
+        "lock_bytes": [
+          29209,
+          29209
+        ],
+        "successor_lock_bytes": [
+          29212,
+          29221
+        ],
+        "unlock_bytes": [
+          260,
+          260
+        ],
+        "peak_stack_payload_bytes": 3317,
+        "constructor_bytes": [
+          4658,
+          4667
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "otda-all": {
+        "funding_txid": "f05175fa1e10942f49350b6aef332a5d9e8653dd76bc288027c90584982d649b",
+        "payment_txid": "d58263a7437ec204523f0a04c3ae884f7cff9f4054b3e6c156055732471571fc",
+        "funding_bytes": 58563,
+        "spend_bytes": 77673,
+        "lock_bytes": [
+          29209,
+          29209
+        ],
+        "successor_lock_bytes": [
+          29212,
+          29221
+        ],
+        "unlock_bytes": [
+          9561,
+          9561
+        ],
+        "peak_stack_payload_bytes": 117207,
+        "constructor_bytes": [
+          4658,
+          4667
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "otda-single": {
+        "funding_txid": "113fc0c57f194744a808e3e51bd78a9de44f1073d7621d409b082e5e6b4379fe",
+        "payment_txid": "ca6395725edefac504cd4817c16aaaff39f722709c9d433a134c9891e110cc73",
+        "funding_bytes": 58564,
+        "spend_bytes": 68323,
+        "lock_bytes": [
+          29209,
+          29209
+        ],
+        "successor_lock_bytes": [
+          29212,
+          29221
+        ],
+        "unlock_bytes": [
+          4877,
+          4895
+        ],
+        "peak_stack_payload_bytes": 58778,
+        "constructor_bytes": [
+          4658,
+          4667
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      },
+      "bip143-all-1x1-op-true": {
+        "funding_txid": "41ea9cb111d9f27daf9631eb2801ca3969a97fc09cbdeddb8a8e9ad40ccdc740",
+        "payment_txid": "a4e4d920c7f31d17359bf2eb5cea4c29c52ba29db9e6006d28dbb38edfd59c73",
+        "funding_bytes": 29344,
+        "spend_bytes": 323,
+        "lock_bytes": [
+          29209
+        ],
+        "successor_lock_bytes": [
+          1
+        ],
+        "unlock_bytes": [
+          260
+        ],
+        "peak_stack_payload_bytes": 3317,
+        "constructor_bytes": [],
+        "rejected_by_both_engines": [
+          "changed_locktime",
+          "different_owner",
+          "incorrect_inverse",
+          "extra_public_key"
+        ]
+      },
+      "otda-single-unpaired": {
+        "funding_txid": "21f81c9f3b7f20b0980454aba05afa901d79891f260e8c78d3257d5ba2223d0b",
+        "payment_txid": "7e3581f0ed522bfcb7db43d96b6da43be79c66edbc6b941fb08e13fcfb624931",
+        "funding_bytes": 58564,
+        "spend_bytes": 34460,
+        "lock_bytes": [
+          29209,
+          29209
+        ],
+        "successor_lock_bytes": [
+          29212
+        ],
+        "unlock_bytes": [
+          4877,
+          264
+        ],
+        "peak_stack_payload_bytes": 58741,
+        "constructor_bytes": [
+          4658
+        ],
+        "rejected_by_both_engines": [
+          "changed_locktime"
+        ]
+      }
+    }
+  },
+  "brendan_lee_testnet": {
+    "lock_bytes": 29584,
+    "article_lock_bytes": 29583,
+    "spend_bytes": 231,
+    "unlock_bytes": 170,
+    "inputs": 1,
+    "outputs": 1,
+    "output_script_hex": "51",
+    "funding_txid": "51c53430fe63108a2a1ddd231253df069fb424cc6f1bb0ee60b4b07792d3579a",
+    "spend_txid": "476611a431172df767a73349522536fa78d63a83b560efbb695b853bf60b4b80",
+    "article": "https://x.com/i/article/2093133411955384320",
+    "chain": "BSV testnet"
+  }
+}

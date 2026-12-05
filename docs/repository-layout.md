@@ -30,6 +30,7 @@
 │   ├── lamport-ots/
 │   ├── ml-dsa/
 │   ├── p2pk-p2pkh-baseline/
+│   ├── p2pk-r1/
 │   ├── p2pkh-r1/
 │   ├── p2pkh-r1-deferred/
 │   ├── p2pkh-schnorr/
@@ -76,6 +77,7 @@ Each Forth entry is a standalone `.fth` file. Follow its `REQUIRE` imports for t
 | Lamport OTS | [Payment locks](../projects/lamport-ots/forth/payment-lock.fth), [committed verifier](../projects/lamport-ots/forth/committed-verifier.fth), [fixed-weight verifier](../projects/lamport-ots/forth/subset-verifier.fth) | [Lock compiler](../projects/lamport-ots/reference/script.py) |
 | ML-DSA-44 | [Payment lock](../projects/ml-dsa/forth/payment-lock.fth), [challenge reconstruction](../projects/ml-dsa/forth/challenge.fth) | [Compiler and kernel bindings](../projects/ml-dsa/reference/script.py) |
 | Native P2PK/P2PKH | [P2PK entry](../projects/p2pk-p2pkh-baseline/forth/p2pk.fth), [P2PKH entry](../projects/p2pk-p2pkh-baseline/forth/p2pkh.fth) | [Shared lock compiler](../src/fourthgraph/bsv/native_payments.py), [project fixtures](../projects/p2pk-p2pkh-baseline/reference/script_lab.py) |
+| P2PK-R1 | [Fixed-public-key payment lock](../projects/p2pk-r1/forth/p2pk-r1.fth) | [Build and compare fixed-base combs](../projects/p2pk-r1/forth/compile_p2pk_r1.py) |
 | P2PKH-R1 | [Baseline payment lock](../projects/p2pkh-r1/forth/r1-baseline.fth), [PELS lock](../projects/p2pkh-r1/forth/r1-pels-lock.fth) | [Build and pinned plan replay](../projects/p2pkh-r1/forth/compile_r1.py) |
 | P2PKH-R1-Deferred | [Activation lock](../projects/p2pkh-r1-deferred/forth/deferred-activation.fth) | [Compiler and field bindings](../projects/p2pkh-r1-deferred/reference/forth_lock.py) |
 | P2PKH-Schnorr | [Payment lock and witness words](../projects/p2pkh-schnorr/forth/schnorr.fth) | [Template check](../projects/p2pkh-schnorr/reference/generate_template.py) |

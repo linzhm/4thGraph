@@ -1,0 +1,56 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: P2PK-R1
+  zh-CN: P2PK-R1
+summary:
+  en: P2PK-R1 lets a P-256 device key spend directly on BSV. Funding uses the full public key. The compiler precomputes points for that key and the generator, and the witness carries the current signature and transaction authorization.
+  zh-CN: P2PK-R1 让 P-256 设备密钥直接在 BSV 上授权花费。入金时提供完整公钥，编译器提前计算该公钥和生成元的点表，见证携带本次签名和交易授权。
+entry_points:
+  - name: compile_lock
+    description:
+      en: Validate a P-256 public key and build its lock and matching OTDA constructor.
+      zh-CN: 校验 P-256 公钥，生成对应的锁与 OTDA 重建程序。
+  - name: unlock
+    description:
+      en: Ask an external signer to sign the current input digest and build the witness.
+      zh-CN: 让外部签名器签署当前输入摘要并构造见证。
+setup:
+  en:
+    - Run from the repository root with the [P2PKH-R1 compiler and replay dependencies](../p2pkh-r1/forth/README.md).
+  zh-CN:
+    - 在仓库根目录运行，使用 [P2PKH-R1 编译与复放依赖](../p2pkh-r1/forth/README.md)。
+sections:
+  algorithm:
+    en:
+      - On the same P-256 arithmetic and PUSHTX binding as P2PKH-R1, the fixed-key window control moves public-key validation to build time and retains the v0.8.0 window calculation.
+      - The compiler tried unsigned and signed joint combs. It selected three signed teeth per scalar for the release fixture, with 86 rows and 85 doublings. The table stores 32 representatives. The compiler emits the lock and a constructor for the same bytes. [Forth entry](forth/p2pk-r1.fth) · [Protocol](docs/spec.en.md)
+    zh-CN:
+      - 固定公钥窗口对照组复用 P2PKH-R1 的 P-256 算术、PUSHTX 绑定和 v0.8.0 窗口，把公钥校验移到编译时。
+      - 编译器对照了无符号和有符号联合 comb。版本夹具选中的构造每个标量用三齿，共 86 行和 85 次倍点，表中保留 32 个代表点。编译器从同一构造生成锁和逐字节匹配的重建程序。 [Forth 入口](forth/p2pk-r1.fth) · [协议](docs/spec.zh-CN.md)
+  reproduction:
+    en:
+      - The build uses one public test key and emits both scripts in JSON. The verification command rebuilds the frozen bytes and checks the measured spend sizes on BSV Node and chain-gang. It also checks a wrong owner signature, a wrong inverse, an extra public key and changed locktime.
+    zh-CN:
+      - 构建命令用一个公开测试公钥生成两份脚本，输出 JSON。验证命令重建归档字节，并在 BSV Node 和 chain-gang 上核对花费尺寸，覆盖错误所有者签名、错误逆元、多余公钥和改动锁定时间。
+  transactions:
+    en:
+      - '### Measured results'
+      - |-
+        | Construction | Lock for first fixture key | Two-input, two-output BIP143 ALL | OTDA ALL | Paired OTDA SINGLE |
+        | --- | ---: | ---: | ---: | ---: |
+        | P2PKH-R1 v0.8.0 | 41,114 B | 82,998 B | 93,612 B | 93,541 B |
+        | P2PK-R1, original window | 40,614 B | 81,866 B | 101,034 B | 91,401 B |
+        | **P2PK-R1 v0.1.0, signed comb** | **29,209 B** | **59,071 B** | **77,673 B** | **68,323 B** |
+      - The byte count of a specialized lock can vary with its public key. The two recipient locks in the signed-comb fixture are 29,212 B and 29,221 B. The original window control has a larger OTDA ALL spend because the two different fixed-key outputs use separate constructors.
+      - For one input and one single-byte `OP_TRUE` output, the signed-comb build spends **323 B**. Brendan Lee's confirmed BSV testnet example has a **29,584 B** lock and a **231 B** spend of that shape. Our lock is **375 B** shorter for the measured key. The spend uses a 260 B witness, 90 B more than Lee's, and its length prefix adds another 2 B. [Version measurements](versions/v0.1.0/measurements.json) · [Lee's funding](https://test.whatsonchain.com/tx/51c53430fe63108a2a1ddd231253df069fb424cc6f1bb0ee60b4b07792d3579a) · [Lee's spend](https://test.whatsonchain.com/tx/476611a431172df767a73349522536fa78d63a83b560efbb695b853bf60b4b80)
+    zh-CN:
+      - '### 实测结果'
+      - |-
+        | 构造 | 夹具首个公钥的锁 | 两进两出 BIP143 ALL | OTDA ALL | 配对 OTDA SINGLE |
+        | --- | ---: | ---: | ---: | ---: |
+        | P2PKH-R1 v0.8.0 | 41,114 B | 82,998 B | 93,612 B | 93,541 B |
+        | P2PK-R1 原窗口对照组 | 40,614 B | 81,866 B | 101,034 B | 91,401 B |
+        | **P2PK-R1 v0.1.0 有符号 comb** | **29,209 B** | **59,071 B** | **77,673 B** | **68,323 B** |
+      - 锁字节数随公钥略有变化。夹具里有符号 comb 的两个收款锁分别为 29,212 B 和 29,221 B。原窗口对照组的 OTDA ALL 付款变大，因为两个不同公钥的输出各用一份重建程序。
+      - 对同为一进一出、输出为单字节 `OP_TRUE` 的交易，4thGraph 实测花费为 **323 B**。Brendan Lee 的 BSV 测试网样本锁为 **29,584 B**、花费为 **231 B**。本夹具的锁短 **375 B**，见证多 90 B，另有 2 B 的长度前缀差。 [版本实测](versions/v0.1.0/measurements.json) · [Lee 的入金](https://test.whatsonchain.com/tx/51c53430fe63108a2a1ddd231253df069fb424cc6f1bb0ee60b4b07792d3579a) · [Lee 的花费](https://test.whatsonchain.com/tx/476611a431172df767a73349522536fa78d63a83b560efbb695b853bf60b4b80)

@@ -23,6 +23,7 @@
 | Project | Build and verify | Wallet integration |
 | --- | --- | --- |
 | [Native P2PK and P2PKH](p2pk-p2pkh-baseline/README.md) | Compile payment locks and replay baseline transactions | [secp256k1](p2pk-p2pkh-baseline/docs/sdk.en.md#quickstart) |
+| [P2PK-R1](p2pk-r1/README.md) | Compile fixed-key P-256 combs and compare funded payments | [External digest signer](p2pk-r1/docs/spec.en.md#spend-an-input) |
 | [P2PKH-R1](p2pkh-r1/README.md) | Compare the reference P-256 lock with its Forth build | [P-256 device signer](p2pkh-r1/docs/sdk.en.md#quickstart) |
 | [P2PKH-R1-Deferred](p2pkh-r1-deferred/README.md) | Activate a P-256 lock after funding | [Activation and payment](p2pkh-r1-deferred/docs/sdk.en.md#quickstart) |
 | [P2PKH-Schnorr](p2pkh-schnorr/README.md) | Build and test a BIP340 lock | [BIP340 and MuSig2](p2pkh-schnorr/docs/sdk.en.md#quickstart) |
