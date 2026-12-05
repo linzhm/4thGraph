@@ -23,4 +23,4 @@
 
 用 `--compact-bip143` 编译锁，并在 `unlock` 中设置 `compact_bip143=True`。对交易版本 2、单输入、最终 sequence 且 locktime 为零的 BIP143 ALL 花费，见证可用一次推送依次携带 36 字节 outpoint、32 字节 hashOutputs、用最短 Script 数字编码的上一输出金额、64 字节签名及 32 字节逆元。
 
-锁重建完整 BIP143 原像，再执行共用的授权检查。其他交易形状和签名模式使用普通见证。可选构造的 OTDA 重建程序按其实际锁字节生成。 [带资金对照](../versions/v0.1.0/brendan-comparison.json)
+锁检查金额采用最短编码，重建完整 BIP143 原像，再执行共用的授权检查。其他交易形状和签名模式使用普通见证。可选构造的 OTDA 重建程序按其实际锁字节生成。 [带资金对照](../versions/v0.1.0/brendan-comparison.json)

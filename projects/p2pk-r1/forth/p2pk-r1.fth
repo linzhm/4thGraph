@@ -44,7 +44,8 @@ REQUIRE ../../p2pkh-r1/forth/r1-baseline.fth
         op-size 96 bsv-num op-sub op-split 64 bsv-num op-split
         op-toaltstack op-toaltstack
         36 bsv-num op-split 32 bsv-num op-split
-        op-bin2num op-8 op-num2bin op-swap op-toaltstack op-toaltstack
+        op-dup op-bin2num op-tuck op-equalverify
+        op-8 op-num2bin op-swap op-toaltstack op-toaltstack
         ( Build the BIP143 ALL preimage for the one-input version-2 profile. )
         op-dup op-hash256 op-2 op-4 op-num2bin op-swap op-cat
         bytes-hex ffffffff bsv-push op-hash256 op-cat op-swap op-cat

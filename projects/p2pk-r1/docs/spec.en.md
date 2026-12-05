@@ -23,4 +23,4 @@ Integrators supply the public key to `compile_lock` and an external `sign_digest
 
 Compile the lock with `--compact-bip143` and set `compact_bip143=True` in `unlock`. For a version-2, one-input BIP143 ALL spend with final sequence and zero locktime, the witness can be one push. It contains the 36-byte outpoint, 32-byte hashOutputs, the previous amount as a minimally encoded Script number, the 64-byte signature and the 32-byte inverse hint.
 
-The lock rebuilds the full BIP143 preimage and feeds the same authorization checks. The signing helper uses the ordinary witness for other transaction shapes or signing modes. An OTDA constructor for the compact variant reconstructs that exact lock. [Funded comparison](../versions/v0.1.0/brendan-comparison.json)
+The lock enforces the minimal amount encoding, rebuilds the full BIP143 preimage, and runs the same authorization checks. The signing helper uses the ordinary witness for other transaction shapes or signing modes. An OTDA constructor for the compact variant reconstructs that exact lock. [Funded comparison](../versions/v0.1.0/brendan-comparison.json)

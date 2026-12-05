@@ -6,7 +6,7 @@ import unittest
 from ecdsa.ellipticcurve import INFINITY
 
 from compile_p2pk_r1 import COMBS, compile_lock, lower, validated_point
-from fourthgraph.bsv.evaluate import evaluate
+from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.bsv.script import asm, decode_num, encode_num
 from fourthgraph.bsv.transaction import MAX_MONEY, Input, Output, Transaction
 from msm_lowering import B3, FIELD, GENERATOR, ORDER, clear_window_table
@@ -74,6 +74,9 @@ class FixedKeyTests(unittest.TestCase):
                 self.assertEqual((len(items), alt), (1, []))
                 self.assertEqual(evaluate(adapter, items),
                                  ([auth.preimage, signed(auth.digest()), b"\x01" + bytes(31), b""], []))
+                item, = items
+                with self.assertRaisesRegex(ScriptError, "EQUALVERIFY"):
+                    evaluate(adapter, [item[:-96] + bytes(1) + item[-96:]])
         for candidate, sighash in (
                 (Transaction(tx.inputs, tx.outputs, locktime=1), 0x41),
                 (Transaction((*tx.inputs, Input(bytes(32), 2)), tx.outputs), 0x41),

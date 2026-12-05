@@ -13,7 +13,7 @@ from compare import ARCHIVED, PEER, compiled
 from compile_p2pk_r1 import compile_lock, validated_point
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.evaluate import evaluate
-from fourthgraph.bsv.script import decode_num, script_operations
+from fourthgraph.bsv.script import decode_num, push, script_operations
 from payment import unlock
 from replay_r1 import (CONTEXT_PIN, FIXTURE, FLAG, FUNDING_COIN, Input, Node, Output, Replay,
                        Transaction, Tx, UTXO, chain_metadata)
@@ -85,21 +85,28 @@ def replay_case(replay, bootstrap, slot, mode, build, key, amount, output_amount
                      (build.pattern,), compact_bip143=build.compact_bip143)
     witness = payment.inputs[0].script
     auth = authorization(Tx.parse(unsigned.serialize()), 0, amount, mode)
+    rejected = {
+        "changed_locktime": replace(payment, locktime=locktime + 1),
+        "changed_output_amount": replace(payment, outputs=(Output(output_amount - 1, output_script),)),
+    }
     if mode == 0x41 and locktime == 0:
         adapter = build.script[:-len(compiled(build.public_key, CONSTRUCTION).script)]
         items, alt = evaluate(witness)
         expanded, extra = evaluate(adapter, items)
         if len(items) != 1 or alt or extra or len(expanded) != 4 or expanded[0] != auth.preimage:
             raise ValueError("compact witness must reproduce the canonical BIP143 preimage")
-    replay.record(replace(payment, locktime=locktime + 1), previous, expected=False)
-    replay.record(replace(payment, outputs=(Output(output_amount - 1, output_script),)), previous, expected=False)
+        # A redundant amount byte would encode the same preimage with a different txid.
+        payload, = items
+        rejected["nonminimal_amount"] = payment.with_script(0, push(payload[:-96] + b"\x00" + payload[-96:]))
+    for invalid in rejected.values():
+        replay.record(invalid, previous, expected=False)
     receipt = replay.record(payment, previous)
     return {
         "sighash": f"{mode:02x}", "spent_satoshis": amount, "output_satoshis": output_amount,
         "output_lock_bytes": len(output_script), "unlock_bytes": len(witness),
         "spend_bytes": receipt["bytes"], "txid": receipt["txid"], "mined": receipt["bsv_node"]["mined"],
         "chain_gang": receipt["chain_gang"]["transaction"],
-        "rejected_by_both_engines": ["changed_locktime", "changed_output_amount"],
+        "rejected_by_both_engines": list(rejected),
     }
 
 
