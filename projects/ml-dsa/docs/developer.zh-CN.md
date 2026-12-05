@@ -18,7 +18,7 @@
 | ML-DSA-65 | 3 | 1,952 | 3,309 |
 | ML-DSA-87 | 5 | 2,592 | 4,627 |
 
-ML-DSA-65 和 ML-DSA-87 与 44 共用固定公钥 NTT 和 SHAKE256 的 Script 构建器。对照实现逐系数取整，再编码两档参数使用的四位高位值。已发布的 ML-DSA-44 锁沿用原有的取整和编码实现。
+ML-DSA-65 和 ML-DSA-87 与 44 共用固定公钥 NTT 和 SHAKE256 的 Script 构建器。优化后的 65 和 87 每批对 64 个系数取整，再压紧编码四位高位值。除以 `2 × gamma2 = 512 × 1023` 时，先右移九位，再用移位和加法精确除以 1023。钱包仍可识别并花费此前的 65 和 87 锁。用 `locking_script(public_key, legacy=True)` 可重现逐系数取整的初版模板。
 
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [验签与付款入口](../README.zh-CN.md) · [授权实现](../reference/payment.py)
 
@@ -45,10 +45,10 @@ ML-DSA-44 的付款验收域包含 640 项，基线还覆盖 80 条 Wycheproof �
 | 参数集 | `0x41` 夹具里的新输出锁（B） | BIP143 ALL 整笔（B） | OTDA ALL 整笔（B） |
 | --- | ---: | ---: | ---: |
 | ML-DSA-44 | 251,701 / 251,701 | 508,700 | 1,515,420 |
-| ML-DSA-65 | 320,863 / 320,862 | 648,801 | 1,932,194 |
-| ML-DSA-87 | 435,754 / 435,764 | 881,230 | 2,624,278 |
+| ML-DSA-65 | 303,833 / 303,832 | 614,741 | 1,830,014 |
+| ML-DSA-87 | 412,724 / 412,734 | 835,170 | 2,486,098 |
 
-两个引擎均拒绝保留原见证但修改锁定时间的交易。每档各 15 条 NIST ACVP 外部纯模式用例在 Python 和 Script 验签中得到一致结果。默认策略的隔离 regtest 也对三档、两种 ALL 模式确认了入金及退出到原生 P2PKH。上表采用合成交易度量两进两出。 [实测数据](../versions/v0.12.0/measurements.json) · [复现命令](../versions/v0.12.0/manifest.json) · [固定的 NIST ACVP 语料](https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigVer-FIPS204)
+与 0.12.0 初版相比，每个 ML-DSA-65 输出锁减少 17,030 字节，每个 ML-DSA-87 输出锁减少 23,030 字节。两个引擎均拒绝保留原见证但修改锁定时间的交易。每档各 15 条 NIST ACVP 外部纯模式用例在 Python 和 Script 验签中得到一致结果。默认策略的隔离 regtest 也对三档、两种 ALL 模式确认了入金及退出到原生 P2PKH。 [基线实测](../versions/v0.12.0/measurements.json) · [优化实测](../versions/v0.12.0/packed-rounding.json) · [复现命令](../versions/v0.12.0/manifest.json) · [固定的 NIST ACVP 语料](https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigVer-FIPS204)
 
 使用 Python 3.12 和 OpenSSL 3.5 或以上版本。 [项目验证命令](../README.zh-CN.md#复现方法) · [确定性向量](../versions/v0.1.0/deterministic.json) · [付款矩阵（英文）](../reference/payment-acceptance.md)
 

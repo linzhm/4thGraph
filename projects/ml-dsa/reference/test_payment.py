@@ -110,6 +110,23 @@ class PaymentTests(unittest.TestCase):
                         changed = replace(spend, outputs=(Output(10_899, b'\x51'),))
                         self.check_spend(changed, False, height, (creation,) * 2, parents=parents)
 
+    def test_larger_parameter_sets_spend_original_locks(self):
+        for parameters, expected_hash in (
+                (ML_DSA_65, "a8eb2b60170dd09d04f429978d17b6d49ff9e16280bc182b3a8345971cdc7ac0"),
+                (ML_DSA_87, "267b6a09ac48cc79919f79dec6a450e3cd0b3f61649a747941f71d5d995bef4e")):
+            def vector(message):
+                return make_test_vector(TEST_SEED, message, openssl=self.openssl, parameters=parameters)
+
+            with self.subTest(parameters=parameters.name):
+                key, _ = vector(bytes(32))
+                previous = locking_script(key, legacy=True)
+                self.assertEqual(sha256(previous).hexdigest(), expected_hash)
+                self.assertEqual(recognize(previous, key), {'template': f'pure-{parameters.name.lower()}'})
+                funding = Transaction((Input(b'\x61' * 32, 0),), (Output(10_000, previous),))
+                tx = Transaction((Input(funding.txid_wire(), 0),), (Output(9_900, locking_script(key)),))
+                spend = sign_spend(tx, 0, funding.serialize(), key, lambda digest: vector(digest)[1])
+                self.check_spend(spend, True, 2, (1,), parents=(funding,))
+
     def check_lean(self, executable, spend, parents, expected, height, creation_heights):
         prevouts = []
         for txin, parent, creation in zip(spend.inputs, parents, creation_heights, strict=True):

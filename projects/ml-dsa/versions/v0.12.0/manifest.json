@@ -3,7 +3,7 @@
   "previous": "0.11.0",
   "artifacts": [],
   "fixtures": [],
-  "evidence": ["measurements.json"],
+  "evidence": ["measurements.json", "packed-rounding.json"],
   "payment_profiles": ["pure-ml-dsa-44", "pure-ml-dsa-65", "pure-ml-dsa-87"],
   "integration": "docs/sdk.en.md",
   "build": "bash tools/verify_node.sh --profile raised -- python -m fourthgraph.benchmark.run --worker --project ml-dsa --bench-only --samples 0 --no-stack --output /tmp/ml-dsa-comparison.json",

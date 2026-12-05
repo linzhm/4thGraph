@@ -212,3 +212,54 @@ def apply_hints_with_packed_rounding_script():
     chunk += group * (coefficients // 4) + asm("OP_DROP")
     code += chunk * (_ROWS * DEGREE // coefficients)
     return code + asm("OP_DROP OP_TOALTSTACK OP_2DROP OP_2DROP OP_2DROP OP_FROMALTSTACK")
+
+
+@cache
+def apply_hints_with_packed_nibbles_script(parameters):
+    """Apply sparse hints and round 64 ML-DSA-65 or ML-DSA-87 coefficients at a time."""
+    lane_bits = 8 * COEFFICIENT_BYTES
+    coefficients = 64
+    width = coefficients * COEFFICIENT_BYTES
+    lanes = sum(1 << (lane_bits * index) for index in range(coefficients))
+    initial_shift = 9
+    division_shift = 10
+    division_scale = 1 << division_shift
+    assert parameters.high_bits == 4 and parameters.high_modulus == 16
+    assert 2 * parameters.gamma2 == (1 << initial_shift) * (division_scale - 1)
+    maximum_biased = MODULUS - 1 + parameters.gamma2 - 1
+    assert maximum_biased < 1 << lane_bits
+    maximum = maximum_biased >> initial_shift
+    assert maximum + (maximum >> division_shift) + 1 < 1 << lane_bits
+    assert maximum // (division_scale - 1) <= parameters.high_modulus
+    assert all(
+        (value + (value >> division_shift) + 1) >> division_shift == value // (division_scale - 1)
+        for value in range(maximum + 1)
+    )
+
+    # [bias, scaling mask, quotient mask, ones, nibble mask, packing factor,
+    # output, remaining residues]. Masks clear the bits from adjacent lanes.
+    code = _patch_hinted_residues(parameters) + asm("OP_TOALTSTACK")
+    code += number((parameters.gamma2 - 1) * lanes)
+    code += push((((1 << (lane_bits - initial_shift)) - 1) * lanes).to_bytes(width, "little"))
+    quotient_mask = (1 << (maximum >> division_shift).bit_length()) - 1
+    code += push((quotient_mask * lanes).to_bytes(width, "little"))
+    code += number(lanes) + push((15 * lanes).to_bytes(width, "little"))
+    # Four nibbles land at bits 64, 68, 72 and 76 in the product.
+    packing_factor = sum(1 << (4 + (lane_bits - 4) * index) for index in range(4))
+    code += number(packing_factor) + asm("OP_0 OP_FROMALTSTACK")
+
+    fit = number(width) + asm("OP_NUM2BIN")
+    divide = number(division_scale) + asm("OP_DIV")
+    chunk = number(width) + asm("OP_SPLIT OP_SWAP OP_BIN2NUM OP_8 OP_PICK OP_ADD")
+    chunk += number(1 << initial_shift) + asm("OP_DIV") + fit + asm("OP_7 OP_PICK OP_AND OP_BIN2NUM")
+    # For x = 1024*a + b in this range, floor(x / 1023) is a plus one
+    # exactly when a + b >= 1023. Adding a + 1 before the shift detects that carry.
+    chunk += asm("OP_DUP") + divide + fit + asm("OP_7 OP_PICK OP_AND OP_BIN2NUM OP_ADD OP_5 OP_PICK OP_ADD")
+    # Masking four bits also wraps the highest unadjusted digit, 16, to zero.
+    chunk += divide + fit + asm("OP_4 OP_PICK OP_AND")
+    group = asm("OP_12 OP_SPLIT OP_SWAP OP_BIN2NUM OP_4 OP_PICK OP_MUL")
+    group += number(18) + asm("OP_NUM2BIN OP_8 OP_SPLIT OP_NIP OP_2 OP_SPLIT OP_DROP")
+    group += asm("OP_3 OP_ROLL OP_SWAP OP_CAT OP_ROT OP_ROT")
+    chunk += group * (coefficients // 4) + asm("OP_DROP")
+    code += chunk * (parameters.rows * DEGREE // coefficients)
+    return code + asm("OP_DROP OP_TOALTSTACK OP_2DROP OP_2DROP OP_2DROP OP_FROMALTSTACK")
