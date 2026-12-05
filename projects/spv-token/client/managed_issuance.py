@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from hashlib import new, sha256
 
 from lifecycle import integer, public_key, select_parent, wire
-from managed_lifecycle import SIGHASH, VERIFIER_SATS, signed_funding_policy, signing_request, validate_assembly
+from managed_lifecycle import SIGHASH, companion_funding, signing_request, validate_assembly
 from proof_lineage import MANAGED_STATE, POLICY_SCHEMA, parse_outpoint, token_state
 from shared.script import asm, push
 from shared.transaction import Input, Output, Transaction, preimage_all
@@ -22,7 +22,7 @@ def approved_output(output, pinned):
     return output
 
 
-def build_funding(config, request, previous):
+def build_funding(config, request, previous, verifier_sats):
     owner = public_key(request["owner"])
     if previous.script != p2pkh(owner):
         raise ValueError("funding owner does not match the selected P2PKH output")
@@ -30,7 +30,7 @@ def build_funding(config, request, previous):
     if destination == "anchor":
         pinned = config["issuance"]["anchor"]
     elif destination == "verifier":
-        pinned = {"script_sha256": config["verifier_lock_sha256"], "satoshis": VERIFIER_SATS}
+        pinned = {"script_sha256": config["verifier_lock_sha256"], "satoshis": verifier_sats}
     else:
         raise ValueError("expected an anchor or verifier funding destination")
     fee = integer(request["fee_satoshis"], minimum=1)
@@ -86,14 +86,16 @@ class DeploymentPrepared:
     @classmethod
     def build(cls, config, name, request):
         if (config["schema"] != POLICY_SCHEMA or config.get("state_encoding") != MANAGED_STATE
-                or config.get("network") not in ("regtest", "testnet")
-                or not signed_funding_policy(config)):
+                or config.get("network") not in ("regtest", "testnet")):
+            raise ValueError("expected an explicit managed Demo-70 P2PKH funding policy")
+        signed_funding, verifier_sats = companion_funding(config)
+        if not signed_funding:
             raise ValueError("expected an explicit managed Demo-70 P2PKH funding policy")
         coin = select_parent(request["input"])
         previous = coin.parent.outputs[coin.vout]
         policy = wire(config["profile_sha256"], 32)
         if name == "fund":
-            signer, role, outputs = build_funding(config, request, previous)
+            signer, role, outputs = build_funding(config, request, previous, verifier_sats)
         else:
             signer, role, outputs = build_issuance(config, request, coin.parent, coin.vout)
         fee = integer(previous.value - sum(output.value for output in outputs), minimum=1)

@@ -109,6 +109,8 @@ The `demo-70-issued-proof-managed-p2pkh-v1` profile accepts the canonical single
 
 The funding and issuance steps use external DER signatures and native Script checks. Later managed spends still require their own Groth16 proof. The regtest fixture exports both the deployment policy and its transaction inputs in `deployment.operator.json`. Public Testnet relay, funding and confirmation are tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
 
+The managed budget variant pins `profile.proof_funding_satoshis` when issuing the policy. Funding preparation, the sponsor's signing and proving request, and node preflight all use that amount. Choose the companion funding fee explicitly in each P2PKH funding intent. For `testnet-submit --check-only`, the CLI reports `fee_satoshis_at_observed_floor` and `meets_observed_fee_floor` from the transaction size and the larger available relay or mempool floor sampled from the node. The estimate rounds up to a whole satoshi. Fee shortfalls and input Script rejection or timeout return a nonzero status. [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
+
 ### Prepare and assemble a merge
 
 Use a merge-enabled Demo-70 policy with its pinned `merge_verifier_lock_sha256`. In the intent, supply two `inputs` ordered left and right, each with the raw `transaction` and `vout` set to 0 of a no-change proof payment. Supply the raw `verifier` funding transaction and the `recipient` with its compressed `owner` and integer `units`. The CLI derives the ordered outputs and returns any token change to the first holder. The signed transaction uses the pinned 500-satoshi token deduction and the 1,000-satoshi verifier contribution.
