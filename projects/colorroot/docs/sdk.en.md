@@ -6,14 +6,29 @@ Use a common BSV transaction stack with an application-specific ColorRoot policy
 
 - STAS 3.0 provides shape-specific issuance, transfer, split and merge builders. Its separate fee input, destinations and change provide the payment construction model. [Pinned Rust SDK](https://github.com/Bittoku/bsv-sdk-rust/tree/825a8240063724deb2d2255bb979a5a553db490f)
 - The 1Sat Ordinals token builder takes explicit token and payment inputs, separate change destinations and an option to leave inputs unsigned. Expose those controls in a frozen payment intent. [Pinned 1Sat SDK](https://github.com/BitcoinSchema/js-1sat-ord/blob/7256c14d400cb2a9b432a33bd6e33eb83059f522/src/transferOrdinals.ts)
-- SPV Token supplies the locally selected proof configuration, detached receipt verification and renewal. ColorRoot supplies the issuance anchor, fungible quantity rules and holder policy. [SPV Token wallet acceptance](https://github.com/linzhm/4thGraph/issues/229)
+- ColorRoot supplies the issuance anchor, fungible quantity rules and holder policy. The shared receipt interface uses the locally selected SPV Token proof provider and profile. [Shared receipt interface](https://github.com/linzhm/4thGraph/pull/226) · [SPV Token wallet acceptance](https://github.com/linzhm/4thGraph/issues/229)
 
-| Operation | Required contract |
+## Local transaction API
+
+| Operation | Current behavior |
 | --- | --- |
-| Build | Accept resolved token and BSV fee outpoints, explicit recipients and change. Return an unsigned transaction, actual slot mapping and fee statement. |
-| Sign | Issue input-bound requests to independent external signers. Include the actual previous output, transaction, input index, key, sighash and digest. Rebuild authorization after a change to the frozen intent. |
-| Prove and finalize | Use the approved SPV Token backend. Produce a detached credential bound to each finalized token output that the wallet may later spend. |
-| Receive and renew | Verify the exact outpoint, expected quantity and owner from an empty wallet. Credit once, restore the verified record and renew from it using the required direct data for the new payment. |
-| Observe chain state | Report proof, inclusion, confirmations and spend observation independently. Attribute an observation to a source and chain tip. |
+| `build_issuance` and `check_issuance` | Build and check an unsigned issuance of 10,000 units from the pinned issuer anchor and one distinct sponsor. The returned intent exposes role indexes and separate signing requests. |
+| `build_transfer` | Build an unsigned `1→1`, `1→2` or `2→1` transfer from actual previous outputs, a local token-lock interpreter, intended token outputs and a fee budget. |
+| `check_transfer` | Reconstruct roles from all actual inputs and outputs, run compiled Forth on decoded unit amounts and reconcile the satoshi budget. Return the audited transaction and the actual role indexes. |
+| `sponsor_signing_request` | Confirm the provided key matches the sponsor's P2PKH lock and bind the signing request to the full ordered transaction. Rebuild the request after a change to the body. |
+| `verify_issuance_handoff` and `verify_transfer_handoff` | Match the finalized body to the audited intent and pass the exact issuance input or token input indexes and selected token output to the shared detached-receipt verifier. |
 
-Share [transaction construction and signer requests](../../../src/fourthgraph/bsv/spend.py), [wire serialization](../../../src/fourthgraph/bsv/transaction.py) and [input replay](../../../src/fourthgraph/bsv/chain_gang.py). The sole ColorRoot provenance entry is the SPV Token zk receipt. The first fresh acceptance runs issuance, two successive single-coin payments, split and a merge of distinct previously transferred parents. Include both recipient isolation and a fixed-shape five-hop measurement. Replay the false-anchor, incorrect-outpoint, duplicate-outpoint, missing-proof, wrong-signature, inflation, extra-output, swapped-statement and substituted-VK controls at their actual input or output slots.
+Use one P2PKH sponsor and return any positive sponsor change to the same script. Optional transfer auxiliary roles require exact approved input outpoints and ordered outputs. In a merge, supply a holder key for the full carrier refund. The local token-lock interpreter opens the state for construction and preflight. Authenticating the state and its provenance requires the shared proof provider for the approved profile. [Issuance API](../reference/issuance_intent.py) · [Transfer API](../reference/payment_intent.py) · [Handoff API](../reference/zk_handoff.py) · [Shared builder and signer requests](../../../src/fourthgraph/bsv/spend.py)
+
+From the repository root, run the quantity vectors and SDK tests.
+
+```sh
+PYTHONPATH=src python projects/colorroot/reference/check_policy.py
+PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s projects/colorroot/reference -p 'test_*.py'
+```
+
+The shared verifier test runs when the checkout includes the detached-receipt module merged to `dev` in #226. The fixture reports proof unavailable. The shared interface also reports Script execution and chain observation independently. [Shared handoff tests](../reference/test_zk_handoff.py)
+
+## Fresh proof acceptance
+
+The remaining work needs a matching ColorRoot circuit and approved proof profile for issuance, two successive single-coin payments, split and a merge of separately transferred parents. Verify and renew in isolated recipient wallets, report inclusion and spend observations separately, and measure five equal-shape hops. Exercise the false-anchor, incorrect-outpoint, duplicate-outpoint, missing-proof, wrong-signature, inflation, extra-output, swapped-statement and substituted-VK controls at their actual slots.

@@ -1,0 +1,12 @@
+{
+  "version": "0.1.0",
+  "previous": null,
+  "status": "development-preflight",
+  "scope": "Unsigned issuance and transfer SDK, Forth quantity predicates, and shared receipt handoff. ColorRoot proof artifacts are pending.",
+  "artifacts": ["quantity-check.json"],
+  "fixtures": ["demo70-continuation.json.xz"],
+  "evidence": [],
+  "integration": "docs/sdk.en.md",
+  "build": "PYTHONPATH=src python projects/colorroot/reference/check_policy.py",
+  "verify": "PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s projects/colorroot/reference"
+}

@@ -1,0 +1,97 @@
+"""Build and audit an issuance body before proof and signature assembly."""
+
+from dataclasses import dataclass
+
+from fourthgraph.bsv.spend import SignRequest, UTXO, build_spend, signing_request
+from fourthgraph.bsv.transaction import Outpoint, Output, Transaction
+
+from check_policy import validate_units
+from fee_budget import FeeBudget, plan_fee_budget
+from payment_intent import (
+    SIGHASH, ReceiptProfile, TokenOutput, TransferPolicy, _check_transaction_body, _is_p2pkh, _owner_lock,
+    _token_state,
+)
+
+
+@dataclass(frozen=True)
+class IssuanceIntent:
+    tx: Transaction
+    issuer_vin: int
+    anchor: UTXO
+    issuer_key: bytes
+    sponsor_vin: int
+    sponsor: UTXO
+    token_outputs: tuple[TokenOutput, ...]
+    anchor_return_vout: int
+    sponsor_change_vout: int | None
+    budget: FeeBudget
+    receipt_profile: ReceiptProfile | None
+
+    def issuer_signing_request(self) -> SignRequest:
+        return signing_request("colorroot-issuance", self.tx, self.issuer_vin, self.anchor,
+                               "issuer", self.issuer_key, SIGHASH, self.anchor.output.script)
+
+    def sponsor_signing_request(self, public_key: bytes) -> SignRequest:
+        script = _owner_lock(public_key)
+        if self.sponsor.output.script != script:
+            raise ValueError("sponsor public key does not match the actual fee input")
+        return signing_request("colorroot-issuance", self.tx, self.sponsor_vin, self.sponsor,
+                               "sponsor", public_key, SIGHASH, script)
+
+
+def _issuance_outputs(anchor, sponsor, token_output, policy, issuer_key, fee_sats):
+    if not policy.rule_id:
+        raise ValueError("a locally selected rule is required")
+    for name, utxo in (("issuance anchor", anchor), ("sponsor", sponsor)):
+        if type(utxo.vout) is not int or not 0 <= utxo.vout < len(utxo.parent.outputs):
+            raise ValueError(f"{name} output index is out of range")
+    if anchor.outpoint != policy.anchor:
+        raise ValueError("issuance must spend the locally pinned anchor")
+    if sponsor.outpoint == anchor.outpoint:
+        raise ValueError("the issuance anchor cannot also be the sponsor input")
+
+    issuer_lock = _owner_lock(issuer_key)
+    _token_state(policy, anchor.output, "issuance anchor")
+    _token_state(policy, sponsor.output, "sponsor input")
+    if anchor.output.script != issuer_lock or anchor.output.value <= 0:
+        raise ValueError("issuance anchor must be a positive P2PKH output controlled by the issuer")
+    if not _is_p2pkh(sponsor.output.script):
+        raise ValueError("issuance requires a separate ordinary P2PKH sponsor input")
+
+    state = _token_state(policy, token_output, "issuance token output at vout 0")
+    if state is None or not validate_units("issue-units", (state.units,)):
+        raise ValueError("issuance token output must commit to the fixed supply")
+
+    # The entire anchor balance is reserved for its return output. Its net
+    # contribution to the ordinary sponsor budget is zero.
+    budget = plan_fee_budget((), (token_output.value,), sponsor.output.value, fee_sats=fee_sats,
+                             auxiliary_input_sats=(anchor.output.value,),
+                             auxiliary_output_sats=(anchor.output.value,))
+    anchor_return = Output(anchor.output.value, issuer_lock)
+    change = (Output(budget.sponsor_change_sats, sponsor.output.script),) if budget.sponsor_change_sats else ()
+    return (token_output, anchor_return, *change), state, budget
+
+
+def build_issuance(anchor: UTXO, sponsor: UTXO, token_output: Output, *, policy: TransferPolicy,
+                   issuer_key: bytes, fee_sats: int) -> IssuanceIntent:
+    """Assemble a body with the fixed supply, anchor return and sponsor change."""
+    outputs, _, _ = _issuance_outputs(anchor, sponsor, token_output, policy, issuer_key, fee_sats)
+    tx = build_spend((anchor, sponsor), outputs)
+    return check_issuance(tx, anchor, sponsor, policy=policy, issuer_key=issuer_key, fee_sats=fee_sats)
+
+
+def check_issuance(tx: Transaction, anchor: UTXO, sponsor: UTXO, *, policy: TransferPolicy,
+                   issuer_key: bytes, fee_sats: int) -> IssuanceIntent:
+    """Check the actual issuance body without asserting signature or proof validity."""
+    _check_transaction_body(tx)
+    if not tx.outputs:
+        raise ValueError("issuance requires a token output at vout 0")
+    outputs, state, budget = _issuance_outputs(anchor, sponsor, tx.outputs[0], policy, issuer_key, fee_sats)
+    points = tuple(Outpoint(i.txid, i.vout) for i in tx.inputs)
+    if len(points) != 2 or set(points) != {anchor.outpoint, sponsor.outpoint}:
+        raise ValueError("issuance must consume the actual approved anchor and distinct sponsor only")
+    if tx.outputs != outputs:
+        raise ValueError("issuance outputs differ from the fixed supply, full anchor return and sponsor change")
+    return IssuanceIntent(tx, points.index(anchor.outpoint), anchor, issuer_key,
+                          points.index(sponsor.outpoint), sponsor, (TokenOutput(0, state),),
+                          1, 2 if budget.sponsor_change_sats else None, budget, policy.receipt_profile)

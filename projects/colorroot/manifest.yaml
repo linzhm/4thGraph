@@ -11,6 +11,18 @@ entry_points:
     description:
       en: Bounded quantity predicates for issuance, transfer, split and merge.
       zh-CN: 发行、转移、拆分和合并的有界数量规则。
+  - name: reference/payment_intent.py
+    description:
+      en: Build and audit a transfer body, budget the fee and request the sponsor signature.
+      zh-CN: 构造并检查转移交易正文，核算费用与载体，生成赞助者签名请求。
+  - name: reference/issuance_intent.py
+    description:
+      en: Check the locally configured issuer outpoint, initial supply and separate BSV funding.
+      zh-CN: 检查本机配置的发行出点、初始供应及独立 BSV 资金。
+  - name: reference/zk_handoff.py
+    description:
+      en: Bind the approved transaction body and actual input roles before shared detached receipt verification.
+      zh-CN: 核对已批准的交易正文和实际输入角色，再交给共用分离式凭证验证器。
   - name: reference/check_spv_archive.py
     description:
       en: Replay the pinned SPV Token proof fixtures through the shared cryptographic and transaction checks.
@@ -36,6 +48,7 @@ sections:
 
         ```sh
         PYTHONPATH=src python projects/colorroot/reference/check_policy.py
+        PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s projects/colorroot/reference
         PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
         ```
 
@@ -48,6 +61,7 @@ sections:
 
         ```sh
         PYTHONPATH=src python projects/colorroot/reference/check_policy.py
+        PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s projects/colorroot/reference
         PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
         ```
 
