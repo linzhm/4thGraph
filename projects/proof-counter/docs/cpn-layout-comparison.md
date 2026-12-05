@@ -81,4 +81,4 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn verify "$OUT/direct
 
 `cpn verify --compare-start` independently verifies both receipts. A different start, fixture or workload results in `not_comparable` with reasons and no byte delta. An invalid receipt or engine error exits nonzero. The separately funded regtest receipts retain their node observations and are ineligible for an identical-start comparison.
 
-For #208, a Markdown comparison can render `status`, `reasons`, `start_id`, candidate ID and measured bytes from this JSON. Use the planning report's `exclusions` for a candidate that never ran. Keep placeholders from the planner and the regtest observations in separately labeled rows. Link the original report and receipts so a reader can rerun the verifier above.
+The same demo writes paired Markdown and JSON reports in `decision/` and `atomic-decision/`. Each links the plan and replay evidence and gives the eligibility, replay status and comparable byte deltas. [Regenerate the reports from saved inputs](../../../docs/benchmark.md#compare-compiled-cpn-candidates)

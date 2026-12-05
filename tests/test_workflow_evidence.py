@@ -129,6 +129,7 @@ class SyntheticReplayTests(unittest.TestCase):
             shifted.write_text(json.dumps(handoff))
             self.assertEqual(compare(shifted)["reasons"], ["starting_state_mismatch", "starting_fixture_mismatch"])
             self.assertEqual(compare(out / "atomic-direct-receipt.json")["reasons"], ["workload_or_policy_mismatch"])
+            self.check_decision_views(run, out, shifted)
 
             modified = left["start"]
             modified["ordered_utxos"][0]["satoshis"] += 1
@@ -143,6 +144,72 @@ class SyntheticReplayTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("starting fixture does not match", result.stderr)
             self.assertFalse((out / "invalid.json").exists())
+
+    def check_decision_views(self, run, out, shifted):
+        def read(directory):
+            report = json.loads((directory / "decision-report.json").read_bytes())
+            markdown = (directory / "decision-report.md").read_text()
+            return report, {row["candidate"]: row for row in report["rows"]}, markdown
+
+        decision, rows, markdown = read(out / "decision")
+        self.assertEqual(decision["ranked_by_path_bytes"], ["path/direct", "path/handoff"])
+        handoff = rows["path/handoff"]
+        self.assertEqual(handoff["start_id"], decision["starting_fixture"]["start_id"])
+        self.assertEqual(handoff["comparison_status"], "comparable")
+        self.assertEqual(handoff["measured_path_delta_bytes"], 2953)
+        self.assertEqual(handoff["stage_delta_bytes"]["deploy"]["transaction"], 755)
+        self.assertIsNone(handoff["stage_delta_bytes"]["advance"]["transaction"])
+        self.assertIn("[CPN plan](../report.json)", markdown)
+        self.assertIn("[`path/handoff`](../handoff-receipt.json)", markdown)
+        self.assertIn("verified / synthetic | comparable | reordered_outputs rejected | 4352 (+2953)", markdown)
+
+        atomic, rows, markdown = read(out / "atomic-decision")
+        self.assertEqual(atomic["ranked_by_path_bytes"], ["path/direct"])
+        handoff = rows["path/handoff"]
+        self.assertFalse(handoff["eligible"])
+        self.assertEqual(handoff["replay_status"], "not_run")
+        self.assertEqual([row["code"] for row in handoff["exclusions"]], ["atomicity_required"])
+        self.assertIsNone(handoff["measured_path_bytes"])
+        self.assertIn("`path/handoff` | excluded (`atomicity_required`) | not_run | not_run | N/A | N/A", markdown)
+
+        def regenerate(directory, handoff_receipt=None, *, baseline_receipt=out / "direct-receipt.json"):
+            args = [sys.executable, "-m", "fourthgraph.reporting", str(out / "report.json"),
+                    "--output-dir", str(directory), "--starting-fixture", str(out / "starting-fixture.json"),
+                    "--cpn-baseline", "path/direct", "--candidate", "path/handoff", "--receipt", "path/direct",
+                    str(baseline_receipt)]
+            if handoff_receipt is not None:
+                args.extend(["--receipt", "path/handoff", str(handoff_receipt)])
+            process = run(*args)
+            self.assertEqual(process.returncode, 0, process.stderr)
+            return read(directory)
+
+        regenerated = out / "regenerated"
+        regenerate(regenerated, out / "handoff-receipt.json")
+        for filename in ("decision-report.json", "decision-report.md"):
+            self.assertEqual((regenerated / filename).read_bytes(), (out / "decision" / filename).read_bytes())
+
+        cases = [
+            ("shifted", shifted, "verified", "not_comparable", "starting_state_mismatch"),
+            ("foreign", out / "direct-receipt.json", "replay_error", "not_run", "replay_error"),
+            ("absent", None, "not_run", "not_run", "not_run"),
+        ]
+        for label, receipt, replay_status, comparison_status, text in cases:
+            with self.subTest(label=label):
+                report, rows, markdown = regenerate(out / label, receipt)
+                handoff = rows["path/handoff"]
+                self.assertTrue(handoff["eligible"])
+                self.assertEqual(handoff["replay_status"], replay_status)
+                self.assertEqual(handoff["comparison_status"], comparison_status)
+                self.assertIsNone(report["ranked_by_path_bytes"])
+                self.assertIsNone(handoff["measured_path_delta_bytes"])
+                self.assertIn(text, markdown)
+        report, rows, markdown = regenerate(out / "wrong-policy", out / "handoff-receipt.json",
+                                            baseline_receipt=out / "atomic-direct-receipt.json")
+        self.assertEqual(rows["path/direct"]["replay_status"], "replay_error")
+        self.assertIn("original candidate report", rows["path/direct"]["error"])
+        self.assertEqual(rows["path/handoff"]["comparison_reasons"], ["baseline_replay_unavailable"])
+        self.assertIsNone(report["ranked_by_path_bytes"])
+        self.assertIn("baseline_replay_unavailable", markdown)
 
 
 class WorkflowEvidenceTests(unittest.TestCase):

@@ -101,29 +101,40 @@ def _workload(receipt):
             build["optimization"], build.get("sighash", build.get("sighash_families")), build["word_builds"])
 
 
-def compare_replay_starts(baseline, candidate, *, fixture=None, original=None, selected=None):
-    """Verify both receipts independently before reporting measured differences."""
-    left = verify_replay(baseline, original=original, selected=selected)
-    same_workload = _workload(baseline) == _workload(candidate)
-    right = verify_replay(candidate, original=original if same_workload else None)
-    first, second = observed_start(baseline), observed_start(candidate)
-    for row, receipt, start in ((left, baseline, first), (right, candidate, second)):
-        build = receipt["build"]
-        row.update(start_id=start_id(start), start=start, compiler_version=build["compiler_version"],
-                   source_sha256=build["schedule_explanation"]["source_sha256"],
-                   transaction_order=["deploy", *(spend["step"] for spend in receipt["spends"])])
+def same_replay_workload(baseline, candidate):
+    return _workload(baseline) == _workload(candidate)
 
+
+def verify_replay_start(receipt, *, original=None, selected=None):
+    row = verify_replay(receipt, original=original, selected=selected)
+    start = observed_start(receipt)
+    build = receipt["build"]
+    row.update(start_id=start_id(start), start=start, compiler_version=build["compiler_version"],
+               source_sha256=build["schedule_explanation"]["source_sha256"],
+               transaction_order=["deploy", *(spend["step"] for spend in receipt["spends"])])
+    return row
+
+
+def replay_comparison_reasons(left, right, *, same_workload, expected_start_id):
     reasons = []
-    if first["evidence_scope"] != "synthetic" or second["evidence_scope"] != "synthetic":
+    if any(row["start"]["evidence_scope"] != "synthetic" for row in (left, right)):
         reasons.append("regtest_snapshot_unavailable")
     if left["start_id"] != right["start_id"]:
         reasons.append("starting_state_mismatch")
     if not same_workload:
         reasons.append("workload_or_policy_mismatch")
-    expected = start_id(fixture) if fixture is not None else None
-    if expected is not None and (left["start_id"] != expected or right["start_id"] != expected):
+    if expected_start_id is not None and any(row["start_id"] != expected_start_id for row in (left, right)):
         reasons.append("starting_fixture_mismatch")
+    return reasons
 
+
+def compare_replay_starts(baseline, candidate, *, fixture=None, original=None, selected=None):
+    """Verify both receipts independently before reporting measured differences."""
+    left = verify_replay_start(baseline, original=original, selected=selected)
+    same_workload = same_replay_workload(baseline, candidate)
+    right = verify_replay_start(candidate, original=original if same_workload else None)
+    expected = start_id(fixture) if fixture is not None else None
+    reasons = replay_comparison_reasons(left, right, same_workload=same_workload, expected_start_id=expected)
     result = {"schema_version": 1, "baseline": left, "candidate": right, "expected_start_id": expected,
               "status": "not_comparable" if reasons else "comparable", "reasons": reasons}
     if not reasons:
