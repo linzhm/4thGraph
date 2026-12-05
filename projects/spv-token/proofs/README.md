@@ -40,3 +40,23 @@ python projects/spv-token/proofs/build_demo70_statement.py verify \
 ```
 
 For R2, use `statements/transfer.0/proof.json`, `replay/demo-transfer.input.json` and outpoint `d2ed01d487ebf7e463c241e16e24815fcbc120f3fdb4af6d17c5e7ae4121f2ba:0`. Verification returns the statement verdict. Input Script, chain status and renewal retain their separate verdicts.
+
+## One VK for independently built mints
+
+The fixture circuit above compiles each row’s opening, including the display-order payment txid, along with its selected slot, output hash and accounting totals. The mint circuit derives its constants solely from the same policy, the issuer and token holder locks, both rights and token amounts, and the supported transaction encoding. The signed genesis and mint transactions enter as private wire-byte witnesses.
+
+For each proof, the circuit recomputes both transaction IDs, ties the mint input to the exact genesis prevout, and constrains that slot to its corresponding issuer right and serialized token output. It computes the existing receipt hash for the signed mint and vout 0. The independent recipient verifier recomputes the same four public inputs from the raw mint and uses a locally pinned test VK. The two instances use different synthetic bootstrap anchors, consume different rights, and issue 30 and 40 units. The builder compiles once and generates one test key before either signed instance is built.
+
+This experiment covers the canonical fixed-width one-input genesis and mint shapes, with 72-byte scriptSigs and pinned output roles. The native 4thGraph Script receipts independently validate the issuer signatures. The mint statement leaves genesis ancestry, chain inclusion, unspent status, proof-enforcing Script, approved parameters and VK, and recursive proof renewal open.
+
+```sh
+python projects/spv-token/proofs/build_demo70_mint.py \
+  --toolchain "$FOURTHGRAPH" \
+  --circom "$TOOLS/node_modules/.bin/circom2" \
+  --snarkjs "$TOOLS/node_modules/.bin/snarkjs" \
+  --ptau "$PARAMETERS/pot23_final_19.ptau" \
+  --ptau-sha256 00265eab7bf0872de844e65199f985ce54caeebd292a7ac68d574264d08d12ad \
+  --output "$MINT_REPORT"
+```
+
+Use the pinned Cardano phase-one file and the same snarkjs 0.7.6 environment. The build uses an initial test-only phase-two key. `mint-report.json` records both exact prevouts and receipt outpoints, the actual proving domain, independent verdicts, and the VK identity. The controls exchange the already signed instances’ public inputs and supply the other genuine parent as witness data. Both controls must reject. [Published phase-one files](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files)

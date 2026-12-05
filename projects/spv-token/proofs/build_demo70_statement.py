@@ -23,9 +23,11 @@ SOURCES = (
     "projects/groth16/circuits/mimo_relation.circom",
 )
 STAGE = "fixture_statement_only"
-CARDANO_TEST_PTAU = "64085232624af7faf4c5dc7dd0e02ba161c0be74ee1763106c2dca230c5d42dd"
-CARDANO_TEST_SOURCE = ("https://cardano-trusted-setup-test.s3.us-east-2.amazonaws.com/"
-                       "Cardano-PPOT-Results/pot23_final_16.ptau")
+CARDANO_TEST_PTAU = {
+    "64085232624af7faf4c5dc7dd0e02ba161c0be74ee1763106c2dca230c5d42dd": "pot23_final_16.ptau",
+    "00265eab7bf0872de844e65199f985ce54caeebd292a7ac68d574264d08d12ad": "pot23_final_19.ptau",
+}
+CARDANO_TEST_DIRECTORY = "https://cardano-trusted-setup-test.s3.us-east-2.amazonaws.com/Cardano-PPOT-Results/"
 
 
 def write(path, document):
@@ -102,28 +104,37 @@ def verify_statement(vk_path, vk_pin, public, proof_path):
     return verify_host(key, inputs, proof)
 
 
+def require_toolchain(toolchain):
+    check(command("git", "-C", toolchain, "rev-parse", "HEAD", cwd=ROOT).strip() == TOOLCHAIN
+          and not command("git", "-C", toolchain, "status", "--porcelain", cwd=ROOT).strip(),
+          "use the clean pinned 4thGraph toolchain checkout")
+
+
+def compile_circuit(circom, out, sources):
+    for source in sources:
+        copy = out / source
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / source, copy)
+    version = command(circom, "--version", cwd=out).strip()
+    check("circom compiler 2.2.3" in version.splitlines(), "use Circom 2.2.3")
+    build_log = command(circom, sources[0], "-l", "projects/spv-token/circuits",
+                        "--prime", "bls12381", "--r1cs", "--wasm", "--O1", cwd=out)
+    (out / "compile.log").write_text(build_log, encoding="utf-8")
+    return version
+
+
 def compile_fixture(args, out):
     from demo70_context import build_context, write_include
 
-    check(command("git", "-C", args.toolchain, "rev-parse", "HEAD", cwd=ROOT).strip() == TOOLCHAIN
-          and not command("git", "-C", args.toolchain, "status", "--porcelain", cwd=ROOT).strip(),
-          "use the clean pinned 4thGraph toolchain checkout")
+    require_toolchain(args.toolchain)
     replay = out / "replay"
     command(sys.executable, ACCEPTANCE / "run.py", "--toolchain", args.toolchain, "--output", replay, cwd=ROOT)
     context = build_context(replay)
     write(out / "context.json", context)
-    for source in SOURCES:
-        copy = out / source
-        copy.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / source, copy)
     include = out / SOURCES[0].replace(f"{CIRCUIT_NAME}.circom", "demo70_context.circom")
+    include.parent.mkdir(parents=True)
     write_include(context, include)
-    version = command(args.circom, "--version", cwd=out).strip()
-    check("circom compiler 2.2.3" in version.splitlines(), "use Circom 2.2.3")
-    build_log = command(args.circom, SOURCES[0], "-l", "projects/spv-token/circuits",
-                        "--prime", "bls12381", "--r1cs", "--wasm", "--O1", cwd=out)
-    (out / "compile.log").write_text(build_log, encoding="utf-8")
-    return context, version, include
+    return context, compile_circuit(args.circom, out, SOURCES), include
 
 
 def witness_inputs(context, index, public):
@@ -131,31 +142,37 @@ def witness_inputs(context, index, public):
             "selected": [int(i == index) for i in range(len(context["rows"]))]}
 
 
-def prove_rows(args, out, context, manifest):
-    from demo70_context import public_signals, read
-    from fourthgraph.bsv.transaction import Transaction
-
+def setup_test_key(args, out, r1cs, dimensions, label):
     ptau = args.ptau
     check(checksum(ptau) == args.ptau_sha256, "prepared phase-one file differs from the supplied pin")
-    zkey = out / "demo70.TEST-ONLY.zkey"
-    vk = out / "demo70.TEST-ONLY.vk.json"
-    r1cs = out / f"{CIRCUIT_NAME}.r1cs"
-    wasm = out / f"{CIRCUIT_NAME}_js/{CIRCUIT_NAME}.wasm"
-    witness_js = wasm.parent / "generate_witness.js"
+    zkey = out / f"{label}.TEST-ONLY.zkey"
+    vk = out / f"{label}.TEST-ONLY.vk.json"
     started = perf_counter()
     command(args.snarkjs, "groth16", "setup", r1cs, ptau, zkey, cwd=out)
     command(args.snarkjs, "zkey", "export", "verificationkey", zkey, vk, cwd=out)
     vk_pin = checksum(vk)
-    manifest["parameters"] = {
+    published = CARDANO_TEST_PTAU.get(args.ptau_sha256)
+    parameters = {
         "phase_one": {"file": ptau.name, "sha256": args.ptau_sha256, "bytes": ptau.stat().st_size,
-                      "source": CARDANO_TEST_SOURCE if args.ptau_sha256 == CARDANO_TEST_PTAU else "local_file"},
+                      "source": CARDANO_TEST_DIRECTORY + published if published else "local_file"},
         "phase_two": "local initial snarkjs Groth16 key with no circuit-specific contribution",
         "prover": {"name": "snarkjs groth16", "launcher_sha256": checksum(args.snarkjs)},
-        "evaluation_domain": check_zkey(zkey, manifest["circuit"]),
+        "evaluation_domain": check_zkey(zkey, dimensions),
         "setup_seconds": perf_counter() - started,
         "zkey": {"file": zkey.name, "sha256": checksum(zkey), "bytes": zkey.stat().st_size},
         "vk": {"file": vk.name, "sha256": vk_pin, "bytes": vk.stat().st_size, "approval": "test_only"},
     }
+    return zkey, vk, vk_pin, parameters
+
+
+def prove_rows(args, out, context, manifest):
+    from demo70_context import public_signals, read
+    from fourthgraph.bsv.transaction import Transaction
+
+    r1cs = out / f"{CIRCUIT_NAME}.r1cs"
+    wasm = out / f"{CIRCUIT_NAME}_js/{CIRCUIT_NAME}.wasm"
+    witness_js = wasm.parent / "generate_witness.js"
+    zkey, vk, vk_pin, manifest["parameters"] = setup_test_key(args, out, r1cs, manifest["circuit"], "demo70")
 
     rows, results = context["rows"], []
     for i, row in enumerate(rows):
