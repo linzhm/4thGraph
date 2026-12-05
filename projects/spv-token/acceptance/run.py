@@ -3,6 +3,7 @@
 import argparse
 from copy import deepcopy
 from hashlib import sha256
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 import lzma
 import os
@@ -160,10 +161,43 @@ def replay_archived_actions(toolchain, output, archive_bytes):
     return outcomes
 
 
-def replay_demo_profile(toolchain, output):
+EVIDENCE_DRAFTS = {
+    "chain_evidence": ("73e58f6aaa9f1f614b933f72cca1a8ffc4db33de", "replay"),
+    "detached_receipt": ("b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119", "verification"),
+}
+
+
+def load_evidence_draft(checkout, module):
+    revision, package = EVIDENCE_DRAFTS[module]
+    cwd = str(checkout.resolve())
+    head = subprocess.check_output(["git", "-C", cwd, "rev-parse", "HEAD"], text=True).strip()
+    changes = subprocess.check_output(["git", "-C", cwd, "status", "--porcelain"], text=True)
+    require(head == revision and not changes, f"use a clean {module} checkout at {revision}")
+    name = f"fourthgraph.{package}.{module}"
+    path = checkout / "src" / "fourthgraph" / package / f"{module}.py"
+    spec = spec_from_file_location(name, path)
+    result = module_from_spec(spec)
+    sys.modules[name] = result
+    spec.loader.exec_module(result)
+    return result
+
+
+def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest):
     sys.path.insert(0, str(toolchain / "src"))
     try:
         from lifecycle_profile import assemble, check_declarations
+
+        evidence = regtest = None
+        if isolated_regtest:
+            from regtest_fixture import Regtest
+
+            regtest = Regtest()
+        if chain_toolchain:
+            from wallet_fixture import FixtureEvidence
+
+            chain = load_evidence_draft(chain_toolchain, "chain_evidence")
+            detached = load_evidence_draft(proof_toolchain, "detached_receipt")
+            evidence = FixtureEvidence(output, chain, detached, regtest)
     finally:
         sys.path.pop(0)
 
@@ -183,48 +217,77 @@ def replay_demo_profile(toolchain, output):
         result = cli_report(toolchain, output, f"demo-{name}", "validate-spend", path, exit_code=3 if rejected else 0)
         require(result["status"] == ("rejected" if rejected else "accepted") and result["txid"] == tx.txid(),
                 f"{name}: unexpected demo authorization verdict")
+        return f"demo-{name}.json"
 
-    result = assemble(profile, replay)
+    result = assemble(profile, replay, evidence, regtest)
     require(result["remaining"] == {"split-a-change": 12, "split-b-change": 13, "merge-change": 5, "r1-change": 1},
             "demo replay must leave the four expected token outputs")
     require([row["outpoint"] for row in result["main"]["merge"]["vin"][:2]]
             == [result["main"][name]["vout"][0]["outpoint"] for name in ("pre-merge-a", "pre-merge-b")],
             "merge must consume both actual transfer results in order")
-    result["scope"] = "synthetic transactions, input authorization Script and application accounting"
+    result["scope"] = ("isolated regtest, input authorization Script and application accounting" if regtest else
+                       "synthetic transactions, input authorization Script and application accounting")
     write_json(output / "demo-profile.json", result)
+    write_human_summary(output, result)
     return {"policy_sha256": result["policy_sha256"], "scope": result["scope"],
             "path": "demo-profile.json", "outstanding_units": result["outstanding_units"],
             "proof": result["proof"]["status"], "node": result["node"]}
 
 
-def run(toolchain, output):
+def write_human_summary(output, profile):
+    measured = profile["bundle_measurement"]
+    lines = [
+        "# SPV Token Demo-70 acceptance", "",
+        f"Policy SHA-256 `{profile['policy_sha256']}`.", "",
+        f"Minted 70 units and burned 39. Outstanding supply is {profile['outstanding_units']} units.",
+        f"The signed lifecycle totals {measured['bytes']} wire bytes and {measured['input_script_bytes']} input Script bytes.",
+        "", "| Stage | Transaction ID | Input Script |", "| --- | --- | --- |",
+        *(f"| {stage} | `{row['txid']}` | {row['script']} |" for stage, row in profile["main"].items()),
+        "", "See `demo-profile.json` for the exact input and output slots, policy, proof status and evidence.",
+        "Fresh proof and proof-backed recipient acceptance are pending.",
+    ]
+    if profile["chain_view"]:
+        lines.append(f"R1 and R2 used separate fixture stores. Chain scope is {profile['chain_view']['scope']}.")
+    if profile["bootstrap_admission"]:
+        lines.append("The isolated BSV node admitted and mined every main fixture transaction.")
+    (output / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False):
     def git(*arguments):
         return subprocess.check_output(["git", "-C", str(toolchain), *arguments], text=True).strip()
 
     require(git("rev-parse", "HEAD") == TOOLCHAIN and not git("status", "--porcelain"),
             f"use a clean 4thGraph checkout at {TOOLCHAIN}")
+    require((chain_toolchain is None) == (proof_toolchain is None),
+            "provide both --chain-toolchain and --proof-toolchain for fixture wallet evidence")
+    require(not isolated_regtest or chain_toolchain is not None,
+            "--isolated-regtest requires both chain and proof adapter checkouts")
     archive_bytes = ARCHIVE.read_bytes()
     require(sha256(archive_bytes).hexdigest() == ARCHIVE_SHA256, "unexpected archived payment packet digest")
     output.mkdir()
-    sources = ("lifecycle.cpn.json", "lifecycle-profile.json", "conservation.json", "conservation.fth", "cases.json")
+    sources = ("lifecycle.cpn.json", "lifecycle-profile.json", "conservation.json", "conservation.fth", "cases.json",
+               "lifecycle_profile.py", "wallet_fixture.py", "regtest_fixture.py", "run.py")
     result = {
         "schema": "4thgraph.spv-token.acceptance/1",
         "scope": "model, local Forth, synthetic authorization Script and archived Script",
         "toolchain_revision": TOOLCHAIN,
+        "fixture_evidence_revisions": {name: spec[0] for name, spec in EVIDENCE_DRAFTS.items()}
+        if chain_toolchain else None,
         "archive_sha256": ARCHIVE_SHA256,
         "fixture_sha256": {name: sha256((ROOT / name).read_bytes()).hexdigest() for name in sources},
         "model": check_model(toolchain, output),
         "conservation": check_conservation(toolchain, output),
-        "demo_profile": replay_demo_profile(toolchain, output),
+        "demo_profile": replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest),
         "archived_path": check_archived_path(toolchain, output),
         "archived_actions": replay_archived_actions(toolchain, output, archive_bytes),
         "application_release": "pending",
         "pending": {
             "same-policy enforcing token locks and verifier inputs": [193, 206, 230],
             "detached proof verification and renewal": [215, 228],
-            "independent chain inclusion and current spend status": [216],
+            "proof-backed recipient acceptance": [216, 228, 229],
             "composed Token WASM assembly": [205],
-            "same-shape depth and width measurements": [206, 208],
+            "proof-equipped bundle measurements": [206, 208, 228],
         },
     }
     write_json(output / "summary.json", result)
@@ -235,12 +298,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--toolchain", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path, help="new directory for native 4thGraph receipts")
+    parser.add_argument("--require-demo", action="store_true",
+                        help="exit nonzero while mandatory fresh lifecycle gates remain open")
+    parser.add_argument("--chain-toolchain", type=Path, help="pinned #225 checkout")
+    parser.add_argument("--proof-toolchain", type=Path, help="pinned #226 checkout")
+    parser.add_argument("--isolated-regtest", action="store_true",
+                        help="admit the fixture through the existing peerless regtest launcher")
     args = parser.parse_args()
     try:
-        result = run(args.toolchain.resolve(), args.output.resolve())
+        result = run(args.toolchain.resolve(), args.output.resolve(), args.chain_toolchain,
+                     args.proof_toolchain, args.isolated_regtest)
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
+    if args.require_demo and result["application_release"] != "accepted":
+        parser.exit(2, f"mandatory lifecycle gates pending; see {args.output / 'summary.json'}\n")
 
 
 if __name__ == "__main__":

@@ -93,7 +93,11 @@ def check_declarations(profile, model, cases):
     accounting(policy, coins, steps[0])
 
 
-def assemble(profile, replay):
+def selected_opening(tx, vout):
+    return bytes.fromhex(tx.txid()) + vout.to_bytes(4, "big") + sha256(tx.outputs[vout].serialize()).digest()
+
+
+def assemble(profile, replay, evidence=None, regtest=None):
     from ecdsa import SECP256k1, SigningKey
     from ecdsa.util import sigencode_der_canonize
 
@@ -125,15 +129,29 @@ def assemble(profile, replay):
         if row["kind"] == "token":
             proof = policy["proof"]
             domain = proof["receipt_hash_domain"].encode() + bytes.fromhex(proof["receipt_hash_domain_terminator"])
-            opening = bytes.fromhex(tx.txid()) + vout.to_bytes(4, "big") + sha256(tx.outputs[vout].serialize()).digest()
+            opening = selected_opening(tx, vout)
             data = bytes.fromhex(policy_id) + sha256(domain + opening).digest()
             row["receipt_public_inputs"] = [str(int.from_bytes(data[index:index + 16], "big"))
                                             for index in range(0, len(data), 16)]
         return row
 
-    bootstrap = Transaction((Input(bytes(32), 0xffffffff, push(bytes.fromhex(policy_id))),),
-                            tuple(output(coin) for coin in profile["bootstrap_vout"]))
-    live = {coin: (bootstrap, index, 3) for index, coin in enumerate(profile["bootstrap_vout"])}
+    bootstrap_outputs = tuple(output(coin) for coin in profile["bootstrap_vout"])
+    if regtest is None:
+        bootstrap = Transaction((Input(bytes(32), 0xffffffff, push(bytes.fromhex(policy_id))),), bootstrap_outputs)
+        bootstrap_admission, bootstrap_height = None, 3
+    else:
+        bootstrap, bootstrap_admission = regtest.fund(bootstrap_outputs)
+        bootstrap_height = bootstrap_admission["height"]
+    live = {coin: (bootstrap, index, bootstrap_height) for index, coin in enumerate(profile["bootstrap_vout"])}
+
+    if evidence:
+        from wallet_fixture import Coin
+
+        evidence.begin(policy["proof"]["profile"], bootstrap, bootstrap_height, bootstrap_admission, output)
+
+    def wallet_coin(role, tx, slot, height):
+        state = coins[role]
+        return Coin(role, state["kind"], state["units"], state.get("holder", ""), tx, slot, height)
 
     def sign(tx, step, parents, *, wrong_merge_holder=False):
         for index, (coin, (parent, vout, _)) in enumerate(zip(step["vin"], parents, strict=True)):
@@ -145,16 +163,24 @@ def assemble(profile, replay):
             tx = tx.with_script(index, push(signature + b"\x41"))
         return tx
 
-    def submit(step, state, height):
+    def submit(step, state, height, *, branch=False):
         name, vin, vout = (step[key] for key in ("id", "vin", "vout"))
         require(len(vin) == len(set(vin)) and all(coin in state for coin in vin), f"{name}: missing or duplicate parent")
         parents = [state[coin] for coin in vin]
+        fixture_inputs = ()
+        if evidence and not branch:
+            fixture_inputs = tuple(wallet_coin(role, *parent) for role, parent in zip(vin, parents, strict=True))
+            fixture_inputs = evidence.next_inputs(name, fixture_inputs)
+            parents = [(coin.parent, coin.vout, coin.height) for coin in fixture_inputs]
         if step["action"] == "merge":
             require(parents[0][0].txid() != parents[1][0].txid(), f"{name}: expected two distinct transfer parents")
         tx = Transaction(tuple(Input(parent.txid_wire(), slot) for parent, slot, _ in parents),
                          tuple(output(coin) for coin in vout))
         tx = sign(tx, step, parents)
-        replay(name, tx, parents, height)
+        script = replay(name, tx, parents, height)
+        admission = regtest.admit(tx) if regtest and not branch else None
+        if admission:
+            require(admission["height"] == height, "regtest mined outside the expected fixture height")
         if step["action"] == "merge":
             replay("wrong-merge-holder", sign(tx, step, parents, wrong_merge_holder=True), parents, height, rejected=True)
         for coin in vin:
@@ -162,19 +188,34 @@ def assemble(profile, replay):
         for slot, coin in enumerate(vout):
             if coins[coin]["kind"] != "burn-receipt":
                 state[coin] = (tx, slot, height)
-        return {"txid": tx.txid(), "script": "accepted", "bytes": len(tx.serialize()),
-                "vin": [record(coin, parent, slot) for coin, (parent, slot, _) in zip(vin, parents, strict=True)],
-                "vout": [selected_output(coin, tx, slot) for slot, coin in enumerate(vout)]}
+        row = {"txid": tx.txid(), "script": "accepted", "bytes": len(tx.serialize()), "script_receipt": script,
+               "input_script_bytes": sum(len(item.script) for item in tx.inputs),
+               "output_script_bytes": sum(len(item.script) for item in tx.outputs),
+               "vin": [record(coin, parent, slot) for coin, (parent, slot, _) in zip(vin, parents, strict=True)],
+               "vout": [selected_output(coin, tx, slot) for slot, coin in enumerate(vout)],
+               "proof_status": "unavailable", "node_acceptance": admission or "not_run"}
+        if evidence and not branch:
+            created = tuple(wallet_coin(coin, tx, slot, height) for slot, coin in enumerate(vout))
+            evidence.stage(name, tx, fixture_inputs, created, row, admission)
+            if name == "partial-burn":
+                evidence.spend_update(fixture_inputs[0], evidence.blocks[tx.txid_wire()], name)
+        return row
 
     alternate = profile["alternate"]
     main = {}
-    for height, step in enumerate(profile["steps"], 4):
+    for height, step in enumerate(profile["steps"], bootstrap_height + 1):
         main[step["id"]] = submit(step, live, height)
         if step["id"] == alternate["after"]:
-            branch = submit(alternate["step"], live.copy(), height + 1)
+            branch = submit(alternate["step"], live.copy(), height + 1, branch=True)
     remaining = {coin: coins[coin]["units"] for coin in live if coins[coin]["kind"] == "token"}
+    measured = {field: sum(row[field] for row in main.values())
+                for field in ("bytes", "input_script_bytes", "output_script_bytes")}
+    measured.update(bootstrap_transaction_bytes=len(bootstrap.serialize()), proof_bytes=None)
     return {"policy_sha256": policy_id, "asset_id": policy["asset_id"], "policy_version": policy["version"],
-            "proof": {**policy["proof"], **profile["proof_artifacts"]}, "node": "not_run", "bootstrap_txid": bootstrap.txid(),
+            "proof": {**policy["proof"], **profile["proof_artifacts"]}, "node": "mined_isolated_regtest" if regtest else "not_run", "bootstrap_txid": bootstrap.txid(),
+            "bootstrap_admission": bootstrap_admission, "bundle_measurement": measured,
+            "chain_view": evidence.view() if evidence else None,
+            "recipients": evidence.recipients if evidence else None,
             "test_public_keys": {holder: key.hex() for holder, key in public.items()}, "main": main,
             "alternate": {"after": alternate["after"], "step": alternate["step"]["id"], **branch},
             "remaining": remaining, "outstanding_units": sum(remaining.values()),
