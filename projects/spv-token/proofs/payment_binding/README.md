@@ -35,3 +35,29 @@ The recipient pins the program image ID from its own approved build and checks e
 ## Measured run
 
 Each output check used 404,241 user cycles in one segment with a `2^20` cycle limit. Guest execution took 47–50 ms on the test machine. Creating the 225,058-byte succinct receipt for the 18-unit output took 341.1 seconds on four CPUs. An independent verifier with the locally pinned guest image and expected statement verified the serialized receipt with the signed transaction absent. It rejected the same proof against the change output or a different image ID. The guest also rejected a transaction with changed unlocking bytes against the original expected statement, even though the changed bytes preserved the ForkID ALL digest.
+
+## Recursive managed lineage
+
+`lineage-guest` proves the managed, single-right issuance and renews active single-token payments under the same approved image. The base case hashes the signed issuance-right and mint transactions to open the exact approved anchor and minted output. A transfer verifies a predecessor receipt under the same image, binds its exact `txid:vout` to the token input of the signed payment, and checks the active output Scripts, token units and fixed satoshi deduction. The journal binds the image ID and a digest of the locally approved issuance and token policy. The verifier compares both with its own pins. This avoids a self-referential program image constant and keeps predecessor verification inside the proof.
+
+The recipient independently selects a validating BSV chain and checks inclusion of the latest exact transaction. That chain enforces the signatures, actual verifier companion and uniqueness of spent outpoints. The transfer receipt binds the exact serialized token output and its state. The receiver provides the expected outpoint, owner, amount, policy digest and guest image ID. Current spend status requires a separate tip-scoped observation. This prototype covers the active single-input payment path and its change. Management, merge and burn have separate transition rules.
+
+Run the budgeted isolated deployment replay with the renewal flags in the [managed Demo-70 guide](../../docs/demo70-management.md). Retain its mint, first-payment and first renewal block evidence. The fixture follows the 12-unit change of the first payment into the first renewal payment.
+
+```sh
+python projects/spv-token/proofs/payment_binding/prepare_lineage.py \
+  --evidence "$MANAGED_EVIDENCE" --node "$NODE_REPLAY" --output "$FIXTURE"
+```
+
+Build `lineage-guest` with the same guest toolchain and target flags shown above. Build `payment-binding` with `--features prove` for these commands:
+
+```sh
+payment-binding issue-lineage "$LINEAGE_GUEST" "$FIXTURE/policy.json" \
+  "$FIXTURE/mint/payment.wire" "$FIXTURE/right.wire" "$FIXTURE/mint/expect.json" "$MINT_PROOF"
+payment-binding renew-lineage "$LINEAGE_GUEST" "$FIXTURE/policy.json" \
+  "$FIXTURE/first/payment.wire" "$MINT_PROOF" "$FIXTURE/first/expect.json" "$FIRST_PROOF"
+payment-binding renew-lineage "$LINEAGE_GUEST" "$FIXTURE/policy.json" \
+  "$FIXTURE/second/payment.wire" "$FIRST_PROOF" "$FIXTURE/second/expect.json" "$SECOND_PROOF"
+```
+
+For a cold receiver, construct its expectation from the locally approved policy digest and desired `outpoint`, `owner` and `units`. Run `verify_lineage.py` with the verification-only executable, approved `--image-id`, local `--expect` and `--checkpoint`, and the latest `--receipt` and `--inclusion` opening. The opening contains the header, height, index, leaf count and siblings. [Cold-wallet receipt gate #228](https://github.com/linzhm/4thGraph/issues/228)

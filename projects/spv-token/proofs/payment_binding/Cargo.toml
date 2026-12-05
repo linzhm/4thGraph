@@ -24,6 +24,12 @@ test = false
 bench = false
 
 [[bin]]
+name = "lineage-guest"
+path = "src/bin/lineage_guest.rs"
+test = false
+bench = false
+
+[[bin]]
 name = "payment-binding"
 path = "src/bin/host.rs"
 required-features = ["host"]
