@@ -57,6 +57,8 @@ Provide the intended `txid:vout` and expected owner, amount and state locally. T
 
 `verify-lineage` accepts the signed spend requests from the [Demo-70 proof-burn builder](https://github.com/linzhm/4thGraph/pull/251). The recipient selects a policy file independently. Set `schema` to `spv-token.demo70-lineage-policy/1` and pin `anchor` (`txid:vout` in display order), `profile_sha256`, `token_code_sha256`, `verifier_lock_sha256` (SHA-256 of the raw verifier locking Script) and `chronicle_activation_height`. The public fixture uses activation height 2 and a test-only verifier. The fixture report gives candidate digests for review.
 
+For a merge-enabled Demo-70 policy, select `issuance_right_count` of 2, `state_encoding` of `owner33-unsigned-units-v1`, and pin `merge_verifier_lock_sha256` from the raw merge verifier locking Script. For `verify-lineage` and `wallet import`, put the common issuance-right transaction first, then both mint and transfer paths before the merge. Pass each spend once. For each token input, verification checks the exact output, parent bytes and replay height recorded for its path. A receipt derived from both issuance rights reports `issuance_rights` with both outpoints.
+
 The local expectation file selects an output of the last spend. It contains `outpoint`, `units`, and `kind` (`token` or `burn`). A token expectation also includes the compressed `owner` public key. To check the final burn, use the final burn transaction's `:1` outpoint, `"kind": "burn"` and `"units": 9`.
 
 ```sh

@@ -135,10 +135,10 @@ def main(project):
     check.add_argument("--rpc-url")
     check.add_argument("--cookie", type=Path)
     check.add_argument("--output", type=Path)
-    lineage = commands.add_parser("verify-lineage", help="replay an issued Demo-70 proof-companion path offline")
+    lineage = commands.add_parser("verify-lineage", help="replay issued Demo-70 proofs and both parents of a merge")
     for flag in ("policy", "expect"):
         lineage.add_argument(f"--{flag}", type=Path, required=True)
-    lineage.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat in lineage order")
+    lineage.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat with each parent before its spend")
     lineage.add_argument("--receipt", type=Path, help="managed token inclusion proof on the configured testnet node")
     lineage.add_argument("--spending-proof", type=Path, help="optional inclusion proof of the exact output's spender")
     lineage.add_argument("--checkpoint", type=Path)
@@ -151,7 +151,7 @@ def main(project):
     store = wallet_commands.add_parser("import", help="verify and store one Demo-70 token receipt")
     for flag in ("policy", "expect"):
         store.add_argument(f"--{flag}", type=Path, required=True)
-    store.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat in lineage order")
+    store.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat with each parent before its spend")
     show = wallet_commands.add_parser("show", help="restore a token receipt and display separate chain evidence")
     onward = wallet_commands.add_parser("prepare", help="prepare a payment from the restored token outpoint")
     for operation in (store, show, onward):
