@@ -4,17 +4,19 @@ from decimal import Decimal
 from hashlib import sha256
 
 from lifecycle import integer, wire
+from managed_issuance import DeploymentPrepared
 from managed_lifecycle import companion_funding
 from proof_lineage import MANAGED_STATE, POLICY_SCHEMA, parse_outpoint, token_state, verify_lineage
 from shared.transaction import Output, Transaction
 from testnet_rpc import AdoptedTestnetHeaders, verify_probe
 
 
-def require_policy(policy):
+def require_policy(policy, *, require_anchor=True):
     if (policy["schema"] != POLICY_SCHEMA or policy.get("state_encoding") != MANAGED_STATE
             or policy.get("network") != "testnet"):
         raise ValueError("expected an explicitly pinned managed Demo-70 testnet policy")
-    parse_outpoint(policy["anchor"])
+    if require_anchor or "anchor" in policy:
+        parse_outpoint(policy["anchor"])
 
 
 def live_receipt(node, policy, expectation, requests, receipt, spending=None):
@@ -58,21 +60,42 @@ def node_amount(value):
     return integer(int(satoshis))
 
 
-def signed_transaction(policy, artifact):
-    require_policy(policy)
+def read_assembled(policy, artifact):
     if (artifact["network"] != "testnet" or artifact["script"] != "verified"
             or wire(artifact["policy_digest"], 32) != wire(policy["profile_sha256"], 32)):
         raise ValueError("expected an assembled artifact for this managed testnet policy")
     tx = Transaction.parse(wire(artifact["signed_transaction"]))
     if tx.txid() != wire(artifact["txid"], 32).hex():
         raise ValueError("assembled transaction does not match the artifact txid")
+    return tx
+
+
+def signed_transaction(policy, artifact):
+    require_policy(policy)
+    tx = read_assembled(policy, artifact)
     if (len(tx.inputs) != 2 or not 1 <= len(tx.outputs) <= 2 or tx.inputs[1].vout != 0
             or tx.inputs[0].outpoint() == tx.inputs[1].outpoint()):
         raise ValueError("expected distinct token and verifier inputs in the managed layout")
     return tx
 
 
-def funding_inputs(node, policy, tx):
+def deployment_transaction(policy, artifact):
+    deployment = artifact["deployment"]
+    action, intent = deployment["action"], deployment["intent"]
+    if action not in ("fund", "issue"):
+        raise ValueError("expected native deployment funding or issuance")
+    funds_anchor = action == "fund" and intent["destination"] == "anchor"
+    require_policy(policy, require_anchor=not funds_anchor)
+    tx = read_assembled(policy, artifact)
+    plan = DeploymentPrepared.build(policy, action, intent)
+    if len(tx.inputs) != 1 or not tx.inputs[0].script or tx.with_script(0, b"") != plan.transaction:
+        raise ValueError("assembled deployment differs from its approved inputs or outputs")
+    if funds_anchor and "anchor" in policy and parse_outpoint(policy["anchor"]) != (tx.txid_wire(), 0):
+        raise ValueError("assembled funding does not create the pinned anchor outpoint")
+    return tx, plan.parent.outputs[tx.inputs[0].vout]
+
+
+def observed_inputs(node, tx):
     outputs = []
     for item in tx.inputs:
         row = node.rpc("gettxout", item.txid[::-1].hex(), item.vout, True)
@@ -81,6 +104,13 @@ def funding_inputs(node, policy, tx):
         if wire(row["bestblock"], 32).hex() != node.tip:
             raise ValueError("funding observation differs from the sampled testnet tip")
         outputs.append(Output(node_amount(row["value"]), wire(row["scriptPubKey"]["hex"])))
+    return outputs
+
+
+def funding_inputs(node, policy, tx):
+    outputs = observed_inputs(node, tx)
+    if outputs is None:
+        return None
     token, verifier = outputs
     token_state(token, wire(policy["token_code_sha256"], 32), managed=True)
     _, verifier_sats = companion_funding(policy)
@@ -90,12 +120,20 @@ def funding_inputs(node, policy, tx):
 
 
 def submit_managed(node, policy, artifact, *, check_only=False):
-    tx = signed_transaction(policy, artifact)
+    if "deployment" in artifact:
+        tx, expected_input = deployment_transaction(policy, artifact)
+        inputs = observed_inputs(node, tx)
+        if inputs is not None and inputs != [expected_input]:
+            raise ValueError("observed deployment input differs from the exact approved parent output")
+    else:
+        tx = signed_transaction(policy, artifact)
+        inputs = funding_inputs(node, policy, tx)
     raw = tx.serialize()
     signed_hex = raw.hex()
     txid = tx.txid()
-    inputs = funding_inputs(node, policy, tx)
     result = {**node.report(), "txid": txid, "inclusion": "unchecked", "current_spend": "unknown"}
+    if "deployment" in artifact:
+        result.update(deployment_action=artifact["deployment"]["action"], output_outpoint=f"{txid}:0")
     if inputs is None:
         try:
             known = wire(node.rpc("getrawtransaction", txid, False))
