@@ -1,4 +1,4 @@
-"""Link, build and replay the neutral four-input BLS12-381 ABI v1 test package."""
+"""Link, build and replay a four-input BLS12-381 ABI v1 test package."""
 
 import argparse
 from hashlib import sha256
@@ -54,14 +54,14 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def link_source(output):
+def link_source(output, key_file, key_sha256):
     source = output / "source"
     shutil.copytree(PROJECT / "forth", source / "forth")
-    for name in ("verification-key.json", "link.fth"):
-        shutil.copyfile(FIXTURE / name, source / name)
+    shutil.copyfile(FIXTURE / "link.fth", source / "link.fth")
     path = source / "forth/verifier.fth"
     key = source / "verification-key.json"
-    require(describe(key)["sha256"] == TEST_VK_SHA256, "neutral verification key differs from its test pin")
+    shutil.copyfile(key_file, key)
+    require(describe(key)["sha256"] == key_sha256, "verification key differs from its test pin")
     fp2_source = read_fp2_source()
     verifier = ForthVerifier(key.read_bytes(), path.read_bytes(), source_path=path, entry="verify-proof",
                              script_era="chronicle", witness_layout="projective-cofactor",
@@ -71,7 +71,7 @@ def link_source(output):
         "source": "forth/verifier.fth", "source_sha256": describe(path)["sha256"],
         "libraries": {item.name: item.sha256 for item in verifier.libraries},
         "fp2_kernel_sha256": sha256(fp2_source).hexdigest(), "entry": "verify-proof",
-        "verification_key": key.name, "verification_key_sha256": TEST_VK_SHA256,
+        "verification_key": key.name, "verification_key_sha256": key_sha256,
         "public_inputs": SOURCES, "script_era": "chronicle", "witness_layout": "projective-cofactor",
         "arithmetic_plan": PLAN,
     })
@@ -85,7 +85,7 @@ def link_source(output):
     lock = bytes.fromhex(artifact["script_hex"])
     require(linked["status"] == "passed"
             and artifact["script_sha256"] == details["script_sha256"] == sha256(lock).hexdigest(),
-            "compiled lock differs from the linked neutral verifier")
+            "compiled lock differs from the linked verifier")
     write(output / "source-link-receipt.json", linked)
     return lock, details, Groth16Link(configuration)
 
@@ -106,8 +106,9 @@ def compile_reactor(bundle, lock_file, template_id, go):
     return module
 
 
-def build(output, go):
-    lock, link, verifier = link_source(output)
+def build(output, go, key_file, key_sha256, cases):
+    require(isinstance(cases, list) and 1 <= len(cases) <= 255, "provide 1 to 255 public/proof cases")
+    lock, link, verifier = link_source(output, key_file, key_sha256)
     bundle = output / "package"
     bundle.mkdir()
     script = bundle / "template.script"
@@ -126,11 +127,8 @@ def build(output, go):
     with listing.open("w", encoding="utf-8") as stream:
         for row in script_listing(lock):
             stream.write(f'{row["offset"]:06x}  {row["op"]} {row.get("data_hex", "")}'.rstrip() + "\n")
-    cases = bundle / "cases.json"
-    write(cases, [
-        {"public": json.loads((FIXTURE / f"case-{i}.public.json").read_bytes()),
-         "proof": json.loads((FIXTURE / f"case-{i}.proof.json").read_bytes())} for i in (1, 2)
-    ])
+    case_file = bundle / "cases.json"
+    write(case_file, cases)
     manifest = bundle / "manifest.json"
     write(manifest, {
         "abi": ABI, "approval": "test-only", "profile": PROFILE, "template_version": template_id,
@@ -138,13 +136,13 @@ def build(output, go):
         "paths": {"verify": {"mode": 0x41, "script_code_offset": 0,
                              "signatures": 0, "authorizations": ["groth16-proof-packet"]}},
         "module": describe(module), "script": describe(script), "listing": describe(listing),
-        "template": describe(descriptor), "fixtures": describe(cases),
+        "template": describe(descriptor), "fixtures": describe(case_file),
         "go_version": subprocess.check_output([go, "version"], text=True).strip(),
     })
     return manifest, verifier
 
 
-def verify_cases(output, manifest, linker, node):
+def verify_cases(output, manifest, linker, node, check_neutral_control):
     engine = chain_metadata()
     require(engine["commit"] == CONTEXT_PIN, "use the pinned chain-gang binding")
     pin = describe(manifest)["sha256"]
@@ -190,24 +188,27 @@ def verify_cases(output, manifest, linker, node):
                         "spend_request": path.name})
         originals.append((parent, signed, proof_push, public_push))
 
-    parent, signed, proof_push, _ = originals[0]
-    changed = signed.with_script(0, proof_push + originals[1][3])
-    try:
-        validate_at_heights(changed, (parent,), **CONTEXT)
-    except (ValueError, RuntimeError) as error:
-        if not is_chain_gang_script_rejection(error):
-            raise
-    else:
-        raise ValueError("Script accepted the other fixture's public inputs")
-    if node:
-        require(node.verdicts(changed, (parent,), timeout_us=12_000_000, **CONTEXT) == [False],
-                "BSV Node accepted the other fixture's public inputs")
+    controls = {}
+    if check_neutral_control:
+        parent, signed, proof_push, _ = originals[0]
+        changed = signed.with_script(0, proof_push + originals[1][3])
+        try:
+            validate_at_heights(changed, (parent,), **CONTEXT)
+        except (ValueError, RuntimeError) as error:
+            if not is_chain_gang_script_rejection(error):
+                raise
+        else:
+            raise ValueError("Script accepted the other fixture's public inputs")
+        if node:
+            require(node.verdicts(changed, (parent,), timeout_us=12_000_000, **CONTEXT) == [False],
+                    "BSV Node accepted the other fixture's public inputs")
+        controls["swapped_public_inputs"] = {"chain_gang_script": "rejected",
+                                              "node_script": "rejected" if node else "not_run"}
     return {"approval": "test-only", "abi": ABI, "package_manifest_sha256": pin,
             "script_sha256": sha256(lock).hexdigest(), "script_bytes": len(lock),
             "chain_gang_commit": engine["commit"], "node_version": node.version if node else None,
             "build_lock": "byte-identical", "spends": results,
-            "controls": {"swapped_public_inputs": {"chain_gang_script": "rejected",
-                                                   "node_script": "rejected" if node else "not_run"}},
+            "controls": controls,
             "network_submission": "not_run"}
 
 
@@ -217,15 +218,29 @@ def main():
     p.add_argument("--go", default=os.environ.get("GO", "go"))
     p.add_argument("--node-rpc")
     p.add_argument("--node-cookie", type=Path)
+    p.add_argument("--verification-key", type=Path)
+    p.add_argument("--verification-key-sha256")
+    p.add_argument("--cases", type=Path, help="JSON array of objects with public and proof fields")
     args = p.parse_args()
     if (args.node_rpc is None) != (args.node_cookie is None):
         p.error("--node-rpc and --node-cookie must be provided together")
+    custom = (args.verification_key, args.verification_key_sha256, args.cases)
+    if any(custom) and not all(custom):
+        p.error("--verification-key, --verification-key-sha256 and --cases must be provided together")
     output = args.output.resolve()
     try:
+        if args.cases:
+            cases = json.loads(args.cases.read_bytes())
+        else:
+            cases = [
+                {"public": json.loads((FIXTURE / f"case-{i}.public.json").read_bytes()),
+                 "proof": json.loads((FIXTURE / f"case-{i}.proof.json").read_bytes())} for i in (1, 2)
+            ]
         output.mkdir()
-        manifest, linker = build(output, args.go)
+        manifest, linker = build(output, args.go, args.verification_key or FIXTURE / "verification-key.json",
+                                 args.verification_key_sha256 or TEST_VK_SHA256, cases)
         node = Node(args.node_rpc, args.node_cookie) if args.node_rpc else None
-        receipt = verify_cases(output, manifest, linker, node)
+        receipt = verify_cases(output, manifest, linker, node, check_neutral_control=args.cases is None)
         write(output / "replay-report.json", receipt)
         print(output / "replay-report.json")
     except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:

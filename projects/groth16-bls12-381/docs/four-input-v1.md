@@ -22,6 +22,17 @@ PYTHONPATH=src python projects/groth16-bls12-381/reference/four_input_v1.py \
 
 The runner records the source-link receipt, the package manifest and its Script, listing and WASM, and both serialized spend requests. It checks native Script on two different synthetic prevouts with the same lock, using the unlocks produced by WASM. Each case also checks rejection of a truncated input packet. A Script control pairs one genuine proof with the other case's public vector.
 
+For an existing four-scalar BLS12-381 proof, supply the exact verification key, its independently pinned SHA-256 and a JSON array of `{"public": [...], "proof": {...}}` cases. The runner uses the same linker and ABI, and creates a test-only verifier package and a synthetic spend for each case. The neutral fixture's exchanged-vector control runs in the default mode.
+
+```sh
+jq -n --slurpfile public "$PUBLIC" --slurpfile proof "$PROOF" \
+  '[{public:$public[0],proof:$proof[0]}]' > "$CASES"
+PYTHONPATH=src python projects/groth16-bls12-381/reference/four_input_v1.py \
+  --output "$REPORT" --verification-key "$VK" --verification-key-sha256 "$VK_SHA256" --cases "$CASES"
+```
+
+The supplied proof's statement can refer to a transaction distinct from the synthetic spend. The replay checks the statement under the supplied key. Application-specific evidence must establish which prevout and Script enforce that statement.
+
 To repeat the independent BSV Node Script check, use a peerless loopback BSV Node 1.2.3 regtest with the [long-script profile](../../../tools/verify_node.sh), Chronicle active for the supplied Script context, and a new output directory:
 
 ```sh
@@ -57,3 +68,5 @@ done
 ## 简体中文
 
 四输入中立向量通过共享 `--link-groth16` 源链接器生成锁。ABI v1 WASM 负责认锁、构锁、绑定待花费交易并装配两段见证。snarkjs 生成证明，现有宿主逻辑生成余数、余因子原像和折叠 VK，Script 独立校验。两份交易使用同一锁、不同合成出点和不同公开向量。该测试包仅用于离线核验，正式包选择及应用约束仍需单独接入。
+
+已有四标量证明可按上面的命令提供 `--verification-key`、`--verification-key-sha256` 和 `--cases`。回放为每个用例构造合成花费。应用需另外核对其实际出点及 Script 与证明声明的绑定。
