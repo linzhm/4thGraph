@@ -1,10 +1,10 @@
-"""Prepare and assemble the single-coin Demo-70 management profile."""
+"""Prepare and assemble single-coin Demo-70 spends."""
 
 from dataclasses import dataclass
 from hashlib import sha256
 
 from lifecycle import integer, public_key, select_parent, wire
-from proof_lineage import BURN_DOMAIN, MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
+from proof_lineage import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
 from shared.chain_gang import validate_at_heights
 from shared.pushtx import PUBLIC
 from shared.script import asm, push
@@ -49,13 +49,15 @@ def transition(config, name, request, current, previous, code):
     units = current["units"]
     available = previous.value - FEE_FROM_TOKEN_SATS
     if name in MANAGEMENT_ACTIONS:
+        if config["state_encoding"] != MANAGED_STATE:
+            raise ValueError("management is disabled for this Demo-70 profile")
         if current["frozen"] != (name == "unfreeze"):
             raise ValueError(f"cannot {name} a token in its current state")
         next_token = successor(code, owner, units, available, frozen=name == "freeze")
         return MANAGEMENT_ACTIONS[name], (next_token,), public_key(config["manager_key"]), "manager"
     if name not in ("transfer", "burn"):
-        raise ValueError("the managed Demo-70 profile supports freeze, unfreeze, transfer and burn")
-    if current["frozen"]:
+        raise ValueError("expected a supported single-coin Demo-70 spend")
+    if current.get("frozen"):
         raise ValueError("a frozen token cannot be transferred or burned")
     if name == "burn":
         spec = request["burn"]
@@ -94,16 +96,18 @@ class ManagedPrepared:
 
     @classmethod
     def build(cls, config, name, request):
-        if (config["schema"] != POLICY_SCHEMA or config.get("state_encoding") != MANAGED_STATE
+        encoding = config.get("state_encoding")
+        if (config["schema"] != POLICY_SCHEMA or encoding not in (MANAGED_STATE, ACTIVE_STATE)
                 or config.get("network") not in ("regtest", "testnet")):
-            raise ValueError("expected a managed Demo-70 policy with an explicit regtest or testnet network")
+            raise ValueError("expected an explicit Demo-70 policy and regtest or testnet network")
         parse_outpoint(config["anchor"])
         policy_digest = wire(config["profile_sha256"], 32)
         token_digest = wire(config["token_code_sha256"], 32)
         verifier_digest = wire(config["verifier_lock_sha256"], 32)
         token = select_parent(request["token"])
         previous = token.parent.outputs[token.vout]
-        current = token_state(previous, token_digest, managed=True)
+        current = token_state(previous, token_digest, managed=encoding == MANAGED_STATE,
+                              active_only=encoding == ACTIVE_STATE)
         code = previous.script[36:]
         action, outputs, token_signer, role = transition(config, name, request, current, previous, code)
         verifier = Transaction.parse(wire(request["verifier"]))

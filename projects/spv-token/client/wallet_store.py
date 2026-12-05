@@ -7,7 +7,7 @@ import sqlite3
 
 from lifecycle import integer, wire
 from managed_lifecycle import ManagedPrepared
-from proof_lineage import MANAGED_STATE, parse_outpoint, verify_lineage
+from proof_lineage import ACTIVE_STATE, MANAGED_STATE, parse_outpoint, verify_lineage
 from shared.transaction import hash256
 from spv_payment import RegtestHeaderChain
 from wallet_receipt import BlockInclusion
@@ -23,9 +23,9 @@ def normalize_outpoint(value):
 
 
 def checked_receipt(policy, expectation, requests):
-    if (policy.get("network") not in ("regtest", "testnet") or policy.get("state_encoding") != MANAGED_STATE
+    if (policy.get("network") not in ("regtest", "testnet") or policy.get("state_encoding") not in (MANAGED_STATE, ACTIVE_STATE)
             or expectation.get("kind") != "token"):
-        raise ValueError("wallet storage requires a managed token expectation and explicit network")
+        raise ValueError("wallet storage requires a supported Demo-70 token expectation and explicit network")
     verified = verify_lineage(policy, expectation, requests)
     profile = policy.get("profile")
     if profile is not None:
@@ -146,7 +146,7 @@ def show_coin(path, outpoint, view=None):
 def prepare_payment(path, outpoint, request, *, view=None, offline_preview=False):
     record, verified = load_coin(path, outpoint)
     result = {**verified, **chain_status(verified, view)}
-    if verified["frozen"]:
+    if verified.get("frozen"):
         raise ValueError("a frozen wallet output cannot be transferred")
     if not offline_preview and not result["spendable_at_selected_tip"]:
         raise ValueError("wallet transfer requires confirmed, unspent evidence at the selected tip")

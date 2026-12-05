@@ -148,7 +148,7 @@ def main(project):
     lineage.add_argument("--output", type=Path)
     wallet = commands.add_parser("wallet", help="store, restore and spend from exact verified token receipts")
     wallet_commands = wallet.add_subparsers(dest="wallet_command", required=True)
-    store = wallet_commands.add_parser("import", help="verify and store a managed token receipt once")
+    store = wallet_commands.add_parser("import", help="verify and store one Demo-70 token receipt")
     for flag in ("policy", "expect"):
         store.add_argument(f"--{flag}", type=Path, required=True)
     store.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat in lineage order")

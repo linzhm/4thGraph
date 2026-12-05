@@ -11,6 +11,7 @@ from shared.transaction import Transaction
 POLICY_SCHEMA = "spv-token.demo70-lineage-policy/1"
 REQUEST_SCHEMA = "4thgraph.spend-request/1"
 MANAGED_STATE = "owner33-signed-magnitude-units-v1"
+ACTIVE_STATE = "owner33-unsigned-units-v1"
 BURN_DOMAIN = b"4thGraph/demo70/burn/v1\0"
 MAX_UINT32 = (1 << 32) - 1
 
@@ -24,7 +25,7 @@ def parse_outpoint(value):
     return wire(txid, 32)[::-1], integer(int(index), maximum=MAX_UINT32)
 
 
-def token_state(output, code_hash, *, managed):
+def token_state(output, code_hash, *, managed, active_only=False):
     script = output.script
     if (len(script) <= 36 or script[0] != 34 or script[35] != OPS["OP_CODESEPARATOR"]
             or sha256(script[36:]).digest() != code_hash):
@@ -33,7 +34,7 @@ def token_state(output, code_hash, *, managed):
     if managed:
         return {"owner": owner, "units": integer(script[34] & 0x7f, minimum=1, maximum=70),
                 "frozen": bool(script[34] & 0x80)}
-    return {"owner": owner, "units": integer(script[34], minimum=1)}
+    return {"owner": owner, "units": integer(script[34], minimum=1, maximum=70 if active_only else 255)}
 
 
 def verify_lineage(policy, expectation, requests):
@@ -44,9 +45,11 @@ def verify_lineage(policy, expectation, requests):
     verifier = wire(policy["verifier_lock_sha256"], 32)
     identity = wire(policy["profile_sha256"], 32)
     encoding = policy.get("state_encoding")
-    if encoding not in (None, MANAGED_STATE):
+    if encoding not in (None, MANAGED_STATE, ACTIVE_STATE):
         raise ValueError("unsupported Demo-70 token state encoding")
     managed = encoding == MANAGED_STATE
+    active_only = encoding == ACTIVE_STATE
+    right_count = integer(policy.get("issuance_right_count", 1), minimum=1, maximum=2)
     activation = integer(policy["chronicle_activation_height"], maximum=MAX_UINT32)
     target_txid, target_vout = parse_outpoint(expectation["outpoint"])
     kind = expectation["kind"]
@@ -83,7 +86,8 @@ def verify_lineage(policy, expectation, requests):
         expected_inputs = 2 if proof_spend else 1
         if len(spend.inputs) != expected_inputs or len(parent_bytes) != expected_inputs or len(heights) != expected_inputs:
             raise ValueError("unexpected number of inputs, parents or creation heights for the lineage stage")
-        if not spend.outputs or not proof_spend and len(spend.outputs) != 1:
+        issuance_outputs = right_count if index == 0 else 1
+        if not spend.outputs or not proof_spend and len(spend.outputs) != issuance_outputs:
             raise ValueError("unexpected output count for the lineage stage")
 
         parents = tuple(Transaction.parse(p) for p in parent_bytes)
@@ -102,10 +106,10 @@ def verify_lineage(policy, expectation, requests):
         elif token_input.txid != prior_txid or parent_bytes[0] != prior_raw or heights[0] != prior_height:
             raise ValueError("lineage does not spend the preceding transaction at its replay height")
         if index == 1:
-            if token_state(spend.outputs[0], code, managed=managed).get("frozen"):
+            if token_state(spend.outputs[0], code, managed=managed, active_only=active_only).get("frozen"):
                 raise ValueError("managed tokens must be minted in the active state")
         if proof_spend:
-            token_state(parents[0].outputs[token_input.vout], code, managed=managed)
+            token_state(parents[0].outputs[token_input.vout], code, managed=managed, active_only=active_only)
             companion = parents[1].outputs[spend.inputs[1].vout]
             if sha256(companion.script).digest() != verifier:
                 raise ValueError("proof input does not spend the pinned verifier Script")
@@ -122,7 +126,7 @@ def verify_lineage(policy, expectation, requests):
         raise ValueError("expected outpoint must select an output of the final spend")
     selected = spend.outputs[target_vout]
     if kind == "token":
-        receipt = token_state(selected, code, managed=managed)
+        receipt = token_state(selected, code, managed=managed, active_only=active_only)
         if receipt != expected_state:
             raise ValueError("selected token does not match the expected owner, units or frozen state")
     else:
@@ -131,7 +135,10 @@ def verify_lineage(policy, expectation, requests):
             raise ValueError("selected output does not match the expected burn record")
         receipt = {"units": expected_units}
 
-    return {"outpoint": f"{target_txid[::-1].hex()}:{target_vout}", "kind": kind, **receipt,
-            "anchor": f"{anchor[0][::-1].hex()}:{anchor[1]}", "profile_sha256": identity.hex(),
-            "verifier_lock_sha256": verifier.hex(), "scope": "offline-scripts-at-supplied-heights",
-            "script": "verified", "inclusion": "unchecked", "current_spend": "unknown", "stages": stages}
+    verified = {"outpoint": f"{target_txid[::-1].hex()}:{target_vout}", "kind": kind, **receipt,
+                "anchor": f"{anchor[0][::-1].hex()}:{anchor[1]}", "profile_sha256": identity.hex(),
+                "verifier_lock_sha256": verifier.hex(), "scope": "offline-scripts-at-supplied-heights",
+                "script": "verified", "inclusion": "unchecked", "current_spend": "unknown", "stages": stages}
+    if right_count > 1:
+        verified["issuance_right"] = stages[1]["prevouts"][0]
+    return verified

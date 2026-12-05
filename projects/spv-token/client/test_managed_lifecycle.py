@@ -4,7 +4,7 @@ from hashlib import sha256
 import unittest
 
 from managed_lifecycle import ManagedPrepared, SEPARATOR, VERIFIER_SATS
-from proof_lineage import BURN_DOMAIN, MANAGED_STATE, POLICY_SCHEMA
+from proof_lineage import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, POLICY_SCHEMA
 from shared.pushtx import PUBLIC
 from shared.script import asm, push
 from shared.transaction import Input, Output, Transaction
@@ -29,6 +29,15 @@ def typed_fixture(*, frozen=False):
 
 
 class ManagedPreparationTests(unittest.TestCase):
+    def test_active_only_profile_uses_holder_and_disables_management(self):
+        policy, intent = typed_fixture()
+        config = dict(policy, state_encoding=ACTIVE_STATE, issuance_right_count=2)
+        with self.assertRaisesRegex(ValueError, "management is disabled"):
+            ManagedPrepared.build(config, "freeze", intent)
+        prepared = ManagedPrepared.build(config, "transfer", intent)
+        self.assertEqual(prepared.signer_request()["roles"][0]["role"], "holder")
+        self.assertEqual(prepared.transaction.outputs[1].script[34], 6)
+
     def test_manager_prepares_only_a_state_flip_of_the_selected_output(self):
         for name, frozen in (("freeze", False), ("unfreeze", True)):
             with self.subTest(name=name):

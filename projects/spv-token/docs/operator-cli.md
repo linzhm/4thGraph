@@ -72,6 +72,8 @@ For a token receipt, end the path at the transaction containing the expected out
 
 For the management candidate, set `state_encoding` to `owner33-signed-magnitude-units-v1` in the locally pinned policy. A token expectation includes a boolean `frozen`. To verify the freeze, end the ordered requests with `freeze-carol.input.json`. For the subsequent active output, append `unfreeze-carol.input.json` and select its new outpoint. The JSON receipt records the verified owner, units, and frozen state. Save it with `--output` alongside the signed path to replay the same result after a restart. [Management acceptance #253](https://github.com/linzhm/4thGraph/issues/253)
 
+For the dual-issuance candidate, set `state_encoding` to `owner33-unsigned-units-v1` and `issuance_right_count` to `2` in the pinned policy. Start each receipt with the same anchor spend and follow the selected mint and its actual successors. Every receipt reports which issuance-right outpoint it consumed. The active-only policy supports holder operations and rejects management requests. [Protocol #230](https://github.com/linzhm/4thGraph/issues/230)
+
 ### Prepare and assemble managed transactions
 
 The managed candidate supports `freeze`, `unfreeze`, `transfer` and `burn` under the same policy. Add the local `manager_key` and explicit `network` to the lineage policy. The intent selects the exact `token` parent with `transaction` hex and `vout`, and supplies the raw `verifier` funding parent as hex. For `transfer`, add `recipient` with compressed `owner` and integer `units`. For `burn`, set `burn.units` to the amount consumed from the active token. The CLI derives the surviving token or full-burn satoshi refund from the original holder and writes the amount and policy into the zero-satoshi burn record at `vout` 1.
@@ -90,7 +92,7 @@ To verify a mined regtest burn, provide `--chain-view` with the locally selected
 
 ## Restore a wallet receipt and prepare the next transfer
 
-The managed token wallet stores the original receipt by exact `txid:vout` in a local SQLite file. Import takes the independently selected policy, expected output and the ordered spend requests used by `verify-lineage`. Repeating the same verified import returns `already_known`. If the pinned policy contains its original `profile` manifest, the wallet checks the manifest hash before displaying its `asset_id`.
+The Demo-70 wallet stores the original receipt by exact `txid:vout` in a local SQLite file. Import takes the independently selected policy, expected output and the ordered spend requests used by `verify-lineage`. Repeating the same verified import returns `already_known`. If the pinned policy contains its original `profile` manifest, the wallet checks the manifest hash before displaying its `asset_id`.
 
 ```sh
 "$working/spv-token" wallet import --db wallet.sqlite --policy policy.json --expect received.json \
