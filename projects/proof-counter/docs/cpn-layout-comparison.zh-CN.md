@@ -81,4 +81,4 @@ PYTHONPATH=src:. python -m fourthgraph.workflow.protocol cpn verify "$OUT/direct
 
 `cpn verify --compare-start` 独立复验两份回执。起点、夹具或工作负载不一致时，返回 `not_comparable` 和原因，不给出字节差值。回执无效或引擎报错时，命令以非零状态退出。独立入金的 regtest 回执保留节点观测，不能用于同一起点对照。
 
-#208 可用同一份 JSON 的 `status`、`reasons`、`start_id`、候选 ID 和实测字节生成 Markdown 简表。规划阶段已排除的候选读规划报告的 `exclusions`。估算和 regtest 观测分别标注，附上原报告和回执，以便运行上述复验命令。
+同一入口在 `decision/` 和 `atomic-decision/` 中各生成 Markdown 和 JSON，链接规划及复放证据，给出候选资格、复放状态和可比的字节差值。 [从保存的输入重生成报告](../../../docs/benchmark.zh-CN.md#比较已编译的-cpn-候选)

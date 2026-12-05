@@ -77,6 +77,12 @@ if [[ $mode != mixed ]]; then
   if [[ $mode == fixed-start ]]; then
     cpn verify "$out/direct-receipt.json" --report "$out/report.json" --candidate path/direct \
       --compare-start "$out/handoff-receipt.json" --starting-fixture "$fixture" > "$out/comparison.json"
+    report_options=(--starting-fixture "$fixture" --cpn-baseline path/direct --candidate path/handoff)
+    "${CPN_PYTHON:-python3}" -m fourthgraph.reporting "$out/report.json" --output-dir "$out/decision" \
+      "${report_options[@]}" --receipt path/direct "$out/direct-receipt.json" \
+      --receipt path/handoff "$out/handoff-receipt.json"
+    "${CPN_PYTHON:-python3}" -m fourthgraph.reporting "$out/atomic-report.json" --output-dir "$out/atomic-decision" \
+      "${report_options[@]}" --receipt path/direct "$out/atomic-direct-receipt.json"
   fi
 
   cpn workbench "$out/report.json" --candidate path/handoff --title 'Proof counter' --source "$out/workflow.fth" \
