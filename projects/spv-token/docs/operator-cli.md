@@ -1,0 +1,71 @@
+# SPV Token operator CLI
+
+The `spv-token` executable works from a Token checkout or as an executable archive. It uses the existing [Two-Slot Lifecycle](two-slot-lifecycle.md) policy. Operators prepare unsigned transactions, take separate requests to their signer and prover, then assemble signed bytes. Private keys stay with the signer.
+
+## Build and replay the demo
+
+From the repository root, activate a Python 3.11+ virtual environment and run:
+
+```sh
+python -m pip install -r projects/spv-token/client/requirements.txt
+working=$(mktemp -d)
+python projects/spv-token/client/build_cli.py --output "$working/spv-token"
+"$working/spv-token" demo --export "$working/examples" --output "$working/demo.json"
+```
+
+The executable archive includes the application code and demo evidence. It uses Python and the same pinned chain-gang and ECDSA dependencies wherever it runs. The demo rechecks nine previously mined regtest actions, including issuance, two transfers, freeze, unfreeze, partial burn and final burn. Export also reconstructs each signed transaction with its recorded proof and signatures, runs every input, and checks byte equality before writing examples. The resulting statuses refer to the archived regtest headers and spent-output observations remain unknown.
+
+## Prepare and assemble
+
+This example uses the exported test data. An operator can supply the same file shapes from locally approved policy and actual transaction parents.
+
+```sh
+example="$working/examples/freeze-carol"
+"$working/spv-token" prepare freeze \
+  --policy "$working/examples/policy.json" --intent "$example/intent.json" \
+  --output "$working/requests.json"
+"$working/spv-token" assemble freeze \
+  --policy "$working/examples/policy.json" --intent "$example/intent.json" \
+  --signatures "$example/signatures.json" --proof "$example/proof.json" \
+  --context "$example/context.json" --output "$working/signed.json"
+```
+
+- **Policy** is a local `spv-token.two-slot-policy/1` JSON file. It pins the network, Chronicle activation height, asset descriptor, verifier Script SHA-256, snarkjs verification key, layout and the compressed issuer and manager public keys. The descriptor encodes the issuance outpoint as 36 wire-order bytes.
+- **Intent** includes the raw `companion` and `verifier` funding transactions and two ordered `inputs`. Each input supplies its raw `transaction`, a numeric `vout`, and the raw `companion` of an earlier lifecycle transaction when needed.
+- **Signing** returns the unsigned transaction, authority keys and digests. Supply two raw 70-byte DER signatures in `roles`, plus a `funding` map keyed by the actual numeric input index written as a string. Supply DER hex without the sighash byte. An issuer also needs to authorize the source deposit event before signing an issuance.
+- **Proving** returns the hex `statement`, hex `parent_witness` and two ordered public signals. An external prover can use the [standard witness exporter](python-proving.md#完整生命周期) with matching circuit assignments and parameters. The signed transaction uses the exact configured VK. Supply the two signals as `public_signals` in a combined proof JSON, or pass snarkjs `public.json` with `--public-signals`.
+- **Assembly context** carries `spend_height` and four ordered `input_heights` from the operator's validating source. Assembly validates the signed Script under that context and emits a signed transaction and txid. Confirmation is a separate check.
+
+| Action | Intent fields |
+| --- | --- |
+| `issue` | `units`, compressed `owner`, and the 32-byte hex `deposit_event`. Consumes the issuance slot and a regular fee coin. |
+| `transfer` | Two positive `outputs` with integer `units` and compressed `owner`. Consumes two active token inputs. |
+| `freeze` / `unfreeze` | A nonempty list of distinct `slots` from `0` and `1`. The tool derives replacement outputs from the actual input amounts and owners. |
+| `burn` | Two `outputs` for surviving token slots, using `null` for an empty slot, and `burn` with `recipient`, `units`, and optional `fee`. |
+
+## Verify an exact receipt
+
+```sh
+"$working/spv-token" verify --policy "$working/examples/policy.json" \
+  --expect "$example/expect.json" --headers "$example/headers.json" \
+  --receipt "$example/receipt.json"
+```
+
+Provide the intended `txid:vout` and expected owner, amount and state locally. The sender supplies the payment and actual parent Merkle packets. The wallet supplies the adopted regtest headers. The check independently replays all input Scripts, applies the approved policy, and reports inclusion depth and current spend status separately.
+
+## Testnet connection
+
+Configure a validating BSV testnet node reachable over loopback and a checkpoint picked independently of the payment sender. The checkpoint file uses `{"network":"testnet","height":...,"block_hash":"..."}` with the block ID in display order. Use the corresponding RPC authentication cookie.
+
+```sh
+"$working/spv-token" testnet-preflight --rpc-url "$TESTNET_RPC" \
+  --cookie "$TESTNET_COOKIE" --checkpoint "$TESTNET_CHECKPOINT"
+```
+
+For a receipt on testnet, select `--checkpoint`, `--rpc-url` and `--cookie` in place of `--headers`. Use a testnet policy and receipt. The CLI obtains the adopted headers at the proof heights from the configured validating node and checks the Merkle branches locally. It checks the sampled tip and receipt block IDs again before returning. A matching `gettxout` response yields a tip-scoped unspent observation. An absent observation remains unknown.
+
+For funded testnet transactions, pass the signed JSON produced by `assemble` to `testnet-submit --signed signed.json --policy policy.json --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" --checkpoint "$TESTNET_CHECKPOINT"`. The command checks the selected chain and actual companion and verifier funding locks before submission. The returned txid records node acceptance. Use the separate receipt verification path for confirmation. Funded public lifecycle acceptance is tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
+
+## 简体中文
+
+`spv-token` 可从仓库直接运行，也可打成独立可执行包。上面的 `demo --export` 复放 9 个归档动作，按原字节重新组装，并导出每个动作的策略、意图、签名、证明和收款凭证。新交易用 `prepare` 生成给签名器和出证器的请求，再用 `assemble` 检查全部输入和输出。测试网模式通过本机验证节点核对采用链和精确出点，公共链联测结果由 #233 单独验收。

@@ -1,0 +1,208 @@
+"""Read operator requests and run the Two-Slot application from one entry point."""
+
+import argparse
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from urllib.error import URLError
+
+from lifecycle import ACTIONS, Prepared, expected_output, integer, parse_policy, wire
+from shared.benchmark_validation import CONTEXT_PIN, chain_metadata
+from spv_payment import RegtestHeaderChain, read_packet
+
+
+def read(path):
+    with path.open(encoding="utf-8") as source:
+        return json.load(source)
+
+
+def write(path, value):
+    text = json.dumps(value, indent=2, sort_keys=True) + "\n"
+    if path is None:
+        sys.stdout.write(text)
+    else:
+        with path.open("x", encoding="utf-8") as output:
+            output.write(text)
+
+
+def pinned_engine():
+    version = chain_metadata()
+    if version["commit"] != CONTEXT_PIN:
+        raise ValueError("install the pinned chain-gang build in shared/requirements-chronicle.txt")
+    return version
+
+
+def receipt_result(payment, evidence):
+    return {
+        "outpoint": f"{payment.transaction.txid()}:{int.from_bytes(payment.outpoint[32:], 'little')}",
+        "script": "verified", "inclusion": "verified", "confirmations": payment.confirmations,
+        "current_spend": payment.spend_status.name.lower(), "fee_satoshis": payment.fee,
+        "evidence": evidence,
+    }
+
+
+def receive(config, expectation, chain, packet):
+    if packet["network"] != config["network"]:
+        raise ValueError("receipt and policy must name the same network")
+    policy = parse_policy(config)
+    payment = read_packet(chain, packet["payment"])
+    parents = tuple(read_packet(chain, p) for p in packet["parents"])
+    outpoint = expectation["outpoint"].split(":")
+    if len(outpoint) != 2 or not outpoint[1].isascii() or not outpoint[1].isdecimal():
+        raise ValueError("expected a txid:vout receipt")
+    txid, vout = wire(outpoint[0], 32)[::-1], integer(int(outpoint[1]), maximum=(1 << 32) - 1)
+    return policy.receive(chain, payment, parents, txid, vout, expected_output(policy, expectation),
+                          activation_height=integer(config["chronicle_activation_height"], maximum=(1 << 32) - 1))
+
+
+def verify(config, expectation, headers, packet):
+    if config["network"] != "regtest" or headers["network"] != "regtest":
+        raise ValueError("portable header-chain receipt verification requires the regtest profile")
+    chain = RegtestHeaderChain(tuple(wire(header, 80) for header in headers["headers"]))
+    received = receive(config, expectation, chain, packet)
+    return receipt_result(received, "caller-selected-regtest-headers")
+
+
+def action_arguments(parser):
+    parser.add_argument("action", choices=ACTIONS)
+    parser.add_argument("--policy", type=Path, required=True)
+    parser.add_argument("--intent", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
+
+
+def run_demo(archive, *, rebuild=False, export=None):
+    from lifecycle_archive import replay_results
+
+    result = {"profile": "two-slot-lifecycle", "network": "regtest", "engine": pinned_engine(),
+              "actions": {name: receipt_result(payment, "archived-regtest")
+                          for name, payment in replay_results(archive)}}
+    if not rebuild and export is None:
+        return result
+    from archive_operations import ArchiveOperations
+
+    operations = ArchiveOperations(archive)
+    material = {}
+    for name, row in result["actions"].items():
+        action, request, signatures, context, proof, original = operations.request(name)
+        prepared = Prepared.build(operations.policy, action, request)
+        transaction = prepared.assemble(operations.policy, signatures, proof, proof["public_signals"], context)
+        if transaction.serialize() != original.serialize():
+            raise ValueError(f"rebuilt {name} differs from archived signed bytes")
+        row["reassembled_archived_transaction"] = True
+        if export is not None:
+            headers, packet, expectation = operations.receipt_inputs(name, action, request, original,
+                                                                      prepared.policy.digest)
+            material[name] = {"intent": request, "proof": proof, "signatures": signatures, "context": context,
+                              "headers": headers, "receipt": packet, "expect": expectation, "action": action}
+    if export is not None:
+        with TemporaryDirectory(prefix=".spv-token-demo-", dir=export.parent) as temporary:
+            staging = Path(temporary) / "demo"
+            staging.mkdir()
+            write(staging / "policy.json", operations.policy)
+            for name, files in material.items():
+                target = staging / name
+                target.mkdir()
+                for label, data in files.items():
+                    write(target / f"{label}.json", data)
+            export.mkdir()  # Reserve a new destination and never overwrite an existing delivery.
+            try:
+                staging.rename(export)
+            except OSError:
+                export.rmdir()
+                raise
+    return result
+
+
+def main(project):
+    parser = argparse.ArgumentParser(prog="spv-token", description="BSV SPV Token lifecycle tooling")
+    commands = parser.add_subparsers(dest="command", required=True)
+    prepare = commands.add_parser("prepare", help="build an unsigned transaction and portable signing and proving requests")
+    action_arguments(prepare)
+    assemble = commands.add_parser("assemble", help="assemble and validate a transaction with external approvals and proof")
+    action_arguments(assemble)
+    assemble.add_argument("--signatures", type=Path, required=True)
+    assemble.add_argument("--proof", type=Path, required=True)
+    assemble.add_argument("--public-signals", type=Path, help="snarkjs public.json if signals are separate from the proof")
+    assemble.add_argument("--context", type=Path, required=True)
+    check = commands.add_parser("verify", help="verify an exact receipt against local regtest headers or a testnet node")
+    for flag in ("policy", "expect", "receipt"):
+        check.add_argument(f"--{flag}", type=Path, required=True)
+    chain_source = check.add_mutually_exclusive_group(required=True)
+    chain_source.add_argument("--headers", type=Path)
+    chain_source.add_argument("--checkpoint", type=Path)
+    check.add_argument("--rpc-url")
+    check.add_argument("--cookie", type=Path)
+    check.add_argument("--output", type=Path)
+    demo = commands.add_parser("demo", help="replay the archived nine-action Two-Slot lifecycle")
+    demo.add_argument("--archive", type=Path, default=project / "fixtures/two-slot-lifecycle-regtest")
+    demo.add_argument("--rebuild", action="store_true", help="reassemble all nine transactions with archived proofs")
+    demo.add_argument("--export", type=Path, help="rebuild and export operator inputs to a new directory")
+    demo.add_argument("--output", type=Path)
+    preflight = commands.add_parser("testnet-preflight", help="inspect a configured local BSV testnet RPC")
+    preflight.add_argument("--rpc-url", required=True)
+    preflight.add_argument("--cookie", type=Path, required=True)
+    preflight.add_argument("--checkpoint", type=Path, required=True)
+    preflight.add_argument("--output", type=Path)
+    submit = commands.add_parser("testnet-submit", help="submit an already assembled spend to the configured testnet node")
+    submit.add_argument("--rpc-url", required=True)
+    for flag in ("cookie", "checkpoint", "policy", "signed"):
+        submit.add_argument(f"--{flag}", type=Path, required=True)
+    submit.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.command in {"prepare", "assemble"}:
+            config = read(args.policy)
+            prepared = Prepared.build(config, args.action, read(args.intent))
+            if args.command == "prepare":
+                result = {"signing": prepared.signer_request(), "proving": prepared.proving_request()}
+            else:
+                engine = pinned_engine()
+                proof = read(args.proof)
+                signals = read(args.public_signals) if args.public_signals else proof["public_signals"]
+                transaction = prepared.assemble(config, read(args.signatures), proof, signals, read(args.context))
+                result = {"txid": transaction.txid(), "signed_transaction": transaction.serialize().hex(),
+                          "network": config["network"], "script": "verified", "engine": engine,
+                          "policy_digest": prepared.policy.digest.hex(),
+                          "inclusion": "unchecked", "current_spend": "unknown"}
+        elif args.command == "verify":
+            engine = pinned_engine()
+            config, expectation, packet = read(args.policy), read(args.expect), read(args.receipt)
+            if args.headers is not None:
+                if args.rpc_url or args.cookie:
+                    raise ValueError("RPC options require a testnet checkpoint")
+                result = verify(config, expectation, read(args.headers), packet)
+            else:
+                from testnet_rpc import AdoptedTestnetHeaders, TestnetNode
+
+                if config["network"] != "testnet" or not args.rpc_url or not args.cookie:
+                    raise ValueError("provide the testnet policy, RPC URL and cookie with the checkpoint")
+                node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
+                chain = AdoptedTestnetHeaders(node)
+                payment = receive(config, expectation, chain, packet)
+                vout = int.from_bytes(payment.outpoint[32:], "little")
+                observed = node.observe(payment.transaction, vout)
+                chain.ensure_snapshot()
+                result = {**node.report(), **receipt_result(payment, "validating-testnet-node"),
+                          "current_spend": observed}
+            result["engine"] = engine
+        elif args.command == "demo":
+            result = run_demo(args.archive, rebuild=args.rebuild, export=args.export)
+        elif args.command == "testnet-preflight":
+            from testnet_rpc import preflight_report
+
+            result = preflight_report(args.rpc_url, args.cookie, read(args.checkpoint))
+        else:
+            from testnet_rpc import TestnetNode
+
+            config = read(args.policy)
+            if config["network"] != "testnet":
+                raise ValueError("submission requires an explicitly configured testnet policy")
+            policy = parse_policy(config)
+            node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
+            result = node.submit(policy, read(args.signed))
+        write(args.output, result)
+    except (OSError, URLError, KeyError, IndexError, TypeError, ValueError, RuntimeError) as error:
+        print(f"spv-token: {error}", file=sys.stderr)
+        return 1
+    return 0

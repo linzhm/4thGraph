@@ -1,0 +1,2 @@
+-r ../../../shared/requirements-chronicle.txt
+ecdsa==0.19.2
