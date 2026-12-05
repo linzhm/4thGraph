@@ -143,6 +143,24 @@ python projects/spv-token/proofs/build_demo70_same_spend.py \
 
 The recipient replay starts from the locally selected bootstrap outpoint and replays all three actual spends. It checks the exact serialized parent and selected outpoint at every hop and the final recipient outputs. The receipt rejects a mismatched mint parent. Script rejects either the wrong mint signer or an altered mint output, and the first-payment circuit rejects a changed payment output. The receipt establishes the lineage using explicit local evidence. The first-payment proof authenticates its executing view. Issuance-root admission, recursive provenance, the other issuance allocation, default node performance and proof-enforcing continuation remain separate gates. The frozen detached receipt ABI continues to bind final txid and outpoint.
 
+### Re-spend an issued output with a second required proof
+
+`demo-70-issued-continuing-proof-v1` is a separate candidate. It repeats the #248 anchored 30-unit issuance with the new continuing token lock. Already-created #248 outputs have their original native lock bytes and cannot acquire a proof requirement through this test. The frozen detached receipt ABI and its txid/outpoint meaning stay intact.
+
+The candidate follows Two-Slot's split between holder and verifier inputs. The token input authenticates ForkID ALL, checks that it is the first of two ordered prevouts, and hashes the supplied canonical verifier parent to authenticate the second prevout and its exact approved locking Script field. It checks the holder's signature and reconstructs the complete ordered outputs with the same executing token code; the outputs therefore retain the verifier requirement. The second input independently checks a new BLS12-381 proof against four limbs computed in Script from the policy and the actual verifier-input preimage, with the funding signer's native authorization. The preimages bind both inputs to the same all-output commitment. The circuit checks ordered prevouts against the executing verifier outpoint and proves the view digest. Token quantities, owner state and exact successors are enforced by the token input's Script.
+
+The relation and its test VK are built before the verifier lock, then the token lock pins the serialized verifier Script field. The verified ordered output hash is a spend-time preimage field. No verifier- or VK-dependent successor hash enters the R1CS constants. This bounded fixture carries the explicit serialized verifier parent in the token witness and uses a separate synthetic verifier funding output for each proof.
+
+```sh
+python projects/spv-token/proofs/build_demo70_continuing_proof.py \
+  --toolchain "$LINKER_CHECKOUT" \
+  --circom "$CIRCOM" --snarkjs "$SNARKJS" --ptau "$PTAU" \
+  --ptau-sha256 5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4 \
+  --output "$reports/continuing-proof"
+```
+
+The same run records the trusted fixture anchor, actual issuance-right and mint transactions, first payment of 18 to Carol with 12 Alice change, and Carol's re-spend of that exact first vout to Dave. Both use the same test VK and produce individually verified proofs. Replaying the second payment with the verifier witness missing or the first proof substituted must reject. The receipt replays all actual token parents from its pinned synthetic root. This is a fresh proof at each spend. Recursive predecessor-proof verification, chain status, approval and general issuance remain separate.
+
 ## Isolated recipients and regtest
 
 Add both adapter checkouts to the same command to record the recipient and chain evidence. Pin [#225](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` and [#226](https://github.com/linzhm/4thGraph/pull/226) at `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119`.
