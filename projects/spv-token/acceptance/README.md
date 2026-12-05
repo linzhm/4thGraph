@@ -75,6 +75,21 @@ python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
 
 The same run records `proof-view.json` and links it from both summaries. Filling the verifier witness and then the other witness preserves the preimage. The wire txid and prospective detached receipt digest change, while the selected output stays byte-identical. Changing the other input's outpoint or sequence, or the unselected output's script or amount, changes the proof view. The inert example is neither signed nor executed as Script. Its result leaves the Demo-70 proof, Token Script and chain gates pending.
 
+### Replay the separate candidate lock
+
+`demo-70-executing-input-lock-candidate-v1` exercises one fixed 40 → 39 + 1 transfer. Its input is a synthetic 2,500-satoshi output with the candidate lock and the fixture R1 holder key. The two successors reuse the exact serialized outputs of the ordinary Demo-70 transfer. The candidate funds the entire payment from its single input and the successors use the original fixture locks. The input's token units are a fixture assumption. This slice checks the actual spend and fixed successor bytes.
+
+The [Forth source](token-lock-candidate.fth) uses the pinned toolchain's `pels-bind-digest` to authenticate the witnessed ForkID ALL preimage against the executing input using native `CHECKSIGVERIFY`. This reuses the input-authentication semantics of the historical Two-Slot path. The candidate uses the full lock as `scriptCode`. The shared single-input check compares the hash of the authenticated current outpoint with `hashPrevouts`. The amount check requires the actual previous 2,500 satoshis. Script extracts `hashOutputs` from the same authenticated preimage and checks `HASH256(candidate_profile_digest || hashOutputs)` against the compiled commitment. That profile digest identifies this test-only path, the frozen policy and the fixed successors. A separate native `CHECKSIG` requires R1's `0x41` holder signature over the actual transaction.
+
+```sh
+python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
+  --output "$reports/token-lock" --token-lock-candidate
+```
+
+The launcher compiles the lock and verifies the signed spends against their exact synthetic previous transactions. Two distinct previous outpoints with the same lock succeed. The controls supply a different profile, change the second output under a newly signed transaction, use the other accepted outpoint's preimage as context, use a different previous amount, or sign with the wrong holder key. All five controls must fail Script. The regular lifecycle, archive and optional host-only proof-view check retain their existing meanings.
+
+`token-lock-candidate.json` refers to the source build, both accepted spend requests and the five rejected spend requests. The prototype binds one fixed transition and runs without Groth16. A reusable lock still needs authenticated token lineage, successor policy continuity, broader action shapes and the approved proof path. The frozen detached receipt still uses the final signed txid and selected outpoint. A new protocol lock would be introduced through an explicitly authorized successor, and old outputs remain governed by their existing lock bytes.
+
 ## Isolated recipients and regtest
 
 Add both adapter checkouts to the same command to record the recipient and chain evidence. Pin [#225](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` and [#226](https://github.com/linzhm/4thGraph/pull/226) at `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119`.
@@ -120,4 +135,5 @@ SPV Token 作为 4thGraph 的验收应用。按上面的命令，用独立干净
 - **Demo-70 授权回放**从同一清单组装 11 笔主线交易及一笔独立的单输入无找零转移。合并实际消费两次转移各自的 `vout 0`，分别要求 Carol 与 Dave 的签名，错签名对照被拒。回执给出资产、策略摘要、精确出点和公共输入。当前链上脚本验的是授权，数量规则由应用与本地 Forth 核对。正式出证和同策略链上约束仍待接入。 [策略清单](lifecycle-profile.json) · [#230](https://github.com/linzhm/4thGraph/issues/230)
 - **历史证据**包括两笔交易各四个输入的路径回放、两个仅改证据引用的拒绝用例，以及历史双槽九个动作的 Script 执行。历史归档与新逻辑夹具各自使用不同策略，历史路径的总判定为 `partial`。
 - **同笔证明与收款回执**。历史双槽在 `vin 1` 验证 ForkID ALL 签名原像，另从业务字段重建 Groth16 声明。可选 ABI 实验验证填入惰性见证后原像保持不变，其他输入或未选输出变化则改变原像。分离式回执继续绑定最终签名后的实际 txid、vout 和输出字节。实际 Token 锁认证、正式证明和链状态仍待接入。 [实验命令](#replay-the-optional-experiment)
+- **独立候选锁**。现有 Forth 组件已在实际输入 Script 中认证 ForkID ALL 原像、单一前序出点、固定前序金额、候选 profile、完整有序输出与持有人签名。离线样例只覆盖一笔合成 40 → 39 + 1 固定转账，后继沿用原夹具锁。正式证明、代币谱系和链状态仍待接入。 [复现命令](#replay-the-separate-candidate-lock)
 - **独立红队关卡**优先复核两名冷收款人的验真和续证。分离式证明交接与链状态回放分别见 [#215](https://github.com/linzhm/4thGraph/issues/215) 和 [#216](https://github.com/linzhm/4thGraph/issues/216)。统一编译回放、WASM 组装和测量沿用 [#206](https://github.com/linzhm/4thGraph/issues/206)、[#205](https://github.com/linzhm/4thGraph/issues/205) 和 [#208](https://github.com/linzhm/4thGraph/issues/208)。应用发布仍为 `pending`。
