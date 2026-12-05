@@ -29,9 +29,11 @@ def export_management_operations(out, report):
         return push[1:-1].hex()
 
     operations = {}
-    for name, action, role in (("first-payment", "transfer", "holder"), ("freeze-carol", "freeze", "manager"),
-                               ("unfreeze-carol", "unfreeze", "manager"),
-                               ("restored-holder-transfer", "transfer", "holder")):
+    stages = [("first-payment", "transfer", "holder"), ("freeze-carol", "freeze", "manager"),
+              ("unfreeze-carol", "unfreeze", "manager"), ("restored-holder-transfer", "transfer", "holder")]
+    if "burn" in report:
+        stages += [("partial-burn", "burn", "holder"), ("full-burn", "burn", "holder")]
+    for name, action, role in stages:
         request = read(out / report["cases"][name]["spend_request"])
         signed = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
         token, verifier = signed.inputs
@@ -44,6 +46,9 @@ def export_management_operations(out, report):
         if action == "transfer":
             state = signed.outputs[0].script[1:35]
             intent["recipient"] = {"owner": state[:33].hex(), "units": state[33]}
+        elif action == "burn":
+            burn_stage = "partial" if name == "partial-burn" else "full"
+            intent["burn"] = {"units": report["burn"][burn_stage]["burned_units"]}
         material = {"action": action, "intent": intent,
                     "signatures": {role: der(token_signature), "sponsor": der(sponsor_signature)},
                     "proof": {"packet": packet[3:].hex(), "public_signals": read(out / f"{name}.public.json")},
@@ -85,7 +90,7 @@ def run(args):
     if args.regtest:
         from demo70_regtest import ManagedRegtest
 
-        regtest = ManagedRegtest(profile["bootstrap_sats"], VERIFIER_SATS)
+        regtest = ManagedRegtest(profile["bootstrap_sats"], VERIFIER_SATS, verifier_outputs=6 if args.include_burns else 4)
     identity = bytes.fromhex(digest(profile))
     sponsor = fixture_key(profile["proof_funding_role"])
     sponsor_pubkey = sponsor.verifying_key.to_string("compressed")
@@ -205,7 +210,7 @@ def run(args):
         if regtest:
             if expected == "accepted":
                 regtest.include(name, signed, parents, height=height)
-            elif name == "frozen-holder-transfer":
+            elif name in {"frozen-holder-transfer", "full-burn-wrong-record"}:
                 regtest.reject(name, signed)
         cases[name] = {"spend_request": f"{name}.input.json", "script": expected, "txid": signed.txid(),
                        "prevout": Outpoint(parent.txid_wire(), 0).text(),
@@ -221,28 +226,27 @@ def run(args):
         cases[name].update(proof_sha256=proof_sha, witness_and_prove_seconds=elapsed)
         return signed, packet
 
-    holder = profile["recipient"]
-    first_material = build_transfer(mint, profile["mint_holder"], holder, 30, 18, 1)
-    first, first_proof = prove_spend("first-payment", mint, first_material, 6)
-    ordered = ["genesis-right", "authorized-mint", "first-payment"]
-    terminal = [{"outpoint": Outpoint(first.txid_wire(), 1).text(), "units": 12}]
-
-    if args.burn_lifecycle:
-        partial_outputs = burn_outputs(first, holder, 18, 9, 9)
-        partial_material = build_spend(first, holder, 18, b"\x09", partial_outputs, 2)
-        partial, _ = prove_spend("partial-burn", first, partial_material, 7)
+    def prove_burn_pair(parent, holder, height, seed):
+        partial_outputs = burn_outputs(parent, holder, 18, 9, 9)
+        partial_material = build_spend(parent, holder, 18, b"\x09", partial_outputs, seed)
+        partial, _ = prove_spend("partial-burn", parent, partial_material, height)
+        if regtest:
+            wallet_views["partial-burn"] = regtest.wallet_view(partial, 1)
+            wallet_views["dave-remainder"] = regtest.wallet_view(partial, 0)
         full_outputs = burn_outputs(partial, holder, 9, 9, 9)
-        full_material = build_spend(partial, holder, 9, b"\x09", full_outputs, 3)
-        full, _ = prove_spend("full-burn", partial, full_material, 8)
-        replay("full-burn-missing-proof", partial, full_material, 8, b"", expected="rejected")
+        full_material = build_spend(partial, holder, 9, b"\x09", full_outputs, seed + 1)
         wrong_outputs = burn_outputs(partial, holder, 9, 9, 8)
-        wrong_record = build_spend(partial, holder, 9, b"\x09", wrong_outputs, 3)
-        prove_spend("full-burn-wrong-record", partial, wrong_record, 8, expected="rejected")
+        wrong_record = build_spend(partial, holder, 9, b"\x09", wrong_outputs, seed + 1)
+        prove_spend("full-burn-wrong-record", partial, wrong_record, height + 1, expected="rejected")
         cases["full-burn-wrong-record"]["rejected_input_index"] = 0
+        full, _ = prove_spend("full-burn", partial, full_material, height + 1)
+        replay("full-burn-missing-proof", partial, full_material, height + 1, b"", expected="rejected")
         require(partial.outputs == partial_outputs and full.outputs == full_outputs,
                 "accepted burn spend outputs differ from fixture")
-        ordered += ["partial-burn", "full-burn"]
-        burn = {"issued_units": 30, "burned_units": 18, "outstanding_units": 12,
+        if regtest:
+            wallet_views["full-burn"] = regtest.wallet_view(full, 1)
+            wallet_views["dave-remainder-spent"] = regtest.wallet_view(partial, 0, spender=full)
+        return {"issued_units": 30, "burned_units": 18, "outstanding_units": 12,
                 "partial": {"input_units": 18, "burned_units": 9, "continuing_units": 9,
                             "continuing_outpoint": Outpoint(partial.txid_wire(), 0).text(),
                             "record_outpoint": Outpoint(partial.txid_wire(), 1).text()},
@@ -250,6 +254,17 @@ def run(args):
                          "refund_outpoint": Outpoint(full.txid_wire(), 0).text(),
                          "refund_satoshis": full.outputs[0].value,
                          "record_outpoint": Outpoint(full.txid_wire(), 1).text()}}
+
+    holder = profile["recipient"]
+    first_material = build_transfer(mint, profile["mint_holder"], holder, 30, 18, 1)
+    first, first_proof = prove_spend("first-payment", mint, first_material, 6)
+    ordered = ["genesis-right", "authorized-mint", "first-payment"]
+    terminal = [{"outpoint": Outpoint(first.txid_wire(), 1).text(), "units": 12}]
+
+    burn = None
+    if args.burn_lifecycle:
+        burn = prove_burn_pair(first, holder, 7, 2)
+        ordered += ["partial-burn", "full-burn"]
     elif args.management_lifecycle:
         if regtest:
             wallet_views["carol-received"] = regtest.wallet_view(first, 0)
@@ -288,7 +303,13 @@ def run(args):
                       "frozen_outpoint": Outpoint(frozen.txid_wire(), 0).text(),
                       "restored_outpoint": Outpoint(restored.txid_wire(), 0).text(),
                       "onward_outpoint": Outpoint(onward.txid_wire(), 0).text()}
-        terminal.insert(0, {"outpoint": management["onward_outpoint"], "units": 18})
+        if args.include_burns:
+            burn = prove_burn_pair(onward, "dave", 10, 5)
+            ordered += ["partial-burn", "full-burn"]
+            if regtest:
+                wallet_views["alice-retained"] = regtest.wallet_view(first, 1)
+        else:
+            terminal.insert(0, {"outpoint": management["onward_outpoint"], "units": 18})
     else:
         second_material = build_transfer(first, holder, "dave", 18, 18, 2)
         second, _ = prove_spend("second-payment", first, second_material, 7)
@@ -325,9 +346,13 @@ def run(args):
         "recursive_predecessor_proof": "not_run", "cases": cases,
     }
     if args.burn_lifecycle:
-        report.update(scope="isolated same-policy partial and full burn test", burn=burn)
+        report["scope"] = "isolated same-policy partial and full burn test"
+    if burn is not None:
+        report["burn"] = burn
     if args.management_lifecycle:
-        report.update(scope="isolated same-policy freeze, unfreeze and holder re-spend test", management=management,
+        scope = "isolated managed issuance through partial and full burn" if burn else (
+            "isolated same-policy freeze, unfreeze and holder re-spend test")
+        report.update(scope=scope, management=management,
                       operator_operations=export_management_operations(out, report))
     if regtest:
         for name, view in wallet_views.items():
@@ -346,10 +371,12 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--burn-lifecycle", action="store_true", help="exercise partial and full burn under one proof policy")
     mode.add_argument("--management-lifecycle", action="store_true", help="exercise manager and holder transitions")
+    parser.add_argument("--include-burns", action="store_true", help="burn the managed recipient's coin in two steps")
     parser.add_argument("--regtest", action="store_true", help="fund and mine the management fixture on an isolated regtest")
     args = parser.parse_args()
     try:
         require(not args.regtest or args.management_lifecycle, "regtest requires --management-lifecycle")
+        require(not args.include_burns or args.management_lifecycle, "include-burns requires --management-lifecycle")
         require(command("git", "rev-parse", "HEAD", cwd=args.toolchain).strip() == LINKER
                 and not command("git", "status", "--porcelain", cwd=args.toolchain).strip(),
                 "use the clean pinned #240 linker checkout")

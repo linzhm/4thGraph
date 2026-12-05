@@ -14,14 +14,14 @@ from spv_regtest import header_chain, included_packet
 
 
 class ManagedRegtest:
-    def __init__(self, anchor_sats, verifier_sats):
+    def __init__(self, anchor_sats, verifier_sats, *, verifier_outputs=4):
         self.fixture = Regtest(os.environ["REGTEST_URL"], Path(os.environ["REGTEST_COOKIE"]))
         self.rpc = self.fixture.node
         if self.rpc.call("getconnectioncount") or self.rpc.call("getblockcount"):
             raise ValueError("use a fresh peerless BSV regtest for the managed demo")
         coinbase = self.rpc.fund(self.fixture.address)
         fee = 1_000
-        allocations = (anchor_sats + fee, *((verifier_sats + 2_000,) * 4))
+        allocations = (anchor_sats + fee, *((verifier_sats + 2_000,) * verifier_outputs))
         reserve = coinbase.outputs[0].value - sum(allocations) - fee
         if reserve <= 0:
             raise ValueError("regtest subsidy is insufficient for the demo")
