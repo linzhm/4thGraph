@@ -4,12 +4,21 @@ use std::io::Write;
 use std::time::Instant;
 
 use bincode::Options;
-use demo70_payment_binding::{bind, Claim, Parameters};
+use demo70_payment_binding::lineage::{Journal, Lineage, Policy, Step};
+use demo70_payment_binding::{bind, Claim, Outpoint, Parameters};
 use hex::FromHex;
 use risc0_binfmt::{compute_image_id, ProgramBinary};
 use risc0_zkos_v1compat::V1COMPAT_ELF;
 use risc0_zkvm::{default_executor, default_prover, sha::Digest, ExecutorEnv, ProverOpts, Receipt};
 use serde_json::json;
+
+#[derive(serde::Deserialize)]
+struct ReceivedCoin {
+    policy_sha256: [u8; 32],
+    outpoint: Outpoint,
+    owner: Vec<u8>,
+    units: u8,
+}
 
 fn codec() -> impl Options {
     bincode::DefaultOptions::new()
@@ -49,7 +58,20 @@ fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
         [mode, elf, raw, parameters, expected] if mode == "execute" => {
             execute(elf, raw, parameters, expected)?;
         }
-        _ => return Err("use host-check TX PARAMS EXPECTED, execute GUEST TX PARAMS EXPECTED, prove GUEST TX PARAMS EXPECTED RECEIPT, or verify IMAGE EXPECTED RECEIPT".into()),
+        [mode, elf, policy, wire, prior, expected, out] if mode == "issue-lineage" || mode == "renew-lineage" => {
+            prove_lineage(mode, elf, policy, wire, prior, expected, out)?;
+        }
+        [mode, image, expected, packet] if mode == "verify-lineage" => {
+            let image = Digest::from_hex(image)?;
+            let expected = serde_json::from_slice(&fs::read(expected)?)?;
+            let receipt = codec().deserialize(&fs::read(packet)?)?;
+            verify_lineage(image, &expected, &receipt)?;
+            println!("{}", json!({"scope": "consensus-anchored-demo70-lineage", "verified": true}));
+        }
+        [mode, image, expected, packet] if mode == "verify-received-lineage" => {
+            verify_received_lineage(image, expected, packet)?;
+        }
+        _ => return Err("use verify-lineage IMAGE EXPECTED RECEIPT, issue-lineage GUEST POLICY MINT RIGHT EXPECTED RECEIPT, renew-lineage GUEST POLICY PAYMENT PRIOR EXPECTED RECEIPT, or the payment-binding execute, prove and verify commands".into()),
     }
     Ok(())
 }
@@ -116,6 +138,112 @@ fn prove(
         json!({"scope": "payment-wire-and-forkid-binding", "proof_generated": true,
         "guest_image_id": id.to_string(), "wire_bytes": wire_bytes, "receipt_bytes": receipt.len(),
         "user_cycles": info.stats.user_cycles, "segments": info.stats.segments, "prove_seconds": elapsed})
+    );
+    Ok(())
+}
+
+fn verify_lineage(
+    image: Digest,
+    expected: &Lineage,
+    receipt: &Receipt,
+) -> Result<(), Box<dyn Error>> {
+    receipt.verify(image)?;
+    let published: Journal = receipt.journal.decode()?;
+    if published.image_id != <[u8; 32]>::from(image) || published.lineage != *expected {
+        return Err("receipt does not prove the locally expected lineage statement".into());
+    }
+    Ok(())
+}
+
+fn verify_received_lineage(
+    image: &str,
+    expected: &str,
+    packet: &str,
+) -> Result<(), Box<dyn Error>> {
+    let image = Digest::from_hex(image)?;
+    let expected: ReceivedCoin = serde_json::from_slice(&fs::read(expected)?)?;
+    let receipt: Receipt = codec().deserialize(&fs::read(packet)?)?;
+    receipt.verify(image)?;
+    let journal: Journal = receipt.journal.decode()?;
+    let coin = &journal.lineage.coin;
+    if journal.image_id != <[u8; 32]>::from(image)
+        || journal.lineage.policy_sha256 != expected.policy_sha256
+        || coin.outpoint != expected.outpoint
+        || coin.owner != expected.owner
+        || coin.units != expected.units
+    {
+        return Err(
+            "receipt does not prove the locally expected token output under the approved policy"
+                .into(),
+        );
+    }
+    println!(
+        "{}",
+        json!({"scope": "consensus-anchored-demo70-lineage", "verified": true,
+        "coin": coin, "transfer_count": journal.lineage.transfer_count})
+    );
+    Ok(())
+}
+
+fn prove_lineage(
+    mode: &str,
+    elf: &str,
+    policy: &str,
+    wire: &str,
+    prior: &str,
+    expected: &str,
+    out: &str,
+) -> Result<(), Box<dyn Error>> {
+    let policy: Policy = serde_json::from_slice(&fs::read(policy)?)?;
+    let expected: Lineage = serde_json::from_slice(&fs::read(expected)?)?;
+    let program = ProgramBinary::new(&fs::read(elf)?, V1COMPAT_ELF).encode();
+    let id = compute_image_id(&program)?;
+    let wire = fs::read(wire)?;
+    let mut builder = ExecutorEnv::builder();
+    let (step, right) = if mode == "issue-lineage" {
+        (Step::Issue, fs::read(prior)?)
+    } else {
+        let assumption: Receipt = codec().deserialize(&fs::read(prior)?)?;
+        assumption.verify(id)?;
+        let predecessor: Journal = assumption.journal.decode()?;
+        if predecessor.image_id != <[u8; 32]>::from(id) {
+            return Err("predecessor journal uses a different approved image".into());
+        }
+        builder.add_assumption(assumption);
+        (
+            Step::Transfer {
+                vout: expected.coin.outpoint.vout,
+                predecessor,
+            },
+            Vec::new(),
+        )
+    };
+    builder
+        .write(&(
+            <[u8; 32]>::from(id),
+            policy,
+            step,
+            u32::try_from(wire.len())?,
+            u32::try_from(right.len())?,
+        ))?
+        .write_slice(&wire)
+        .write_slice(&right);
+    let start = Instant::now();
+    let info =
+        default_prover().prove_with_opts(builder.build()?, &program, &ProverOpts::succinct())?;
+    let duration = start.elapsed().as_secs_f64();
+    verify_lineage(id, &expected, &info.receipt)?;
+    let receipt = codec().serialize(&info.receipt)?;
+    OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(out)?
+        .write_all(&receipt)?;
+    println!(
+        "{}",
+        json!({"scope": "consensus-anchored-demo70-lineage", "verified": true,
+        "guest_image_id": id.to_string(), "receipt_bytes": receipt.len(), "transfer_count": expected.transfer_count,
+        "user_cycles": info.stats.user_cycles, "segments": info.stats.segments, "prove_seconds": duration})
     );
     Ok(())
 }

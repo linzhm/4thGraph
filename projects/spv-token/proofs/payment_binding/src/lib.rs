@@ -6,6 +6,8 @@ use alloc::vec::Vec;
 use risc0_zkvm::sha::{Impl, Sha256};
 use serde::{Deserialize, Serialize};
 
+pub mod lineage;
+
 // The managed profile has one token input and one proof-companion input.
 // Limit the experiment to the current transaction shape and a bounded frame.
 pub const MAX_WIRE_BYTES: usize = 1_000_000;
@@ -19,7 +21,7 @@ pub struct Parameters {
     pub verifier_script_code: Vec<u8>,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outpoint {
     pub txid_wire: [u8; 32],
     pub vout: u32,
@@ -84,13 +86,18 @@ impl<'a> Cursor<'a> {
     }
 
     fn input(&mut self) -> Result<(Outpoint, [u8; 4]), &'static str> {
+        let (outpoint, sequence, _) = self.signed_input()?;
+        Ok((outpoint, sequence))
+    }
+
+    fn signed_input(&mut self) -> Result<(Outpoint, [u8; 4], &'a [u8]), &'static str> {
         let outpoint = Outpoint {
             txid_wire: self.array()?,
             vout: u32::from_le_bytes(self.array()?),
         };
         let script_len = self.compact()?;
-        self.take(script_len)?;
-        Ok((outpoint, self.array()?))
+        let script = self.take(script_len)?;
+        Ok((outpoint, self.array()?, script))
     }
 }
 
