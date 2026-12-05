@@ -183,7 +183,7 @@ def load_evidence_draft(checkout, module):
 
 
 def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest, *,
-                        proof_view=None, token_lock_candidate=False):
+                        proof_view=None, token_lock_candidate=False, token_lock_successors=False):
     profile = json.loads((ROOT / "lifecycle-profile.json").read_bytes())
     sys.path.insert(0, str(toolchain / "src"))
     try:
@@ -198,6 +198,9 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
 
         if token_lock_candidate:
             from token_lock_fixture import check_token_lock
+
+        if token_lock_successors:
+            from token_successors_fixture import check_token_successors
 
         evidence = regtest = None
         if isolated_regtest:
@@ -230,6 +233,11 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
                 f"{name}: unexpected demo authorization verdict")
         return f"demo-{name}.json"
 
+    def build_lock(name, source, entry, bindings):
+        parameters = [arg for key, value in bindings.items() for arg in ("--bind-bytes", f"{key}={value.hex()}")]
+        return cli_report(toolchain, output, name, "build", ROOT / source, "--kind", "script-builder",
+                          "--entry", entry, *parameters)
+
     result = assemble(profile, replay, evidence, regtest)
     require(result["remaining"] == {"split-a-change": 12, "split-b-change": 13, "merge-change": 5, "r1-change": 1},
             "demo replay must leave the four expected token outputs")
@@ -243,9 +251,7 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
                                            "scope": receipt["scope"]}
     if token_lock_candidate:
         def compile_lock(bindings):
-            parameters = [arg for name, value in bindings.items() for arg in ("--bind-bytes", f"{name}={value.hex()}")]
-            return cli_report(toolchain, output, "token-lock-build", "build", ROOT / "token-lock-candidate.fth",
-                              "--kind", "script-builder", "--entry", "candidate-token-lock", *parameters)
+            return build_lock("token-lock-build", "token-lock-candidate.fth", "candidate-token-lock", bindings)
 
         reference = json.loads((output / "demo-transfer.input.json").read_bytes())
         lock_evidence = check_token_lock(profile, reference, compile_lock, replay)
@@ -253,6 +259,15 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
         write_json(output / "token-lock-candidate.json", lock_evidence)
         result["token_lock_candidate"] = {"report": "token-lock-candidate.json",
                                           "status": lock_evidence["status"], "scope": lock_evidence["scope"]}
+    if token_lock_successors:
+        def compile_code(name, identity):
+            return build_lock(name, "token-successors.fth", "continuing-token-code", {"policy-digest": identity})
+
+        successor_evidence = check_token_successors(profile["policy"], compile_code, replay)
+        successor_evidence["fixture_sha256"] = sha256((ROOT / "token_successors_fixture.py").read_bytes()).hexdigest()
+        write_json(output / "token-lock-successors.json", successor_evidence)
+        result["token_lock_successors"] = {"report": "token-lock-successors.json", "status": successor_evidence["status"],
+                                           "scope": successor_evidence["scope"]}
     write_json(output / "demo-profile.json", result)
     write_human_summary(output, result)
     summary = {"policy_sha256": result["policy_sha256"], "scope": result["scope"],
@@ -262,6 +277,8 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
         summary["proof_view_experiment"] = result["proof_view_experiment"]
     if token_lock_candidate:
         summary["token_lock_candidate"] = result["token_lock_candidate"]
+    if token_lock_successors:
+        summary["token_lock_successors"] = result["token_lock_successors"]
     return summary
 
 
@@ -290,11 +307,15 @@ def write_human_summary(output, profile):
         lines.extend(["", "The optional fixed candidate lock passed independent Script replay. See "
                       "`token-lock-candidate.json` for exact prevouts, profiles, output commitments "
                       "and rejection controls. The experiment uses a separate synthetic parent."])
+    if "token_lock_successors" in profile:
+        lines.extend(["", "The separate continuing-lock candidate passed Script replay for a payment and for "
+                      "both re-spends of its actual outputs. See `token-lock-successors.json` for the "
+                      "same-policy Script code, exact outpoints and rejection controls."])
     (output / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False, *,
-        proof_view=None, token_lock_candidate=False):
+        proof_view=None, token_lock_candidate=False, token_lock_successors=False):
     def git(*arguments):
         return subprocess.check_output(["git", "-C", str(toolchain), *arguments], text=True).strip()
 
@@ -320,7 +341,8 @@ def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_
         "model": check_model(toolchain, output),
         "conservation": check_conservation(toolchain, output),
         "demo_profile": replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest,
-                                            proof_view=proof_view, token_lock_candidate=token_lock_candidate),
+                                            proof_view=proof_view, token_lock_candidate=token_lock_candidate,
+                                            token_lock_successors=token_lock_successors),
         "archived_path": check_archived_path(toolchain, output),
         "archived_actions": replay_archived_actions(toolchain, output, archive_bytes),
         "application_release": "pending",
@@ -350,6 +372,8 @@ def main():
     parser.add_argument("--proof-view-package-sha256", help="independently pinned digest of the test manifest")
     parser.add_argument("--token-lock-candidate", action="store_true",
                         help="replay the separate fixed transfer candidate lock through native Script")
+    parser.add_argument("--token-lock-successors", action="store_true",
+                        help="replay both actual successor outputs of the separate continuing lock through native Script")
     args = parser.parse_args()
     if (args.proof_view_package is None) != (args.proof_view_package_sha256 is None):
         parser.error("--proof-view-package and --proof-view-package-sha256 must be supplied together")
@@ -357,7 +381,7 @@ def main():
     try:
         result = run(args.toolchain.resolve(), args.output.resolve(), args.chain_toolchain,
                      args.proof_toolchain, args.isolated_regtest, proof_view=proof_view,
-                     token_lock_candidate=args.token_lock_candidate)
+                     token_lock_candidate=args.token_lock_candidate, token_lock_successors=args.token_lock_successors)
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
