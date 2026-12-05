@@ -42,7 +42,8 @@ class TestnetNode:
         chain = self.rpc("getblockchaininfo")
         if chain["chain"] != "test":
             raise ValueError("RPC node is not on testnet")
-        self.version = self.rpc("getnetworkinfo")["subversion"]
+        self.network_info = self.rpc("getnetworkinfo")
+        self.version = self.network_info["subversion"]
         if "Bitcoin SV" not in self.version:
             raise ValueError("RPC node is not running Bitcoin SV")
         self.height = integer(chain["blocks"], maximum=MAX_HEIGHT)

@@ -128,7 +128,16 @@ With a connected node, add `--probe` to verify a known transaction at any height
 
 For a receipt on testnet, select `--checkpoint`, `--rpc-url` and `--cookie` in place of `--headers`. Use a testnet policy and receipt. The CLI obtains the adopted headers at the proof heights from the configured validating node and checks the Merkle branches locally. It checks the sampled tip and receipt block IDs again before returning. A matching `gettxout` response yields a tip-scoped unspent observation. An absent observation remains unknown.
 
-For funded testnet transactions, pass the signed JSON produced by `assemble` to `testnet-submit --signed signed.json --policy policy.json --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" --checkpoint "$TESTNET_CHECKPOINT"`. The command checks the selected chain and actual companion and verifier funding locks before submission. The returned txid records node acceptance. Use the separate receipt verification path for confirmation. Funded public lifecycle acceptance is tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
+For a managed receipt, use `verify-lineage` with the ordered requests and a testnet policy. Add `--receipt` with a `spv-token.testnet-probe/1` file for the exact final transaction and pass the same RPC and checkpoint flags. The CLI checks the replay height, signed transaction bytes, and inclusion at the adopted node tip. Add `--spending-proof` with a second probe when the exact output was later spent. The result attributes the state to the current node observation or the included spending proof.
+
+```sh
+"$working/spv-token" testnet-submit --check-only --signed signed.json --policy policy.json \
+  --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" --checkpoint "$TESTNET_CHECKPOINT"
+```
+
+Use `--check-only` for a managed transaction before submission. The CLI checks both actual funding outputs at the sampled tip and calls the node's read-only `verifyscript`, using its configured limits and flags. It reports the observed relay and mempool fee rates, exact transaction fee and bytes, and per-input Script results. A timeout or rejected Script exits with status 1 and retains the JSON report. Mempool acceptance and mined inclusion are separate checks.
+
+Use `testnet-submit` for an explicitly assembled, funded transaction. It supports both the Two-Slot layout and the managed profile. The returned txid records node acceptance. Use the applicable receipt verification command for confirmation. Funded public lifecycle acceptance is tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
 
 ## 简体中文
 

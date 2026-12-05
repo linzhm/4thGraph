@@ -139,6 +139,11 @@ def main(project):
     for flag in ("policy", "expect"):
         lineage.add_argument(f"--{flag}", type=Path, required=True)
     lineage.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat in lineage order")
+    lineage.add_argument("--receipt", type=Path, help="managed token inclusion proof on the configured testnet node")
+    lineage.add_argument("--spending-proof", type=Path, help="optional inclusion proof of the exact output's spender")
+    lineage.add_argument("--checkpoint", type=Path)
+    lineage.add_argument("--rpc-url")
+    lineage.add_argument("--cookie", type=Path)
     lineage.add_argument("--output", type=Path)
     wallet = commands.add_parser("wallet", help="store, restore and spend from exact verified token receipts")
     wallet_commands = wallet.add_subparsers(dest="wallet_command", required=True)
@@ -173,8 +178,10 @@ def main(project):
     submit.add_argument("--rpc-url", required=True)
     for flag in ("cookie", "checkpoint", "policy", "signed"):
         submit.add_argument(f"--{flag}", type=Path, required=True)
+    submit.add_argument("--check-only", action="store_true", help="check managed funding and node Scripts without submission")
     submit.add_argument("--output", type=Path)
     args = parser.parse_args()
+    status = 0
     try:
         if args.command in {"prepare", "assemble"}:
             from managed_lifecycle import ManagedPrepared
@@ -219,7 +226,21 @@ def main(project):
             from proof_lineage import verify_lineage
 
             engine = pinned_engine()
-            result = verify_lineage(read(args.policy), read(args.expect), [read(path) for path in args.spend_request])
+            config = read(args.policy)
+            expected = read(args.expect)
+            requests = [read(path) for path in args.spend_request]
+            node_arguments = args.receipt, args.checkpoint, args.rpc_url, args.cookie
+            if all(node_arguments):
+                from managed_testnet import live_receipt
+                from testnet_rpc import TestnetNode
+
+                node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
+                spending = read(args.spending_proof) if args.spending_proof else None
+                result = live_receipt(node, config, expected, requests, read(args.receipt), spending)
+            elif any(node_arguments) or args.spending_proof:
+                raise ValueError("live lineage verification requires the receipt, checkpoint, RPC URL and cookie")
+            else:
+                result = verify_lineage(config, expected, requests)
             result["engine"] = engine
         elif args.command == "wallet":
             from wallet_store import import_coin, prepare_payment, show_coin
@@ -249,16 +270,27 @@ def main(project):
             else:
                 raise ValueError("provide both the RPC URL and cookie or a transaction probe at the checkpoint")
         else:
+            from managed_testnet import submit_managed
+            from proof_lineage import POLICY_SCHEMA as LINEAGE_POLICY_SCHEMA
             from testnet_rpc import TestnetNode
 
             config = read(args.policy)
             if config["network"] != "testnet":
                 raise ValueError("submission requires an explicitly configured testnet policy")
-            policy = parse_policy(config)
-            node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
-            result = node.submit(policy, read(args.signed))
+            signed = read(args.signed)
+            if config["schema"] == LINEAGE_POLICY_SCHEMA:
+                node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
+                result = submit_managed(node, config, signed, check_only=args.check_only)
+                if args.check_only and result["node_script"] in ("rejected", "timeout"):
+                    status = 1
+            elif args.check_only:
+                raise ValueError("node Script precheck requires a managed Demo-70 policy")
+            else:
+                policy = parse_policy(config)
+                node = TestnetNode(args.rpc_url, args.cookie, read(args.checkpoint))
+                result = node.submit(policy, signed)
         write(args.output, result)
     except (OSError, URLError, KeyError, IndexError, TypeError, ValueError, RuntimeError, SQLiteError) as error:
         print(f"spv-token: {error}", file=sys.stderr)
         return 1
-    return 0
+    return status
