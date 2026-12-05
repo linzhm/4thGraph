@@ -101,7 +101,10 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--template", help="limit the replay to one project template")
     parser.add_argument("--turnover", action="store_true", help="mine one same-template payment before exit")
+    parser.add_argument("--spend-fee-sats", type=int, default=SPEND_FEE, help="fee per spend in the replay")
     args = parser.parse_args()
+    if not 0 <= args.spend_fee_sats < COIN_VALUE:
+        parser.error("spend fee must be nonnegative and smaller than one fixture deposit")
     profile = os.environ.get("SCRIPT_LAB_REGTEST_PROFILE")
     if profile not in {"default", "raised"}:
         parser.error("run through tools/verify_node.sh --profile default or raised")
@@ -124,7 +127,8 @@ def main():
         for name, template in templates.items():
             for mode in (0x41, 0x61):
                 label = f"{args.project}/{name}/{mode:02x}"
-                cases[label] = admission_case(node, template, label, mode, Path(temp), turnover=args.turnover)
+                cases[label] = admission_case(node, template, label, mode, Path(temp), turnover=args.turnover,
+                                              spend_fee=args.spend_fee_sats)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     dump_json(args.output, {"schema_version": 1, "profile": profile, "bsv_node_version": node.version,
                             "project": args.project, "chain_gang": meta,
@@ -135,7 +139,7 @@ def main():
                                 "genesisactivationheight": 1, "chronicleactivationheight": 2,
                                 "excessiveblocksize": 1_000_000_000, "maxstackmemoryusageconsensus": 100_000_000,
                             },
-                            "minminingtxfee": "0.000005", "spend_fee_sats": SPEND_FEE, "cases": cases})
+                            "minminingtxfee": "0.000005", "spend_fee_sats": args.spend_fee_sats, "cases": cases})
 
 
 if __name__ == "__main__":

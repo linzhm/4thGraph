@@ -2,7 +2,7 @@
 
 [简体中文](sdk.zh-CN.md) · [Developer guide](developer.en.md#sdk) · [Wallet quickstart](../../../sdk/README.md)
 
-Use the expected raw public key to create and recognize the canonical lock. The key determines the parameter set, and an explicit template must match it. Pass the exact 32-byte payload to Pure ML-DSA with empty context. The SDK verifies the signature before assembling the unlocking script. Public fixtures require OpenSSL 3.5 or later. Set `ML_DSA_OPENSSL` if your executable is outside PATH.
+Use the raw public key to create the canonical lock from the precompiled template. The key determines the parameter set, and an explicit template must match it. Pass the exact 32-byte payload to Pure ML-DSA with empty context. The SDK verifies the signature before assembling the unlocking script. Public fixtures require OpenSSL 3.5 or later. Set `ML_DSA_OPENSSL` if your executable is outside PATH.
 
 | Template and signer algorithm | Raw public key (B) | Raw signature (B) |
 | --- | ---: | ---: |
@@ -42,6 +42,8 @@ const signedHex = wallet.signPayment({
 ```
 
 Use `signInput` for a prepared transaction. Supply the transaction, its input index and the corresponding prevout. See the [call table](../../../sdk/docs/reference.md#calls-and-data) for the matching Rust, Go, and Python interfaces.
+
+For read-only recognition, call `wallet.recognize({ script })` to obtain the embedded `publicKey` and `templateSha256` alongside the project and template names. Pass `publicKey` to also check against a key you already trust. Signing always takes the expected key and checks that its canonical lock matches the prevout. [Template layout and verification](developer.en.md#payment-templates)
 
 <a name="otda"></a>
 

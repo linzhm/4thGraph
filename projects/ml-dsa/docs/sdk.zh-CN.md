@@ -2,7 +2,7 @@
 
 [English](sdk.en.md) · [开发指南](developer.zh-CN.md#sdk) · [统一钱包接入](../../../sdk/README.zh-CN.md)
 
-用预期的原始公钥创建和识别标准锁定脚本。公钥确定参数集，显式指定的模板必须与公钥匹配。将 SDK 提供的 32 字节原样作为消息交给纯模式 ML-DSA，使用空上下文。SDK 验签后再组装解锁脚本。公开夹具生成需要 OpenSSL 3.5 或以上版本。若可执行文件不在 PATH，设置 `ML_DSA_OPENSSL`。
+用原始公钥从预编译模板生成标准锁定脚本。公钥确定参数集，显式指定的模板必须与公钥匹配。将 SDK 提供的 32 字节原样作为消息交给纯模式 ML-DSA，使用空上下文。SDK 验签后再组装解锁脚本。公开夹具生成需要 OpenSSL 3.5 或以上版本。若可执行文件不在 PATH，设置 `ML_DSA_OPENSSL`。
 
 | 模板及签名器算法 | 原始公钥（B） | 原始签名（B） |
 | --- | ---: | ---: |
@@ -42,6 +42,8 @@ const signedHex = wallet.signPayment({
 ```
 
 已构造的交易用 `signInput`，传入交易、本次输入索引和对应的 prevout。Rust、Go、Python 的等价入口在[调用表](../../../sdk/docs/reference.zh-CN.md#calls-and-data)。
+
+只读识别时，调用 `wallet.recognize({ script })` 可得到锁中内嵌的 `publicKey` 和 `templateSha256`，以及项目和模板名称。需要核对已知可信公钥时，传入 `publicKey`。签名时始终传入预期公钥，钱包会核对上一输出是否与该公钥的标准锁一致。[模板布局与验证](developer.zh-CN.md#payment-templates)
 
 <a name="otda"></a>
 

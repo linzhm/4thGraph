@@ -1,13 +1,13 @@
 """Cross-check the Script arithmetic, FIPS verifier, and external signer API."""
 
-from hashlib import sha256
+from hashlib import sha256, shake_256
 import json
 from pathlib import Path
 import random
 import unittest
 
 from fips204 import (
-    GAMMA1, ML_DSA_65, ML_DSA_87, PUBLIC_KEY_BYTES, RESPONSE_BITS, _GAMMA2, _pack, _use_hint,
+    ML_DSA_65, ML_DSA_87, PARAMETER_SETS, PUBLIC_KEY_BYTES, _GAMMA2, _pack, _use_hint,
     verification_equation, verify,
 )
 from hint_script import (
@@ -20,7 +20,6 @@ from ntt_script import (
     verification_equation_script,
 )
 from polynomial import DEGREE, MODULUS, ROOT_OF_UNITY, inverse_ntt, ntt
-from signature_script import RESPONSE_NORM_LIMIT
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "versions/v0.1.0"
@@ -125,20 +124,25 @@ class ArithmeticTests(unittest.TestCase):
                     evaluate(kernel, [witness[:-1]])
 
     def test_checked_equation_with_signed_response_boundaries(self):
-        public_key, _, _ = equation_fixture()
-        limit = RESPONSE_NORM_LIMIT - 1
         challenge = [-1, 1] + [0] * (DEGREE - 2)
-        response = ([limit] * DEGREE, [-limit] * DEGREE, [0] * DEGREE, [1, -1] * (DEGREE // 2))
-        responses = b"".join(pack([abs(value) | (0x800000 if value < 0 else 0) for value in row])
-                             for row in response)
         signed_challenge = bytes(abs(value) | (0x80 if value < 0 else 0) for value in challenge)
-        expected = b"".join(pack(row) for row in verification_equation(public_key, challenge, response))
         kept = b"caller stack item"
-        kernel = checked_equation_script(public_key, signed_challenge=True)
-        self.assertEqual(evaluate(kernel, [kept, signed_challenge + responses]), ([kept, expected], []))
-        packed = _pack([GAMMA1 - value for row in response for value in row], RESPONSE_BITS)
-        kernel = packed_response_equation_script(public_key)
-        self.assertEqual(evaluate(kernel, [kept, signed_challenge + packed]), ([kept, expected], []))
+        for parameters in PARAMETER_SETS:
+            public_key = shake_256(parameters.name.encode()).digest(parameters.public_key_bytes)
+            limit = parameters.response_norm_limit - 1
+            patterns = ([limit] * DEGREE, [-limit] * DEGREE, [0] * DEGREE, [1, -1] * (DEGREE // 2))
+            response = tuple(patterns[column % len(patterns)] for column in range(parameters.columns))
+            expected = b"".join(pack(row) for row in verification_equation(public_key, challenge, response))
+            responses = b"".join(pack([abs(value) | (0x800000 if value < 0 else 0) for value in row])
+                                 for row in response)
+            kernel = checked_equation_script(public_key, signed_challenge=True)
+            with self.subTest(parameters=parameters.name, encoding="signed coefficients"):
+                self.assertEqual(evaluate(kernel, [kept, signed_challenge + responses]), ([kept, expected], []))
+            packed = _pack([parameters.gamma1 - value for row in response for value in row], parameters.response_bits)
+            for compact in (False, True):
+                with self.subTest(parameters=parameters.name, compact=compact):
+                    kernel = packed_response_equation_script(public_key, compact_packing=compact)
+                    self.assertEqual(evaluate(kernel, [kept, signed_challenge + packed]), ([kept, expected], []))
 
     def test_forward_and_inverse_ntt(self):
         batch = ([0] * DEGREE, [0] * (DEGREE - 1) + [MODULUS - 1], *synthetic_polynomials())

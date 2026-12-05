@@ -1,7 +1,7 @@
 """Prepare and verify an external ML-DSA signature for a BSV input."""
 
 from fips204 import parameters_for_key, verify
-from script import COMPANION_CODE, ORDINARY_CODE, matches_lock
+from payment_template import COMPANION_CODE, ORDINARY_CODE, matches_lock
 from fourthgraph.bsv.otda_reconstruction import push_backreferenced_bytes
 from fourthgraph.bsv.spend_authorization import DEFAULT_SIGHASH, SpendAuthorization, prepare_authorization
 from fourthgraph.bsv.transaction import CHRONICLE, Input, Transaction, amount

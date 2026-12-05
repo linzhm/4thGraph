@@ -10,7 +10,7 @@ FIPS 204 pure-mode signature verification, with a separate BSV payment wrapper t
 
 ## Protocol specification
 
-The authenticated raw public key selects the parameter set. The detached verifier uses the requested message and context. A payment signs the 32-byte transaction authorization as a Pure ML-DSA message with empty context. Each lock enforces the parameter set's FIPS 204 response bound, hint encoding, and challenge size, the Appendix C sampling budget, and BSV input binding.
+The authenticated raw public key selects the parameter set.
 
 | Parameter set | NIST category | Public key (B) | Signature (B) |
 | --- | ---: | ---: | ---: |
@@ -18,9 +18,32 @@ The authenticated raw public key selects the parameter set. The detached verifie
 | ML-DSA-65 | 3 | 1,952 | 3,309 |
 | ML-DSA-87 | 5 | 2,592 | 4,627 |
 
-ML-DSA-65 and ML-DSA-87 share the fixed-public-key NTT and SHAKE256 Script builders with ML-DSA-44. Their optimized locks round 64 coefficients at once and pack the four-bit high parts. In this range, division by `2 × gamma2 = 512 × 1023` uses a shift by nine followed by exact division by 1023 through shifts and addition.
+<a name="verification-kernel"></a>
 
-The v0.13.0 candidate has its own `scriptCode` tag. For a given public key, the wallet generates one canonical lock and requires an exact match before it requests a signature. To spend an output created by an earlier template, use the code from its archived revision. [Lock compiler](../reference/script.py) · [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+### Shared Pure ML-DSA verifier
+
+All three parameter sets use the same verifier pipeline. It checks the signature encoding and response norm, samples the challenge within the FIPS 204 Appendix C budget, evaluates the fixed-key polynomial equation, applies the hints, and recomputes the challenge with SHAKE256. Each parameter set supplies its own dimensions, bounds, and encodings. [Verifier compiler](../reference/script.py) · [Forth verifier](../forth/challenge.fth)
+
+The v0.14.0 candidate shortens the verifier in two places. The NTT-domain dot product copies three input values with `OP_3DUP` and consumes the copies using `OP_SWAP`. This preserves the original values for the following rows. The SHAKE256 permutation keeps frequently accessed rows nearer the stack top and can apply Keccak's iota step to the affected byte span of the lane. [NTT generator](../reference/ntt_script.py) · [SHAKE256 generator](../reference/shake_script.py)
+
+`verify_message_script(public_key, message_bytes, context=...)` compiles for a fixed key, a byte length, and a context of up to 255 bytes. The caller places the message and signature on the stack. BIP143 and OTDA prepare their respective transaction authorizations. OTDA can supply its preimage as bytes or reconstruct it in the unlock. The payment wrapper hashes the preimage, uses the 32-byte digest as the Pure ML-DSA message with an empty context, and checks the input binding. [Payment wrapper](../forth/payment-lock.fth) · [Authorization](../reference/payment.py)
+
+<a name="payment-templates"></a>
+
+### Precompiled payment templates
+
+v0.14.0 ships one precompiled Script artifact per parameter set. The offline build runs the Forth compiler and records the byte positions of the key-dependent operands. At runtime, `payment_template.locking_script(public_key)` fills those slots with the scaled public-key equation coefficients and the Pure ML-DSA message prefix. BIP143 and OTDA use the same linked lock. Creation, recognition, and signing use the packaged artifact and public-key arithmetic without loading the Forth compiler. [Payment linker](../reference/payment_template.py) · [Packaged artifacts](../versions/v0.14.0/templates)
+
+The lock starts with a `PUSHDATA2` containing `4thGraph/ML-DSA/payment`, version byte `0x01`, the 32-byte template SHA256, and the raw public key, followed by `OP_DROP`. The template hash covers the uncompressed canonical artifact, including the instructions and ordered slot offsets. `recognize_lock(script, expected_key=None)` reads the header and checks the complete lock against the linked bytes before returning `template`, `publicKey`, and `templateSha256`. An expected key, when supplied, must also match. The wallet uses its authenticated key for the same byte-for-byte check before signing. [Recognition and linking](../reference/payment_template.py)
+
+Check the shipped templates from the repository root. To regenerate them after changing the kernels, run the same command with `--check` omitted. [Offline generator](../reference/generate_payment_templates.py)
+
+```sh
+PYTHONPATH=src:projects/ml-dsa/reference \
+  python projects/ml-dsa/reference/generate_payment_templates.py --check
+```
+
+v0.14.0 emits new payment lock bytes. To spend an output created by the v0.13.0 candidate, use `git checkout 54787c7` in a separate checkout and run that revision's wallet. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 
@@ -45,6 +68,27 @@ The reconstruction must yield the native preimage byte for byte, including the s
 ## Validation and measurements
 
 The ML-DSA-44 payment acceptance domain has 640 rows. Its baseline includes 80 Wycheproof cases. The development evaluator lacks the comparison opcodes needed for ML-DSA stack measurements. [Script and transaction sizes](../README.md#script-sizes)
+
+<a name="kernel-measurements"></a>
+
+### v0.14.0 verifier and payment sizes
+
+The reference-lock columns compare the same public key across v0.13.0 and v0.14.0. The transaction columns measure same-profile two-input, two-output v0.14.0 payments. The last column measures each compressed template file on disk. [Measurements](../versions/v0.14.0/measurements.json)
+
+| Parameter set | Reference lock v0.13.0 (B) | Reference lock v0.14.0 (B) | BIP143 ALL 2×2 (B) | OTDA ALL 2×2 (B) | Template file (B) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ML-DSA-44 | 251,704 | 249,740 | 504,772 | 750,734 | 11,010 |
+| ML-DSA-65 | 303,821 | 301,473 | 610,045 | 998,676 | 11,319 |
+| ML-DSA-87 | 412,747 | 409,655 | 828,986 | 1,456,370 | 12,207 |
+
+The detached verifier matched 15 pinned NIST ACVP cases per parameter set. The SDK replay exercised all three profiles in Python, TypeScript, Go, and Rust. In a separate default-policy BSV Node 1.2.3 regtest with a 1,500,000 sat fee per spend, all three parameter sets completed funding, a payment between ML-DSA outputs, and exit to P2PKH in both `ALL` modes. [Funded regtest](../versions/v0.14.0/funded.json)
+
+```sh
+bash tools/verify_node.sh --profile raised -- python -m fourthgraph.benchmark.run \
+  --worker --project ml-dsa --bench-only --samples 0 --no-stack --output workspace/ml-dsa-verifier.json
+bash tools/verify_node.sh --profile default -- python -m fourthgraph.benchmark.admission \
+  ml-dsa --turnover --spend-fee-sats 1500000 --output workspace/ml-dsa-funded.json
+```
 
 <a name="otda-measurements"></a>
 
@@ -73,7 +117,7 @@ PYTHONPATH=src:projects/ml-dsa/reference bash tools/verify_node.sh --profile def
 
 ### Parameter comparison
 
-The table records the v0.12.0 packed-rounding candidate with literal preimage witnesses. Each fixture spends two ML-DSA outputs and creates two outputs of the same parameter set. The Script test profile verifies the inputs against supplied prevouts on BSV Node 1.2.3 and the pinned chain-gang.
+The table records the v0.12.0 packed-rounding candidate with literal preimage witnesses. ML-DSA-65 and ML-DSA-87 round 64 coefficients at once and pack the four-bit high parts. The division by `2 × gamma2 = 512 × 1023` uses a shift by nine followed by exact division by 1023 through shifts and addition. Each fixture spends two ML-DSA outputs and creates two outputs of the same parameter set. The Script test profile verifies the inputs against supplied prevouts on BSV Node 1.2.3 and the pinned chain-gang.
 
 | Parameter set | New output locks in the `0x41` fixture (B) | Whole transaction, BIP143 ALL (B) | Whole transaction, OTDA ALL (B) |
 | --- | ---: | ---: | ---: |

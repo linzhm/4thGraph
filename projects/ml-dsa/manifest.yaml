@@ -17,11 +17,14 @@ entry_points:
       en: Compile the Script verifier. The public key, byte length and context are fixed at generation.
         The message and signature go on the stack.
       zh-CN: 生成固定公钥、消息长度和上下文的消息验签脚本
-  - name: script.locking_script(public_key)
+  - name: payment_template.locking_script(public_key)
     description:
-      en: Bind the same verifier to the current input. It verifies the signature over a 32-byte transaction
-        digest with the empty context.
-      zh-CN: 生成绑定当前花费输入的付款锁
+      en: Fill the public-key operands in the precompiled payment template. Both BIP143 and OTDA use this lock.
+      zh-CN: 将公钥相关数据填入预编译模板，生成 BIP143 和 OTDA 共用的付款锁。
+  - name: payment_template.recognize_lock(script, expected_key=None)
+    description:
+      en: Check a complete lock and return the embedded public key and template identity.
+      zh-CN: 核对完整锁定脚本并返回其中的原始公钥及模板标识。
 setup:
   en:
     - Run the release commands from the repository root with Python 3.12, OpenSSL 3.5 or later, and the
@@ -39,11 +42,11 @@ setup:
 sections:
   use_cases:
     en:
-      - This checkout includes ML-DSA-65 and ML-DSA-87 for side-by-side message and payment verification
-        with ML-DSA-44. The authenticated public key selects the parameter set.
-        See the [parameter comparison](docs/developer.en.md#parameter-comparison).
-      - The v0.13.0 candidate introduces one canonical payment lock per public key and reconstructs the
-        native OTDA preimage in the unlock when doing so saves bytes. [OTDA reconstruction](docs/developer.en.md#otda-reconstruction)
+      - ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages,
+        BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set.
+        [Verifier scope](docs/developer.en.md#verification-kernel)
+      - The v0.14.0 candidate shortens the shared NTT and SHAKE256 Script kernels. The wallet fills precompiled
+        templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
       - Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits.
         A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind
         of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44
@@ -53,8 +56,8 @@ sections:
         and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded
         regtest method](../../docs/benchmark.md#funded-regtest-measurements)
     zh-CN:
-      - 这一检出版本可用同一套消息验签和付款流程[对照 ML-DSA-44、ML-DSA-65 与 ML-DSA-87](docs/developer.zh-CN.md#parameter-comparison)。参数集由经过认证的公钥确定。
-      - v0.13.0 候选版为每个公钥生成唯一的标准付款锁。在能节省字节时，钱包让解锁脚本重建原生 OTDA 原像。[OTDA 重建](docs/developer.zh-CN.md#otda-reconstruction)
+      - ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
+      - v0.14.0 候选版缩小共用的 NTT 和 SHAKE256 脚本内核。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
       - 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式
         ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
       - 实测夹具的固定公钥付款锁约为 252 kB。如果计划对这种输出实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
@@ -100,7 +103,7 @@ sections:
       - 挑战采样遵循 FIPS 204 附录 C 表 3 的 221 字节上限，耗尽时验签失败。消息验签和付款绑定分别有测试向量。 [采样实现](reference/challenge_script.py) · [确定性向量](versions/v0.1.0/deterministic.json)
   reproduction:
     en:
-      - The compiler reads [payment-lock.fth](forth/payment-lock.fth) and [challenge.fth](forth/challenge.fth) for the payment and detached verification flows. The host supplies the public key, message length, context and arithmetic kernels.
+      - The offline builder reads [payment-lock.fth](forth/payment-lock.fth) and [challenge.fth](forth/challenge.fth) to generate payment templates. The detached verifier compiles for a specific key, message size, and context. [Template check](docs/developer.en.md#payment-templates)
       - The OpenSSL fixture uses a public test seed and deterministic signing.
       - |-
         ```sh
@@ -146,7 +149,7 @@ sections:
         matrix through `REGTEST_COOKIE` and `REGTEST_URL`.
         [Shared regression evidence](../../docs/chronicle-regression.md)
     zh-CN:
-      - 付款锁和独立消息验证器从 [payment-lock.fth](forth/payment-lock.fth) 和 [challenge.fth](forth/challenge.fth) 编译。宿主提供公钥、消息长度、上下文和算术内核。
+      - 离线构建读取 [payment-lock.fth](forth/payment-lock.fth) 和 [challenge.fth](forth/challenge.fth) 生成付款模板。独立验签器按指定公钥、消息长度和上下文编译。[模板校验](docs/developer.zh-CN.md#payment-templates)
       - OpenSSL 夹具使用公开测试种子。
       - |-
         ```sh
@@ -271,6 +274,7 @@ sections:
       - '[付款接口](reference/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)'
   transactions:
     en:
+      - The v0.14.0 candidate records the linked lock sizes and both `ALL` modes for all three parameter sets. [Candidate measurements](docs/developer.en.md#kernel-measurements)
       - The v0.13.0 candidate compares literal and reconstructed OTDA ALL witnesses for two-input, two-output fixtures. The complete input tests and funded regtest replay are recorded separately. [Candidate measurements](docs/developer.en.md#otda-measurements)
       - This table records the v0.11.0 fixtures. BSV Node 1.2.3 and the pinned chain-gang validate these transactions with supplied prevouts. Sizes are in
         bytes and follow input and output order. `× n` indicates n equal sizes. The development evaluator lacks
@@ -282,6 +286,7 @@ sections:
         | `pure-ml-dsa-44` · `0x41` | 2×2 | 251,702 / 251,704 | 2,588 × 2 | 251,701 × 2 | 508,700 | — / — | — |
         | `pure-ml-dsa-44` · `0x61` | 2×2 | 251,708 / 251,700 | 505,950 × 2 | 251,694 / 251,700 | 1,515,420 | — / — | — |
     zh-CN:
+      - v0.14.0 候选版记录三套参数的付款锁尺寸和两种 `ALL` 模式的交易尺寸。[候选版测量](docs/developer.zh-CN.md#kernel-measurements)
       - v0.13.0 候选版在两进两出的 OTDA ALL 夹具上对照直接推入原像和重建原像的见证。完整输入验证和已入资 regtest 复放有各自的记录。[候选版测量](docs/developer.zh-CN.md#otda-measurements)
       - 下表记录 v0.11.0 的夹具。BSV Node 1.2.3 和项目固定的 chain-gang 版本用显式提供的上一输出验证了完整交易。表中大小以字节计，按输入和输出顺序排列，`× n` 表示相同大小重复 n 次。开发求值器缺少所需的比较指令，暂无栈峰值。v0.10.0
         的两进两出夹具在 BIP143 ALL 和 OTDA ALL 下分别为 520,616 和 1,551,168 字节。

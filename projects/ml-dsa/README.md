@@ -16,13 +16,14 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 | --- | --- |
 | `fips204.verify(public_key, message, signature, context=...)` | Verify a byte message and optional context in Python. |
 | `script.verify_message_script(public_key, message_bytes, context=...)` | Compile the Script verifier. The public key, byte length and context are fixed at generation. The message and signature go on the stack. |
-| `script.locking_script(public_key)` | Bind the same verifier to the current input. It verifies the signature over a 32-byte transaction digest with the empty context. |
+| `payment_template.locking_script(public_key)` | Fill the public-key operands in the precompiled payment template. Both BIP143 and OTDA use this lock. |
+| `payment_template.recognize_lock(script, expected_key=None)` | Check a complete lock and return the embedded public key and template identity. |
 
 ## Use cases and trade-offs
 
-This checkout includes ML-DSA-65 and ML-DSA-87 for side-by-side message and payment verification with ML-DSA-44. The authenticated public key selects the parameter set. See the [parameter comparison](docs/developer.en.md#parameter-comparison).
+ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages, BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set. [Verifier scope](docs/developer.en.md#verification-kernel)
 
-The v0.13.0 candidate introduces one canonical payment lock per public key and reconstructs the native OTDA preimage in the unlock when doing so saves bytes. [OTDA reconstruction](docs/developer.en.md#otda-reconstruction)
+The v0.14.0 candidate shortens the shared NTT and SHAKE256 Script kernels. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
 
 Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits. A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44 with an empty context. Key and signature validation, transaction binding, and node admission each have their own evidence. [Reproduction steps](#reproduce-the-checks)
 
@@ -74,7 +75,7 @@ PYTHONPATH=src:.:projects/ml-dsa/reference python -c 'from benchmark_adapter imp
 PYTHONPATH=src:. bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
 ```
 
-The compiler reads [payment-lock.fth](forth/payment-lock.fth) and [challenge.fth](forth/challenge.fth) for the payment and detached verification flows. The host supplies the public key, message length, context and arithmetic kernels.
+The offline builder reads [payment-lock.fth](forth/payment-lock.fth) and [challenge.fth](forth/challenge.fth) to generate payment templates. The detached verifier compiles for a specific key, message size, and context. [Template check](docs/developer.en.md#payment-templates)
 
 The OpenSSL fixture uses a public test seed and deterministic signing.
 
@@ -166,6 +167,8 @@ Use the matching archived release to spend outputs created with earlier template
 OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions with version greater than 1 can use lossless reconstruction to reduce the repeated witness data. [Wallet SDK options](docs/sdk.en.md#otda)
 
 ## Complete transactions and stack measurements
+
+The v0.14.0 candidate records the linked lock sizes and both `ALL` modes for all three parameter sets. [Candidate measurements](docs/developer.en.md#kernel-measurements)
 
 The v0.13.0 candidate compares literal and reconstructed OTDA ALL witnesses for two-input, two-output fixtures. The complete input tests and funded regtest replay are recorded separately. [Candidate measurements](docs/developer.en.md#otda-measurements)
 

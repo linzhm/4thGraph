@@ -1,7 +1,6 @@
 """Complete ML-DSA payments across Chronicle activation contexts."""
 
 from dataclasses import replace
-from hashlib import sha256
 from itertools import product
 import json
 import os
@@ -11,17 +10,16 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from fips204 import (
-    CHALLENGE_BYTES, GAMMA1, ML_DSA_44, ML_DSA_65, ML_DSA_87, RESPONSE_BITS, RESPONSE_NORM_LIMIT, SIGNATURE_BYTES,
+    CHALLENGE_BYTES, GAMMA1, ML_DSA_65, ML_DSA_87, PARAMETER_SETS, RESPONSE_BITS, RESPONSE_NORM_LIMIT, SIGNATURE_BYTES,
     _pack, _unpack,
 )
 from mldsa import test_only_vector as make_test_vector
 from payment import authorization, sign_spend
-from script import _challenge_builder, locking_script
+from payment_template import key_header, locking_script
 from sdk_adapter import lock, recognize
 from signature_script import HINT_ROWS, HINT_WEIGHT_LIMIT, RESPONSE_COUNT, RESPONSE_PACKED_BYTES
 from polynomial import DEGREE
 from fourthgraph.bsv.chain_gang import validate_at_heights
-from fourthgraph.bsv.pushtx import authorization_checks, check_binding
 from fourthgraph.bsv.script import asm, script_operations
 from fourthgraph.bsv.transaction import SIGHASH_TYPES, Input, Output, Transaction
 
@@ -91,7 +89,8 @@ class PaymentTests(unittest.TestCase):
             key, placeholder = vector(bytes(32))
             profile = f'pure-{parameters.name.lower()}'
             script = lock(key, profile)
-            self.assertEqual(recognize(script, key), {'template': profile})
+            self.assertEqual(recognize(script, key)['template'], profile)
+            self.assertEqual(recognize(script, None)['publicKey'], key.hex())
             with self.assertRaisesRegex(ValueError, 'does not match'):
                 lock(key, 'pure-ml-dsa-44')
             other = self.parents[0]
@@ -255,30 +254,18 @@ class PaymentTests(unittest.TestCase):
                     candidate = spend.with_script(1, auth.witness(malformed))
                     self.check_spend(candidate, False, height, creation)
 
-    def test_previous_payment_locks_are_rejected_before_signing(self):
-        # Reproduce the immediately preceding template and check its archived bytes.
-        old_tag = asm("OP_NOP OP_NOP OP_NOP")
-        old_ordinary = old_tag + asm("OP_ENDIF OP_CHECKSIG")
-        old_companion = old_tag + asm("OP_IF OP_CHECKSIGVERIFY OP_ELSE OP_CODESEPARATOR") + old_ordinary
-        old_prefix = authorization_checks(old_ordinary, old_companion) + asm("OP_SWAP OP_HASH256 OP_DUP OP_ROT")
-        old_suffix = asm("OP_EQUALVERIFY") + check_binding(old_companion, compact=True)
-        previous_fingerprints = (
-            (ML_DSA_44, "c4f5c209d431c835f18955d500a8c5e102f856ab9db655742be3117be8ebaeb4"),
-            (ML_DSA_65, "c3b057de9bbc0615fd67e687b35c6c8e1ad27bd80baa98ecf79b8af86f102a7f"),
-            (ML_DSA_87, "e049accb7e1bae055cd515ba081b47740b75971245b6c6ff2e5a7a58e9e8edc4"),
-        )
-
+    def test_embedded_key_must_match_executable_lock_before_signing(self):
         def unexpected_signer(_):
-            self.fail("a previous funding template reached the external signer")
+            self.fail("a mismatched lock reached the external signer")
 
-        for parameters, fingerprint in previous_fingerprints:
+        for parameters in PARAMETER_SETS:
             with self.subTest(parameters=parameters.name):
                 key, _ = make_test_vector(TEST_SEED, bytes(32), openssl=self.openssl, parameters=parameters)
-                challenge = _challenge_builder(key, 32).emit("ml-dsa-challenge", b"")
-                old_lock = old_prefix + challenge + old_suffix
-                self.assertEqual(sha256(old_lock).hexdigest(), fingerprint)
-                self.assertIsNone(recognize(old_lock, key))
-                funding = replace(self.parents[1], outputs=(Output(10_000, old_lock),))
+                other_key = bytes((key[0] ^ 1,)) + key[1:]
+                mismatched = key_header(key) + locking_script(other_key)[len(key_header(other_key)):]
+                self.assertIsNone(recognize(mismatched, None))
+                self.assertIsNone(recognize(mismatched, key))
+                funding = replace(self.parents[1], outputs=(Output(10_000, mismatched),))
                 unsigned = Transaction((Input(funding.txid_wire(), 0),), (Output(9_900, b"\x51"),))
                 with self.assertRaisesRegex(ValueError, "canonical template"):
                     sign_spend(unsigned, 0, funding.serialize(), key, unexpected_signer)

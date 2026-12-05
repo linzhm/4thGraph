@@ -2,7 +2,7 @@ import os
 
 from fips204 import PARAMETER_SETS
 from mldsa import test_only_vector
-from script import locking_script
+from payment_template import locking_script
 
 
 def cases():

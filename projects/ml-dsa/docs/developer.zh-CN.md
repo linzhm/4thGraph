@@ -10,7 +10,7 @@
 
 ## 协议规范
 
-从经过认证的原始公钥确定参数集。独立消息验签接受指定消息和上下文。付款模式把 32 字节交易授权数据作为纯模式消息，使用空上下文。锁检查对应参数集的 FIPS 204 响应范围、提示编码和挑战长度，执行附录 C 的采样上限，并验证 BSV 交易绑定。
+从经过认证的原始公钥确定参数集。
 
 | 参数集 | NIST 安全类别 | 公钥（B） | 签名（B） |
 | --- | ---: | ---: | ---: |
@@ -18,9 +18,32 @@
 | ML-DSA-65 | 3 | 1,952 | 3,309 |
 | ML-DSA-87 | 5 | 2,592 | 4,627 |
 
-ML-DSA-65 和 ML-DSA-87 与 44 共用固定公钥 NTT 和 SHAKE256 的 Script 构建器。优化后的 65 和 87 每批对 64 个系数取整，再压紧编码四位高位值。除以 `2 × gamma2 = 512 × 1023` 时，先右移九位，再用移位和加法精确除以 1023。
+<a name="verification-kernel"></a>
 
-v0.13.0 候选版使用独立的 `scriptCode` 标记。钱包根据公钥生成唯一的标准锁，逐字节核对后才请求签名。花费早期模板创建的输出时，使用对应归档版本的代码。[锁编译器](../reference/script.py) · [版本归档](../versions/index.json) · [v0.11.0 源码](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 候选版源码](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+### 共用的纯模式 ML-DSA 验签器
+
+三套参数共用一套验签流程。验签器检查签名编码和响应范数，按 FIPS 204 附录 C 的上限采样挑战，求值固定公钥的多项式方程，应用提示并用 SHAKE256 重算挑战。各参数集提供相应的维度、界限和编码。[验签编译器](../reference/script.py) · [Forth 验签器](../forth/challenge.fth)
+
+v0.14.0 候选版从两处缩短验签器。NTT 域的点积用 `OP_3DUP` 一次复制三个输入值，再用 `OP_SWAP` 逐个取出副本，为后续各行保留原值。SHAKE256 置换把经常访问的行放在靠近栈顶的位置，并可在 Keccak 的 iota 步骤中只对受影响的字节段做异或。[NTT 生成器](../reference/ntt_script.py) · [SHAKE256 生成器](../reference/shake_script.py)
+
+`verify_message_script(public_key, message_bytes, context=...)` 按固定公钥、消息字节数和最多 255 字节的上下文编译。调用时将消息和签名压栈。BIP143 和 OTDA 各自构造交易授权原像。OTDA 可以直接推入原像，也可以在解锁脚本中重建。付款封装对原像取哈希，把 32 字节摘要作为纯模式消息并使用空上下文，同时核对输入绑定。[付款封装](../forth/payment-lock.fth) · [授权实现](../reference/payment.py)
+
+<a name="payment-templates"></a>
+
+### 预编译付款模板
+
+v0.14.0 为每套参数提供一份预编译 Script 文件。离线构建运行 Forth 编译器，并记录公钥相关操作数的字节位置。运行时，`payment_template.locking_script(public_key)` 在相应位置填入缩放后的公钥验证方程系数和纯模式 ML-DSA 消息前缀。BIP143 和 OTDA 共用同一付款锁。生成锁、识别锁和签名使用随版本附带的模板和公钥运算，无需加载 Forth 编译器。[付款模板链接器](../reference/payment_template.py) · [随附模板](../versions/v0.14.0/templates)
+
+锁的开头用 `PUSHDATA2` 推入 `4thGraph/ML-DSA/payment`、版本字节 `0x01`、32 字节模板 SHA256 和原始公钥，随后执行 `OP_DROP`。模板哈希覆盖未压缩的规范文件，其中包含指令和有序的填充位置。`recognize_lock(script, expected_key=None)` 读取头部，再逐字节核对完整锁，才返回 `template`、`publicKey` 和 `templateSha256`。传入预期公钥时，两把公钥也必须相同。钱包签名前用经过认证的公钥执行同样的逐字节核对。[识别和链接](../reference/payment_template.py)
+
+在仓库根目录校验随附模板。修改内核后，移除 `--check` 再运行即可重新生成。[离线生成器](../reference/generate_payment_templates.py)
+
+```sh
+PYTHONPATH=src:projects/ml-dsa/reference \
+  python projects/ml-dsa/reference/generate_payment_templates.py --check
+```
+
+v0.14.0 生成了新的付款锁字节。花费 v0.13.0 候选版创建的输出时，在独立检出目录执行 `git checkout 54787c7`，再用该版本的钱包。[版本归档](../versions/index.json) · [v0.11.0 源码](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 候选版源码](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 
@@ -45,6 +68,27 @@ OTDA `ALL` 的每个输入签名原像都包含完整的输出序列化字节。
 ## 验证与测量
 
 ML-DSA-44 的付款验收域包含 640 项，基线还覆盖 80 条 Wycheproof 用例。开发求值器缺少 ML-DSA 所需的比较指令，暂无栈峰值。[脚本和交易大小](../README.zh-CN.md#脚本大小)
+
+<a name="kernel-measurements"></a>
+
+### v0.14.0 验签和付款尺寸
+
+付款锁两列用同一公钥对比 v0.13.0 和 v0.14.0。交易两列统计 v0.14.0 中同一参数集的两进两出付款。最后一列是压缩后模板文件的磁盘字节数。[测量记录](../versions/v0.14.0/measurements.json)
+
+| 参数集 | v0.13.0 参考付款锁（B） | v0.14.0 参考付款锁（B） | BIP143 ALL 2×2（B） | OTDA ALL 2×2（B） | 模板文件（B） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ML-DSA-44 | 251,704 | 249,740 | 504,772 | 750,734 | 11,010 |
+| ML-DSA-65 | 303,821 | 301,473 | 610,045 | 998,676 | 11,319 |
+| ML-DSA-87 | 412,747 | 409,655 | 828,986 | 1,456,370 | 12,207 |
+
+独立验签器通过每档 15 条固定的 NIST ACVP 用例。三档均通过 Python、TypeScript、Go、Rust 的 SDK 复放。另用默认策略的 BSV Node 1.2.3 做隔离 regtest，每笔花费使用 1,500,000 sat 手续费，三档在两种 `ALL` 模式下均完成入金、ML-DSA 输出之间的转付，以及退出至 P2PKH。[已入资 regtest](../versions/v0.14.0/funded.json)
+
+```sh
+bash tools/verify_node.sh --profile raised -- python -m fourthgraph.benchmark.run \
+  --worker --project ml-dsa --bench-only --samples 0 --no-stack --output workspace/ml-dsa-verifier.json
+bash tools/verify_node.sh --profile default -- python -m fourthgraph.benchmark.admission \
+  ml-dsa --turnover --spend-fee-sats 1500000 --output workspace/ml-dsa-funded.json
+```
 
 <a name="otda-measurements"></a>
 
@@ -73,7 +117,7 @@ PYTHONPATH=src:projects/ml-dsa/reference bash tools/verify_node.sh --profile def
 
 ### 参数对照
 
-下表记录 v0.12.0 打包舍入候选版，见证直接推入签名原像。两进两出夹具花费两个 ML-DSA 输出，再创建两个使用同一参数集的输出。BSV Node 1.2.3 在脚本测试配置下使用显式提供的上一输出验签，固定版本的 chain-gang 独立验证同一交易。
+下表记录 v0.12.0 打包舍入候选版，见证直接推入签名原像。ML-DSA-65 和 ML-DSA-87 每批对 64 个系数取整，再压紧编码四位高位值。除以 `2 × gamma2 = 512 × 1023` 时，先右移九位，再用移位和加法精确除以 1023。两进两出夹具花费两个 ML-DSA 输出，再创建两个使用同一参数集的输出。BSV Node 1.2.3 在脚本测试配置下使用显式提供的上一输出验签，固定版本的 chain-gang 独立验证同一交易。
 
 | 参数集 | `0x41` 夹具里的新输出锁（B） | BIP143 ALL 整笔（B） | OTDA ALL 整笔（B） |
 | --- | ---: | ---: | ---: |

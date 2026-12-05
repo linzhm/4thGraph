@@ -183,6 +183,15 @@ def verification_key_rows(public_key):
         yield [scaled_t1_ntt, *(_matrix_entry(seed, row, column) for column in range(parameters.columns))]
 
 
+def scaled_verification_key_rows(public_key):
+    """Fold inverse NTT's final scale into the fixed public-key rows."""
+    scale = pow(DEGREE, -1, MODULUS)
+    return [
+        [tuple(value * scale % MODULUS for value in column) for column in row]
+        for row in verification_key_rows(public_key)
+    ]
+
+
 def verification_equation(public_key, challenge_polynomial, response_polynomials):
     """Reconstruct the rows of A*z - c*t1*2^d in coefficient order."""
     inputs_ntt = [ntt(polynomial) for polynomial in (challenge_polynomial, *response_polynomials)]
@@ -192,6 +201,11 @@ def verification_equation(public_key, challenge_polynomial, response_polynomials
             for index, (left, right) in enumerate(zip(fixed, values, strict=True)):
                 product[index] += left * right
         yield inverse_ntt([value % MODULUS for value in product])
+
+
+def pure_message_prefix(public_key, context):
+    """Return tr and the Pure ML-DSA context prefix for the input to mu."""
+    return shake_256(public_key).digest(64) + bytes((0, len(context))) + context
 
 
 def verify(public_key, message, signature, *, context=b""):
@@ -213,8 +227,7 @@ def verify(public_key, message, signature, *, context=b""):
     if any(abs(coefficient) >= parameters.response_norm_limit for coefficient in z):
         return False
 
-    public_hash = shake_256(public_key).digest(64)
-    mu = shake_256(public_hash + bytes((0, len(context))) + context + message).digest(64)
+    mu = shake_256(pure_message_prefix(public_key, context) + message).digest(64)
     response = [z[column * DEGREE:(column + 1) * DEGREE] for column in range(parameters.columns)]
     try:
         challenge_polynomial = sample_challenge(challenge, parameters)

@@ -20,6 +20,7 @@ func TestWalletReplay(t *testing.T) {
 	}
 	var cases []struct {
 		Profile, Funding, Lock, Signed string
+		MismatchedPublicKey            string
 		ExistingOutput                 bool
 		Vout                           uint32
 		Recognition                    WalletRecognition
@@ -56,6 +57,24 @@ func TestWalletReplay(t *testing.T) {
 			recognized, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock, PublicKey: row.Request.PublicKey, ValueSats: value})
 			if err != nil || recognized == nil || *recognized != row.Recognition {
 				t.Fatalf("incorrect recognition: %v", err)
+			}
+			if project == "ml-dsa" {
+				embedded, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock})
+				if err != nil || embedded == nil || *embedded != row.Recognition {
+					t.Fatalf("incorrect wallet recognition from embedded key: %v", err)
+				}
+				if other, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock, PublicKey: row.MismatchedPublicKey}); err != nil || other != nil {
+					t.Fatalf("wallet did not reject mismatched key: %v", err)
+				}
+				legacy := New(project, config)
+				expected := row.Recognition.Recognition
+				expected.PublicKey = row.Recognition.PublicKey
+				if result, err := legacy.Recognize(ctx, lock, ""); err != nil || result == nil || *result != expected {
+					t.Fatalf("incorrect recognition from embedded key: %v", err)
+				}
+				if other, err := legacy.Recognize(ctx, lock, row.MismatchedPublicKey); err != nil || other != nil {
+					t.Fatalf("recognition did not reject mismatched key: %v", err)
+				}
 			}
 			if recognized.OwnerHash160 != "" && !row.ExistingOutput {
 				byOwner, err := wallet.CreateLock(ctx, LockRequest{OwnerHash160: recognized.OwnerHash160, ValueSats: value})

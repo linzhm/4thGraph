@@ -18,6 +18,9 @@ _ROW_BYTES = 5 * _LANE_BYTES
 _STATE_BYTES = 5 * _ROW_BYTES
 _LANE_LSB_MASK = (bytes(_LANE_BYTES - 1) + b'\x01') * 5
 _POSITIONS = tuple((x, y) for y in range(5) for x in range(5))
+_ROW_ORDER = tuple(range(5))
+# This order keeps frequently selected rho/pi lanes nearer the stack top.
+_STREAM_ROW_ORDER = (3, 0, 4, 2, 1)
 
 # Indexed by x, then y. FIPS 202 Algorithms 2–7 and Table 2.
 _ROTATION = (
@@ -230,36 +233,52 @@ def _packed_theta():
     return code + _UNPACK_ROWS
 
 
+def _round_iota(constant):
+    """XOR lane (0, 0), omitting zero bytes when a narrower split is shorter."""
+    lane = constant.to_bytes(_LANE_BYTES, 'big')
+    suffix = asm('OP_XOR OP_SWAP OP_CAT')
+    full = asm('OP_8 OP_SPLIT OP_SWAP') + push(lane) + suffix
+    start = len(lane) - len(lane.lstrip(b'\x00'))
+    end = len(lane.rstrip(b'\x00'))
+    span = lane[start:end]
+    # Small integers already push the exact one-byte masks using minimal encoding.
+    mask = number(span[0]) if len(span) == 1 and 1 <= span[0] <= 16 else push(span)
+    narrow = number(len(span)) + asm('OP_SPLIT OP_SWAP') + mask + suffix
+    if start:
+        narrow = number(start) + asm('OP_SPLIT') + narrow + asm('OP_CAT')
+    return min(full, narrow, key=len)
+
+
 @cache
 def _keccak_rows(*, stream_rows=False, short_rotations=False):
-    code = bytearray()
-    theta = _packed_theta()
     # Chi uses the whole row and its rotations by one and two lanes.
     chi = _PACK_ROW + asm('OP_DUP') + _rotate_bytes(_LANE_BYTES) + asm('OP_INVERT OP_OVER')
     chi += _rotate_bytes(2 * _LANE_BYTES) + asm('OP_AND OP_XOR')
     rho_pi = _Round(compact=True, rotate=_rotate_short_lane if short_rotations else _rotate_packed_lane)
+    before_iota = bytearray(_packed_theta())
+    after_iota = bytearray()
     if stream_rows:
         # After rho and pi produce each row, apply chi immediately and
         # move the row off the main stack before selecting more lanes.
-        for y in reversed(range(5)):
+        rho_pi.lanes = [('a', x, y) for y in _STREAM_ROW_ORDER for x in _ROW_ORDER]
+        row_code = before_iota
+        for y in reversed(_STREAM_ROW_ORDER):
+            start = len(rho_pi.code)
             for x in range(5):
                 source_x, source_y = _PI_SOURCES[x, y]
                 rho_pi.roll(('a', source_x, source_y))
                 rho_pi.code += rho_pi.rotate(_ROTATION[source_x][source_y])
             del rho_pi.lanes[-5:]
-            rho_pi.code += chi
-            if y:
-                rho_pi.code += asm('OP_TOALTSTACK')
-        round_body = theta + rho_pi.code
+            row_code += rho_pi.code[start:] + chi
+            if y == 0:
+                row_code = after_iota
+            if y != _STREAM_ROW_ORDER[0]:
+                row_code += asm('OP_TOALTSTACK')
     else:
         rho_pi.move_and_rotate(theta_done=True)
-        round_body = theta + rho_pi.code + (chi + asm('OP_TOALTSTACK')) * 4 + chi
-    for constant in _ROUND_CONSTANTS:
-        code += round_body
-        code += asm('OP_8 OP_SPLIT OP_SWAP') + push(constant.to_bytes(_LANE_BYTES, 'big'))
-        code += asm('OP_XOR OP_SWAP OP_CAT') + asm('OP_FROMALTSTACK') * 4
-
-    return bytes(code)
+        before_iota += rho_pi.code + (chi + asm('OP_TOALTSTACK')) * 4 + chi
+    after_iota += asm('OP_FROMALTSTACK') * 4
+    return b''.join(before_iota + _round_iota(constant) + after_iota for constant in _ROUND_CONSTANTS)
 
 
 def _packed_keccak():
@@ -277,9 +296,21 @@ def _packed_keccak():
 @cache
 def _state_permutation(*, stream_rows=False, short_rotations=False):
     """Permute an internal state whose lanes are already big-endian."""
-    return (push(_LANE_LSB_MASK) + asm('OP_SWAP') + (number(_ROW_BYTES) + asm('OP_SPLIT')) * 4
-            + _keccak_rows(stream_rows=stream_rows, short_rotations=short_rotations)
-            + _PACK_ROW + asm('OP_NIP'))
+    code = push(_LANE_LSB_MASK) + asm('OP_SWAP') + (number(_ROW_BYTES) + asm('OP_SPLIT')) * 4
+    if stream_rows:
+        code += _reorder_rows(_ROW_ORDER, _STREAM_ROW_ORDER)
+    code += _keccak_rows(stream_rows=stream_rows, short_rotations=short_rotations)
+    if stream_rows:
+        code += _reorder_rows(_STREAM_ROW_ORDER, _ROW_ORDER)
+    return code + _PACK_ROW + asm('OP_NIP')
+
+
+def _reorder_rows(source, target):
+    rows = _Round(compact=True, rotate=_rotate_short_lane)
+    rows.lanes = list(source)
+    for row in target:
+        rows.roll(row)
+    return bytes(rows.code)
 
 
 @cache

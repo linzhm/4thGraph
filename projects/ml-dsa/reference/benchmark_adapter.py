@@ -5,7 +5,7 @@ import os
 from fips204 import ML_DSA_44, PARAMETER_SETS
 from mldsa import DIGEST_BYTES, test_only_vector
 from payment import sign_spend
-from script import locking_script
+from payment_template import locking_script
 from fourthgraph.benchmark.cases import Coin, Template, seed
 from fourthgraph.bsv.pushtx import check_binding
 from fourthgraph.bsv.transaction import Output

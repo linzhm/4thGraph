@@ -2,7 +2,7 @@
 from fips204 import parameters_for_key
 from payment import sign_previous as authorize_previous
 from payment import sign_spend as authorize
-from script import locking_script, matches_lock
+from payment_template import locking_script, recognize_lock
 
 
 def signing_algorithm(public_key):
@@ -15,12 +15,8 @@ def lock(public_key, profile):
     return locking_script(public_key)
 
 
-def recognize(script, public_key):
-    if public_key is None:
-        raise ValueError("ML-DSA recognition requires the expected public key")
-    if matches_lock(script, public_key):
-        return {"template": signing_algorithm(public_key)}
-    return None
+def recognize(script, public_key=None):
+    return recognize_lock(script, public_key)
 
 
 def sign_spend(tx, index, funding_raw, public_key, signer, sighash, options):

@@ -73,6 +73,12 @@ def generate(project, node, profiles=()):
         assert client.lock(key, profile=profile) == lock
         recognized = adapter.recognize(lock, key)
         assert client.recognize(lock, public_key=key) == recognized
+        if project == "ml-dsa":
+            other_key = bytes((key[0] ^ 1,)) + key[1:]
+            assert recognized["publicKey"] == key.hex()
+            assert len(bytes.fromhex(recognized["templateSha256"])) == 32
+            assert client.recognize(lock) == recognized
+            assert client.recognize(lock, public_key=other_key) is None
         if owner := recognized.get("ownerHash160"):
             owner_hash = bytes.fromhex(owner)
             assert adapter.lock_owner(owner_hash, profile) == lock
@@ -92,6 +98,8 @@ def generate(project, node, profiles=()):
         })
         if signer_id is not None:
             vectors[-1]["request"]["signerIdentifier"] = signer_id.hex()
+        if project == "ml-dsa":
+            vectors[-1]["mismatchedPublicKey"] = other_key.hex()
         if "algorithm" in case:
             vectors[-1]["algorithm"] = case["algorithm"]
     return vectors

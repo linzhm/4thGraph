@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 from fourthgraph.bsv.script import asm, number, push
-from fips204 import ML_DSA_44, parameters_for_key, verification_key_rows
+from fips204 import ML_DSA_44, parameters_for_key, scaled_verification_key_rows, verification_key_rows
 from polynomial import DEGREE, MODULUS, twiddle
 
 COEFFICIENT_BYTES = 3
@@ -261,23 +261,14 @@ def verification_equation_script(public_key, *, signed_residues=False, compact=F
 
 def checked_equation_script(public_key, *, paired=True, signed_challenge=False):
     """Reconstruct rows from the sampler and the range-checked signed response."""
-    return _packed_equation(_scaled_key_rows(public_key), paired=paired, signed_challenge=signed_challenge)
+    return _packed_equation(scaled_verification_key_rows(public_key), paired=paired, signed_challenge=signed_challenge)
 
 
-def packed_response_equation_script(public_key, *, compact_packing=False):
+def packed_response_equation_script(public_key, *, compact_packing=False, encode_pointwise=number):
     """Reconstruct rows from one-byte c and an already range-checked wire z."""
-    return _packed_equation(_scaled_key_rows(public_key), paired=True, signed_challenge=True,
+    return _packed_equation(scaled_verification_key_rows(public_key), paired=True, signed_challenge=True,
                             packed_response=True, compact_packing=compact_packing,
-                            parameters=parameters_for_key(public_key))
-
-
-def _scaled_key_rows(public_key):
-    # The inverse transform is linear. Fold its 1/256 factor into the public
-    # coefficients so each unpacked output lane needs only reduction mod q.
-    return [
-        [tuple(value * _INVERSE_SCALE % MODULUS for value in column) for column in row]
-        for row in verification_key_rows(public_key)
-    ]
+                            parameters=parameters_for_key(public_key), encode_pointwise=encode_pointwise)
 
 
 def _compact_equation(rows):
@@ -309,15 +300,16 @@ def _compact_equation(rows):
     return bytes(code) + asm("OP_FROMALTSTACK") + asm("OP_FROMALTSTACK OP_CAT") * (row_count - 1)
 
 
-def _dot_product(columns, coefficient, *, consume):
+def _dot_product(columns, coefficient, *, consume, encode_constant=number):
     """Apply fixed coefficients to NTT values ordered from the top down."""
-    code = bytearray()
+    # Every FIPS 204 profile supplies at least three values. Duplicating the
+    # first three as a group lets us consume them with SWAP while preserving
+    # the original input for subsequent rows.
+    code = bytearray(b"" if consume else asm("OP_3DUP"))
     for column, values in enumerate(columns):
-        if consume:
-            code += asm("OP_SWAP") if column else b""
-        else:
-            code += number(column + 1) + asm("OP_PICK") if column else asm("OP_DUP")
-        code += number(values[coefficient]) + asm("OP_MUL")
+        if column:
+            code += asm("OP_SWAP") if consume or column < 3 else number(column + 1) + asm("OP_PICK")
+        code += encode_constant(values[coefficient]) + asm("OP_MUL")
         if column:
             code += asm("OP_ADD")
     return code
@@ -328,7 +320,7 @@ def _packed_bias(lanes, offset):
 
 
 def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, compact_packing=False,
-                     parameters=ML_DSA_44):
+                     parameters=ML_DSA_44, encode_pointwise=number):
     input_count, row_count = len(rows[0]), len(rows)
     offset = _positive_lane_offset() if paired else _LANE_OFFSET
     read_lane = _READ_POSITIVE_LANE if paired else _READ_LANE
@@ -358,7 +350,8 @@ def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, c
         code += number(bias_depth) + asm("OP_PICK OP_ADD")
         code += number(_LANE_BYTES * input_count + extra_byte) + asm("OP_NUM2BIN")
         if packed_response:
-            code += _pack_pointwise_rows(rows, coefficient, input_count, shared_modulus=compact_packing)
+            code += _pack_pointwise_rows(rows, coefficient, input_count, shared_modulus=compact_packing,
+                                         encode_constant=encode_pointwise)
         else:
             # The biased values are congruent to the forward NTT values mod q.
             code += (read_lane + asm("OP_SWAP")) * input_count + asm("OP_DROP")
@@ -426,14 +419,14 @@ def _pack_wire_response(input_count, response_bytes, parameters, *, compact_pack
     return code + asm("OP_2DROP") * (remaining // 2) + asm("OP_DROP") * (remaining % 2)
 
 
-def _pack_pointwise_rows(rows, coefficient, input_count, *, shared_modulus=False):
-    # Keep q below the forward lanes for all four dot products. Serialize
+def _pack_pointwise_rows(rows, coefficient, input_count, *, shared_modulus=False, encode_constant=number):
+    # Keep q below the forward lanes for all dot products. Serialize
     # the reduced rows to fixed-width lanes and concatenate them for INTT.
     code = b"" if shared_modulus else _Q + asm("OP_SWAP")
     code += (_READ_POSITIVE_LANE + asm("OP_SWAP")) * (input_count - 1) + asm("OP_BIN2NUM")
     for row_index, row in enumerate(reversed(rows)):
         last = row_index == len(rows) - 1
-        code += _dot_product(row, coefficient, consume=last)
+        code += _dot_product(row, coefficient, consume=last, encode_constant=encode_constant)
         if last:
             code += asm("OP_OVER") if shared_modulus else asm("OP_SWAP")
         else:
