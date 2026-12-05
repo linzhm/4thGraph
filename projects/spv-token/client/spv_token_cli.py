@@ -200,7 +200,8 @@ def main(project):
                 operation = MergePrepared
             if args.action == "fund" or (args.action == "issue" and config["schema"] == LINEAGE_POLICY_SCHEMA):
                 operation = DeploymentPrepared
-            prepared = operation.build(config, args.action, read(args.intent))
+            intent = read(args.intent)
+            prepared = operation.build(config, args.action, intent)
             if args.command == "prepare":
                 result = {"signing": prepared.signer_request(), "proving": prepared.proving_request()}
             else:
@@ -219,6 +220,8 @@ def main(project):
                           "network": config["network"], "script": "verified", "engine": engine,
                           "policy_digest": prepared.policy_digest.hex(),
                           "inclusion": "unchecked", "current_spend": "unknown"}
+                if isinstance(prepared, DeploymentPrepared):
+                    result["deployment"] = {"action": args.action, "intent": intent}
         elif args.command == "verify":
             engine = pinned_engine()
             config, expectation, packet = read(args.policy), read(args.expect), read(args.receipt)

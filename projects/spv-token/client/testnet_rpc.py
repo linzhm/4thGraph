@@ -28,34 +28,16 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-class TestnetNode:
-    def __init__(self, url, cookie, checkpoint):
+class BsvRpc:
+    def __init__(self, url, cookie):
         endpoint = urlsplit(url)
         if (endpoint.scheme != "http" or endpoint.hostname not in {"127.0.0.1", "::1", "localhost"}
                 or endpoint.username is not None or endpoint.password is not None
                 or endpoint.query or endpoint.fragment or endpoint.path not in ("", "/")):
             raise ValueError("use a loopback BSV node RPC endpoint without embedded credentials")
-        pin = testnet_checkpoint(checkpoint)
         self.url = url
         self.auth = b64encode(cookie.read_bytes().strip()).decode("ascii")
         self.http = build_opener(ProxyHandler({}), NoRedirect())
-        chain = self.rpc("getblockchaininfo")
-        if chain["chain"] != "test":
-            raise ValueError("RPC node is not on testnet")
-        self.network_info = self.rpc("getnetworkinfo")
-        self.version = self.network_info["subversion"]
-        if "Bitcoin SV" not in self.version:
-            raise ValueError("RPC node is not running Bitcoin SV")
-        self.height = integer(chain["blocks"], maximum=MAX_HEIGHT)
-        self.tip = wire(chain["bestblockhash"], 32).hex()
-        self.checkpoint_height = integer(pin["height"], maximum=self.height)
-        self.checkpoint = pin["block_hash"]
-        if self.block_at(self.checkpoint_height) != self.checkpoint:
-            raise ValueError("the node chain does not contain the pinned checkpoint")
-        if self.block_at(self.height) != self.tip:
-            raise ValueError("the node's reported tip does not match its block at that height")
-        self.header(self.checkpoint)
-        self.header(self.tip)
 
     def rpc(self, method, *params):
         payload = {"jsonrpc": "1.0", "id": "spv-token", "method": method, "params": params}
@@ -75,6 +57,28 @@ class TestnetNode:
             raise ValueError(f"RPC {method} rejected the request ({detail['code']}): {detail['message']}")
         return result["result"]
 
+
+class TestnetNode(BsvRpc):
+    def __init__(self, url, cookie, checkpoint):
+        pin = testnet_checkpoint(checkpoint)
+        super().__init__(url, cookie)
+        chain = self.rpc("getblockchaininfo")
+        if chain["chain"] != "test":
+            raise ValueError("RPC node is not on testnet")
+        self.network_info = self.rpc("getnetworkinfo")
+        self.version = self.network_info["subversion"]
+        if "Bitcoin SV" not in self.version:
+            raise ValueError("RPC node is not running Bitcoin SV")
+        self.height = integer(chain["blocks"], maximum=MAX_HEIGHT)
+        self.tip = wire(chain["bestblockhash"], 32).hex()
+        self.checkpoint_height = integer(pin["height"], maximum=self.height)
+        self.checkpoint = pin["block_hash"]
+        if self.block_at(self.checkpoint_height) != self.checkpoint:
+            raise ValueError("the node chain does not contain the pinned checkpoint")
+        if self.block_at(self.height) != self.tip:
+            raise ValueError("the node's reported tip does not match its block at that height")
+        self.header(self.checkpoint)
+        self.header(self.tip)
     def block_at(self, height):
         return wire(self.rpc("getblockhash", height), 32).hex()
 

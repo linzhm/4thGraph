@@ -8,8 +8,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from managed_issuance import DeploymentPrepared, p2pkh
 from managed_lifecycle import ManagedPrepared
 from managed_testnet import live_receipt, submit_managed
+from shared.pushtx import PUBLIC
 from shared.transaction import Input, Output, Transaction, hash256
 from test_managed_lifecycle import typed_fixture
 from test_spv_payment import GENESIS, child_header
@@ -46,6 +48,50 @@ class ManagedRPC(FixtureRPC):
 
 
 class ManagedTestnetTests(unittest.TestCase):
+    def test_deployment_submission_checks_exact_funding_and_approved_outputs(self):
+        config, _ = typed_fixture()
+        config.pop("anchor")
+        profile = {"companion_funding": "signed-p2pkh-v1", "proof_funding_satoshis": 200_000}
+        identity = sha256(json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        approved_lock = b"\x51"
+        config.update(network="testnet", profile=profile, profile_sha256=identity,
+                      issuance={"anchor": {"satoshis": 13_000, "script_sha256": sha256(approved_lock).hexdigest()}})
+        capital = Transaction((Input(bytes(32), 1),), (Output(14_000, p2pkh(PUBLIC)),))
+        intent = {"destination": "anchor", "owner": PUBLIC.hex(), "fee_satoshis": 1_000,
+                  "input": {"transaction": capital.serialize().hex(), "vout": 0}, "output_script": approved_lock.hex()}
+        plan = DeploymentPrepared.build(config, "fund", intent)
+        tx = plan.transaction.with_script(0, b"\x51")
+        artifact = {"network": "testnet", "script": "verified", "policy_digest": identity,
+                    "signed_transaction": tx.serialize().hex(), "txid": tx.txid(),
+                    "deployment": {"action": "fund", "intent": intent}}
+        rpc = ManagedRPC([GENESIS.hex()], tx)
+        rpc.verdicts = ["ok"]
+        pin = {"network": "testnet", "height": 0, "block_hash": hash256(GENESIS)[::-1].hex()}
+        funded = {"bestblock": rpc.tip, "value": 0.00014, "scriptPubKey": {"hex": capital.outputs[0].script.hex()}}
+        rpc.funding[capital.txid(), 0] = funded
+        with TemporaryDirectory() as directory, patch("testnet_rpc.build_opener", return_value=rpc):
+            cookie = Path(directory) / "cookie"
+            cookie.write_text("synthetic:fixture")
+            node = TestnetNode("http://127.0.0.1:1", cookie, pin)
+            checked = submit_managed(node, config, artifact, check_only=True)
+            self.assertEqual((checked["node_script"], checked["fee_satoshis"], checked["output_outpoint"]),
+                             ("verified", 1000, f"{tx.txid()}:0"))
+            self.assertEqual(rpc.submissions, [])
+            funded["value"] = 0.00015
+            with self.assertRaisesRegex(ValueError, "observed deployment input differs"):
+                submit_managed(node, config, artifact, check_only=True)
+            changed = Transaction(tx.inputs, (Output(12_999, approved_lock),))
+            with self.assertRaisesRegex(ValueError, "approved inputs or outputs"):
+                submit_managed(node, config, {**artifact, "txid": changed.txid(),
+                                              "signed_transaction": changed.serialize().hex()}, check_only=True)
+            with self.assertRaisesRegex(ValueError, "pinned anchor outpoint"):
+                submit_managed(node, {**config, "anchor": "01" * 32 + ":0"}, artifact, check_only=True)
+            funded["value"] = 0.00014
+            self.assertEqual(submit_managed(node, config, artifact)["submission"], "accepted-by-node")
+            rpc.funding.clear()
+            self.assertEqual(submit_managed(node, config, artifact)["submission"], "already-known")
+            self.assertEqual(rpc.submissions, [tx.serialize().hex()])
+
     def test_exact_live_receipt_and_adopted_spending_proof(self):
         previous = Transaction((Input(bytes(32), 1),), (Output(2000, b"\x51"),))
         payment = Transaction((Input(previous.txid_wire(), 0),), (Output(1900, b"\x51"), Output(50, b"\x51")))
