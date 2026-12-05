@@ -44,3 +44,21 @@ PYTHONPATH=src:. python -m unittest tests.test_cpn_synthetic_safety -v
 ```
 
 A skipped test is not evidence that transaction Script executed. See the [implementation](../src/fourthgraph/workflow/joint_binding.py) and [linear replay](../src/fourthgraph/workflow/linear_transaction.py) for the actual supported profile.
+
+## Replay chain inclusion and spend observations
+
+Run the synthetic chain fixture from the repository root. The command uses the Python standard library and runs offline. [Fixture files](../projects/workflow-examples/fixtures/chain-evidence)
+
+```sh
+fixture=projects/workflow-examples/fixtures/chain-evidence
+PYTHONPATH=src python -m fourthgraph.cli cpn verify-chain-evidence \
+  --policy "$fixture/policy.json" --snapshot "$fixture/snapshot.json" \
+  --proof "$fixture/proof.json" --observations "$fixture/observations.json" \
+  --outpoint 311ed92b163be73b715b7e5ea8e37242c1de2caaffaf0de644578f436109dde4:1
+```
+
+For another application, supply the intended `txid:vout` and a reviewer-controlled policy with the network, anchor block and height, exact snapshot SHA-256, minimum confirmations, and observation source. The snapshot contains consecutive raw 80-byte headers starting at the anchor and independently sourced transaction counts for those blocks. The command verifies the anchor, header linkage, and transaction Merkle branch using the pinned counts. Work and consensus validation remain with the source of the approved snapshot. The proof gives a block hash, zero-based transaction index, and sibling hashes in leaf-to-root order. Omit a sibling where Bitcoin's Merkle tree duplicates an odd final node. Use display-order lowercase hex for block hashes, txids, and proof siblings.
+
+Supply spend observations independently from the payment proof. The observation file records the network, source, observed tip hash, and a map from exact outpoints to `spent` or `unspent`. Obtain this file from the selected source. A source name in JSON is attribution. The receipt records the input digests and reports spend only at the adopted tip. A missing outpoint or an observation from another tip stays `unknown`. Even a matching archived observation describes that archived tip.
+
+The fixture reports two confirmations and an `unspent` observation. Exit code `0` means the specified confirmation threshold was met. Read `spend.status` separately. Exit code `1` means the threshold was unmet or could not be established, and `2` means malformed or unreadable input. The inclusion receipt covers the transaction ID. Use Script and application replay for the rules governing its outputs. [Regression cases](../tests/test_cpn_chain_evidence.py)

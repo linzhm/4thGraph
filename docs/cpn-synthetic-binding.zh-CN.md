@@ -44,3 +44,21 @@ PYTHONPATH=src:. python -m unittest tests.test_cpn_synthetic_safety -v
 ```
 
 测试被跳过时，不能作为交易 Script 已执行的证据。支持范围以[绑定实现](../src/fourthgraph/workflow/joint_binding.py)和[线性复放实现](../src/fourthgraph/workflow/linear_transaction.py)为准。
+
+## 复放链上包含与花费状态观察
+
+从仓库根目录运行合成链夹具。命令只依赖 Python 标准库，可离线执行。 [夹具文件](../projects/workflow-examples/fixtures/chain-evidence)
+
+```sh
+fixture=projects/workflow-examples/fixtures/chain-evidence
+PYTHONPATH=src python -m fourthgraph.cli cpn verify-chain-evidence \
+  --policy "$fixture/policy.json" --snapshot "$fixture/snapshot.json" \
+  --proof "$fixture/proof.json" --observations "$fixture/observations.json" \
+  --outpoint 311ed92b163be73b715b7e5ea8e37242c1de2caaffaf0de644578f436109dde4:1
+```
+
+其他应用可传入待核对的 `txid:vout`，以及由评审方控制的策略。策略指定网络、锚定区块及其高度、快照的精确 SHA-256、最低确认数和观察来源。快照提供从锚点开始的连续 80 字节原始区块头，以及独立取得的区块交易数。命令核对锚点、区块头链接和按固定交易数解释的交易 Merkle 路径。工作量和共识规则由已批准快照的来源负责验证。证明提供区块哈希、从零开始的交易索引，以及从叶到根排列的兄弟哈希。遇到 Bitcoin Merkle 树中最后一个奇数节点自复制时，省略对应的兄弟哈希。区块哈希、txid 和证明兄弟哈希均使用显示顺序的小写十六进制。
+
+单独取得花费观察文件。文件记录网络、来源、观察时的链尖哈希，以及精确出点到 `spent` 或 `unspent` 的映射。应从选定的来源取得这个文件，JSON 中的名称用于记录归属。回执记录输入摘要，花费状态只适用于采用的链尖。没有该出点记录，或观察来自另一链尖时，状态为 `unknown`。归档观察即使匹配，也只适用于归档链尖。
+
+夹具输出两次确认和一条 `unspent` 观察。退出码 `0` 表示达到确认数阈值，花费状态另读 `spend.status`。退出码 `1` 表示确认数不足或无法建立，`2` 表示输入无效或无法读取。包含回执核对交易 ID，输出的使用规则由 Script 和应用复放核对。 [回归用例](../tests/test_cpn_chain_evidence.py)
