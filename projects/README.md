@@ -18,6 +18,10 @@
 | [Plonky3 + SHA-256 FRI STARK verifier](plonky3-stark-verifier/README.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | Verify a native Plonky3 BabyBear proof for a 16-row Fibonacci AIR in BSV Script |
 | [Goldilocks + SHA-256 FRI STARK verifier](goldilocks-stark-verifier/README.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | Verify the 16-row Fibonacci AIR over Goldilocks and its quadratic extension |
 
+## Token experiments
+
+[ColorRoot](colorroot/README.md) studies fixed-policy BSV transfers and detached zk provenance using the SPV Token proof path. The raw-transaction comparison with STAS has its own reproducible fixtures.
+
 ## Payments and signing schemes
 
 | Project | Current version | Build and verify | Wallet integration |

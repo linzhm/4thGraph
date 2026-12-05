@@ -18,6 +18,10 @@
 | [Plonky3 + SHA-256 FRI STARK 验证器](plonky3-stark-verifier/README.zh-CN.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | 在 BSV Script 中验证 16 行 Fibonacci AIR 的原生 Plonky3 BabyBear 证明 |
 | [Goldilocks + SHA-256 FRI STARK 验证器](goldilocks-stark-verifier/README.zh-CN.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | 验证 Goldilocks 及其二次扩域上的 16 行 Fibonacci AIR |
 
+## 代币实验
+
+[ColorRoot](colorroot/README.zh-CN.md) 使用 SPV Token 的证明路径开展固定策略 BSV 转移与分离式 zk 溯源实验，并保留了可复验的 STAS 原始交易对照。
+
 ## 付款与签名方案
 
 | 项目 | 当前版本 | 构建与验证 | 钱包接入 |

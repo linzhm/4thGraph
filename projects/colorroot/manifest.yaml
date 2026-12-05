@@ -1,0 +1,54 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: ColorRoot
+  zh-CN: ColorRoot
+summary:
+  en: An independent BSV fungible-asset experiment using the SPV Token zk provenance path.
+  zh-CN: 对接 SPV Token zk 溯源的独立 BSV 同质化资产实验。
+entry_points:
+  - name: forth/policy.fth
+    description:
+      en: Bounded quantity predicates for issuance, transfer, split and merge.
+      zh-CN: 发行、转移、拆分和合并的有界数量规则。
+  - name: reference/check_spv_archive.py
+    description:
+      en: Replay the pinned SPV Token proof fixtures through the shared cryptographic and transaction checks.
+      zh-CN: 通过共用密码学与交易检查复验固定的 SPV Token 归档。
+sections:
+  algorithm:
+    en:
+      - |-
+        The wallet authenticates the exact received output using the shared zk
+        receipt. A new payment binds its actual inputs and complete ordered
+        outputs. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sdk.en.md)
+    zh-CN:
+      - |-
+        钱包用共用 zk 凭证认证实际收到的出点。转付绑定实际输入和完整有序输出。
+        [协议](docs/spec.zh-CN.md) · [SDK 需求](docs/sdk.zh-CN.md)
+  reproduction:
+    en:
+      - |-
+        From the repository root, run the local Forth check and the compatibility
+        harness against a clean SPV Token checkout at
+        `f468cab7632e8cb47002c08ed746d37281d66049`. Install
+        `tools/requirements-chronicle.txt` for complete-input replay.
+
+        ```sh
+        PYTHONPATH=src python projects/colorroot/reference/check_policy.py
+        PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
+        ```
+
+        [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)
+    zh-CN:
+      - |-
+        在仓库根目录运行本地 Forth 校验。复验归档需要
+        `tools/requirements-chronicle.txt` 和干净的 SPV Token
+        `f468cab7632e8cb47002c08ed746d37281d66049` checkout。
+
+        ```sh
+        PYTHONPATH=src python projects/colorroot/reference/check_policy.py
+        PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
+        ```
+
+        [复现原始交易对照](docs/stas-comparison.zh-CN.md)
