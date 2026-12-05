@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 import lzma
 from pathlib import Path
+import re
 from typing import TYPE_CHECKING
 
 from fourthgraph.bsv.transaction import Outpoint, Output, Transaction, amount, hash256
@@ -131,13 +132,24 @@ def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats
                              expected_owner: bytes, policy: LineagePolicy, evidence: Mapping,
                              active_header: Callable[[int], str | None], proof: Path,
                              approved_image_id: bytes, verifier: "Risc0Verifier",
-                             approved_base_image_id: bytes | None = None) -> dict:
+                             approved_base_image_id: bytes | None = None,
+                             trusted_tip_height: int | None = None) -> dict:
     """Verify confirmation and zk lineage using only the received transaction and proof."""
     from lineage_risc0 import verify_receipt
 
     if type(raw_tx) is not bytes or len(raw_tx) > MAX_TX_BYTES:
         raise ValueError("received transaction exceeds the ColorRoot proof profile")
     tx = verify_lineage_inclusion(raw_tx, expected, evidence, active_header)
+    height = evidence["height"]
+    confirmation = {"confirmations": 1, "confirmation_basis": "verified_inclusion_lower_bound"}
+    if trusted_tip_height is not None:
+        if type(trusted_tip_height) is not int or not height <= trusted_tip_height <= 0xffffffff:
+            raise ValueError("trusted tip height must be at or after the inclusion height")
+        tip_hash = active_header(trusted_tip_height)
+        if not isinstance(tip_hash, str) or re.fullmatch(r"[0-9a-f]{64}", tip_hash) is None:
+            raise ValueError("trusted tip height is not in the locally trusted active chain")
+        confirmation.update(confirmations=trusted_tip_height - height + 1, confirmation_basis="local_active_tip",
+                            trusted_tip={"height": trusted_tip_height, "block_hash": tip_hash})
     selected = tx.outputs[expected.vout]
     token = open_token_lock(policy, selected)
     if token is None or (token.sats, token.owner_key) != (expected_sats, expected_owner):
@@ -154,7 +166,8 @@ def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats
         "outpoint": expected.text(), "colored_sats": token.sats, "owner_key": token.owner_key.hex(),
         "issuance_anchor": policy.anchor.text(), "journal": journal.hex(),
         "zk_lineage": "verified", "image_id": verified.image_id, "proof_bytes": verified.receipt_bytes,
-        "proof_verify_seconds": verified.native_verify_seconds, "inclusion": "verified", "height": evidence["height"],
+        "proof_verify_seconds": verified.native_verify_seconds, "inclusion": "verified", "height": height,
+        **confirmation,
         "chained_receipt_recursion": "not_run" if approved_base_image_id is None else "verified",
         "spend_observation": "unknown",
     }
@@ -182,13 +195,15 @@ def _receive(args):
     from lineage_risc0 import Risc0Verifier
 
     headers = json.loads(args.active_headers.read_bytes())
+    if not isinstance(headers, dict):
+        raise ValueError("expected a local height-to-block-hash mapping")
     result = verify_confirmed_receipt(
         raw_tx=args.transaction.read_bytes(), expected=args.target, expected_sats=args.expected_sats,
         expected_owner=args.expected_owner, policy=load_policy(args.profile),
         evidence=json.loads(args.inclusion.read_bytes()), active_header=lambda height: headers.get(str(height)),
         proof=args.proof, approved_image_id=args.approved_image_id,
         verifier=Risc0Verifier(checkpoint_verify=args.checkpoint_verify.resolve()),
-        approved_base_image_id=args.approved_base_image_id,
+        approved_base_image_id=args.approved_base_image_id, trusted_tip_height=args.trusted_tip_height,
     )
     print(json.dumps(result, indent=2))
 
@@ -205,6 +220,7 @@ def main():
     for name in ("transaction", "inclusion", "proof", "checkpoint-verify"):
         receive.add_argument("--" + name, type=Path, required=True)
     receive.add_argument("--active-headers", type=Path, required=True, help="local height-to-block-hash mapping")
+    receive.add_argument("--trusted-tip-height", type=int, help="trusted tip height present in the local active headers")
     receive.add_argument("--expected-sats", type=int, required=True)
     receive.add_argument("--expected-owner", type=bytes.fromhex, required=True)
     receive.add_argument("--approved-image-id", type=bytes.fromhex, required=True)

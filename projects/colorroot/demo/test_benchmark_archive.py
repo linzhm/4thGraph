@@ -9,7 +9,7 @@ import unittest
 
 from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
 
-from benchmark_archive import BATCH, LEGACY, STAS, audit_colorroot, audit_stas
+from benchmark_archive import BATCH, LEGACY, SERIES, STAS, audit_colorroot, audit_stas
 
 
 BATCH_PINS = BATCH / "trusted-regtest-headers.json"
@@ -58,6 +58,32 @@ class BenchmarkArchiveTests(unittest.TestCase):
         self.assertEqual(self.batch["cases"]["split"]["settlement_receipt_json_bytes"], [112_259, 112_259])
         self.assertEqual(batch["current_spend_groth16"], "not_run")
 
+    def test_raw_input_replay_counts_a_common_parent_once(self):
+        # Both STAS issuance inputs reference separate outputs of the preparation transaction.
+        issuance = self.stas["cases"]["issuance"]
+        self.assertEqual(issuance["script_replay_raw"], {"bytes": 3_886, "direct_previous_bytes": 593,
+                                                        "distinct_direct_previous_transactions": 1})
+        for archive, expected in ((self.batch, 1_890_917), (self.legacy, 2_209_551), (self.stas, 24_237)):
+            with self.subTest(archive=archive["scope"], expected=expected):
+                merge = archive["cases"]["merge"]
+                replay = merge["script_replay_raw"]
+                self.assertEqual(replay["bytes"], expected)
+                self.assertEqual(replay["direct_previous_bytes"], expected - merge["transaction_bytes"])
+        self.assertNotIn("colored_history_raw", self.batch["cases"]["merge"])
+
+    def test_stas_colored_history_counts_both_merge_branches_and_each_depth(self):
+        expected = {"issuance": (3_293, 1), "payment": (9_787, 2), "respend": (16_281, 3),
+                    "split": (25_756, 4), "left": (32_252, 5), "right": (32_251, 5),
+                    "merge": (49_908, 7), "depth-1": (56_403, 8), "depth-2": (62_899, 9),
+                    "depth-3": (69_394, 10), "depth-4": (75_889, 11), "foreign-pool": (62_681, 9)}
+        for case, (size, count) in expected.items():
+            with self.subTest(case=case):
+                history = self.stas["cases"][case]["colored_history_raw"]
+                self.assertEqual((history["bytes"], history["transactions"]), (size, count))
+                self.assertEqual(len(history["issuance_outpoints"]), 2 if case == "foreign-pool" else 1)
+        self.assertNotIn("colored_history_raw", self.stas["cases"]["sdk-merge"])
+        self.assertNotIn("colored_history_raw", self.stas["cases"]["preparation"])
+
     def test_preparation_costs_and_finite_batch_slots(self):
         self.assertEqual(self.batch["preparations"], {"count": 1, "transaction_bytes": 1_697_888, "fee_sats": 3_000_000})
         self.assertEqual(self.legacy["preparations"], {"count": 6, "transaction_bytes": 1_698_675, "fee_sats": 3_000_000})
@@ -77,6 +103,20 @@ class BenchmarkArchiveTests(unittest.TestCase):
                 for label in ("missing-proof", "other-payment-proof"):
                     self.assertFalse(archive["cases"][label]["script_accepted"])
                     self.assertIsNone(archive["cases"][label]["archived_inclusion_height"])
+
+    def test_payment_series_preserves_actual_amounts_and_leaves_one_verifier_slot(self):
+        archive = audit_colorroot(SERIES, SERIES / "trusted-regtest-headers.json", series=True)
+        expected = (34_192, 34_191, 34_194, 34_193, 34_194)
+        for hop, (label, size) in enumerate(zip(("payment", "respend", "hop-3", "hop-4", "hop-5"),
+                                                expected, strict=True)):
+            with self.subTest(case=label):
+                row = archive["cases"][label]
+                self.assertEqual(row["transaction_bytes"], size)
+                self.assertEqual(row["fee_sats"], 1_250_000)
+                self.assertEqual(row["colored_outputs_sats"], [10_000])
+                self.assertEqual(row["archived_inclusion_height"], 108 + 2 * hop)
+        self.assertEqual(archive["verifier_slots"]["consumed"], 5)
+        self.assertEqual(archive["verifier_slots"]["remaining"], 1)
 
     def test_stas_same_lock_and_amount_can_replay_across_distinct_issuances(self):
         self.assertTrue(self.stas["substituted_right_txout_identical"])
@@ -146,6 +186,19 @@ class BenchmarkArchiveTests(unittest.TestCase):
             altered.write_text(json.dumps(report), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "merge: archived fee_sats differs"):
                 audit_stas(altered)
+
+    def test_stas_history_requires_pinned_engine_and_issuance_outpoints(self):
+        with TemporaryDirectory() as scratch:
+            altered = Path(scratch) / "stas.json"
+            report = json.loads(lzma.decompress(STAS.read_bytes()))
+            engine = report["engine_hex"]
+            for change, diagnostic in (({"engine_hex": "00" + engine[2:]}, "pinned SDK"),
+                                       ({"cases": report["cases"] | {"issuance": report["cases"]["foreign-issuance"]}},
+                                        "fixed lifecycle and issuance")):
+                with self.subTest(diagnostic=diagnostic):
+                    altered.write_text(json.dumps(report | change), encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, diagnostic):
+                        audit_stas(altered)
 
 
 if __name__ == "__main__":

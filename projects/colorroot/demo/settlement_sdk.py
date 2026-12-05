@@ -68,6 +68,10 @@ class PreparedSettlement:
         operations = tuple(script_operations(proof.packet))
         if len(operations) != 1 or not 1 <= operations[0][0] <= 78:
             raise ValueError("expected a single nonempty companion proof push")
+        opcode = proof.packet[0]
+        header_bytes = 1 if opcode <= 75 else (2, 3, 5)[opcode - 76]
+        if len(proof.packet) == header_bytes:
+            raise ValueError("expected a single nonempty companion proof push")
         signed = self.tx
         for holder, signature in zip(self.holder_requests, holder_signatures, strict=True):
             signed = signed.with_script(holder.input_index, token_unlock(holder, _signer_der(holder, signature)))

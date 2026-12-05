@@ -1,0 +1,516 @@
+{
+  "block_inclusion": "not_run",
+  "bsv_node_version": 101020300,
+  "cases": {
+    "extra-token-output-after-full-payment": {
+      "blocked_vins": [
+        0
+      ],
+      "bsv_node": {
+        "inputs": [
+          false,
+          true,
+          true
+        ],
+        "mode": "verifyscript",
+        "passing_control_inputs": [
+          true,
+          true,
+          true
+        ]
+      },
+      "chain_gang": {
+        "full_transaction_accepted": false,
+        "inputs": [
+          false,
+          true,
+          true
+        ]
+      },
+      "execution_layer": "CR03_holder_locking_script",
+      "fee_sats": 1000,
+      "inputs": [
+        {
+          "outpoint": "0cd5425b77edac54481dce49de021fc86d8d12cd50c03b74011304d73a031e95:0",
+          "role": "colored",
+          "sats": 4000,
+          "vin": 0
+        },
+        {
+          "outpoint": "aefb65fc8fe62393919561a3095c0dc2ccff4945e6115e3300f45d5726c8b786:0",
+          "role": "ordinary_sponsor",
+          "sats": 50000,
+          "vin": 1
+        },
+        {
+          "outpoint": "be87ead9e93794aa54578e2244cca4023c80d73338cceaebba3d696d833b9991:0",
+          "role": "synthetic_verifier",
+          "sats": 0,
+          "vin": 2
+        }
+      ],
+      "mutation": {
+        "actual_ordered_outputs_sha256d": "e6ed3554bbc5ef611ec5bd1ae6a601ba0f9b522d21877b103e315484ab5481c7",
+        "added_token_outpoint": "90ed488dc4fd2c2afc6efa7b846e31222c00182613b6f71c8e6d6fd4b2ad6673:1",
+        "colored_total_conserved": true,
+        "old_ordered_outputs_sha256d": "9843cd2bc894da033084700eed82f3444f9b3144f90c2b7bb55b082bb924ce24",
+        "original_full_payment_outpoint": "9844945b691ef827e37942cc64578c0945f22cb5c871235738e136efc5443469:0",
+        "uses_stale_ordered_output_opening": true
+      },
+      "outputs": [
+        {
+          "outpoint": "90ed488dc4fd2c2afc6efa7b846e31222c00182613b6f71c8e6d6fd4b2ad6673:0",
+          "role": "colored",
+          "sats": 3999,
+          "vout": 0
+        },
+        {
+          "outpoint": "90ed488dc4fd2c2afc6efa7b846e31222c00182613b6f71c8e6d6fd4b2ad6673:1",
+          "role": "colored",
+          "sats": 1,
+          "vout": 1
+        },
+        {
+          "outpoint": "90ed488dc4fd2c2afc6efa7b846e31222c00182613b6f71c8e6d6fd4b2ad6673:2",
+          "role": "ordinary_change",
+          "sats": 49000,
+          "vout": 2
+        }
+      ],
+      "passing_control": {
+        "full_transaction_accepted": true,
+        "inputs": [
+          true,
+          true,
+          true
+        ],
+        "txid": "e5f49a2cce7a28c60f4659c5c90721769712f60dd1363e5ff672d1e7ac1375b0"
+      },
+      "targeted_assertion": "exact_ordered_outputs",
+      "txid": "90ed488dc4fd2c2afc6efa7b846e31222c00182613b6f71c8e6d6fd4b2ad6673"
+    },
+    "foreign-issuance": {
+      "blocked_vins": [
+        0,
+        1
+      ],
+      "bsv_node": {
+        "inputs": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "mode": "verifyscript",
+        "passing_control_inputs": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "chain_gang": {
+        "full_transaction_accepted": false,
+        "inputs": [
+          false,
+          false,
+          true,
+          true
+        ]
+      },
+      "execution_layer": "CR03_holder_locking_script",
+      "fee_sats": 1000,
+      "inputs": [
+        {
+          "outpoint": "0cd5425b77edac54481dce49de021fc86d8d12cd50c03b74011304d73a031e95:0",
+          "role": "colored",
+          "sats": 4000,
+          "vin": 0
+        },
+        {
+          "outpoint": "59c83cdf5ff2b0a244875c7e31d88623f1fc59ef94bb9776d77a9449276446ee:0",
+          "role": "colored",
+          "sats": 6000,
+          "vin": 1
+        },
+        {
+          "outpoint": "295d45ba7819fc4da7b381efc61ec38f106ee26cda4a6424ac3995fe8c40f73d:0",
+          "role": "ordinary_sponsor",
+          "sats": 50000,
+          "vin": 2
+        },
+        {
+          "outpoint": "be87ead9e93794aa54578e2244cca4023c80d73338cceaebba3d696d833b9991:1",
+          "role": "synthetic_verifier",
+          "sats": 0,
+          "vin": 3
+        }
+      ],
+      "mutation": {
+        "comparable_local_outpoint": "502d92d7d0a383b122b5ff79a13de8eeb831d354f606a0cae2d03dafa5594b8c:0",
+        "other_anchor": "6666666666666666666666666666666666666666666666666666666666666666:0",
+        "recognized_anchor": "6161616161616161616161616161616161616161616161616161616161616161:0",
+        "same_template_amount_and_holder": true,
+        "substituted_foreign_outpoint": "59c83cdf5ff2b0a244875c7e31d88623f1fc59ef94bb9776d77a9449276446ee:0"
+      },
+      "outputs": [
+        {
+          "outpoint": "dc66b421ab78e9f05feddfc2e70c40a618c5636281af90c0285bd16959ea6584:0",
+          "role": "colored",
+          "sats": 10000,
+          "vout": 0
+        },
+        {
+          "outpoint": "dc66b421ab78e9f05feddfc2e70c40a618c5636281af90c0285bd16959ea6584:1",
+          "role": "ordinary_change",
+          "sats": 49000,
+          "vout": 1
+        }
+      ],
+      "passing_control": {
+        "full_transaction_accepted": true,
+        "inputs": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "txid": "85ddc89040aef4e260d168e9f39f732e0e7602da2e946211ba312d696058e2d4"
+      },
+      "targeted_assertion": "same_issuance_anchor",
+      "txid": "dc66b421ab78e9f05feddfc2e70c40a618c5636281af90c0285bd16959ea6584"
+    },
+    "inflation-plus-one": {
+      "blocked_vins": [
+        0
+      ],
+      "bsv_node": {
+        "inputs": [
+          false,
+          true,
+          true
+        ],
+        "mode": "verifyscript",
+        "passing_control_inputs": [
+          true,
+          true,
+          true
+        ]
+      },
+      "chain_gang": {
+        "full_transaction_accepted": false,
+        "inputs": [
+          false,
+          true,
+          true
+        ]
+      },
+      "execution_layer": "CR03_holder_locking_script",
+      "fee_sats": 1000,
+      "inputs": [
+        {
+          "outpoint": "0cd5425b77edac54481dce49de021fc86d8d12cd50c03b74011304d73a031e95:0",
+          "role": "colored",
+          "sats": 4000,
+          "vin": 0
+        },
+        {
+          "outpoint": "aefb65fc8fe62393919561a3095c0dc2ccff4945e6115e3300f45d5726c8b786:0",
+          "role": "ordinary_sponsor",
+          "sats": 50000,
+          "vin": 1
+        },
+        {
+          "outpoint": "be87ead9e93794aa54578e2244cca4023c80d73338cceaebba3d696d833b9991:0",
+          "role": "synthetic_verifier",
+          "sats": 0,
+          "vin": 2
+        }
+      ],
+      "mutation": {
+        "input_colored_sats": 4000,
+        "output_colored_sats": 4001
+      },
+      "outputs": [
+        {
+          "outpoint": "acb2321910f90e9965469e7f18a79dbb810163d7521e519dba90e0544dfa6f9b:0",
+          "role": "colored",
+          "sats": 4001,
+          "vout": 0
+        },
+        {
+          "outpoint": "acb2321910f90e9965469e7f18a79dbb810163d7521e519dba90e0544dfa6f9b:1",
+          "role": "ordinary_change",
+          "sats": 48999,
+          "vout": 1
+        }
+      ],
+      "passing_control": {
+        "full_transaction_accepted": true,
+        "inputs": [
+          true,
+          true,
+          true
+        ],
+        "txid": "9844945b691ef827e37942cc64578c0945f22cb5c871235738e136efc5443469"
+      },
+      "targeted_assertion": "conserve_colored_satoshis",
+      "txid": "acb2321910f90e9965469e7f18a79dbb810163d7521e519dba90e0544dfa6f9b"
+    },
+    "redirected-ordinary-change": {
+      "blocked_vins": [
+        0
+      ],
+      "bsv_node": {
+        "inputs": [
+          false,
+          true,
+          true
+        ],
+        "mode": "verifyscript",
+        "passing_control_inputs": [
+          true,
+          true,
+          true
+        ]
+      },
+      "chain_gang": {
+        "full_transaction_accepted": false,
+        "inputs": [
+          false,
+          true,
+          true
+        ]
+      },
+      "execution_layer": "CR03_holder_locking_script",
+      "fee_sats": 1000,
+      "inputs": [
+        {
+          "outpoint": "0cd5425b77edac54481dce49de021fc86d8d12cd50c03b74011304d73a031e95:0",
+          "role": "colored",
+          "sats": 4000,
+          "vin": 0
+        },
+        {
+          "outpoint": "aefb65fc8fe62393919561a3095c0dc2ccff4945e6115e3300f45d5726c8b786:0",
+          "role": "ordinary_sponsor",
+          "sats": 50000,
+          "vin": 1
+        },
+        {
+          "outpoint": "be87ead9e93794aa54578e2244cca4023c80d73338cceaebba3d696d833b9991:0",
+          "role": "synthetic_verifier",
+          "sats": 0,
+          "vin": 2
+        }
+      ],
+      "mutation": {
+        "expected_lock": "76a91432b3323856f0b8ca735f0d43f4df207a13d5977688ac",
+        "redirected_vout": 1,
+        "substituted_lock": "76a914727272727272727272727272727272727272727288ac"
+      },
+      "outputs": [
+        {
+          "outpoint": "aed0ef18d0006f544887e49073f9247d0969388268d1a1f47c526592a568f885:0",
+          "role": "colored",
+          "sats": 4000,
+          "vout": 0
+        },
+        {
+          "outpoint": "aed0ef18d0006f544887e49073f9247d0969388268d1a1f47c526592a568f885:1",
+          "role": "ordinary_change",
+          "sats": 49000,
+          "vout": 1
+        }
+      ],
+      "passing_control": {
+        "full_transaction_accepted": true,
+        "inputs": [
+          true,
+          true,
+          true
+        ],
+        "txid": "9844945b691ef827e37942cc64578c0945f22cb5c871235738e136efc5443469"
+      },
+      "targeted_assertion": "change_matches_sponsor_lock",
+      "txid": "aed0ef18d0006f544887e49073f9247d0969388268d1a1f47c526592a568f885"
+    },
+    "substituted-prevout-opening": {
+      "blocked_vins": [
+        0
+      ],
+      "bsv_node": {
+        "inputs": [
+          false,
+          true,
+          true,
+          true
+        ],
+        "mode": "verifyscript",
+        "passing_control_inputs": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "chain_gang": {
+        "full_transaction_accepted": false,
+        "inputs": [
+          false,
+          true,
+          true,
+          true
+        ]
+      },
+      "execution_layer": "CR03_holder_locking_script",
+      "fee_sats": 1000,
+      "inputs": [
+        {
+          "outpoint": "0cd5425b77edac54481dce49de021fc86d8d12cd50c03b74011304d73a031e95:0",
+          "role": "colored",
+          "sats": 4000,
+          "vin": 0
+        },
+        {
+          "outpoint": "502d92d7d0a383b122b5ff79a13de8eeb831d354f606a0cae2d03dafa5594b8c:0",
+          "role": "colored",
+          "sats": 6000,
+          "vin": 1
+        },
+        {
+          "outpoint": "295d45ba7819fc4da7b381efc61ec38f106ee26cda4a6424ac3995fe8c40f73d:0",
+          "role": "ordinary_sponsor",
+          "sats": 50000,
+          "vin": 2
+        },
+        {
+          "outpoint": "be87ead9e93794aa54578e2244cca4023c80d73338cceaebba3d696d833b9991:1",
+          "role": "synthetic_verifier",
+          "sats": 0,
+          "vin": 3
+        }
+      ],
+      "mutation": {
+        "actual_parent_outpoint": "502d92d7d0a383b122b5ff79a13de8eeb831d354f606a0cae2d03dafa5594b8c:0",
+        "actual_parent_vin": 1,
+        "inspecting_vin": 0,
+        "opened_txout_identical": true,
+        "substituted_opening_outpoint": "893331c3783d6beb81398bbac6124fc560b422d5385371827f60f8bd2967a9b1:0"
+      },
+      "outputs": [
+        {
+          "outpoint": "67ce36941b363b6a10022138d56cab0c1efb0f17909e6a61b784891acdd0f542:0",
+          "role": "colored",
+          "sats": 10000,
+          "vout": 0
+        },
+        {
+          "outpoint": "67ce36941b363b6a10022138d56cab0c1efb0f17909e6a61b784891acdd0f542:1",
+          "role": "ordinary_change",
+          "sats": 49000,
+          "vout": 1
+        }
+      ],
+      "passing_control": {
+        "full_transaction_accepted": true,
+        "inputs": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "txid": "85ddc89040aef4e260d168e9f39f732e0e7602da2e946211ba312d696058e2d4"
+      },
+      "targeted_assertion": "opened_parent_matches_actual_input_outpoint",
+      "txid": "67ce36941b363b6a10022138d56cab0c1efb0f17909e6a61b784891acdd0f542"
+    },
+    "wrong-holder": {
+      "blocked_vins": [
+        0
+      ],
+      "bsv_node": {
+        "inputs": [
+          false,
+          true,
+          true
+        ],
+        "mode": "verifyscript",
+        "passing_control_inputs": [
+          true,
+          true,
+          true
+        ]
+      },
+      "chain_gang": {
+        "full_transaction_accepted": false,
+        "inputs": [
+          false,
+          true,
+          true
+        ]
+      },
+      "execution_layer": "CR03_holder_locking_script",
+      "fee_sats": 1000,
+      "inputs": [
+        {
+          "outpoint": "0cd5425b77edac54481dce49de021fc86d8d12cd50c03b74011304d73a031e95:0",
+          "role": "colored",
+          "sats": 4000,
+          "vin": 0
+        },
+        {
+          "outpoint": "aefb65fc8fe62393919561a3095c0dc2ccff4945e6115e3300f45d5726c8b786:0",
+          "role": "ordinary_sponsor",
+          "sats": 50000,
+          "vin": 1
+        },
+        {
+          "outpoint": "be87ead9e93794aa54578e2244cca4023c80d73338cceaebba3d696d833b9991:0",
+          "role": "synthetic_verifier",
+          "sats": 0,
+          "vin": 2
+        }
+      ],
+      "mutation": {
+        "authorized_holder_key": "03e9c8890340c988e8cc71b86e4c897fff0ff4909450ca8c4c3e7cd6aeb3f7a484",
+        "signing_key_used": "0354b960f6092fdb97ea5122cb140addee06d30b27c7e33b9fc855bd0e1f7c0926"
+      },
+      "outputs": [
+        {
+          "outpoint": "1e184ea458a59d4dad23f6aff510ae8bb65888a1fedd23b1174df8785d41d353:0",
+          "role": "colored",
+          "sats": 4000,
+          "vout": 0
+        },
+        {
+          "outpoint": "1e184ea458a59d4dad23f6aff510ae8bb65888a1fedd23b1174df8785d41d353:1",
+          "role": "ordinary_change",
+          "sats": 49000,
+          "vout": 1
+        }
+      ],
+      "passing_control": {
+        "full_transaction_accepted": true,
+        "inputs": [
+          true,
+          true,
+          true
+        ],
+        "txid": "9844945b691ef827e37942cc64578c0945f22cb5c871235738e136efc5443469"
+      },
+      "targeted_assertion": "holder_signature",
+      "txid": "1e184ea458a59d4dad23f6aff510ae8bb65888a1fedd23b1174df8785d41d353"
+    }
+  },
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  },
+  "groth16": "not_run",
+  "scope": "synthetic CR03 covenant fixtures and test-only keys",
+  "spend_observation": "unknown",
+  "token_script_sha256": "7b163787ed4de8cfdbc0acfbde0c66ea30a841fecd0ebada0cf4c9e32ba285fa",
+  "verifier_fixture": "ALL/ForkID signature-only lock",
+  "zk_lineage": "not_run"
+}

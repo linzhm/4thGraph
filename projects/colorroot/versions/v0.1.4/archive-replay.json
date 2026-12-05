@@ -1,0 +1,608 @@
+{
+  "archived_bsv_node_version": 101020300,
+  "archived_pin_height": 116,
+  "cases": {
+    "fund-hop-3": {
+      "archived_inclusion_height": 111,
+      "elapsed_median_ms": 0.089344,
+      "fee_sats": 452,
+      "input_scripts": [
+        107
+      ],
+      "input_values_sats": [
+        4990987808
+      ],
+      "output_scripts": [
+        25,
+        25
+      ],
+      "output_values_sats": [
+        2000000,
+        4988987356
+      ],
+      "previous_lock_scripts": [
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 451,
+        "direct_previous_bytes": 225,
+        "distinct_direct_previous_transactions": 1
+      },
+      "transaction_bytes": 226,
+      "txid": "c3fe4dbfddac7a571674515a793e8c71b68c397d4c999d7762c5d6c857f7eb00"
+    },
+    "fund-hop-4": {
+      "archived_inclusion_height": 113,
+      "elapsed_median_ms": 0.0667,
+      "fee_sats": 452,
+      "input_scripts": [
+        106
+      ],
+      "input_values_sats": [
+        4988987356
+      ],
+      "output_scripts": [
+        25,
+        25
+      ],
+      "output_values_sats": [
+        2000000,
+        4986986904
+      ],
+      "previous_lock_scripts": [
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 451,
+        "direct_previous_bytes": 226,
+        "distinct_direct_previous_transactions": 1
+      },
+      "transaction_bytes": 225,
+      "txid": "6755a457864c2889afb7c920ca9e42c8b0d59c30ddc7d5e1c4c71acbb63d4214"
+    },
+    "fund-hop-5": {
+      "archived_inclusion_height": 115,
+      "elapsed_median_ms": 0.072829,
+      "fee_sats": 452,
+      "input_scripts": [
+        107
+      ],
+      "input_values_sats": [
+        4986986904
+      ],
+      "output_scripts": [
+        25,
+        25
+      ],
+      "output_values_sats": [
+        2000000,
+        4984986452
+      ],
+      "previous_lock_scripts": [
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 451,
+        "direct_previous_bytes": 225,
+        "distinct_direct_previous_transactions": 1
+      },
+      "transaction_bytes": 226,
+      "txid": "01e2d85c80ce04bac47206d8430873bc70c4161d6c9bad0804d13ec2ffd5e543"
+    },
+    "fund-issuance": {
+      "archived_inclusion_height": 105,
+      "elapsed_median_ms": 0.065919,
+      "fee_sats": 452,
+      "input_scripts": [
+        106
+      ],
+      "input_values_sats": [
+        4996989164
+      ],
+      "output_scripts": [
+        25,
+        25
+      ],
+      "output_values_sats": [
+        2000000,
+        4994988712
+      ],
+      "previous_lock_scripts": [
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 450,
+        "direct_previous_bytes": 225,
+        "distinct_direct_previous_transactions": 1
+      },
+      "transaction_bytes": 225,
+      "txid": "afde130df3a8fea923751624b0e7c8bfca4f8d78050d58b6697475fcb7bbf80f"
+    },
+    "fund-payment": {
+      "archived_inclusion_height": 107,
+      "elapsed_median_ms": 0.068142,
+      "fee_sats": 452,
+      "input_scripts": [
+        106
+      ],
+      "input_values_sats": [
+        4994988712
+      ],
+      "output_scripts": [
+        25,
+        25
+      ],
+      "output_values_sats": [
+        2000000,
+        4992988260
+      ],
+      "previous_lock_scripts": [
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 450,
+        "direct_previous_bytes": 225,
+        "distinct_direct_previous_transactions": 1
+      },
+      "transaction_bytes": 225,
+      "txid": "afe4b7f940b99d523469a140af16d28583508262f8d19ad507974fe661246e74"
+    },
+    "fund-proof-verifier-batch": {
+      "archived_inclusion_height": 103,
+      "elapsed_median_ms": 0.06714,
+      "fee_sats": 452,
+      "input_scripts": [
+        106
+      ],
+      "input_values_sats": [
+        4999989616
+      ],
+      "output_scripts": [
+        25,
+        25
+      ],
+      "output_values_sats": [
+        3000000,
+        4996989164
+      ],
+      "previous_lock_scripts": [
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 416,
+        "direct_previous_bytes": 191,
+        "distinct_direct_previous_transactions": 1
+      },
+      "transaction_bytes": 225,
+      "txid": "755e2de54b382d7c783fde7b193310d8e4bef96651c9ed49621ab37f2a76869b"
+    },
+    "fund-respend": {
+      "archived_inclusion_height": 109,
+      "elapsed_median_ms": 0.066379,
+      "fee_sats": 452,
+      "input_scripts": [
+        106
+      ],
+      "input_values_sats": [
+        4992988260
+      ],
+      "output_scripts": [
+        25,
+        25
+      ],
+      "output_values_sats": [
+        2000000,
+        4990987808
+      ],
+      "previous_lock_scripts": [
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 450,
+        "direct_previous_bytes": 225,
+        "distinct_direct_previous_transactions": 1
+      },
+      "transaction_bytes": 225,
+      "txid": "07a4e77f8114a7a0281834811e7c87edefcf41b890aebd6f012bbd56eb2dba7c"
+    },
+    "hop-3": {
+      "archived_inclusion_height": 112,
+      "colored_outputs_sats": [
+        10000
+      ],
+      "current_spend_groth16": "verified",
+      "current_spend_verify_ms": [
+        474.289535
+      ],
+      "elapsed_median_ms": 26.862696,
+      "fee_sats": 1250000,
+      "input_scripts": [
+        21729,
+        107,
+        1553
+      ],
+      "input_values_sats": [
+        10000,
+        2000000,
+        0
+      ],
+      "output_scripts": [
+        10623,
+        25
+      ],
+      "output_values_sats": [
+        10000,
+        750000
+      ],
+      "previous_lock_scripts": [
+        10623,
+        25,
+        282942
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 1766499,
+        "direct_previous_bytes": 1732305,
+        "distinct_direct_previous_transactions": 3
+      },
+      "settlement_receipt_json_bytes": [
+        69728
+      ],
+      "transaction_bytes": 34194,
+      "txid": "9934c538aa6f1c55e59e86c506616f24d59863e1431a39abb62572d574e54307"
+    },
+    "hop-4": {
+      "archived_inclusion_height": 114,
+      "colored_outputs_sats": [
+        10000
+      ],
+      "current_spend_groth16": "verified",
+      "current_spend_verify_ms": [
+        491.934033
+      ],
+      "elapsed_median_ms": 26.268736,
+      "fee_sats": 1250000,
+      "input_scripts": [
+        21728,
+        107,
+        1553
+      ],
+      "input_values_sats": [
+        10000,
+        2000000,
+        0
+      ],
+      "output_scripts": [
+        10623,
+        25
+      ],
+      "output_values_sats": [
+        10000,
+        750000
+      ],
+      "previous_lock_scripts": [
+        10623,
+        25,
+        282942
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 1766500,
+        "direct_previous_bytes": 1732307,
+        "distinct_direct_previous_transactions": 3
+      },
+      "settlement_receipt_json_bytes": [
+        69725
+      ],
+      "transaction_bytes": 34193,
+      "txid": "5fdf34b8996328782a48894eb5cb1abd3a9fb4ab3dc77d56d607e9cda4ec811b"
+    },
+    "hop-5": {
+      "archived_inclusion_height": 116,
+      "colored_outputs_sats": [
+        10000
+      ],
+      "current_spend_groth16": "verified",
+      "current_spend_verify_ms": [
+        551.185536
+      ],
+      "elapsed_median_ms": 26.167543,
+      "fee_sats": 1250000,
+      "input_scripts": [
+        21729,
+        107,
+        1553
+      ],
+      "input_values_sats": [
+        10000,
+        2000000,
+        0
+      ],
+      "output_scripts": [
+        10623,
+        25
+      ],
+      "output_values_sats": [
+        10000,
+        750000
+      ],
+      "previous_lock_scripts": [
+        10623,
+        25,
+        282942
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 1766501,
+        "direct_previous_bytes": 1732307,
+        "distinct_direct_previous_transactions": 3
+      },
+      "settlement_receipt_json_bytes": [
+        69727
+      ],
+      "transaction_bytes": 34194,
+      "txid": "ae2eb575adde4bcafb2d1caf036502a2b23816344d8d84ec938093069765fef3"
+    },
+    "issuance": {
+      "archived_inclusion_height": 106,
+      "colored_outputs_sats": [
+        10000
+      ],
+      "elapsed_median_ms": 0.146629,
+      "fee_sats": 1250000,
+      "input_scripts": [
+        106,
+        107
+      ],
+      "input_values_sats": [
+        10000,
+        2000000
+      ],
+      "output_scripts": [
+        10623,
+        25
+      ],
+      "output_values_sats": [
+        10000,
+        750000
+      ],
+      "previous_lock_scripts": [
+        25,
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 11389,
+        "direct_previous_bytes": 416,
+        "distinct_direct_previous_transactions": 2
+      },
+      "transaction_bytes": 10973,
+      "txid": "736afbef9544c1b534e0d62f9613407597d8f49841c0732b229be129ce91e3b6"
+    },
+    "missing-proof": {
+      "archived_inclusion_height": null,
+      "elapsed_median_ms": null,
+      "fee_sats": 1250000,
+      "input_scripts": [
+        21727,
+        106,
+        0
+      ],
+      "input_values_sats": [
+        10000,
+        2000000,
+        0
+      ],
+      "output_scripts": [
+        10623,
+        25
+      ],
+      "output_values_sats": [
+        10000,
+        750000
+      ],
+      "previous_lock_scripts": [
+        10623,
+        25,
+        282942
+      ],
+      "script_accepted": false,
+      "script_replay_raw": {
+        "bytes": 1764941,
+        "direct_previous_bytes": 1732305,
+        "distinct_direct_previous_transactions": 3
+      },
+      "transaction_bytes": 32636,
+      "txid": "584cebc62f2659c9630b10bde052a98a84addda72355d5d81bb3a13e8d96a474"
+    },
+    "other-payment-proof": {
+      "archived_inclusion_height": null,
+      "elapsed_median_ms": null,
+      "fee_sats": 1250000,
+      "input_scripts": [
+        21727,
+        106,
+        1553
+      ],
+      "input_values_sats": [
+        10000,
+        2000000,
+        0
+      ],
+      "output_scripts": [
+        10623,
+        25
+      ],
+      "output_values_sats": [
+        10000,
+        750000
+      ],
+      "previous_lock_scripts": [
+        10623,
+        25,
+        282942
+      ],
+      "script_accepted": false,
+      "script_replay_raw": {
+        "bytes": 1766496,
+        "direct_previous_bytes": 1732305,
+        "distinct_direct_previous_transactions": 3
+      },
+      "transaction_bytes": 34191,
+      "txid": "066f504cc173b39039eaf0d1c189e42ce89fff67a743963ea0a88355cab4460f"
+    },
+    "payment": {
+      "archived_inclusion_height": 108,
+      "colored_outputs_sats": [
+        10000
+      ],
+      "current_spend_groth16": "verified",
+      "current_spend_verify_ms": [
+        711.384186
+      ],
+      "elapsed_median_ms": 27.015665,
+      "fee_sats": 1250000,
+      "input_scripts": [
+        21727,
+        107,
+        1553
+      ],
+      "input_values_sats": [
+        10000,
+        2000000,
+        0
+      ],
+      "output_scripts": [
+        10623,
+        25
+      ],
+      "output_values_sats": [
+        10000,
+        750000
+      ],
+      "previous_lock_scripts": [
+        10623,
+        25,
+        282942
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 1743278,
+        "direct_previous_bytes": 1709086,
+        "distinct_direct_previous_transactions": 3
+      },
+      "settlement_receipt_json_bytes": [
+        69722
+      ],
+      "transaction_bytes": 34192,
+      "txid": "3fa28b8f94f813ec5f9a8c21262772ca99365bc51fef73812060333c25353182"
+    },
+    "prepare-verifier-batch": {
+      "archived_inclusion_height": 104,
+      "elapsed_median_ms": 2.145593,
+      "fee_sats": 3000000,
+      "input_scripts": [
+        107
+      ],
+      "input_values_sats": [
+        3000000
+      ],
+      "output_scripts": [
+        282942,
+        282942,
+        282942,
+        282942,
+        282942,
+        282942
+      ],
+      "output_values_sats": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "previous_lock_scripts": [
+        25
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 1698113,
+        "direct_previous_bytes": 225,
+        "distinct_direct_previous_transactions": 1
+      },
+      "transaction_bytes": 1697888,
+      "txid": "3603d2949aa2d006ff72cca9db6b12905b89b1b0f35385ecac5a698aa76d6372"
+    },
+    "respend": {
+      "archived_inclusion_height": 110,
+      "colored_outputs_sats": [
+        10000
+      ],
+      "current_spend_groth16": "verified",
+      "current_spend_verify_ms": [
+        692.690298
+      ],
+      "elapsed_median_ms": 47.468645,
+      "fee_sats": 1250000,
+      "input_scripts": [
+        21727,
+        106,
+        1553
+      ],
+      "input_values_sats": [
+        10000,
+        2000000,
+        0
+      ],
+      "output_scripts": [
+        10623,
+        25
+      ],
+      "output_values_sats": [
+        10000,
+        750000
+      ],
+      "previous_lock_scripts": [
+        10623,
+        25,
+        282942
+      ],
+      "script_accepted": true,
+      "script_replay_raw": {
+        "bytes": 1766496,
+        "direct_previous_bytes": 1732305,
+        "distinct_direct_previous_transactions": 3
+      },
+      "settlement_receipt_json_bytes": [
+        69722
+      ],
+      "transaction_bytes": 34191,
+      "txid": "5e47b788c038088c69ed181fb9bd1fd381c734ee5cd73df6d9878a3f2429592b"
+    }
+  },
+  "confirmed_cases": 15,
+  "preparations": {
+    "count": 1,
+    "fee_sats": 3000000,
+    "transaction_bytes": 1697888
+  },
+  "scope": "archived regtest inclusion under locally pinned headers and independent input Script replay",
+  "script_replay_missing_parent": [
+    "fund-issuer-anchor"
+  ],
+  "verifier_slots": {
+    "consumed": 5,
+    "funded": 6,
+    "remaining": 1,
+    "scope": "batch slot spends confirmed on the pinned archived chain"
+  }
+}

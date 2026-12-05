@@ -143,7 +143,8 @@ def _json(path: Path, value) -> None:
         temporary.replace(path)
 
 
-def _receive(step: PacketPlan, proof: Path, args, block_hash: str) -> tuple[dict, int, str]:
+def _receive(step: PacketPlan, proof: Path, args, block_hash: str,
+             tip: tuple[int, str] | None = None) -> tuple[dict, int, str]:
     """Invoke the normal recipient CLI with a fresh working directory and one packet."""
     with TemporaryDirectory(prefix="colorroot-recipient-") as scratch:
         packet = Path(scratch)
@@ -154,7 +155,10 @@ def _receive(step: PacketPlan, proof: Path, args, block_hash: str) -> tuple[dict
         tx_file.write_bytes(step.transaction.serialize())
         copyfile(proof, proof_file)
         _json(inclusion_file, step.inclusion)
-        _json(headers_file, {step.inclusion["height"]: block_hash})
+        headers = {step.inclusion["height"]: block_hash}
+        if tip is not None:
+            headers[tip[0]] = tip[1]
+        _json(headers_file, headers)
         image = args.base_image_id if not step.parents else args.renewal_image_id
         command = [sys.executable, str(DEMO / "lineage.py"), "verify",
                    "--profile", str(args.profile), "--transaction", str(tx_file), "--proof", str(proof_file),
@@ -164,6 +168,8 @@ def _receive(step: PacketPlan, proof: Path, args, block_hash: str) -> tuple[dict
                    "--approved-image-id", image.hex()]
         if step.parents:
             command.extend(("--approved-base-image-id", args.base_image_id.hex()))
+        if tip is not None:
+            command.extend(("--trusted-tip-height", str(tip[0])))
         env = {**os.environ, "PYTHONPATH": str(SOURCE)}
         result = subprocess.run(command, cwd=packet, env=env, capture_output=True, text=True, check=False)
         if result.returncode:
@@ -184,7 +190,8 @@ def _prove(step: PacketPlan, proof: Path, parents: tuple[ParentReceipt, ...], pr
         raise RuntimeError(f"{step.label}: {error}") from error
 
 
-def _publish_archived_receipt(step: PacketPlan, source: Path, proof: Path, args, block_hash: str) -> tuple[dict, int, str]:
+def _publish_archived_receipt(step: PacketPlan, source: Path, proof: Path, args, block_hash: str,
+                              tip: tuple[int, str]) -> tuple[dict, int, str]:
     with TemporaryDirectory(dir=proof.parent) as scratch:
         candidate = Path(scratch) / "receipt.bin"
         raw = source.read_bytes()
@@ -194,7 +201,7 @@ def _publish_archived_receipt(step: PacketPlan, source: Path, proof: Path, args,
             except lzma.LZMAError as error:
                 raise ValueError(f"{step.label}: cannot decode archived receipt {source}") from error
         candidate.write_bytes(raw)
-        verified = _receive(step, candidate, args, block_hash)
+        verified = _receive(step, candidate, args, block_hash, tip)
         os.link(candidate, proof)
         return verified
 
@@ -229,13 +236,16 @@ def run_relay(args) -> dict:
             base_receipt = archived
         elif not isinstance(profile, BatchSettlementPolicy):
             base_receipt = BASE_ARCHIVE / "issuance-receipt.bin.xz"
-    active = anchored_headers(args.archive, load_headers(args.active_headers))
+    pins = load_headers(args.active_headers)
+    tip_height = max(pins)
+    tip = (tip_height, pins[tip_height])
+    active = anchored_headers(args.archive, pins)
     steps = plans(args.archive, profile, active, args.through)
     cached = {}
     for step in steps:
         proof = args.output / step.label / "receipt.bin"
         if proof.is_file():
-            cached[step.outpoint] = _receive(step, proof, args, active[step.inclusion["height"]])
+            cached[step.outpoint] = _receive(step, proof, args, active[step.inclusion["height"]], tip)
         elif os.path.lexists(proof):
             raise ValueError(f"{step.label}: receipt destination is occupied by a non-file")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -264,11 +274,11 @@ def run_relay(args) -> dict:
                 archived = args.archive / f"{step.label}.lineage-receipt.bin.xz"
                 source = archived if archived.is_file() else None
             if source is not None:
-                received, inclusion_bytes, proof_hash = _publish_archived_receipt(step, source, proof, args, block_hash)
+                received, inclusion_bytes, proof_hash = _publish_archived_receipt(step, source, proof, args, block_hash, tip)
             elif step.parents:
                 parents = tuple(ParentReceipt(claim, path) for claim, path, _ in prior)
                 proving = _prove(step, proof, parents, profile, args)
-                received, inclusion_bytes, proof_hash = _receive(step, proof, args, block_hash)
+                received, inclusion_bytes, proof_hash = _receive(step, proof, args, block_hash, tip)
             else:
                 raise ValueError("a new relay requires an issuance receipt for the approved base image")
         if sha256(proof.read_bytes()).hexdigest() != proof_hash:

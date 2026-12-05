@@ -1,0 +1,74 @@
+{
+  "actual_colored_inputs": [
+    {
+      "outpoint": "32043ab10e765aea5a97e727fe6577c9159b7fe2c87098cb653a93443e347922:0",
+      "vin": 0
+    }
+  ],
+  "cases": {
+    "matching_receipt": {
+      "assumptions": 1,
+      "journal": "2b94fcc3518116d2629769846771560cab5efaef49f734d39d7261d9ceb8dac8",
+      "status": "executed",
+      "user_cycles": 357718
+    },
+    "omitted_payment_receipt": {
+      "failed_assertion": "expected one or two parents",
+      "status": "rejected"
+    },
+    "receipt_for_different_outpoint_under_same_image": {
+      "failed_assertion": "receipt journal differs from the expected journal",
+      "status": "rejected"
+    }
+  },
+  "proof_generated": false,
+  "renewal_image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+  "replacement_receipt": {
+    "image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+    "outpoint": "58a323bf8b553be9db1abaaeab11f9508eab751b76df87f7c212d6b1645699ea:0"
+  },
+  "scope": "Native RISC Zero 3.1.0 renewal host and guest execution using independently verified archived inputs",
+  "target": "0025d8a927422038ced484717b4dfde93c8f621352947b215ca2ec4055bd1ae6:0",
+  "two_parent_merge": {
+    "actual_colored_inputs": [
+      {
+        "outpoint": "955355837e5548f64d4b6b8f600e84b9c542c7cc3b5a89c318ce2632eb6d58de:0",
+        "vin": 0
+      },
+      {
+        "outpoint": "31936f293d00b3d0f3d7ea2fcb2b7fb3eb33f972ecc14b8acb8c671da67660ed:0",
+        "vin": 1
+      }
+    ],
+    "cases": {
+      "matching_two_parents": {
+        "assumptions": 2,
+        "journal": "00861b00f68f54c7c50fa86d62eb5613fa68618f129c0a5aba188a59c186eb2a",
+        "status": "executed",
+        "user_cycles": 608885
+      },
+      "omitted_left_receipt": {
+        "failed_assertion": "required predecessor receipt assumption is absent",
+        "outpoint": "955355837e5548f64d4b6b8f600e84b9c542c7cc3b5a89c318ce2632eb6d58de:0",
+        "status": "rejected",
+        "vin": 0
+      },
+      "omitted_right_receipt": {
+        "failed_assertion": "required predecessor receipt assumption is absent",
+        "outpoint": "31936f293d00b3d0f3d7ea2fcb2b7fb3eb33f972ecc14b8acb8c671da67660ed:0",
+        "status": "rejected",
+        "vin": 1
+      },
+      "wrong_receipt_for_right_outpoint": {
+        "failed_assertion": "receipt journal differs from the expected journal",
+        "outpoint": "31936f293d00b3d0f3d7ea2fcb2b7fb3eb33f972ecc14b8acb8c671da67660ed:0",
+        "status": "rejected",
+        "vin": 1
+      }
+    },
+    "proof_generated": false,
+    "renewal_image_id": "58214cc5c669a3cda80063f31a25c0be68907c36252c7a899f51441350069698",
+    "scope": "Native RISC Zero 3.1.0 renewal host and guest execution with independently verified archived inputs",
+    "target": "bb521709a368dcddebe7deb051d204739a1088f68f4379a7f1c21bf6d1f4f452:0"
+  }
+}

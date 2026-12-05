@@ -32,6 +32,8 @@ CR03 批次配置已用同样的染色聪数以及全额付款、拆分、异父
 
 原始 CR 的 `1→1`、`1→2`、`2→1` 分别约为 STAS 的 1.90、2.14、4.07 倍。合并后的四次连续 `1→1` 中，原始 CR 为 12,360–12,362 B，STAS 为 6,495–6,496 B，波动来自签名编码宽度。全额付款、拆分、合并的 chain-gang 完整输入验签五次中位数为原始 CR 0.236 / 0.269 / 0.503 ms，STAS 0.224 / 0.237 / 0.457 ms。计时包含交易与直接父数据的编码解析，属于同次运行的小样本。
 
+按原文统计，STAS 全额付款、拆分、合并的完整输入复验分别读取 9,872、16,054、24,237 B，包含本笔交易与去重后的直接父交易。同一夹具的合并交易加上回溯到发行的全部染色交易合计 49,908 B。合并后继续转付四次，该历史材料从 56,403 B 增至 75,889 B，包含 8–11 笔交易。这两组实测分别描述 Script 复验和夹具的原始交易图。 [完整复验报告](../versions/v0.1.3/archive-replay.json)
+
 ## STAS 的设计取舍
 
 - **借鉴构造模型。** 显式指定代币输入、收款及找零、费用输入及费率。双币合并的两个持有人各自授权，普通 BSV 费用输入独立签名。
@@ -60,3 +62,5 @@ bash projects/colorroot/experiments/raw-graph/run-stas.sh projects/colorroot/wor
 PYTHONPATH=src python projects/colorroot/demo/benchmark_archive.py \
   --samples 5 --snarkjs "$SNARKJS"
 ```
+
+加 `--payment-series` 复验同一 CR03 策略下的五笔连续 `1→1`。五笔均转移 10,000 染色聪，结算原文为 34,191–34,194 B，且都由 BSV Node 1.2.3 入块。 [五跳原始交易复验](../versions/v0.1.4/archive-replay.json)

@@ -4,6 +4,8 @@
 
 收款端核对指定 `txid:vout`、金额、公钥、发行锚和交易所在区块。RISC Zero 收据认证同一笔实际交易的染色币来源。收款时只读取本笔交易及其包含证据和收据。本机采用的 BSV 链提供真实区块哈希，并承担签名与共识有效性的验证。当前花费状态需单独观察。
 
+`lineage.py verify --trusted-tip-height` 按本机已认可的链尖计算确认数。省略链尖参数时，已验证的区块包含给出至少一次确认。归档回放使用保存的可信链尖，当前花费状态单独记录为 `unknown`。
+
 ## 从空目录复验已确认发行
 
 下面的测试区块哈希来自原始隔离 BSV Node 1.2.3 的已验证链。应用应从自己采用的有效 BSV 链提供区块哈希。`CHECKPOINT_VERIFY` 是 SPV Token 固定版本的验证器可执行路径。 [构建验证器](lineage-risc0.md)
@@ -76,6 +78,8 @@ host=projects/colorroot/demo/lineage_guest/renewal_host/target/debug/colorroot-r
 
 CR03 首笔已确认付款递归认证了真实的发行收据。独立收款进程验真 223,290 B 收据，耗时约 13–17 ms，读取的祖先交易为零。CPU 出证约 217 秒。将发行收据换给同金额的付款出点，或替换获准的基础或续证 image ID，都会被拒绝。 [实测回执](../versions/v0.1.3/lineage-evidence.json) · [续证接口](lineage_renewal.py) · [续证 guest](lineage_guest/zkvm/src/bin/colorroot-lineage-renewal-guest.rs)
 
+用真实付款收据执行再花，guest 写出了预期 journal。删除该实际 `vin 0` 的收据，或替换为同一获准镜像下另一个出点的真实收据，原生续证宿主都会拒绝。异父合并的 guest 执行使用两份真实父币收据，缺少 `vin 0` 或 `vin 1` 任一收据都被拒绝。 [原生续证拒绝回执](../versions/v0.1.3/renewal-guard-checks.json)
+
 ## 可续跑的收付款演示
 
 `lineage_relay.py` 从归档发行收据开始，按已签名并入块的交易依次续证首次付款、收款再花、拆分、两路分别转付和异父合并。拆分的两个 `vout` 各有独立的收据。每个收款端在空目录的独立进程中复验本笔原文、包含证据和收据。区块哈希从本机预配置的 regtest 区块哈希沿归档头链向前核对。收款端分别记录包含和当前花费状态。
@@ -91,7 +95,7 @@ python projects/colorroot/demo/lineage_relay.py --output "$OUT/relay" \
 
 ## 从空目录复验 CR03 归档收据
 
-用随版本固定的测试策略和头链复验真实发行、首笔付款和收款再花。应用应独立配置认可的网络、策略和 image ID。
+用随版本固定的测试策略和头链复验真实发行、首笔付款、收款再花、拆分的两个输出及两路转付。拆分的两个出点分别获得 4,000 和 6,000 染色聪。收据均为 223,290 B，交换两个 `vout` 对应的收据会被拒绝。应用应独立配置认可的网络、策略和 image ID。 [已验证的收据](../versions/v0.1.3/lineage-evidence.json)
 
 ```bash
 export PYTHONPATH="$PWD/src"
@@ -105,7 +109,7 @@ print(profile["guest_image_id"], profile["renewal_guest_image_id"])
 python projects/colorroot/demo/lineage_relay.py --archive "$release" \
   --active-headers "$release/trusted-regtest-headers.json" \
   --base-image-id "$base_id" --renewal-image-id "$renewal_id" \
-  --checkpoint-verify "$CHECKPOINT_VERIFY" --output "$out" --through respend
+  --checkpoint-verify "$CHECKPOINT_VERIFY" --output "$out" --through right
 ```
 
 续证时可解压归档的 `renewal-image.bin.xz`，并提供 `--renewal-image`、`--renewal-host` 和 `--r0vm`。新发行需要自身的基础收据。

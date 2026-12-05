@@ -53,6 +53,19 @@ class ColdProofTest(unittest.TestCase):
             report = verify_confirmed_receipt(**request)
             self.assertEqual((report["zk_lineage"], report["inclusion"], report["spend_observation"]),
                              ("verified", "verified", "unknown"))
+            self.assertEqual((report["confirmations"], report["confirmation_basis"]),
+                             (1, "verified_inclusion_lower_bound"))
+            tip_height = max(map(int, headers))
+            at_tip = verify_confirmed_receipt(**request, trusted_tip_height=tip_height)
+            self.assertEqual(at_tip["confirmations"], tip_height - report["height"] + 1)
+            self.assertEqual(at_tip["confirmation_basis"], "local_active_tip")
+            self.assertEqual(at_tip["trusted_tip"], {"height": tip_height, "block_hash": headers[str(tip_height)]})
+            self.assertEqual(at_tip["spend_observation"], "unknown")
+            self.assertEqual(at_tip["journal"], report["journal"])
+            with self.assertRaisesRegex(ValueError, "trusted tip height is not in the locally trusted active chain"):
+                verify_confirmed_receipt(**request, trusted_tip_height=tip_height + 1)
+            with self.assertRaisesRegex(ValueError, "trusted tip height must be at or after the inclusion height"):
+                verify_confirmed_receipt(**request, trusted_tip_height=report["height"] - 1)
             changed_image = {**request, "approved_image_id": bytes(32)}
             with self.assertRaises(RuntimeError):
                 verify_confirmed_receipt(**changed_image)

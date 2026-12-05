@@ -1,0 +1,12 @@
+{
+  "companion_script_code": "21036b0d5531304e6c0ee6f5757120c7f3ef6cc877528c1383e7950e79667b0aabf3ad210279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798ac",
+  "companion_script_field_sha256": "60adfc40affda900335891046d9225c884a0d685380cb966aa7da3757bebf648",
+  "issuance_anchor": "7a00ec95424acda6e2f65f75fceca151e7db2abbcf9d0c419e4d4679caf820bc:0",
+  "policy_sha256": "1ced6feb1e638bc5453df0c5b62aa78b0901d24747af7edbb21d76d91fc0d6e5",
+  "scope": "locally approved test-only settlement verifier configuration",
+  "settlement_profile_version": 2,
+  "token_script_code_sha256": "7b163787ed4de8cfdbc0acfbde0c66ea30a841fecd0ebada0cf4c9e32ba285fa",
+  "verification_key_sha256": "d537a974bda5b0a8b044b56ed2c86e2de624962defd7a62c65b687889363e718",
+  "verifier_funding_txid": "3603d2949aa2d006ff72cca9db6b12905b89b1b0f35385ecac5a698aa76d6372",
+  "verifier_slots": 6
+}

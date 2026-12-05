@@ -54,6 +54,20 @@ BSV Node 1.2.3 mined the 1,697,888-byte batch funding transaction and all seven 
 | Split | 348,779 B | 55,460 B |
 | Merge | 1,279,348 B | 124,421 B |
 
-Using the same RISC Zero execution policy, the bounded merge witness went from 4,648,101 bytes and 22 segments to 340,111 bytes and 3 segments. Independent CR03 wallets verified the issuance and two consecutive payments with 223,290-byte succinct receipts and zero ancestor transactions per recipient. [Bounded merge execution](../versions/v0.1.3/lineage-execution.json) · [Verified receipt measurements](../versions/v0.1.3/lineage-evidence.json)
+Using the same RISC Zero execution policy, the bounded merge witness went from 4,648,101 bytes and 22 segments to 340,111 bytes and 3 segments. Independent CR03 wallets verified the issuance, both consecutive payments and both split outputs with 223,290-byte succinct receipts and zero ancestor transactions per recipient. [Bounded merge execution](../versions/v0.1.3/lineage-execution.json) · [Verified receipt measurements](../versions/v0.1.3/lineage-evidence.json)
 
 The six confirmed settlements consume the batch's six slots. At the archived chain tip, the final 10,000-satoshi token output was unspent and its batch had zero approved slots available. The separate-funding profile prepares a new verifier output for each transfer. [Archived script and slot replay](../versions/v0.1.3/archive-replay.json)
+
+## Five consecutive payments
+
+Use `--batch-verifier --payment-series` for the equal-shape series. BSV Node 1.2.3 mined the issuance and five successive 10,000-satoshi payments. Each `vin 0` spends `vout 0` of the preceding transaction. Each payment uses a fresh ordinary sponsor, spends its own verifier slot and emits ordinary sponsor change. The five payments measured 34,191–34,194 B and consumed five of six verifier slots. [Series raw replay](../versions/v0.1.4/archive-replay.json) · [Regtest evidence](../versions/v0.1.4/regtest.json)
+
+## Covenant rejection fixtures
+
+Replay the CR03 holder script with a synthetic signature-only verifier. The reports record each actual input and output, the targeted assertion, and the independent per-input Script verdicts. [Verdicts](../versions/v0.1.3/covenant-controls.json) · [Raw fixture transactions](../versions/v0.1.3/covenant-controls-transactions.json.xz)
+
+```bash
+python projects/colorroot/demo/covenant_controls.py
+bash tools/verify_node.sh --profile long-script -- \
+  python projects/colorroot/demo/covenant_controls.py --node
+```

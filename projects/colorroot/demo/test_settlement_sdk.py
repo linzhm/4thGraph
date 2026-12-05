@@ -84,6 +84,12 @@ class SettlementSdkTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different companion signing view"):
             prepared.finalize(proof=other_proof, **signatures)
 
+    def test_rejects_empty_proof_pushes_with_matching_signals(self):
+        _, prepared, proof, signatures = self.archived("v0.1.3", "payment")
+        for packet in (b"\x00", b"\x4c\x00", b"\x4d\x00\x00", b"\x4e\x00\x00\x00\x00"):
+            with self.subTest(packet=packet), self.assertRaisesRegex(ValueError, "nonempty companion proof push"):
+                prepared.finalize(proof=replace(proof, packet=packet), **signatures)
+
 
 if __name__ == "__main__":
     unittest.main()
