@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from hashlib import sha256
+import json
 
 from lifecycle import integer, public_key, select_parent, wire
 from proof_lineage import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
@@ -23,12 +24,25 @@ SIGHASH = bytes([FORKID | SIGHASH_ALL])
 SEPARATOR = asm("OP_CODESEPARATOR")
 
 
-def funding_lock(transaction, digest):
+def signed_funding_policy(config):
+    profile = config.get("profile", {})
+    if profile.get("companion_funding") != "signed-p2pkh-v1":
+        return False
+    raw = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
+    if sha256(raw).digest() != wire(config["profile_sha256"], 32):
+        raise ValueError("the signed funding profile does not match the pinned policy digest")
+    return True
+
+
+def funding_lock(transaction, digest, *, signed=False):
     if len(transaction.inputs) != 1 or len(transaction.outputs) != 1:
         raise ValueError("expected the managed profile's single-output verifier funding parent")
     previous_input = transaction.inputs[0]
     output = transaction.outputs[0]
-    expected = Transaction((Input(previous_input.txid, previous_input.vout),), (Output(VERIFIER_SATS, output.script),))
+    script = previous_input.script if signed else b""
+    if signed and not 0 < len(script) < 128:
+        raise ValueError("expected a signed verifier funding input with a short Script")
+    expected = Transaction((Input(previous_input.txid, previous_input.vout, script),), (Output(VERIFIER_SATS, output.script),))
     if transaction != expected or sha256(output.script).digest() != digest:
         raise ValueError("verifier funding parent does not match the pinned value, layout and Script")
     # Both compressed keys are consumed at the final CODESEPARATOR.
@@ -150,7 +164,7 @@ class ManagedPrepared:
         code = previous.script[36:]
         action, outputs, token_signer, role = transition(config, name, request, current, previous, code)
         verifier = Transaction.parse(wire(request["verifier"]))
-        sponsor, suffix = funding_lock(verifier, verifier_digest)
+        sponsor, suffix = funding_lock(verifier, verifier_digest, signed=signed_funding_policy(config))
         inputs = Input(token.parent.txid_wire(), token.vout), Input(verifier.txid_wire(), 0)
         if inputs[0] == inputs[1]:
             raise ValueError("token and verifier must spend distinct outpoints")
