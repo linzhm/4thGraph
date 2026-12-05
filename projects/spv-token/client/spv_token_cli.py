@@ -66,7 +66,7 @@ def verify(config, expectation, headers, packet):
 
 
 def action_arguments(parser):
-    parser.add_argument("action", choices=(*ACTIONS, "merge"))
+    parser.add_argument("action", choices=(*ACTIONS, "merge", "fund"))
     parser.add_argument("--policy", type=Path, required=True)
     parser.add_argument("--intent", type=Path, required=True)
     parser.add_argument("--output", type=Path)
@@ -123,7 +123,7 @@ def main(project):
     assemble = commands.add_parser("assemble", help="assemble and validate a transaction with external approvals and proof")
     action_arguments(assemble)
     assemble.add_argument("--signatures", type=Path, required=True)
-    assemble.add_argument("--proof", type=Path, required=True)
+    assemble.add_argument("--proof", type=Path, help="required for proof-backed operations")
     assemble.add_argument("--public-signals", type=Path, help="snarkjs public.json if signals are separate from the proof")
     assemble.add_argument("--context", type=Path, required=True)
     check = commands.add_parser("verify", help="verify an exact receipt against local regtest headers or a testnet node")
@@ -189,6 +189,7 @@ def main(project):
     status = 0
     try:
         if args.command in {"prepare", "assemble"}:
+            from managed_issuance import DeploymentPrepared
             from managed_lifecycle import ManagedPrepared
             from merge_operation import MergePrepared
             from proof_lineage import POLICY_SCHEMA as LINEAGE_POLICY_SCHEMA
@@ -197,13 +198,22 @@ def main(project):
             operation = ManagedPrepared if config["schema"] == LINEAGE_POLICY_SCHEMA else Prepared
             if args.action == "merge":
                 operation = MergePrepared
+            if args.action == "fund" or (args.action == "issue" and config["schema"] == LINEAGE_POLICY_SCHEMA):
+                operation = DeploymentPrepared
             prepared = operation.build(config, args.action, read(args.intent))
             if args.command == "prepare":
                 result = {"signing": prepared.signer_request(), "proving": prepared.proving_request()}
             else:
                 engine = pinned_engine()
-                proof = read(args.proof)
-                signals = read(args.public_signals) if args.public_signals else proof["public_signals"]
+                if getattr(prepared, "requires_proof", True):
+                    if args.proof is None:
+                        raise ValueError("this operation requires --proof")
+                    proof = read(args.proof)
+                    signals = read(args.public_signals) if args.public_signals else proof["public_signals"]
+                elif args.proof or args.public_signals:
+                    raise ValueError("native funding and issuance use only the external signature and context")
+                else:
+                    proof = signals = None
                 transaction = prepared.assemble(config, read(args.signatures), proof, signals, read(args.context))
                 result = {"txid": transaction.txid(), "signed_transaction": transaction.serialize().hex(),
                           "network": config["network"], "script": "verified", "engine": engine,

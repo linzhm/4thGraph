@@ -92,6 +92,23 @@ The context supplies `spend_height` and `input_heights` ordered by token input a
 
 To verify a mined regtest burn, provide `--chain-view` with the locally selected headers and the burn transaction's Merkle path. Select `kind: "burn"`, its exact `txid:vout` and the expected burned units. The result reports inclusion separately from the replayed Script and proof verdicts. A failed inclusion, replay-height or confirmation check returns a nonzero exit status with the JSON report. The burn record carries no available token balance.
 
+### Fund and issue the managed P2PKH profile
+
+The `demo-70-issued-proof-managed-p2pkh-v1` profile accepts the canonical single-output verifier funding transaction with a standard signed P2PKH input. Its local policy pins the compiled issuance anchor, issuance right and 30-unit mint output by Script digest and satoshi amount. The issuer public key is pinned under `issuance.issuer_key`. Configure the spend and confirmation network independently before approving a real deployment.
+
+`prepare fund` selects `input` by its raw parent transaction and `vout`. Supply the compressed capital `owner`, exact `fee_satoshis`, the `destination` (`anchor` or `verifier`) and the approved raw `output_script`. The selected capital output must cover the exact committed output plus the explicit fee. After the anchor is signed and confirmed, pin its actual `txid:0` in the issuance policy. For `prepare issue`, supply `stage` (`rights` or `mint`), the exact `input`, and the ordered `output_scripts` approved by the deployment policy. The CLI issues a signing request for `funder` or `issuer` respectively.
+
+```sh
+"$working/spv-token" prepare fund --policy deployment-policy.json --intent funding-intent.json
+"$working/spv-token" assemble fund --policy deployment-policy.json --intent funding-intent.json \
+  --signatures funding-signatures.json --context funding-context.json
+"$working/spv-token" prepare issue --policy deployment-policy.json --intent mint-intent.json
+"$working/spv-token" assemble issue --policy deployment-policy.json --intent mint-intent.json \
+  --signatures issuer-signatures.json --context mint-context.json
+```
+
+The funding and issuance steps use external DER signatures and native Script checks. Later managed spends still require their own Groth16 proof. The regtest fixture exports both the deployment policy and its transaction inputs in `deployment.operator.json`. Public Testnet relay, funding and confirmation are tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
+
 ### Prepare and assemble a merge
 
 Use a merge-enabled Demo-70 policy with its pinned `merge_verifier_lock_sha256`. In the intent, supply two `inputs` ordered left and right, each with the raw `transaction` and `vout` set to 0 of a no-change proof payment. Supply the raw `verifier` funding transaction and the `recipient` with its compressed `owner` and integer `units`. The CLI derives the ordered outputs and returns any token change to the first holder. The signed transaction uses the pinned 500-satoshi token deduction and the 1,000-satoshi verifier contribution.
