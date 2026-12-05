@@ -23,6 +23,7 @@
 | 项目 | 构建与验证 | 钱包接入 |
 | --- | --- | --- |
 | [原生 P2PK 与 P2PKH](p2pk-p2pkh-baseline/README.zh-CN.md) | 构建付款锁并复放基准交易 | [secp256k1](p2pk-p2pkh-baseline/docs/sdk.zh-CN.md#quickstart) |
+| [P2PK-R1](p2pk-r1/README.zh-CN.md) | 编译固定公钥的 P-256 comb 并对照带资金付款 | [接入外部签名器](p2pk-r1/docs/spec.zh-CN.md#花费输入) |
 | [P2PKH-R1](p2pkh-r1/README.zh-CN.md) | 对照 P-256 参考锁与 Forth 编译版 | [P-256 设备签名器](p2pkh-r1/docs/sdk.zh-CN.md#quickstart) |
 | [P2PKH-R1-Deferred](p2pkh-r1-deferred/README.zh-CN.md) | 在入金之后启用 P-256 锁 | [启用与付款](p2pkh-r1-deferred/docs/sdk.zh-CN.md#quickstart) |
 | [P2PKH-Schnorr](p2pkh-schnorr/README.zh-CN.md) | 构建并测试 BIP340 锁 | [BIP340 与 MuSig2](p2pkh-schnorr/docs/sdk.zh-CN.md#quickstart) |

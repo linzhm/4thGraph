@@ -1,0 +1,23 @@
+{
+  "version": "0.1.0",
+  "previous": null,
+  "artifacts": [
+    "lock.hex",
+    "otda-constructor.hex"
+  ],
+  "fixtures": [
+    "fixtures/payment-sample.json",
+    "fixtures/brendan-funding.hex",
+    "fixtures/brendan-spend.hex"
+  ],
+  "evidence": [
+    "measurements.json",
+    "brendan-comparison.json"
+  ],
+  "integration": "docs/spec.en.md",
+  "requires": {
+    "p2pkh-r1": "0.8.0"
+  },
+  "build": "PYTHONPATH=src:.:projects/p2pkh-r1/reference:projects/p2pkh-r1/forth:projects/p2pk-r1/forth python projects/p2pk-r1/forth/compile_p2pk_r1.py --candidate signed-comb-3 --public-key 048e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a373eb1dbde03318366d069f83a6f5900053c73633cb041b21c55e1a86c1f400b4",
+  "verify": "PYTHONPATH=src:.:projects/p2pkh-r1/reference:projects/p2pkh-r1/forth:projects/p2pk-r1/forth bash tools/verify_node.sh --profile raised -- python projects/p2pk-r1/reference/compare.py --check-release"
+}
