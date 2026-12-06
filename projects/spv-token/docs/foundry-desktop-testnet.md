@@ -39,6 +39,17 @@ The wallet may ask for read permission. Refusal or a mismatched wallet stops
 the command. The amount and fee above are preview values. Relay fees, script
 limits and qualifying Testnet funding are part of the live gate.
 
+## Check an archived Testnet outpoint
+
+Use a locally selected Testnet checkpoint and a saved transaction probe containing the original transaction bytes and its Merkle opening. This check works with local files.
+
+```sh
+projects/spv-token/spv-token testnet-preflight \
+  --checkpoint "$CHECKPOINT_JSON" --probe "$PROBE_JSON" --outpoint "$TXID:$VOUT"
+```
+
+The checkpoint pins the header and the probe checks inclusion of the serialized transaction. The optional `--outpoint` then requires that transaction and an existing output index. The report includes the selected output value and serialized TxOut SHA-256. With only a pinned checkpoint, confirmation depth remains unknown and the current spend status remains unknown. These fields carry no token policy or receipt verdict.
+
 ## In your application
 
 Use [`foundry_desktop.py`](../examples/foundry_desktop.py) for the callback

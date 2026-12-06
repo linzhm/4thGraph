@@ -2,12 +2,14 @@
 
 from base64 import b64encode
 from decimal import Decimal
+from hashlib import sha256
 import json
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from lifecycle import integer, wire
+from proof_lineage import parse_outpoint
 from shared.transaction import Transaction, hash256
 from wallet_receipt import BlockInclusion
 
@@ -191,7 +193,7 @@ class AdoptedTestnetHeaders:
         self.node.ensure_tip()
 
 
-def verify_probe(probe, header, height):
+def verify_probe(probe, header, height, *, outpoint=None):
     if probe["schema"] != PROBE_SCHEMA or integer(probe["height"], maximum=MAX_HEIGHT) != height:
         raise ValueError("expected a testnet transaction probe at the selected height")
     if wire(probe["header"], 80) != header:
@@ -199,14 +201,25 @@ def verify_probe(probe, header, height):
     raw = wire(probe["raw"])
     if len(raw) == 64:
         raise ValueError("64-byte transactions are ambiguous in a Bitcoin Merkle proof")
-    txid = Transaction.parse(raw).txid_wire()
+    transaction = Transaction.parse(raw)
+    txid = transaction.txid_wire()
     if txid[::-1] != wire(probe["txid"], 32):
         raise ValueError("probe transaction bytes do not match the selected txid")
     inclusion = BlockInclusion(header, height, probe["index"], probe["leaf_count"],
                                tuple(wire(sibling, 32) for sibling in probe["siblings"]))
     inclusion.verify(txid)
-    return {"txid": txid[::-1].hex(), "height": height, "block_hash": inclusion.block_hash()[::-1].hex(),
-            "index": inclusion.index}
+    result = {"txid": txid[::-1].hex(), "height": height, "block_hash": inclusion.block_hash()[::-1].hex(),
+              "index": inclusion.index}
+    if outpoint is not None:
+        expected_txid, vout = parse_outpoint(outpoint)
+        if expected_txid != txid:
+            raise ValueError("selected outpoint belongs to a different transaction")
+        if vout >= len(transaction.outputs):
+            raise ValueError("probe transaction does not contain the selected output")
+        output = transaction.outputs[vout]
+        result.update(outpoint=f"{result['txid']}:{vout}", satoshis=output.value,
+                      output_sha256=sha256(output.serialize()).hexdigest())
+    return result
 
 
 def proof_nodes(proof, txid, block, leaf_count):
@@ -277,13 +290,13 @@ def export_probe(node, txid, *, height=None, raw=None):
     return probe
 
 
-def preflight_checkpoint(checkpoint, probe):
+def preflight_checkpoint(checkpoint, probe, *, outpoint=None):
     pin = testnet_checkpoint(checkpoint)
     header = wire(probe["header"], 80)
     if hash256(header)[::-1].hex() != pin["block_hash"]:
         raise ValueError("probe header does not match the pinned testnet checkpoint")
     return {"network": "testnet", "evidence": "pinned-testnet-header", "checkpoint": pin,
-            "probe": verify_probe(probe, header, pin["height"]), "inclusion": "verified",
+            "probe": verify_probe(probe, header, pin["height"], outpoint=outpoint), "inclusion": "verified",
             "confirmations": None, "current_spend": "unknown"}
 
 
