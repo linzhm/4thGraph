@@ -1,8 +1,10 @@
-# Token Foundry adapter contract
+# Foundry adapter contract
 
-The Foundry SDK defines a host-side adapter contract for independently published
-SPV Token and Coloroot packages. Version 1 describes the host contract and uses
-the existing [4thGraph project WASM ABI][abi].
+Foundry provides a shared SDK, a host-side adapter contract and offline validation
+fixtures for the independently deployable Charter and Coloroot protocols. Charter
+currently ships as SPV Token rc.5. Existing commands and report identifiers use
+`spv-token`. Version 1 of the Foundry host contract uses the existing
+[4thGraph project WASM ABI][abi].
 
 ## Host and adapter
 
@@ -21,17 +23,45 @@ path, use `recognize`, `prepare_spend` and `assemble_unlock`. The Foundry phases
 are host-side names. Register handlers for paths declared by the approved package
 and present in the module. The host invokes the module for those paths and keeps
 wallet I/O, signing, receipt storage, proof generation and broadcasting outside
-WASM. Preparation returns the protocol's existing
-signer/prover requests. Assembly consumes the original candidate and external
-authorizations and preserves the protocol's exact wire serialization. Issuance
-anchors, role checks, transaction slots and verifier policy belong to the
-protocol adapter.
+WASM. Preparation returns the protocol's existing signer and prover requests.
+Assembly consumes the original candidate and external authorizations and uses
+the protocol's exact wire serialization. Each protocol owns its Forth scripts,
+issuance anchors, role checks, transaction slots and verifier policy. Foundry
+owns the reusable validation interfaces and shared fixture runner.
 
 Return accepted provenance, inclusion and tip-scoped spend claims independently
 for the exact receiver outpoint in display `txid:vout` form. A spend claim needs
-its own selected tip, source and evidence reference. For the SPV Token rc.5 direct receipt path, the adapter
-projects the verified Script replay and inclusion. The CLI keeps its flat
-report, with live spend observations still supplied by its existing host path.
+its own selected tip, source and evidence reference. For Charter's rc.5 direct
+receipt path, the adapter projects the verified Script replay and inclusion.
+The CLI presents its flat report and obtains live spend observations from the
+existing host path.
+
+## Charter signing-request check
+
+Charter's native adapter runs the signing-request stage of `transfer/prepare` on
+already prepared protocol material. Charter supplies ForkID ALL, prepared
+preimages and transaction serialization. Its existing CLI uses the same
+formatter for managed transfers, funding, issuance and merge. Foundry formats
+the ordered role rows.
+This check consumes no authorization and invokes no prover or wallet.
+
+From the repository root run:
+
+```sh
+PYTHONPATH=.:projects/spv-token/client:projects/spv-token/fixtures/foundry \
+  python3 -B shared/sdk/tests/run_token_foundry.py
+```
+
+The shared runner selects the 70-unit split and compares exact unsigned bytes
+and signing JSON against the rc.5 vector generated from inert inputs. Charter
+reports `passed` for this stage. The fixture pins the native source adapter and
+profile in `spv_foundry_split.json`. Results distinguish `passed`,
+`unsupported_capability`, `adapter_failed` for output mismatches,
+`infrastructure_error` for setup or execution errors, and `adapter_not_provided`.
+Coloroot reports `adapter_not_provided` pending its adapter, profile pin and
+fixture contract in [#247][coloroot]. The command succeeds when all selected
+Charter checks pass. This check covers the signing request. BSV Desktop funding
+preparation is tracked in [#284][desktop].
 
 ## Offline comparison
 
@@ -56,15 +86,15 @@ Run the interface and projection checks from the repository root.
 PYTHONPATH=.:projects/spv-token/client python3 -B shared/sdk/tests/test_token_foundry.py
 ```
 
-The test uses in-memory responses and checks the declarative fixture graph.
-Full two-adapter measurements require the actual protocol artifacts and a
-common offline fixture runner.
+The test checks the host contract and fixture graph with inert responses. Full
+two-adapter measurements require the protocol artifacts and runner support for
+the remaining lifecycle stages.
 
 | Source | Integration point |
 | --- | --- |
-| [SPV Token rc.5 packaging and release evidence][rc5] | Pinned source `746656d2913c755ee47ab41ccee1183c0b4c52c8`. The direct receipt report is the first projection. |
-| [SPV Token CLI][cli] · [Receipt and proof lifecycle][proof] | Consume existing external-signing and evidence contracts. The [public Testnet delivery][testnet] has its own acceptance. |
-| [Coloroot integration][coloroot] | The v0.1.4 line owns its profile, issuance and verifier integration. It supplies its own adapter artifact and independent cold receipt evidence. |
+| [Charter rc.5 packaging and release evidence][rc5] | Pinned source `746656d2913c755ee47ab41ccee1183c0b4c52c8`. The direct receipt report is the first projection. |
+| [Charter CLI][cli] · [Receipt and proof lifecycle][proof] | Consume existing external-signing and evidence contracts. The [public Testnet delivery][testnet] has its own acceptance. |
+| [Coloroot integration][coloroot] | Coloroot owns its profile, issuance and verifier integration. Its adapter artifact and independent cold receipt evidence are tracked in #247. |
 
 [abi]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/docs/project-contracts.md
 [fixture]: tests/token_foundry_lifecycle.json
@@ -73,3 +103,4 @@ common offline fixture runner.
 [proof]: https://github.com/linzhm/4thGraph/issues/228
 [testnet]: https://github.com/linzhm/4thGraph/issues/233
 [coloroot]: https://github.com/linzhm/4thGraph/issues/247
+[desktop]: https://github.com/linzhm/4thGraph/pull/284

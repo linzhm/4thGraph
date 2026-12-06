@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Callable, Literal, Mapping
+from typing import Callable, Iterable, Literal, Mapping
 
 
 CONTRACT_VERSION = 1
@@ -98,3 +98,11 @@ class Adapter:
         if key[1] is Phase.VALIDATE and not isinstance(result, ReceiptEvidence):
             raise TypeError("validation handlers must return receipt evidence")
         return result
+
+
+def ordered_signing_rows(entries: Iterable[tuple[str, bytes, bytes, bytes]]) -> list[dict[str, object]]:
+    """Format ordered wallet requests from protocol-selected keys, digests and sighashes."""
+    return [
+        {"vin": vin, "role": role, "key": key.hex(), "digest": digest.hex(), "sighash": sighash.hex()}
+        for vin, (role, key, digest, sighash) in enumerate(entries)
+    ]
