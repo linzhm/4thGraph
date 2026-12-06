@@ -66,6 +66,13 @@ extension returning a plan only. The current WASM runtime exposes the existing
 v1 exports above. Protocols opt into the host planner only when they supply it.
 [Charter receipt hook][charter]
 
+## External project example
+
+The [PELS Counter consumer][external] runs in a separate directory using the
+published host, Foundry SDK and an approved package. It exercises recognition,
+preparation and unsigned per-input assembly. The author checklist separates
+candidate construction, assembly and current-output receipt preparation.
+
 ## Verification
 
 Run the focused SDK and Test Kit tests from the repository root.
@@ -92,3 +99,4 @@ Charter and Coloroot WASM acceptance remains separate.
 [host]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/src/fourthgraph/workflow/project_contract.py
 [pels]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/projects/pels-counter/versions/v0.1.0/contract/manifest.json
 [charter]: https://github.com/linzhm/4thGraph/pull/289
+[external]: examples/pels-counter/README.md
