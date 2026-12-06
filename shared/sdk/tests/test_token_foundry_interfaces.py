@@ -1,12 +1,16 @@
 """Exercise the interface report with the published Charter probe."""
 
+from contextlib import redirect_stdout
+from dataclasses import replace
+from hashlib import sha256
+from io import StringIO
 import json
 from pathlib import Path
-from dataclasses import replace
+from tempfile import TemporaryDirectory
 import unittest
 
-from foundry_interfaces import run_interface_fixture
-from run_token_foundry import spv_provider
+from foundry_interfaces import COLOROOT_ISSUANCE_BYTES, read_coloroot_case, run_interface_fixture
+from run_token_foundry import main, spv_provider
 from shared.token_foundry import Adapter, AdapterPin, Operation, Phase, TemplateResult, UnsupportedCapability
 
 
@@ -34,11 +38,71 @@ class InterfaceTests(unittest.TestCase):
         self.assertNotIn("artifact_sha256", coloroot)
         self.assertNotIn("result", coloroot["capabilities"]["recognize/validate"])
 
-    def test_unreadable_supplied_bundle_cannot_reach_a_protocol_fallback(self):
-        report = run_interface_fixture(self.fixture, spv_provider,
-                                       coloroot_manifest=Path("/nonexistent-cr03-bundle/manifest.json"))
-        self.assertEqual(report["adapters"]["coloroot"]["status"], "infrastructure_error")
+    def test_missing_supplied_manifest_keeps_adapter_unavailable(self):
+        with TemporaryDirectory() as directory:
+            archive = Path(directory)
+            report = run_interface_fixture(self.fixture, None, charter_archive=archive,
+                                           coloroot_manifest=archive / "manifest.json")
+        self.assertEqual(report["adapters"]["coloroot"]["status"], "adapter_not_provided")
         self.assertEqual(report["shared_verified"], [])
+        self.assertFalse(report["parity_passed"])
+
+    def test_malformed_case_is_an_infrastructure_error_before_loading_wasm(self):
+        with TemporaryDirectory() as directory:
+            archive = Path(directory)
+            manifest, case = archive / "manifest.json", archive / "case.json"
+            manifest.touch()
+            case.write_bytes(b"[]")
+            approved = sha256(b"[]").hexdigest()
+            report = run_interface_fixture(self.fixture, None, charter_archive=archive,
+                                           coloroot_manifest=manifest, coloroot_case=case,
+                                           coloroot_case_sha256=approved)
+        self.assertEqual(report["adapters"]["coloroot"]["status"], "infrastructure_error")
+        self.assertIn("issuance transaction as hex", report["adapters"]["coloroot"]["detail"])
+        self.assertEqual(report["shared_verified"], [])
+
+    def test_case_rejects_issuance_with_the_right_length_but_wrong_txid(self):
+        with TemporaryDirectory() as directory:
+            case = Path(directory) / "case.json"
+            inert_case = json.dumps({"transaction_hex": "00" * COLOROOT_ISSUANCE_BYTES}).encode()
+            case.write_bytes(inert_case)
+            with self.assertRaisesRegex(ValueError, "exact CR03 issuance"):
+                read_coloroot_case(case, sha256(inert_case).hexdigest())
+
+    def test_case_pin_mismatch_precedes_decoding_invalid_json(self):
+        with TemporaryDirectory() as directory:
+            case = Path(directory) / "case.json"
+            case.write_bytes(b"\xff")
+            with self.assertRaisesRegex(ValueError, "differs from its independently approved digest"):
+                read_coloroot_case(case, "44" * 32)
+
+    def test_wrong_case_pin_is_reported_through_cli_without_running_coloroot(self):
+        with TemporaryDirectory() as directory:
+            archive = Path(directory)
+            manifest, case = archive / "manifest.json", archive / "case.json"
+            previous = b'{"transaction_hex":"00","params":{},"recognize":{"status":"Match"}}'
+            case.write_bytes(previous.replace(b'"Match"', b'"NoMatch"'))
+            manifest.touch()
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                status = main(["--interface-parity", "--charter-archive", str(archive),
+                               "--coloroot-manifest", str(manifest), "--coloroot-case", str(case),
+                               "--coloroot-case-sha256", sha256(previous).hexdigest()])
+        report = json.loads(stdout.getvalue())
+        coloroot = report["adapters"]["coloroot"]
+        self.assertEqual(status, 1)
+        self.assertEqual(coloroot["status"], "infrastructure_error")
+        self.assertIn("independently approved digest", coloroot["detail"])
+        self.assertEqual(report["shared_verified"], [])
+        self.assertFalse(report["parity_passed"])
+
+    def test_case_and_independent_digest_are_paired_before_exercising_either_adapter(self):
+        with self.assertRaisesRegex(ValueError, "supplied together"):
+            run_interface_fixture(self.fixture, self.fail, coloroot_manifest=Path("unused"),
+                                  coloroot_case=Path("unopened"))
+        with self.assertRaisesRegex(ValueError, "supplied together"):
+            run_interface_fixture(self.fixture, self.fail, coloroot_manifest=Path("unused"),
+                                  coloroot_case_sha256="44" * 32)
 
     def test_report_uses_independent_charter_pin_and_expected_result(self):
         def wrong_pin(stage):

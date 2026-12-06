@@ -120,15 +120,27 @@ The verified intersection requires the actual CR03 package and its independent
 issuance fixture.
 
 To exercise the CR03 template, put the compatible 4thGraph platform `src` on
-`PYTHONPATH` and add `--coloroot-manifest /path/to/manifest.json --coloroot-case
-/path/to/case.json`. Use the five-file compiled bundle identified in the handoff.
-The case JSON supplies `transaction_hex` from the separate archived issuance,
-the `params` map for the approved template, and `recognize` as the exact
-expected response object. The runner checks the published issuance txid,
-vout and satoshis before calling the module and compares the built lock with
-the original serialized output's lock bytes. It loads only the approved manifest
-digest. Providing the manifest alone allows reporting the package's declarations
-without exercising the two template calls.
+`PYTHONPATH` and supply the original published handoff inputs.
+
+```sh
+python3 -B shared/sdk/tests/run_token_foundry.py --interface-parity \
+  --coloroot-manifest "$CR03_MANIFEST" --coloroot-case "$CR03_CASE" \
+  --coloroot-case-sha256 "$APPROVED_CR03_CASE_SHA256"
+```
+
+Use the five-file compiled bundle identified in the handoff and a case SHA-256
+obtained independently from the case owner or local approval record. The
+approved case contains the separate issuance `transaction_hex`, template
+`params`, and the exact expected `recognize` response. The runner checks the
+case digest before decoding the JSON or loading the module. It separately checks
+the issuance length, txid, vout and satoshis, and compares the built lock with
+the original serialized output's lock bytes. The manifest still uses its
+published approval digest.
+
+A manifest alone reports declarations without executing the two calls.
+Missing or unreadable artifacts leave the adapter `adapter_not_provided`.
+An approval mismatch or malformed case gives `infrastructure_error`.
+The real parity gate still requires the genuine CR03 bundle and case to run.
 
 ## Verification
 
