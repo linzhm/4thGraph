@@ -44,3 +44,31 @@ PYTHONPATH=src:. python -m unittest tests.test_cpn_synthetic_safety -v
 ```
 
 测试被跳过时，不能作为交易 Script 已执行的证据。支持范围以[绑定实现](../src/fourthgraph/workflow/joint_binding.py)和[线性复放实现](../src/fourthgraph/workflow/linear_transaction.py)为准。
+
+## 复放链上包含与花费状态观察
+
+从仓库根目录运行此合成夹具。命令只读取本地文件。
+[夹具文件](../projects/workflow-examples/fixtures/chain-evidence)
+
+```sh
+fixture=projects/workflow-examples/fixtures/chain-evidence
+PYTHONPATH=src python -m fourthgraph.cli cpn verify-chain-evidence \
+  --policy "$fixture/policy.json" --snapshot "$fixture/snapshot.json" \
+  --proof "$fixture/proof.json" --observations "$fixture/observations.json" \
+  --transaction "$fixture/payment.hex" \
+  --outpoint e281b12c2756775b5d604a9c2270b50c302df5430be9a2774d1d13689e0cd14c:1
+```
+
+CLI 把 JSON 转为[共用离线复放器](../src/fourthgraph/replay/chain_evidence.py)的输入。
+复核者独立选择网络、检查点及高度、确认阈值、观察来源和快照原件 SHA-256。
+固定的快照确定链尖，并为每个区块提供交易数以核对分支结构。区块头本身不承诺交易数。
+JSON 哈希采用显示字节序。分支每一层都须包含兄弟节点，奇数层末节点的复制项也包括在内。
+
+报告分别给出交易包含、确认深度、输出槽是否存在，以及绑定精确链尖的花费观察。
+`--transaction` 接受原始交易十六进制，供核对 txid 和所请求的 vout。
+没有原件或 txid 不符时，输出槽是否存在保持未知。
+原件若确认该槽不存在，对该槽的已花或未花观察保持未知。
+观察文件应由复核者从指定来源独立取得，文件摘要用于标识所用字节。
+
+退出码 0 表示确认达到阈值，且在给出原件时该槽存在。1 表示门槛未满足，2 表示输入无效。
+此夹具返回两次确认、匹配的 vout 和带归属的未花观察。命令不选链、不做共识验证或实时查询。
