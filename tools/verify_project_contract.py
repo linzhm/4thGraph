@@ -214,9 +214,11 @@ def run_case(host, case, inputs, parent, candidate, signed, preimage, expected_u
 
 
 def verify_bundle(manifest, approval, node=None, *, ephemeral=False, include_io=False):
-    engine = pinned_chain()
     host = ProjectContract(manifest, approval)
     package = host.package
+    if not package["paths"]:
+        raise ContractError("UnsupportedPath", "template package requires its locking-template acceptance check")
+    engine = pinned_chain()
     if package["fixture"] == "pels-settlement":
         return verify_settlement(manifest, host, engine, node, include_io=include_io)
     cases, fixture, path, slot = fixture_spec(manifest, host)

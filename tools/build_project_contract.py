@@ -25,6 +25,10 @@ def build(project, output):
     spec = json.loads((config/"project.json").read_bytes())
     # Only repository-owned build adapters execute, never instructions from a wallet package.
     script, inputs = runpy.run_path(str(config/"build_script.py"))["build"]()
+    reactor = spec.pop("reactor", None)
+    if reactor not in (None, "template"):
+        raise ValueError("unknown project contract reactor")
+    main = ROOT / "tools/project_template_reactor.go" if reactor == "template" else config / "main.go"
     policy = inputs.get("settlement_policy")
     payment_paths = inputs.get("payment_paths")
     linker_flags = "-s -w -buildid="
@@ -32,6 +36,11 @@ def build(project, output):
         spec["paths"] = policy["paths"]
         linker_flags += " -X main.compiledPolicy=" + json.dumps(policy, sort_keys=True).encode().hex()
     generated = None
+    if reactor == "template":
+        if ("build_lock" not in spec.get("optional_exports", ()) or spec["paths"]
+                or policy is not None or payment_paths is not None):
+            raise ValueError("template reactor requires build_lock and no spend paths")
+        spec["parameters"] = inputs["template_parameters"]
     if "build_lock" in spec.get("optional_exports", ()):
         declared = validated_template_slots(spec["parameters"], len(script))
         provided = validated_template_slots(inputs.get("template_parameters"), len(script))
@@ -63,22 +72,22 @@ def build(project, output):
         env.setdefault("GOCACHE", str(ROOT/"workspace/go-cache"))
         go = os.environ.get("GO", "go")
         with TemporaryDirectory(dir=dest) as build_scratch:
-            main = config / "main.go"
+            entry = main
             if generated is not None:
                 staged = Path(build_scratch)
                 shutil.copyfile(main, staged / main.name)
-                main = staged / main.name
+                entry = staged / main.name
                 (staged / "lock-template.json").write_text(
                     json.dumps(generated, sort_keys=True, separators=(",", ":")), encoding="utf-8")
             subprocess.run([go, "build", "-trimpath", "-buildvcs=false", "-buildmode=c-shared", "-ldflags=" + linker_flags,
-                            "-o", str(module), str(main)], cwd=ROOT/"sdk/go", env=env, check=True)
+                            "-o", str(module), str(entry)], cwd=ROOT/"sdk/go", env=env, check=True)
         fixtures = dest/"cases.json"
         shutil.copyfile(config/"cases.json", fixtures)
         manifest = {"abi":ABI, **spec, "script":describe(raw), "anchors":anchors, "listing":describe(listing),
                     "module":describe(module), "fixtures":describe(fixtures), "forth_inputs":inputs,
                     "wasm_builder":subprocess.check_output([go,"version"],text=True).strip(),
                     "wasm_sources":{str(p.relative_to(ROOT)):sha256(p.read_bytes()).hexdigest()
-                                    for p in [config/"main.go", *sorted((ROOT/"sdk/go/contractabi").glob("*.go"))]}}
+                                    for p in [main, *sorted((ROOT/"sdk/go/contractabi").glob("*.go"))]}}
         m = dest/"manifest.json"
         m.write_text(json.dumps(manifest, indent=2, sort_keys=True)+"\n")
         # A manifest is published only with a complete bundle. Do not overwrite old approvals.
