@@ -12,7 +12,7 @@ from .polynomial import DEGREE
 from .template_artifact import load_artifact
 
 
-TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.23.0/templates"
+TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.24.0/templates"
 _KEY_TAG = b"4thGraph/ML-DSA/payment\x01"
 _DROP = asm("OP_DROP")
 _SCRIPT_CODE_TAG = asm("OP_2 OP_DROP OP_NOP")

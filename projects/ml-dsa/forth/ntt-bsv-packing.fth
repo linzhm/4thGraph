@@ -79,35 +79,35 @@ REQUIRE BSV
     value 256 mod cell>byte bytes-cat ;
 ( Exchange two bits of the lane index. The mask selects the lanes that
   have the lower bit set and the upper bit clear. )
-: ntt-transpose-mask ( script cell cell cell -- script )
-    { code low high width | half -- }
+: ntt-transpose-mask ( script cell cell cell cell -- script )
+    { code low high width index-bits | half -- }
     1 low lshift width * to half
     code half ntt-packing-zeroes half ntt-packing-ones op-cat
     1 high low - 1- lshift bsv-tile-top
     1 high lshift width * ntt-packing-zeroes op-cat
-    1 10 high - lshift bsv-tile-top ;
+    1 index-bits high - 1- lshift bsv-tile-top ;
 
-: ntt-transpose-step ( script cell cell cell -- script )
-    { code low high width | distance -- }
+: ntt-transpose-step ( script cell cell cell cell -- script )
+    { code low high width index-bits | distance -- }
     1 high lshift 1 low lshift - width * 8 * to distance
     code op-dup op-dup distance bsv-num op-lshift op-xor
-    low high width ntt-transpose-mask op-and
+    low high width index-bits ntt-transpose-mask op-and
     op-dup distance bsv-num op-rshift op-or op-xor ;
 
 : ntt-transpose-response ( script cell -- script ) { code width -- }
     ( Swap the eight coefficient-index bits with the three column-index
       bits to group all eight input lanes of a coefficient together. )
     code
-    0 8 width ntt-transpose-step
-    1 9 width ntt-transpose-step
-    2 10 width ntt-transpose-step
-    3 8 width ntt-transpose-step
-    4 9 width ntt-transpose-step
-    5 10 width ntt-transpose-step
-    6 8 width ntt-transpose-step
-    7 9 width ntt-transpose-step
-    8 10 width ntt-transpose-step
-    9 10 width ntt-transpose-step ;
+    0 8 width 11 ntt-transpose-step
+    1 9 width 11 ntt-transpose-step
+    2 10 width 11 ntt-transpose-step
+    3 8 width 11 ntt-transpose-step
+    4 9 width 11 ntt-transpose-step
+    5 10 width 11 ntt-transpose-step
+    6 8 width 11 ntt-transpose-step
+    7 9 width 11 ntt-transpose-step
+    8 10 width 11 ntt-transpose-step
+    9 10 width 11 ntt-transpose-step ;
 
 : ntt-widen-challenge ( script cell -- script ) { code width -- }
     ( Add one to each signed challenge digit with no carry or borrow. )
