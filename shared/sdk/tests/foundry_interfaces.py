@@ -1,15 +1,21 @@
 """Compare approved protocol capabilities without executing any live spend."""
 
+from hashlib import sha256
 import json
 from pathlib import Path
+from re import fullmatch
 
 from shared.token_foundry import (
     Adapter, AdapterPin, CONTRACT_VERSION, Operation, Phase, TemplateResult, UnsupportedCapability,
 )
+from shared.transaction import hash256
 
 
 COLOROOT_MANIFEST = "73dc323fa00b10cef5c07b99fcddab177193f71407063c6a0731c3894f3e4a67"
 COLOROOT_ISSUANCE = "736afbef9544c1b534e0d62f9613407597d8f49841c0732b229be129ce91e3b6"
+COLOROOT_OUTPOINT = f"{COLOROOT_ISSUANCE}:0"
+COLOROOT_ISSUANCE_BYTES = 10_973
+COLOROOT_ISSUANCE_SATOSHIS = 10_000
 COLOROOT_HANDOFF = "https://github.com/linzhm/4thGraph/issues/247#issuecomment-7453354513"
 
 BUILD = (Operation.BUILD_LOCK, Phase.PREPARE)
@@ -30,7 +36,33 @@ def name(capability):
     return "/".join(capability)
 
 
-def coloroot_template_probe(manifest, case_path):
+def read_coloroot_case(case_path, approved_case_sha256):
+    """Approve the exact case bytes before parsing any fixture-owned expectations."""
+    if not isinstance(approved_case_sha256, str) or not fullmatch(r"[0-9a-fA-F]{64}", approved_case_sha256):
+        raise ValueError("an independently approved CR03 case SHA-256 is required")
+    raw_case = case_path.read_bytes()
+    case_sha256 = sha256(raw_case).hexdigest()
+    if case_sha256 != approved_case_sha256.lower():
+        raise ValueError("CR03 case differs from its independently approved digest")
+    case = json.loads(raw_case.decode("utf-8"))
+    if not isinstance(case, dict) or not isinstance(case.get("transaction_hex"), str):
+        raise ValueError("fixture must include the CR03 issuance transaction as hex")
+    raw_tx = bytes.fromhex(case["transaction_hex"])
+    if len(raw_tx) != COLOROOT_ISSUANCE_BYTES or hash256(raw_tx)[::-1].hex() != COLOROOT_ISSUANCE:
+        raise ValueError(f"fixture must include the exact CR03 issuance for {COLOROOT_OUTPOINT}")
+    params, recognition = case.get("params"), case.get("recognize")
+    if not isinstance(params, dict) or any(not isinstance(value, str) for value in params.values()):
+        raise ValueError("fixture must include the named CR03 template parameters as hex")
+    if not isinstance(recognition, dict) or recognition.get("status") != "Match":
+        raise ValueError("fixture must include the independent CR03 recognition result")
+    return raw_tx, params, recognition, case_sha256
+
+
+def coloroot_template_probe(manifest, case_path, approved_case_sha256):
+    manifest.stat()
+    if case_path is not None:
+        raw_tx, params, expected_recognition, case_sha256 = read_coloroot_case(case_path, approved_case_sha256)
+
     from fourthgraph.bsv.transaction import Transaction
     from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 
@@ -59,21 +91,23 @@ def coloroot_template_probe(manifest, case_path):
         handlers[BUILD] = build
     adapter = Adapter(pin, pin, handlers)
     if case_path is None:
-        return adapter, {}
+        return adapter, {}, {}
 
-    case = json.loads(case_path.read_text(encoding="utf-8"))
-    parent = Transaction.parse(bytes.fromhex(case["transaction_hex"]))
-    if parent.txid() != COLOROOT_ISSUANCE or not parent.outputs or parent.outputs[0].value != 10000:
-        raise ValueError("fixture must include the approved CR03 issuance output at vout 0")
-    expected_recognition = case["recognize"]
-    if not isinstance(expected_recognition, dict) or expected_recognition.get("status") != "Match":
-        raise ValueError("fixture must include the expected CR03 recognition result")
+    parent = Transaction.parse(raw_tx)
+    if not parent.outputs or parent.outputs[0].value != COLOROOT_ISSUANCE_SATOSHIS:
+        raise ValueError(f"fixture must include the approved CR03 issuance output at {COLOROOT_OUTPOINT}")
+    output = parent.outputs[0]
     template = f"{host.package['profile']}@{host.package['template_version']}"
-    return adapter, {
-        BUILD: ({"template": template, "params": case["params"]},
-                {"status": "Built", "lock": parent.outputs[0].script.hex()}),
+    cases = {
+        BUILD: ({"template": template, "params": params}, {"status": "Built", "lock": output.script.hex()}),
         RECOGNIZE: ({"parent": parent, "vout": 0}, expected_recognition),
     }
+    evidence = {
+        "outpoint": COLOROOT_OUTPOINT,
+        "output_sha256": sha256(output.serialize()).hexdigest(),
+        "case_sha256": case_sha256,
+    }
+    return adapter, cases, evidence
 
 
 def run_interfaces(adapter, cases, backend):
@@ -120,9 +154,14 @@ def unavailable_coloroot():
     }
 
 
-def run_interface_fixture(fixture, charter_provider, *, charter_archive=None, coloroot_manifest=None, coloroot_case=None):
+def run_interface_fixture(fixture, charter_provider, *, charter_archive=None, coloroot_manifest=None,
+                          coloroot_case=None, coloroot_case_sha256=None):
     if fixture["contract_version"] != CONTRACT_VERSION:
         raise ValueError("unsupported Foundry fixture version")
+    if (coloroot_case is None) != (coloroot_case_sha256 is None):
+        raise ValueError("the CR03 case and its independently approved SHA-256 must be supplied together")
+    if coloroot_case is not None and coloroot_manifest is None:
+        raise ValueError("a Coloroot fixture requires the approved CR03 manifest")
     if charter_archive is None:
         split = next((stage for stage in fixture["sequence"] if stage["id"] == "split"), None)
         if split is None:
@@ -149,12 +188,15 @@ def run_interface_fixture(fixture, charter_provider, *, charter_archive=None, co
     coloroot = unavailable_coloroot()
     if coloroot_manifest is not None:
         try:
-            adapter, cases = coloroot_template_probe(coloroot_manifest, coloroot_case)
-            coloroot = run_interfaces(adapter, cases, "wasm")
+            adapter, cases, evidence = coloroot_template_probe(
+                coloroot_manifest, coloroot_case, coloroot_case_sha256)
+            coloroot = {**run_interfaces(adapter, cases, "wasm"), "handoff": COLOROOT_HANDOFF}
+            if evidence:
+                coloroot["evidence"] = evidence
+        except (FileNotFoundError, PermissionError):
+            coloroot["detail"] = "approved CR03 package or case files are unavailable"
         except (ImportError, OSError, ValueError, KeyError, TypeError) as error:
             coloroot = {"status": "infrastructure_error", "detail": f"{type(error).__name__}: {error}"}
-    elif coloroot_case is not None:
-        raise ValueError("a Coloroot fixture requires the approved CR03 manifest")
 
     intersection = [
         key for key, outcome in charter.get("capabilities", {}).items()

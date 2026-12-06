@@ -118,8 +118,10 @@ def main(argv=None):
     parser.add_argument("--charter-archive", type=Path)
     parser.add_argument("--coloroot-manifest", type=Path)
     parser.add_argument("--coloroot-case", type=Path)
+    parser.add_argument("--coloroot-case-sha256", help="independently approved SHA-256 of the exact CR03 case file")
     args = parser.parse_args(argv)
-    if not args.interface_parity and (args.charter_archive or args.coloroot_manifest or args.coloroot_case):
+    if not args.interface_parity and any(value is not None for value in (
+            args.charter_archive, args.coloroot_manifest, args.coloroot_case, args.coloroot_case_sha256)):
         parser.error("protocol template options require --interface-parity")
     try:
         fixture = json.loads(Path(__file__).with_name("token_foundry_lifecycle.json").read_text(encoding="utf-8"))
@@ -127,8 +129,9 @@ def main(argv=None):
             archive = args.charter_archive or (
                 Path(__file__).resolve().parents[3] / "projects/spv-token/fixtures/two-slot-lifecycle-regtest"
             )
-            report = run_interface_fixture(fixture, spv_provider, charter_archive=archive,
-                                           coloroot_manifest=args.coloroot_manifest, coloroot_case=args.coloroot_case)
+            report = run_interface_fixture(
+                fixture, spv_provider, charter_archive=archive, coloroot_manifest=args.coloroot_manifest,
+                coloroot_case=args.coloroot_case, coloroot_case_sha256=args.coloroot_case_sha256)
         else:
             report = run_fixture(fixture, {"spv-token": spv_provider, "coloroot": None})
     except (KeyError, OSError, TypeError, ValueError) as error:
