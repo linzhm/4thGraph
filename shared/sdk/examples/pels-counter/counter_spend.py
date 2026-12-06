@@ -1,6 +1,7 @@
 """Third-party PELS Counter adapter using the public project-contract host."""
 
 import argparse
+from importlib.metadata import PackageNotFoundError
 import json
 from pathlib import Path
 
@@ -61,9 +62,31 @@ def advance_candidate(host, parent):
     return recognized, candidate
 
 
+def verify_script(parent, candidate, unlock):
+    """Check the assembled single-input spend with the pinned production engine."""
+    from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
+
+    try:
+        engine = chain_metadata()
+    except PackageNotFoundError as error:
+        raise ValueError(f"Script verification requires chain-gang {CONTEXT_PIN}") from error
+    if engine["commit"] != CONTEXT_PIN:
+        raise ValueError(f"Script verification requires chain-gang {CONTEXT_PIN}")
+
+    from tx_engine import Tx
+    from fourthgraph.benchmark.validation import chain_verdict
+
+    if not hasattr(Tx, "validate_with_chronicle_context"):
+        raise ValueError("Script verification requires explicit-height validation")
+    complete = candidate.with_script(0, bytes.fromhex(unlock))
+    if not chain_verdict(complete, (parent,)):
+        raise ContractError("ScriptRejected", "the production verifier rejected the assembled Counter transaction")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
+    parser.add_argument("--verify-script", action="store_true", help="use the pinned production validator")
     args = parser.parse_args()
     host, adapter = load_counter(args.manifest)
     parent = fixture_parent(host)
@@ -71,6 +94,10 @@ def main():
     request = {"parent": parent, "candidate": candidate}
     prepared = adapter.dispatch("transfer", "prepare", request)
     assembled = adapter.dispatch("transfer", "assemble", {**request, "prepared": prepared})
+    verification = "not_run"
+    if args.verify_script:
+        verify_script(parent, candidate, assembled["unlock"])
+        verification = "verified"
     print(json.dumps({
         "abi": adapter.pin.project_abi,
         "profile": adapter.pin.protocol,
@@ -81,7 +108,7 @@ def main():
         "sighash": prepared["mode"],
         "native_digest": prepared["digest"],
         "unlock_bytes": len(bytes.fromhex(assembled["unlock"])),
-        "script_verification": "not_run",
+        "script_verification": verification,
     }, indent=2, sort_keys=True))
 
 
