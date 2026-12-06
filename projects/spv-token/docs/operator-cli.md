@@ -153,9 +153,9 @@ Use `wallet checkpoint` after importing a receipt verified from the pinned issua
 
 The new receipt records the actual verifying Script and the exact selected output. `wallet show` can combine it with an independently selected chain view. Checkpoints rely on the integrity of that wallet database. A first receipt in a separate wallet still verifies its lineage from the approved issuance anchor. Portable recursive receipt renewal continues under [#228](https://github.com/linzhm/4thGraph/issues/228).
 
-### Receive a portable managed receipt
+### Receive a portable receipt
 
-The managed Demo-70 regtest profile can import a recursive receipt with no issuance or transfer history. The operator supplies the local deployment policy, expected outpoint and state, approved native verifier and program image, and a selected block checkpoint. The approval file pins the executable SHA-256, image ID, recursive policy digest, and SHA-256 of the canonical deployment JSON. Use the `recursive/` inputs in the Linux x86-64 release candidate to reproduce the demo.
+The managed and dual-issuance Demo-70 regtest profiles can import a recursive receipt with no issuance or transfer history. The operator supplies the local deployment policy, expected outpoint and state, approved native verifier and program image, and a selected block checkpoint. The approval file pins the executable SHA-256, image ID, recursive policy digest, and SHA-256 of the canonical deployment JSON. Use the `recursive/` inputs in the Linux x86-64 release candidate to reproduce the managed demo.
 
 ```sh
 ./spv-token wallet import-recursive --db cold.sqlite --policy recursive/policy.json \

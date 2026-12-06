@@ -6,6 +6,7 @@ use alloc::vec::Vec;
 use risc0_zkvm::sha::{Impl, Sha256};
 use serde::{Deserialize, Serialize};
 
+pub mod dual;
 pub mod lineage;
 
 // The managed profile has one token input and one proof-companion input.

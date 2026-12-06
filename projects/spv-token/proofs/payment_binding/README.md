@@ -97,3 +97,52 @@ the correct freeze bit and inclusion without replaying any earlier token transac
 rejected the opposite expected freeze bit and a different block at the same height. The proving
 guest rejected a valid receipt for the wrong input, a repeated freeze, a reversed action, a
 modified holder or token amount, and an ordinary spend from a frozen predecessor.
+
+## Recursive dual-issuance merge
+
+`dual-guest` uses the active-only, dual-issuance Demo-70 profile. The approved policy commits to the exact issuance anchor, both serialized right outputs, both serialized mint outputs, token Script and the transfer and merge verifier identities. Each branch proves the corresponding 30- or 40-unit mint, its split and a separate no-change transfer. The proof commits the resulting exact outpoint and the selected issuance right under the same program image for both branches.
+
+The merge recursively verifies the two branch receipts. It checks that they come from different issuance rights and match the first two inputs in the exact signed transaction, in wire order. It verifies the two active output states, conservation of token units, the fixed fee deduction, and the change holder. The two output claims share a receipt. A receiver checks their own expected outpoint, owner, units and approved image against it and independently verifies the transaction's Merkle opening on a selected validating BSV chain. The chain enforces the holder and sponsor signatures, the actual companion proof and double-spend rules. A separate observation at the adopted tip establishes current spend availability.
+
+Prepare the fixture from the mined dual-issuance lifecycle, then build `dual-guest` with the pinned guest toolchain and native `payment-binding` with the `prove` feature:
+
+```sh
+python projects/spv-token/proofs/payment_binding/prepare_dual.py \
+  --evidence "$DUAL_RUN/evidence" --output "$FIXTURE"
+
+payment-binding prove-dual-branch "$DUAL_GUEST" "$FIXTURE/policy.json" 0 "$FIXTURE/right.wire" \
+  "$FIXTURE/a/mint.wire" "$FIXTURE/a/split.wire" "$FIXTURE/a/transaction.wire" "$FIXTURE/a/expect.json" "$LEFT"
+payment-binding prove-dual-branch "$DUAL_GUEST" "$FIXTURE/policy.json" 1 "$FIXTURE/right.wire" \
+  "$FIXTURE/b/mint.wire" "$FIXTURE/b/split.wire" "$FIXTURE/b/transaction.wire" "$FIXTURE/b/expect.json" "$RIGHT"
+payment-binding prove-dual-merge "$DUAL_GUEST" "$FIXTURE/policy.json" "$LEFT" "$RIGHT" \
+  "$FIXTURE/merge/transaction.wire" "$FIXTURE/merge/expect.json" "$MERGED"
+```
+
+Run `verify_lineage.py --dual` with the verifier built using `--features host`, the approved image, the merged receipt and selected inclusion opening. Use `recipient-0.json` for the 40-unit output or `recipient-1.json` for the 5-unit change. An independent receiver needs neither branch receipt nor any signed ancestor bytes. [Proof acceptance #228](https://github.com/linzhm/4thGraph/issues/228)
+
+The standalone wallet accepts the same receipt through `wallet import-recursive` with `wallet-policy.json` and the selected `wallet-expect-0.json` or `wallet-expect-1.json`. Provision the approved verifier, image, deployment digest and dual-lineage policy digest as described in the [operator CLI guide](../../docs/operator-cli.md#receive-a-portable-receipt). Restore each outpoint with `wallet show` under the same local approval.
+
+### Measured merge run
+
+| Stage | Regtest height | Signed transaction bytes | Guest cycles | Segments | Receipt bytes | Proving seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 18-unit predecessor | 112 | 289,832 | 852,510 | 2 | 224,850 | 539.3 |
+| 27-unit predecessor | 114 | 289,833 | 860,029 | 2 | 224,850 | 526.2 |
+| 40-unit payout and 5-unit change | 116 | 1,157,815 | 1,637,686 | 3 | 225,938 | 1077.0 |
+
+The signed size column records the final transaction of each stage. Each predecessor proof also
+processed its approved issuance-right transaction, mint and split. The merge used the two receipts
+as verified assumptions. All proofs ran on four local CPU threads under the image
+`800ed6aaaacb4771308bf3cea5bdfba5528390c08f4dce6aa90030737a468c4f`.
+
+An extracted verification-only Linux bundle verified both exact outpoints and the selected
+block without ancestors. Two new CLI wallets imported and restored the 40- and 5-unit states.
+The guest rejected duplicate and reversed predecessor receipts and a valid receipt for a different
+outpoint. The receiver rejected the correct receipt under the wrong output expectation.
+
+A new peerless BSV Node 1.2.3 replay at the Demo's 1 satoshi/kB mining
+floor also re-admitted the exact merge at height 116. Separate CLI
+wallets restored both receipts with the freshly selected block opening.
+At height 117 the payout wallet observed its 40-unit input and the
+verifier funding outpoint unspent at the same tip. It prepared the exact
+signing and proving request for the existing payment mined at height 118.

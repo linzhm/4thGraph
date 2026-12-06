@@ -176,7 +176,7 @@ def main(project):
     for flag in ("policy", "expect"):
         store.add_argument(f"--{flag}", type=Path, required=True)
     store.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat with each parent before its spend")
-    recursive = wallet_commands.add_parser("import-recursive", help="verify a portable managed Demo-70 receipt")
+    recursive = wallet_commands.add_parser("import-recursive", help="verify a portable Demo-70 receipt")
     for flag in ("policy", "expect", "proof", "inclusion", "checkpoint", "recursive-approval", "recursive-verifier"):
         recursive.add_argument(f"--{flag}", type=Path, required=True)
     checkpoint = wallet_commands.add_parser("checkpoint", help="retain a verified exact outpoint in this wallet")
