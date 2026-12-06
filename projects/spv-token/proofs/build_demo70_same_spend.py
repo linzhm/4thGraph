@@ -15,6 +15,7 @@ from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[3]
 ACCEPTANCE = ROOT / "projects/spv-token/acceptance"
+CONTRACTS = ROOT / "projects/spv-token/contracts"
 CIRCUIT = "demo70_same_spend"
 LINKER = "51645882ee4af490c303a714197d1181af29165b"
 SUCCESSOR_PAYMENT = "544d880158e48749137e3392e81d4a55479e673aad68318417fd24798924b9c8"
@@ -125,7 +126,7 @@ def link_lock(toolchain, out, vk, suffix, bindings, *,
     component.mkdir()
     _, linked, linker = module.link_source(component, vk, checksum(vk))
     options = [part for key, value in bindings.items() for part in ("--bind-bytes", f"{key}={value.hex()}")]
-    log = command(sys.executable, "-m", "fourthgraph.cli", "build", ACCEPTANCE / source,
+    log = command(sys.executable, "-m", "fourthgraph.cli", "build", CONTRACTS / source,
                   "--kind", "script-builder", "--entry", entry, "--link-groth16",
                   component / "source/link.json", *options, cwd=toolchain)
     result = json.loads(log)
