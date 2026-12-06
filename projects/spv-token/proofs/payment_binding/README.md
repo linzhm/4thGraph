@@ -146,3 +146,42 @@ wallets restored both receipts with the freshly selected block opening.
 At height 117 the payout wallet observed its 40-unit input and the
 verifier funding outpoint unspent at the same tip. It prepared the exact
 signing and proving request for the existing payment mined at height 118.
+
+## Recursive onward payment and burns
+
+`burn-guest` verifies the existing merge receipt under its independently
+approved image and policy. It consumes the exact merge payout in the
+onward transaction, the resulting recipient output in the partial burn,
+and the surviving token output in the terminal burn. The proof binds both
+zero-value burn records, the two burned quantities, the surviving token
+and the final ordinary refund. It commits the predecessor image ID as
+well as its own.
+
+The three transactions share a receipt. The cold verifier checks the
+locally approved images and expected continuation, then verifies a
+separately selected block opening for each exact signed transaction. The
+selected validating BSV chain supplies signature, companion proof and
+double-spend enforcement. The final supply observation uses a separate
+node snapshot of the four exact unspent outputs at height 122.
+
+```sh
+python projects/spv-token/proofs/payment_binding/prepare_burn.py \
+  --evidence "$DUAL_RUN/evidence" --merge-fixture "$MERGE_FIXTURE" --output "$BURN_FIXTURE"
+
+payment-binding prove-burn-lineage "$BURN_GUEST" "$BURN_FIXTURE/policy.json" \
+  "$APPROVED_MERGE_IMAGE" "$MERGE_RECEIPT" "$BURN_FIXTURE/onward-payment/transaction.wire" \
+  "$BURN_FIXTURE/partial-burn/transaction.wire" "$BURN_FIXTURE/full-burn/transaction.wire" \
+  "$BURN_FIXTURE/expect.json" "$BURN_RECEIPT"
+
+python projects/spv-token/proofs/payment_binding/verify_burn.py \
+  --verifier "$APPROVED_NATIVE_VERIFIER" --image-id "$APPROVED_BURN_IMAGE" \
+  --merge-image-id "$APPROVED_MERGE_IMAGE" --expect "$BURN_FIXTURE/expect.json" \
+  --receipt "$BURN_RECEIPT" --blocks "$BURN_FIXTURE"
+```
+
+Build `burn-guest` with the pinned guest toolchain and the native binary
+with the `prove` feature for generation or `host` for verification.
+The standalone wallet can recover the 39-unit receipt and the 30-unit
+partial successor by adding `merge_image_id` to the dual-issuance approval.
+The terminal statement reports zero continuing units and a satoshi refund.
+[Proof acceptance #228](https://github.com/linzhm/4thGraph/issues/228)

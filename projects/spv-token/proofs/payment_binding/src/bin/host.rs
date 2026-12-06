@@ -4,6 +4,7 @@ use std::io::Write;
 use std::time::Instant;
 
 use bincode::Options;
+use demo70_payment_binding::dual::continuation::{BurnSuccessor, Continuation, ContinuationJournal};
 use demo70_payment_binding::dual::{DualClaim, DualJournal, DualPolicy, DualStep};
 use demo70_payment_binding::lineage::{Journal, Lineage, Policy, Step};
 use demo70_payment_binding::{bind, Claim, Outpoint, Parameters};
@@ -108,7 +109,65 @@ fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
             println!("{}", json!({"verified": true, "coin": coin, "right_mask": journal.claim.right_mask,
                 "token_inputs": journal.claim.token_inputs, "scope": "consensus-anchored-demo70-dual-lineage"}));
         }
-        _ => return Err("use verify-lineage IMAGE EXPECTED RECEIPT, issue-lineage GUEST POLICY MINT RIGHT EXPECTED RECEIPT, renew-lineage GUEST POLICY PAYMENT PRIOR EXPECTED RECEIPT, or the payment-binding execute, prove and verify commands".into()),
+        [mode, elf, policy, merge_image, merge, onward, partial, terminal, expected, output]
+            if mode == "prove-burn-lineage" =>
+        {
+            let wire = [fs::read(onward)?, fs::read(partial)?, fs::read(terminal)?];
+            prove_burn(
+                elf,
+                policy,
+                Digest::from_hex(merge_image)?,
+                merge,
+                &wire,
+                expected,
+                output,
+            )?;
+        }
+        [mode, image, merge_image, expected, packet] if mode == "verify-burn-lineage" => {
+            let image = Digest::from_hex(image)?;
+            let merge_image = Digest::from_hex(merge_image)?;
+            let expected: Continuation = serde_json::from_slice(&fs::read(expected)?)?;
+            let receipt: Receipt = codec().deserialize(&fs::read(packet)?)?;
+            let claim = verify_burn(image, merge_image, &expected, &receipt)?;
+            println!(
+                "{}",
+                json!({"verified": true, "scope": "consensus-anchored-demo70-burn-lineage", "claim": claim})
+            );
+        }
+        [mode, image, merge_image, expected, packet] if mode == "verify-continuing-coin" => {
+            let image = Digest::from_hex(image)?;
+            let merge_image = Digest::from_hex(merge_image)?;
+            let expected: ReceivedCoin = serde_json::from_slice(&fs::read(expected)?)?;
+            let receipt: Receipt = codec().deserialize(&fs::read(packet)?)?;
+            let claim = read_burn(image, merge_image, &receipt)?;
+            if claim.policy_sha256 != expected.policy_sha256 {
+                return Err("burn receipt differs from the locally approved policy".into());
+            }
+            let BurnSuccessor::Token(ref survivor) = claim.partial.successor else {
+                return Err("burn receipt lacks a partial token successor".into());
+            };
+            let coin = claim
+                .onward
+                .iter()
+                .chain(std::iter::once(survivor))
+                .find(|coin| {
+                    coin.outpoint == expected.outpoint
+                        && coin.owner == expected.owner
+                        && coin.units == expected.units
+                        && coin.frozen == expected.frozen
+                })
+                .ok_or("burn receipt does not authenticate the selected token output and state")?;
+            println!(
+                "{}",
+                json!({"verified": true, "coin": coin, "scope": "consensus-anchored-demo70-burn-lineage"})
+            );
+        }
+        _ => {
+            return Err(
+                "expected a payment-binding verification or proving command; see the proof README"
+                    .into(),
+            )
+        }
     }
     Ok(())
 }
@@ -345,6 +404,85 @@ fn prove_dual(
         "{}",
         json!({"scope": "consensus-anchored-demo70-dual-lineage", "verified": true,
         "guest_image_id": image.to_string(), "receipt_bytes": receipt.len(), "right_mask": expected.right_mask,
+        "user_cycles": info.stats.user_cycles, "segments": info.stats.segments, "prove_seconds": duration})
+    );
+    Ok(())
+}
+
+fn verify_burn(
+    image: Digest,
+    merge_image: Digest,
+    expected: &Continuation,
+    receipt: &Receipt,
+) -> Result<Continuation, Box<dyn Error>> {
+    let claim = read_burn(image, merge_image, receipt)?;
+    if claim != *expected {
+        return Err("burn receipt differs from the expected continuation".into());
+    }
+    Ok(claim)
+}
+
+fn read_burn(
+    image: Digest,
+    merge_image: Digest,
+    receipt: &Receipt,
+) -> Result<Continuation, Box<dyn Error>> {
+    receipt.verify(image)?;
+    let journal: ContinuationJournal = receipt.journal.decode()?;
+    if journal.image_id != <[u8; 32]>::from(image)
+        || journal.merge_image_id != <[u8; 32]>::from(merge_image)
+    {
+        return Err(
+            "burn receipt differs from the locally approved continuation or merge image".into(),
+        );
+    }
+    Ok(journal.claim)
+}
+
+fn prove_burn(
+    elf: &str,
+    policy: &str,
+    merge_image: Digest,
+    merge: &str,
+    wires: &[Vec<u8>; 3],
+    expected: &str,
+    output: &str,
+) -> Result<(), Box<dyn Error>> {
+    let policy: DualPolicy = serde_json::from_slice(&fs::read(policy)?)?;
+    let expected: Continuation = serde_json::from_slice(&fs::read(expected)?)?;
+    let program = ProgramBinary::new(&fs::read(elf)?, V1COMPAT_ELF).encode();
+    let image = compute_image_id(&program)?;
+    let mut lengths = [0; 3];
+    for (length, wire) in lengths.iter_mut().zip(wires) {
+        *length = u32::try_from(wire.len())?;
+    }
+    let mut builder = ExecutorEnv::builder();
+    let predecessor = dual_parent(merge, merge_image, &mut builder)?;
+    builder.write(&(
+        <[u8; 32]>::from(image),
+        <[u8; 32]>::from(merge_image),
+        policy,
+        predecessor,
+        lengths,
+    ))?;
+    for wire in wires {
+        builder.write_slice(wire);
+    }
+    let start = Instant::now();
+    let info =
+        default_prover().prove_with_opts(builder.build()?, &program, &ProverOpts::succinct())?;
+    let duration = start.elapsed().as_secs_f64();
+    verify_burn(image, merge_image, &expected, &info.receipt)?;
+    let receipt = codec().serialize(&info.receipt)?;
+    OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(output)?
+        .write_all(&receipt)?;
+    println!(
+        "{}",
+        json!({"scope": "consensus-anchored-demo70-burn-lineage", "verified": true,
+        "guest_image_id": image.to_string(), "merge_image_id": merge_image.to_string(), "receipt_bytes": receipt.len(),
         "user_cycles": info.stats.user_cycles, "segments": info.stats.segments, "prove_seconds": duration})
     );
     Ok(())

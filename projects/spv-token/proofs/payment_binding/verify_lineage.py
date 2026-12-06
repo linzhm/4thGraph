@@ -12,10 +12,7 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def verify(args):
-    expected = read(args.expect)
-    selection = read(args.checkpoint)
-    opening = read(args.inclusion)
+def verify_inclusion(selection, opening, txid):
     if selection["network"] != "regtest" or opening["height"] != selection["height"]:
         raise ValueError("receipt is outside the independently selected regtest checkpoint")
     branch = BlockInclusion(bytes.fromhex(opening["header"]), opening["height"], opening["index"], opening["leaf_count"],
@@ -23,8 +20,16 @@ def verify(args):
     block_hash = branch.block_hash()[::-1].hex()
     if block_hash != selection["block_hash"]:
         raise ValueError("receipt block differs from the independently selected block")
-    txid = bytes(expected["outpoint"]["txid_wire"])
     branch.verify(txid)
+    return block_hash
+
+
+def verify(args):
+    expected = read(args.expect)
+    selection = read(args.checkpoint)
+    opening = read(args.inclusion)
+    txid = bytes(expected["outpoint"]["txid_wire"])
+    block_hash = verify_inclusion(selection, opening, txid)
     mode = "verify-dual-coin" if args.dual else "verify-received-lineage"
     verified = json.loads(subprocess.check_output([args.verifier, mode, args.image_id, args.expect, args.receipt]))
     if verified["verified"] is not True or verified["coin"]["outpoint"] != expected["outpoint"]:
