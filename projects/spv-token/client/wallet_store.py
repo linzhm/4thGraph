@@ -91,8 +91,8 @@ def save_receipt(path, record, verified, *, receipt_preparation=None, portable=N
     return {**verified, "wallet_import": "added" if added else "already_known"}
 
 
-def load_coin(path, outpoint, *, approval=None, verifier=None, receipt_preparation=None):
-    outpoint = normalize_outpoint(outpoint)
+def stored_receipt(path, outpoint):
+    """Read a committed wallet record. Callers still need to check its evidence."""
     if not path.is_file():
         raise ValueError("wallet database does not exist")
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
@@ -102,10 +102,17 @@ def load_coin(path, outpoint, *, approval=None, verifier=None, receipt_preparati
         if row is None and has_table(db, "verified_checkpoints"):
             saved = load_checkpoint(db, outpoint)
             if saved is not None:
-                return saved, saved["verified"]
+                return saved, True
     if row is None:
         raise ValueError("exact token outpoint is not in this wallet")
-    record = json.loads(row[0])
+    return json.loads(row[0]), False
+
+
+def load_coin(path, outpoint, *, approval=None, verifier=None, receipt_preparation=None):
+    outpoint = normalize_outpoint(outpoint)
+    record, is_checkpoint = stored_receipt(path, outpoint)
+    if is_checkpoint:
+        return record, record["verified"]
     if "recursive" in record:
         from recursive_receipt import verify_recursive
 

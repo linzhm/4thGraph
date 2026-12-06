@@ -58,7 +58,12 @@ class InertQueue:
     def run_next(self):
         future, prepare, target = self.jobs[-1]
         if future.set_running_or_notify_cancel():
-            future.set_result(prepare(target))
+            try:
+                result = prepare(target)
+            except Exception as error:
+                future.set_exception(error)
+            else:
+                future.set_result(result)
 
 
 class ReceiptPreparationTests(TestCase):
