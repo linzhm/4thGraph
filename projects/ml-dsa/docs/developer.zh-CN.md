@@ -81,7 +81,9 @@ PYTHONPATH=src:projects/ml-dsa/reference \
   python projects/ml-dsa/reference/generate_payment_templates.py --check
 ```
 
-v0.24.0 生成新的付款锁字节和模板哈希。花费 v0.23.0 创建的输出时，在独立目录检出 `a4d307d602ba` 后使用该版本的钱包。v0.22.0 至 v0.13.0 分别对应 `5b815f9cfde0`、`19ef1ce6a114`、`5a4536d3b34b`、`4cbd026405a0`、`3980ec67676f`、`b14fa5a588a5`、`e3257cfc2996`、`ebfbff3552c7`、`7f7718fd8178` 和 `7a2558347d49`。[版本归档](../versions/index.json) · [v0.11.0 源码](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 候选版源码](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+<a name="archived-payment-locks"></a>
+
+v0.24.0 发布版采用对应的付款锁字节和模板哈希。花费已有输出时，使用创建该付款锁的钱包版本。上一发布版为 v0.11.0，v0.12.0 至 v0.23.0 是已归档的候选版。对于 v0.23.0，在独立目录检出 `a4d307d602ba`。v0.22.0 至 v0.13.0 分别对应 `5b815f9cfde0`、`19ef1ce6a114`、`5a4536d3b34b`、`4cbd026405a0`、`3980ec67676f`、`b14fa5a588a5`、`e3257cfc2996`、`ebfbff3552c7`、`7f7718fd8178` 和 `7a2558347d49`。[版本归档](../versions/index.json) · [v0.11.0 源码](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 候选版源码](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 
@@ -180,7 +182,7 @@ v0.23.0 和 v0.24.0 使用相同的公钥夹具。合成付款使用两进两出
 
 构建逐字节复现了 v0.23.0 的 WASM 和 ABI。默认策略的 BSV Node 1.2.3 隔离 regtest 中，三档在两种 `ALL` 模式下的入金、周转和退出至原生 P2PKH 均已出块。每笔花费手续费为 1,500,000 sat。按参数集顺序，已入资 BIP143 周转分别为 309,180、349,730 和 446,228 字节，OTDA 周转分别为 501,243、607,003 和 817,799 字节。[已入资 regtest](../versions/v0.24.0/funded.json)
 
-候选版通过了 61 项原生参考测试和 4 项原生算术测试。Script 和 WASM 各匹配 45 条固定的 NIST ACVP 向量。每种钱包 SDK 各复放了覆盖三档参数集的六个用例。[验证结果](../versions/v0.24.0/measurements.json)
+v0.24.0 通过了 61 项原生参考测试和 4 项原生算术测试。Script 和 WASM 各匹配 45 条固定的 NIST ACVP 向量。每种钱包 SDK 各复放了覆盖三档参数集的六个用例。[验证结果](../versions/v0.24.0/measurements.json)
 
 <a name="packed-shake-measurements"></a>
 

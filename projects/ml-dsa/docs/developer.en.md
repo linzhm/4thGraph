@@ -81,7 +81,9 @@ PYTHONPATH=src:projects/ml-dsa/reference \
   python projects/ml-dsa/reference/generate_payment_templates.py --check
 ```
 
-v0.24.0 emits new lock bytes with corresponding template hashes. Spend outputs created by v0.23.0 with its wallet from a separate checkout at `a4d307d602ba`. For v0.22.0 through v0.13.0 respectively, use `5b815f9cfde0`, `19ef1ce6a114`, `5a4536d3b34b`, `4cbd026405a0`, `3980ec67676f`, `b14fa5a588a5`, `e3257cfc2996`, `ebfbff3552c7`, `7f7718fd8178`, and `7a2558347d49`. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+<a name="archived-payment-locks"></a>
+
+The v0.24.0 release uses its own lock bytes and template hashes. For an existing output, use the wallet from the version that created its lock. The previous release is v0.11.0, and v0.12.0 through v0.23.0 are archived candidates. For v0.23.0, use a separate checkout at `a4d307d602ba`. For v0.22.0 through v0.13.0 respectively, use `5b815f9cfde0`, `19ef1ce6a114`, `5a4536d3b34b`, `4cbd026405a0`, `3980ec67676f`, `b14fa5a588a5`, `e3257cfc2996`, `ebfbff3552c7`, `7f7718fd8178`, and `7a2558347d49`. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 
@@ -180,7 +182,7 @@ Before linking, the three Script templates measure 135,148, 141,606, and 166,395
 
 The build reproduced the v0.23.0 WASM and ABI byte for byte. In default-policy BSV Node 1.2.3 regtest, funding, turnover, and exit to native P2PKH mined for all three profiles in both `ALL` modes. Each spend paid 1,500,000 sat. In profile order, funded BIP143 turnovers measured 309,180, 349,730, and 446,228 bytes. Funded OTDA turnovers measured 501,243, 607,003, and 817,799 bytes. [Funded regtest](../versions/v0.24.0/funded.json)
 
-The candidate passed 61 native reference tests and four native arithmetic tests. Script and WASM each matched 45 pinned NIST ACVP vectors. Each wallet SDK replayed six cases across the three parameter sets. [Validation results](../versions/v0.24.0/measurements.json)
+v0.24.0 passed 61 native reference tests and four native arithmetic tests. Script and WASM each matched 45 pinned NIST ACVP vectors. Each wallet SDK replayed six cases across the three parameter sets. [Validation results](../versions/v0.24.0/measurements.json)
 
 <a name="packed-shake-measurements"></a>
 

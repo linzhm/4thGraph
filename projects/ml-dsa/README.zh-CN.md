@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# 纯模式 ML-DSA v0.11.0
+# 纯模式 ML-DSA v0.24.0
 
 [English](README.md) · [4thGraph](../../README.zh-CN.md) · [项目目录](../README.zh-CN.md) · [版本](versions/index.json)
 
@@ -8,9 +8,9 @@
 
 **[钱包 SDK 快速上手](docs/sdk.zh-CN.md#quickstart)** · [统一钱包 SDK](../../sdk/README.zh-CN.md#quickstart)
 
-v0.11.0 发布版覆盖 ML-DSA-44。[v0.24.0 候选版](versions/v0.24.0/manifest.json)支持 ML-DSA-44、ML-DSA-65 和 ML-DSA-87。一次 Forth 构建生成 WASM 验签器、ABI 和 BSV 付款模板。钱包把公钥链接到预编译模板，生成 BIP143 和 Chronicle OTDA 共用的付款锁。
+[v0.24.0 发布版](versions/v0.24.0/manifest.json)支持 ML-DSA-44、ML-DSA-65 和 ML-DSA-87。一次 Forth 构建生成 WASM 验签器、ABI 和 BSV 付款模板。钱包把公钥链接到预编译模板，生成 BIP143 和 Chronicle OTDA 共用的付款锁。
 
-[协议](docs/developer.zh-CN.md) · [算法与执行](#算法与执行) · [复现方法](#复现方法) · [完整交易与栈测量](#完整交易与栈测量) · [实测数据](versions/v0.11.0/measurements.json)
+[协议](docs/developer.zh-CN.md) · [算法与执行](#算法与执行) · [复现方法](#复现方法) · [完整交易与栈测量](#完整交易与栈测量) · [实测数据](versions/v0.24.0/measurements.json)
 
 | 入口 | 用途 |
 | --- | --- |
@@ -26,7 +26,9 @@ v0.24.0 三档固定公钥付款锁实测为 151,946–218,256 字节。花费�
 
 Python 钱包运行时负责公钥模板链接和外部签名验签。锁中嵌入原始公钥，公钥决定参数集。独立验签接受消息和可选上下文，付款封装则用 32 字节交易摘要作为纯模式 ML-DSA 的消息，并使用空上下文。`reference/` 存放合规检查、夹具和实验代码。[钱包运行时](docs/developer.zh-CN.md#sdk) · [验签范围](docs/developer.zh-CN.md#verification-kernel)
 
-已发布的 v0.11.0 夹具使用约 252 kB 的固定公钥付款锁。如果计划实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
+上一发布版 v0.11.0 的固定公钥 ML-DSA-44 付款锁夹具约为 252 kB。花费旧模板创建的输出时，使用对应的钱包源码版本。[归档版本检出说明](docs/developer.zh-CN.md#archived-payment-locks)
+
+如果计划实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
 
 ## 算法与执行
 
@@ -49,8 +51,8 @@ python -m pip install -r tools/requirements-chronicle.txt ecdsa
 ```
 
 ```sh
-PYTHONPATH=src:.:projects/ml-dsa/reference python -c 'from benchmark_adapter import components; print(components(None))'
-PYTHONPATH=src:. bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
+4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle
+REGTEST_CHRONICLE_HEIGHT=3 bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
 ```
 
 一次构建生成两种 Forth 目标产物，并核对 Script 指令和槽位偏移是否与随附钱包模板一致。[构建命令](docs/developer.zh-CN.md#forth-package) · [模板校验](docs/developer.zh-CN.md#payment-templates)
@@ -124,7 +126,7 @@ v0.11.0 将非零接受掩码减一后与原掩码异或，利用结果的最短
 
 ## 完整交易与栈测量
 
-v0.24.0 候选版测量 NTT 和 SHAKE256 组件、付款锁和两进两出交易的尺寸。[批量 NTT 与 SHAKE 测量](docs/developer.zh-CN.md#batched-ntt-shake-measurements)
+v0.24.0 的测量覆盖 NTT 和 SHAKE256 组件、付款锁和两进两出交易的尺寸。[批量 NTT 与 SHAKE 测量](docs/developer.zh-CN.md#batched-ntt-shake-measurements)
 
 v0.23.0 候选版对照打包 SHAKE256、付款锁和两进两出交易的尺寸。[打包 SHAKE 测量](docs/developer.zh-CN.md#packed-shake-measurements)
 
