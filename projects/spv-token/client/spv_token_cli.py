@@ -1,7 +1,6 @@
 """Read operator requests and run SPV Token tools from one entry point."""
 
 import argparse
-import json
 from pathlib import Path
 from sqlite3 import Error as SQLiteError
 import sys
@@ -9,22 +8,10 @@ from tempfile import TemporaryDirectory
 from urllib.error import URLError
 
 from lifecycle import ACTIONS, Prepared, expected_output, integer, parse_policy, wire
+from operator_values import read, write
 from shared.benchmark_validation import CONTEXT_PIN, chain_metadata
 from spv_payment import RegtestHeaderChain, read_packet
-
-
-def read(path):
-    with path.open(encoding="utf-8") as source:
-        return json.load(source)
-
-
-def write(path, value):
-    text = json.dumps(value, indent=2, sort_keys=True) + "\n"
-    if path is None:
-        sys.stdout.write(text)
-    else:
-        with path.open("x", encoding="utf-8") as output:
-            output.write(text)
+from testnet_desktop import add_arguments as desktop_arguments, run_command as run_desktop_command
 
 
 def live_wallet_arguments(args):
@@ -231,6 +218,8 @@ def main(project):
     arcade_fixture = arcade_commands.add_parser("submit-fixture", help="replay an inert POST and status lookup offline")
     for command in (arcade_policy, arcade_status, arcade_fixture):
         command.add_argument("--output", type=Path)
+    desktop = commands.add_parser("testnet-desktop", help="check BSV Desktop funding and preview the managed demo setup")
+    desktop_arguments(desktop)
     receipt = commands.add_parser("testnet-receipt", help="export a mined transaction's Merkle receipt from the Testnet node")
     receipt.add_argument("--rpc-url", required=True)
     receipt.add_argument("--txid", required=True)
@@ -398,6 +387,8 @@ def main(project):
                 result = (testnet_arcade.policy() if args.arcade_command == "policy"
                           else testnet_arcade.status(args.txid))
                 status = int(result["outcome"] != "reported")
+        elif args.command == "testnet-desktop":
+            result = run_desktop_command(args)
         elif args.command == "testnet-receipt":
             from testnet_rpc import TestnetNode, export_probe
 

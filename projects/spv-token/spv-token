@@ -14,6 +14,10 @@ sys.path[:0] = [
     str(root / "projects/groth16/reference"),
 ]
 
+if sys.argv[1:2] == ["testnet-desktop"]:
+    from testnet_desktop import main
+    raise SystemExit(main(sys.argv[2:]))
+
 from spv_token_cli import main
 
 raise SystemExit(main(project))

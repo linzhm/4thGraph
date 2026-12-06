@@ -3,6 +3,7 @@
 from hashlib import sha256
 
 from lifecycle import integer, public_key, wire
+from operator_values import MAX_UINT32, parse_outpoint
 from shared.chain_gang import validate_at_heights
 from shared.script import OPS, push
 from shared.transaction import Transaction
@@ -13,16 +14,6 @@ REQUEST_SCHEMA = "4thgraph.spend-request/1"
 MANAGED_STATE = "owner33-signed-magnitude-units-v1"
 ACTIVE_STATE = "owner33-unsigned-units-v1"
 BURN_DOMAIN = b"4thGraph/demo70/burn/v1\0"
-MAX_UINT32 = (1 << 32) - 1
-
-
-def parse_outpoint(value):
-    if not isinstance(value, str):
-        raise ValueError("expected a txid:vout outpoint")
-    txid, _, index = value.partition(":")
-    if not index.isascii() or not index.isdecimal() or len(index) > 10:
-        raise ValueError("expected a txid:vout outpoint")
-    return wire(txid, 32)[::-1], integer(int(index), maximum=MAX_UINT32)
 
 
 def token_state(output, code_hash, *, managed, active_only=False):

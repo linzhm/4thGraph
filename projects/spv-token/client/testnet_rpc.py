@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from lifecycle import integer, wire
+from operator_values import fee_at_floor
 from shared.transaction import Transaction, hash256
 from wallet_receipt import BlockInclusion
 
@@ -321,11 +322,6 @@ def observed_relay_floors(node):
     minimum = node.rpc("getmempoolinfo").get("mempoolminfee")
     return {"relay_satoshis_per_kb": node_amount(relay) if relay is not None else None,
             "mempool_min_satoshis_per_kb": node_amount(minimum) if minimum is not None else None}
-
-
-def fee_at_floor(size, *rates):
-    observed = [rate for rate in rates if rate is not None]
-    return (max(observed) * size + 999) // 1_000 if observed else None
 
 
 def verify_scripts(node, checks):

@@ -1,18 +1,14 @@
 """Prepare and assemble native funding and issuance for an approved Demo-70 deployment."""
 
 from dataclasses import dataclass
-from hashlib import new, sha256
+from hashlib import sha256
 
 from lifecycle import integer, public_key, select_parent, wire
 from managed_lifecycle import SIGHASH, companion_funding, signing_request, validate_assembly
+from operator_values import p2pkh
 from proof_lineage import MANAGED_STATE, POLICY_SCHEMA, parse_outpoint, token_state
-from shared.script import asm, push
+from shared.script import push
 from shared.transaction import Input, Output, Transaction, preimage_all
-
-
-def p2pkh(owner):
-    owner_hash = new("ripemd160", sha256(owner).digest()).digest()
-    return asm("OP_DUP OP_HASH160") + push(owner_hash) + asm("OP_EQUALVERIFY OP_CHECKSIG")
 
 
 def approved_output(output, pinned):
