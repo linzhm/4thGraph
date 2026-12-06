@@ -105,6 +105,15 @@ The runner uses the checked-in Two-Slot fixture directory by default.
 Use `--charter-archive` for another local copy with the same approved digests.
 Charter's signing-request smoke remains a separate check. [rc.5 archive][charter-archive]
 
+A host that has authenticated the native Charter package and selected the
+verifier policy can use `foundry_templates.two_slot_template_adapter` without
+loading the reference archive or Test Kit. The existing reference probe uses
+that same factory after checking its archival inputs. Its historical artifact
+digest identifies the wire codec. The approval for an independently loaded
+provider must identify the full runnable package and the selected runtime.
+The factory registers template construction and recognition through
+`Adapter.dispatch`.
+
 The [CR03 handoff][coloroot-cr03] declares `build_lock/prepare` and
 `recognize/validate` for one WASM template and reports an empty spend-path map.
 The verified intersection requires the actual CR03 package and its independent

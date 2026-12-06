@@ -5,7 +5,7 @@ from importlib.util import find_spec
 import json
 import lzma
 
-from shared.token_foundry import Adapter, AdapterPin, Operation, Phase
+from shared.token_foundry import AdapterPin, Operation, Phase
 from shared.transaction import Transaction, blob
 
 
@@ -39,7 +39,7 @@ def two_slot_template_probe(archive):
     if spec is None or spec.origin is None or spec.loader is None:
         raise ImportError("add Charter's rc.5 recursion and reference modules to PYTHONPATH")
     checked_bytes(spec.loader.get_data(spec.origin), TWO_SLOT_PIN.artifact_sha256, "wire codec")
-    from prepared_lifecycle_wire import State, read_state
+    from foundry_templates import two_slot_template_adapter
 
     report = json.loads(approved_bytes(archive / "summary.json", SUMMARY_SHA256, "summary"))
     packets = approved_bytes(archive / "packets.json.xz", ARCHIVE_SHA256, "packet archive")
@@ -58,21 +58,7 @@ def two_slot_template_probe(archive):
         raise ValueError("Charter archive does not bind the approved output")
     expected_state = report["actions"]["mint-300"]["authorized_outputs"][1]
 
-    def build(request):
-        try:
-            lock = State.parse(bytes.fromhex(request["parameters"])).output(policy)
-        except ValueError as error:
-            return {"status": "InvalidParameters", "detail": str(error)}
-        return {"status": "Built", "lock": lock.script.hex(), "txout": lock.serialize().hex()}
-
-    def recognize(request):
-        try:
-            state = read_state(request["output"], policy)
-        except ValueError as error:
-            return {"status": "NoMatch", "detail": str(error)}
-        return {"status": "Match", "parameters": state.encode().hex()}
-
-    adapter = Adapter(TWO_SLOT_PIN, TWO_SLOT_PIN, {BUILD: build, RECOGNIZE: recognize})
+    adapter = two_slot_template_adapter(TWO_SLOT_PIN, TWO_SLOT_PIN, policy)
     cases = {
         BUILD: ({"parameters": expected_state},
                 {"status": "Built", "lock": output.script.hex(), "txout": output.serialize().hex()}),
