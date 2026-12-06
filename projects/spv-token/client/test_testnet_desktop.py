@@ -1,9 +1,14 @@
 """Exercise the Desktop preview, app callbacks and wallet projection without external calls."""
 
+from contextlib import redirect_stdout
 from dataclasses import replace
 from hashlib import sha256
+from io import StringIO
+import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from charter_two_slot_case import OUTPOINT, OUTPUT_SHA256, TWO_SLOT_PIN
 from foundry_desktop import NetworkProfile, construct_unsigned, deliver
@@ -11,11 +16,81 @@ from managed_issuance import p2pkh
 from shared.token_activity import WalletOutput, transaction_activity
 from shared.token_foundry import Inclusion, ReceiptEvidence
 from shared.transaction import Input, Output, Transaction
-from testnet_desktop import preview
+from spv_token_cli import main
+from testnet_desktop import inspect_snapshot, preview
 
 
 ARCHIVE = Path(__file__).resolve().parents[1] / "fixtures/two-slot-lifecycle-regtest"
 PUBLIC = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+
+
+class DesktopSnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.coin = Output(10_000, p2pkh(bytes.fromhex(PUBLIC)))
+        parent = Transaction((Input(b"\x32" * 32, 0),), (self.coin,))
+        self.raw = parent.serialize()
+        self.outpoint = f"{parent.txid()}:0"
+        self.row = {"outpoint": f"{parent.txid()}.0", "satoshis": self.coin.value,
+                    "lockingScript": self.coin.script.hex(), "spendable": True}
+        self.snapshot = {"getNetwork": {"network": "testnet"}, "isAuthenticated": {"authenticated": True},
+                         "getVersion": {"version": "inert"},
+                         "listOutputs": {"0": {"totalOutputs": 1, "outputs": [self.row]}}}
+
+    def inspect(self):
+        return inspect_snapshot(self.snapshot, self.outpoint, self.raw)
+
+    def test_cli_reports_exact_output_and_attributes_wallet_claim(self):
+        with TemporaryDirectory() as temp:
+            snapshot = Path(temp) / "desktop.json"
+            parent = Path(temp) / "parent.hex"
+            snapshot.write_text(json.dumps(self.snapshot), encoding="utf-8")
+            parent.write_text(self.raw.hex() + "\n", encoding="ascii")
+            args = ["spv-token", "testnet-desktop", "inspect", "--snapshot", str(snapshot),
+                    "--parent-hex", str(parent), "--outpoint", self.outpoint]
+            stdout = StringIO()
+            with patch("sys.argv", args), redirect_stdout(stdout), patch(
+                    "testnet_desktop.DesktopWallet", side_effect=AssertionError("no wallet transport")):
+                self.assertEqual(main(Path(temp)), 0)
+        self.assertEqual(json.loads(stdout.getvalue()), {
+            "schema": "foundry.charter-desktop-inspect/1",
+            "wallet_evidence": "saved-wallet-snapshot", "wallet_network": "testnet", "wallet_version": "inert",
+            "wallet_reports_spendable": True, "chain_inclusion": "unchecked", "current_spend": "unknown",
+            "funding": {"outpoint": self.outpoint, "satoshis": self.coin.value,
+                        "locking_script": self.coin.script.hex(), "parent_sha256": sha256(self.raw).hexdigest(),
+                        "output_sha256": sha256(self.coin.serialize()).hexdigest()},
+        })
+
+    def test_rejects_mainnet_or_unsuccessful_snapshot_read(self):
+        self.snapshot["getNetwork"] = {"network": "mainnet"}
+        with self.assertRaisesRegex(ValueError, "BSV Testnet"):
+            self.inspect()
+        self.snapshot["getNetwork"] = {"network": "testnet"}
+        self.snapshot["isAuthenticated"] = {"authenticated": True, "isError": True}
+        with self.assertRaisesRegex(ValueError, "successful isAuthenticated"):
+            self.inspect()
+
+    def test_rejects_different_vout_or_parent(self):
+        for outpoint in (self.outpoint[:-1] + "1", "00" * 32 + ":0"):
+            with self.subTest(outpoint=outpoint), self.assertRaisesRegex(ValueError, "parent transaction"):
+                inspect_snapshot(self.snapshot, outpoint, self.raw)
+
+    def test_rejects_a_mismatching_wallet_row(self):
+        for field, value, error in (("satoshis", 9999, "amount or lock differs"),
+                                    ("lockingScript", "00", "amount or lock differs"),
+                                    ("spendable", False, "spendable")):
+            with self.subTest(field=field):
+                before, self.row[field] = self.row[field], value
+                with self.assertRaisesRegex(ValueError, error):
+                    self.inspect()
+                self.row[field] = before
+
+    def test_uses_list_outputs_offset_and_reports_a_missing_page(self):
+        pages = self.snapshot["listOutputs"]
+        pages["0"] = {"totalOutputs": 2, "outputs": [{"outpoint": "00" * 32 + ".0"}]}
+        with self.assertRaisesRegex(ValueError, "missing offset 1"):
+            self.inspect()
+        pages["1"] = {"totalOutputs": 2, "outputs": [self.row]}
+        self.assertEqual(self.inspect()["funding"]["outpoint"], self.outpoint)
 
 
 class DesktopTests(unittest.TestCase):

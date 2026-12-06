@@ -107,6 +107,40 @@ def match_funding(read, outpoint, parent_raw):
     return Input(txid, vout), coin, version
 
 
+def _funding_report(txin, coin, parent_raw):
+    return {
+        "outpoint": f"{txin.txid[::-1].hex()}:{txin.vout}", "satoshis": coin.value,
+        "locking_script": coin.script.hex(), "parent_sha256": sha256(parent_raw).hexdigest(),
+        "output_sha256": sha256(coin.serialize()).hexdigest(),
+    }
+
+
+def inspect_snapshot(snapshot, outpoint, parent_raw):
+    """Match an exact output to saved BRC-100 results without querying Desktop."""
+    if not isinstance(snapshot, dict):
+        raise ValueError("expected an object of saved Desktop results")
+
+    def read(method, arguments=None):
+        result = snapshot.get(method)
+        if method == "listOutputs":
+            offset = str(arguments["offset"])
+            result = result.get(offset) if isinstance(result, dict) else None
+            if result is None:
+                raise ValueError(f"saved Desktop listOutputs response is missing offset {offset}")
+        if not isinstance(result, dict) or result.get("isError"):
+            raise ValueError(f"saved Desktop response does not contain a successful {method} result")
+        return result
+
+    txin, coin, version = match_funding(read, outpoint, parent_raw)
+    return {
+        "schema": "foundry.charter-desktop-inspect/1",
+        "wallet_evidence": "saved-wallet-snapshot",
+        "wallet_network": "testnet", "wallet_version": version, "wallet_reports_spendable": True,
+        "funding": _funding_report(txin, coin, parent_raw),
+        "chain_inclusion": "unchecked", "current_spend": "unknown",
+    }
+
+
 def preview(read, outpoint, parent_raw, archive, *, capital, fee, max_budget, source="desktop-loopback"):
     """Match one wallet coin and preview ordinary tBSV staging alongside an archived template."""
     capital = integer(capital, minimum=1)
@@ -134,11 +168,7 @@ def preview(read, outpoint, parent_raw, archive, *, capital, fee, max_budget, so
     return {
         "schema": "foundry.charter-desktop-preview/1", "wallet_network": "testnet", "transport": source,
         "wallet_version": version, "wallet_read": "available",
-        "funding": {
-            "outpoint": f"{txin.txid[::-1].hex()}:{txin.vout}", "satoshis": coin.value,
-            "locking_script": coin.script.hex(), "parent_sha256": sha256(parent_raw).hexdigest(),
-            "output_sha256": sha256(coin.serialize()).hexdigest(),
-        },
+        "funding": _funding_report(txin, coin, parent_raw),
         "unsigned_staging": {
             "scope": "ordinary-tbsv", "transaction_hex": raw.hex(), "sha256": sha256(raw).hexdigest(),
             "capital_satoshis": capital, "fee_satoshis": fee, "max_budget_satoshis": max_budget,
@@ -199,6 +229,9 @@ def fixture(archive):
 def add_arguments(parser):
     commands = parser.add_subparsers(dest="desktop_command", required=True)
     offline = commands.add_parser("fixture", help="run the pinned sample without contacting a wallet")
+    inspect = commands.add_parser("inspect", help="match an outpoint against saved Testnet Desktop results")
+    inspect.add_argument("--snapshot", type=Path, required=True, help="JSON with saved BRC-100 read results")
+    inspect.add_argument("--output", type=Path)
     stage = commands.add_parser("preview", help="read the local Testnet wallet and preview unsigned staging")
     managed = commands.add_parser("managed-funding", help="preview native funding for a selected managed policy")
     managed.add_argument("--policy", type=Path, required=True)
@@ -206,8 +239,10 @@ def add_arguments(parser):
     managed.add_argument("--max-budget-satoshis", type=int, required=True)
     managed.add_argument("--check-wallet", action="store_true", help="match the exact input in the local Testnet wallet")
     managed.add_argument("--output", type=Path)
-    stage.add_argument("--outpoint", required=True, help="wallet funding outpoint as txid:vout")
-    stage.add_argument("--parent-hex", required=True, type=Path, help="file with the original funding transaction hex")
+    for command in (inspect, stage):
+        command.add_argument("--outpoint", required=True, help="wallet funding outpoint as txid:vout")
+        command.add_argument("--parent-hex", required=True, type=Path,
+                             help="file with the original funding transaction hex")
     for name in ("capital", "fee", "max-budget"):
         stage.add_argument(f"--{name}-satoshis", type=int, required=True)
     for command in (offline, stage):
@@ -216,6 +251,10 @@ def add_arguments(parser):
 
 
 def run_command(args, project):
+    if args.desktop_command == "inspect":
+        snapshot = json.loads(args.snapshot.read_text(encoding="utf-8"))
+        raw = wire(args.parent_hex.read_text(encoding="ascii").strip())
+        return inspect_snapshot(snapshot, args.outpoint, raw)
     if args.desktop_command == "managed-funding":
         policy = json.loads(args.policy.read_text(encoding="utf-8"))
         intent = json.loads(args.intent.read_text(encoding="utf-8"))

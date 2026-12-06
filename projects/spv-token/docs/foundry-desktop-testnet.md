@@ -39,6 +39,41 @@ The wallet may ask for read permission. Refusal or a mismatched wallet stops
 the command. The amount and fee above are preview values. Relay fees, script
 limits and qualifying Testnet funding are part of the live gate.
 
+## Inspect saved Desktop funding evidence
+
+If your application already has saved Desktop BRC-100 responses, compare
+one ordinary P2PKH output to the exact parent bytes without opening Desktop
+or constructing a funding transaction.
+
+```sh
+/tmp/foundry-charter testnet-desktop inspect \
+  --snapshot "$DESKTOP_SNAPSHOT_JSON" --parent-hex "$PARENT_HEX_FILE" \
+  --outpoint "$FUNDING_TXID:$FUNDING_VOUT"
+```
+
+The local JSON groups the successful response bodies under `getNetwork`,
+`isAuthenticated`, `getVersion` and `listOutputs`. Under `listOutputs` use the
+decimal request offset as the key, starting at `"0"`. Each value is the
+response object with `totalOutputs` and `outputs`, captured for the
+`default` basket with `include: "locking scripts"` and `limit: 100`. Keep
+the wallet's `txid.vout` spelling in the rows. Use `txid:vout` on the CLI.
+A saved page must be present for each offset consulted before the match.
+
+```json
+{
+  "getNetwork": {"network": "testnet"},
+  "isAuthenticated": {"authenticated": true},
+  "getVersion": {"version": "example"},
+  "listOutputs": {"0": {"totalOutputs": 0, "outputs": []}}
+}
+```
+
+The example above shows an empty wallet page. With a matching row marked
+`spendable`, inspection reports the exact amount, lock, and parent and
+serialized-output digests. `wallet_reports_spendable` is a claim from the
+saved response. Chain inclusion remains `unchecked` and current spend status
+remains `unknown`.
+
 ## Check an archived Testnet outpoint
 
 Use a locally selected Testnet checkpoint and a saved transaction probe containing the original transaction bytes and its Merkle opening. This check works with local files.
