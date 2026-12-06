@@ -5,7 +5,7 @@ extern crate alloc;
 
 use alloc::{vec, vec::Vec};
 use demo70_payment_binding::{
-    lineage::{issue, transfer, Journal, Policy, Step},
+    lineage::{issue, renew, Journal, Policy, Step},
     MAX_WIRE_BYTES,
 };
 use risc0_zkvm::guest::env;
@@ -26,11 +26,11 @@ fn main() {
     let current = read_wire(current_len);
     let lineage = match step {
         Step::Issue => issue(&policy, &read_wire(right_len), &current),
-        Step::Transfer { vout, predecessor } => {
+        Step::Transition { vout, predecessor } => {
             assert_eq!(predecessor.image_id, image_id);
             let journal = risc0_zkvm::serde::to_vec(&predecessor).unwrap();
             env::verify(image_id, &journal).unwrap();
-            transfer(&policy, &predecessor.lineage, &current, vout)
+            renew(&policy, &predecessor.lineage, &current, vout)
         }
     }
     .expect("managed Demo-70 lineage relation");
