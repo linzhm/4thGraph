@@ -7,6 +7,7 @@ from hashlib import sha256
 from burn_receipt import BurnReceipt, SCRIPT_SIZE as BURN_SCRIPT_SIZE, burn_prefix
 from checkpoint_verifier import _size
 from covenant_backtrace import PROOF_FIELDS, _prevouts, _fixed_proof_script, _slice, fixed_proof_witness
+from lifecycle_signing import approve
 from mimo_verifier import _pick, _split
 from mint_events import compressed_key
 from prepared_lifecycle_wire import (
@@ -16,7 +17,6 @@ from prepared_lifecycle_wire import (
 )
 from public_inputs import verification_key_point
 from route_a_funding import reconstruction_script
-from regtest_support import approve
 from settlement_checkpoint import (COMPANION_BYTES, FUNDING_HEAD, G_CONTEXT, MAX_PROGRAM, MIN_PROGRAM,
                                    META_BYTES, PREFIX_OVERHEAD, Opening, _funding_unlock, _padding, _prefix, _script_slot)
 from shared.pushtx import binding_der
@@ -274,7 +274,7 @@ class Policy:
             full = full.with_script(vin, unlock)
         return full
 
-    def receive(self, chain, payment, parents, txid, vout, expected):
+    def receive(self, chain, payment, parents, txid, vout, expected, *, activation_height=2):
         def authenticate(tx, previous):
             if len(tx.inputs) != 4 or len(tx.outputs) != 4:
                 return False
@@ -288,4 +288,4 @@ class Policy:
             return True
 
         return verify_receipt(chain, payment, parents, txid_wire=txid, vout=vout, expected_output=expected,
-                              authenticate=authenticate, activation_height=2, minimum_confirmations=2)
+                              authenticate=authenticate, activation_height=activation_height, minimum_confirmations=2)

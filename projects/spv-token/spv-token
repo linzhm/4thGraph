@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""SPV Token operator entry point."""
+
+from pathlib import Path
+import sys
+
+project = Path(__file__).resolve().parent
+root = project.parents[1]
+sys.path[:0] = [
+    str(project / "client"),
+    str(root),
+    str(project / "reference"),
+    str(project / "recursion"),
+    str(root / "projects/groth16/reference"),
+]
+
+from spv_token_cli import main
+
+raise SystemExit(main(project))

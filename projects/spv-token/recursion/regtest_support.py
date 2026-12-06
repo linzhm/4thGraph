@@ -7,10 +7,11 @@ from time import perf_counter
 from ecdsa import SECP256k1, SigningKey
 from ecdsa.util import sigencode_der_canonize
 
+from lifecycle_signing import approve
 from regtest_mint import Node, RpcFailure, base58check, sign_p2pkh
 from shared.chain_gang import validate_at_heights
 from shared.script import asm, push
-from shared.transaction import Input, Output, Transaction, hash256, preimage_all
+from shared.transaction import Input, Output, Transaction
 from test_operational_token import fixture_signer
 from wallet_receipt import BlockInclusion
 
@@ -50,11 +51,6 @@ def test_signer(secret):
 
 def p2pk(owner):
     return push(owner) + asm("OP_CHECKSIG")
-
-
-def approve(tx, vin, previous, signer):
-    digest = hash256(preimage_all(tx, vin, previous.value, previous.script))
-    return push(signer(digest) + b"\x41")
 
 
 def one_input(previous, vout, output, signer):
