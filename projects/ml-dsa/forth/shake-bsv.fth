@@ -157,22 +157,24 @@ REQUIRE shake-bsv-packed.fth
 ( At execution, replace the exact-size message with the requested digest.
   Absorption keeps only the three rate masks above the optional bank.
   Squeezing additionally keeps the digest accumulator below the state. )
-: shake256-by-layout ( script cell cell cell -- script )
-    { code message-bytes output-bytes packed | final-size extra-squeeze phase
+: shake256-by-layout ( script cell cell cell cell -- script )
+    { code message-bytes output-bytes packed bank-depth | final-size extra-squeeze phase below
       phase16:script phase48:script squeeze16:script squeeze48:script -- }
     message-bytes 0 >= OP_VERIFY output-bytes 1 >= OP_VERIFY
+    bank-depth -1 >= OP_VERIFY
+    bank-depth 0 max to below
     packed if
-        bsv-empty 0 3 shake-packed-permutation to phase16
-        bsv-empty 1 3 shake-packed-permutation to phase48
-        bsv-empty 0 4 shake-packed-permutation to squeeze16
-        bsv-empty 1 4 shake-packed-permutation to squeeze48
+        bsv-empty 0 below 3 + shake-packed-permutation to phase16
+        bsv-empty 1 below 3 + shake-packed-permutation to phase48
+        bsv-empty 0 below 4 + shake-packed-permutation to squeeze16
+        bsv-empty 1 below 4 + shake-packed-permutation to squeeze48
     else
         bsv-empty 0 shake-permutation dup to phase16 to squeeze16
         bsv-empty 1 shake-permutation dup to phase48 to squeeze48
     then
     1 to phase
     code op-size message-bytes bsv-num op-numequalverify
-    packed if shake-packed-mask-bank then
+    packed bank-depth 0 < and if shake-packed-mask-bank then
     shake-byte-masks
     136 message-bytes 136 mod - shake-pad
     message-bytes 136 < if
@@ -198,8 +200,11 @@ REQUIRE shake-bsv-packed.fth
     final-size 136 <> if final-size bsv-num op-split op-drop then
     extra-squeeze if op-cat then
     op-nip op-nip op-nip
-    packed if shake-packed-drop-masks then ;
+    packed bank-depth 0 < and if shake-packed-drop-masks then ;
 
-: ml-dsa-shake256-scalar ( script cell cell -- script ) 0 shake256-by-layout ;
-: ml-dsa-shake256-packed ( script cell cell -- script ) 1 shake256-by-layout ;
+( A nonnegative depth counts items between a resident bank and the message.
+  Minus one emits a local bank. )
+: ml-dsa-shake256-packed-bank ( script cell cell cell -- script ) 1 swap shake256-by-layout ;
+: ml-dsa-shake256-scalar ( script cell cell -- script ) 0 -1 shake256-by-layout ;
+: ml-dsa-shake256-packed ( script cell cell -- script ) -1 ml-dsa-shake256-packed-bank ;
 : ml-dsa-shake256 ( script cell cell -- script ) ml-dsa-shake256-scalar ;

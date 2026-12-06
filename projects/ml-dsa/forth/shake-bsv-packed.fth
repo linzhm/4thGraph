@@ -41,13 +41,26 @@ REQUIRE BSV
     loop
     25 bytes-repeat ;
 
+( Stage 4 swaps adjacent 16-bit groups on odd turns. Stage 5 swaps either
+  or both pairs 32 bits apart, with the masks listed in turn order 0..3. )
+: shake-packed-quarter-mask ( cell cell -- bytes ) { quarter stage -- }
+    stage 4 = if
+        quarter 1 and if bytes-hex 0000ffff0000ffff else bytes-hex 0000000000000000 then
+    else
+        bytes-hex 0000000000000000000000000000ffff00000000ffffffff00000000ffff0000
+        quarter 8 * 8 bytes-slice
+    then ;
+
 : shake-packed-rho-mask ( cell cell -- bytes ) { axis stage | offsets:bytes -- }
     shake-rho-offsets to offsets
     bytes-empty
     25 0 do
         i 5 mod i 5 / axis if swap then
         swap 5 * + offsets swap bytes-index
-        52 + 64 mod stage rshift 1 and shake-packed-lane-mask bytes-cat
+        52 + 64 mod
+        stage 4 < if stage rshift 1 and shake-packed-lane-mask
+        else 16 / stage shake-packed-quarter-mask then
+        bytes-cat
     loop ;
 
 ( Pi preserves one physical coordinate. Inside each group of five lanes,
@@ -65,18 +78,18 @@ REQUIRE BSV
     bytes-hex 00 5 lanes - 8 * bytes-repeat bytes-hex ff lanes 8 * bytes-repeat
     bytes-cat 5 bytes-repeat ;
 
-( Mask slots counted from the top of the bank.
-  0 selects the low bit of each lane. 1..12 interleave rho selectors
-  and retained low bits. 13..15 encode pi. 16 selects column heads.
-  17..22 and 23..25 hold the transposed rho selectors and pi masks.
-  26..27 select the last one or two lanes of each row. )
+( Logical mask slot 0 selects the low bit of each lane. 1..8 interleave rho
+  selectors and retained low bits. 9..10 hold the quarter-turn masks.
+  11..13 encode pi, 14 selects column heads. 15..20 and 21..23 hold
+  masks for the transposed rho and pi. 24..25 select the last lanes. )
 : shake-packed-masks ( -- bytes )
     { -- }
     1 shake-packed-low-mask
-    6 0 do
+    4 0 do
         0 i shake-packed-rho-mask bytes-cat
         64 1 i lshift - shake-packed-low-mask bytes-cat
     loop
+    0 4 shake-packed-rho-mask bytes-cat 0 5 shake-packed-rho-mask bytes-cat
     3 0 do 0 i shake-packed-pi-mask bytes-cat loop
     bytes-hex ffffffffffffffff bytes-hex 00 32 bytes-repeat bytes-cat 5 bytes-repeat bytes-cat
     6 0 do 1 i shake-packed-rho-mask bytes-cat loop
@@ -84,15 +97,25 @@ REQUIRE BSV
     1 shake-packed-tail-mask bytes-cat
     2 shake-packed-tail-mask bytes-cat ;
 
+( List logical slots in physical order from the top of the bank. Putting
+  the low-bit and four retained-rho masks first keeps more OP_PICK depths
+  within the single-byte small-integer range. )
+: shake-packed-bank-order ( -- bytes )
+    bytes-hex 000204060801030507090a0b0c0d0e0f10111213141516171819 ;
+
+: shake-packed-depth ( cell cell -- cell ) { slot above -- }
+    shake-packed-bank-order slot bytes-find above + ;
+
 ( Put the mask bank below the top item and preserve the caller's altstack. )
-: shake-packed-mask-bank ( script -- script ) { code | masks:bytes -- }
+: shake-packed-mask-bank ( script -- script ) { code | masks:bytes order:bytes -- }
     shake-packed-masks to masks
+    shake-packed-bank-order to order
     code op-toaltstack
-    28 0 do masks 27 i - 200 * 200 bytes-slice bsv-push-constant loop
+    26 0 do masks order 25 i - bytes-index 200 * 200 bytes-slice bsv-push-constant loop
     op-fromaltstack ;
 
 : shake-packed-drop-masks ( script -- script )
-    op-toaltstack bsv-empty op-2drop 14 bsv-repeat-code bsv-cat-code op-fromaltstack ;
+    op-toaltstack bsv-empty op-2drop 13 bsv-repeat-code bsv-cat-code op-fromaltstack ;
 
 ( For bit pairs chosen by a resident mask, compute their XOR difference
   and apply it to both the low and high groups. )
@@ -113,7 +136,7 @@ REQUIRE BSV
         ( Fold columns into the first lane of each group, then broadcast. )
         op-dup op-dup 64 bsv-num op-lshift op-xor
         op-dup 128 bsv-num op-lshift op-xor op-over 256 bsv-num op-lshift op-xor
-        above 18 + bsv-num op-pick op-and
+        14 above 2 + shake-packed-depth bsv-num op-pick op-and
         op-dup op-dup 64 bsv-num op-rshift op-xor
         op-dup 128 bsv-num op-rshift op-xor op-over 256 bsv-num op-rshift op-xor op-nip
         320 to next 1280 to previous
@@ -123,32 +146,37 @@ REQUIRE BSV
         op-dup 200 640 bsv-rotl-bits op-xor op-over 200 1280 bsv-rotl-bits op-xor
         64 to next 1536 to previous
     then
-    op-dup 200 next bsv-rotl-bits 1 63 above 4 + shake-packed-rotate-groups
+    op-dup 200 next bsv-rotl-bits 1 63 0 above 4 + shake-packed-depth shake-packed-rotate-groups
     op-swap 200 previous bsv-rotl-bits op-xor op-xor ;
 
 : shake-packed-rho ( script cell cell -- script )
     { code axis above | shift select -- }
     code
-    6 0 do
+    4 0 do
         1 i lshift to shift
-        axis if i 17 + else i 2 * 1+ then to select
+        axis if i 15 + else i 2 * 1+ then to select
         ( Split selected lanes into the part that shifts and the part
           that wraps. XOR out the originals and XOR in both parts. )
-        op-dup above select + 2 + bsv-num op-pick op-and
-        op-dup above i 2 * + 5 + bsv-num op-pick op-and op-2dup op-xor
+        op-dup select above 2 + shake-packed-depth bsv-num op-pick op-and
+        op-dup i 2 * 2 + above 3 + shake-packed-depth bsv-num op-pick op-and op-2dup op-xor
         64 shift - bsv-num op-rshift op-swap shift bsv-num op-lshift op-xor op-xor op-xor
-    loop ;
+    loop
+    ( Rotate by the remaining multiple of 16 with two masked exchanges.
+      Odd turns first exchange adjacent quarter-lanes. The second step
+      exchanges quarter-lanes across the halves as selected by each turn. )
+    16 axis if 19 else 9 then above 2 + shake-packed-depth shake-mask-swap-step
+    32 axis if 20 else 10 then above 2 + shake-packed-depth shake-mask-swap-step ;
 
 : shake-packed-pi ( script cell cell -- script ) { code axis above | base stride -- }
-    axis if 23 320 else 13 64 then to stride to base
+    axis if 21 320 else 11 64 then to stride to base
     code
-    3 0 do stride i 1 = if 2 * then above base + i + 2 + shake-mask-swap-step loop ;
+    3 0 do stride i 1 = if 2 * then base i + above 2 + shake-packed-depth shake-mask-swap-step loop ;
 
 : shake-packed-chi ( script cell cell -- script ) { code axis above -- }
     code op-dup
-    axis if 200 320 bsv-rotl-bits else 64 256 above 29 + shake-packed-rotate-groups then
+    axis if 200 320 bsv-rotl-bits else 64 256 24 above 3 + shake-packed-depth shake-packed-rotate-groups then
     op-invert op-over
-    axis if 200 640 bsv-rotl-bits else 128 192 above 31 + shake-packed-rotate-groups then
+    axis if 200 640 bsv-rotl-bits else 128 192 25 above 4 + shake-packed-depth shake-packed-rotate-groups then
     op-and op-xor ;
 
 : shake-packed-round ( script cell cell -- script ) { code axis above -- }

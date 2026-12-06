@@ -12,9 +12,12 @@ REQUIRE shake-bsv.fth
         87 = if bytes-hex 080740c4144b04 else bytes-empty then
     then then ;
 
-: ml-dsa-sample-challenge ( script bytes -- script ) { code parameters -- }
-    code parameters 2 bytes-index 221 ml-dsa-shake256-packed
+: ml-dsa-sample-challenge-with-bank ( script bytes cell -- script ) { code parameters bank-depth -- }
+    code parameters 2 bytes-index 221 bank-depth ml-dsa-shake256-packed-bank
     parameters 3 bytes-index ml-dsa-sample-stream ;
+
+: ml-dsa-sample-challenge ( script bytes -- script )
+    -1 ml-dsa-sample-challenge-with-bank ;
 
 : ml-dsa-reconstruct-equation ( script bytes bytes -- script ) { code pointwise parameters -- }
     code pointwise parameters 0 bytes-index parameters 1 bytes-index
@@ -26,20 +29,27 @@ REQUIRE shake-bsv.fth
 : ml-dsa-prefix-size ( bytes -- cell )
     OP_SIZE nip dup 0= if drop 66 then ;
 
-: ml-dsa-hash-mu ( script bytes cell -- script ) { code prefix message-size | prefix-size -- }
+: ml-dsa-hash-mu-with-bank ( script bytes cell cell -- script )
+    { code prefix message-size bank-depth | prefix-size -- }
     ( Use the packed layout for the empty-context, 32-byte payment message. )
     prefix ml-dsa-prefix-size to prefix-size
     code prefix-size message-size + 64
     prefix-size 66 = message-size 32 = and if
-        ml-dsa-shake256-packed
+        bank-depth ml-dsa-shake256-packed-bank
     else
         ml-dsa-shake256
     then ;
 
-: ml-dsa-hash-challenge ( script bytes -- script ) { code parameters -- }
+: ml-dsa-hash-mu ( script bytes cell -- script )
+    -1 ml-dsa-hash-mu-with-bank ;
+
+: ml-dsa-hash-challenge-with-bank ( script bytes cell -- script ) { code parameters bank-depth -- }
     ( The long w1 hash reuses the packed Keccak masks across its blocks. )
     code parameters 0 bytes-index parameters 6 bytes-index * 32 * 64 +
-    parameters 2 bytes-index ml-dsa-shake256-packed ;
+    parameters 2 bytes-index bank-depth ml-dsa-shake256-packed-bank ;
+
+: ml-dsa-hash-challenge ( script bytes -- script )
+    -1 ml-dsa-hash-challenge-with-bank ;
 
 ( Pointwise operands are dense big-endian columns. The prefix is tr || context encoding.
   Empty values emit link slots for a key-independent empty-context payment. )
@@ -47,19 +57,25 @@ REQUIRE shake-bsv.fth
     { code pointwise prefix message-size profile | parameters:bytes -- }
     profile ml-dsa-bsv-profile to parameters
     code op-over op-size message-size bsv-num op-numequalverify op-drop
+
+    ( Keep one mask bank below both inputs through all three hashes. )
+    op-toaltstack shake-packed-mask-bank op-fromaltstack
     profile ml-dsa-decode-signature
 
     ( message, c_tilde, z, hints -> message, c_tilde, c || z )
-    op-toaltstack op-over parameters ml-dsa-sample-challenge
+    ( With hints on altstack, message, c_tilde and z remain below the copy being hashed. )
+    op-toaltstack op-over parameters 3 ml-dsa-sample-challenge-with-bank
     op-swap op-cat pointwise parameters ml-dsa-reconstruct-equation
     op-fromaltstack parameters ml-dsa-use-hints
 
     ( Hash the approval message, then recompute the signature challenge. )
     op-toaltstack op-toaltstack
     prefix OP_SIZE nip 0= if op-reserved else prefix bsv-push then
-    op-swap op-cat prefix message-size ml-dsa-hash-mu
+    op-swap op-cat prefix message-size 0 ml-dsa-hash-mu-with-bank
     op-fromaltstack op-swap op-fromaltstack op-cat
-    parameters ml-dsa-hash-challenge ;
+    ( The original c_tilde is the sole item above the bank and below the hash input. )
+    parameters 1 ml-dsa-hash-challenge-with-bank
+    op-toaltstack shake-packed-drop-masks op-fromaltstack ;
 
 : ml-dsa-challenge ( script bytes bytes cell cell -- script )
     { code pointwise prefix message-size profile -- }

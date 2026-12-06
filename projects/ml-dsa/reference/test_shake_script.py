@@ -220,6 +220,20 @@ class PackedShakeScriptTests(unittest.TestCase):
                 self._replay(lock, message)
         self._replay(lock, message[:-1], accepted=False)
 
+    def test_packed_sponge_reuses_a_bank_below_live_values(self):
+        builder = _forth_builder()
+        first = shake_256(b'resident SHAKE first message').digest(98)
+        second = shake_256(b'resident SHAKE second message').digest(279)
+        live = b'keep the first digest'
+        code = builder.emit('shake-packed-mask-bank', b'')
+        code = builder.emit('ml-dsa-shake256-packed-bank', code, len(first), 64, 0)
+        code += push(live) + push(second)
+        code = builder.emit('ml-dsa-shake256-packed-bank', code, len(second), 273, 2)
+        code += push(shake_256(second).digest(273)) + asm('OP_EQUALVERIFY')
+        code += push(live) + asm('OP_EQUALVERIFY')
+        code = builder.emit('shake-packed-drop-masks', code)
+        self._replay(_sentinel_lock(code, shake_256(first).digest(64)), first)
+
     def test_payment_hashes_use_packed_shake(self):
         source = Path(__file__).resolve().parents[1] / 'forth' / 'challenge.fth'
         builder = ScriptBuilder.from_file(source)

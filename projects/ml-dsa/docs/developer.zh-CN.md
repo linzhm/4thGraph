@@ -56,6 +56,10 @@ v0.22.0 将响应直接展开到 25 字节槽，再用字节向量移位和掩�
 
 v0.23.0 的三处付款哈希都用打包 SHAKE256。置换将 200 字节的 Keccak 状态作为整体处理，交替采用按行和按列排列的布局，并在各轮复用向量掩码。编译器用 `bsv-push-constant` 生成这些掩码。共用验签器用打包路径采样挑战、计算最终挑战哈希，并处理带 66 字节空上下文前缀和 32 字节消息的 `mu` 哈希。其他 `mu` 输入和通用 SHAKE256 入口使用标量路径。[挑战哈希](../forth/challenge.fth) · [打包 Keccak](../forth/shake-bsv-packed.fth) · [定宽 Script 构建词](../../../docs/language/syntax.md#byte-kernels)
 
+v0.24.0 对逆 NTT 的输出做批量约简。对有界系数，用固定倒数得到精确商。奇数槽和偶数槽分别执行乘法，避免进位串入相邻槽。每批最多 192 个 52 字节槽，符合 BSV Node 默认的 `ScriptNum` 策略。约简后用字节向量操作提取三字节余数，再转置为按行排列的结果。[Forth NTT 输出](../forth/ntt-bsv-output.fth)
+
+共用验签器只建立一组打包 SHAKE256 掩码，供多次哈希复用。常用掩码靠近栈顶，rho 步骤用两次掩码交换实现 16 位整数倍的循环移位。批量 NTT 和共享掩码会改变验证时的临时数据占用，因此分别测量序列化大小和验证时延。一条 Forth 构建命令可同时生成付款模板和独立验签包。[打包 Keccak](../forth/shake-bsv-packed.fth) · [共用验签器](../forth/challenge.fth) · [Forth 构建包](#forth-package)
+
 `verify_message_script(public_key, message_bytes, context=...)` 按固定公钥、消息字节数和最多 255 字节的上下文编译。调用时将消息和签名压栈。BIP143 和 OTDA 各自构造交易授权原像。OTDA 可以直接推入原像，也可以在解锁脚本中重建。付款封装对原像取哈希，把 32 字节摘要作为纯模式消息并使用空上下文，同时核对输入绑定。[付款封装](../forth/payment-lock.fth) · [授权实现](../../../src/fourthgraph/wallet/ml_dsa/payment.py)
 
 v0.15.0 付款编译器使用共用的紧凑 PUSHTX 片段校验 sighash 类型、原像结构和伴随绑定。付款矩阵覆盖 BIP143 和 OTDA 的十二种 sighash 组合。[Forth 输入绑定](../forth/payment-binding.fth) · [付款测试](../reference/test_payment.py)
@@ -64,7 +68,7 @@ v0.15.0 付款编译器使用共用的紧凑 PUSHTX 片段校验 sighash 类型�
 
 ### 预编译付款模板
 
-每套参数提供一份压缩的 Script 模板。Forth 付款源码生成验签指令、交易绑定指令和公钥操作数的占位符。运行时，`fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` 在相应位置填入缩放后的公钥验证方程系数和纯模式 ML-DSA 消息前缀。同一个入金 outpoint 可分别用两种授权方式验证。BIP143 和 OTDA 各自构造解锁脚本，OTDA 可直接推入或重建原像。[Forth 付款源码](../forth/payment-lock.fth) · [付款模板链接器](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py) · [v0.23.0 模板](../versions/v0.23.0/templates)
+每套参数提供一份压缩的 Script 模板。Forth 付款源码生成验签指令、交易绑定指令和公钥操作数的占位符。运行时，`fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` 在相应位置填入缩放后的公钥验证方程系数和纯模式 ML-DSA 消息前缀。同一个入金 outpoint 可分别用两种授权方式验证。BIP143 和 OTDA 各自构造解锁脚本，OTDA 可直接推入或重建原像。[Forth 付款源码](../forth/payment-lock.fth) · [付款模板链接器](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py) · [v0.24.0 模板](../versions/v0.24.0/templates)
 
 模板为每个 NTT 位置的每列打包公钥操作数预留一个槽，最后留一个消息前缀槽。排列时先按系数索引，再按列索引。每列的每行占 24 位，第零行位于最低位。ML-DSA-44、ML-DSA-65 和 ML-DSA-87 分别使用 1,281、1,537 和 2,049 个槽。[付款模板链接器](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
@@ -77,7 +81,7 @@ PYTHONPATH=src:projects/ml-dsa/reference \
   python projects/ml-dsa/reference/generate_payment_templates.py --check
 ```
 
-v0.23.0 生成新的付款锁字节和模板哈希。花费 v0.22.0 创建的输出时，在独立目录检出 `5b815f9cfde0` 后使用该版本的钱包。v0.21.0 至 v0.13.0 分别对应 `19ef1ce6a114`、`5a4536d3b34b`、`4cbd026405a0`、`3980ec67676f`、`b14fa5a588a5`、`e3257cfc2996`、`ebfbff3552c7`、`7f7718fd8178` 和 `7a2558347d49`。[版本归档](../versions/index.json) · [v0.11.0 源码](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 候选版源码](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+v0.24.0 生成新的付款锁字节和模板哈希。花费 v0.23.0 创建的输出时，在独立目录检出 `a4d307d602ba` 后使用该版本的钱包。v0.22.0 至 v0.13.0 分别对应 `5b815f9cfde0`、`19ef1ce6a114`、`5a4536d3b34b`、`4cbd026405a0`、`3980ec67676f`、`b14fa5a588a5`、`e3257cfc2996`、`ebfbff3552c7`、`7f7718fd8178` 和 `7a2558347d49`。[版本归档](../versions/index.json) · [v0.11.0 源码](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 候选版源码](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 
@@ -150,7 +154,33 @@ python projects/ml-dsa/reference/check_acvp.py prompt.json expectedResults.json 
 
 ## 验证与测量
 
-ML-DSA-44 的付款验收域包含 640 项，基线还覆盖 80 条 Wycheproof 用例。开发求值器缺少 ML-DSA 所需的比较指令，暂无栈峰值。[脚本和交易大小](../README.zh-CN.md#脚本大小)
+ML-DSA-44 的付款验收域包含 640 项，基线还覆盖 80 条 Wycheproof 用例。测量 v0.11.0 夹具时，开发求值器缺少 ML-DSA 所需的比较指令，未记录栈载荷。[脚本和交易大小](../README.zh-CN.md#脚本大小)
+
+<a name="batched-ntt-shake-measurements"></a>
+
+### v0.24.0 NTT 批量输出和 SHAKE256 掩码复用
+
+v0.23.0 和 v0.24.0 使用相同的公钥夹具。合成付款使用两进两出，入资复放在节点默认策略下记录接收和出块结果。[合成交易测量](../versions/v0.24.0/measurements.json) · [已入资 regtest](../versions/v0.24.0/funded.json)
+
+| 参数集 | 付款锁（B） | BIP143 ALL 2×2（B） | OTDA ALL 2×2（B） | 模板文件（B） |
+| --- | ---: | ---: | ---: | ---: |
+| ML-DSA-44 | 166,131 → 151,946 | 337,551 → 309,181 | 528,078 → 502,296 | 11,838 |
+| ML-DSA-65 | 190,748 → 171,328 | 388,568 → 349,728 | 643,549 → 607,747 | 12,056 |
+| ML-DSA-87 | 244,018 → 218,256 | 497,751 → 446,227 | 866,421 → 818,109 | 12,302 |
+
+链接前，三档 Script 模板分别为 135,148、141,606 和 166,395 字节，比 v0.23.0 分别减少 14,185、19,420 和 25,762 字节。[构建测量](../versions/v0.24.0/measurements.json)
+
+`dcbd43f` 的 `4thg compare` 构建了两个版本，每个用例轮换顺序计时九次。开发求值器记录首个输入主栈与备用栈合计载荷的峰值。[时延与栈测量](../versions/v0.24.0/measurements.json)
+
+| 参数集 | BIP143 时延中位数（ms） | OTDA 时延中位数（ms） | BIP143 栈载荷变化（B） | OTDA 栈载荷变化（B） |
+| --- | ---: | ---: | ---: | ---: |
+| ML-DSA-44 | 158.32 → 187.14 | 228.93 → 232.45 | +5,154 | −56,740 |
+| ML-DSA-65 | 158.19 → 179.75 | 260.53 → 255.86 | +5,212 | −77,680 |
+| ML-DSA-87 | 213.72 → 218.12 | 363.66 → 378.02 | +5,246 | −103,048 |
+
+构建逐字节复现了 v0.23.0 的 WASM 和 ABI。默认策略的 BSV Node 1.2.3 隔离 regtest 中，三档在两种 `ALL` 模式下的入金、周转和退出至原生 P2PKH 均已出块。每笔花费手续费为 1,500,000 sat。按参数集顺序，已入资 BIP143 周转分别为 309,180、349,730 和 446,228 字节，OTDA 周转分别为 501,243、607,003 和 817,799 字节。[已入资 regtest](../versions/v0.24.0/funded.json)
+
+候选版通过了 61 项原生参考测试和 4 项原生算术测试。Script 和 WASM 各匹配 45 条固定的 NIST ACVP 向量。每种钱包 SDK 各复放了覆盖三档参数集的六个用例。[验证结果](../versions/v0.24.0/measurements.json)
 
 <a name="packed-shake-measurements"></a>
 
@@ -372,6 +402,6 @@ PYTHONPATH=src:projects/ml-dsa/reference bash tools/verify_node.sh --profile def
 
 按[统一 ML-DSA 钱包指南](sdk.zh-CN.md)生成输出、签署普通付款或指定输入。钱包请求根据预期公钥标明参数集。外部签名器使用对应参数集和空上下文，对请求中的 32 字节消息执行纯模式签名，返回相应长度的原始签名。
 
-钱包运行时位于 `fourthgraph.wallet.ml_dsa`，使用 Python 标准库。它从源码检出目录读取 v0.23.0 模板，计算并填入公钥操作数，再在组装解锁脚本前验证外部签名。各语言 SDK 通过本地钱包桥接调用它。[付款源码](../../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Python 验签器](../../../src/fourthgraph/wallet/ml_dsa/fips204.py) · [SDK 桥接](../../../sdk/python/bridge.py)
+钱包运行时位于 `fourthgraph.wallet.ml_dsa`，使用 Python 标准库。它从源码检出目录读取 v0.24.0 模板，计算并填入公钥操作数，再在组装解锁脚本前验证外部签名。各语言 SDK 通过本地钱包桥接调用它。[付款源码](../../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Python 验签器](../../../src/fourthgraph/wallet/ml_dsa/fips204.py) · [SDK 桥接](../../../sdk/python/bridge.py)
 
 `reference/` 存放合规检查、测试签名器、基准和实验用 Script 生成器。独立 Script 辅助工具按固定公钥、消息长度和上下文编译测试验签器。[参考工具](../reference) · [OpenSSL 夹具](../reference/mldsa.py) · [独立 Script 辅助工具](../reference/script.py)

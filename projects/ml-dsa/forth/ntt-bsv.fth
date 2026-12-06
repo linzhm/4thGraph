@@ -1,5 +1,6 @@
 REQUIRE ntt-bsv-transform.fth
 REQUIRE ntt-bsv-packing.fth
+REQUIRE ntt-bsv-output.fth
 
 ( For each transform, add its magnitude bound to the smallest positive
   integer with a nonzero high byte, then round up to a multiple of q.
@@ -21,9 +22,6 @@ REQUIRE ntt-bsv-packing.fth
 
 : ntt-inverse-bias-lane ( -- bytes )
     ntt-inverse-bound ntt-modulus ntt-inverse-width bsv-positive-lane-bias ;
-
-: ntt-read-lane ( script cell -- script )
-    bsv-num op-split op-swap ;
 
 ( Replication shifts a dense column by W-3 bytes per copy, where W is
   the inverse lane width. Each copy occupies at most 24 bytes, so the
@@ -65,25 +63,6 @@ REQUIRE ntt-bsv-packing.fth
         coefficients index i rows inputs ntt-packed-column
     loop
     op-toaltstack ;
-
-: ntt-write-rows ( script bytes cell -- script )
-    { code order rows | tail:script last:script -- }
-    bsv-empty ntt-inverse-width ntt-read-lane rows 2 + bsv-num op-pick op-mod op-3 op-num2bin
-    rows 1+ bsv-num op-roll op-cat op-swap
-    rows 1- bsv-repeat-code to tail
-    bsv-empty rows 1+ bsv-num op-pick op-mod op-3 op-num2bin
-    rows bsv-num op-roll op-cat to last
-    code ntt-degree bsv-num op-roll ntt-modulus bsv-num
-    bsv-empty op-0 rows bsv-repeat-code bsv-cat-code
-    ( Reduce only after the inverse transform. Start at the last
-      coefficient and prepend each digit in wire order. )
-    order ntt-degree 0 do
-        ntt-degree 1- i - rows 2 + ntt-take
-        swap rows 2 + bsv-num op-pick op-add
-        ntt-inverse-width rows * bsv-num op-num2bin tail bsv-cat-code last bsv-cat-code
-        swap
-    loop
-    drop bsv-empty op-cat rows 1- bsv-repeat-code bsv-cat-code op-nip op-nip ;
 
 ( A one-byte signed challenge is followed by a checked packed response.
   The build-time key data contains dense big-endian columns in coefficient

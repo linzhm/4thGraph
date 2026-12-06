@@ -223,6 +223,31 @@ class ArithmeticTests(unittest.TestCase):
                 self.assertEqual(bias % MODULUS, 0)
                 self.assertGreaterEqual(bias - bound, 1 << (8 * (width - 1)))
                 self.assertLess(bias + bound, 1 << (8 * width - 1))
+                if inverse:
+                    self.assertLess(bias + bound, 1 << 410)
+
+    def test_forth_batch_reduction_at_quotient_and_lane_boundaries(self):
+        forth = ScriptBuilder.from_file(_FORTH_NTT)
+        raw_multiplier, = evaluate_forth(forth.words["ntt-output-reciprocal"])
+        multiplier = int.from_bytes(raw_multiplier, "big")
+        reciprocal_scale = 1 << 440
+        self.assertLess((multiplier - 1) * MODULUS, reciprocal_scale)
+        self.assertGreaterEqual(multiplier * MODULUS, reciprocal_scale)
+        width, = evaluate_forth(forth.words["ntt-inverse-width"])
+        maximum = (1 << 410) - 1
+        self.assertLess(maximum * MODULUS, reciprocal_scale)
+        self.assertLess(maximum * multiplier, 1 << (16 * width - 1))
+        last_multiple = maximum - maximum % MODULUS
+        boundaries = (0, 0, 1, 1, MODULUS - 1, MODULUS, MODULUS + 1,
+                      last_multiple - 1, last_multiple, maximum)
+        kept = b"caller stack item"
+        for lanes in (64, 128, 192):
+            values = [boundaries[i % len(boundaries)] for i in range(lanes - 1)] + [maximum]
+            wire = b"".join(value.to_bytes(width, "little") for value in values)
+            expected = pack(value % MODULUS for value in values)
+            kernel = forth.emit("ntt-reduce-packed-output", b"", lanes)
+            with self.subTest(lanes=lanes):
+                self.assertEqual(evaluate(kernel, [kept, wire]), ([kept, expected], []))
 
     def test_forward_and_inverse_ntt(self):
         batch = ([0] * DEGREE, [0] * (DEGREE - 1) + [MODULUS - 1], *synthetic_polynomials())
