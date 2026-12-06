@@ -96,6 +96,52 @@ class ReceiptRPC(FixtureRPC):
         return StringIO(json.dumps({"result": result, "error": None}))
 
 class TestnetReceiptTests(unittest.TestCase):
+    def test_archived_script_probe_pins_parents_and_checks_fees_without_submitting(self):
+        parent = Transaction((Input(b"p" * 32, 0),), (Output(10_000, b"\x51"),))
+        tx = Transaction((Input(parent.txid_wire(), 0),), (Output(9_900, b"\x51"),))
+        rpc = FixtureRPC([GENESIS.hex()], tx)
+        open_rpc = rpc.open
+
+        def open_probe(request, *, timeout):
+            payload = json.loads(request.data)
+            method, params = payload["method"], payload["params"]
+            if method == "getmempoolinfo":
+                result = {"mempoolminfee": 0.000005}
+            elif method == "getsettings":
+                result = {"minminingtxfee": 0.000030, "maxstdtxvalidationduration": 3}
+            elif method == "verifyscript":
+                self.assertEqual(params, [[{"tx": tx.serialize().hex(), "n": 0, "flags": 7, "reportflags": True,
+                                            "txo": {"lock": "51", "value": 10_000}}], False, 5000])
+                result = [{"result": "ok", "flags": 7}]
+            else:
+                return open_rpc(request, timeout=timeout)
+            rpc.methods.append(method)
+            return StringIO(json.dumps({"result": result, "error": None}))
+
+        rpc.open = open_probe
+        pin = {"network": "testnet", "height": 0, "block_hash": rpc.tip}
+        row = {"name": "payment", "txid": tx.txid(), "signed_transaction": tx.serialize().hex(),
+               "parents": [parent.serialize().hex()], "flags": [7]}
+        probe = {"schema": "spv-token.testnet-script-probe/1", "scope": "isolated-regtest-node-admission",
+                 "profile_sha256": "ab" * 32, "transactions": [row]}
+        with tempfile.TemporaryDirectory() as directory, patch("testnet_rpc.build_opener", return_value=rpc):
+            cookie = Path(directory) / "cookie"
+            cookie.write_text("synthetic:fixture")
+            report = preflight_report("http://127.0.0.1:1", cookie, pin, script_probe=probe)
+            self.assertEqual(report["node_policy"]["script_limits"]["standard_validation_timeout_ms"], 3)
+            check, = report["script_probe"]["transactions"]
+            self.assertEqual(check["node_script"], "verified")
+            self.assertTrue(check["meets_sampled_relay_floor"])
+            self.assertFalse(check["meets_sampled_mining_floor"])
+            self.assertEqual(report["script_probe"]["funding"], "unchecked")
+            self.assertEqual(report["script_probe"]["submission"], "unchecked")
+            row["parents"] = [tx.serialize().hex()]
+            with self.assertRaisesRegex(ValueError, "exact distinct archived parent outpoints"):
+                preflight_report("http://127.0.0.1:1", cookie, pin, script_probe=probe)
+        self.assertEqual(rpc.methods.count("verifyscript"), 1)
+        self.assertNotIn("gettxout", rpc.methods)
+        self.assertNotIn("sendrawtransaction", rpc.methods)
+
     def test_export_detects_duplicate_last_and_accepts_seeded_transaction_bytes(self):
         tx = Transaction((Input(b"u" * 32, 0),), (Output(777, b"\x51"),))
         txid = tx.txid_wire()

@@ -23,6 +23,12 @@ When the candidate includes `dual-lineage/`, the same replay imports the 40-unit
 
 The managed and dual-issuance profiles have separate policy digests and test-only keys. `dual/summary.md` reports the mined lifecycle. `node/` records the isolated-node results, exact Merkle receipts, wallet checks and five-hop measurements. The portable testnet checkpoint and known coinbase support read-only verification. For a live Testnet node, run `./spv-token testnet-preflight --help` and `./spv-token testnet-receipt --help` to configure the selected checkpoint and RPC. [Funded public Testnet #233](https://github.com/linzhm/4thGraph/issues/233) · [Portable proof evidence #228](https://github.com/linzhm/4thGraph/issues/228)
 
+`testnet/managed-script-probe.json` is derived from the isolated-node
+replay. Use it with `testnet-preflight --script-probe` on an explicitly
+configured Testnet node to check eight archived transactions and compare their
+fees before arranging public funding. The package's offline replay
+checks the pinned public block. [Node policy check](https://github.com/linzhm/4thGraph/blob/feat/spv-token-233-script-preflight/projects/spv-token/docs/operator-cli.md#check-the-selected-node-before-funding)
+
 ## Rebuild from source
 
 From the source commit recorded in `manifest.json`, prepare a fresh dual-issuance run, a mined managed run and an isolated deployment replay with renewal measurements. The [acceptance launcher](https://github.com/linzhm/4thGraph/blob/feat/spv-token-249-release-integration/projects/spv-token/acceptance/README.md#fresh-demo-70-lifecycle-on-a-peerless-regtest-node) and [managed Demo-70 guide](https://github.com/linzhm/4thGraph/blob/feat/spv-token-249-release-integration/projects/spv-token/docs/demo70-management.md) describe these runs.

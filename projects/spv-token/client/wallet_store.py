@@ -238,7 +238,7 @@ def recursive_chain_status(record, verified, view, node):
     row = node.rpc("gettxout", txid[::-1].hex(), vout, True)
     available = row is not None and wire(row["bestblock"], 32).hex() == node.tip
     if available:
-        from managed_testnet import node_amount
+        from testnet_rpc import node_amount
 
         output = Output(node_amount(row["value"]), wire(row["scriptPubKey"]["hex"]))
         if sha256(output.serialize()).hexdigest() != verified["output_sha256"]:

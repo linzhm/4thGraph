@@ -213,6 +213,8 @@ def main(project):
     preflight.add_argument("--cookie", type=Path)
     preflight.add_argument("--checkpoint", type=Path, required=True)
     preflight.add_argument("--probe", type=Path, help="verify a known transaction in the selected block")
+    preflight.add_argument("--node-policy", action="store_true", help="report the selected node's fee and validation settings")
+    preflight.add_argument("--script-probe", type=Path, help="check archived Scripts and fees without live funding")
     preflight.add_argument("--output", type=Path)
     receipt = commands.add_parser("testnet-receipt", help="export a mined transaction's Merkle receipt from the Testnet node")
     receipt.add_argument("--rpc-url", required=True)
@@ -354,7 +356,14 @@ def main(project):
             checkpoint = read(args.checkpoint)
             probe = read(args.probe) if args.probe else None
             if args.rpc_url is not None and args.cookie is not None:
-                result = preflight_report(args.rpc_url, args.cookie, checkpoint, probe)
+                result = preflight_report(args.rpc_url, args.cookie, checkpoint, probe, node_policy=args.node_policy,
+                                          script_probe=read(args.script_probe) if args.script_probe else None)
+                if args.script_probe and any(row["node_script"] != "verified" or row["meets_sampled_relay_floor"] is False
+                                             or row["meets_sampled_mining_floor"] is False
+                                             for row in result["script_probe"]["transactions"]):
+                    status = 1
+            elif args.node_policy or args.script_probe:
+                raise ValueError("node policy and Script probes require both the Testnet RPC URL and cookie")
             elif args.rpc_url is None and args.cookie is None and probe is not None:
                 result = preflight_checkpoint(checkpoint, probe)
             else:

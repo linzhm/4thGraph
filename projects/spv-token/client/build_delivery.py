@@ -101,6 +101,35 @@ def burn_verifier_app():
     return stream.getvalue()
 
 
+def archived_script_probe(managed, report, node):
+    native = {"issuance-anchor": "anchor-funding", "genesis-right": "issuance-rights",
+              "authorized-mint": "issuer-mint", "proof-funding-1": "first-payment-funding"}
+    stages = (*native, "first-payment", "freeze-carol", "unfreeze-carol", "restored-holder-transfer")
+    composition = managed / "deployment.operator.json"
+    if not composition.is_file() or not all(name in node["stages"] for name in stages):
+        return None
+    deployment = read(composition)
+    rows = []
+    for name in stages:
+        accepted = node["stages"][name]["preflight"]
+        if name in native:
+            operation = deployment["operations"][native[name]]
+            txid, signed = operation["txid"], operation["signed_transaction"]
+            parents = [operation["intent"]["input"]["transaction"]]
+        else:
+            case = report["cases"][name]
+            request = read(managed / case["spend_request"])
+            txid, signed, parents = case["txid"], request["transaction_hex"], request["parents"]
+        scripts = accepted["input_scripts"]
+        if (txid != accepted["txid"] or len(signed) != 2 * accepted["transaction_bytes"] or len(scripts) != len(parents)
+                or any(row["result"] != "ok" for row in scripts)):
+            raise ValueError("archived Script probe differs from the measured transaction or input flags")
+        rows.append({"name": name, "txid": txid, "signed_transaction": signed, "parents": parents,
+                     "flags": [row["flags"] for row in scripts]})
+    return {"schema": "spv-token.testnet-script-probe/1", "scope": node["scope"],
+            "profile_sha256": report["profile_sha256"], "transactions": rows}
+
+
 def deliver(version, dual, managed, node, output, recursive=None, dual_lineage=None):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
@@ -115,6 +144,7 @@ def deliver(version, dual, managed, node, output, recursive=None, dual_lineage=N
         raise ValueError("node replay and managed delivery evidence must use the same issued policy")
     cold_wallet = recursive_files(recursive, managed_report["profile_sha256"]) if recursive is not None else None
     dual_proofs = dual_lineage_files(dual_lineage, dual_report["profile_sha256"]) if dual_lineage is not None else None
+    script_probe = archived_script_probe(managed, managed_report, node_report)
 
     with TemporaryDirectory(prefix=".spv-token-delivery-", dir=output.parent) as scratch:
         cli = Path(scratch) / "spv-token"
@@ -149,10 +179,14 @@ def deliver(version, dual, managed, node, output, recursive=None, dual_lineage=N
                             "cold_wallet_portable_proof": "managed-regtest-wallet" if cold_wallet else "pending"}}
             if dual_proofs is not None:
                 manifest["evidence"]["dual_portable_proof"] = "merge-and-burn-regtest"
+            if script_probe is not None:
+                manifest["evidence"]["testnet_script_probe"] = "archived-regtest-inputs"
             add("manifest.json", (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
             copy(PROJECT / "proofs", "", ("replay_demo70_delivery.py", "replay_demo70_dual_wallet.py",
                                           "replay_demo70_regtest_wallet.py"))
             copy(PROJECT / "fixtures/testnet-preflight", "testnet/", ("chronicle-checkpoint.json", "chronicle-coinbase.json"))
+            if script_probe is not None:
+                add("testnet/managed-script-probe.json", (json.dumps(script_probe, sort_keys=True, separators=(",", ":")) + "\n").encode())
             copy(dual, "dual/", ("summary.json", "summary.md", "wallet.json"))
             copy(dual / "evidence", "dual/evidence/", dual_files)
             copy(managed, "managed/", managed_files)
