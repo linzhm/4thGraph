@@ -115,11 +115,16 @@ To exercise the CR03 template, put the compatible 4thGraph platform `src` on
 /path/to/case.json`. Use the five-file compiled bundle identified in the handoff.
 The case JSON supplies `transaction_hex` from the separate archived issuance,
 the `params` map for the approved template, and `recognize` as the exact
-expected response object. The runner checks the published issuance txid,
-vout and satoshis before calling the module and compares the built lock with
-the original serialized output's lock bytes. It loads only the approved manifest
-digest. Providing the manifest alone allows reporting the package's declarations
-without exercising the two template calls.
+expected response object from the case owner. Supply that object independently
+of the Foundry run. The runner checks the published transaction length and txid
+against the raw bytes, then checks output zero and its satoshis before either
+template call. It loads the approved manifest and compares the built lock with
+the original output's lock bytes. For a supplied, valid case the report records
+the issuance outpoint and SHA-256 of the serialized output and case file.
+Providing the manifest alone reports declarations without executing either
+template call. Missing or unreadable package or case files leave Coloroot
+`adapter_not_provided`. Malformed inputs or a failed approval check report
+`infrastructure_error`.
 
 ## Verification
 
