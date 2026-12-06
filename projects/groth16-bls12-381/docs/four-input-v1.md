@@ -33,6 +33,24 @@ PYTHONPATH=src python projects/groth16-bls12-381/reference/four_input_v1.py \
 
 The supplied proof's statement can refer to a transaction distinct from the synthetic spend. The replay checks the statement under the supplied key. Application-specific evidence must establish which prevout and Script enforce that statement.
 
+### Offline package and lock check
+
+From the repository root, pass the committed neutral case as a caller-provided fixture. This uses Go with `go:wasmexport` and Node.js with WASI. The build check does not require the chain-gang binding or a blockchain node.
+
+```sh
+fixture=projects/groth16-bls12-381/fixtures/four-input-v1
+jq -n --slurpfile public "$fixture/case-1.public.json" \
+  --slurpfile proof "$fixture/case-1.proof.json" \
+  '[{public:$public[0],proof:$proof[0]}]' > "$CASES"
+PYTHONPATH=src python projects/groth16-bls12-381/reference/four_input_v1.py \
+  --build-only --output "$REPORT" --verification-key "$fixture/verification-key.json" \
+  --verification-key-sha256 f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40 \
+  --cases "$CASES"
+```
+
+`build-report.json` records the pinned key, package and lock digests and the byte-for-byte comparison of the ABI `build_lock` result with the linked Script. The supplied case is packaged as data. Script replay, proof verification and unlock assembly are outside this check. Use a new output directory for each run.
+
+### Independent Script check
 To repeat the independent BSV Node Script check, use a peerless loopback BSV Node 1.2.3 regtest with the [long-script profile](../../../tools/verify_node.sh), Chronicle active for the supplied Script context, and a new output directory:
 
 ```sh

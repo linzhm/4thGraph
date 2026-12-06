@@ -5,14 +5,13 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from fourthgraph.benchmark.validation import Node
 from fourthgraph.bsv.artifacts import script_listing
-from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.script import asm, push, script_operations
@@ -142,13 +141,19 @@ def build(output, go, key_file, key_sha256, cases):
     return manifest, verifier
 
 
-def verify_cases(output, manifest, linker, node, check_neutral_control):
-    engine = chain_metadata()
-    require(engine["commit"] == CONTEXT_PIN, "use the pinned chain-gang binding")
+def package_lock(manifest):
     pin = describe(manifest)["sha256"]
     host = ProjectContract(manifest, pin)
     identity = host.package["profile"] + "@" + host.package["template_version"]
-    lock = host.build_lock(identity, {})
+    return host, pin, host.build_lock(identity, {})
+
+
+def verify_cases(output, manifest, linker, node, check_neutral_control):
+    from fourthgraph.bsv.chain_gang import validate_at_heights
+
+    engine = chain_metadata()
+    require(engine["commit"] == CONTEXT_PIN, "use the pinned chain-gang binding")
+    host, pin, lock = package_lock(manifest)
     cases = json.loads((manifest.parent / "cases.json").read_bytes())
     results, originals = [], []
     for i, case in enumerate(cases, 1):
@@ -216,20 +221,26 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--go", default=os.environ.get("GO", "go"))
+    p.add_argument("--build-only", action="store_true", help="link, package and check WASM build_lock without Script replay")
     p.add_argument("--node-rpc")
     p.add_argument("--node-cookie", type=Path)
     p.add_argument("--verification-key", type=Path)
     p.add_argument("--verification-key-sha256")
     p.add_argument("--cases", type=Path, help="JSON array of objects with public and proof fields")
     args = p.parse_args()
+    if args.build_only and (args.node_rpc is not None or args.node_cookie is not None):
+        p.error("--build-only cannot be used with node options")
     if (args.node_rpc is None) != (args.node_cookie is None):
         p.error("--node-rpc and --node-cookie must be provided together")
-    custom = (args.verification_key, args.verification_key_sha256, args.cases)
-    if any(custom) and not all(custom):
+    supplied = (args.verification_key, args.verification_key_sha256, args.cases)
+    custom = any(value is not None for value in supplied)
+    if custom and any(value is None for value in supplied):
         p.error("--verification-key, --verification-key-sha256 and --cases must be provided together")
+    if custom and not re.fullmatch("[0-9a-f]{64}", args.verification_key_sha256):
+        p.error("--verification-key-sha256 must be a lowercase SHA-256 hex digest")
     output = args.output.resolve()
     try:
-        if args.cases:
+        if custom:
             cases = json.loads(args.cases.read_bytes())
         else:
             cases = [
@@ -237,12 +248,27 @@ def main():
                  "proof": json.loads((FIXTURE / f"case-{i}.proof.json").read_bytes())} for i in (1, 2)
             ]
         output.mkdir()
-        manifest, linker = build(output, args.go, args.verification_key or FIXTURE / "verification-key.json",
-                                 args.verification_key_sha256 or TEST_VK_SHA256, cases)
-        node = Node(args.node_rpc, args.node_cookie) if args.node_rpc else None
-        receipt = verify_cases(output, manifest, linker, node, check_neutral_control=args.cases is None)
-        write(output / "replay-report.json", receipt)
-        print(output / "replay-report.json")
+        key = args.verification_key if custom else FIXTURE / "verification-key.json"
+        key_sha256 = args.verification_key_sha256 if custom else TEST_VK_SHA256
+        manifest, linker = build(output, args.go, key, key_sha256, cases)
+        if args.build_only:
+            _, pin, lock = package_lock(manifest)
+            report = output / "build-report.json"
+            write(report, {
+                "approval": "test-only", "abi": ABI, "mode": "build-only",
+                "package_manifest_sha256": pin, "verification_key_sha256": key_sha256,
+                "fixture_count": len(cases), "script_sha256": sha256(lock).hexdigest(),
+                "script_bytes": len(lock), "build_lock": "byte-identical", "script_replay": "not_run",
+            })
+        else:
+            node = None
+            if args.node_rpc:
+                from fourthgraph.benchmark.validation import Node
+
+                node = Node(args.node_rpc, args.node_cookie)
+            report = output / "replay-report.json"
+            write(report, verify_cases(output, manifest, linker, node, check_neutral_control=not custom))
+        print(report)
     except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         p.exit(1, f"four-input v1 fixture failed: {error}\n")
 
