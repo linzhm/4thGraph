@@ -23,7 +23,8 @@ externalBeef.mergeTransaction(externalA)
 externalBeef.mergeTransaction(externalB)
 const makeResult = tx => ({ tx: tx.toAtomicBEEF(true), txid: tx.id('hex') })
 
-function fake ({ proposal = transaction(), signed = transaction({ second: '52', feeInput: '53' }) } = {}) {
+function fake ({ proposal = transaction(), signed = transaction({ second: '52', feeInput: '53' }),
+  noSendChange } = {}) {
   const calls = []
   return {
     calls,
@@ -33,7 +34,7 @@ function fake ({ proposal = transaction(), signed = transaction({ second: '52', 
     },
     async createAction (args) {
       calls.push(['createAction', args])
-      return { signableTransaction: { reference: 'aW5lcnQ=', tx: proposal.toAtomicBEEF(true) } }
+      return { signableTransaction: { reference: 'aW5lcnQ=', tx: proposal.toAtomicBEEF(true) }, noSendChange }
     },
     async signAction (args) {
       calls.push(['signAction', args])
@@ -92,6 +93,66 @@ test('declining review aborts the pending action before signAction', async () =>
   const result = await stageDesktopAction({ ...args(wallet), confirmCandidate: async () => false })
   assert.deepEqual(result, { status: 'declined', publication: 'not_run' })
   assert.deepEqual(wallet.calls.map(([method]) => method), ['getNetwork', 'createAction', 'getNetwork', 'abortAction'])
+})
+
+test('accepts the exact four fixed outputs when 5000 input satoshis fund 4900 output satoshis and a 100-satoshi fee', async () => {
+  const slots = [output(2900), output(2000), output(0, '6a'), output(0, '006a')]
+  const withSlots = (tx, outputs) => new Transaction(tx.version, tx.inputs, outputs, tx.lockTime)
+  const proposal = withSlots(transaction(), slots)
+  assert.equal(proposal.getFee(), 100)
+  const signed = withSlots(transaction({ second: '52', feeInput: '53' }), slots)
+  const wallet = fake({ proposal, signed, noSendChange: [] })
+  const confirmed = []
+  const result = await stageDesktopAction({
+    ...args(wallet),
+    candidateHex: proposal.toHex(),
+    async confirmCandidate (details) {
+      confirmed.push(details)
+      return true
+    },
+    async prepareWitnesses (raw, vins) {
+      assert.equal(raw, proposal.toHex())
+      assert.deepEqual(vins, [1])
+      return { 1: '52' }
+    },
+    async verifySigned (raw) {
+      assert.equal(raw, signed.toHex())
+      return true
+    }
+  })
+  assert.equal(confirmed.length, 1)
+  assert.equal(confirmed[0].candidateHex, proposal.toHex())
+  assert.equal(confirmed[0].feeSatoshis, 100)
+  assert.equal(confirmed[0].walletGeneratedChangeSatoshis, 0)
+  assert.equal(result.feeSatoshis, 100)
+  assert.equal(result.walletGeneratedChangeSatoshis, 0)
+})
+
+test('rejects wallet-generated change after the fixed slots even when the declared change and fee match', async () => {
+  const slots = [output(2800), output(2000), output(0, '6a'), output(0, '006a')]
+  const proposedInputs = transaction().inputs
+  const candidate = new Transaction(2, proposedInputs, slots, 37)
+  const proposal = new Transaction(2, proposedInputs, [...slots, output(100, fundingLock)], 37)
+  assert.equal(proposal.getFee(), 100)
+  const wallet = fake({ proposal, noSendChange: [`${proposal.id('hex')}.4`] })
+  await assert.rejects(stageDesktopAction({
+    ...args(wallet), candidateHex: candidate.toHex(), maxFeeSatoshis: 200,
+    confirmCandidate: assert.fail, prepareWitnesses: assert.fail
+  }), /requires no wallet-generated change/)
+  assert.deepEqual(wallet.calls.map(([method]) => method), ['getNetwork', 'createAction', 'getNetwork', 'abortAction'])
+})
+
+test('rejects an unmarked appended output and malformed change metadata', async () => {
+  const original = transaction()
+  const proposal = new Transaction(original.version, original.inputs,
+    [...original.outputs, output(1, fundingLock)], original.lockTime)
+  const unmarked = fake({ proposal })
+  await assert.rejects(stageDesktopAction({ ...args(unmarked), confirmCandidate: assert.fail }), /Desktop changed/)
+  const malformed = fake({ noSendChange: 'not-an-array' })
+  await assert.rejects(stageDesktopAction({ ...args(malformed), confirmCandidate: assert.fail }), /malformed noSendChange/)
+  for (const wallet of [unmarked, malformed]) {
+    assert.deepEqual(wallet.calls.map(([method]) => method), ['getNetwork', 'createAction', 'getNetwork', 'abortAction'])
+  }
 })
 
 test('rejects different wallet-selected funding, changed output, or changed preselected witness before signing', async () => {
