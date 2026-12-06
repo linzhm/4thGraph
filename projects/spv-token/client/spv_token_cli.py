@@ -200,6 +200,9 @@ def main(project):
     demo.add_argument("--rebuild", action="store_true", help="reassemble all nine transactions with archived proofs")
     demo.add_argument("--export", type=Path, help="rebuild and export operator inputs to a new directory")
     demo.add_argument("--output", type=Path)
+    from testnet_desktop import add_arguments as desktop_arguments
+
+    desktop_arguments(commands.add_parser("testnet-desktop", help="preview one Charter demo with BSV Desktop"))
     preflight = commands.add_parser("testnet-preflight", help="check a pinned BSV testnet header or a local node")
     preflight.add_argument("--rpc-url")
     preflight.add_argument("--cookie", type=Path)
@@ -349,6 +352,10 @@ def main(project):
             result["engine"] = engine
         elif args.command == "demo":
             result = run_demo(args.archive, rebuild=args.rebuild, export=args.export)
+        elif args.command == "testnet-desktop":
+            from testnet_desktop import run_command as desktop_command
+
+            result = desktop_command(args, project)
         elif args.command == "testnet-preflight":
             from testnet_rpc import preflight_checkpoint, preflight_report
 

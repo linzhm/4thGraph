@@ -1,0 +1,190 @@
+"""Read BSV Desktop and preview one Charter demonstration without wallet writes."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+from charter_two_slot_case import BUILD, RECOGNIZE, two_slot_template_probe
+from lifecycle import integer, public_key, wire
+from managed_issuance import p2pkh
+from proof_lineage import parse_outpoint
+from shared.transaction import Input, Output, Transaction
+
+
+PORT = 3321
+ORIGIN = "http://localhost"
+WALLET_READS = frozenset(("getNetwork", "isAuthenticated", "getVersion", "listOutputs", "getPublicKey"))
+PAGE_SIZE = 100
+MAX_RESPONSE = 1 << 20
+CAPITAL_KEY = {"protocolID": [1, "spv token funding"], "keyID": "foundry charter preview v1",
+               "counterparty": "self", "forSelf": True}
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class DesktopWallet:
+    """The local BRC-100 JSON substrate, restricted to the demo's read methods."""
+
+    def __init__(self, port=PORT):
+        self.endpoint = f"http://localhost:{integer(port, minimum=1, maximum=65535)}"
+        self.http = build_opener(ProxyHandler({}), NoRedirect())
+
+    def read(self, method, arguments=None):
+        if method not in WALLET_READS:
+            raise ValueError("the Desktop demo only calls read methods")
+        request = Request(f"{self.endpoint}/{method}", data=json.dumps(arguments or {}).encode("utf-8"),
+                          headers={"Accept": "application/json", "Content-Type": "application/json",
+                                   "Origin": ORIGIN, "Originator": ORIGIN}, method="POST")
+        # Allow time for a local wallet to display and accept a read permission request.
+        try:
+            with self.http.open(request, timeout=120) as response:
+                raw = response.read(MAX_RESPONSE + 1)
+        except HTTPError as error:
+            raise ValueError(f"BSV Desktop refused {method} (HTTP {error.code})") from error
+        except (URLError, TimeoutError, OSError) as error:
+            raise ValueError(f"could not read {method} from BSV Desktop on {self.endpoint}: {error}") from error
+        if len(raw) > MAX_RESPONSE:
+            raise ValueError("BSV Desktop response exceeds the read size limit")
+        try:
+            result = json.loads(raw)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError(f"BSV Desktop returned invalid JSON for {method}") from error
+        if not isinstance(result, dict) or result.get("isError"):
+            raise ValueError(f"BSV Desktop did not return a {method} result")
+        return result
+
+
+def wallet_output(read, outpoint):
+    offset = 0
+    while True:
+        page = read("listOutputs", {"basket": "default", "include": "locking scripts",
+                                    "limit": PAGE_SIZE, "offset": offset})
+        total = integer(page["totalOutputs"])
+        outputs = page["outputs"]
+        if not isinstance(outputs, list) or len(outputs) > PAGE_SIZE or any(
+                not isinstance(row, dict) for row in outputs):
+            raise ValueError("BSV Desktop returned an invalid output list")
+        matches = [row for row in outputs if row.get("outpoint") == outpoint]
+        if matches:
+            if len(matches) != 1 or matches[0].get("spendable") is not True:
+                raise ValueError("BSV Desktop does not report the selected output as spendable")
+            return matches[0]
+        offset += len(outputs)
+        if not outputs or offset >= total:
+            raise ValueError("the selected outpoint is absent from BSV Desktop's spendable outputs")
+
+
+def require_wallet_network(read, network):
+    if network not in ("testnet", "mainnet"):
+        raise ValueError("select BSV Testnet or Mainnet explicitly")
+    if read("getNetwork").get("network") != network:
+        raise ValueError(f"switch BSV Desktop to BSV {network.title()} before running the demo")
+
+
+def match_funding(read, outpoint, parent_raw):
+    """Select an ordinary funding coin that the Testnet wallet reports as spendable."""
+    txid, vout = parse_outpoint(outpoint)
+    parent = Transaction.parse(parent_raw)
+    if parent.txid_wire() != txid or vout >= len(parent.outputs):
+        raise ValueError("parent transaction does not contain the requested funding outpoint")
+    coin = parent.outputs[vout]
+    if len(coin.script) != 25 or coin.script[:3] != b"\x76\xa9\x14" or coin.script[-2:] != b"\x88\xac":
+        raise ValueError("Desktop staging requires an ordinary P2PKH output")
+    require_wallet_network(read, "testnet")
+    if read("isAuthenticated").get("authenticated") is not True:
+        raise ValueError("open and unlock BSV Desktop before running the demo")
+    version = read("getVersion")["version"]
+    if not isinstance(version, str) or not version:
+        raise ValueError("BSV Desktop did not return a wallet version")
+    item = wallet_output(read, f"{parent.txid()}.{vout}")
+    if integer(item["satoshis"]) != coin.value or wire(item["lockingScript"]) != coin.script:
+        raise ValueError("BSV Desktop's funding amount or lock differs from the exact parent output")
+    return Input(txid, vout), coin, version
+
+
+def preview(read, outpoint, parent_raw, archive, *, capital, fee, max_budget, source="desktop-loopback"):
+    """Match one wallet coin and preview ordinary tBSV staging alongside an archived template."""
+    capital = integer(capital, minimum=1)
+    fee = integer(fee, minimum=1)
+    max_budget = integer(max_budget, minimum=1)
+    debit = capital + fee
+    if debit > max_budget:
+        raise ValueError("capital plus fee exceeds the explicit budget")
+
+    txin, coin, version = match_funding(read, outpoint, parent_raw)
+    if coin.value <= debit:
+        raise ValueError("selected funding cannot cover staging, fee and retained change")
+    destination = p2pkh(public_key(read("getPublicKey", CAPITAL_KEY)["publicKey"]))
+    staging = Transaction((txin,), (Output(capital, destination), Output(coin.value - debit, coin.script)))
+    raw = staging.serialize()
+
+    adapter, cases, evidence = two_slot_template_probe(archive)
+    templates = {}
+    for capability in (BUILD, RECOGNIZE):
+        request, expected = cases[capability]
+        actual = adapter.dispatch(*capability, request)
+        if dict(actual.original) != expected:
+            raise ValueError(f"archived Charter {capability[0]} differs from approved output")
+        templates[capability[0]] = actual.status
+    return {
+        "schema": "foundry.charter-desktop-preview/1", "wallet_network": "testnet", "transport": source,
+        "wallet_version": version, "wallet_read": "available",
+        "funding": {
+            "outpoint": f"{txin.txid[::-1].hex()}:{txin.vout}", "satoshis": coin.value,
+            "locking_script": coin.script.hex(), "parent_sha256": sha256(parent_raw).hexdigest(),
+            "output_sha256": sha256(coin.serialize()).hexdigest(),
+        },
+        "unsigned_staging": {
+            "scope": "ordinary-tbsv", "transaction_hex": raw.hex(), "sha256": sha256(raw).hexdigest(),
+            "capital_satoshis": capital, "fee_satoshis": fee, "max_budget_satoshis": max_budget,
+            "change_satoshis": coin.value - debit,
+        },
+        "charter_reference": {
+            **evidence, "source": "archived-regtest", "profile_sha256": adapter.pin.profile_sha256,
+            "artifact_sha256": adapter.pin.artifact_sha256, **templates,
+        },
+        "authorization": "not_requested", "signing": "not_run", "publication": "not_run",
+        "testnet_receipt": "not_verified", "testnet_inclusion": "unknown",
+    }
+
+
+def fixture(archive):
+    public_key_bytes = bytes.fromhex("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")
+    lock = p2pkh(public_key_bytes)
+    parent = Transaction((Input(sha256(b"foundry/desktop/fixture").digest(), 0),), (Output(10_000, lock),))
+    replies = {
+        "getNetwork": {"network": "testnet"}, "isAuthenticated": {"authenticated": True},
+        "getVersion": {"version": "fixture-desktop"}, "getPublicKey": {"publicKey": public_key_bytes.hex()},
+        "listOutputs": {"totalOutputs": 1, "outputs": [
+            {"outpoint": f"{parent.txid()}.0", "satoshis": 10_000, "lockingScript": lock.hex(), "spendable": True},
+        ]},
+    }
+    return preview(lambda method, _=None: replies[method], f"{parent.txid()}:0", parent.serialize(), archive,
+                   capital=2_000, fee=100, max_budget=2_100, source="offline-fixture")
+
+
+def add_arguments(parser):
+    commands = parser.add_subparsers(dest="desktop_command", required=True)
+    offline = commands.add_parser("fixture", help="run the pinned sample without contacting a wallet")
+    stage = commands.add_parser("preview", help="read the local Testnet wallet and preview unsigned staging")
+    stage.add_argument("--outpoint", required=True, help="wallet funding outpoint as txid:vout")
+    stage.add_argument("--parent-hex", required=True, type=Path, help="file with the original funding transaction hex")
+    for name in ("capital", "fee", "max-budget"):
+        stage.add_argument(f"--{name}-satoshis", type=int, required=True)
+    for command in (offline, stage):
+        command.add_argument("--archive", type=Path, help="alternate copy of the pinned Two-Slot archive")
+        command.add_argument("--output", type=Path)
+
+
+def run_command(args, project):
+    archive = args.archive or project / "fixtures/two-slot-lifecycle-regtest"
+    if args.desktop_command == "fixture":
+        return fixture(archive)
+    raw = wire(args.parent_hex.read_text(encoding="ascii").strip())
+    return preview(DesktopWallet().read, args.outpoint, raw, archive, capital=args.capital_satoshis,
+                   fee=args.fee_satoshis, max_budget=args.max_budget_satoshis)

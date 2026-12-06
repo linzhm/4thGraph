@@ -1,9 +1,9 @@
 """Complete-input checks with an explicitly selected chain-gang build."""
 
-from tx_engine import Tx
-
 
 def engine_transaction(transaction):
+    from tx_engine import Tx
+
     raw = transaction.serialize()
     parsed = Tx.parse(raw)
     if parsed.serialize() != raw:
