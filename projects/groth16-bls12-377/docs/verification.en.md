@@ -38,21 +38,22 @@ For witness generation supply `--proof`, `--public`, and `--packet-output` along
 
 ## Common project contract ABI
 
-The v1 packages expose `build_lock`, `recognize`, `prepare_spend`, and `assemble_unlock` via `4thgraph.project-contract/1`. The v0.6.0 fused Script and its template ID are byte-identical across the legacy and v1 adapters. Approve each v1 manifest by its own digest. Call `build_lock` with `template = profile + "@" + template_id` and `params = {}`. The manifest commits the VK, Forth sources, Chronicle era, input codec and arity through the compiler descriptor. The peer supplies the complete ordered public vector in the proof packet, with unsigned 32-byte little-endian scalars. Slot `i` corresponds to the coefficient `IC[i+1]`.
+The fixed-VK package uses `4thgraph.project-contract`. `build_script_pubkey` takes `template = profile + "@" + template_id` and `params = {}` and returns the raw lock. Each package manifest is approved by its own digest. The manifest commits the VK, Forth sources, Chronicle era, input codec and arity through the compiler descriptor. The peer supplies the complete ordered public vector in the proof packet, with unsigned 32-byte little-endian scalars. Slot `i` corresponds to the coefficient `IC[i+1]`.
 
-Pass the actual parent outpoint, amount and lock to `recognize`. Use path `verify` and the unsigned candidate in `prepare_spend`. The SDK checks the returned candidate digest and preimage independently and rechecks them when assembling. Pass one proof packet in `authorizations` to `assemble_unlock`. The packet is 8 base-field limbs for proof A/B/C, 12 for the residue hint, 2 for the affine `VK_x` claim, then the ordered scalars. Each base-field limb is 48 bytes, unsigned little-endian. The Python adapter generates the hint and claim from canonical JSON. Native gnark produced the archived fixture data. The WASM checks packet shape and canonical limbs. Script checks the points, auxiliary claims and pairing equation. The ForkID preimage binds the SDK's preparation to a candidate. The proof-only Script authenticates the public vector. Applications supply any link between the vector and transaction or business state. [v1 lock and replay digests](../versions/v0.6.0/project-abi-v1/index.json) · [Common ABI](../../../docs/project-contracts.md)
+Pass the actual parent outpoint, amount and lock to `recognize`. Use path `verify` and the unsigned candidate in `prepare_spend`. The SDK checks the returned candidate digest and preimage independently and rechecks them during construction. Pass one proof packet in `authorizations` to `build_script_sig`. The packet is 8 base-field limbs for proof A/B/C, 12 for the residue hint, 2 for the affine `VK_x` claim, then the ordered scalars. Each base-field limb is 48 bytes, unsigned little-endian. The Python adapter generates the hint and claim from canonical JSON. Native gnark produced the archived fixture data. The WASM checks packet shape and canonical limbs. Script checks the points, auxiliary claims and pairing equation. The ForkID preimage binds the SDK's preparation to a candidate. The proof-only Script authenticates the public vector. Applications supply any link between the vector and transaction or business state. [Archived package and replay digests](../versions/v0.6.0/project-abi-v1/index.json) · [Common ABI](../../../docs/project-contracts.md)
 
-Use the published package for routine assembly and acceptance. Python prepares the witness from canonical VK, proof and public-scalar JSON. Node runs the approved WASM with the common v1 runtime. For the one-input run, unpack `one-input.zip`, read manifest entry `profiles["1"]`, and omit `--fixture`. Use fresh output directories.
+Build a package for the selected fixture, approve its manifest digest, and reuse that package for offline and regtest replay. For the one-input fixture, set `fixture` to `$project/versions/v0.1.0/fixture.json`. To reproduce the archived package and its original replay command, use checkout `490a77977643033ca2a400a1860de97e3baae492`. Use fresh output directories for the commands below.
 
 ```sh
 export PYTHONPATH=src:.
 project=projects/groth16-bls12-377
-release="$project/versions/v0.6.0/project-abi-v1"
 fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
-out=workspace/377-v1
+out=workspace/377-project-contract
 mkdir -p "$out"
-unzip "$release/five-input.zip" -d "$out/approved"
-approved=$(jq -r '.profiles["5"].manifest_sha256' "$release/index.json")
+jq '.bls12_377.vk' "$fixture" > "$out/vk.json"
+python3 "$project/reference/build.py" --dynamic-public --project-abi --public-plan compact-fused \
+  --verification-key "$out/vk.json" --output "$out/approved"
+approved=$(sha256sum "$out/approved/manifest.json" | cut -d ' ' -f 1)
 python3 "$project/reference/replay_public.py" --public-plan compact-fused \
   --fixture "$fixture" --bundle "$out/approved" --approved-manifest-sha256 "$approved" \
   --samples 3 --output "$out/offline"
@@ -72,7 +73,7 @@ REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
 | Produce new WASM from source | Go 1.25.14 at build time, via the 4thGraph Go WASI SDK. The WASM source build uses only the SDK and Go standard library. |
 | Generate new disposable proof/VK fixtures or cross-check with gnark | Optional native Go command in `reference/gnark`, with pinned gnark v0.14.0 and gnark-crypto v0.19.0. |
 
-Forth defines the verifier and Python compiles it, validates the proof/VK encodings and calculates the auxiliary witness. The reusable 4thGraph contract tooling generates WASI reactors with the Go SDK today. For a new VK that needs a full v1 package, use the build command below with `--abi-v1` in place of `--script-only`. The 4thGraph Forth/Python path produces Script and packets. The approved package path supplies a prebuilt reactor for its pinned VK. Use commit `490a77977643033ca2a400a1860de97e3baae492` to reproduce the original v1 WASM and manifest bytes. The current source rebuild has a different SDK source digest.
+Forth defines the verifier and Python compiles it, validates the proof/VK encodings and calculates the auxiliary witness. To build a project-contract package for the new VK, use `--project-abi` in place of `--script-only`. The Go SDK builds the WASI reactor for that fixed VK. A wallet can then load the approved package and supply the proof packet.
 
 ```sh
 jq '.bls12_377.vk' "$fixture" > "$out/vk.json"

@@ -82,10 +82,10 @@ sections:
   integration:
     en:
       - "Select `p2pkh-p384` and pin `v0.3.0` in the unified wallet SDK. Before signing, the calling wallet verifies the actual prevout, recognizes its template, and checks recipient, amount, change, fee and sighash against the approved payment. The external signer returns a DER P-384 signature. The SDK can also spend existing v0.1.0 and v0.2.0 outputs by recognizing the actual script. [SDK quickstart](docs/sdk.en.md#quickstart)"
-      - "WASM callers can use `build_lock`, `recognize`, `prepare_spend` and `assemble_unlock` with the approved versioned manifest. The ABI uses a literal preimage. SDK preimage reconstruction is available for eligible Chronicle v2 spends. [ABI integration](docs/spec.en.md#4thgraph-and-the-wallet-abi)"
+      - "WASM callers can use `build_script_pubkey`, `recognize`, `prepare_spend` and `build_script_sig` with an approved manifest from a fresh project build. The ABI uses a literal preimage. SDK preimage reconstruction is available for eligible Chronicle v2 spends. [ABI integration](docs/spec.en.md#4thgraph-and-the-wallet-abi)"
     zh-CN:
       - "在统一钱包 SDK 中选择 `p2pkh-p384` 并固定 `v0.3.0`。签名前由钱包核验实际上一输出、识别模板，并按照已批准的付款检查收款人、金额、找零、手续费和 SIGHASH。外部签名器返回 DER 编码的 P-384 签名。SDK 也能识别和花费 v0.1.0、v0.2.0 的已有输出。 [SDK 快速上手](docs/sdk.zh-CN.md#quickstart)"
-      - "WASM 调用方通过已批准的版本清单使用 `build_lock`、`recognize`、`prepare_spend` 和 `assemble_unlock`。ABI 使用字面原像，符合条件的 Chronicle v2 花费可用 SDK 重建原像。 [ABI 接入](docs/spec.zh-CN.md#4thgraph-和钱包-abi)"
+      - "WASM 调用方通过新构建项目包的获准清单使用 `build_script_pubkey`、`recognize`、`prepare_spend` 和 `build_script_sig`。ABI 使用字面原像，符合条件的 Chronicle v2 花费可用 SDK 重建原像。[ABI 接入](docs/spec.zh-CN.md#4thgraph-和钱包-abi)"
   transactions:
     en:
       - "The single-input v0.3.0 lifecycle fixture counts three signed transactions. It starts with a native P2PKH deposit, makes a payment with P-384 change and spends that change back to native P2PKH. The deposit uses BIP143 ALL. The payment and exit use the mode in the table with eligible Chronicle v2 reconstruction. [Lifecycle fixture and transaction IDs](versions/v0.3.0/measurements.json)"

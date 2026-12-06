@@ -101,7 +101,7 @@ func (p project) Prepare(r abi.Request) abi.Result {
 	return abi.Result{Status: "Prepared", Prepared: prepared}
 }
 
-func (project) Assemble(r abi.Request, p *abi.Prepared) abi.Result {
+func (project) BuildScriptSig(r abi.Request, p *abi.Prepared) abi.Result {
 	if len(r.Authorizations) != 0 {
 		return abi.Fail("InvalidAuthorization", "settlement takes no wallet signatures")
 	}
@@ -113,8 +113,8 @@ func (project) Assemble(r abi.Request, p *abi.Prepared) abi.Result {
 	}
 	packed = binary.LittleEndian.AppendUint32(packed, in.Sequence)
 	packed = binary.LittleEndian.AppendUint32(packed, tx.Locktime)
-	unlock := abi.Push(packed)
-	return abi.Result{Status: "Assembled", Unlock: &unlock}
+	scriptSig := abi.Push(packed)
+	return abi.Result{Status: "Built", ScriptSig: &scriptSig}
 }
 
 //go:wasmexport recognize
@@ -123,7 +123,7 @@ func recognize(n uint32) uint64 { return abi.Run(load(), "recognize", n) }
 //go:wasmexport prepare_spend
 func prepare(n uint32) uint64 { return abi.Run(load(), "prepare_spend", n) }
 
-//go:wasmexport assemble_unlock
-func assemble(n uint32) uint64 { return abi.Run(load(), "assemble_unlock", n) }
+//go:wasmexport build_script_sig
+func buildScriptSig(n uint32) uint64 { return abi.BuildScriptSig(load(), n) }
 
 func main() {}

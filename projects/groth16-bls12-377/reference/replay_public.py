@@ -67,10 +67,10 @@ def exercise_legacy_wasm(bundle, manifest, descriptor, script, packets, malforme
 
 def exercise_project_wasm(host, descriptor, script, packets, malformed, controls, node):
     identity = descriptor["profile"] + "@" + descriptor["template_id"]
-    lock, build_ms = measured(host.build_lock, identity, {})
+    lock, build_ms = measured(host.build_script_pubkey, identity, {})
     if lock != script:
-        raise ValueError("build_lock differs from the compiler output")
-    report = {"manifest_sha256": host.digest, "build_lock": {"status": "Built", "wall_ms": build_ms}}
+        raise ValueError("build_script_pubkey differs from the compiler output")
+    report = {"manifest_sha256": host.digest, "build_script_pubkey": {"status": "Built", "wall_ms": build_ms}}
 
     def check(label, method, request, status):
         result, elapsed = measured(host.call, method, request)
@@ -79,24 +79,24 @@ def exercise_project_wasm(host, descriptor, script, packets, malformed, controls
         report[label] = {"status": status, "wall_ms": elapsed}
         return result
 
-    check("wrong_template_id", "build_lock", {"template": descriptor["profile"] + "@" + "00" * 32,
-                                               "params": {}}, "UnknownTemplate")
-    check("runtime_vk", "build_lock", {"template": identity, "params": {"vk": "00"}}, "InvalidParameters")
+    check("wrong_template_id", "build_script_pubkey",
+          {"template": descriptor["profile"] + "@" + "00" * 32, "params": {}}, "UnknownTemplate")
+    check("runtime_vk", "build_script_pubkey", {"template": identity, "params": {"vk": "00"}}, "InvalidParameters")
     witnesses, candidates = {}, {}
     for name, packet in packets.items():
         label = "first" if name == "target" else "second"
-        candidate = transactions(f"377-v1-{label}", lock, node)
+        candidate = transactions(f"377-project-{label}", lock, node)
         parent, draft, _, _ = candidate
         candidates[name] = candidate
         request = host.request(parent, draft, 0, "verify")
         check(f"recognize_{name}", "recognize", {"prevout": request["prevout"]}, "Match")
         prep, elapsed = measured(host.prepare, parent, draft, 0, "verify")
         report[f"prepare_{name}"] = {"status": "Prepared", "wall_ms": elapsed, "candidate": prep["candidate"]}
-        assemble = {**request, "prepared": prep, "authorizations": [packet.hex()]}
-        result = check(f"assemble_{name}", "assemble_unlock", assemble, "Assembled")
-        witnesses[name] = bytes.fromhex(result["unlock"])
+        build = {**request, "prepared": prep, "authorizations": [packet.hex()]}
+        result = check(f"build_script_sig_{name}", "build_script_sig", build, "Built")
+        witnesses[name] = bytes.fromhex(result["script_sig"])
         if witnesses[name] != push(packet):
-            raise ValueError("assemble_unlock changed the canonical witness bytes")
+            raise ValueError("build_script_sig changed the canonical witness bytes")
         if name != "target":
             continue
         bad_prevout = {**request["prevout"], "lock": (lock + b"\x61").hex()}
@@ -104,21 +104,21 @@ def exercise_project_wasm(host, descriptor, script, packets, malformed, controls
         check("missing_prevout_amount", "recognize", {"prevout": {**request["prevout"], "amount": None}},
               "MissingContext")
         mutated = host.request(parent, replace(draft, locktime=draft.locktime + 1), 0, "verify")
-        check("stale_candidate", "assemble_unlock", {**assemble, "transaction": mutated["transaction"]},
+        check("stale_candidate", "build_script_sig", {**build, "transaction": mutated["transaction"]},
               "CandidateMismatch")
-        check("stale_prevout_amount", "assemble_unlock", {**assemble, "prevout": {
+        check("stale_prevout_amount", "build_script_sig", {**build, "prevout": {
             **request["prevout"], "amount": request["prevout"]["amount"] + 1}}, "CandidateMismatch")
         check("wrong_outpoint", "prepare_spend", {**request, "prevout": {
             **request["prevout"], "outpoint": "00" * 36}}, "CandidateMismatch")
-        check("extra_authorization", "assemble_unlock", {**assemble, "authorizations": [packet.hex()] * 2},
+        check("extra_authorization", "build_script_sig", {**build, "authorizations": [packet.hex()] * 2},
               "InvalidWitnessEncoding")
         for control, data in malformed.items():
-            check(control, "assemble_unlock", {**assemble, "authorizations": [data.hex()]}, "InvalidWitnessEncoding")
+            check(control, "build_script_sig", {**build, "authorizations": [data.hex()]}, "InvalidWitnessEncoding")
         for control, data in controls.items():
             if control in malformed:
                 continue
-            result = check(control, "assemble_unlock", {**assemble, "authorizations": [data.hex()]}, "Assembled")
-            if bytes.fromhex(result["unlock"]) != push(data):
+            result = check(control, "build_script_sig", {**build, "authorizations": [data.hex()]}, "Built")
+            if bytes.fromhex(result["script_sig"]) != push(data):
                 raise ValueError(f"WASM modified Script control {control}")
     return lock, witnesses, report, candidates
 
@@ -142,12 +142,12 @@ def bind_control_statement(key, packet, public):
     return packet[:PACKET_BYTES] + encode_limbs((0, 0) if claim is None else claim) + scalars
 
 
-def load_approved_bundle(bundle, approved_digest, lock, descriptor, *, abi_v1):
+def load_approved_bundle(bundle, approved_digest, lock, descriptor, *, project_abi):
     raw = (bundle / "manifest.json").read_bytes()
     if digest(raw) != approved_digest:
         raise ValueError("bundle manifest does not match the approved SHA-256")
     manifest = json.loads(raw)
-    abi = PROJECT_ABI if abi_v1 else descriptor["abi"]
+    abi = PROJECT_ABI if project_abi else descriptor["abi"]
     if manifest["abi"] != abi or manifest["template_id"] != descriptor["template_id"]:
         raise ValueError("bundle ABI or template ID differs from the selected profile")
     if (checked_file(bundle, manifest["script"]).read_bytes() != lock
@@ -157,7 +157,7 @@ def load_approved_bundle(bundle, approved_digest, lock, descriptor, *, abi_v1):
     return manifest
 
 
-def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, abi_v1=True,
+def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, project_abi=True,
         bundle=None, approved_digest=None):
     engine = chain_metadata()
     if engine["commit"] != CONTEXT_PIN:
@@ -188,11 +188,11 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, a
         raise ValueError("the fixed statement and fixed-VK profiles must have distinct locks and IDs")
     if bundle is None:
         bundle = output / "bundle"
-        manifest, bundle_ms = measured(build_bundle, bundle, lock, descriptor, abi_v1=abi_v1)
+        manifest, bundle_ms = measured(build_bundle, bundle, lock, descriptor, project_abi=project_abi)
         approved_digest = digest((bundle / "manifest.json").read_bytes())
     else:
         bundle = bundle.resolve()
-        manifest = load_approved_bundle(bundle, approved_digest, lock, descriptor, abi_v1=abi_v1)
+        manifest = load_approved_bundle(bundle, approved_digest, lock, descriptor, project_abi=project_abi)
         bundle_ms = None
         output.mkdir(parents=True, exist_ok=True)
     malformed = {
@@ -227,7 +227,7 @@ def run(fixture, output, node, samples, *, plan=PUBLIC_BASELINE, capture=None, a
             changed_residue_hint=replace_limb(a, 8, (int.from_bytes(a[8 * FIELD_BYTES:9 * FIELD_BYTES], "little") + 1) % Q),
         )
     candidates = {}
-    if abi_v1:
+    if project_abi:
         host = ProjectContract(bundle / "manifest.json", approved_digest)
         lock, witnesses, wasm, candidates = exercise_project_wasm(host, descriptor, lock, packets, malformed,
                                                                  controls, node)
@@ -269,9 +269,9 @@ def main():
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--public-plan", choices=PUBLIC_PLANS, default=PUBLIC_BASELINE)
     abi = parser.add_mutually_exclusive_group()
-    abi.add_argument("--abi-v1", action="store_true", default=True,
-                     help="assemble the actual candidates with the project ABI (default)")
-    abi.add_argument("--legacy", action="store_false", dest="abi_v1",
+    abi.add_argument("--project-abi", action="store_true", default=True,
+                     help="build the actual candidates' scriptSigs with the project ABI (default)")
+    abi.add_argument("--legacy", action="store_false", dest="project_abi",
                      help="explicitly replay the historical BLS12-377 reactor")
     parser.add_argument("--bundle", type=Path, help="use an extracted, approved package without rebuilding WASM")
     parser.add_argument("--approved-manifest-sha256", help="trusted manifest digest for --bundle")
@@ -284,7 +284,7 @@ def main():
     node = Node(os.environ["REGTEST_URL"], os.environ["REGTEST_COOKIE"]) if args.node else None
     if node and (node.call("getblockcount", []) or node.call("getconnectioncount", [])):
         raise ValueError("the replay requires fresh peerless regtest")
-    report = run(args.fixture, args.output, node, args.samples, plan=args.public_plan, abi_v1=args.abi_v1,
+    report = run(args.fixture, args.output, node, args.samples, plan=args.public_plan, project_abi=args.project_abi,
                  bundle=args.bundle, approved_digest=args.approved_manifest_sha256)
     path = args.output / "replay.json"
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")

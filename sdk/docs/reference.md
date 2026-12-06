@@ -19,6 +19,8 @@
 
 TypeScript, Rust and Go use even-length, unprefixed hex for serialized transactions, public keys and Script, and canonical decimal strings for integer satoshis. Python uses bytes and integer satoshis, with a display-order txid string. The signer receives and returns binary bytes in all four languages. A recognition miss is `null`, `None`, or `nil`. A malformed request raises or returns an error.
 
+The project WASM ABI exposes `build_script_sig` to construct one input's Script from supplied authorizations. Packages can declare `build_script_pubkey` for output Script construction. Wallets can reproduce the per-input build with `4thg`. [Script construction ABI](../../docs/script-sig-abi.md)
+
 ML-DSA recognition reads the embedded public key and template hash from a verified canonical lock. The caller can supply an expected public key for comparison. [ML-DSA recognition](../../projects/ml-dsa/docs/sdk.en.md#quickstart)
 
 You can pass an authenticated prevout directly. `prevoutFromFunding` reads serialized funding bytes and calculates the txid. The wallet uses its chain view to check outpoint existence, confirmation, spendability and amount. `signPayment` checks that output amounts plus the fee equal the prevout amount. For a transaction with multiple inputs, approve the total fee using all prevouts before calling `signInput` for each unsigned input. `prevout.vout` always refers to the parent transaction. `inputIndex` always refers to the spending transaction.

@@ -5,7 +5,9 @@ import { createHash } from "node:crypto";
 import { WASI } from "node:wasi";
 
 const [filename, digest, entry] = process.argv.slice(2);
-if (!["recognize", "prepare_spend", "assemble_unlock", "build_lock"].includes(entry)) throw Error("unknown ABI entry");
+const requiredMethods = ["recognize", "prepare_spend", "build_script_sig"];
+const optionalMethods = ["build_script_pubkey"];
+if (![...requiredMethods, ...optionalMethods].includes(entry)) throw Error("unknown ABI entry");
 const raw = readFileSync(filename);
 if (createHash("sha256").update(raw).digest("hex") !== digest) throw Error("module digest mismatch");
 const input = readFileSync(0);
@@ -24,11 +26,11 @@ const imports = {...wasi.getImportObject(), fourthgraph: {
 const module = await WebAssembly.compile(raw);
 instance = await WebAssembly.instantiate(module, imports);
 const api = instance.exports;
-if (["abi_buffer", "recognize", "prepare_spend", "assemble_unlock"].some(key => typeof api[key] !== "function")) {
+if (["abi_buffer", ...requiredMethods].some(key => typeof api[key] !== "function")) {
     throw Error("missing required contract ABI export");
 }
-if (entry === "build_lock" && typeof api.build_lock !== "function") {
-    process.stdout.write(JSON.stringify({status: "UnsupportedCapability", detail: "module does not export build_lock"}));
+if (optionalMethods.includes(entry) && typeof api[entry] !== "function") {
+    process.stdout.write(JSON.stringify({status: "UnsupportedCapability", detail: `module does not export ${entry}`}));
     process.exit(0);
 }
 wasi.initialize(instance);

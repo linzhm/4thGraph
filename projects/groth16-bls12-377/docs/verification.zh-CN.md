@@ -38,21 +38,22 @@ PYTHONPATH=src:. REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile 
 
 ## 通用项目合约 ABI
 
-v1 包通过 `4thgraph.project-contract/1` 提供 `build_lock`、`recognize`、`prepare_spend` 和 `assemble_unlock`。旧适配器和 v1 适配器共用同一份 v0.6.0 融合版锁脚本及模板 ID，分别按清单摘要批准。调用 `build_lock` 时传入 `template = profile + "@" + template_id` 和 `params = {}`。清单通过编译器描述承诺 VK、Forth 源码、Chronicle 规则、编解码和输入个数。公开向量按声明顺序放进证明包，每项为 32 字节无符号小端编码，第 `i` 项对应 `IC[i+1]`。
+固定 VK 的包使用 `4thgraph.project-contract`。调用 `build_script_pubkey` 时传入 `template = profile + "@" + template_id` 和 `params = {}`，返回原始锁脚本。各包按各自的清单摘要批准。清单通过编译器描述承诺 VK、Forth 源码、Chronicle 规则、编解码和输入个数。公开向量按声明顺序放进证明包，每项为 32 字节无符号小端编码，第 `i` 项对应 `IC[i+1]`。
 
-向 `recognize` 提供真实 prevout 的 outpoint、金额和锁。使用 `verify` 路径和实际待装配交易调用 `prepare_spend`。SDK 重新计算候选交易摘要和预映像，装配时再次核对。向 `assemble_unlock` 的 `authorizations` 传一个证明包，顺序为 A/B/C 的 8 个基域坐标、12 个余数提示分量、2 个仿射 `VK_x` 声明分量，再接按序排列的公开标量。每个基域分量为 48 字节无符号小端。Python 适配器从规范 JSON 生成提示和声明，归档证明夹具由原生 gnark 生成。WASM 检查结构与规范编码，Script 检查点、辅助声明和配对等式。ForkID 预映像用于 SDK 候选绑定。公开向量与真实交易或业务状态的关系由应用定义。 [v1 包和回执摘要](../versions/v0.6.0/project-abi-v1/index.json) · [通用 ABI](../../../docs/project-contracts.zh-CN.md)
+向 `recognize` 提供真实 prevout 的 outpoint、金额和锁。使用 `verify` 路径和未签名交易候选调用 `prepare_spend`。SDK 重新计算候选交易摘要和预映像，构造时再次核对。向 `build_script_sig` 的 `authorizations` 传一个证明包，顺序为 A/B/C 的 8 个基域坐标、12 个余数提示分量、2 个仿射 `VK_x` 声明分量，再接按序排列的公开标量。每个基域分量为 48 字节无符号小端。Python 适配器从规范 JSON 生成提示和声明，归档证明夹具由原生 gnark 生成。WASM 检查结构与规范编码，Script 检查点、辅助声明和配对等式。ForkID 预映像用于 SDK 候选绑定。公开向量与真实交易或业务状态的关系由应用定义。[归档包和回执摘要](../versions/v0.6.0/project-abi-v1/index.json) · [通用 ABI](../../../docs/project-contracts.zh-CN.md)
 
-日常装配和夹具验收可使用已发布的包。Python 从规范的 VK、证明和公开标量 JSON 生成见证，Node 通过通用 v1 运行时加载已批准的 WASM。运行一元夹具时，解压 `one-input.zip`、读取清单条目 `profiles["1"]` 并省略 `--fixture`。请使用新的输出目录。
+先为选定的夹具构建项目包并批准其清单摘要，再用同一个包进行离线回放和 regtest 回放。运行单公开输入夹具时，将 `fixture` 指向 `$project/versions/v0.1.0/fixture.json`。复现归档包及其原始回放命令时，使用提交 `490a77977643033ca2a400a1860de97e3baae492` 的源码。以下命令使用新的输出目录。
 
 ```sh
 export PYTHONPATH=src:.
 project=projects/groth16-bls12-377
-release="$project/versions/v0.6.0/project-abi-v1"
 fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
-out=workspace/377-v1
+out=workspace/377-project-contract
 mkdir -p "$out"
-unzip "$release/five-input.zip" -d "$out/approved"
-approved=$(jq -r '.profiles["5"].manifest_sha256' "$release/index.json")
+jq '.bls12_377.vk' "$fixture" > "$out/vk.json"
+python3 "$project/reference/build.py" --dynamic-public --project-abi --public-plan compact-fused \
+  --verification-key "$out/vk.json" --output "$out/approved"
+approved=$(sha256sum "$out/approved/manifest.json" | cut -d ' ' -f 1)
 python3 "$project/reference/replay_public.py" --public-plan compact-fused \
   --fixture "$fixture" --bundle "$out/approved" --approved-manifest-sha256 "$approved" \
   --samples 3 --output "$out/offline"
@@ -72,7 +73,7 @@ REGTEST_CHRONICLE_HEIGHT=2 bash tools/verify_node.sh --profile long-script -- \
 | 从源码生成新 WASM | 构建阶段使用 Go 1.25.14 和 4thGraph 的 Go WASI SDK。源码构建仅用 SDK 和 Go 标准库。 |
 | 生成一次性测试证明／VK 或用 gnark 交叉验证 | 可选的 `reference/gnark` 原生 Go 命令。固定 gnark v0.14.0 和 gnark-crypto v0.19.0。 |
 
-验证规则由 Forth 定义。Python 编译规则、检查 proof/VK 编码并计算辅助见证。目前通用 4thGraph 合约构建工具使用 Go SDK 生成 WASI 模块。给新 VK 构建完整 v1 包时，将下方命令的 `--script-only` 换成 `--abi-v1`。Forth/Python 构建路径产出 Script 和证明包。使用已批准包时，可直接加载为对应 VK 生成的 WASM。要逐字节复现发布时的 v1 WASM 和清单，请使用提交 `490a77977643033ca2a400a1860de97e3baae492`。当前源码构建的 SDK 源码摘要有所变化。
+验证规则由 Forth 定义。Python 编译规则、检查 proof/VK 编码并计算辅助见证。给新 VK 构建项目包时，将下方命令的 `--script-only` 换成 `--project-abi`。Go SDK 为该 VK 构建 WASI 模块，钱包加载获准的包并传入证明包。
 
 ```sh
 jq '.bls12_377.vk' "$fixture" > "$out/vk.json"

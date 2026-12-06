@@ -39,11 +39,30 @@ func EncodeResult(result any) uint64 {
 type Project interface {
 	Recognize(Request) Result
 	Prepare(Request) Result
-	Assemble(Request, *Prepared) Result
+	BuildScriptSig(Request, *Prepared) Result
 }
 
-// Run binds the prepared data to a fresh recognition and preparation before assembly.
+// Run dispatches a recognition or spend preparation request.
 func Run(project Project, op string, length uint32) uint64 {
+	if op != "recognize" && op != "prepare_spend" {
+		return EncodeResult(Fail("InvalidRequest", "unknown project contract operation"))
+	}
+	return EncodeResult(run(project, op, length))
+}
+
+// BuildScriptSig binds the prepared data to a fresh recognition and preparation.
+func BuildScriptSig(project Project, length uint32) uint64 {
+	result := run(project, "build_script_sig", length)
+	if result.Status != "Built" {
+		return EncodeResult(Fail(result.Status, result.Detail))
+	}
+	if result.ScriptSig == nil {
+		return EncodeResult(Fail("InvalidResult", "builder did not return ScriptSig bytes"))
+	}
+	return EncodeResult(Result{Status: "Built", ScriptSig: result.ScriptSig})
+}
+
+func run(project Project, op string, length uint32) Result {
 	r := Request{Index: -1}
 	result := Fail("InvalidRequest", "invalid JSON request")
 	if DecodeRequest(length, &r) {
@@ -56,18 +75,18 @@ func Run(project Project, op string, length uint32) uint64 {
 		}
 		if op != "recognize" && result.Status == "Match" {
 			result = project.Prepare(r)
-			if op == "assemble_unlock" && result.Status == "Prepared" {
+			if op == "build_script_sig" && result.Status == "Prepared" {
 				expected, _ := json.Marshal(result.Prepared)
 				supplied, _ := json.Marshal(r.Prepared)
-				if !bytes.Equal(expected, supplied) {
+				if result.Prepared == nil || r.Prepared == nil || !bytes.Equal(expected, supplied) {
 					result = Fail("CandidateMismatch", "prepared materials differ from the bound candidate")
 				} else {
-					result = project.Assemble(r, result.Prepared)
+					result = project.BuildScriptSig(r, result.Prepared)
 				}
 			}
 		}
 	}
-	return EncodeResult(result)
+	return result
 }
 
 //go:wasmimport fourthgraph hash160

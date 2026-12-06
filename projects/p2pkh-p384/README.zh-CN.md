@@ -67,7 +67,7 @@ Python、TypeScript、Go 和 Rust SDK 复放同一组向量。参考测试覆盖
 
 在统一钱包 SDK 中选择 `p2pkh-p384` 并固定 `v0.3.0`。签名前由钱包核验实际上一输出、识别模板，并按照已批准的付款检查收款人、金额、找零、手续费和 SIGHASH。外部签名器返回 DER 编码的 P-384 签名。SDK 也能识别和花费 v0.1.0、v0.2.0 的已有输出。 [SDK 快速上手](docs/sdk.zh-CN.md#quickstart)
 
-WASM 调用方通过已批准的版本清单使用 `build_lock`、`recognize`、`prepare_spend` 和 `assemble_unlock`。ABI 使用字面原像，符合条件的 Chronicle v2 花费可用 SDK 重建原像。 [ABI 接入](docs/spec.zh-CN.md#4thgraph-和钱包-abi)
+WASM 调用方通过新构建项目包的获准清单使用 `build_script_pubkey`、`recognize`、`prepare_spend` 和 `build_script_sig`。ABI 使用字面原像，符合条件的 Chronicle v2 花费可用 SDK 重建原像。[ABI 接入](docs/spec.zh-CN.md#4thgraph-和钱包-abi)
 
 ## 完整交易与栈测量
 

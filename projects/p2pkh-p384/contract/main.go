@@ -18,6 +18,9 @@ import (
 //go:embed lock-template.json
 var compiledTemplate []byte
 
+//go:embed template.script
+var compiledScript abi.Bytes
+
 type paymentPath struct {
 	Mode            uint32 `json:"mode"`
 	ScriptOffset    int    `json:"script_code_offset"`
@@ -41,6 +44,7 @@ func init() {
 	if err := json.Unmarshal(compiledTemplate, &template); err != nil {
 		panic(err)
 	}
+	template.Script = compiledScript
 	if len(template.Slots) != 1 || template.Slots[0].Name != ownerName || template.Slots[0].Length != 20 {
 		panic("invalid compiled P-384 owner slot")
 	}
@@ -100,7 +104,7 @@ var degenerateDigest = func() []byte {
 	return n.Sub(n, r).Bytes()
 }()
 
-func (project) Assemble(r abi.Request, p *abi.Prepared) abi.Result {
+func (project) BuildScriptSig(r abi.Request, p *abi.Prepared) abi.Result {
 	if len(r.Authorizations) != 1 {
 		return abi.Fail("InvalidAuthorization", "expected one DER P-384 signature")
 	}
@@ -134,7 +138,7 @@ func (project) Assemble(r abi.Request, p *abi.Prepared) abi.Result {
 		selector = 0x51
 	}
 	witness = append(witness, selector)
-	return abi.Result{Status: "Assembled", Unlock: &witness}
+	return abi.Result{Status: "Built", ScriptSig: &witness}
 }
 
 //go:wasmexport recognize
@@ -143,10 +147,10 @@ func recognize(n uint32) uint64 { return abi.Run(project{}, "recognize", n) }
 //go:wasmexport prepare_spend
 func prepare(n uint32) uint64 { return abi.Run(project{}, "prepare_spend", n) }
 
-//go:wasmexport assemble_unlock
-func assemble(n uint32) uint64 { return abi.Run(project{}, "assemble_unlock", n) }
+//go:wasmexport build_script_sig
+func buildScriptSig(n uint32) uint64 { return abi.BuildScriptSig(project{}, n) }
 
-//go:wasmexport build_lock
-func buildLock(n uint32) uint64 { return abi.BuildLock(compiledTemplate, n) }
+//go:wasmexport build_script_pubkey
+func buildScriptPubkey(n uint32) uint64 { return abi.BuildScriptPubkey(template.TemplateConfig, n) }
 
 func main() {}

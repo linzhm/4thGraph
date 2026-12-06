@@ -4,6 +4,8 @@
 
 项目包将已编译的精确 Script、清单及对应 WASM 配对。R1、P-384 和 PELS Counter 各有对应的项目包。
 
+下面的命令使用当前 `4thgraph.project-contract` ABI 构建项目包。要继续使用已有的链上 Script 模板，请在新目录重新构建各项目包并批准新的清单摘要。归档保留发布时的 WASM 模块及清单，供历史复现。
+
 ### 做一次构造测试
 
 以 R1 的普通 ForkID ALL 路径为例。命令读取冻结的 v0.6.0 Script，核对其布局和已批准钱包包中的摘要，并独立编译 WASM。它在内存生成本轮 P-256 密钥，将所选公钥的 HASH160 填入模板并构造合成父交易。宿主核对候选后签名，比较 WASM 与既有参考实现生成的见证字节，再把组装好的交易与实际父交易交给 chain-gang。临时私钥只在签名进程内使用。回执保存公钥、父交易、签后交易以及各用例结果。需要逐项比对材料时，验证器的 `--include-io` 会保存入口的实际输入、期望与返回值。
@@ -25,19 +27,20 @@ python tools/build_project_contract.py pels-counter workspace/counter --verify
 
 用 `python -m pip install -e .` 安装源码检出后，可以使用 `4thg project-contract build` 和 `4thg project-contract verify`。P-384 从 Forth 编译定宽收款承诺的锁，WASM 支持全部 12 种 ForkID 和 Chronicle 付款路径。宿主签名器返回 ASN.1 DER 编码的 P-384 签名。签名型 Chronicle 路径从可信链环境取得 `chronicle_active`。无配对 Chronicle SINGLE 可使用清单批准的 ForkID 伴随原像，此时准备结果包含 `companion: true`。 [P-384 ABI 与构建命令](../projects/p2pkh-p384/docs/spec.zh-CN.md#4thgraph-和钱包-abi)
 
-下面的命令用保存的公开材料重放签后交易。也可对 `smoke.json` 做相同重放。批准值来自仓库中这版 R1 包的清单。可用 `--public-key HEX` 指定本地选定的公开身份。默认实跑及重放的级别均为 `chain-only`，引擎判定中的 `bsv_node` 记录为 `not_run`。
+下面用保存的公开材料重放签后交易。示例使用前文在本地构建的包，计算其清单摘要。核对独立分发的包时，使用本地批准记录中的摘要。也可对 `smoke.json` 做相同重放。可用 `--public-key HEX` 指定本地选定的公开身份。默认实跑及重放的级别均为 `chain-only`，引擎判定中的 `bsv_node` 记录为 `not_run`。
 
 ```sh
+approval="$(sha256sum workspace/holder/manifest.json | cut -d' ' -f1)"
 python tools/verify_project_contract.py workspace/holder/manifest.json \
-  --approved-sha256 38d4a27b01e35821107fdc7d49b2df04320ff406de7c672a78f95598d0bc1f8d \
-  --replay workspace/holder/receipt.json --output workspace/holder-replay.json
+  --approved-sha256 "$approval" --replay workspace/holder/receipt.json \
+  --output workspace/holder-replay.json
 ```
 
 显式选择双引擎时，向上面的验证或重放命令追加 `--with-bsv-node`，并设置隔离 regtest 的 `REGTEST_URL` 和 `REGTEST_COOKIE`。例如下列调用主动启动本地 BSV Node 作一次复核。显式选用后，连接、版本或判定失败都会报告错误。独立合约包的回执覆盖夹具中的 Script 花费，交易入池、入块和正式 MESA 验收须分别取证。
 
 ```sh
 bash tools/verify_node.sh --profile raised -- python tools/verify_project_contract.py \
-  workspace/holder/manifest.json --approved-sha256 38d4a27b01e35821107fdc7d49b2df04320ff406de7c672a78f95598d0bc1f8d \
+  workspace/holder/manifest.json --approved-sha256 "$approval" \
   --replay workspace/holder/receipt.json --with-bsv-node --output workspace/holder-node-replay.json
 ```
 
@@ -46,16 +49,17 @@ bash tools/verify_node.sh --profile raised -- python tools/verify_project_contra
 | 入口 | 实际输入 | 成功输出 | 典型错误 |
 |---|---|---|---|
 | `recognize` | 实际 prevout 的 wire outpoint、金额、锁字节；项目需要的本地公开上下文 | `Match` 和解析出的模板参数。R1 还核对选定公钥确实属于该锁 | `MissingContext`、`NoMatch`、`NotOwned` |
+| `build_script_pubkey`（可选） | 获准模板与定宽参数 | `Built` 和 `script_pubkey`，即输出的原始 Script 字节 | `UnknownTemplate`、`InvalidParameters`、`UnsupportedCapability` |
 | `prepare_spend` | 同一 prevout、候选交易、输入序号与获准路径 | `Prepared`，绑定精确候选摘要、outpoint、输入序号、路径、签名模式、原像和摘要 | `UnsupportedPath`、`InvalidSuccessor`、`CandidateMismatch` |
-| `assemble_unlock` | 同一候选和前序、前一步的材料、宿主返回的授权 | `Assembled` 和该输入的解锁字节 | `CandidateMismatch`、`InvalidAuthorization` |
+| `build_script_sig` | 同一候选和前序、准备材料、签名器返回的公开授权 | `Built` 和 `script_sig`，即该输入完整的原始 Script 字节 | `CandidateMismatch`、`InvalidAuthorization` |
 
-ABI 标识为 `4thgraph.project-contract/1`。请求与回应用 UTF-8 JSON，字节串用十六进制，金额以整数聪计。outpoint 用 32 字节 wire 顺序 txid 加小端 vout。宿主调用 `abi_buffer(n)` 申请线性内存，写入请求后调用相应导出函数，传入长度。64 位返回值的高 32 位是返回区指针，低 32 位是字节数。请求与响应各限 8 MiB。模块的 WASI 环境没有预开放目录。R1 使用宿主提供的 HASH160 原语。[Go 数据类型](../sdk/go/contractabi/contract.go) · [WASM ABI](../sdk/go/contractabi/reactor_wasip1.go) · [运行适配器](../src/fourthgraph/workflow/contract_runtime.mjs)
+ABI 标识为 `4thgraph.project-contract`。请求与回应用 UTF-8 JSON，字节串用十六进制，金额以整数聪计。outpoint 用 32 字节 wire 顺序 txid 加小端 vout。宿主调用 `abi_buffer(n)` 申请线性内存，写入请求后调用相应导出函数，传入长度。64 位返回值的高 32 位是返回区指针，低 32 位是字节数。请求与响应各限 8 MiB。模块的 WASI 环境没有预开放目录。R1 使用宿主提供的 HASH160 原语。[Script 构造 ABI](script-sig-abi.zh-CN.md) · [Go 数据类型](../sdk/go/contractabi/contract.go) · [WASM ABI](../sdk/go/contractabi/reactor_wasip1.go) · [运行适配器](../src/fourthgraph/workflow/contract_runtime.mjs)
 
 `prevout.amount` 必须显式传入整数，0 聪写为 `0`。省略该字段或传入 `null` 时，模块返回 `MissingContext`。
 
 ### 可选的输出构造
 
-`build_lock` 接收获准的 `profile@template_version` 和定宽十六进制参数。已批准的清单在 `optional_exports` 中声明该入口。仓库构建器核对编译产物的槽位元数据，并生成供模块嵌入的 `lock-template.json`。宿主独立填充清单中的槽位，并逐字节核对模块返回的完整 Script。清单未声明或模块未导出时返回 `UnsupportedCapability`。后续花费仍通过必需的 `prepare_spend` 绑定真实上一输出与候选交易。[WASI 辅助函数](../sdk/go/contractabi/template_wasip1.go)
+`build_script_pubkey` 接收获准的 `profile@template_version` 和定宽十六进制参数。已批准的清单在 `optional_exports` 中声明该入口。构建器将原始 `template.script` 字节嵌入模块，另用仅供构建的 `lock-template.json` 记录模板标识、核对过的槽位和 P-384 路径元数据（如适用）。宿主独立填充清单中的槽位，并逐字节核对 `script_pubkey` 返回的完整 Script。后续花费通过 `prepare_spend` 绑定真实上一输出与候选交易。[输出构造 ABI](script-sig-abi.zh-CN.md#build-script-pubkey) · [WASI 辅助函数](../sdk/go/contractabi/template_wasip1.go)
 
 宿主从本地认可的 manifest 摘要起步，检查模块与模板的精确摘要、参数槽和签名锚点。钱包程序从真实父交易取输出，按输入的 outpoint 对齐。宿主独立序列化候选、计算签名覆盖，签名回调可以查看完整父交易、候选、序号、路径与摘要。宿主只替换获准输入的见证，最后由独立验证器复核。收到未知模板时，`NoMatch` 表示这个钱包缺少匹配的项目包，链上有效性由交易验证决定。[宿主](../src/fourthgraph/workflow/project_contract.py)
 

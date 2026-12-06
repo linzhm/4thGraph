@@ -19,6 +19,6 @@
   },
   "fixture": "r1-ordinary",
   "optional_exports": [
-    "build_lock"
+    "build_script_pubkey"
   ]
 }

@@ -4,6 +4,8 @@
 
 A project package pairs exact Script bytes, parameter slots, signing anchors, a fixture set, and a project WASM module. The manifest identifies the build and spending paths. The host opens the package approved by its digest and checks the actual parent output before requesting authorization.
 
+The commands below build packages with the current `4thgraph.project-contract` ABI. Rebuild each project package in a fresh output directory and approve its new manifest digest to use the existing on-chain Script templates. The archives retain the original WASM modules and manifests for historical reproduction.
+
 ```sh
 export PYTHONPATH=src:.
 python3 tools/build_project_contract.py p2pkh-r1 workspace/r1-package --verify
@@ -17,11 +19,11 @@ The R1 package uses the frozen v0.6.0 ordinary-path Script. The builder checks i
 
 The P-384 package compiles its fixed-width owner binding from Forth and exposes all 12 ForkID and Chronicle payment paths. The external signer returns an ASN.1 DER P-384 signature. Signed Chronicle paths take `chronicle_active` from the trusted chain context. An unpaired Chronicle SINGLE may prepare a manifest-approved ForkID companion and returns `companion: true`. [P-384 ABI and build commands](../projects/p2pkh-p384/docs/spec.en.md#4thgraph-and-the-wallet-abi)
 
-The generic ABI exposes `recognize`, `prepare_spend`, and `assemble_unlock`. Supply an explicit integer for `prevout.amount`, including zero. The module returns `MissingContext` when that amount is missing or `null`. R1 and PELS Counter use BIP143 ALL. The neutral settlement bundle pairs one exact lock with BIP143 ALL and Chronicle OTDA ALL. Each settlement path records its authenticated fields, signature anchor, chain context and witness layout. The host recalculates the selected preimage and the verifier replays both paths against the same actual fixture parent. PELS Counter advances modulo 2³². [Commands and failure cases](project-contracts.zh-CN.md) · [Host implementation](../src/fourthgraph/workflow/project_contract.py)
+The project ABI requires `recognize`, `prepare_spend`, and `build_script_sig`. A manifest can declare `build_script_pubkey` as an optional export. Supply an explicit integer for `prevout.amount`, including zero. The module returns `MissingContext` when that amount is missing or `null`. R1 and PELS Counter use BIP143 ALL. The neutral settlement bundle pairs one exact lock with BIP143 ALL and Chronicle OTDA ALL. Each settlement path records its authenticated fields, signature anchor, chain context and witness layout. The host recalculates the selected preimage and the verifier replays both paths against the same actual fixture parent. PELS Counter advances modulo 2³². [Script construction ABI](script-sig-abi.md) · [Commands and failure cases](project-contracts.zh-CN.md) · [Host implementation](../src/fourthgraph/workflow/project_contract.py)
 
 ### Optional output construction
 
-`build_lock` accepts an approved `profile@template_version` and a map of fixed-width hexadecimal parameters. The approved manifest declares it in `optional_exports`. The repository builder checks the compiler's slot metadata and makes the template available to the reactor as `lock-template.json` for embedding. The host independently fills the approved slots and compares the entire returned Script. Missing declarations or exports report `UnsupportedCapability`. A later spend still uses the actual prevout and candidate in the required `prepare_spend` operation. [WASI helper](../sdk/go/contractabi/template_wasip1.go)
+`build_script_pubkey` accepts an approved `profile@template_version` and a map of fixed-width hexadecimal parameters. The approved manifest declares it in `optional_exports`. The builder embeds raw `template.script` bytes and a separate build-only `lock-template.json` with the template identifier, checked slot layout and P-384 path metadata when applicable. The host independently fills the approved slots and compares the complete Script returned in `script_pubkey`. A later spend uses the actual prevout and candidate in `prepare_spend`. [Output construction ABI](script-sig-abi.md#build-script-pubkey) · [WASI helper](../sdk/go/contractabi/template_wasip1.go)
 
 <a name="preimage-constructor"></a>
 

@@ -21,6 +21,8 @@ Script 验证公开输入与固定 IC 点的线性组合，再验证 Groth16 配
 
 ## 复现方法
 
+以下归档发布命令使用提交 `490a77977643033ca2a400a1860de97e3baae492` 的源码。使用当前源码时，先重新构建项目包，再回放。[项目合约构建及回放](docs/verification.zh-CN.md#通用项目合约-abi)
+
 ```sh
 project=projects/groth16-bls12-377
 fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
@@ -53,7 +55,7 @@ python3 "$project/reference/chain_gang_fixture.py" run --output "$out/raw-chain-
 
 ## 开发和钱包接入
 
-通用项目合约 ABI 识别并重建精确锁字节，将准备材料绑定到实际花费候选，并装配证明包。Script 验证证明和按序排列的公开输入。 [ABI 与复现](docs/verification.zh-CN.md#通用项目合约-abi) · [v1 包与回执](versions/v0.6.0/project-abi-v1/index.json) · [旧包](versions/v0.6.0/manifest.json)
+通用项目合约 ABI 识别精确的锁字节，构建 `scriptPubKey`，将准备材料绑定到实际花费候选，并构建携带证明包的 `scriptSig`。Script 验证证明和按序排列的公开输入。[当前 ABI 与复现](docs/verification.zh-CN.md#通用项目合约-abi) · [项目合约归档回执](versions/v0.6.0/project-abi-v1/index.json) · [Groth16 模板包](versions/v0.6.0/manifest.json)
 
 ## 完整交易与栈测量
 

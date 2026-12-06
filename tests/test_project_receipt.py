@@ -15,17 +15,13 @@ from unittest.mock import patch
 from fourthgraph.benchmark.validation import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.transaction import Input, Transaction
 from fourthgraph.compiler.source import SourceCompiler
+from tools.build_project_contract import build
 from tools import verify_project_contract as verifier
 
 
 ROOT = Path(__file__).resolve().parents[1]
 R1 = ROOT / "projects/p2pkh-r1/versions/v0.6.0/contract"
 COUNTER = ROOT / "projects/pels-counter/versions/v0.1.0/contract"
-
-
-def read_bundle(directory):
-    manifest = directory / "manifest.json"
-    return manifest, sha256(manifest.read_bytes()).hexdigest(), json.loads((directory / "receipt.json").read_bytes())
 
 
 def integration_available():
@@ -35,10 +31,33 @@ def integration_available():
         return False
 
 
+@unittest.skipUnless(os.environ.get("GO") and shutil.which("node"), "requires GO and Node WASI runtime")
 class ProjectReceiptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temporary = TemporaryDirectory()
+        cls.addClassCleanup(temporary.cleanup)
+        cls.current = {archive: Path(temporary.name) / project
+                       for archive, project in ((R1, "p2pkh-r1"), (COUNTER, "pels-counter"))}
+        for archive, output in cls.current.items():
+            build(output.name, output)
+
+    def read_bundle(self, archive):
+        manifest = self.current[archive] / "manifest.json"
+        approval = sha256(manifest.read_bytes()).hexdigest()
+        package = json.loads(manifest.read_bytes())
+        receipt = json.loads((archive / "receipt.json").read_bytes())
+        self.assertEqual(package["script"]["sha256"], receipt["template_sha256"])
+        self.assertEqual((manifest.parent / package["script"]["file"]).read_bytes(),
+                         (archive / "template.script").read_bytes())
+        # The archived transactions are replay inputs. Set the bindings for the fresh module and case file.
+        receipt.update(manifest_sha256=approval, module_sha256=package["module"]["sha256"],
+                       fixture_sha256=package["fixtures"]["sha256"])
+        return manifest, approval, receipt
+
     @unittest.skipUnless(integration_available(), "requires pinned chain-gang and Node WASI runtime")
     def test_counter_wrap_matches_the_published_lock(self):
-        manifest, approval, _ = read_bundle(COUNTER)
+        manifest, approval, _ = self.read_bundle(COUNTER)
         host = verifier.ProjectContract(manifest, approval)
         project = ROOT / "projects/pels-counter"
         reference = run_path(str(project / "pels_counter.py"))
@@ -55,9 +74,8 @@ class ProjectReceiptTests(unittest.TestCase):
                             lambda tx: verifier.chain_verdict(tx, (parent,)))
         self.assertEqual(actual, reference_spend)
 
-    @unittest.skipUnless(shutil.which("node"), "requires Node WASI runtime")
     def test_r1_abi_requires_an_explicit_prevout_amount(self):
-        manifest, approval, receipt = read_bundle(R1)
+        manifest, approval, receipt = self.read_bundle(R1)
         host = verifier.ProjectContract(manifest, approval)
         row = receipt["steps"][0]
         parent = Transaction.parse(bytes.fromhex(row["parent_tx"]))
@@ -74,7 +92,7 @@ class ProjectReceiptTests(unittest.TestCase):
                 result = host.call("prepare_spend", {**request, "prevout": prevout})
                 self.assertEqual(result["status"], "MissingContext")
                 self.assertNotIn("prepared", result)
-                self.assertNotIn("unlock", result)
+                self.assertNotIn("script_sig", result)
 
         zero_parent = replace(parent, outputs=(replace(parent.outputs[0], value=0),))
         zero_candidate = replace(candidate, inputs=(replace(candidate.inputs[0], txid=zero_parent.txid_wire()),),
@@ -83,7 +101,7 @@ class ProjectReceiptTests(unittest.TestCase):
 
     @unittest.skipUnless(integration_available(), "requires pinned chain-gang and Node WASI runtime")
     def test_cli_defaults_to_chain_gang_and_honors_node_opt_in(self):
-        manifest, approval, _ = read_bundle(R1)
+        manifest, approval, _ = self.read_bundle(R1)
         env = os.environ.copy()
         env.pop("REGTEST_URL", None)
         env.pop("REGTEST_COOKIE", None)
@@ -115,10 +133,10 @@ class ProjectReceiptTests(unittest.TestCase):
         return diagnostic
 
     def test_manifest_approval_and_receipt_bindings(self):
-        manifest, approval, receipt = read_bundle(R1)
+        manifest, approval, receipt = self.read_bundle(R1)
         with self.assertRaisesRegex(verifier.ContractError, "local approval"):
             verifier.replay_receipt(manifest, "0" * 64, receipt)
-        for field in ("profile", "template", "path", "module_sha256", "template_sha256", "fixture_sha256"):
+        for field in ("manifest_sha256", "profile", "template", "path", "module_sha256", "template_sha256", "fixture_sha256"):
             with self.subTest(field=field):
                 changed = {**receipt, field: "invalid"}
                 diagnostic = self.assert_rejected("receipt_binding_mismatch", manifest, approval, changed)
@@ -129,7 +147,7 @@ class ProjectReceiptTests(unittest.TestCase):
             self.assert_rejected("owner_mismatch", manifest, approval, receipt)
 
     def test_incomplete_or_malformed_steps(self):
-        manifest, approval, receipt = read_bundle(COUNTER)
+        manifest, approval, receipt = self.read_bundle(COUNTER)
         for steps in (None, [], receipt["steps"][:1], receipt["steps"] * 2):
             self.assert_rejected("step_count_mismatch", manifest, approval, {**receipt, "steps": steps})
         for field, value, status in (("raw_tx", None, "invalid_receipt"), ("parent_tx", "00", "invalid_transaction"),
@@ -143,7 +161,7 @@ class ProjectReceiptTests(unittest.TestCase):
                 self.assertEqual(diagnostic["field"], field)
 
     def test_actual_candidate_amount_must_match_fixture_even_with_matching_metadata(self):
-        manifest, approval, receipt = read_bundle(COUNTER)
+        manifest, approval, receipt = self.read_bundle(COUNTER)
         row = receipt["steps"][0]
         parent = Transaction.parse(bytes.fromhex(row["parent_tx"]))
         transaction = Transaction.parse(bytes.fromhex(row["raw_tx"]))
@@ -165,7 +183,7 @@ class ProjectReceiptTests(unittest.TestCase):
              patch.object(verifier.ProjectContract, "spend", side_effect=AssertionError("must not call signer")), \
              patch.object(verifier.ProjectContract, "call", new=public_call):
             for directory, count in ((R1, 1), (COUNTER, 2)):
-                manifest, approval, receipt = read_bundle(directory)
+                manifest, approval, receipt = self.read_bundle(directory)
                 receipt.update(status="failed", node_version="bogus", cases=[], chain_gang={"commit": "bogus"})
                 pubkey = bytes.fromhex(receipt["public_key"]) if directory == R1 else None
                 report = verifier.replay_receipt(manifest, approval, receipt, public_key=pubkey)
@@ -176,7 +194,7 @@ class ProjectReceiptTests(unittest.TestCase):
 
     @unittest.skipUnless(integration_available(), "requires pinned chain-gang and Node WASI runtime")
     def test_tampered_signature_with_recalculated_metadata_reaches_engine(self):
-        manifest, approval, receipt = read_bundle(R1)
+        manifest, approval, receipt = self.read_bundle(R1)
         row = receipt["steps"][0]
         parent = Transaction.parse(bytes.fromhex(row["parent_tx"]))
         transaction = Transaction.parse(bytes.fromhex(row["raw_tx"]))
@@ -189,7 +207,7 @@ class ProjectReceiptTests(unittest.TestCase):
 
     @unittest.skipUnless(integration_available(), "requires pinned chain-gang and Node WASI runtime")
     def test_counter_parent_must_be_actual_previous_transaction(self):
-        manifest, approval, receipt = read_bundle(COUNTER)
+        manifest, approval, receipt = self.read_bundle(COUNTER)
         first, second = receipt["steps"]
         second["parent_tx"] = first["parent_tx"]
         diagnostic = self.assert_rejected("phase_mismatch", manifest, approval, receipt)
@@ -199,13 +217,13 @@ class ProjectReceiptTests(unittest.TestCase):
     def test_fixture_failure_cli_has_bounded_machine_diagnostics(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
-            shutil.copytree(COUNTER, root / "bundle")
-            manifest, _, _ = read_bundle(root / "bundle")
+            shutil.copytree(self.current[COUNTER], root / "bundle")
+            manifest = root / "bundle" / "manifest.json"
             package = json.loads(manifest.read_bytes())
             fixture = manifest.parent / package["fixtures"]["file"]
             cases = json.loads(fixture.read_bytes())
-            case = next(case for case in cases["cases"] if case["id"] == "assemble")
-            case["expect"]["unlock"] = "00" * 4096
+            case = next(case for case in cases["cases"] if case["id"] == "build-script-sig")
+            case["expect"]["script_sig"] = "00" * 4096
             raw = json.dumps(cases).encode()
             fixture.write_bytes(raw)
             package["fixtures"].update(sha256=sha256(raw).hexdigest(), bytes=len(raw))
@@ -221,6 +239,6 @@ class ProjectReceiptTests(unittest.TestCase):
             self.assertEqual(report, json.loads(output.read_bytes()))
             self.assertEqual(report["status"], "failed")
             failure = report["diagnostic"]
-            self.assertEqual((failure["case_id"], failure["entry"]), ("assemble", "assemble_unlock"))
+            self.assertEqual((failure["case_id"], failure["entry"]), ("build-script-sig", "build_script_sig"))
             self.assertEqual(failure["expected"]["status"], failure["actual"]["status"])
-            self.assertNotEqual(failure["expected"]["unlock"]["sha256"], failure["actual"]["unlock"]["sha256"])
+            self.assertNotEqual(failure["expected"]["script_sig"]["sha256"], failure["actual"]["script_sig"]["sha256"])

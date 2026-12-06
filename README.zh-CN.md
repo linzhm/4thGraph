@@ -129,7 +129,7 @@ PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol experiment capabilitie
 
 ## 用 WASM ABI 组装交易
 
-钱包通过同一套接口调用已批准的合约包。用 `recognize` 识别锁，`prepare_spend` 将实际上一个输出绑定到候选交易，`assemble_unlock` 组装签名或证明数据。支持 `build_lock` 的包也能按声明的参数构造输出。**WASM 负责组装，比特币 Script 决定花费是否有效。** [WASM ABI v1 与回放指南](docs/project-contracts.zh-CN.md)
+钱包通过同一套接口调用已批准的合约包。`recognize` 识别锁，`prepare_spend` 将真实上一输出绑定到候选交易，`build_script_sig` 编码单个输入的 Script。项目包可通过 `build_script_pubkey` 将声明的参数填入输出模板。独立的 Script 验证使用组装后的整笔交易及其实际父交易。[项目 WASM ABI 与复放指南](docs/project-contracts.zh-CN.md)
 
 每个 Groth16 verifier 发布包固定电路、验证密钥与公开输入顺序；新证明和公开值复用同一把锁。[通用 verifier 规范](https://github.com/linzhm/4thGraph/issues/164) · [BLS12-381 开发](https://github.com/linzhm/4thGraph/issues/166) · [BLS12-377 开发](https://github.com/linzhm/4thGraph/issues/167) · [BW6-761 开发](https://github.com/linzhm/4thGraph/issues/165)。这些 issue 跟踪交付，不代表各包均已发布或已支持递归溯源。
 

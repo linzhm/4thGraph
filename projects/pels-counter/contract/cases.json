@@ -64,7 +64,7 @@
     },
     {
       "id": "unexpected-authorization",
-      "entry": "assemble_unlock",
+      "entry": "build_script_sig",
       "patch": {
         "authorizations": [
           "00"
@@ -75,11 +75,11 @@
       }
     },
     {
-      "id": "assemble",
-      "entry": "assemble_unlock",
+      "id": "build-script-sig",
+      "entry": "build_script_sig",
       "expect": {
-        "status": "Assembled",
-        "unlock": "$expected_unlock"
+        "status": "Built",
+        "script_sig": "$expected_unlock"
       }
     },
     {

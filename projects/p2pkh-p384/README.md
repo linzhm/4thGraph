@@ -67,7 +67,7 @@ P-384 adds 17,413 B per new output in this comparison. The v0.3.0 signature payl
 
 Select `p2pkh-p384` and pin `v0.3.0` in the unified wallet SDK. Before signing, the calling wallet verifies the actual prevout, recognizes its template, and checks recipient, amount, change, fee and sighash against the approved payment. The external signer returns a DER P-384 signature. The SDK can also spend existing v0.1.0 and v0.2.0 outputs by recognizing the actual script. [SDK quickstart](docs/sdk.en.md#quickstart)
 
-WASM callers can use `build_lock`, `recognize`, `prepare_spend` and `assemble_unlock` with the approved versioned manifest. The ABI uses a literal preimage. SDK preimage reconstruction is available for eligible Chronicle v2 spends. [ABI integration](docs/spec.en.md#4thgraph-and-the-wallet-abi)
+WASM callers can use `build_script_pubkey`, `recognize`, `prepare_spend` and `build_script_sig` with an approved manifest from a fresh project build. The ABI uses a literal preimage. SDK preimage reconstruction is available for eligible Chronicle v2 spends. [ABI integration](docs/spec.en.md#4thgraph-and-the-wallet-abi)
 
 ## Complete transactions and stack measurements
 

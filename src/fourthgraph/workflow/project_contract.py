@@ -12,9 +12,11 @@ from fourthgraph.bsv.spend_authorization import prepare_authorization
 from fourthgraph.bsv.transaction import CHRONICLE, SIGHASH_SINGLE, SIGHASH_TYPES, Input, hash256, preimage_forkid, preimage_otda
 
 
-ABI = "4thgraph.project-contract/1"
+ABI = "4thgraph.project-contract"
 MAX_ABI_BYTES = 8 * 1024 * 1024
 SETTLEMENT_FIELDS = ("version", "outpoint", "sequence", "outputs", "locktime")
+REQUIRED_METHODS = ("recognize", "prepare_spend", "build_script_sig")
+OPTIONAL_METHODS = ("build_script_pubkey",)
 
 
 class ContractError(ValueError):
@@ -66,20 +68,29 @@ class ProjectContract:
             raise ContractError("UnapprovedManifest", "manifest differs from local approval")
         self.digest = approved_digest
         self.package = json.loads(raw)
-        if self.package["abi"] != ABI:
+        if not isinstance(self.package, dict):
+            raise ContractError("InvalidManifest", "manifest must be a JSON object")
+        if self.package.get("abi") != ABI:
             raise ContractError("UnsupportedABI", "unknown project contract ABI")
-        self.max_signature_bytes = self.package.get("signer", {}).get("max_signature_bytes")
+        signer = self.package.get("signer", {})
+        if not isinstance(signer, dict):
+            raise ContractError("InvalidManifest", "manifest signer must be an object")
+        self.max_signature_bytes = signer.get("max_signature_bytes")
         if self.max_signature_bytes is not None and (
                 type(self.max_signature_bytes) is not int or not 0 < self.max_signature_bytes <= MAX_ABI_BYTES // 2):
             raise ContractError("InvalidManifest", "max_signature_bytes must fit the ABI request")
         optional = self.package.get("optional_exports", [])
-        if not isinstance(optional, list) or any(not isinstance(name, str) for name in optional):
-            raise ContractError("InvalidManifest", "optional_exports must be an array of names")
+        if (not isinstance(optional, list) or any(name not in OPTIONAL_METHODS for name in optional)
+                or len(set(optional)) != len(optional)):
+            raise ContractError("InvalidManifest", "optional_exports must list supported optional exports without duplicates")
         self.optional_exports = frozenset(optional)
+        paths = self.package.get("paths")
+        if not isinstance(paths, dict) or any(not isinstance(rule, dict) for rule in paths.values()):
+            raise ContractError("InvalidManifest", "manifest paths must map path names to objects")
         self.module = checked_file(path.parent, self.package["module"])
         self.template = checked_file(path.parent, self.package["script"]).read_bytes()
         parameters = self.package["parameters"]
-        if "build_lock" in self.optional_exports:
+        if "build_script_pubkey" in self.optional_exports:
             parameters = validated_template_slots(parameters, len(self.template))
         self.slots = sorted((s["offset"], s["offset"]+s["length"]) for s in parameters)
         end = 0
@@ -88,7 +99,7 @@ class ProjectContract:
                 raise ContractError("InvalidManifest", "overlapping or out-of-range parameter layout")
             end = stop
         boundaries = {0} | {row["offset"]+1 for row in script_listing(self.template) if row["op"]=="OP_CODESEPARATOR"}
-        for rule in self.package["paths"].values():
+        for rule in paths.values():
             offset = rule["script_code_offset"]
             mode = rule["mode"]
             signatures = rule["signatures"]
@@ -118,10 +129,10 @@ class ProjectContract:
             checked_file(path.parent, self.package[field])
 
     def call(self, method, request):
-        if method not in ("recognize","prepare_spend","assemble_unlock", "build_lock"):
+        if method not in (*REQUIRED_METHODS, *OPTIONAL_METHODS):
             raise ContractError("InvalidRequest", "unknown ABI entry")
-        if method == "build_lock" and method not in self.optional_exports:
-            return {"status": "UnsupportedCapability", "detail": "manifest does not declare build_lock"}
+        if method in OPTIONAL_METHODS and method not in self.optional_exports:
+            return {"status": "UnsupportedCapability", "detail": f"manifest does not declare {method}"}
         runner = Path(__file__).with_name("contract_runtime.mjs")
         payload = json.dumps(request)
         if len(payload) > MAX_ABI_BYTES:
@@ -134,10 +145,10 @@ class ProjectContract:
         except (subprocess.SubprocessError, OSError, ValueError) as exc:
             raise ContractError("ModuleFailure", f"{method}: {exc}") from exc
 
-    def build_lock(self, template, params):
-        """Build an output and verify the module's bytes against the approved template."""
-        if "build_lock" not in self.optional_exports:
-            raise ContractError("UnsupportedCapability", "manifest does not declare build_lock")
+    def build_script_pubkey(self, template, params):
+        """Build and check the output Script using an approved constructor."""
+        if "build_script_pubkey" not in self.optional_exports:
+            raise ContractError("UnsupportedCapability", "manifest does not declare build_script_pubkey")
         identifier = self.package["profile"] + "@" + self.package["template_version"]
         if template != identifier:
             raise ContractError("UnknownTemplate", "template differs from approved manifest")
@@ -155,17 +166,17 @@ class ProjectContract:
             if len(value) != length:
                 raise ContractError("InvalidParameters", "parameters must be fixed-width hex strings")
             expected[start:start + length] = value
-        result = self.call("build_lock", {"template": template, "params": params})
+        result = self.call("build_script_pubkey", {"template": template, "params": params})
         if not isinstance(result, dict) or not isinstance(result.get("status"), str):
-            raise ContractError("InvalidResult", "build_lock must return a result object")
+            raise ContractError("InvalidResult", "build_script_pubkey must return a result object")
         if result["status"] != "Built":
-            raise ContractError(result["status"], result.get("detail", "build_lock failed"))
+            raise ContractError(result["status"], result.get("detail", "build_script_pubkey failed"))
         try:
-            built = unhexlify(result["lock"])
+            built = unhexlify(result["script_pubkey"])
         except (KeyError, TypeError, ValueError) as error:
-            raise ContractError("InvalidResult", "build_lock must return hexadecimal bytes") from error
+            raise ContractError("InvalidResult", "build_script_pubkey must return hexadecimal script_pubkey bytes") from error
         if built != expected:
-            raise ContractError("InvalidResult", "module lock differs from approved template and parameters")
+            raise ContractError("InvalidResult", "module scriptPubKey differs from approved template and parameters")
         return built
 
     def matches(self, lock):
@@ -238,25 +249,41 @@ class ProjectContract:
             raise ContractError("CandidateMismatch", "module signing materials differ from host computation")
         return expected
 
+    def build_script_sig(self, parent, tx, index, path, pubkey=b"", *, authorizations=(), chronicle_active=False):
+        """Build the selected input's raw scriptSig from fixed public authorizations."""
+        prepared = self.prepare(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
+        request = self.request(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
+        return self._build_script_sig(request, prepared, authorizations)
+
+    def _build_script_sig(self, request, prepared, authorizations):
+        if not isinstance(authorizations, (list, tuple)) or any(not isinstance(item, bytes) for item in authorizations):
+            raise ContractError("InvalidAuthorization", "authorizations must be a sequence of bytes")
+        if self.max_signature_bytes is not None and any(len(item) > self.max_signature_bytes for item in authorizations):
+            raise ContractError("InvalidSignature", "signature exceeds the approved maximum size")
+        request = {**request, "prepared": prepared, "authorizations": [item.hex() for item in authorizations]}
+        result = self.call("build_script_sig", request)
+        if not isinstance(result, dict) or not isinstance(result.get("status"), str):
+            raise ContractError("InvalidResult", "build_script_sig must return a result object")
+        if result["status"] != "Built":
+            raise ContractError(result["status"], result.get("detail", "build_script_sig failed"))
+        try:
+            return unhexlify(result["script_sig"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ContractError("InvalidResult", "build_script_sig must return hexadecimal script_sig bytes") from error
+
     def spend(self, parent, tx, index, path, pubkey, authorize, verify, *, chronicle_active=False):
         """Authorize this concrete candidate, then independently check the completed transaction."""
         prepared = self.prepare(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
         rule = self.package["paths"][path]
-        request = {**self.request(parent, tx, index, path, pubkey, chronicle_active=chronicle_active),
-                   "prepared": prepared, "authorizations": []}
+        request = self.request(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
+        authorizations = ()
         if rule["signatures"]:
             if self.max_signature_bytes is not None:
-                envelope = {**request, "authorizations": ["00" * self.max_signature_bytes]}
+                envelope = {**request, "prepared": prepared, "authorizations": ["00" * self.max_signature_bytes]}
                 if len(json.dumps(envelope)) > MAX_ABI_BYTES:
-                    raise ContractError("RequestTooLarge", "assemble_unlock request exceeds the ABI message limit")
-            signature = authorize(parent, tx, index, path, bytes.fromhex(prepared["digest"]))
-            if self.max_signature_bytes is not None and len(signature) > self.max_signature_bytes:
-                raise ContractError("InvalidSignature", "signature exceeds the approved maximum size")
-            request["authorizations"] = [signature.hex()]
-        result = self.call("assemble_unlock", request)
-        if result["status"] != "Assembled":
-            raise ContractError(result["status"], result.get("detail", "assembly failed"))
-        signed = tx.with_script(index, bytes.fromhex(result["unlock"]))
+                    raise ContractError("RequestTooLarge", "scriptSig builder request exceeds the ABI message limit")
+            authorizations = (authorize(parent, tx, index, path, bytes.fromhex(prepared["digest"])),)
+        signed = tx.with_script(index, self._build_script_sig(request, prepared, authorizations))
         if not verify(signed):
             raise ContractError("VerificationFailed", "independent verification rejected the spend")
         return signed

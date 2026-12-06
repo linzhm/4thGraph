@@ -21,6 +21,8 @@ Script verifies the public-input linear combination of fixed IC points and check
 
 ## Reproduce the checks
 
+Run the archived release commands below from checkout `490a77977643033ca2a400a1860de97e3baae492`. For current source, build and replay a fresh package. [Project contract instructions](docs/verification.en.md#common-project-contract-abi)
+
 ```sh
 project=projects/groth16-bls12-377
 fixture="$project/versions/v0.5.0/arity-evidence/five-input-fixture.json"
@@ -53,7 +55,7 @@ The verifier uses the exact circuit-specific verification key (VK) and ordered p
 
 ## Developer and wallet integration
 
-The common project contract ABI recognizes the exact lock, rebuilds it, binds preparation to the actual spend candidate and assembles the proof packet. Script verifies the proof and its ordered public inputs. [ABI and reproduction](docs/verification.en.md#common-project-contract-abi) · [v1 packages and receipts](versions/v0.6.0/project-abi-v1/index.json) · [Legacy packages](versions/v0.6.0/manifest.json)
+The project contract ABI recognizes the exact lock, builds `scriptPubKey`, binds preparation to the actual spend candidate and constructs a `scriptSig` carrying the proof packet. Script verifies the proof and its ordered public inputs. [Current ABI and reproduction](docs/verification.en.md#common-project-contract-abi) · [Archived project-contract receipts](versions/v0.6.0/project-abi-v1/index.json) · [Groth16 template packages](versions/v0.6.0/manifest.json)
 
 ## Complete transactions and stack measurements
 
