@@ -1,0 +1,130 @@
+"""Check receipt plans against exact current wire data and ordered parents."""
+
+from dataclasses import replace
+from hashlib import sha256
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import Mock, patch
+
+try:
+    from shared.token_foundry import AcceptedOutput, MissingReceiptPrerequisite, PrepareReceipt, ReuseVerifiedReceipt
+except ModuleNotFoundError as error:
+    if error.name not in ("shared", "shared.token_foundry"):
+        raise
+    raise unittest.SkipTest("provide the Foundry v1 SDK to exercise receipt planning") from error
+
+from fourthgraph.bsv.spend import UTXO
+from fourthgraph.bsv.transaction import Outpoint, Output, hash256
+
+from lineage import receipt_claim
+from lineage_foundry import (
+    IncomingReceiptMaterial, ManagedReceiptExpectation, encode_receipt_packet, receipt_adapter, receipt_pin,
+)
+from lineage_renewal import renewal_claim
+from lineage_risc0 import ReceiptReport, Risc0Verifier
+from managed_controls import FEE_SATS, PACKET, ManagedFixture
+from projects.coloroot.protocol.managed import prepare_transfer
+
+
+class LineageFoundryTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = ManagedFixture()
+        self.policy = self.fixture.policy
+        self.base = b"b" * 32
+        self.renewal = b"r" * 32
+        self.verifier = Risc0Verifier(Path(sys.executable).resolve())
+        self.pin = receipt_pin(self.policy, self.verifier, base_image_id=self.base, renewal_image_id=self.renewal)
+        left = self.fixture.funding("left", self.fixture.token("alice", sats=4_000))
+        right = self.fixture.funding("right", self.fixture.token("bob", sats=6_000))
+        sponsor = self.fixture.funding("merge sponsor", Output(50_000, self.fixture.sponsor_lock))
+        successor = prepare_transfer(
+            policy=self.policy, token_inputs=(UTXO(left, 0), UTXO(right, 0)),
+            token_outputs=(self.fixture.token("alice", sats=10_000),), sponsor=UTXO(sponsor, 0),
+            companion=UTXO(self.fixture.batch, 1), fee_sats=FEE_SATS, sponsor_key=self.fixture.keys.public["settle"],
+            companion_key=self.fixture.keys.public["review"],
+        )
+        self.tx = successor.assemble(
+            holder_signatures=tuple(self.fixture.sign(item, role)
+                                    for item, role in zip(successor.holder_requests, ("alice", "bob"), strict=True)),
+            sponsor_signature=self.fixture.sign(successor.sponsor_request, "settle"),
+            companion_signature=self.fixture.sign(successor.companion_request, "review"),
+            proof_packet=PACKET, proof_public_signals=successor.public_signals,
+        )
+        self.headers = {}
+        self.parents = (left, right)
+        self.predecessors = {
+            f"{tx.txid()}:0": (f"proof:{i}", encode_receipt_packet(tx.serialize(), self.inclusion(tx, i + 10),
+                                                                    f"fixture:{i}".encode(), renewed=bool(i)))
+            for i, tx in enumerate(self.parents)
+        }
+        self.incoming = IncomingReceiptMaterial("in:wire", self.tx.serialize(), "in:inclusion", self.inclusion(self.tx, 12))
+        self.accepted = AcceptedOutput(f"{self.tx.txid()}:0", sha256(self.tx.outputs[0].serialize()).hexdigest(),
+                                       self.pin.profile_sha256)
+
+    def inclusion(self, tx, height):
+        header = bytes(36) + tx.txid_wire() + bytes(12)
+        self.headers[height] = hash256(header)[::-1].hex()
+        return {"height": height, "index": 0, "leaf_count": 1, "siblings": [], "header": header.hex(),
+                "block_hash": self.headers[height], "txid": tx.txid()}
+
+    def adapter(self, **overrides):
+        configuration = {
+            "approved": self.pin, "verifier": self.verifier, "base_image_id": self.base,
+            "renewal_image_id": self.renewal, "headers": self.headers, "trusted_tip_height": 12,
+            "trusted_tip_hash": self.headers[12], "lookup_incoming": lambda _: self.incoming,
+            "lookup_predecessor": self.predecessors.get,
+            "expectations": {self.accepted.outpoint: ManagedReceiptExpectation(
+                10_000, self.fixture.keys.public["alice"], False,
+            )},
+        }
+        return receipt_adapter(self.policy, **{**configuration, **overrides})
+
+    @staticmethod
+    def checked_fixture(verifier, path, image, journal):
+        return ReceiptReport(image.hex(), journal.hex(), path.stat().st_size, 0)
+
+    def test_plans_only_after_verifying_actual_predecessors_in_vin_order(self):
+        lookup = Mock(side_effect=self.predecessors.get)
+        with patch("lineage_risc0.verify_receipt", side_effect=self.checked_fixture) as verify:
+            selection = self.adapter(lookup_predecessor=lookup).prepare_received_output(self.accepted)
+        self.assertEqual(selection, PrepareReceipt(self.accepted, ("in:wire", "in:inclusion", "proof:0", "proof:1")))
+        left, right = self.parents
+        self.assertEqual([call.args[0] for call in lookup.call_args_list], [f"{item.txid()}:0" for item in self.parents])
+        self.assertEqual([call.args[2:] for call in verify.call_args_list], [
+            (self.base, receipt_claim(self.policy, Outpoint(left.txid_wire(), 0), left.outputs[0])),
+            (self.renewal, renewal_claim(policy=self.policy, target=Outpoint(right.txid_wire(), 0), output=right.outputs[0],
+                                         renewal_image_id=self.renewal, base_image_id=self.base)),
+        ])
+
+    def test_missing_and_substituted_predecessor(self):
+        left, right = (f"{item.txid()}:0" for item in self.parents)
+        adapter = self.adapter(lookup_predecessor={left: self.predecessors[left]}.get)
+        self.assertEqual(adapter.prepare_received_output(self.accepted),
+                         MissingReceiptPrerequisite(self.accepted, (f"local:verified-cr04-receipt:{right}",)))
+        with patch("lineage_risc0.verify_receipt") as verifier:
+            with self.assertRaisesRegex(ValueError, "does not match the expected outpoint"):
+                self.adapter(lookup_predecessor=lambda _: self.predecessors[right]).prepare_received_output(self.accepted)
+            verifier.assert_not_called()
+
+    def test_checks_local_target_before_resolving_predecessor_receipts(self):
+        lookup = Mock()
+        with self.assertRaisesRegex(ValueError, "exact accepted CR04 output"):
+            self.adapter(lookup_predecessor=lookup).prepare_received_output(replace(self.accepted, output_sha256="0" * 64))
+        with self.assertRaisesRegex(ValueError, "not in the locally trusted active chain"):
+            source = replace(self.incoming, inclusion={**self.incoming.inclusion, "block_hash": "0" * 64})
+            self.adapter(lookup_incoming=lambda _: source, lookup_predecessor=lookup).prepare_received_output(self.accepted)
+        lookup.assert_not_called()
+
+    def test_rechecks_cached_proof_without_requesting_other_material(self):
+        packet = encode_receipt_packet(self.tx.serialize(), self.incoming.inclusion, b"fixture:current", renewed=True)
+        fetch = Mock()
+        with patch("lineage_risc0.verify_receipt", side_effect=self.checked_fixture) as verify:
+            adapter = self.adapter(lookup_receipt=lambda _: ("cached", packet), lookup_incoming=fetch, lookup_predecessor=fetch)
+            self.assertEqual(adapter.prepare_received_output(self.accepted), ReuseVerifiedReceipt(self.accepted, "cached"))
+        fetch.assert_not_called()
+        verify.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

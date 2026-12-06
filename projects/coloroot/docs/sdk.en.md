@@ -31,6 +31,8 @@ The CR04 native adapter registers `prepare` and `assemble` for `freeze` and `unf
 
 The same approved CR04 configuration provides `issue` and `transfer` through those phases. Issuance requests the `issuer` and `sponsor` signatures. Transfer requests `holder-0`, optional `holder-1`, `sponsor` and `verifier` in actual input order. These operations return all token successor outpoints in order. Receipt validation uses independently approved guests and an adopted chain tip. The Foundry receipt planner can immediately reuse the verified receipt for the exact accepted output. [Lifecycle replay](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts)
 
+The wallet calls `enqueue_received_receipt` immediately after committing acceptance. The current output's receipt job uses the incoming finalized transaction, its inclusion evidence and actual predecessor receipts. Reuse any verified current receipt; start the renewal worker when the prerequisites are available. The wallet can choose and revise the recipient, amount, ordinary sponsor and fee later. The Groth16 settlement proof for that spend remains bound to its actual candidate. [Receipt-first replay](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
+
 ## v0.1.4 reference and archive interfaces
 
 | Operation | Current behavior |

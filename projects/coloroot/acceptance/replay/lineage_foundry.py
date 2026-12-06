@@ -1,4 +1,4 @@
-"""Verify CR04 receipts under locally approved proof and active-header pins."""
+"""Verify and plan CR04 receipts under locally approved proof and header pins."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -9,15 +9,17 @@ from re import fullmatch
 from tempfile import TemporaryDirectory
 
 from fourthgraph.bsv.script import is_compressed_public_key
+from fourthgraph.bsv.transaction import Outpoint
 from shared.token_foundry import (
     AcceptedOutput, Adapter, AdapterPin, Inclusion, MissingReceiptPrerequisite, Operation,
-    Phase, ReceiptEvidence, ReuseVerifiedReceipt,
+    Phase, PrepareReceipt, ReceiptEvidence, ReuseVerifiedReceipt,
 )
 
-from lineage import MAX_WITNESS_BYTES, verify_confirmed_receipt
-from lineage_renewal import _checked_images
+from lineage import MAX_TX_BYTES, MAX_WITNESS_BYTES, check_batch_companion, verify_confirmed_receipt
+from lineage_inclusion import verify_lineage_inclusion
+from lineage_renewal import BASE, RECURSIVE, ParentReceiptClaim, _checked_images, encode_renewal_witness
 from lineage_risc0 import Risc0Verifier
-from projects.coloroot.protocol.managed import ManagedSettlementPolicy, managed_script_code
+from projects.coloroot.protocol.managed import ManagedSettlementPolicy, managed_script_code, open_managed_token
 from projects.coloroot.protocol.profile import parse_outpoint
 
 
@@ -31,6 +33,16 @@ class ManagedReceiptExpectation:
         if (type(self.satoshis) is not int or self.satoshis <= 0 or type(self.frozen) is not bool
                 or not is_compressed_public_key(self.owner)):
             raise ValueError("expected a positive CR04 amount, compressed holder and boolean frozen state")
+
+
+@dataclass(frozen=True)
+class IncomingReceiptMaterial:
+    """Locally resolved wire transaction and inclusion data for one receipt job."""
+
+    transaction_ref: str
+    raw_tx: bytes
+    inclusion_ref: str
+    inclusion: Mapping
 
 
 def _verifier_digest(verifier: Risc0Verifier) -> str:
@@ -68,12 +80,28 @@ def _packet_bytes(value):
     return raw
 
 
+def _decode_packet(packet):
+    if type(packet) is not bytes or not packet or len(packet) > MAX_WITNESS_BYTES:
+        raise ValueError("expected a bounded raw CR04 receipt packet")
+    data = json.loads(packet)
+    if not isinstance(data, dict) or type(data.get("renewed")) is not bool:
+        raise ValueError("expected an explicit CR04 receipt kind")
+    return _packet_bytes(data["transaction"]), data["inclusion"], _packet_bytes(data["proof"]), data["renewed"]
+
+
 def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, verifier: Risc0Verifier,
                     base_image_id: bytes, renewal_image_id: bytes, headers: Mapping[int, str],
                     trusted_tip_height: int, trusted_tip_hash: str,
                     expectations: Mapping[str, ManagedReceiptExpectation],
-                    lookup_receipt: Callable[[AcceptedOutput], tuple[str, bytes] | None] | None = None) -> Adapter:
-    """Expose regtest receipt verification and optional local receipt reuse."""
+                    lookup_receipt: Callable[[AcceptedOutput], tuple[str, bytes] | None] | None = None,
+                    lookup_incoming: Callable[[AcceptedOutput], IncomingReceiptMaterial | None] | None = None,
+                    lookup_predecessor: Callable[[str], tuple[str, bytes] | None] | None = None) -> Adapter:
+    """Verify regtest receipts and opt into reuse or preparation from local data.
+
+    Preparation references list the exact incoming wire and inclusion record,
+    followed by verified predecessor packets in actual colored input order.
+    The host uses those references to execute the receipt job for this output.
+    """
     active = dict(headers)
     expected = dict(expectations)
     if (type(trusted_tip_height) is not int or not 0 <= trusted_tip_height <= 0xffffffff
@@ -82,32 +110,45 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
         raise ValueError("approved tip differs from the locally active header view")
     loaded = receipt_pin(policy, verifier, base_image_id=base_image_id, renewal_image_id=renewal_image_id)
 
-    def proof_report(outpoint, packet):
+    def target_expectation(outpoint):
         if type(outpoint) is not str:
             raise ValueError("expected a canonical CR04 outpoint")
         point = parse_outpoint(outpoint)
         expectation = expected.get(outpoint)
         if point.text() != outpoint or not isinstance(expectation, ManagedReceiptExpectation):
             raise ValueError("no locally approved expectation for the selected CR04 outpoint")
-        if type(packet) is not bytes or not packet or len(packet) > MAX_WITNESS_BYTES:
-            raise ValueError("expected a bounded raw CR04 receipt packet")
-        data = json.loads(packet)
-        if not isinstance(data, dict) or type(data.get("renewed")) is not bool:
-            raise ValueError("expected an explicit CR04 receipt kind")
-        proof = _packet_bytes(data["proof"])
-        renewed = data["renewed"]
+        return point, expectation
+
+    def included_output(point, raw_tx, inclusion):
+        if type(raw_tx) is not bytes or len(raw_tx) > MAX_TX_BYTES:
+            raise ValueError("received transaction exceeds the CR04 proof profile")
+        tx = verify_lineage_inclusion(raw_tx, point, inclusion, active.get)
+        if inclusion["height"] > trusted_tip_height:
+            raise ValueError("inclusion is beyond the locally approved tip")
+        output = tx.outputs[point.vout]
+        token = open_managed_token(output, policy)
+        if token is None:
+            raise ValueError("included output is not a token under the approved CR04 policy")
+        return tx, output, ManagedReceiptExpectation(token.sats, token.owner_key, token.frozen)
+
+    def verify_packet(point, expectation, data):
+        raw_tx, inclusion, proof, renewed = data
         if _verifier_digest(verifier) != approved.artifact_sha256:
             raise ValueError("CR04 checkpoint verifier differs from the approved artifact")
         with TemporaryDirectory(prefix="coloroot-cr04-receipt-") as directory:
             path = Path(directory) / "receipt.bin"
             path.write_bytes(proof)
             return verify_confirmed_receipt(
-                raw_tx=_packet_bytes(data["transaction"]), expected=point, expected_sats=expectation.satoshis,
+                raw_tx=raw_tx, expected=point, expected_sats=expectation.satoshis,
                 expected_owner=expectation.owner, expected_frozen=expectation.frozen, policy=policy,
-                evidence=data["inclusion"], active_header=active.get, proof=path, verifier=verifier,
+                evidence=inclusion, active_header=active.get, proof=path, verifier=verifier,
                 approved_image_id=renewal_image_id if renewed else base_image_id,
                 approved_base_image_id=base_image_id if renewed else None, trusted_tip_height=trusted_tip_height,
             )
+
+    def proof_report(outpoint, packet):
+        point, expectation = target_expectation(outpoint)
+        return verify_packet(point, expectation, _decode_packet(packet))
 
     def validate(request):
         if request.get("network") != "regtest":
@@ -116,14 +157,53 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
         return ReceiptEvidence(report["outpoint"], "proof", Inclusion(report["confirmation_basis"], report["confirmations"]))
 
     def plan(output):
-        stored = lookup_receipt(output)
-        if stored is None:
+        stored = lookup_receipt(output) if lookup_receipt is not None else None
+        if stored is not None:
+            reference, packet = stored
+            report = proof_report(output.outpoint, packet)
+            if report["output_sha256"] != output.output_sha256:
+                raise ValueError("stored receipt differs from the exact accepted output")
+            return ReuseVerifiedReceipt(output, reference)
+        if lookup_incoming is None:
             return MissingReceiptPrerequisite(output, ("local:verified-cr04-receipt",))
-        reference, packet = stored
-        report = proof_report(output.outpoint, packet)
-        if report["output_sha256"] != output.output_sha256:
-            raise ValueError("stored receipt differs from the exact accepted output")
-        return ReuseVerifiedReceipt(output, reference)
+
+        point, expectation = target_expectation(output.outpoint)
+        incoming = lookup_incoming(output)
+        if incoming is None:
+            return MissingReceiptPrerequisite(output, (f"local:cr04-incoming:{output.outpoint}",))
+        if not isinstance(incoming, IncomingReceiptMaterial):
+            raise ValueError("expected locally resolved CR04 incoming receipt material")
+        tx, selected, actual = included_output(point, incoming.raw_tx, incoming.inclusion)
+        if actual != expectation or sha256(selected.serialize()).hexdigest() != output.output_sha256:
+            raise ValueError("incoming transaction differs from the exact accepted CR04 output")
+        points = tuple(Outpoint(item.txid, item.vout) for item in tx.inputs)
+        if (tx.version != 2 or tx.locktime != 0 or len(set(points)) != len(points)
+                or any(not item.script or item.sequence != 0xffffffff for item in tx.inputs)):
+            raise ValueError("receipt preparation requires a finalized CR04 transaction")
+        if len(points) == 2 and points[0] == policy.anchor:
+            return MissingReceiptPrerequisite(output, (f"local:cr04-base-receipt:{output.outpoint}",))
+        if len(points) not in (3, 4) or policy.anchor in points:
+            raise ValueError("incoming CR04 transaction has no recursive transfer shape")
+        check_batch_companion(policy, points[-1])
+
+        predecessors = points[:-2]
+        packets = tuple(lookup_predecessor(item.text()) if lookup_predecessor is not None else None
+                        for item in predecessors)
+        missing = tuple(f"local:verified-cr04-receipt:{item.text()}"
+                        for item, value in zip(predecessors, packets, strict=True) if value is None)
+        if missing:
+            return MissingReceiptPrerequisite(output, missing)
+        claims, references = [], [incoming.transaction_ref, incoming.inclusion_ref]
+        for parent, (ref, packet) in zip(predecessors, packets, strict=True):
+            data = _decode_packet(packet)
+            _, parent_output, parent_state = included_output(parent, data[0], data[1])
+            verify_packet(parent, parent_state, data)
+            claims.append(ParentReceiptClaim(RECURSIVE if data[3] else BASE, parent, parent_output))
+            references.append(ref)
+        encode_renewal_witness(policy=policy, target=point, transaction=tx, parents=tuple(claims),
+                               renewal_image_id=renewal_image_id, base_image_id=base_image_id)
+        return PrepareReceipt(output, tuple(references))
 
     handlers = {(operation, Phase.VALIDATE): validate for operation in (Operation.RECEIVE, Operation.VERIFY)}
-    return Adapter(approved, loaded, handlers, receipt_planner=plan if lookup_receipt is not None else None)
+    planner = plan if lookup_receipt is not None or lookup_incoming is not None else None
+    return Adapter(approved, loaded, handlers, receipt_planner=planner)

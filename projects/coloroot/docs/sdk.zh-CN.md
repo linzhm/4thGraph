@@ -27,6 +27,8 @@ CR04 原生适配器在本地批准的配置和 Script 摘要匹配后注册 `fr
 
 同一批准的 CR04 配置也提供 `issue` 和 `transfer` 的准备及组装。发行签名角色为 `issuer` 和 `sponsor`。普通花费按实际输入顺序返回 `holder-0`、可选的 `holder-1`、`sponsor` 和 `verifier`。这两种路径返回有序的全部代币后继出点。收款使用独立批准的递归 guest 和链尖，验真后可通过 Foundry 收据规划立即复用该精确出点的已验证收据。 [同配置复验](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts)
 
+钱包在持久化收款验收后立即调用 `enqueue_received_receipt`。当前出点的收据任务仅依赖收到的定稿交易、区块包含和实际前序收据。已验真收据可直接复用，材料齐备时启动后台续证，缺材料时等对应证据到齐。下一笔的收款人、金额、普通赞助和手续费可以随后决定和修改。该笔花费的 Groth16 结算证明绑定它自己的实际候选交易。 [收款后立即出证验收](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
+
 ## SDK 模型对照
 
 | 参考 | 可借鉴的接口 | Coloroot 应用 |

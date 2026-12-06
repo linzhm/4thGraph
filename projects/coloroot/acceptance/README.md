@@ -164,6 +164,32 @@ It can reuse each verified receipt for the exact output as soon as it accepts
 it, before choosing a new transaction. The regtest view and verifier are local
 approvals that stay outside the incoming packet.
 
+### Start receipt work before choosing a spend
+
+Use the mined CR04 split and its genuine issuance receipt from the previous
+steps. The acceptance runner commits the received 6,000-satoshi output,
+resolves its incoming transaction, inclusion record and actual predecessor
+receipt, and starts the renewal host through the Foundry executor. Only after
+the subprocess starts does the harness choose the next unsigned payment and
+then revise its recipient and fee. The outgoing digests are distinct. Each
+run uses one receipt job for the same accepted outpoint.
+
+```sh
+python projects/coloroot/acceptance/replay/foundry_receipt_before_send.py \
+  --regtest "$CR04_REGTEST" --output "$CR04_RECEIVE_FIRST" \
+  --toolchain "$CR_RISC0_TOOLS" --issue-receipt "$CR04_ISSUANCE_RECEIPT" \
+  --renewal-host "$CR_RENEWAL_HOST" --renewal-image "$CR04_RENEWAL_IMAGE" \
+  --approved-view-sha256 "$CR04_APPROVED_VIEW_SHA256" --approved-base-id "$CR04_APPROVED_BASE_ID" \
+  --approved-renewal-id "$CR04_APPROVED_RENEWAL_ID" --approved-verifier-sha256 "$CR_CHECKPOINT_VERIFY_SHA256"
+```
+
+The default mode executes the recursive guest against the real predecessor
+receipt and compares the expected journal. Pass `--prove` to generate and
+independently verify a new receipt. `timeline.json` records the start and two
+outgoing candidates before waiting for the prover result. The renewal journal
+uses the received output. The settlement proof for a later payment uses the
+actual inputs and outputs of that later candidate.
+
 ## CR05 fresh verifier control
 
 The successor Forth locks authenticate the full zero-satoshi verifier output
