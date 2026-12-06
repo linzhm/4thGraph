@@ -1,12 +1,14 @@
 """FIPS 204 UseHint and w1Encode over the reconstructed ML-DSA rows."""
 
 from functools import cache
+from pathlib import Path
 
-from fips204 import ML_DSA_44
+from fips204 import ML_DSA_44, ML_DSA_65, ML_DSA_87
 from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES
 from polynomial import DEGREE, MODULUS
 from signature_script import HINT_WEIGHT_LIMIT
-from fourthgraph.bsv.script import asm, number, push, tile_top
+from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.compiler.script.builder import ScriptBuilder
 
 _ROWS = 4
 _HIGH_MODULUS = 44
@@ -119,21 +121,14 @@ def apply_sparse_hints_script():
     return code + asm("OP_SIZE OP_0 OP_NUMEQUALVERIFY OP_DROP OP_NIP OP_NIP")
 
 
+@cache
+def _hint_builder():
+    source = Path(__file__).resolve().parents[1] / "forth" / "use-hint.fth"
+    return ScriptBuilder.from_file(source)
+
+
 def _patch_hinted_residues(parameters=ML_DSA_44):
-    code = asm("OP_OVER OP_SIZE") + number(parameters.rows * POLYNOMIAL_BYTES)
-    code += asm("OP_NUMEQUALVERIFY OP_DROP")
-    period = MODULUS - 1
-    low_modulus = 2 * parameters.gamma2
-    # The high digit is periodic modulo q-1 and changes by one for a
-    # shift of 2*gamma2. The sign of the original low part selects the
-    # direction. At q-1 the special low part is -1, so the zero remainder
-    # correctly selects the downward shift.
-    hint = asm("OP_SIZE OP_0NOTEQUAL OP_IF OP_2 OP_SPLIT OP_SWAP OP_BIN2NUM")
-    hint += asm("OP_3 OP_MUL OP_ROT OP_SWAP OP_SPLIT OP_3 OP_SPLIT OP_SWAP OP_BIN2NUM OP_DUP")
-    hint += number(low_modulus) + asm("OP_MOD OP_1") + number(parameters.gamma2 + 1) + asm("OP_WITHIN OP_IF")
-    hint += number(low_modulus) + asm("OP_ELSE") + number(period - low_modulus) + asm("OP_ENDIF OP_ADD")
-    hint += number(period) + asm("OP_MOD OP_3 OP_NUM2BIN OP_SWAP OP_CAT OP_CAT OP_SWAP OP_ENDIF")
-    return code + hint * parameters.hint_weight + asm("OP_SIZE OP_0 OP_NUMEQUALVERIFY OP_DROP")
+    return _hint_builder().emit("hint-patched-residues", b"", parameters.rows, parameters.hint_weight)
 
 
 @cache
@@ -161,130 +156,21 @@ def apply_hints_before_rounding_script(parameters=ML_DSA_44):
     return code + asm("OP_DROP OP_TOALTSTACK OP_2DROP OP_DROP OP_FROMALTSTACK")
 
 
-def _repeat_coefficient(value, count):
-    return push(value.to_bytes(COEFFICIENT_BYTES, "little")) + tile_top(count)
-
-
 @cache
 def _pack_high_digits(parameters):
     """Pack rounded three-byte lanes into the FIPS w1 bit order."""
-    def zero_bytes(size):
-        return asm("OP_0") + number(size) + asm("OP_NUM2BIN")
-
-    bits = parameters.high_bits
-    encoded_row_bytes = DEGREE * bits // 8
-    fit = number(parameters.rows * POLYNOMIAL_BYTES) + asm("OP_NUM2BIN")
-    code = bytearray()
-    for level in range(DEGREE.bit_length() - 1):
-        half = 1 << level
-        half_bytes = half * COEFFICIENT_BYTES
-        used_bits = half * bits
-        # Each half starts with its packed digits. Select the second half
-        # across all blocks and shift it next to the first, leaving zero padding.
-        field = ((1 << used_bits) - 1) << (8 * half_bytes)
-        mask = push(field.to_bytes(2 * half_bytes, "little"))
-        if used_bits % 8 == 0:
-            used_bytes = used_bits // 8
-            repeated_mask = zero_bytes(half_bytes) + push(b"\xff") + tile_top(used_bytes)
-            repeated_mask += asm("OP_CAT") + zero_bytes(half_bytes - used_bytes) + asm("OP_CAT")
-            mask = min(mask, repeated_mask, key=len)
-        mask += tile_top(parameters.rows * DEGREE // (2 * half))
-        byte_shift, bit_shift = divmod(8 * half_bytes - used_bits, 8)
-        # XOR clears the selected bits before moving them to their disjoint
-        # destination. A byte-aligned shift only needs a split and zero padding.
-        code += asm("OP_DUP") + mask + asm("OP_AND OP_TUCK OP_XOR OP_SWAP")
-        code += number(byte_shift) + asm("OP_SPLIT OP_NIP")
-        if bit_shift:
-            code += asm("OP_BIN2NUM") + number(1 << bit_shift) + asm("OP_DIV") + fit
-        else:
-            code += zero_bytes(byte_shift) + asm("OP_CAT")
-        code += asm("OP_XOR")
-
-    crop = number(encoded_row_bytes) + asm("OP_SPLIT OP_DROP")
-    row = number(POLYNOMIAL_BYTES) + asm("OP_SPLIT OP_SWAP") + crop + asm("OP_TOALTSTACK")
-    code += row * (parameters.rows - 1) + crop
-    return bytes(code) + asm("OP_FROMALTSTACK OP_SWAP OP_CAT") * (parameters.rows - 1)
-
-
-_DROP_ROUNDING_CONSTANTS = asm("OP_TOALTSTACK OP_2DROP OP_2DROP OP_DROP OP_FROMALTSTACK")
+    return _hint_builder().emit("hint-encode-high-digits", b"", parameters.rows)
 
 
 @cache
 def apply_hints_with_packed_rounding_script():
     """Round the ML-DSA-44 residue vector and encode its six-bit high digits."""
-    lane_bits = 8 * COEFFICIENT_BYTES
-    count = _ROWS * DEGREE
-    width = _ROWS * POLYNOMIAL_BYTES
-    shift = 11
-    scale = 1 << shift
-    divisor = _LOW_MODULUS // scale
-    reciprocal_scale = 1 << 18
-    reciprocal = (reciprocal_scale + divisor - 1) // divisor
-    max_biased = MODULUS - 1 + _GAMMA2 - 1
-    maximum = max_biased // scale
-    assert _LOW_MODULUS == scale * divisor
-    assert max_biased < 1 << lane_bits
-    assert maximum * reciprocal < 1 << lane_bits
-    assert all(value * reciprocal // reciprocal_scale == value // divisor for value in range(maximum + 1))
-
-    # [rounding bias, scaling mask, digit mask, wrap bias, wrap mask, residues].
-    code = _patch_hinted_residues() + asm("OP_TOALTSTACK")
-    code += _repeat_coefficient(_GAMMA2 - 1, count) + asm("OP_BIN2NUM")
-    code += _repeat_coefficient((1 << (lane_bits - shift)) - 1, count)
-    code += _repeat_coefficient(63, count)
-    code += _repeat_coefficient(64 - _HIGH_MODULUS, count) + asm("OP_BIN2NUM")
-    code += _repeat_coefficient(64, count) + asm("OP_FROMALTSTACK")
-
-    fit = number(width) + asm("OP_NUM2BIN")
-    code += asm("OP_BIN2NUM OP_5 OP_PICK OP_ADD")
-    # A numeric right shift moves every lane. The masks clear bits from neighbors.
-    code += number(scale) + asm("OP_DIV") + fit + asm("OP_4 OP_PICK OP_AND OP_BIN2NUM")
-    code += number(reciprocal) + asm("OP_MUL") + number(reciprocal_scale) + asm("OP_DIV")
-    code += fit + asm("OP_3 OP_PICK OP_AND")
-    # The only digit at or above 44 is 44 itself. Subtract 44 in those lanes.
-    code += asm("OP_DUP OP_BIN2NUM OP_3 OP_PICK OP_ADD") + fit
-    code += asm("OP_2 OP_PICK OP_AND OP_BIN2NUM") + number(64) + asm("OP_DIV")
-    code += number(_HIGH_MODULUS) + asm("OP_MUL OP_SWAP OP_BIN2NUM OP_SWAP OP_SUB") + fit
-    return code + _DROP_ROUNDING_CONSTANTS + _pack_high_digits(ML_DSA_44)
+    return _hint_builder().emit("ml-dsa-apply-hints", b"", ML_DSA_44.rows, ML_DSA_44.hint_weight)
 
 
 @cache
 def apply_hints_with_packed_nibbles_script(parameters):
     """Round the larger parameter sets and encode their four-bit high digits."""
-    lane_bits = 8 * COEFFICIENT_BYTES
-    count = parameters.rows * DEGREE
-    width = parameters.rows * POLYNOMIAL_BYTES
-    initial_shift = 9
-    division_shift = 10
-    division_scale = 1 << division_shift
-    assert parameters.high_bits == 4 and parameters.high_modulus == 16
-    assert 2 * parameters.gamma2 == (1 << initial_shift) * (division_scale - 1)
-    maximum_biased = MODULUS - 1 + parameters.gamma2 - 1
-    assert maximum_biased < 1 << lane_bits
-    maximum = maximum_biased >> initial_shift
-    assert maximum + (maximum >> division_shift) + 1 < 1 << lane_bits
-    assert maximum // (division_scale - 1) <= parameters.high_modulus
-    assert all(
-        (value + (value >> division_shift) + 1) >> division_shift == value // (division_scale - 1)
-        for value in range(maximum + 1)
-    )
-
-    # [bias, scaling mask, quotient mask, ones, nibble mask, residues].
-    code = _patch_hinted_residues(parameters) + asm("OP_TOALTSTACK")
-    code += _repeat_coefficient(parameters.gamma2 - 1, count) + asm("OP_BIN2NUM")
-    code += _repeat_coefficient((1 << (lane_bits - initial_shift)) - 1, count)
-    quotient_mask = (1 << (maximum >> division_shift).bit_length()) - 1
-    code += _repeat_coefficient(quotient_mask, count)
-    code += _repeat_coefficient(1, count) + asm("OP_BIN2NUM")
-    code += _repeat_coefficient(15, count) + asm("OP_FROMALTSTACK")
-
-    fit = number(width) + asm("OP_NUM2BIN")
-    divide = number(division_scale) + asm("OP_DIV")
-    code += asm("OP_BIN2NUM OP_5 OP_PICK OP_ADD")
-    code += number(1 << initial_shift) + asm("OP_DIV") + fit + asm("OP_4 OP_PICK OP_AND OP_BIN2NUM")
-    # For x = 1024*a + b in this range, floor(x / 1023) is a plus one
-    # exactly when a + b >= 1023. Adding a + 1 before the shift detects that carry.
-    code += asm("OP_DUP") + divide + fit + asm("OP_4 OP_PICK OP_AND OP_BIN2NUM OP_ADD OP_2 OP_PICK OP_ADD")
-    # Masking four bits also wraps the highest unadjusted digit, 16, to zero.
-    code += divide + fit + asm("OP_OVER OP_AND")
-    return code + _DROP_ROUNDING_CONSTANTS + _pack_high_digits(parameters)
+    if parameters not in (ML_DSA_65, ML_DSA_87):
+        raise ValueError("four-bit rounding requires ML-DSA-65 or ML-DSA-87")
+    return _hint_builder().emit("ml-dsa-apply-hints", b"", parameters.rows, parameters.hint_weight)

@@ -14,7 +14,7 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 | Entry point | Purpose |
 | --- | --- |
-| `4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm` | Compile the pure Forth verifier for all three parameter sets into an executable WASM module and its ABI. [Build and call the verifier](docs/developer.en.md#forth-wasm) |
+| `4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle` | Build the executable WASM verifier and ABI, plus raw and compressed BSV payment templates and slot offsets for all three parameter sets from Forth. [Forth build package](docs/developer.en.md#forth-package) |
 | `fips204.verify(public_key, message, signature, context=...)` | Verify a byte message and optional context in Python. |
 | `script.verify_message_script(public_key, message_bytes, context=...)` | Compile the Script verifier. The public key, byte length and context are fixed at generation. The message and signature go on the stack. |
 | `payment_template.locking_script(public_key)` | Fill the public-key operands in the precompiled payment template. Both BIP143 and OTDA use this lock. |
@@ -45,8 +45,9 @@ dimensions of its 4 × 4 public matrix.
 The verifier checks the signature encoding, response bounds and canonical
 hints. It uses the number-theoretic transform (NTT) for polynomial arithmetic
 and SHAKE256 to recompute the challenge and check it against the encoded one.
-When building a BSV payment lock, the Script compiler precomputes the matrix
-and transformed public-key polynomials for the fixed key. [Script verifier](reference/script.py)
+When building a BSV payment lock, the wallet prepares matrix and public-key
+polynomial coefficients for the fixed key and links them into a compiled template.
+[Script verifier](forth/challenge.fth) · [Payment linker](reference/payment_template.py)
 
 The payment wrapper supports all twelve BIP143 and Chronicle OTDA sighash
 combinations. Unpaired OTDA `SINGLE` uses the companion BIP143 binding.
@@ -76,7 +77,7 @@ PYTHONPATH=src:.:projects/ml-dsa/reference python -c 'from benchmark_adapter imp
 PYTHONPATH=src:. bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
 ```
 
-The offline builder reads [payment-lock.fth](forth/payment-lock.fth) and [challenge.fth](forth/challenge.fth) to generate payment templates. The detached verifier compiles for a specific key, message size, and context. [Template check](docs/developer.en.md#payment-templates)
+Build both Forth targets in one package and check the emitted Script instructions and slot offsets against the shipped wallet templates. [Build command](docs/developer.en.md#forth-package) · [Template check](docs/developer.en.md#payment-templates)
 
 The OpenSSL fixture uses a public test seed and deterministic signing.
 

@@ -22,6 +22,8 @@ Use `--kind script-builder` for a parameterless Script constructor. `build --req
 
 Use `4thg build source.fth --kind wasm --output build` to generate an executable WebAssembly module, its ABI, and a hash manifest. Install the pinned Wasmtime build dependency in the same Python environment before running this target. [WASM Forth syntax](language/syntax.en.md#wasm-target) · [Build dependency](../tools/requirements-linear-wasm.txt)
 
+A WASM build request can include `options.script_templates` to publish Script templates in the same directory. Each item names a parameterless ScriptBuilder `entry`, its Forth `source` relative to the request file, and an artifact `name`. The compiler records `OP_RESERVED` instructions as link slots in `<name>.slots.json` alongside `<name>.script`. An optional eight-byte ASCII `storage_tag` emits `<name>.zlib` containing the same Script and delta-encoded slot offsets. [ML-DSA build request](../projects/ml-dsa/build-request.json)
+
 ```sh
 ./4thgraph/4thgraph experiment run tuning.json > report.json
 ./4thgraph/4thgraph experiment pin report.json --candidate "$CANDIDATE_ID" > selected.json

@@ -1,12 +1,25 @@
 """Exercise the SHAKE Script with the independent chain-gang interpreter."""
 
+from functools import cache
 from hashlib import shake_128, shake_256
+from pathlib import Path
 import unittest
 
 from shake_script import keccak_f1600_script, shake128_script, shake256_script
 from fourthgraph.bsv.script import asm, push
 from fourthgraph.bsv.transaction import Input, Output, Transaction
+from fourthgraph.compiler.script_builder import ScriptBuilder
 from tx_engine import Context, Script, Tx
+
+
+@cache
+def _forth_builder():
+    source = Path(__file__).resolve().parents[1] / 'forth' / 'shake-bsv.fth'
+    return ScriptBuilder.from_file(source)
+
+
+def _forth_shake256(message_bytes, output_bytes):
+    return _forth_builder().emit('ml-dsa-shake256', b'', message_bytes, output_bytes)
 
 
 def _engine_script(raw):
@@ -16,6 +29,13 @@ def _engine_script(raw):
 
 
 class ShakeScriptTests(unittest.TestCase):
+    def test_forth_lowering_preserves_production_shake_bytes(self):
+        workloads = ((32, 221), (48, 221), (64, 221), (98, 64), (832, 32), (832, 48), (1088, 64))
+        for message_bytes, output_bytes in workloads:
+            with self.subTest(message_bytes=message_bytes, output_bytes=output_bytes):
+                self.assertEqual(_forth_shake256(message_bytes, output_bytes),
+                                 shake256_script(message_bytes, output_bytes))
+
     def test_zero_state_permutation(self):
         # XKCP tests/TestVectors/KeccakF-1600-IntermediateValues.txt, final lanes.
         zero_state_lanes = '''
@@ -41,7 +61,9 @@ class ShakeScriptTests(unittest.TestCase):
                 self.assertTrue(Context(script=_engine_script(code), tx_version=1).evaluate())
 
     def test_padding_and_squeezing_match_hashlib(self):
-        modes = ((shake128_script, shake_128, 168), (shake256_script, shake_256, 136))
+        modes = ((shake128_script, shake_128, 168),
+                 (shake256_script, shake_256, 136),
+                 (_forth_shake256, shake_256, 136))
         for emitter, oracle, rate in modes:
             lengths = ((0, 1), (0, 32), (34, 32), (rate - 1, 64), (rate, 64), (rate + 1, 2 * rate),
                        (rate + 1, rate + 37), (2 * rate - 1, 2 * rate + 7))

@@ -2,36 +2,21 @@
 
 import argparse
 
-from fips204 import PARAMETER_SETS, pure_message_prefix
-from payment_template import SLOT, artifact_path
+from fips204 import PARAMETER_SETS
+from payment_template import artifact_path
 from polynomial import DEGREE
-from script import compile_payment_body
+from script import compile_payment_template
 from template_artifact import decode_artifact, dump_artifact
-from fourthgraph.bsv.script import push, script_operations
+from fourthgraph.bsv.script_template import reserved_slot_offsets
 
 
 def build_artifact(parameters):
-    dummy_key = bytes(parameters.public_key_bytes)
-    compiled = compile_payment_body(dummy_key, encode_pointwise=lambda _: SLOT)
-    prefix = push(pure_message_prefix(dummy_key, b""))
+    compiled = compile_payment_template(parameters)
     pointwise_count = parameters.rows * (parameters.columns + 1) * DEGREE
-    body = bytearray()
-    offsets = []
-    saw_prefix = False
-    for operation in script_operations(compiled):
-        if operation == prefix:
-            if saw_prefix or len(offsets) != pointwise_count:
-                raise ValueError("unexpected payment message prefix slot")
-            operation = SLOT
-            saw_prefix = True
-        elif operation == SLOT and saw_prefix:
-            raise ValueError("unexpected pointwise slot after the message prefix")
-        if operation == SLOT:
-            offsets.append(len(body))
-        body.extend(operation)
-    if not saw_prefix:
-        raise ValueError("missing payment message prefix slot")
-    return dump_artifact(bytes(body), tuple(offsets))
+    offsets = reserved_slot_offsets(compiled)
+    if len(offsets) != pointwise_count + 1:
+        raise ValueError("unexpected number of payment template slots")
+    return dump_artifact(compiled, offsets)
 
 
 def main():

@@ -1,0 +1,84 @@
+REQUIRE ntt-bsv-transform.fth
+REQUIRE ntt-bsv-packing.fth
+
+( Conservative maximum magnitude for both centered transforms rounded up
+  to a multiple of q. The offset keeps all 26-byte lanes positive and
+  preserves their residues. This literal is one big-endian lane. )
+: ntt-bias-lane ( -- bytes )
+    bytes-hex 025bbc3edc4c0cdc02541c5a4a4a9e0bd63fa637404ab5c250c0 ;
+
+: ntt-read-lane ( script -- script )
+    ntt-lane-width bsv-num op-split op-swap op-bin2num ;
+
+: ntt-dot-product ( script bytes cell cell cell -- script )
+    { code coefficients offset inputs last-row | slot-mode -- }
+    coefficients OP_SIZE nip 0= to slot-mode
+    code last-row 0= if op-3dup then
+    inputs 0 do
+        i if
+            last-row i 3 < or if op-swap else i 1+ bsv-num op-pick then
+        then
+        slot-mode if op-reserved else
+            coefficients offset i + 3 * 3 bytes-slice bytes>u64-le bsv-num
+        then
+        op-mul
+        i if op-add then
+    loop ;
+
+( q sits below the input lanes throughout the dot products. The last row
+  consumes those inputs. Store one packed coefficient for the inverse
+  transform with row zero in the low lane. )
+: ntt-pointwise ( script bytes cell cell cell -- script )
+    { code coefficients index rows inputs | offset last-row -- }
+    code
+    bsv-empty ntt-read-lane op-swap inputs 1- bsv-repeat-code bsv-cat-code op-bin2num
+    rows 0 do
+        i rows 1- = to last-row
+        index rows * i + inputs * to offset
+        coefficients offset inputs last-row ntt-dot-product
+        last-row if op-over else inputs 1+ bsv-num op-pick then
+        op-mod ntt-lane-width bsv-num op-num2bin op-toaltstack
+    loop
+    op-fromaltstack
+    bsv-empty op-fromaltstack op-cat rows 1- bsv-repeat-code bsv-cat-code
+    op-bin2num op-toaltstack ;
+
+: ntt-write-rows ( script bytes cell -- script )
+    { code order rows | tail:script last:script -- }
+    bsv-empty ntt-read-lane rows 2 + bsv-num op-pick op-mod op-3 op-num2bin
+    rows 1+ bsv-num op-roll op-swap op-cat op-swap
+    rows 1- bsv-repeat-code to tail
+    bsv-empty op-bin2num rows 1+ bsv-num op-pick op-mod op-3 op-num2bin
+    rows bsv-num op-roll op-swap op-cat to last
+    code ntt-degree bsv-num op-roll ntt-modulus bsv-num
+    bsv-empty op-0 rows bsv-repeat-code bsv-cat-code
+    order ntt-degree 0 do
+        i rows 2 + ntt-take
+        swap rows 2 + bsv-num op-pick op-add
+        ntt-lane-width rows * bsv-num op-num2bin tail bsv-cat-code last bsv-cat-code
+        swap
+    loop
+    drop bsv-empty op-cat rows 1- bsv-repeat-code bsv-cat-code op-nip op-nip ;
+
+( A one-byte signed challenge is followed by a checked packed response.
+  The key coefficients arrive as three-byte little-endian residues in
+  coefficient-major order with the rows reversed. Empty bytes reserve
+  public-key relocation slots for the precompiled template. )
+: ml-dsa-verify-equation ( script bytes cell cell cell cell -- script )
+    { code coefficients rows columns bits gamma1 | restore:script inputs -- }
+    columns 1+ to inputs
+    bsv-empty op-fromaltstack ntt-degree bsv-repeat-code to restore
+    code op-size columns bits * ntt-degree * 8 / ntt-degree + bsv-num op-numequalverify
+    op-toaltstack
+    bytes-hex 01 bytes-hex 00 ntt-lane-width bytes-repeat bytes-cat bsv-num-be
+    ntt-bias-lane inputs ntt-emit-packed-bias op-fromaltstack
+    columns bits gamma1 ntt-pack-expanded-response
+    ( Add the packed bias once to the constant term before the transform. )
+    op-nip restore bsv-cat-code ntt-degree bsv-num op-roll op-add
+    0 ntt-paired-transform drop ntt-modulus bsv-num
+    ntt-degree 0 do
+        op-swap ntt-lane-width inputs * bsv-num op-num2bin
+        coefficients i rows inputs ntt-pointwise
+    loop
+    op-drop ntt-bias-lane rows ntt-emit-packed-bias
+    restore bsv-cat-code -1 ntt-paired-transform rows ntt-write-rows ;

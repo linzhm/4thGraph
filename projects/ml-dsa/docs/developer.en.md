@@ -4,7 +4,7 @@
 
 FIPS 204 pure-mode signature verification, with a separate BSV payment wrapper that binds the authorization to a spending input.
 
-[Protocol specification](#protocol) · [Pure Forth WASM verifier](#forth-wasm) · [Security analysis](#security) · [Validation and measurements](#validation) · [SDK and reference interfaces](#sdk)
+[Protocol specification](#protocol) · [Forth build package](#forth-package) · [Pure Forth WASM verifier](#forth-wasm) · [Security analysis](#security) · [Validation and measurements](#validation) · [SDK and reference interfaces](#sdk)
 
 <a name="protocol"></a>
 
@@ -44,11 +44,11 @@ The v0.15.0 payment compiler uses the shared compact PUSHTX fragments for its si
 
 ### Precompiled payment templates
 
-Each parameter set ships one precompiled Script artifact. The offline build runs the Forth compiler and records the byte positions of the key-dependent operands. At runtime, `payment_template.locking_script(public_key)` fills those slots with the scaled public-key equation coefficients and the Pure ML-DSA message prefix. BIP143 and OTDA use the same linked lock. Creation, recognition, and signing use the packaged artifact and public-key arithmetic without loading the Forth compiler. [Payment linker](../reference/payment_template.py) · [v0.19.0 artifacts](../versions/v0.19.0/templates)
+Each parameter set ships one compressed Script template. The Forth payment source emits the verifier and transaction-binding instructions, including placeholders for the public-key operands. At runtime, `payment_template.locking_script(public_key)` fills those slots with the scaled public-key equation coefficients and the Pure ML-DSA message prefix. BIP143 and OTDA use the same linked lock. Creation, recognition, and signing use the packaged artifact and public-key arithmetic without loading the Forth compiler. [Forth payment source](../forth/payment-lock.fth) · [Payment linker](../reference/payment_template.py) · [v0.19.0 artifacts](../versions/v0.19.0/templates)
 
 The lock starts with a `PUSHDATA2` containing `4thGraph/ML-DSA/payment`, version byte `0x01`, the 32-byte template SHA256, and the raw public key, followed by `OP_DROP`. The template hash covers the uncompressed canonical artifact, including the instructions and ordered slot offsets. `recognize_lock(script, expected_key=None)` reads the header and checks the complete lock against the linked bytes before returning `template`, `publicKey`, and `templateSha256`. An expected key, when supplied, must also match. The wallet uses its authenticated key for the same byte-for-byte check before signing. [Recognition and linking](../reference/payment_template.py)
 
-Check the shipped templates from the repository root. To regenerate them after changing the kernels, run the same command with `--check` omitted. [Offline generator](../reference/generate_payment_templates.py)
+Check that the newly emitted instructions and slot offsets match the shipped templates. To regenerate those assets after changing the Forth source, run the same command with `--check` omitted. [Offline generator](../reference/generate_payment_templates.py)
 
 ```sh
 PYTHONPATH=src:projects/ml-dsa/reference \
@@ -67,16 +67,36 @@ Signing uses reconstruction by default when the resulting unlocking Script is sm
 
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [Verification and payment entry points](../README.md) · [Transaction authorization](../reference/payment.py)
 
+<a name="forth-package"></a>
+
+## Forth build package
+
+Build the standalone verifier and all three BSV payment templates together. Run from the repository root with the installed CLI, the pinned Wasmtime dependency, and a new or empty output directory. [CLI installation](../../../docs/install.md) · [Build request](../build-request.json) · [WASM build dependency](../../../tools/requirements-linear-wasm.txt)
+
+```sh
+python -m pip install -r tools/requirements-linear-wasm.txt
+4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle
+```
+
+The directory contains `contract.wasm`, `abi.json`, `manifest.json`, and `.script`, `.slots.json`, and `.zlib` files for each of `ml-dsa-44`, `ml-dsa-65`, and `ml-dsa-87`. Each `.script` is an unlinked binary Script with `OP_RESERVED` placeholders. Its `.slots.json` gives the raw Script's SHA256 and the ordered byte offsets of those placeholders. The `.zlib` file packs the instructions and offsets in the `MLDSATP1` format used by the wallet. The package manifest records source and artifact hashes.
+
+The WASM ABI calls the standalone message verifier. Creating a funding script uses public-key arithmetic and links the resulting operands into a compiled template. This linking runs independently of code generation. [WASM ABI](#forth-wasm) · [Payment template linker](#payment-templates)
+
+To compile just the ML-DSA-44 payment template, run the ScriptBuilder entry directly. The CLI returns a JSON build result containing the unlinked Script. Use `ml-dsa-payment-65` or `ml-dsa-payment-87` for the other parameter sets.
+
+```sh
+4thg build projects/ml-dsa/forth/payment-lock.fth --kind script-builder --entry ml-dsa-payment-44
+```
+
 <a name="forth-wasm"></a>
 
 ## Pure Forth WASM verifier
 
 The standalone FIPS 204 Pure verifier implements signature decoding, SHAKE, the polynomial equation, and challenge reconstruction in Forth. The public-key length selects ML-DSA-44, ML-DSA-65, or ML-DSA-87. The input is a raw public key, message, raw signature, and a context of up to 255 bytes. Wallet payment creation and BSV transaction binding use the [payment interfaces](#sdk). [Verifier source](../forth/wasm/verify.fth) · [Polynomial arithmetic](../forth/wasm/polynomial.fth) · [SHAKE source](../forth/wasm/shake.fth)
 
-Run from the repository root with the installed CLI and the pinned Wasmtime build dependency. Use a new or empty output directory. [CLI installation](../../../docs/install.md) · [WASM build dependency](../../../tools/requirements-linear-wasm.txt)
+To build only the WASM verifier, run the following command with the same dependencies. Use a new or empty output directory.
 
 ```sh
-python -m pip install -r tools/requirements-linear-wasm.txt
 4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm
 ```
 

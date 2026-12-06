@@ -1,9 +1,12 @@
 """Verify the packaged ML-DSA payment templates and their public key links."""
 
 from hashlib import shake_256
+from importlib.util import find_spec
+import json
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 import zlib
 
@@ -66,6 +69,30 @@ class PaymentTemplateTests(unittest.TestCase):
                 rebuilt = decode_artifact(build_artifact(parameters))
                 self.assertEqual(committed, rebuilt)
                 self.assertEqual(committed.template_hash, rebuilt.template_hash)
+
+    @unittest.skipUnless(find_spec("wasmtime"), "requires Python wasmtime")
+    def test_compiler_bundle_reproduces_all_wallet_templates(self):
+        from fourthgraph.compiler.api import BuildRequest, build
+
+        project = Path(__file__).resolve().parents[1]
+        request = BuildRequest.read(json.loads((project / "build-request.json").read_bytes()), directory=project)
+        with TemporaryDirectory() as temporary:
+            output = Path(temporary) / "bundle"
+            receipt = build(request, output=output)
+            self.assertTrue((output / "contract.wasm").is_file())
+            self.assertTrue((output / "abi.json").is_file())
+            templates = receipt["package"]["script_templates"]
+            self.assertEqual(set(templates), {profile.name.lower() for profile in PARAMETER_SETS})
+            for parameters in PARAMETER_SETS:
+                with self.subTest(parameters=parameters.name):
+                    files = templates[parameters.name.lower()]
+                    archive = decode_artifact(artifact_path(parameters).read_bytes())
+                    packaged = decode_artifact((output / files["compressed"]).read_bytes())
+                    slots = json.loads((output / files["slots"]).read_bytes())
+                    self.assertEqual(packaged, archive)
+                    self.assertEqual(files["template_sha256"], archive.template_hash)
+                    self.assertEqual((output / files["script"]).read_bytes(), archive.script)
+                    self.assertEqual(tuple(slots["offsets"]), archive.offsets)
 
     def test_artifact_identity_and_corrupt_data(self):
         blob = dump_artifact(bytes(range(4)), (0, 2))

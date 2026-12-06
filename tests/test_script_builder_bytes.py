@@ -42,6 +42,26 @@ class ScriptBuilderBytesTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires an unlinked Script fragment"):
             emit_bound_calls(builder, "linked", [], ((call, lambda *_: (b"\x75\x75", {})),))
 
+    def test_constructor_locals_and_nested_build_time_loops(self):
+        source = '''
+: emit-offset ( script cell -- script ) { code offset -- } code offset bsv-num ;
+: series ( script cell -- script ) { code limit | base prefix:bytes -- }
+    bytes-hex 616263 1 1 bytes-slice to prefix
+    code prefix bsv-push
+    limit 0 ?do
+        i 2 * to base
+        2 0 do i j + base + emit-offset loop
+    loop ;
+'''
+        builder = ScriptBuilder(source)
+        self.assertEqual(builder.emit("series", b"", 2), b"\x01b\x00\x51\x53\x54")
+        self.assertEqual(builder.emit("series", b"", 0), b"\x01b")
+        with self.assertRaisesRegex(ValueError, "loop requires ascending bounds"):
+            builder.emit("series", b"", -1)
+        invalid = source.replace("i j + base + emit-offset loop", "i j + base + loop")
+        with self.assertRaisesRegex(ValueError, "preserve stack types"):
+            ScriptBuilder(invalid)
+
 
 if __name__ == '__main__':
     unittest.main()

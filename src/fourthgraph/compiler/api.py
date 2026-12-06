@@ -17,7 +17,7 @@ INSPECT_SCHEMA = "4thgraph.inspect/1"
 KINDS = ("word", "script-builder", "wasm")
 WORD_OPTIONS = {"optimize", "assume_input_ranges"}
 BUILDER_OPTIONS = {"optimize", "passes", "rules", "trace"}
-BUILD_OPTIONS = {"word": WORD_OPTIONS, "script-builder": BUILDER_OPTIONS, "wasm": set()}
+BUILD_OPTIONS = {"word": WORD_OPTIONS, "script-builder": BUILDER_OPTIONS, "wasm": {"script_templates"}}
 
 
 def decode_bindings(bindings):
@@ -58,12 +58,15 @@ class BuildRequest:
         if self.kind == "word":
             if self.options.get("optimize", BASELINE) not in OPTIMIZATIONS:
                 raise ValueError("unknown word optimization profile")
-        else:
+        elif self.kind == "script-builder":
             for option in ("passes", "rules"):
                 if option in self.options:
                     names = self.options[option]
                     if not isinstance(names, (list, tuple)) or any(not isinstance(name, str) for name in names):
                         raise ValueError(f"{option} must be an array of names")
+        elif "script_templates" in self.options:
+            from fourthgraph.compiler.wasm import read_script_templates
+            read_script_templates(self.options["script_templates"])
         if not isinstance(self.bindings, dict) or any(
                 not isinstance(name, str) or not isinstance(value, bytes) for name, value in self.bindings.items()):
             raise ValueError("bindings must map names to bytes")
@@ -79,8 +82,14 @@ class BuildRequest:
         bindings = document.get("bindings", {})
         if not isinstance(source, str) or not source.strip() or not isinstance(bindings, dict):
             raise ValueError("source must name a file and bindings must map names to hex")
-        return cls(directory / source, entry=document.get("entry"), kind=document.get("kind", "word"),
-                   bindings=decode_bindings(bindings.items()), options=document.get("options", {}))
+        kind = document.get("kind", "word")
+        options = document.get("options", {})
+        if kind == "wasm" and isinstance(options, dict) and "script_templates" in options:
+            from fourthgraph.compiler.wasm import read_script_templates
+            options = {**options,
+                       "script_templates": read_script_templates(options["script_templates"], directory=directory)}
+        return cls(directory / source, entry=document.get("entry"), kind=kind,
+                   bindings=decode_bindings(bindings.items()), options=options)
 
 
 def _load(request, *, vocabulary=None):
@@ -157,7 +166,8 @@ def build(request, *, linked_verifier=None, output=None):
         if output is None:
             raise ValueError("WASM builds require an output directory")
         return {"schema": BUILD_SCHEMA, "status": "passed", "kind": request.kind, "compiler_version": PROJECT_VERSION,
-                "package": build_package(request.source, request.entry, output)}
+                "package": build_package(request.source, request.entry, output,
+                                         script_templates=request.options.get("script_templates"))}
     if output is not None:
         raise ValueError("--output is for WASM builds")
     if request.entry is None:

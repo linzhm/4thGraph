@@ -4,7 +4,7 @@
 
 按 FIPS 204 校验纯模式签名，并通过独立的 BSV 付款封装绑定当前花费输入。
 
-[协议规范](#protocol) · [纯 Forth WASM 验签](#forth-wasm) · [安全分析](#security) · [验证与测量](#validation) · [SDK 与参考接口](#sdk)
+[协议规范](#protocol) · [Forth 构建包](#forth-package) · [纯 Forth WASM 验签](#forth-wasm) · [安全分析](#security) · [验证与测量](#validation) · [SDK 与参考接口](#sdk)
 
 <a name="protocol"></a>
 
@@ -44,11 +44,11 @@ v0.15.0 付款编译器使用共用的紧凑 PUSHTX 片段校验 sighash 类型�
 
 ### 预编译付款模板
 
-每套参数提供一份预编译 Script 文件。离线构建运行 Forth 编译器，并记录公钥相关操作数的字节位置。运行时，`payment_template.locking_script(public_key)` 在相应位置填入缩放后的公钥验证方程系数和纯模式 ML-DSA 消息前缀。BIP143 和 OTDA 共用同一付款锁。生成锁、识别锁和签名使用随版本附带的模板和公钥运算，无需加载 Forth 编译器。[付款模板链接器](../reference/payment_template.py) · [v0.19.0 模板](../versions/v0.19.0/templates)
+每套参数提供一份压缩的 Script 模板。Forth 付款源码生成验签指令、交易绑定指令和公钥操作数的占位符。运行时，`payment_template.locking_script(public_key)` 在相应位置填入缩放后的公钥验证方程系数和纯模式 ML-DSA 消息前缀。BIP143 和 OTDA 共用同一付款锁。生成锁、识别锁和签名使用随版本附带的模板和公钥运算，无需加载 Forth 编译器。[Forth 付款源码](../forth/payment-lock.fth) · [付款模板链接器](../reference/payment_template.py) · [v0.19.0 模板](../versions/v0.19.0/templates)
 
 锁的开头用 `PUSHDATA2` 推入 `4thGraph/ML-DSA/payment`、版本字节 `0x01`、32 字节模板 SHA256 和原始公钥，随后执行 `OP_DROP`。模板哈希覆盖未压缩的规范文件，其中包含指令和有序的填充位置。`recognize_lock(script, expected_key=None)` 读取头部，再逐字节核对完整锁，才返回 `template`、`publicKey` 和 `templateSha256`。传入预期公钥时，两把公钥也必须相同。钱包签名前用经过认证的公钥执行同样的逐字节核对。[识别和链接](../reference/payment_template.py)
 
-在仓库根目录校验随附模板。修改内核后，移除 `--check` 再运行即可重新生成。[离线生成器](../reference/generate_payment_templates.py)
+在仓库根目录核对新生成的指令和槽位偏移是否与随附模板一致。修改 Forth 源码后，移除 `--check` 再运行即可重新生成随附模板。[离线生成器](../reference/generate_payment_templates.py)
 
 ```sh
 PYTHONPATH=src:projects/ml-dsa/reference \
@@ -67,16 +67,36 @@ OTDA `ALL` 的每个输入签名原像都包含完整的输出序列化字节。
 
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [验签与付款入口](../README.zh-CN.md) · [授权实现](../reference/payment.py)
 
+<a name="forth-package"></a>
+
+## Forth 构建包
+
+一条命令同时构建独立验签器和三套 BSV 付款模板。在仓库根目录使用已安装的 CLI 和固定版本的 Wasmtime 依赖，输出到新目录或空目录。[安装 CLI](../../../docs/install.zh-CN.md) · [构建请求](../build-request.json) · [WASM 构建依赖](../../../tools/requirements-linear-wasm.txt)
+
+```sh
+python -m pip install -r tools/requirements-linear-wasm.txt
+4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle
+```
+
+目录包含 `contract.wasm`、`abi.json`、`manifest.json`，以及 `ml-dsa-44`、`ml-dsa-65`、`ml-dsa-87` 各自的 `.script`、`.slots.json` 和 `.zlib` 文件。每份 `.script` 是包含 `OP_RESERVED` 占位符的未链接二进制 Script。对应的 `.slots.json` 记录原始 Script 的 SHA256 和按序排列的占位符字节偏移。`.zlib` 将指令和偏移打包为钱包使用的 `MLDSATP1` 格式。构建清单记录源码和产物哈希。
+
+WASM ABI 用于调用独立消息验签器。生成付款锁时，钱包计算公钥相关的操作数，再填入编译好的模板。这一步独立于代码生成。[WASM ABI](#forth-wasm) · [付款模板链接器](#payment-templates)
+
+如果只需编译 ML-DSA-44 付款模板，可直接调用 ScriptBuilder 入口。CLI 返回包含未链接 Script 的 JSON 构建结果。另两套参数分别使用 `ml-dsa-payment-65` 和 `ml-dsa-payment-87`。
+
+```sh
+4thg build projects/ml-dsa/forth/payment-lock.fth --kind script-builder --entry ml-dsa-payment-44
+```
+
 <a name="forth-wasm"></a>
 
 ## 纯 Forth WASM 验签
 
 独立的 FIPS 204 纯模式验签器用 Forth 完成签名解码、SHAKE、多项式方程和挑战重建。公钥字节数决定采用 ML-DSA-44、ML-DSA-65 或 ML-DSA-87。输入为原始公钥、消息、原始签名和最多 255 字节的上下文。钱包创建付款及 BSV 交易绑定使用[付款接口](#sdk)。[验签源码](../forth/wasm/verify.fth) · [多项式运算](../forth/wasm/polynomial.fth) · [SHAKE 源码](../forth/wasm/shake.fth)
 
-在仓库根目录使用已安装的 CLI 和固定版本的 Wasmtime 构建依赖。输出目录应为新目录或空目录。[安装 CLI](../../../docs/install.zh-CN.md) · [WASM 构建依赖](../../../tools/requirements-linear-wasm.txt)
+如果只需 WASM 验签器，可使用相同依赖运行以下命令。输出目录应为新目录或空目录。
 
 ```sh
-python -m pip install -r tools/requirements-linear-wasm.txt
 4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm
 ```
 

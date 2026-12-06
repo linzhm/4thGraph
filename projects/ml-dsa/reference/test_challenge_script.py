@@ -1,5 +1,6 @@
 """Check the bounded ML-DSA challenge sampler against the FIPS reference."""
 
+from pathlib import Path
 import unittest
 
 from challenge_script import sample_from_stream_script, sample_in_ball_script
@@ -8,6 +9,7 @@ from polynomial import DEGREE, MODULUS
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.script import asm, push
 from fourthgraph.bsv.transaction import Input, Output, Transaction
+from fourthgraph.compiler.api import BuildRequest, build
 from tx_engine import Context, Script
 
 
@@ -31,6 +33,22 @@ class ChallengeScriptTests(unittest.TestCase):
                 validate_at_heights(spend, (parent,), **args)
         else:
             validate_at_heights(spend, (parent,), **args)
+
+    def test_standalone_forth_build_preserves_sampler_bytes(self):
+        source = Path(__file__).resolve().parents[1] / "forth" / "sample-in-ball.fth"
+        previous = (
+            (4040, "365002a07f01c3ca9c114d51645e1238097d4247a8b2d38245907b74436f873b"),
+            (5070, "41e36a3fb76454caddd6e5abd2c17ed4526e7a2806f245f5424e549110c7a088"),
+            (6203, "b28c72daeb30c9e43e3fd55c233980981ad9ee1402a6032503992fa767c0d248"),
+        )
+        for profile, (size, digest) in zip(PARAMETER_SETS, previous, strict=True):
+            with self.subTest(profile=profile.name):
+                entry = f"ml-dsa-sample-stream-{profile.name.rsplit('-', 1)[1]}"
+                artifact = build(BuildRequest(source, entry=entry, kind="script-builder"))["artifact"]
+                self.assertEqual((artifact["script_bytes"], artifact["script_sha256"]), (size, digest))
+                self.assertEqual(bytes.fromhex(artifact["script_hex"]), sample_from_stream_script(
+                    signed=True, search=True, find_by_borrow=True, parameters=profile,
+                ))
 
     def test_challenge_matches_fips_204_across_chronicle(self):
         script = sample_in_ball_script(signed=True, search=True, vector_bytes=True,

@@ -8,7 +8,7 @@ import unittest
 
 from fips204 import (
     ML_DSA_65, ML_DSA_87, PARAMETER_SETS, PUBLIC_KEY_BYTES, _GAMMA2, _pack, _use_hint,
-    verification_equation, verify,
+    scaled_verification_key_rows, verification_equation, verify,
 )
 from hint_script import (
     apply_hints_before_rounding_script, apply_hints_script, apply_hints_with_packed_rounding_script,
@@ -21,8 +21,10 @@ from ntt_script import (
 )
 from polynomial import DEGREE, MODULUS, ROOT_OF_UNITY, inverse_ntt, ntt
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
+from fourthgraph.compiler.script_builder import ScriptBuilder
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "versions/v0.1.0"
+_FORTH_NTT = Path(__file__).resolve().parents[1] / "forth/ntt-bsv.fth"
 
 
 def pack(coefficients):
@@ -124,6 +126,7 @@ class ArithmeticTests(unittest.TestCase):
                     evaluate(kernel, [witness[:-1]])
 
     def test_checked_equation_with_signed_response_boundaries(self):
+        forth = ScriptBuilder.from_file(_FORTH_NTT)
         challenge = [-1, 1] + [0] * (DEGREE - 2)
         signed_challenge = bytes(abs(value) | (0x80 if value < 0 else 0) for value in challenge)
         kept = b"caller stack item"
@@ -139,10 +142,23 @@ class ArithmeticTests(unittest.TestCase):
             with self.subTest(parameters=parameters.name, encoding="signed coefficients"):
                 self.assertEqual(evaluate(kernel, [kept, signed_challenge + responses]), ([kept, expected], []))
             packed = _pack([parameters.gamma1 - value for row in response for value in row], parameters.response_bits)
-            for compact in (False, True):
-                with self.subTest(parameters=parameters.name, compact=compact):
-                    kernel = packed_response_equation_script(public_key, compact_packing=compact)
-                    self.assertEqual(evaluate(kernel, [kept, signed_challenge + packed]), ([kept, expected], []))
+            kernel = packed_response_equation_script(public_key)
+            with self.subTest(parameters=parameters.name, encoding="packed coefficients"):
+                self.assertEqual(evaluate(kernel, [kept, signed_challenge + packed]), ([kept, expected], []))
+            with self.subTest(parameters=parameters.name, compiler="Forth"):
+                rows = scaled_verification_key_rows(public_key)
+                coefficients = pack(
+                    column[coefficient]
+                    for coefficient in range(DEGREE)
+                    for row in reversed(rows)
+                    for column in row
+                )
+                kernel = forth.emit(
+                    "ml-dsa-verify-equation", b"", coefficients, parameters.rows, parameters.columns,
+                    parameters.response_bits, parameters.gamma1,
+                )
+                self.assertEqual(kernel, packed_response_equation_script(public_key, compact_packing=True))
+                self.assertEqual(evaluate(kernel, [kept, signed_challenge + packed]), ([kept, expected], []))
 
     def test_forward_and_inverse_ntt(self):
         batch = ([0] * DEGREE, [0] * (DEGREE - 1) + [MODULUS - 1], *synthetic_polynomials())

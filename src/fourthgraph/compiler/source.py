@@ -31,6 +31,7 @@ PROJECT_DESCRIPTION = "A Forth compiler for BSV Script and multi-transaction wor
 GATE_BOUNDARIES = ("auto", "merged", "separate")
 LOCKTIME_THRESHOLD = 500_000_000
 MAX_EXPANSION = 16_384
+MAX_BUILD_ITERATIONS = 1_048_576
 
 
 @dataclass(frozen=True)
@@ -135,6 +136,29 @@ class NamedInput:
 class Conditional:
     yes: tuple
     no: tuple
+
+
+@dataclass(frozen=True)
+class BuildLocals:
+    count: int
+    initial: tuple
+
+
+@dataclass(frozen=True)
+class BuildLocal:
+    index: int
+    store: bool = False
+
+
+@dataclass(frozen=True)
+class BuildLoop:
+    body: tuple
+    allow_empty: bool
+
+
+@dataclass(frozen=True)
+class BuildIndex:
+    level: int
 
 
 @dataclass(frozen=True)
@@ -356,7 +380,43 @@ def counted_loop(tokens, stack, words, opener, ranges, instructions, *,
     return loop_host_uses
 
 
-def body(tokens, stack, words, opener, ranges, *, native_opcodes=False, loop_index=None, budget=None):
+def build_scope(tokens, stack):
+    at = next(tokens)
+    names, initial = {}, []
+    inputs = []
+    variables = False
+    while (token := required(tokens, at, "'}'")).name not in ("--", "}"):
+        if token.name == "|" and not variables:
+            variables = True
+            continue
+        name, separator, kind = token.name.partition(":")
+        if (not re.fullmatch(r"[a-z][a-z0-9_-]*", name) or name in names
+                or name in BUILTIN_WORDS | {"i", "j", "to"} or (separator and not variables)):
+            raise token.error(f"invalid or duplicate constructor local {token.text!r}")
+        if variables:
+            kind = kind if separator else "cell"
+            if kind not in ("cell", "bytes", "script"):
+                raise token.error("constructor variables must be cell, bytes, or script")
+            initial.append(0 if kind == "cell" else b"")
+        else:
+            count = len(inputs)
+            if count == len(stack):
+                raise token.error("more locals than constructor inputs")
+            kind = stack[count].kind
+            inputs.append(kind)
+        names[name] = len(names), kind
+    if token.name == "--":
+        while required(tokens, at, "'}'").name != "}":
+            pass
+    if inputs and len(inputs) != len(stack):
+        raise at.error("name all constructor inputs, or leave all on the stack")
+    if inputs:
+        stack.clear()
+    return names, Located(BuildLocals(len(inputs), tuple(initial)), at)
+
+
+def body(tokens, stack, words, opener, ranges, *, native_opcodes=False, loop_index=None,
+         budget=None, build_locals=None, loop_depth=0):
     if budget is None:
         budget = [MAX_EXPANSION]
     instructions = []
@@ -366,16 +426,28 @@ def body(tokens, stack, words, opener, ranges, *, native_opcodes=False, loop_ind
         budget[0] -= 1
         if budget[0] < 0:
             raise token.error(f"definition exceeds the {MAX_EXPANSION}-token expansion budget")
-        if name in {"else", "then", ";"}:
+        if name in {"else", "then", ";"} or (name == "loop" and build_locals is not None):
             return tuple(instructions), tuple(host_uses), token
         if name in {"do", "?do"}:
+            if build_locals is not None:
+                transform(stack, (Slot.of("cell"), Slot.of("cell")), (), token)
+                inner_stack = [Slot.of(slot.kind) for slot in stack]
+                steps, uses, stop = body(tokens, inner_stack, words, token, ranges, native_opcodes=native_opcodes,
+                                         budget=budget, build_locals=build_locals, loop_depth=loop_depth + 1)
+                if stop.name != "loop" or [slot.kind for slot in stack] != [slot.kind for slot in inner_stack]:
+                    raise token.error("constructor DO must end in LOOP and preserve stack types")
+                stack[:] = [a.merge(b) for a, b in zip(stack, inner_stack, strict=True)]
+                instructions.append(Located(BuildLoop(steps, name == "?do"), token))
+                host_uses.update(dict.fromkeys(uses))
+                continue
             host_uses.update(counted_loop(tokens, stack, words, token, ranges, instructions,
                                           native_opcodes=native_opcodes, budget=budget))
             continue
         if name == "if":
             transform(stack, (Slot.of("cell"),), (), token)
             other = list(stack)
-            options = dict(native_opcodes=native_opcodes, loop_index=loop_index, budget=budget)
+            options = dict(native_opcodes=native_opcodes, loop_index=loop_index, budget=budget,
+                           build_locals=build_locals, loop_depth=loop_depth)
             yes, yes_host, stop = body(tokens, stack, words, token, ranges, **options)
             no, no_host = (), ()
             if stop.name == "else":
@@ -386,6 +458,26 @@ def body(tokens, stack, words, opener, ranges, *, native_opcodes=False, loop_ind
             instructions.append(Located(Conditional(yes, no), token))
             host_uses.update(dict.fromkeys((*yes_host, *no_host)))
             continue
+        if build_locals is not None:
+            if name in ("i", "j"):
+                level = 1 if name == "i" else 2
+                if level > loop_depth:
+                    raise token.error(f"{name.upper()} requires an enclosing constructor loop")
+                stack.append(Slot.of("cell"))
+                instructions.append(Located(BuildIndex(level), token))
+                continue
+            if name == "to" or name in build_locals:
+                target = required(tokens, token, "constructor local name") if name == "to" else token
+                if target.name not in build_locals:
+                    raise target.error(f"undefined constructor local {target.text!r}")
+                index, kind = build_locals[target.name]
+                slot = Slot.of(kind)
+                if name == "to":
+                    transform(stack, (slot,), (), token)
+                else:
+                    stack.append(slot)
+                instructions.append(Located(BuildLocal(index, name == "to"), token))
+                continue
         if not native_opcodes and name in NATIVE_OPCODES and name not in words:
             raise token.error(f"{token.text!r} requires REQUIRE BSV")
         if name in SHUFFLES and name not in words:
@@ -747,8 +839,15 @@ class SourceCompiler:
         ranges = tuple(self.ranges[kind] for kind in dict.fromkeys((*takes, *gives)) if kind in self.ranges)
         signature = Word(takes, gives, (), "script", ranges=ranges)
         stack = list(signature.slots(takes))
+        locals_by_name, initializer = None, None
+        if self.backend == WALLET_BACKEND:
+            first = self.tokens.peek()
+            if first is not None and first.name == "{":
+                locals_by_name, initializer = build_scope(self.tokens, stack)
         instructions, host_uses, stop = body(self.tokens, stack, self.words, at, self.ranges,
-                                            native_opcodes=self.native_opcodes)
+                                            native_opcodes=self.native_opcodes, build_locals=locals_by_name)
+        if initializer is not None:
+            instructions = initializer, *instructions
         if stop.name != ";":
             raise stop.error(f"unexpected {stop.text!r}, expected ';'")
         outputs = signature.slots(gives)
@@ -1255,6 +1354,15 @@ def run_primitive(instruction, args, *, context=None, checksig=None):
     return instruction.run(*args)
 
 
+def _evaluation_steps(body, indices):
+    return ((item, indices) for item in body)
+
+
+def _loop_steps(body, indices, start, limit):
+    for index in range(start, limit):
+        yield from _evaluation_steps(body, (*indices, index))
+
+
 def evaluate(word, *values, context=None, checksig=None, build_call=None):
     if word.pels is not None:
         require_script(word)
@@ -1270,17 +1378,45 @@ def evaluate(word, *values, context=None, checksig=None, build_call=None):
     if word.lock is not None:
         return word.lock.run(range(len(values)), values, checksig)
     stack = list(values)
-    frames = [expanded(word.body)]
+    frames = [(_evaluation_steps(word.body, ()), [])]
+    remaining_iterations = MAX_BUILD_ITERATIONS
     while frames:
-        entry = next(frames[-1], None)
-        if entry is None:
+        steps, locals_ = frames[-1]
+        pending = next(steps, None)
+        if pending is None:
             frames.pop()
             continue
-        instruction, source = entry
+        entry, indices = pending
+        instruction, source = (entry.instruction, entry.source) if isinstance(entry, Located) else (entry, None)
         if isinstance(instruction, Literal):
             stack.append(instruction.value)
+        elif isinstance(instruction, Word):
+            frames.append((_evaluation_steps(instruction.body, ()), []))
         elif isinstance(instruction, Conditional):
-            frames.append(expanded(instruction.yes if stack.pop() else instruction.no))
+            branch = instruction.yes if stack.pop() else instruction.no
+            frames.append((_evaluation_steps(branch, indices), locals_))
+        elif isinstance(instruction, BuildLocals):
+            if instruction.count:
+                locals_.extend(stack[-instruction.count:])
+                del stack[-instruction.count:]
+            locals_.extend(instruction.initial)
+        elif isinstance(instruction, BuildLocal):
+            if instruction.store:
+                locals_[instruction.index] = stack.pop()
+            else:
+                stack.append(locals_[instruction.index])
+        elif isinstance(instruction, BuildIndex):
+            stack.append(indices[-instruction.level])
+        elif isinstance(instruction, BuildLoop):
+            limit, start = stack[-2:]
+            del stack[-2:]
+            count = limit - start
+            if count < 0 or (count == 0 and not instruction.allow_empty) or count > MAX_EXPANSION:
+                raise source.error(f"loop requires ascending bounds and at most {MAX_EXPANSION} iterations")
+            remaining_iterations -= count
+            if remaining_iterations < 0:
+                raise source.error("constructor exceeds the counted loop iteration budget")
+            frames.append((_loop_steps(instruction.body, indices, start, limit), locals_))
         elif isinstance(instruction, Shuffle):
             count, order, _ = SHUFFLES[instruction.name]
             entries = stack[-count:]

@@ -39,18 +39,19 @@ def key_header(public_key):
     return push(_KEY_TAG + bytes.fromhex(template.template_hash) + public_key) + _DROP
 
 
-def _pointwise_operands(public_key):
+def pointwise_values(public_key):
+    """Yield reduced coefficients in payment-template order."""
     rows = scaled_verification_key_rows(public_key)
     for coefficient in range(DEGREE):
         for row in reversed(rows):
             for column in row:
-                yield number(column[coefficient])
+                yield column[coefficient]
 
 
 @lru_cache(maxsize=16)
 def _link(parameters, public_key):
     artifact = _template(parameters)
-    operands = chain(_pointwise_operands(public_key), (push(pure_message_prefix(public_key, b"")),))
+    operands = chain(map(number, pointwise_values(public_key)), (push(pure_message_prefix(public_key, b"")),))
     lock = bytearray(key_header(public_key))
     start = 0
     for offset, operand in zip(artifact.offsets, operands, strict=True):

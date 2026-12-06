@@ -3,10 +3,13 @@
 from dataclasses import dataclass
 from hashlib import sha256
 import json
+from os.path import relpath
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
+from fourthgraph.bsv.script_template import TemplateArtifact, dump_artifact, reserved_slot_offsets
+from fourthgraph.compiler.script.builder import ScriptBuilder
 from fourthgraph.compiler.source import CompileError, Tokens
 from fourthgraph.compiler.wordsets import cell_literal
 
@@ -468,8 +471,68 @@ def _json_bytes(document):
     return (json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
-def build_package(source, entry, output):
-    """Emit the executable and its source-derived ABI in one atomic build."""
+def read_script_templates(entries, *, directory=None):
+    if not isinstance(entries, list):
+        raise ValueError("script_templates must be an array")
+    result = []
+    names = set()
+    required = {"name", "source", "entry"}
+    allowed = required | {"storage_tag"}
+    for entry in entries:
+        if (not isinstance(entry, dict) or not required <= entry.keys() <= allowed
+                or any(not isinstance(entry[key], str) or not entry[key].strip() for key in required)):
+            raise ValueError("each script template requires a name, source path, and entry word")
+        name = entry["name"]
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name) or name.casefold() in names:
+            raise ValueError(f"invalid or duplicate script template name {name!r}")
+        if "storage_tag" in entry:
+            tag = entry["storage_tag"]
+            if not isinstance(tag, str) or len(tag) != 8 or not tag.isascii():
+                raise ValueError("script template storage_tag must be exactly 8 ASCII bytes")
+        names.add(name.casefold())
+        path = entry["source"] if directory is None else str(directory / entry["source"])
+        result.append({**entry, "source": path})
+    return result
+
+
+def _build_templates(specifications, directory):
+    sources = {}
+    artifacts = {}
+    metadata = {}
+    for specification in specifications:
+        path = Path(specification["source"]).resolve(strict=True)
+        if path not in sources:
+            source = path.read_bytes()
+            sources[path] = ScriptBuilder(source.decode("utf-8"), source_path=path), sha256(source).hexdigest()
+        builder, source_digest = sources[path]
+        entry = specification["entry"].casefold()
+        script = builder.emit(entry)
+        name = specification["name"]
+        script_name = f"{name}.script"
+        slots_name = f"{name}.slots.json"
+        offsets = reserved_slot_offsets(script)
+        artifacts[script_name] = script
+        artifacts[slots_name] = _json_bytes({
+            "schema": "4thgraph.script-template-slots/1", "script_sha256": sha256(script).hexdigest(),
+            "offsets": offsets,
+        })
+        metadata[name] = {
+            "source": Path(relpath(path, directory)).as_posix(), "source_sha256": source_digest,
+            "includes": builder.source_imports, "entry": entry, "script": script_name, "slots": slots_name,
+        }
+        if "storage_tag" in specification:
+            storage_tag = specification["storage_tag"]
+            tag_bytes = storage_tag.encode("ascii")
+            compressed_name = f"{name}.zlib"
+            artifacts[compressed_name] = dump_artifact(script, offsets, storage_tag=tag_bytes)
+            metadata[name].update(compressed=compressed_name, storage_tag=storage_tag,
+                                  template_sha256=TemplateArtifact(script, offsets, tag_bytes).template_hash)
+    return artifacts, metadata
+
+
+def build_package(source, entry, output, *, script_templates=None):
+    """Emit the executable, ABI, and optional Script templates in one atomic build."""
+    specifications = () if script_templates is None else read_script_templates(script_templates)
     try:
         import wasmtime
     except ImportError as error:
@@ -496,12 +559,15 @@ def build_package(source, entry, output):
         "memory": {"export": "memory", "input_base": frontend.input_base, "initial_bytes": frontend.pages * PAGE_BYTES},
         "exports": entries,
     }
-    files = {"contract.wasm": wasm, "abi.json": _json_bytes(abi)}
+    artifacts, templates = _build_templates(specifications, frontend.root.parent)
+    files = {"contract.wasm": wasm, "abi.json": _json_bytes(abi), **artifacts}
     manifest = {
         "schema": "4thgraph.forth-wasm-package/1",
         "sources": {path.relative_to(frontend.root.parent).as_posix(): digest for path, digest in frontend.files.items()},
         "artifacts": {name: {"bytes": len(raw), "sha256": sha256(raw).hexdigest()} for name, raw in files.items()},
     }
+    if templates:
+        manifest["script_templates"] = templates
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="forth-wasm-", dir=destination.parent) as directory:
         stage = Path(directory)

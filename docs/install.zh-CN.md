@@ -22,6 +22,8 @@ tar -xzf 4thgraph-*.tar.gz
 
 运行 `4thg build source.fth --kind wasm --output build` 可一次生成可执行 WebAssembly 模块、ABI 和哈希清单。构建前在同一 Python 环境安装固定版本的 Wasmtime 构建依赖。[WASM Forth 语法](language/syntax.md#wasm-target) · [构建依赖](../tools/requirements-linear-wasm.txt)
 
+WASM 构建请求可通过 `options.script_templates` 一并输出 Script 模板。每项提供无参数的 ScriptBuilder `entry`、相对于请求文件的 Forth `source` 和产物 `name`。编译器将 `OP_RESERVED` 指令的偏移记录到 `<name>.slots.json`，脚本写入 `<name>.script`。设置八字节 ASCII `storage_tag` 还会生成包含同一脚本和差分编码偏移的 `<name>.zlib`。[ML-DSA 构建请求](../projects/ml-dsa/build-request.json)
+
 ```sh
 ./4thgraph/4thgraph experiment run tuning.json > report.json
 ./4thgraph/4thgraph experiment pin report.json --candidate "$CANDIDATE_ID" > selected.json

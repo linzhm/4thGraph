@@ -1,5 +1,6 @@
 """Compile Forth words that construct Bitcoin Script at build or instantiation time."""
 
+from operator import and_, or_, xor
 from pathlib import Path
 
 from fourthgraph.bsv.script import OPS, number, push, script_operations, tile_top
@@ -7,10 +8,10 @@ from fourthgraph.bsv.script import OPS, number, push, script_operations, tile_to
 from fourthgraph.compiler.formula.lowering import compile_formula, validate_formula_passes
 from fourthgraph.compiler.script.peephole import compact_stack_moves
 from fourthgraph.compiler.script.source import read_assertion_graph
-from fourthgraph.compiler.source import CompileError, Located, SourceCompiler, Word, evaluate, named_token
+from fourthgraph.compiler.source import MAX_EXPANSION, CompileError, Located, SourceCompiler, Word, evaluate, named_token
 from fourthgraph.compiler.formula.source import read_formula
 from fourthgraph.stdlib import WALLET_BACKEND
-from fourthgraph.compiler.wordsets import script_word
+from fourthgraph.compiler.wordsets import CELL_MODULUS, script_word, signed_remainder, wrap_cell
 
 
 def repeat(code, count):
@@ -33,6 +34,51 @@ def append_tile(code, count):
         return code + tile_top(count)
     except ValueError as error:
         raise CompileError(str(error)) from error
+
+
+def repeat_bytes(data, count):
+    if not 0 <= count <= MAX_EXPANSION:
+        raise CompileError(f"byte repetition must be between 0 and {MAX_EXPANSION}")
+    return data * count
+
+
+def bytes_slice(data, start, count):
+    if not 0 <= start <= len(data) or not 0 <= count <= len(data) - start:
+        raise CompileError("byte slice out of bounds")
+    return data[start:start + count]
+
+
+def unsigned_byte(data):
+    if len(data) != 1:
+        raise CompileError("byte>cell requires exactly one byte")
+    return data[0]
+
+
+def unsigned_le_cell(data):
+    if len(data) > 8:
+        raise CompileError("bytes>u64-le requires at most eight bytes")
+    return wrap_cell(int.from_bytes(data, "little"))
+
+
+def cell_quotient(value, divisor):
+    if not divisor:
+        raise CompileError("division by zero")
+    magnitude = abs(value) // abs(divisor)
+    return wrap_cell(-magnitude if (value < 0) != (divisor < 0) else magnitude)
+
+
+def cell_remainder(value, divisor):
+    if not divisor:
+        raise CompileError("division by zero")
+    return signed_remainder(value, divisor)
+
+
+def shift_cell(value, count, *, right=False):
+    if not 0 <= count < 64:
+        raise CompileError("cell shift must be between 0 and 63")
+    if right:
+        return wrap_cell((value % CELL_MODULUS) >> count)
+    return wrap_cell(value << count)
 
 
 def concatenate_scripts(left, right):
@@ -84,6 +130,23 @@ SCRIPT_WORDS = {
     "script-size": build_word("script", "cell", len),
     "cell>byte": build_word("cell", "bytes", lambda value: value.to_bytes(1, "big")),
     "cell>le-bytes": build_word("cell cell", "bytes", unsigned_le_bytes),
+    "byte>cell": build_word("bytes", "cell", unsigned_byte),
+    "bytes>u64-le": build_word("bytes", "cell", unsigned_le_cell),
+    "bytes-empty": build_word("", "bytes", bytes),
+    "bytes-slice": build_word("bytes cell cell", "bytes", bytes_slice),
+    "bytes-index": build_word("bytes cell", "cell", lambda data, index: bytes_slice(data, index, 1)[0]),
+    "bytes-find": build_word("bytes cell", "cell", lambda data, value: data.find(bytes([value]))),
+    "bytes-repeat": build_word("bytes cell", "bytes", repeat_bytes),
+    "/": build_word("cell cell", "cell", cell_quotient),
+    "mod": build_word("cell cell", "cell", cell_remainder),
+    "lshift": build_word("cell cell", "cell", shift_cell),
+    "rshift": build_word("cell cell", "cell", lambda value, count: shift_cell(value, count, right=True)),
+    "and": build_word("cell cell", "cell", and_),
+    "or": build_word("cell cell", "cell", or_),
+    "xor": build_word("cell cell", "cell", xor),
+    "invert": build_word("cell", "cell", lambda value: ~value),
+    "<=": build_word("cell cell", "cell", lambda left, right: -int(left <= right)),
+    ">=": build_word("cell cell", "cell", lambda left, right: -int(left >= right)),
 }
 
 

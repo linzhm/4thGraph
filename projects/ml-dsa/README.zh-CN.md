@@ -14,7 +14,7 @@
 
 | 入口 | 用途 |
 | --- | --- |
-| `4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm` | 将三套参数共用的纯 Forth 验签器编译为可执行 WASM 和 ABI。[构建和调用验签器](docs/developer.zh-CN.md#forth-wasm) |
+| `4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle` | 从 Forth 源码构建可执行 WASM 验签器及其 ABI，并生成三套参数的原始及压缩 BSV 付款模板和槽位偏移。[Forth 构建包](docs/developer.zh-CN.md#forth-package) |
 | `fips204.verify(public_key, message, signature, context=...)` | Python 纯模式消息验签 |
 | `script.verify_message_script(public_key, message_bytes, context=...)` | 生成固定公钥、消息长度和上下文的消息验签脚本 |
 | `payment_template.locking_script(public_key)` | 将公钥相关数据填入预编译模板，生成 BIP143 和 OTDA 共用的付款锁。 |
@@ -36,7 +36,7 @@ v0.19.0 候选版在编译时压缩共用验签器的栈操作。钱包从预编
 
 ML-DSA 是 NIST 在 FIPS 204 中标准化的后量子数字签名算法，源自 CRYSTALS-Dilithium，安全性基于模格问题的计算困难性。ML-DSA-44 面向 NIST 第 2 类安全目标，在三套标准参数中公钥和签名最小，分别为 1,312 和 2,420 字节。名称中的两个 4 对应 4 × 4 的公开矩阵。[NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)
 
-验签先检查签名编码、响应范数和提示值，再用数论变换（NTT）进行多项式运算，并用 SHAKE256 重算并核对挑战。本项目在生成 BSV 付款锁时，会为固定公钥预计算矩阵和变换后的公钥多项式。[Script 验签实现](reference/script.py)
+验签先检查签名编码、响应范数和提示值，再用数论变换（NTT）进行多项式运算，并用 SHAKE256 重算并核对挑战。生成 BSV 付款锁时，钱包用固定公钥计算矩阵及公钥多项式系数，再填入预编译模板。[Script 验签实现](forth/challenge.fth) · [付款链接器](reference/payment_template.py)
 
 挑战采样遵循 FIPS 204 附录 C 表 3 的 221 字节上限，耗尽时验签失败。消息验签和付款绑定分别有测试向量。 [采样实现](reference/challenge_script.py) · [确定性向量](versions/v0.1.0/deterministic.json)
 
@@ -53,7 +53,7 @@ PYTHONPATH=src:.:projects/ml-dsa/reference python -c 'from benchmark_adapter imp
 PYTHONPATH=src:. bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
 ```
 
-离线构建读取 [payment-lock.fth](forth/payment-lock.fth) 和 [challenge.fth](forth/challenge.fth) 生成付款模板。独立验签器按指定公钥、消息长度和上下文编译。[模板校验](docs/developer.zh-CN.md#payment-templates)
+一次构建生成两种 Forth 目标产物，并核对 Script 指令和槽位偏移是否与随附钱包模板一致。[构建命令](docs/developer.zh-CN.md#forth-package) · [模板校验](docs/developer.zh-CN.md#payment-templates)
 
 OpenSSL 夹具使用公开测试种子。
 

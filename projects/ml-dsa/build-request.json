@@ -1,0 +1,27 @@
+{
+  "schema": "4thgraph.build-request/1",
+  "kind": "wasm",
+  "source": "forth/wasm/verify.fth",
+  "options": {
+    "script_templates": [
+      {
+        "name": "ml-dsa-44",
+        "source": "forth/payment-lock.fth",
+        "entry": "ml-dsa-payment-44",
+        "storage_tag": "MLDSATP1"
+      },
+      {
+        "name": "ml-dsa-65",
+        "source": "forth/payment-lock.fth",
+        "entry": "ml-dsa-payment-65",
+        "storage_tag": "MLDSATP1"
+      },
+      {
+        "name": "ml-dsa-87",
+        "source": "forth/payment-lock.fth",
+        "entry": "ml-dsa-payment-87",
+        "storage_tag": "MLDSATP1"
+      }
+    ]
+  }
+}
