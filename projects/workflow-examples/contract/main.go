@@ -126,4 +126,7 @@ func prepare(n uint32) uint64 { return abi.Run(load(), "prepare_spend", n) }
 //go:wasmexport assemble_unlock
 func assemble(n uint32) uint64 { return abi.Run(load(), "assemble_unlock", n) }
 
+//go:wasmexport build_script_sig
+func buildScriptSig(n uint32) uint64 { return abi.BuildScriptSig(load(), n) }
+
 func main() {}

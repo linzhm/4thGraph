@@ -19,6 +19,8 @@
 
 TypeScript、Rust、Go 用偶数长度、无前缀的十六进制传递交易、公钥和脚本，用规范的十进制字符串表示整聪。Python 用字节和整聪数值，txid 仍为显示顺序字符串。四种语言的签名回调都接收和返回二进制。识别未命中返回 `null`、`None` 或 `nil`。请求格式无效时返回错误。
 
+项目 WASM 包可声明按输入调用的 `build_script_sig` 导出。钱包可通过宿主接口用已取得的授权构造原始 Script，并用 `4thg` 复验构造结果。[ScriptSig 构造 ABI](../../docs/script-sig-abi.zh-CN.md)
+
 ML-DSA 识别会核对标准锁，并读取其中的公钥和模板哈希。调用者也可传入预期公钥进行比对。[ML-DSA 识别](../../projects/ml-dsa/docs/sdk.zh-CN.md#quickstart)
 
 钱包可以直接传入已核验的 prevout。`prevoutFromFunding` 解析入金交易并计算 txid，钱包仍需通过可信链视图核对输出存在、确认、金额和可花费状态。`signPayment` 检查输出金额加手续费是否等于输入金额。多输入交易由钱包核对所有上一输出和总手续费，再用 `signInput` 逐个填写尚未签名的输入。`prevout.vout` 始终对应父交易，`inputIndex` 始终对应本次花费交易。

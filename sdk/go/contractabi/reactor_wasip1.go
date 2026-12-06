@@ -44,6 +44,25 @@ type Project interface {
 
 // Run binds the prepared data to a fresh recognition and preparation before assembly.
 func Run(project Project, op string, length uint32) uint64 {
+	return EncodeResult(run(project, op, length))
+}
+
+// BuildScriptSig returns the Script bytes for the same bound candidate as Assemble.
+func BuildScriptSig(project Project, length uint32) uint64 {
+	result := run(project, "assemble_unlock", length)
+	if result.Status != "Assembled" {
+		return EncodeResult(Fail(result.Status, result.Detail))
+	}
+	if result.Unlock == nil {
+		return EncodeResult(Fail("InvalidResult", "assembly did not return ScriptSig bytes"))
+	}
+	return EncodeResult(struct {
+		Status    string `json:"status"`
+		ScriptSig Bytes  `json:"script_sig"`
+	}{Status: "Built", ScriptSig: *result.Unlock})
+}
+
+func run(project Project, op string, length uint32) Result {
 	r := Request{Index: -1}
 	result := Fail("InvalidRequest", "invalid JSON request")
 	if DecodeRequest(length, &r) {
@@ -67,7 +86,7 @@ func Run(project Project, op string, length uint32) uint64 {
 			}
 		}
 	}
-	return EncodeResult(result)
+	return result
 }
 
 //go:wasmimport fourthgraph hash160

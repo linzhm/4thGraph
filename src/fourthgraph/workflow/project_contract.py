@@ -15,6 +15,8 @@ from fourthgraph.bsv.transaction import CHRONICLE, SIGHASH_SINGLE, SIGHASH_TYPES
 ABI = "4thgraph.project-contract/1"
 MAX_ABI_BYTES = 8 * 1024 * 1024
 SETTLEMENT_FIELDS = ("version", "outpoint", "sequence", "outputs", "locktime")
+REQUIRED_METHODS = ("recognize", "prepare_spend", "assemble_unlock")
+OPTIONAL_METHODS = ("build_lock", "build_script_sig")
 
 
 class ContractError(ValueError):
@@ -118,10 +120,10 @@ class ProjectContract:
             checked_file(path.parent, self.package[field])
 
     def call(self, method, request):
-        if method not in ("recognize","prepare_spend","assemble_unlock", "build_lock"):
+        if method not in (*REQUIRED_METHODS, *OPTIONAL_METHODS):
             raise ContractError("InvalidRequest", "unknown ABI entry")
-        if method == "build_lock" and method not in self.optional_exports:
-            return {"status": "UnsupportedCapability", "detail": "manifest does not declare build_lock"}
+        if method in OPTIONAL_METHODS and method not in self.optional_exports:
+            return {"status": "UnsupportedCapability", "detail": f"manifest does not declare {method}"}
         runner = Path(__file__).with_name("contract_runtime.mjs")
         payload = json.dumps(request)
         if len(payload) > MAX_ABI_BYTES:
@@ -238,25 +240,45 @@ class ProjectContract:
             raise ContractError("CandidateMismatch", "module signing materials differ from host computation")
         return expected
 
+    def build_script_sig(self, parent, tx, index, path, pubkey=b"", *, authorizations=(), chronicle_active=False):
+        """Build the selected input's raw scriptSig from fixed public authorizations."""
+        prepared = self.prepare(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
+        request = self.request(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
+        return self._build_script_sig(request, prepared, authorizations)
+
+    def _build_script_sig(self, request, prepared, authorizations):
+        if not isinstance(authorizations, (list, tuple)) or any(not isinstance(item, bytes) for item in authorizations):
+            raise ContractError("InvalidAuthorization", "authorizations must be a sequence of bytes")
+        if self.max_signature_bytes is not None and any(len(item) > self.max_signature_bytes for item in authorizations):
+            raise ContractError("InvalidSignature", "signature exceeds the approved maximum size")
+        request = {**request, "prepared": prepared, "authorizations": [item.hex() for item in authorizations]}
+        if "build_script_sig" in self.optional_exports:
+            method, status, field = "build_script_sig", "Built", "script_sig"
+        else:
+            method, status, field = "assemble_unlock", "Assembled", "unlock"
+        result = self.call(method, request)
+        if not isinstance(result, dict) or not isinstance(result.get("status"), str):
+            raise ContractError("InvalidResult", f"{method} must return a result object")
+        if result["status"] != status:
+            raise ContractError(result["status"], result.get("detail", "scriptSig construction failed"))
+        try:
+            return unhexlify(result[field])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ContractError("InvalidResult", f"{method} must return raw scriptSig as hexadecimal bytes") from error
+
     def spend(self, parent, tx, index, path, pubkey, authorize, verify, *, chronicle_active=False):
         """Authorize this concrete candidate, then independently check the completed transaction."""
         prepared = self.prepare(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
         rule = self.package["paths"][path]
-        request = {**self.request(parent, tx, index, path, pubkey, chronicle_active=chronicle_active),
-                   "prepared": prepared, "authorizations": []}
+        request = self.request(parent, tx, index, path, pubkey, chronicle_active=chronicle_active)
+        authorizations = ()
         if rule["signatures"]:
             if self.max_signature_bytes is not None:
-                envelope = {**request, "authorizations": ["00" * self.max_signature_bytes]}
+                envelope = {**request, "prepared": prepared, "authorizations": ["00" * self.max_signature_bytes]}
                 if len(json.dumps(envelope)) > MAX_ABI_BYTES:
-                    raise ContractError("RequestTooLarge", "assemble_unlock request exceeds the ABI message limit")
-            signature = authorize(parent, tx, index, path, bytes.fromhex(prepared["digest"]))
-            if self.max_signature_bytes is not None and len(signature) > self.max_signature_bytes:
-                raise ContractError("InvalidSignature", "signature exceeds the approved maximum size")
-            request["authorizations"] = [signature.hex()]
-        result = self.call("assemble_unlock", request)
-        if result["status"] != "Assembled":
-            raise ContractError(result["status"], result.get("detail", "assembly failed"))
-        signed = tx.with_script(index, bytes.fromhex(result["unlock"]))
+                    raise ContractError("RequestTooLarge", "scriptSig builder request exceeds the ABI message limit")
+            authorizations = (authorize(parent, tx, index, path, bytes.fromhex(prepared["digest"])),)
+        signed = tx.with_script(index, self._build_script_sig(request, prepared, authorizations))
         if not verify(signed):
             raise ContractError("VerificationFailed", "independent verification rejected the spend")
         return signed

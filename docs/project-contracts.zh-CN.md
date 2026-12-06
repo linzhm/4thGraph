@@ -46,10 +46,12 @@ bash tools/verify_node.sh --profile raised -- python tools/verify_project_contra
 | 入口 | 实际输入 | 成功输出 | 典型错误 |
 |---|---|---|---|
 | `recognize` | 实际 prevout 的 wire outpoint、金额、锁字节；项目需要的本地公开上下文 | `Match` 和解析出的模板参数。R1 还核对选定公钥确实属于该锁 | `MissingContext`、`NoMatch`、`NotOwned` |
+| `build_lock`（可选） | 获准模板与定宽参数 | `Built` 和输出的原始 `scriptPubKey` | `UnknownTemplate`、`InvalidParameters`、`UnsupportedCapability` |
 | `prepare_spend` | 同一 prevout、候选交易、输入序号与获准路径 | `Prepared`，绑定精确候选摘要、outpoint、输入序号、路径、签名模式、原像和摘要 | `UnsupportedPath`、`InvalidSuccessor`、`CandidateMismatch` |
-| `assemble_unlock` | 同一候选和前序、前一步的材料、宿主返回的授权 | `Assembled` 和该输入的解锁字节 | `CandidateMismatch`、`InvalidAuthorization` |
+| `build_script_sig`（可选） | 同一候选和前序、准备材料、签名器返回的公开授权 | `Built` 和 `script_sig`，即该输入完整的原始 Script 字节 | `CandidateMismatch`、`InvalidAuthorization`、`UnsupportedCapability` |
+| `assemble_unlock`（旧版必需） | 与 `build_script_sig` 相同 | `Assembled` 和 `unlock`，即同一输入的原始 Script 字节 | `CandidateMismatch`、`InvalidAuthorization` |
 
-ABI 标识为 `4thgraph.project-contract/1`。请求与回应用 UTF-8 JSON，字节串用十六进制，金额以整数聪计。outpoint 用 32 字节 wire 顺序 txid 加小端 vout。宿主调用 `abi_buffer(n)` 申请线性内存，写入请求后调用相应导出函数，传入长度。64 位返回值的高 32 位是返回区指针，低 32 位是字节数。请求与响应各限 8 MiB。模块的 WASI 环境没有预开放目录。R1 使用宿主提供的 HASH160 原语。[Go 数据类型](../sdk/go/contractabi/contract.go) · [WASM ABI](../sdk/go/contractabi/reactor_wasip1.go) · [运行适配器](../src/fourthgraph/workflow/contract_runtime.mjs)
+ABI 标识为 `4thgraph.project-contract/1`。请求与回应用 UTF-8 JSON，字节串用十六进制，金额以整数聪计。outpoint 用 32 字节 wire 顺序 txid 加小端 vout。宿主调用 `abi_buffer(n)` 申请线性内存，写入请求后调用相应导出函数，传入长度。64 位返回值的高 32 位是返回区指针，低 32 位是字节数。请求与响应各限 8 MiB。模块的 WASI 环境没有预开放目录。R1 使用宿主提供的 HASH160 原语。[ScriptSig 构造 ABI 与命令](script-sig-abi.zh-CN.md) · [Go 数据类型](../sdk/go/contractabi/contract.go) · [WASM ABI](../sdk/go/contractabi/reactor_wasip1.go) · [运行适配器](../src/fourthgraph/workflow/contract_runtime.mjs)
 
 `prevout.amount` 必须显式传入整数，0 聪写为 `0`。省略该字段或传入 `null` 时，模块返回 `MissingContext`。
 
