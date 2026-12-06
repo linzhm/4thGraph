@@ -7,3 +7,7 @@ A verified, portable receipt under the selected approval is reusable. Restoring 
 The task concerns the received output. A later payment's outputs, recipient, fee and proof are separate. A preparation result carries no verification or spendability status.
 
 The portable receipt prover, a production executor and any restart recovery for queued worker jobs require separate host integration. The focused tests exercise real local wallet commits with an injected verifier result and an inert executor. They do not execute the prover or a spend.
+
+## Foundry SDK lookup
+
+For the approved single-right managed regtest profile, bind the existing wallet hook to `managed_receipt_adapter`. Query it with the SDK's `AcceptedOutput`. The caller supplies the wallet, profile and exact serialized output identity. Pending or absent material gives a missing prerequisite. The host's successful worker returns explicit local input references. The SDK reads these references or a verified portable-receipt reference without waiting, scheduling work or granting permission to spend. Worker failure propagates to the caller.
