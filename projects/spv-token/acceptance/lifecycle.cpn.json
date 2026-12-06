@@ -23,6 +23,10 @@
      "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 12}},
     {"name": "split-b-change", "type": "token", "initial": 0, "capacity": 1,
      "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 13}},
+    {"name": "transferred-a", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 18}},
+    {"name": "transferred-b", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 27}},
     {"name": "r1", "type": "token", "initial": 0, "capacity": 1,
      "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 40}},
     {"name": "merge-change", "type": "token", "initial": 0, "capacity": 1,
@@ -135,11 +139,33 @@
       }
     },
     {
+      "name": "pre-merge-a",
+      "word": "balance",
+      "inputs": [{"name": "split-a", "place": "split-a", "type": "token"}],
+      "outputs": [{"name": "transferred-a", "place": "transferred-a", "type": "token"}],
+      "metadata": {
+        "constraints": ["18 = 18", "Alice transfers the selected coin to Carol"],
+        "evidence": ["Exact split input and Alice authorization, with Carol's lock on vout 0"],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "pre-merge-b",
+      "word": "balance",
+      "inputs": [{"name": "split-b", "place": "split-b", "type": "token"}],
+      "outputs": [{"name": "transferred-b", "place": "transferred-b", "type": "token"}],
+      "metadata": {
+        "constraints": ["27 = 27", "Bob transfers the selected coin to Dave"],
+        "evidence": ["Exact split input and Bob authorization, with Dave's lock on vout 0"],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
       "name": "merge",
       "word": "balance",
       "inputs": [
-        {"name": "split-a", "place": "split-a", "type": "token"},
-        {"name": "split-b", "place": "split-b", "type": "token"},
+        {"name": "transferred-a", "place": "transferred-a", "type": "token"},
+        {"name": "transferred-b", "place": "transferred-b", "type": "token"},
         {"name": "native-fee-merge", "place": "native-fee-merge", "type": "native-fee"}
       ],
       "outputs": [
@@ -153,7 +179,7 @@
           "Verified ordinary BSV fee input contributes zero units"
         ],
         "evidence": [
-          "One bound and verified parent claim per token vin",
+          "One bound and verified parent claim per token vin, and Carol and Dave authorize their own coins",
           "Detached selected-output receipt for R1"
         ],
         "forth_source": "conservation.fth"
