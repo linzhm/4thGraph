@@ -51,7 +51,7 @@ For read-only recognition, call `wallet.recognize({ script })` to obtain the emb
 
 For OTDA `ALL`, set `sighash: 0x61` and set `chronicleActive` from your trusted chain view. For a transaction with version greater than 1 under active Chronicle, the wallet will reconstruct the OTDA preimage in the unlocking Script when that encoding is smaller. The signer still receives the 32-byte SHA256d of the native preimage. Set `compressOtda: false` to produce a literal witness for the same lock. [Options in each SDK](../../../sdk/docs/reference.md#calls-and-data) · [Reconstruction details](developer.en.md#otda-reconstruction)
 
-For inputs created with an earlier lock template, use the SDK from the archived version that created the output. The `pure-ml-dsa-*` names select the signature algorithm and key parameters, while the current checkout supplies the lock bytes. [Version archives](../versions/index.json)
+The current checkout supplies the v0.24.0 release templates. The `pure-ml-dsa-*` names select the signature algorithm and key parameters. To spend an output created with an earlier lock template, use the SDK from the matching archived checkout. [Archived wallet checkouts](developer.en.md#archived-payment-locks)
 
 ## Verify a signer before funding
 

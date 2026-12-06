@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# Pure ML-DSA v0.11.0
+# Pure ML-DSA v0.24.0
 
 [简体中文](README.zh-CN.md) · [4thGraph](../../README.md) · [Project index](../README.md) · [Versions](versions/index.json)
 
@@ -8,9 +8,9 @@
 
 **[Wallet SDK quickstart](docs/sdk.en.md#quickstart)** · [Unified wallet SDK](../../sdk/README.md#quickstart)
 
-The v0.11.0 release covers ML-DSA-44. The [v0.24.0 candidate](versions/v0.24.0/manifest.json) supports ML-DSA-44, ML-DSA-65, and ML-DSA-87. Build the WASM verifier, ABI, and BSV payment templates in one Forth build. The wallet links each public key into a single lock for BIP143 and Chronicle OTDA.
+The [v0.24.0 release](versions/v0.24.0/manifest.json) supports ML-DSA-44, ML-DSA-65, and ML-DSA-87. Build the WASM verifier, ABI, and BSV payment templates in one Forth build. The wallet links each public key into a single lock for BIP143 and Chronicle OTDA.
 
-[Protocol](docs/developer.en.md) · [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks) · [Complete transactions and stack measurements](#complete-transactions-and-stack-measurements) · [Measurements data](versions/v0.11.0/measurements.json)
+[Protocol](docs/developer.en.md) · [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks) · [Complete transactions and stack measurements](#complete-transactions-and-stack-measurements) · [Measurements data](versions/v0.24.0/measurements.json)
 
 | Entry point | Purpose |
 | --- | --- |
@@ -26,7 +26,9 @@ In v0.24.0, the three fixed-key payment locks measure 151,946–218,256 bytes. T
 
 The Python wallet runtime handles key-dependent template linking and external signature verification. The lock embeds the original public key, which selects the parameter set. Detached verification accepts a message and optional context. The payment wrapper uses the 32-byte transaction digest as the Pure ML-DSA message and supplies an empty context. The `reference/` directory contains conformance checks, fixtures, and experiments. [Wallet runtime](docs/developer.en.md#sdk) · [Verifier scope](docs/developer.en.md#verification-kernel)
 
-The released v0.11.0 fixture uses a fixed-key payment lock of about 252 kB. Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
+The earlier v0.11.0 release used a fixed-key ML-DSA-44 lock of about 252 kB in its fixture. Use the matching wallet checkout to spend outputs created with older templates. [Archived checkout instructions](docs/developer.en.md#archived-payment-locks)
+
+Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
 
 ## Algorithm and execution
 
@@ -73,8 +75,8 @@ python -m pip install -r tools/requirements-chronicle.txt ecdsa
 ```
 
 ```sh
-PYTHONPATH=src:.:projects/ml-dsa/reference python -c 'from benchmark_adapter import components; print(components(None))'
-PYTHONPATH=src:. bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
+4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle
+REGTEST_CHRONICLE_HEIGHT=3 bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
 ```
 
 Build both Forth targets in one package and check the emitted Script instructions and slot offsets against the shipped wallet templates. [Build command](docs/developer.en.md#forth-package) · [Template check](docs/developer.en.md#payment-templates)
@@ -170,7 +172,7 @@ OTDA `ALL` commits to the full serialized outputs in each input. In active Chron
 
 ## Complete transactions and stack measurements
 
-The v0.24.0 candidate measures NTT and SHAKE256, linked locks, and two-input, two-output payments. [Batched NTT and SHAKE measurements](docs/developer.en.md#batched-ntt-shake-measurements)
+The v0.24.0 measurements cover NTT and SHAKE256, linked locks, and two-input, two-output payments. [Batched NTT and SHAKE measurements](docs/developer.en.md#batched-ntt-shake-measurements)
 
 The v0.23.0 candidate compares packed SHAKE256, linked locks, and two-input, two-output payments. [Packed SHAKE measurements](docs/developer.en.md#packed-shake-measurements)
 

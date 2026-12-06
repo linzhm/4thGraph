@@ -51,7 +51,7 @@ const signedHex = wallet.signPayment({
 
 选择 OTDA `ALL` 时传入 `sighash: 0x61`，并从可信链视图设置 `chronicleActive`。Chronicle 激活后，版本号大于 1 的交易可在解锁脚本中重建 OTDA 原像。钱包在重建编码更短时自动采用，签名器收到的仍是原生原像的 32 字节 SHA256d。传入 `compressOtda: false` 可为同一模板直接推入原像。[各 SDK 的参数](../../../sdk/docs/reference.zh-CN.md#calls-and-data) · [重建流程](developer.zh-CN.md#otda-reconstruction)
 
-花费采用早期锁模板创建的输出时，使用创建该输出的归档版本 SDK。`pure-ml-dsa-*` 名称选择签名算法及公钥参数，锁定脚本由当前检出的代码生成。[版本归档](../versions/index.json)
+当前检出的代码使用 v0.24.0 发布版模板。`pure-ml-dsa-*` 名称选择签名算法及公钥参数。花费采用早期锁模板创建的输出时，使用对应归档版本的 SDK。[归档钱包源码](developer.zh-CN.md#archived-payment-locks)
 
 ## 入金前验证签名器
 
