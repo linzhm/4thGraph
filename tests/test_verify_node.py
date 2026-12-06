@@ -72,7 +72,9 @@ class VerifyNodeTests(unittest.TestCase):
             with self.subTest(override=override, test_exit=test_exit), TemporaryDirectory() as tmp:
                 directory = Path(tmp)
                 write_stub(directory, 'curl', 'printf %s "test archive bytes" > "${!#}"\n')
-                write_stub(directory, 'sha256sum', 'cat >/dev/null\n')
+                write_stub(directory, 'sha256sum', '''cat >/dev/null
+if [[ " $* " != *" --quiet "* ]]; then printf 'archive: OK\n'; fi
+''')
                 write_stub(directory, 'tar', '''bin=bitcoin-sv-1.2.3/bin
 mkdir -p "$bin"
 cp "$VERIFY_NODE_TEST_TRACE/bitcoind" "$VERIFY_NODE_TEST_TRACE/bitcoin-cli" "$bin"
@@ -98,6 +100,7 @@ exit "$VERIFY_NODE_TEST_EXIT"
                 result = self.run_launcher(directory, rpc_port=override,
                                            chronicle_height=chronicle_height, test_exit=test_exit, profile=profile)
                 self.assertEqual(result.returncode, test_exit, result.stderr)
+                self.assertEqual(result.stdout, b'')
                 node_args = (directory / 'node-args').read_text().splitlines()
                 self.assertIn(f'-rpcport={port}', node_args)
                 self.assertIn(f'-chronicleactivationheight={expected_height}', node_args)

@@ -58,7 +58,7 @@ readonly expected=13f222f5b466fe4af2bb867628354e4ae9711a10019e89fc7bf018b90e30b3
 curl -fsSL --retry 2 "$release/$archive" -o "$node_dir/$archive"
 (
   cd "$node_dir"
-  printf '%s  %s\n' "$expected" "$archive" | sha256sum --check --strict -
+  printf '%s  %s\n' "$expected" "$archive" | sha256sum --check --strict --quiet -
   tar -xzf "$archive"
 )
 node_bin="$node_dir/bitcoin-sv-1.2.3/bin/bitcoind"

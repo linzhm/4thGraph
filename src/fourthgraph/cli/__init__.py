@@ -9,6 +9,9 @@ def main(argv=None):
     if command in ("build", "inspect"):
         from fourthgraph.cli.build import command as run_build
         return run_build(command, args[1:])
+    if command == "compare":
+        from fourthgraph.cli.compare import main as run_compare
+        return run_compare(args[1:])
     if command == "validate-spend":
         from fourthgraph.cli.spend import main as run_spend
         return run_spend(args[1:])

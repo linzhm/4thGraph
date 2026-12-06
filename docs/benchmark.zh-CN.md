@@ -72,6 +72,66 @@ python -m unittest tests.test_benchmark tests.test_layout tests.test_verify_node
 上比较另一份固定的 chain-gang 版本。环境直接从对应提交安装依赖，以便核对
 来源。`--chain-only` 和 `--bench-only` 用于定位问题，报告会标明验收未完成。
 
+<a name="compare-builds-and-spends"></a>
+
+## 对比构建与完整交易
+
+`4thg compare` 执行标准构建请求，以 `baseline` 指定的方案为基准比较各命名方案。
+命令从文件读取 `4thgraph.compare-request/1` 请求，也可以用 `-` 从标准输入读取，
+然后将 `4thgraph.comparison/1` JSON 报告写到标准输出。用 `--output DIR`
+在以方案命名的子目录中保留各自的 WASM 包。构建请求的相对路径以对比请求文件所在
+目录为起点，使用标准输入时则相对于当前工作目录。只比较构建时，省略 `spend` 和各方案的 `options`，
+直接运行 `4thg compare request.json`。编辑器和 Python 工具可以调用
+`fourthgraph.benchmark.compare.compare(document, directory=...)`。
+
+下面用同一份 ML-DSA 构建对比字面量与压缩 OTDA 见证。在仓库根目录执行，先安装
+Wasmtime 构建依赖和上文的 ML-DSA 基准依赖。 [Wasmtime 依赖](../tools/requirements-linear-wasm.txt)
+
+```sh
+bash tools/verify_node.sh --profile raised -- \
+  4thg compare - --output workspace/ml-dsa-comparison <<'JSON'
+{
+  "schema": "4thgraph.compare-request/1",
+  "baseline": "literal",
+  "variants": {
+    "literal": {
+      "build": "projects/ml-dsa/build-request.json",
+      "options": {"compress_otda": false}
+    },
+    "compressed": {
+      "build": "projects/ml-dsa/build-request.json",
+      "options": {"compress_otda": true}
+    }
+  },
+  "spend": {
+    "project": "ml-dsa",
+    "shapes": [[2, 2]],
+    "engines": ["chain_gang", "bsv_node"],
+    "samples": 5,
+    "stack": true
+  }
+}
+JSON
+```
+
+可选的 `spend` 使用项目基准适配器，按模板、sighash 和输入输出形状对齐用例。
+每个形状写为 `[输入数, 输出数]`，默认值是 `[[2, 2]]`。交易对比均使用 `chain_gang`，
+加入 `bsv_node` 可同时使用节点验证。`samples` 指定计时次数，默认为零。
+`stack` 启用首个输入的栈测量，默认关闭。
+
+报告中的 `variants` 按方案记录构建和测量结果，`comparisons` 按候选方案记录相对
+`baseline` 的差值。构建部分按实际产物记录原始 Script、WASM、ABI、模板和槽位表的
+字节数，产物对比使用 `delta_bytes` 和 `percent_change`。交易指标包括完整序列化交易以及按输入和输出
+位置统计的字节数，单项指标使用 `delta` 和 `percent_change`。差值取候选减去基准，
+字节差为负表示体积减小。
+
+交易夹具沿用相同的密钥、金额、输入输出形状和 sighash。各方案分别构造和签名。
+入金锁字节变化时，使用对应的新父交易输出引用和签名摘要。
+
+各引擎在同一用例内轮换方案的计时顺序，报告每次耗时和中位数。耗时包含引擎的
+Python 接口或 RPC 开销。栈测量采用开发求值器，统计主栈和备用栈的数据载荷。
+节点内存和网络接纳策略需要单独测量。
+
 ## 指标说明
 
 BIP143 ALL 与 Chronicle OTDA ALL 均运行两进两出、三进两出和两进三出的

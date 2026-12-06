@@ -1004,7 +1004,7 @@ def compile_search(program, keys, task_id, *, source_bytes, mode="auto", gate_bo
 def legacy_main(argv=None, *, cpn_action=None):
     cli = argparse.ArgumentParser(prog=f"{PROJECT_NAME} cpn {cpn_action}" if cpn_action else PROJECT_NAME,
                                   description=PROJECT_DESCRIPTION,
-                                  epilog="Subcommands: inspect, build, cpn, contract, experiment, validate-spend, script-build, "
+                                  epilog="Subcommands: inspect, build, compare, cpn, contract, experiment, validate-spend, script-build, "
                                          "pels-witness, preimage-constructor, curve-multiply, project-contract."
                                   if not cpn_action else None)
     cli.add_argument("source", type=Path, nargs="?")
@@ -1064,6 +1064,7 @@ def legacy_main(argv=None, *, cpn_action=None):
         if args.optimize != BASELINE or args.assume_input_ranges:
             cli.error("entry optimization and range options do not apply to PELS successor linking")
     if args.capabilities:
+        from fourthgraph.benchmark.compare import REQUEST_SCHEMA as COMPARE_REQUEST, SCHEMA as COMPARISON
         from fourthgraph.compiler.kernels.curve_windows import CURVES, scalar_plans
         from fourthgraph.workflow.proof_planner import STAGE_BACKENDS
 
@@ -1083,6 +1084,8 @@ def legacy_main(argv=None, *, cpn_action=None):
                           "pels_words": tuple(PELS_WORDS),
                           "script_build": {"command": "script-build", "declarations": ("formula:", "assertion-graph:"),
                                            "entry_effect": "( -- script )"},
+                          "comparison": {"command": "compare", "request_schema": COMPARE_REQUEST, "report_schema": COMPARISON,
+                                         "spend_comparison_requires_project_adapter": True},
                           "project_contract": {"command": "project-contract", "actions": ("build", "verify"),
                                                "requires_source_checkout": True},
                           "pels_successor": {"state_option": "--pels-successor-state",
