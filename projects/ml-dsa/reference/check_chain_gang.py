@@ -4,7 +4,7 @@ from dataclasses import replace
 import os
 import unittest
 
-from fips204 import GAMMA1, RESPONSE_BITS, RESPONSE_NORM_LIMIT, _pack, verification_equation
+from fourthgraph.wallet.ml_dsa.fips204 import GAMMA1, RESPONSE_BITS, RESPONSE_NORM_LIMIT, _pack, verification_equation
 from hint_script import apply_hints_script
 from mldsa import test_only_vector as make_test_vector
 from ntt_script import (
@@ -13,7 +13,7 @@ from ntt_script import (
 from script import verify_message_script
 from fourthgraph.benchmark.validation import Node
 from fourthgraph.bsv.chain_gang import validate_at_heights
-from polynomial import DEGREE, MODULUS
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 from fourthgraph.bsv.script import asm, push
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 from test_mldsa import (

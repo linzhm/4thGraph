@@ -6,7 +6,7 @@ from pathlib import Path
 import random
 import unittest
 
-from fips204 import (
+from fourthgraph.wallet.ml_dsa.fips204 import (
     ML_DSA_65, ML_DSA_87, PARAMETER_SETS, PUBLIC_KEY_BYTES, _GAMMA2, _pack, _use_hint,
     scaled_verification_key_rows, verification_equation, verify,
 )
@@ -19,7 +19,7 @@ from ntt_script import (
     checked_equation_script, packed_response_equation_script, ring_product_script, transform_script,
     verification_equation_script,
 )
-from polynomial import DEGREE, MODULUS, ROOT_OF_UNITY, inverse_ntt, ntt
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, ROOT_OF_UNITY, inverse_ntt, ntt
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.compiler.script_builder import ScriptBuilder
 

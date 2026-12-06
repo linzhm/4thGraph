@@ -8,12 +8,12 @@ import unittest
 
 from challenge_script import sample_from_stream_script
 from check_chain_gang import _case
-from fips204 import (
+from fourthgraph.wallet.ml_dsa.fips204 import (
     CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, ML_DSA_44, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, _pack, _use_hint,
 )
 from hint_script import _pack_high_digits, apply_hints_with_packed_nibbles_script, apply_hints_with_packed_rounding_script
 from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _expand_wire_response, _LANE_BYTES, transform_script
-from polynomial import DEGREE, MODULUS, ntt
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, ntt
 from shake_script import shake256_script
 from signature_script import (
     HINT_ROWS, HINT_WEIGHT_LIMIT, hint_decode_script, packed_response_check_script,

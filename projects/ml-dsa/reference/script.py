@@ -3,8 +3,8 @@
 from functools import cache
 from pathlib import Path
 
-from fips204 import parameters_for_key, pure_message_prefix
-from payment_template import locking_script, matches_lock, pointwise_values
+from fourthgraph.wallet.ml_dsa.fips204 import parameters_for_key, pure_message_prefix
+from fourthgraph.wallet.ml_dsa.payment_template import locking_script, matches_lock, pointwise_values
 from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.compiler.source import evaluate
 

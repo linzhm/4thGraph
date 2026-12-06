@@ -1,4 +1,4 @@
-"""Local JSON bridge for wallet SDKs that share the Script Lab reference code."""
+"""Local JSON bridge for wallet SDKs that share the Script Lab payment code."""
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
@@ -51,6 +51,9 @@ def boolean(options, name):
 def adapter_for(project):
     if project not in WALLET_PROJECTS:
         raise ValueError("unknown SDK project")
+    if project == "ml-dsa":
+        from fourthgraph.wallet.ml_dsa import adapter
+        return adapter
     root = ROOT / "projects" / project
     spec = spec_from_file_location("sdk_adapter", root / "reference/sdk_adapter.py")
     adapter = module_from_spec(spec)

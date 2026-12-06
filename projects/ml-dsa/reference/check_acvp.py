@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from fips204 import ML_DSA_44, PARAMETER_SETS, verify
+from fourthgraph.wallet.ml_dsa.fips204 import ML_DSA_44, PARAMETER_SETS, verify
 
 
 def script_verdict(key, message, context, signature):

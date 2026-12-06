@@ -2,15 +2,16 @@
 
 from functools import lru_cache
 from itertools import chain
-from pathlib import Path
 
-from fips204 import parameters_for_key, pure_message_prefix, scaled_verification_key_rows
-from polynomial import DEGREE
-from template_artifact import load_artifact
+from fourthgraph._paths import CHECKOUT
 from fourthgraph.bsv.script import asm, number, push
 
+from .fips204 import parameters_for_key, pure_message_prefix, scaled_verification_key_rows
+from .polynomial import DEGREE
+from .template_artifact import load_artifact
 
-TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "versions/v0.19.0/templates"
+
+TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.19.0/templates"
 SLOT = asm("OP_RESERVED")
 _KEY_TAG = b"4thGraph/ML-DSA/payment\x01"
 _DROP = asm("OP_DROP")

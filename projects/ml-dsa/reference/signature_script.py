@@ -11,9 +11,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
-from fips204 import GAMMA1, ML_DSA_44, RESPONSE_BITS, RESPONSE_NORM_LIMIT
+from fourthgraph.wallet.ml_dsa.fips204 import GAMMA1, ML_DSA_44, RESPONSE_BITS, RESPONSE_NORM_LIMIT
 from ntt_script import COEFFICIENT_BYTES
-from polynomial import DEGREE, MODULUS
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 from fourthgraph.bsv.script import asm, number, push
 from fourthgraph.compiler.script.builder import ScriptBuilder
 

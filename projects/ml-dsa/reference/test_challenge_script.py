@@ -4,8 +4,8 @@ from pathlib import Path
 import unittest
 
 from challenge_script import sample_from_stream_script, sample_in_ball_script
-from fips204 import CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, sample_challenge
-from polynomial import DEGREE, MODULUS
+from fourthgraph.wallet.ml_dsa.fips204 import CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, sample_challenge
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.script import asm, push
 from fourthgraph.bsv.transaction import Input, Output, Transaction

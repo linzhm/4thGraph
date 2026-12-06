@@ -2,10 +2,10 @@
 from functools import partial
 import os
 
-from fips204 import ML_DSA_44, PARAMETER_SETS
+from fourthgraph.wallet.ml_dsa.fips204 import ML_DSA_44, PARAMETER_SETS
 from mldsa import DIGEST_BYTES, test_only_vector
-from payment import sign_spend
-from payment_template import locking_script
+from fourthgraph.wallet.ml_dsa.payment import sign_spend
+from fourthgraph.wallet.ml_dsa.payment_template import locking_script
 from fourthgraph.benchmark.cases import Coin, Template, seed
 from fourthgraph.bsv.transaction import Output
 

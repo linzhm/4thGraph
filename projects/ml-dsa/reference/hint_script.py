@@ -3,9 +3,9 @@
 from functools import cache
 from pathlib import Path
 
-from fips204 import ML_DSA_44, ML_DSA_65, ML_DSA_87
+from fourthgraph.wallet.ml_dsa.fips204 import ML_DSA_44, ML_DSA_65, ML_DSA_87
 from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES
-from polynomial import DEGREE, MODULUS
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 from signature_script import HINT_WEIGHT_LIMIT
 from fourthgraph.bsv.script import asm, number, push
 from fourthgraph.compiler.script.builder import ScriptBuilder

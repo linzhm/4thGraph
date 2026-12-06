@@ -1,10 +1,10 @@
-"""Pure ML-DSA reference verification for byte-aligned public messages."""
+"""Pure ML-DSA host verification for byte-aligned public messages."""
 
 from dataclasses import dataclass
 from hashlib import shake_128, shake_256
 from hmac import compare_digest
 
-from polynomial import DEGREE, MODULUS, inverse_ntt, ntt
+from .polynomial import DEGREE, MODULUS, inverse_ntt, ntt
 
 CHALLENGE_SIGN_BYTES = 8
 # FIPS 204, Appendix C, Table 3, including the bytes reserved for signs.

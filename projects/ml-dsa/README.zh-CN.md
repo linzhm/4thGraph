@@ -15,16 +15,18 @@
 | 入口 | 用途 |
 | --- | --- |
 | `4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle` | 从 Forth 源码构建可执行 WASM 验签器及其 ABI，并生成三套参数的原始及压缩 BSV 付款模板和槽位偏移。[Forth 构建包](docs/developer.zh-CN.md#forth-package) |
-| `fips204.verify(public_key, message, signature, context=...)` | Python 纯模式消息验签 |
-| `script.verify_message_script(public_key, message_bytes, context=...)` | 生成固定公钥、消息长度和上下文的消息验签脚本 |
-| `payment_template.locking_script(public_key)` | 将公钥相关数据填入预编译模板，生成 BIP143 和 OTDA 共用的付款锁。 |
-| `payment_template.recognize_lock(script, expected_key=None)` | 核对完整锁定脚本并返回其中的原始公钥及模板标识。 |
+| `fourthgraph.wallet.ml_dsa.fips204.verify(public_key, message, signature, context=...)` | 通过 Python 钱包运行时验证字节消息及可选上下文。 |
+| `script.verify_message_script(public_key, message_bytes, context=...)` | 按固定公钥、消息长度和上下文编译独立验签脚本，用于离线复放。[参考工具](reference/script.py) |
+| `fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` | 将公钥相关数据填入预编译模板，生成 BIP143 和 OTDA 共用的付款锁。 |
+| `fourthgraph.wallet.ml_dsa.payment_template.recognize_lock(script, expected_key=None)` | 核对完整锁定脚本并返回其中的原始公钥及模板标识。 |
 
 ## 使用场景与取舍
 
 ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
 
 v0.19.0 候选版在编译时压缩共用验签器的栈操作。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
+
+Python 钱包运行时负责公钥模板链接和外部签名验签。`reference/` 存放合规检查、夹具和实验代码。[钱包运行时](docs/developer.zh-CN.md#sdk)
 
 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式 ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
 
@@ -36,7 +38,7 @@ v0.19.0 候选版在编译时压缩共用验签器的栈操作。钱包从预编
 
 ML-DSA 是 NIST 在 FIPS 204 中标准化的后量子数字签名算法，源自 CRYSTALS-Dilithium，安全性基于模格问题的计算困难性。ML-DSA-44 面向 NIST 第 2 类安全目标，在三套标准参数中公钥和签名最小，分别为 1,312 和 2,420 字节。名称中的两个 4 对应 4 × 4 的公开矩阵。[NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)
 
-验签先检查签名编码、响应范数和提示值，再用数论变换（NTT）进行多项式运算，并用 SHAKE256 重算并核对挑战。生成 BSV 付款锁时，钱包用固定公钥计算矩阵及公钥多项式系数，再填入预编译模板。[Script 验签实现](forth/challenge.fth) · [付款链接器](reference/payment_template.py)
+验签先检查签名编码、响应范数和提示值，再用数论变换（NTT）进行多项式运算，并用 SHAKE256 重算并核对挑战。生成 BSV 付款锁时，钱包用固定公钥计算矩阵及公钥多项式系数，再填入预编译模板。[Script 验签实现](forth/challenge.fth) · [付款链接器](../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
 挑战采样遵循 FIPS 204 附录 C 表 3 的 221 字节上限，耗尽时验签失败。消息验签和付款绑定分别有测试向量。 [采样实现](reference/challenge_script.py) · [确定性向量](versions/v0.1.0/deterministic.json)
 
@@ -120,7 +122,7 @@ v0.11.0 将非零接受掩码减一后与原掩码异或，利用结果的最短
 2. 单输入付款用 `sign_payment`，已排好输入输出的交易逐输入调用 `sign_spend`。付款支持 BIP143 与 Chronicle OTDA 的十二种签名模式，无配对 OTDA SINGLE 使用伴随绑定。
 3. 外部签名器把收到的 32 字节作为纯模式消息，使用空上下文并返回该公钥参数集的原始签名。钱包验签后组装解锁脚本。Chronicle 激活后，版本号大于 1 的交易可以重建 OTDA 原像，缩小解锁脚本。
 
-[付款接口](reference/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)
+[付款接口](../../src/fourthgraph/wallet/ml_dsa/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)
 
 ## 完整交易与栈测量
 

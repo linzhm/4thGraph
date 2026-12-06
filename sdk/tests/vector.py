@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
@@ -14,15 +15,21 @@ from sdk.python.client import Client, WalletClient
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 
 
-def generate(project, node, profiles=()):
-    adapter = adapter_for(project)
+def _fixture_cases(project):
     path = ROOT / "projects" / project / "reference/sdk_fixture.py"
     spec = spec_from_file_location("sdk_fixture", path)
     fixture = module_from_spec(spec)
-    spec.loader.exec_module(fixture)
+    # Fixture bodies can import project helpers when generating a case.
+    with patch.object(sys, "path", [str(path.parent), *sys.path]):
+        spec.loader.exec_module(fixture)
+        yield from fixture.cases()
+
+
+def generate(project, node, profiles=()):
+    adapter = adapter_for(project)
     vectors = []
     client = Client(project)
-    for case in fixture.cases():
+    for case in _fixture_cases(project):
         key = case["public_key"]
         profile = case["profile"]
         if profiles and profile not in profiles:

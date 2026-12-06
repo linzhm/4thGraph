@@ -3,11 +3,11 @@
 from functools import cache
 from pathlib import Path
 
-from fips204 import CHALLENGE_SIGN_BYTES, ML_DSA_44, SAMPLE_IN_BALL_BYTES
+from fourthgraph.wallet.ml_dsa.fips204 import CHALLENGE_SIGN_BYTES, ML_DSA_44, SAMPLE_IN_BALL_BYTES
 from shake_script import shake256_script
 from fourthgraph.bsv.script import asm, number, push
 from fourthgraph.compiler.script_builder import ScriptBuilder
-from polynomial import DEGREE, MODULUS
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 
 _COEFFICIENT_BYTES = 3
 _UNSIGNED = push(b'\x00') + asm('OP_CAT OP_BIN2NUM')

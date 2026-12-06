@@ -50,7 +50,7 @@ class MlDsaWasmTests(unittest.TestCase):
         cls.store_type, cls.instance_type = wasmtime.Store, wasmtime.Instance
 
         with patch.object(sys, "path", [str(PROJECT / "reference"), *sys.path]):
-            from fips204 import PARAMETER_SETS
+            from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS
             from mldsa import test_only_vector
 
         messages = ((b"", b""), (bytes(range(137)), b"payment context"), (b"m", bytes(range(255))))

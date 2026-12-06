@@ -8,8 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from benchmark_adapter import coin
-from fips204 import PARAMETER_SETS
-from payment import authorization
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS
+from fourthgraph.wallet.ml_dsa.payment import authorization
 from fourthgraph.benchmark.admission import admission_case
 from fourthgraph.benchmark.cases import Template, batch
 from fourthgraph.benchmark.run import dump_json

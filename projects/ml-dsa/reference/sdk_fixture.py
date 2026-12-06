@@ -1,8 +1,8 @@
 import os
 
-from fips204 import PARAMETER_SETS
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS
 from mldsa import test_only_vector
-from payment_template import locking_script
+from fourthgraph.wallet.ml_dsa.payment_template import locking_script
 
 
 def cases():

@@ -4,7 +4,7 @@
 
 按 FIPS 204 校验纯模式签名，并通过独立的 BSV 付款封装绑定当前花费输入。
 
-[协议规范](#protocol) · [Forth 构建包](#forth-package) · [纯 Forth WASM 验签](#forth-wasm) · [安全分析](#security) · [验证与测量](#validation) · [SDK 与参考接口](#sdk)
+[协议规范](#protocol) · [Forth 构建包](#forth-package) · [纯 Forth WASM 验签](#forth-wasm) · [安全分析](#security) · [验证与测量](#validation) · [钱包运行时与参考工具](#sdk)
 
 <a name="protocol"></a>
 
@@ -22,7 +22,7 @@
 
 ### 共用的纯模式 ML-DSA 验签器
 
-三套参数共用一套验签流程。验签器检查签名编码和响应范数，按 FIPS 204 附录 C 的上限采样挑战，求值固定公钥的多项式方程，应用提示并用 SHAKE256 重算挑战。各参数集提供相应的维度、界限和编码。[验签编译器](../reference/script.py) · [Forth 验签器](../forth/challenge.fth)
+三套参数共用一套验签流程。验签器检查签名编码和响应范数，按 FIPS 204 附录 C 的上限采样挑战，求值固定公钥的多项式方程，应用提示并用 SHAKE256 重算挑战。各参数集提供相应的维度、界限和编码。[Forth 验签器](../forth/challenge.fth)
 
 v0.14.0 缩短了点积和 SHAKE256 置换。NTT 域的点积用 `OP_3DUP` 一次复制三个输入值，再用 `OP_SWAP` 逐个取出副本，为后续各行保留原值。SHAKE256 置换把经常访问的行放在靠近栈顶的位置，并可在 Keccak 的 iota 步骤中只对受影响的字节段做异或。[NTT 生成器](../reference/ntt_script.py) · [SHAKE256 生成器](../reference/shake_script.py)
 
@@ -36,19 +36,19 @@ v0.18.0 对整个余数向量应用 `UseHint` 的精确舍入公式，一次生�
 
 v0.19.0 在共用的挑战重建片段中显式调用 `bsv-compact-stack`，缩短等价的栈操作序列，再附加独立消息验签的最终检查或付款模板的交易绑定。离线模板生成器在压缩后的代码输出后记录操作数偏移。[Forth 验签器](../forth/challenge.fth) · [栈操作压缩语法](../../../docs/language/syntax.md#stack-compaction)
 
-`verify_message_script(public_key, message_bytes, context=...)` 按固定公钥、消息字节数和最多 255 字节的上下文编译。调用时将消息和签名压栈。BIP143 和 OTDA 各自构造交易授权原像。OTDA 可以直接推入原像，也可以在解锁脚本中重建。付款封装对原像取哈希，把 32 字节摘要作为纯模式消息并使用空上下文，同时核对输入绑定。[付款封装](../forth/payment-lock.fth) · [授权实现](../reference/payment.py)
+`verify_message_script(public_key, message_bytes, context=...)` 按固定公钥、消息字节数和最多 255 字节的上下文编译。调用时将消息和签名压栈。BIP143 和 OTDA 各自构造交易授权原像。OTDA 可以直接推入原像，也可以在解锁脚本中重建。付款封装对原像取哈希，把 32 字节摘要作为纯模式消息并使用空上下文，同时核对输入绑定。[付款封装](../forth/payment-lock.fth) · [授权实现](../../../src/fourthgraph/wallet/ml_dsa/payment.py)
 
-v0.15.0 付款编译器使用共用的紧凑 PUSHTX 片段校验 sighash 类型、原像结构和伴随绑定。付款矩阵覆盖 BIP143 和 OTDA 的十二种 sighash 组合。[绑定片段](../reference/script.py) · [付款测试](../reference/test_payment.py)
+v0.15.0 付款编译器使用共用的紧凑 PUSHTX 片段校验 sighash 类型、原像结构和伴随绑定。付款矩阵覆盖 BIP143 和 OTDA 的十二种 sighash 组合。[Forth 输入绑定](../forth/payment-binding.fth) · [付款测试](../reference/test_payment.py)
 
 <a name="payment-templates"></a>
 
 ### 预编译付款模板
 
-每套参数提供一份压缩的 Script 模板。Forth 付款源码生成验签指令、交易绑定指令和公钥操作数的占位符。运行时，`payment_template.locking_script(public_key)` 在相应位置填入缩放后的公钥验证方程系数和纯模式 ML-DSA 消息前缀。BIP143 和 OTDA 共用同一付款锁。生成锁、识别锁和签名使用随版本附带的模板和公钥运算，无需加载 Forth 编译器。[Forth 付款源码](../forth/payment-lock.fth) · [付款模板链接器](../reference/payment_template.py) · [v0.19.0 模板](../versions/v0.19.0/templates)
+每套参数提供一份压缩的 Script 模板。Forth 付款源码生成验签指令、交易绑定指令和公钥操作数的占位符。运行时，`fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` 在相应位置填入缩放后的公钥验证方程系数和纯模式 ML-DSA 消息前缀。BIP143 和 OTDA 共用同一付款锁。[Forth 付款源码](../forth/payment-lock.fth) · [付款模板链接器](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py) · [v0.19.0 模板](../versions/v0.19.0/templates)
 
-锁的开头用 `PUSHDATA2` 推入 `4thGraph/ML-DSA/payment`、版本字节 `0x01`、32 字节模板 SHA256 和原始公钥，随后执行 `OP_DROP`。模板哈希覆盖未压缩的规范文件，其中包含指令和有序的填充位置。`recognize_lock(script, expected_key=None)` 读取头部，再逐字节核对完整锁，才返回 `template`、`publicKey` 和 `templateSha256`。传入预期公钥时，两把公钥也必须相同。钱包签名前用经过认证的公钥执行同样的逐字节核对。[识别和链接](../reference/payment_template.py)
+锁的开头用 `PUSHDATA2` 推入 `4thGraph/ML-DSA/payment`、版本字节 `0x01`、32 字节模板 SHA256 和原始公钥，随后执行 `OP_DROP`。模板哈希覆盖未压缩的规范文件，其中包含指令和有序的填充位置。`recognize_lock(script, expected_key=None)` 读取头部，再逐字节核对完整锁，才返回 `template`、`publicKey` 和 `templateSha256`。传入预期公钥时，两把公钥也必须相同。钱包签名前用经过认证的公钥执行同样的逐字节核对。[识别和链接](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
-在仓库根目录核对新生成的指令和槽位偏移是否与随附模板一致。修改 Forth 源码后，移除 `--check` 再运行即可重新生成随附模板。[离线生成器](../reference/generate_payment_templates.py)
+用构建包命令生成新模板。参考校验工具将当前生成的指令和槽位偏移与归档模板进行对照。[Forth 构建包](#forth-package) · [参考校验工具](../reference/generate_payment_templates.py)
 
 ```sh
 PYTHONPATH=src:projects/ml-dsa/reference \
@@ -63,15 +63,15 @@ v0.19.0 生成新的付款锁字节，并在上述头部中嵌入对应的模板
 
 OTDA `ALL` 的每个输入签名原像都包含完整的输出序列化字节。Chronicle 激活后，钱包可为版本号大于 1 的交易把重复字节段编码成对已还原前缀的引用。解锁脚本用 `OP_SPLIT` 截取引用的字节段，再用 `OP_CAT` 追加。锁定脚本取得完整的原像后执行 SHA256d，再验证纯模式 ML-DSA 签名和原生输入绑定。签名承诺哪些输出仍由 sighash 决定。
 
-钱包默认在重建能缩短解锁脚本时采用重建。当前模板可传入 `compress_otda=False`，直接推入原像。版本 1 交易、BIP143 和无配对的 OTDA `SINGLE` 使用直接推入方式。Chronicle 激活后，付款测试复放了激活前后创建的标准锁。[钱包实现](../reference/payment.py) · [原像编码器](../../../src/fourthgraph/bsv/otda_reconstruction.py) · [付款测试](../reference/test_payment.py)
+钱包默认在重建能缩短解锁脚本时采用重建。当前模板可传入 `compress_otda=False`，直接推入原像。版本 1 交易、BIP143 和无配对的 OTDA `SINGLE` 使用直接推入方式。Chronicle 激活后，付款测试复放了激活前后创建的标准锁。[钱包实现](../../../src/fourthgraph/wallet/ml_dsa/payment.py) · [原像编码器](../../../src/fourthgraph/bsv/otda_reconstruction.py) · [付款测试](../reference/test_payment.py)
 
-[FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [验签与付款入口](../README.zh-CN.md) · [授权实现](../reference/payment.py)
+[FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [验签与付款入口](../README.zh-CN.md) · [授权实现](../../../src/fourthgraph/wallet/ml_dsa/payment.py)
 
 <a name="forth-package"></a>
 
 ## Forth 构建包
 
-一条命令同时构建独立验签器和三套 BSV 付款模板。在仓库根目录使用已安装的 CLI 和固定版本的 Wasmtime 依赖，输出到新目录或空目录。[安装 CLI](../../../docs/install.zh-CN.md) · [构建请求](../build-request.json) · [WASM 构建依赖](../../../tools/requirements-linear-wasm.txt)
+一条命令同时构建独立验签器和三套 BSV 付款模板。构建请求从 `forth/` 读取项目源码，独立于 `reference/` 中的工具。在仓库根目录使用已安装的 CLI 和固定版本的 Wasmtime 依赖，输出到新目录或空目录。[安装 CLI](../../../docs/install.zh-CN.md) · [构建请求](../build-request.json) · [WASM 构建依赖](../../../tools/requirements-linear-wasm.txt)
 
 ```sh
 python -m pip install -r tools/requirements-linear-wasm.txt
@@ -80,7 +80,7 @@ python -m pip install -r tools/requirements-linear-wasm.txt
 
 目录包含 `contract.wasm`、`abi.json`、`manifest.json`，以及 `ml-dsa-44`、`ml-dsa-65`、`ml-dsa-87` 各自的 `.script`、`.slots.json` 和 `.zlib` 文件。每份 `.script` 是包含 `OP_RESERVED` 占位符的未链接二进制 Script。对应的 `.slots.json` 记录原始 Script 的 SHA256 和按序排列的占位符字节偏移。`.zlib` 将指令和偏移打包为钱包使用的 `MLDSATP1` 格式。构建清单记录源码和产物哈希。
 
-WASM ABI 用于调用独立消息验签器。生成付款锁时，钱包计算公钥相关的操作数，再填入编译好的模板。这一步独立于代码生成。[WASM ABI](#forth-wasm) · [付款模板链接器](#payment-templates)
+WASM ABI 用于调用独立消息验签器。Python 钱包在运行时把公钥链接到已编译的付款模板。[WASM ABI](#forth-wasm) · [钱包运行时](#sdk)
 
 如果只需编译 ML-DSA-44 付款模板，可直接调用 ScriptBuilder 入口。CLI 返回包含未链接 Script 的 JSON 构建结果。另两套参数分别使用 `ml-dsa-payment-65` 和 `ml-dsa-payment-87`。
 
@@ -272,8 +272,10 @@ PYTHONPATH=src:projects/ml-dsa/reference bash tools/verify_node.sh --profile def
 
 <a name="sdk"></a>
 
-## SDK 与参考接口
+## 钱包运行时与参考工具
 
 按[统一 ML-DSA 钱包指南](sdk.zh-CN.md)生成输出、签署普通付款或指定输入。钱包请求根据预期公钥标明参数集。外部签名器使用对应参数集和空上下文，对请求中的 32 字节消息执行纯模式签名，返回相应长度的原始签名。
 
-[钱包接口](../reference/payment.py) · [签名接口与测试向量生成](../reference/mldsa.py) · [脚本编译器](../reference/script.py)
+钱包运行时位于 `fourthgraph.wallet.ml_dsa`，使用 Python 标准库。它从源码检出目录读取 v0.19.0 模板，计算并填入公钥操作数，再在组装解锁脚本前验证外部签名。各语言 SDK 通过本地钱包桥接调用它。[付款源码](../../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Python 验签器](../../../src/fourthgraph/wallet/ml_dsa/fips204.py) · [SDK 桥接](../../../sdk/python/bridge.py)
+
+`reference/` 存放合规检查、测试签名器、基准和实验用 Script 生成器。独立 Script 辅助工具按固定公钥、消息长度和上下文编译测试验签器。[参考工具](../reference) · [OpenSSL 夹具](../reference/mldsa.py) · [独立 Script 辅助工具](../reference/script.py)

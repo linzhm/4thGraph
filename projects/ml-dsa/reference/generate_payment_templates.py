@@ -1,13 +1,14 @@
-"""Build or check the three key-independent ML-DSA payment templates offline."""
+"""Check the shipped ML-DSA templates against the Forth constructor offline."""
 
 import argparse
 
-from fips204 import PARAMETER_SETS
-from payment_template import artifact_path
-from polynomial import DEGREE
-from script import compile_payment_template
-from template_artifact import decode_artifact, dump_artifact
 from fourthgraph.bsv.script_template import reserved_slot_offsets
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS
+from fourthgraph.wallet.ml_dsa.payment_template import artifact_path
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE
+from fourthgraph.wallet.ml_dsa.template_artifact import decode_artifact, dump_artifact
+
+from script import compile_payment_template
 
 
 def build_artifact(parameters):
@@ -22,17 +23,13 @@ def build_artifact(parameters):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="check the committed template instructions and slots")
-    args = parser.parse_args()
+    parser.parse_args()
     for parameters in PARAMETER_SETS:
         path = artifact_path(parameters)
         data = build_artifact(parameters)
         template = decode_artifact(data)
-        if args.check:
-            if decode_artifact(path.read_bytes()) != template:
-                raise ValueError(f"stale payment template: {path}")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+        if decode_artifact(path.read_bytes()) != template:
+            raise ValueError(f"stale payment template: {path}")
         print(f"{parameters.name} {template.template_hash} ({len(data):,} artifact bytes)")
 
 

@@ -10,47 +10,78 @@ from tempfile import TemporaryDirectory
 import unittest
 import zlib
 
-from fips204 import PARAMETER_SETS
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS
+from fourthgraph.wallet.ml_dsa.payment_template import artifact_path, key_header, locking_script, recognize_lock
+from fourthgraph.wallet.ml_dsa.template_artifact import decode_artifact, dump_artifact
+
 from generate_payment_templates import build_artifact
-from payment_template import artifact_path, key_header, locking_script, recognize_lock
 from script import compile_payment_body
-from template_artifact import decode_artifact, dump_artifact
 
 
-_LINK_WITHOUT_COMPILER = """
+_WALLET_WITHOUT_REFERENCE = """
+from importlib.machinery import PathFinder
+from pathlib import Path
 import sys
 
-sys.path.insert(0, sys.argv[1])
+checkout = Path(sys.argv[1])
+reference = checkout / "projects/ml-dsa/reference"
+sys.path[:0] = [str(checkout / "src"), str(checkout)]
 
-class ExcludeCompiler:
+class RuntimeOnly:
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.startswith("fourthgraph.compiler") or fullname in {
-            "script", "shake_script", "generate_payment_templates",
-        }:
-            raise ImportError(f"payment linker imported {fullname}")
-        return None
+        if fullname.startswith(("fourthgraph.compiler", "wasmtime", "tx_engine")):
+            raise ImportError(f"payment runtime imported {fullname}")
+        spec = PathFinder.find_spec(fullname, path)
+        if spec is not None and spec.origin and Path(spec.origin).resolve().is_relative_to(reference):
+            raise ImportError(f"payment runtime imported a reference module: {fullname}")
 
-sys.meta_path.insert(0, ExcludeCompiler())
-from fips204 import PARAMETER_SETS
-from payment_template import locking_script, recognize_lock
+sys.meta_path.insert(0, RuntimeOnly())
+from sdk.python.bridge import run
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS
 
-for parameters in PARAMETER_SETS:
-    key = bytes(parameters.public_key_bytes)
-    lock = locking_script(key)
-    assert recognize_lock(lock)["publicKey"] == key.hex()
+def request(operation, options, **fields):
+    return run({"protocol": 1, "project": "ml-dsa", "operation": operation, "request": options, **fields})
+
+for profile in PARAMETER_SETS:
+    key = bytes(profile.public_key_bytes).hex()
+    lock = request("createLock", {"publicKey": key})
+    recognized = request("recognizeLock", {"script": lock})
+    assert recognized["publicKey"] == key
+    assert recognized["template"] == "pure-" + profile.name.lower()
+    assert str(reference) not in sys.path
+    for sighash in (0x41, 0x61):
+        payment = {
+            "prevout": {"txid": "11" * 32, "vout": 0, "valueSats": "2000", "script": lock},
+            "outputs": [{"valueSats": "1900", "script": "51"}],
+            "feeSats": "100",
+            "publicKey": key,
+            "sighash": sighash,
+            "chronicleActive": sighash == 0x61,
+        }
+        prepared = request("prepareWallet", payment)
+        assert prepared["algorithm"] == recognized["template"]
+        assert prepared["payloadKind"] == "message"
+        assert len(prepared["arguments"]) == 1 and len(bytes.fromhex(prepared["arguments"][0])) == 32
+        try:
+            request("finishWallet", payment, arguments=prepared["arguments"], signature="00" * profile.signature_bytes)
+        except ValueError as error:
+            assert f"invalid {profile.name} signature from external signer" == str(error)
+        else:
+            raise AssertionError("wallet accepted an invalid external signature")
 """
 
 
 class PaymentTemplateTests(unittest.TestCase):
-    def test_links_payment_locks_without_compiler_imports(self):
-        source = Path(__file__).resolve().parents[3] / "src"
-        process = subprocess.run(
-            [sys.executable, "-c", _LINK_WITHOUT_COMPILER, str(source)],
-            cwd=Path(__file__).resolve().parent,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
+    def test_wallet_bridge_operates_without_reference_or_compiler_imports(self):
+        checkout = Path(__file__).resolve().parents[3]
+        with TemporaryDirectory() as directory:
+            process = subprocess.run(
+                [sys.executable, "-I", "-c", _WALLET_WITHOUT_REFERENCE, str(checkout)],
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
         self.assertEqual(process.returncode, 0, process.stderr)
 
     def test_linked_locks_match_the_offline_compiler(self):

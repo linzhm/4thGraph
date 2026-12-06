@@ -1,8 +1,8 @@
 """Pure ML-DSA payment authorization for an external empty-context signer."""
-from fips204 import parameters_for_key
-from payment import sign_previous as authorize_previous
-from payment import sign_spend as authorize
-from payment_template import locking_script, recognize_lock
+from .fips204 import parameters_for_key
+from .payment import sign_previous as authorize_previous
+from .payment import sign_spend as authorize
+from .payment_template import locking_script, recognize_lock
 
 
 def signing_algorithm(public_key):

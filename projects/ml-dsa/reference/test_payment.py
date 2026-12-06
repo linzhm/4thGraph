@@ -9,16 +9,16 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from fips204 import (
+from fourthgraph.wallet.ml_dsa.fips204 import (
     CHALLENGE_BYTES, GAMMA1, ML_DSA_65, ML_DSA_87, PARAMETER_SETS, RESPONSE_BITS, RESPONSE_NORM_LIMIT, SIGNATURE_BYTES,
     _pack, _unpack,
 )
 from mldsa import test_only_vector as make_test_vector
-from payment import authorization, sign_spend
-from payment_template import key_header, locking_script
-from sdk_adapter import lock, recognize
+from fourthgraph.wallet.ml_dsa.payment import authorization, sign_spend
+from fourthgraph.wallet.ml_dsa.payment_template import key_header, locking_script
+from fourthgraph.wallet.ml_dsa.adapter import lock, recognize
 from signature_script import HINT_ROWS, HINT_WEIGHT_LIMIT, RESPONSE_COUNT, RESPONSE_PACKED_BYTES
-from polynomial import DEGREE
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.script import asm, script_operations
 from fourthgraph.bsv.transaction import SIGHASH_TYPES, Input, Output, Transaction

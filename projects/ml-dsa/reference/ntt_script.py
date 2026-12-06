@@ -9,8 +9,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 from fourthgraph.bsv.script import asm, number, push, tile_top
-from fips204 import ML_DSA_44, parameters_for_key, scaled_verification_key_rows, verification_key_rows
-from polynomial import DEGREE, MODULUS, twiddle
+from fourthgraph.wallet.ml_dsa.fips204 import ML_DSA_44, parameters_for_key, scaled_verification_key_rows, verification_key_rows
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, twiddle
 
 COEFFICIENT_BYTES = 3
 POLYNOMIAL_BYTES = DEGREE * COEFFICIENT_BYTES

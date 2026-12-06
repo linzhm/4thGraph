@@ -15,16 +15,18 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 | Entry point | Purpose |
 | --- | --- |
 | `4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle` | Build the executable WASM verifier and ABI, plus raw and compressed BSV payment templates and slot offsets for all three parameter sets from Forth. [Forth build package](docs/developer.en.md#forth-package) |
-| `fips204.verify(public_key, message, signature, context=...)` | Verify a byte message and optional context in Python. |
-| `script.verify_message_script(public_key, message_bytes, context=...)` | Compile the Script verifier. The public key, byte length and context are fixed at generation. The message and signature go on the stack. |
-| `payment_template.locking_script(public_key)` | Fill the public-key operands in the precompiled payment template. Both BIP143 and OTDA use this lock. |
-| `payment_template.recognize_lock(script, expected_key=None)` | Check a complete lock and return the embedded public key and template identity. |
+| `fourthgraph.wallet.ml_dsa.fips204.verify(public_key, message, signature, context=...)` | Verify a byte message and optional context using the Python wallet runtime. |
+| `script.verify_message_script(public_key, message_bytes, context=...)` | Compile a detached Script verifier for offline replay with a fixed public key, message length, and context. [Reference helper](reference/script.py) |
+| `fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` | Fill the public-key operands in the precompiled payment template. Both BIP143 and OTDA use this lock. |
+| `fourthgraph.wallet.ml_dsa.payment_template.recognize_lock(script, expected_key=None)` | Check a complete lock and return the embedded public key and template identity. |
 
 ## Use cases and trade-offs
 
 ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages, BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set. [Verifier scope](docs/developer.en.md#verification-kernel)
 
 The v0.19.0 candidate uses compile-time stack compaction to shorten the shared verifier. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
+
+The Python wallet runtime handles key-dependent template linking and external signature verification. The `reference/` directory contains conformance checks, fixtures, and experiments. [Wallet runtime](docs/developer.en.md#sdk)
 
 Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits. A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44 with an empty context. Key and signature validation, transaction binding, and node admission each have their own evidence. [Reproduction steps](#reproduce-the-checks)
 
@@ -47,7 +49,7 @@ hints. It uses the number-theoretic transform (NTT) for polynomial arithmetic
 and SHAKE256 to recompute the challenge and check it against the encoded one.
 When building a BSV payment lock, the wallet prepares matrix and public-key
 polynomial coefficients for the fixed key and links them into a compiled template.
-[Script verifier](forth/challenge.fth) · [Payment linker](reference/payment_template.py)
+[Script verifier](forth/challenge.fth) · [Payment linker](../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
 The payment wrapper supports all twelve BIP143 and Chronicle OTDA sighash
 combinations. Unpaired OTDA `SINGLE` uses the companion BIP143 binding.
@@ -164,7 +166,7 @@ Verify the funding amount, outpoint, and confirmations before signing. Use `sign
 single-input payment or `sign_spend` for a prepared input. The callback signs the supplied 32 bytes
 in Pure ML-DSA mode with empty context and returns the raw signature for that key's parameter set.
 Use the matching archived release to spend outputs created with earlier templates.
-[Wallet source](reference/payment.py) · [Version archives](versions/index.json)
+[Wallet source](../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Version archives](versions/index.json)
 
 OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions with version greater than 1 can use lossless reconstruction to reduce the repeated witness data. [Wallet SDK options](docs/sdk.en.md#otda)
 
