@@ -184,6 +184,59 @@ The build reproduced the v0.23.0 WASM and ABI byte for byte. In default-policy B
 
 v0.24.0 passed 61 native reference tests and four native arithmetic tests. Script and WASM each matched 45 pinned NIST ACVP vectors. Each wallet SDK replayed six cases across the three parameter sets. [Validation results](../versions/v0.24.0/measurements.json)
 
+<a name="polynomial-t1-measurements"></a>
+
+### TP4 experiment using `t1` from the payment key
+
+TP4 is an unreleased experiment. The current v0.24.0 release and default wallet use the published templates. TP3 links the public matrix `A` and expanded `t1` operands for its coefficient-domain equation. TP4 links `A` and reads the original 10-bit `t1` coefficients from the raw public key in the lock header. It scales the challenge factor by `2^13` once and reuses it across rows, preserving the FIPS 204 equation. Both BIP143 and Chronicle OTDA spend the same TP4 lock. For candidate recognition, pass a trusted compiled snapshot as `template` to `recognize_lock`, which links the key and compares the complete lock. [Issue #333](https://github.com/linzhm/4thGraph/issues/333) · [Forth equation](../forth/polynomial-bsv.fth) · [Payment linker](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
+
+The table compares TP3 → TP4 with the same public-key fixtures. The payment columns measure complete, synthetic two-input, two-output transactions. The slot count includes the shared message prefix.
+
+| Parameter set | Linked lock (B) | BIP143 ALL 2×2 (B) | OTDA ALL 2×2 (B) | Link slots |
+| --- | ---: | ---: | ---: | ---: |
+| ML-DSA-44 | 93,532 → 90,679 | 192,362 → 186,656 | 280,212 → 262,744 | 21 → 17 |
+| ML-DSA-65 | 108,577 → 104,118 | 224,230 → 215,312 | 366,082 → 339,154 | 37 → 31 |
+| ML-DSA-87 | 148,373 → 142,268 | 306,458 → 294,248 | 538,842 → 502,378 | 65 → 57 |
+
+Pinned chain-gang and BSV Node verified the signed payments in both modes and rejected the stale-locktime controls. The detached TP4 Script verifier matched all 45 pinned Pure ML-DSA ACVP cases. From the repository root, set `ML_DSA_ACVP_PROMPT` and `ML_DSA_ACVP_EXPECTED` to the paths to the pinned `prompt.json` and `expectedResults.json`. [Pinned ACVP corpus](https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigVer-FIPS204) · [Chain-gang dependency](../../../tools/requirements-chronicle.txt)
+
+```sh
+4thg build --request projects/ml-dsa/build-request-polynomial-t1.json \
+  --output workspace/ml-dsa-tp4
+
+for profile in ML-DSA-44 ML-DSA-65 ML-DSA-87; do
+  PYTHONPATH=src:. python projects/ml-dsa/reference/check_acvp.py \
+    "$ML_DSA_ACVP_PROMPT" "$ML_DSA_ACVP_EXPECTED" --script-layout tp4 --parameter-set "$profile"
+done
+```
+
+Run the paired payment comparison from the repository root. The report records complete transaction sizes and verdicts for each engine. [Comparison report format](../../../docs/benchmark.md#compare-builds-and-spends)
+
+```sh
+bash tools/verify_node.sh --profile raised -- 4thg compare - \
+  > workspace/ml-dsa-tp3-tp4.json <<'JSON'
+{
+  "schema": "4thgraph.compare-request/1",
+  "baseline": "tp3",
+  "variants": {
+    "tp3": {"build": "projects/ml-dsa/build-request-polynomial.json"},
+    "tp4": {"build": "projects/ml-dsa/build-request-polynomial-t1.json"}
+  },
+  "spend": {"project": "ml-dsa", "shapes": [[2, 2]], "engines": ["chain_gang", "bsv_node"]}
+}
+JSON
+```
+
+The larger synthetic comparison also passed 12 paired 3×2 and 2×3 scenarios. Both engines passed the ML-DSA-44 same-lock test and all 640 expectations in its payment matrix. Under default BSV Node regtest policy, all 18 funding, turnover, and exit transactions mined across the three profiles and both `ALL` modes. Use the compiled TP4 bundle to replay the same-lock and matrix checks. [Payment matrix fixture](../reference/payment-acceptance.md)
+
+```sh
+ML_DSA_TEST_PAYMENT_BUNDLE=workspace/ml-dsa-tp4 \
+REGTEST_CHRONICLE_HEIGHT=3 PYTHONPATH=src:projects/ml-dsa/reference:. \
+  bash tools/verify_node.sh --profile raised -- python -m unittest \
+    test_payment.PaymentTests.test_same_lock_accepts_bip143_and_both_otda_witnesses \
+    test_payment.PaymentTests.test_sighash_activation_and_output_eras
+```
+
 <a name="packed-shake-measurements"></a>
 
 ### v0.23.0 packed SHAKE256 and payment sizes

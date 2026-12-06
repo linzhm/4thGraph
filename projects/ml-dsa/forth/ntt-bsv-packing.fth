@@ -58,11 +58,12 @@ REQUIRE BSV
     then
     shift 8 / 8 * bsv-num op-rshift op-xor ;
 
-: ntt-expand-wire-response ( script cell cell cell -- script ) { code columns bits width | wire padding -- }
-    ( Complement the dense wire digits and spread them into fixed-width lanes. )
+: ntt-spread-wire-polynomials ( script cell cell cell -- script )
+    { code columns bits width | wire padding -- }
+    ( Spread the dense wire digits into fixed-width lanes. )
     32 bits * to wire
     width 256 * wire - to padding
-    code op-invert
+    code
     bsv-empty wire bsv-num op-split op-swap
     padding ntt-packing-zeroes op-cat op-toaltstack
     columns 1- ntt-packing-repeat
@@ -71,6 +72,10 @@ REQUIRE BSV
     8 0 do
         columns bits 128 i rshift width ntt-packing-spread-stage
     loop ;
+
+: ntt-expand-wire-response ( script cell cell cell -- script )
+    { code columns bits width -- }
+    code op-invert columns bits width ntt-spread-wire-polynomials ;
 
 : ntt-packing-response-bias ( cell cell -- bytes ) { value width -- }
     bytes-hex 00 width 3 - bytes-repeat

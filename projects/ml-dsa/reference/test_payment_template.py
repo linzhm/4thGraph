@@ -11,12 +11,14 @@ import unittest
 from unittest.mock import patch
 import zlib
 
-from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.bsv.script import asm, number, push, script_operations
 from fourthgraph.wallet.ml_dsa import payment_template
-from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS, scaled_verification_key_rows
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS, scaled_verification_key_rows, verification_key_rows
 from fourthgraph.wallet.ml_dsa.payment_template import artifact_path, key_header, locking_script, recognize_lock
-from fourthgraph.wallet.ml_dsa.polynomial import DEGREE
-from fourthgraph.wallet.ml_dsa.template_artifact import decode_artifact, dump_artifact
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, ntt
+from fourthgraph.wallet.ml_dsa.template_artifact import (
+    POLYNOMIAL_TEMPLATE_TAG, POLYNOMIAL_T1_TEMPLATE_TAG, decode_artifact, dump_artifact,
+)
 
 from generate_payment_templates import build_artifact
 from script import compile_payment_body
@@ -76,6 +78,16 @@ for profile in PARAMETER_SETS:
 
 
 class PaymentTemplateTests(unittest.TestCase):
+    def assert_polynomial_operands(self, operands, expected):
+        for operand, frequency in zip(operands, expected, strict=True):
+            block = operand[3:]
+            self.assertEqual(len(block), 3 * DEGREE)
+            self.assertEqual(operand, push(block))
+            values = [int.from_bytes(block[offset:offset + 3], "little")
+                      for offset in range(0, len(block), 3)]
+            self.assertLess(max(values), MODULUS)
+            self.assertEqual(ntt(values), frequency)
+
     def test_wallet_bridge_operates_without_reference_or_compiler_imports(self):
         checkout = Path(__file__).resolve().parents[3]
         with TemporaryDirectory() as directory:
@@ -119,6 +131,85 @@ class PaymentTemplateTests(unittest.TestCase):
                     start = offset + 1
                 expected.extend(template.script[start:])
                 self.assertEqual(locking_script(key), bytes(expected))
+
+    def test_polynomial_snapshot_links_unscaled_rows_without_replacing_default(self):
+        with TemporaryDirectory() as directory:
+            location = Path(directory)
+            for parameters in PARAMETER_SETS:
+                with self.subTest(parameters=parameters.name):
+                    key = shake_256(b"polynomial ML-DSA template slots").digest(parameters.public_key_bytes)
+                    current = locking_script(key)
+                    count = parameters.rows * (parameters.columns + 1) + 1
+                    path = location / artifact_path(parameters).name
+                    path.write_bytes(dump_artifact(asm("OP_RESERVED") * count, range(count),
+                                                   storage_tag=POLYNOMIAL_TEMPLATE_TAG))
+                    template = payment_template.read_payment_template(parameters, path)
+                    linked = locking_script(key, template=template)
+                    header, drop, *operands, prefix = script_operations(linked)
+                    self.assertEqual(drop, asm("OP_DROP"))
+                    self.assertTrue(header.endswith(bytes.fromhex(template.template_hash) + key))
+                    self.assertEqual(prefix, push(shake_256(key).digest(64) + b"\x00\x00"))
+                    expected = (polynomial for row in verification_key_rows(key) for polynomial in row)
+                    self.assert_polynomial_operands(operands, expected)
+                    self.assertEqual(locking_script(key), current)
+                    self.assertIsNone(recognize_lock(linked))
+                    with patch.object(payment_template, "TEMPLATE_DIR", location):
+                        payment_template._template.cache_clear()
+                        try:
+                            self.assertEqual(locking_script(key), linked)
+                            self.assertEqual(recognize_lock(linked)["templateSha256"], template.template_hash)
+                        finally:
+                            payment_template._template.cache_clear()
+                    self.assertEqual(locking_script(key), current)
+
+    def test_polynomial_t1_snapshot_links_matrix_only_and_keeps_header(self):
+        with TemporaryDirectory() as directory:
+            for parameters, count in zip(PARAMETER_SETS, (17, 31, 57), strict=True):
+                with self.subTest(parameters=parameters.name):
+                    key = shake_256(b"polynomial ML-DSA key header").digest(parameters.public_key_bytes)
+                    path = Path(directory) / artifact_path(parameters).name
+                    script = asm("OP_TOALTSTACK") + asm("OP_RESERVED") * count
+                    path.write_bytes(dump_artifact(script, range(1, count + 1), storage_tag=POLYNOMIAL_T1_TEMPLATE_TAG))
+                    template = payment_template.read_payment_template(parameters, path)
+                    self.assertEqual(len(template.offsets), count)
+                    linked = locking_script(key, template=template)
+                    header, consumer, *operands, prefix = script_operations(linked)
+                    self.assertEqual(header, push(b"4thGraph/ML-DSA/payment\x01"
+                                                  + bytes.fromhex(template.template_hash) + key))
+                    self.assertEqual(consumer, asm("OP_TOALTSTACK"))
+                    self.assertEqual(prefix, push(shake_256(key).digest(64) + b"\x00\x00"))
+                    expected = (polynomial for row in verification_key_rows(key) for polynomial in row[1:])
+                    self.assert_polynomial_operands(operands, expected)
+                    self.assertIsNone(recognize_lock(linked))
+                    self.assertEqual(recognize_lock(linked, template=template), {
+                        "template": f"pure-{parameters.name.lower()}",
+                        "publicKey": key.hex(),
+                        "templateSha256": template.template_hash,
+                    })
+                    self.assertIsNone(recognize_lock(linked, bytes(parameters.public_key_bytes), template=template))
+                    self.assertIsNone(recognize_lock(linked + asm("OP_NOP"), template=template))
+
+    @unittest.skipUnless(find_spec("wasmtime"), "requires Python wasmtime")
+    def test_compiler_bundle_links_polynomial_t1_wallet_templates(self):
+        from fourthgraph.compiler.api import BuildRequest, build
+
+        project = Path(__file__).resolve().parents[1]
+        request = BuildRequest.read(json.loads((project / "build-request-polynomial-t1.json").read_bytes()),
+                                    directory=project)
+        with TemporaryDirectory() as temporary:
+            output = Path(temporary) / "bundle"
+            templates = build(request, output=output)["package"]["script_templates"]
+            for parameters, count in zip(PARAMETER_SETS, (17, 31, 57), strict=True):
+                with self.subTest(parameters=parameters.name):
+                    files = templates[parameters.name.lower()]
+                    template = payment_template.read_payment_template(parameters, output / files["compressed"])
+                    self.assertEqual(template.storage_tag, POLYNOMIAL_T1_TEMPLATE_TAG)
+                    self.assertEqual(len(template.offsets), count)
+                    self.assertEqual(files["template_sha256"], template.template_hash)
+                    key = bytes(parameters.public_key_bytes)
+                    lock = locking_script(key, template=template)
+                    self.assertEqual(recognize_lock(lock, template=template)["publicKey"], key.hex())
+                    self.assertIsNone(recognize_lock(lock))
 
     def test_current_marker_rejects_invalid_slot_layouts(self):
         parameters = PARAMETER_SETS[0]
