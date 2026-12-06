@@ -16,6 +16,7 @@
 | --- | --- |
 | `forth/token-constructor.fth` | 构造 Coloroot 资产身份、固定版本的持有人锁和序列化代币输出。 |
 | `forth/holder-constructor.fth` | 从实际有序交易字段和外部签名构造持有人解锁脚本。 |
+| `forth/settlement-entry.fth` | 为编译后的结算词构造对应版本的栈入口。 |
 | `protocol/token.py` | 按本机批准策略读取代币输出的资产、数量、载体聪数和持有人。 |
 | `forth/policy.fth` | 发行、转移、拆分和合并的有界数量规则。 |
 | `forth/settlement-batch.fth` | 将实际验证器输入绑定到已批准的批次出点。 |
@@ -27,7 +28,7 @@
 [协议](docs/spec.zh-CN.md) · [协议接入](docs/sdk.zh-CN.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
 
 `forth/` 和 `protocol/` 放合约、构造词和代币编码规则。`acceptance/reference/` 和 `acceptance/replay/` 放参考校验与历史回放。
-`versions/` 保存版本证据，`experiments/` 保存 STAS 与 SPV Token 对照实验。 [验收入口](acceptance/README.md)
+`versions/` 保存版本证据，`experiments/` 保存 STAS 与 SPV Token 对照实验。 [验收计划](docs/acceptance.zh-CN.md) · [复现入口](acceptance/README.md)
 
 ## 复现方法
 

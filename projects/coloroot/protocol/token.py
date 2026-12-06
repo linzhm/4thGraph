@@ -5,14 +5,12 @@ from functools import cache
 from hashlib import sha256
 from pathlib import Path
 
-from fourthgraph.bsv.pushtx import fixed_key_checksig
-from fourthgraph.bsv.script import asm, is_compressed_public_key, push
+from fourthgraph.bsv.script import is_compressed_public_key
 from fourthgraph.bsv.spend import SignRequest, UTXO, signing_preimage, signing_request
 from fourthgraph.bsv.transaction import FORKID, SIGHASH_ALL, Outpoint, Output, Transaction, blob
-from fourthgraph.compiler.lowering import compile_word
+from fourthgraph.compiler.api import BuildRequest, build
 from fourthgraph.compiler.script.builder import ScriptBuilder
-from fourthgraph.compiler.source import SourceCompiler, evaluate
-from fourthgraph.compiler.wordsets import script_word
+from fourthgraph.compiler.source import evaluate
 
 
 FORTH = Path(__file__).resolve().parents[1] / "forth"
@@ -22,13 +20,16 @@ SIGHASH = FORKID | SIGHASH_ALL
 TAG = b"CR\x02"
 BATCH_TAG = b"CR\x03"
 BATCH_SLOTS = 6
-MAX_UNITS = SUPPLY = 10_000
 STATE_SIZE = 136
 
 
 @cache
 def _constructor(filename: str) -> ScriptBuilder:
     return ScriptBuilder.from_file(FORTH / filename)
+
+
+SUPPLY, = evaluate(_constructor("token-constructor.fth").words["cr-supply"])
+MAX_UNITS = SUPPLY
 
 
 @dataclass(frozen=True)
@@ -112,40 +113,30 @@ def proof_field_hash(script: bytes) -> bytes:
     return sha256(blob(script)).digest()
 
 
-def _native_context_required(_):
-    raise ValueError("ForkID binding requires an executing input")
-
-
 @cache
 def script_code(*, batched: bool = False) -> bytes:
-    vocabulary = {
-        "unsigned-le": script_word(
-            "bytes", "cell", push(b"\x00") + asm("OP_CAT OP_BIN2NUM"),
-            lambda value: int.from_bytes(value, "little"),
-        ),
-        "le16": script_word(
-            "cell", "bytes", asm("OP_2 OP_NUM2BIN"),
-            lambda value: value.to_bytes(2, "little", signed=True),
-        ),
-        "bind-forkid-all": script_word(
-            "bytes", "cell", asm("OP_HASH256") + fixed_key_checksig(SIGHASH, compact=True),
-            _native_context_required, may_fail=True,
-        ),
-    }
     source = BATCH_SOURCE if batched else SOURCE
-    compiler = SourceCompiler(source.read_text(), vocabulary=vocabulary, source_path=source)
-    lock = compile_word(compiler.words["settle"], "safe", check_input_ranges=False).script
-    depth = 7 if batched else 8
-    code = asm(f"OP_DEPTH OP_{depth} OP_NUMEQUALVERIFY") + lock
+    artifact = build(BuildRequest(source, entry="settle", options={"optimize": "safe"}))["artifact"]
+    entry = "cr03-settlement-code" if batched else "cr02-settlement-code"
+    code = _constructor("settlement-entry.fth").emit(entry, bytes.fromhex(artifact["script_hex"]))
     if not 253 <= len(code) < 32_768 - STATE_SIZE - 3:
         raise ValueError("compiled token script is outside the Coloroot CompactSize profile")
     return code
 
 
 def token_output(policy: SettlementPolicy | BatchSettlementPolicy, owner_key: bytes, value_sats: int) -> Output:
-    if type(value_sats) is not int or not 1 <= value_sats <= MAX_UNITS or not is_compressed_public_key(owner_key):
+    _check_token_amount(value_sats, "invalid token satoshis or compressed holder key")
+    if not is_compressed_public_key(owner_key):
         raise ValueError("invalid token satoshis or compressed holder key")
     return Output(value_sats, _token_script(policy, owner_key))
+
+
+def _check_token_amount(value: int, error_message: str) -> None:
+    word = _constructor("token-constructor.fth").words["cr-check-token-amount"]
+    try:
+        evaluate(word, value)
+    except ValueError as error:
+        raise ValueError(error_message) from error
 
 
 def _token_script(policy, owner_key):
@@ -169,8 +160,7 @@ def open_token(output: Output, policy: SettlementPolicy | BatchSettlementPolicy)
     owner = decode_token_script(policy, output.script)
     if owner is None:
         return None
-    if type(output.value) is not int or not 1 <= output.value <= MAX_UNITS:
-        raise ValueError("token satoshis outside the approved range")
+    _check_token_amount(output.value, "token satoshis outside the approved range")
     return Token(policy.anchor, policy.rule_id, owner, output.value, policy.identity())
 
 

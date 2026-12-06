@@ -3,6 +3,8 @@ REQUIRE BSV
 : take ( bytes cell -- bytes ) OP_SPLIT DROP ;
 : skip ( bytes cell -- bytes ) OP_SPLIT NIP ;
 : length ( bytes -- cell ) OP_SIZE NIP ;
+: unsigned-le ( bytes -- cell ) unsigned-le>cell ;
+: le16 ( cell -- bytes ) cell>script-num16 ;
 : satoshis ( bytes -- cell ) 8 take unsigned-le ;
 : cr-amount ( bytes -- cell ) satoshis DUP 0 > verify DUP 10001 < verify ;
 

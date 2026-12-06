@@ -1,5 +1,10 @@
 REQUIRE BSV
 
+: cr-supply ( -- cell ) 10000 ;
+
+: cr-check-token-amount ( cell -- cell )
+    DUP 0 > verify DUP cr-supply > 0= verify ;
+
 : cr-check-tag ( bytes -- bytes )
     3 bytes-check-size
     DUP bytes-hex 435202 bytes= 0= IF DUP bytes-hex 435203 bytes= verify THEN ;
@@ -40,10 +45,10 @@ layout: cr-lock-arguments ( identity:bytes holder:bytes code:script -- code hold
 : cr-token-output ( cell bytes bytes script -- bytes )
     cr-token-lock DUP script-size 2 cell>le-bytes
     bytes-hex fd SWAP bytes-cat SWAP script>bytes bytes-cat
-    SWAP DUP 0 > verify DUP 10001 < verify 8 cell>le-bytes
+    SWAP cr-check-token-amount 8 cell>le-bytes
     SWAP bytes-cat ;
 
 layout: cr-issue-arguments ( identity:bytes holder:bytes code:script amount:cell -- amount identity holder code )
 
 : cr-issuance-output ( bytes bytes script -- bytes )
-    10000 cr-issue-arguments cr-token-output ;
+    cr-supply cr-issue-arguments cr-token-output ;

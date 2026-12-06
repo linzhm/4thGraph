@@ -101,7 +101,7 @@ def build(project, output):
 
 def main(argv=None):
     cli = argparse.ArgumentParser()
-    cli.add_argument("project", choices=("p2pkh-r1", "p2pkh-p384", "pels-counter", "workflow-examples"))
+    cli.add_argument("project", choices=("p2pkh-r1", "p2pkh-p384", "pels-counter", "workflow-examples", "coloroot"))
     cli.add_argument("output", type=Path)
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--smoke", action="store_true", help="verify this local build with disposable fixture keys")

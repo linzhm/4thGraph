@@ -3,9 +3,9 @@
 from dataclasses import dataclass
 
 from fourthgraph.bsv.spend import SignRequest, UTXO, build_spend, signing_request
-from fourthgraph.bsv.transaction import Outpoint, Output, Transaction
+from fourthgraph.bsv.transaction import Input, Output, Transaction
 
-from check_policy import validate_units
+from check_policy import validate_issue_inputs, validate_units
 from fee_budget import FeeBudget, plan_fee_budget
 from payment_intent import (
     SIGHASH, ReceiptProfile, TokenOutput, TransferPolicy, _check_transaction_body, _is_p2pkh, _owner_lock,
@@ -87,13 +87,14 @@ def check_issuance(tx: Transaction, anchor: UTXO, sponsor: UTXO, *, policy: Tran
     if not tx.outputs:
         raise ValueError("issuance requires a token output at vout 0")
     outputs, state, budget = _issuance_outputs(anchor, sponsor, tx.outputs[0], policy, issuer_key, fee_sats)
-    points = tuple(Outpoint(i.txid, i.vout) for i in tx.inputs)
-    if len(points) != 2 or set(points) != {anchor.outpoint, sponsor.outpoint}:
-        raise ValueError("issuance must consume the actual approved anchor and distinct sponsor only")
+    points = b"".join(txin.outpoint() for txin in tx.inputs)
+    anchor_point = Input(anchor.parent.txid_wire(), anchor.vout).outpoint()
+    sponsor_point = Input(sponsor.parent.txid_wire(), sponsor.vout).outpoint()
+    if not validate_issue_inputs(points, anchor_point, sponsor_point):
+        raise ValueError("issuance must consume the actual approved anchor at vin 0 and the distinct sponsor at vin 1")
     if tx.outputs != outputs:
         raise ValueError("issuance outputs differ from the fixed supply, issuer change and sponsor change")
     issuer_change_vout = 1 if anchor.output.value > outputs[0].value else None
-    return IssuanceIntent(tx, points.index(anchor.outpoint), anchor, issuer_key,
-                          points.index(sponsor.outpoint), sponsor, (TokenOutput(0, outputs[0], state),),
+    return IssuanceIntent(tx, 0, anchor, issuer_key, 1, sponsor, (TokenOutput(0, outputs[0], state),),
                           issuer_change_vout, len(outputs) - 1 if budget.sponsor_change_sats else None,
                           budget, policy.receipt_profile)

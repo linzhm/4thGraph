@@ -15,6 +15,10 @@ entry_points:
     description:
       en: Construct the exact holder unlock Script from the ordered wire fields and external signature.
       zh-CN: 从实际有序交易字段和外部签名构造持有人解锁脚本。
+  - name: forth/settlement-entry.fth
+    description:
+      en: Apply the edition-specific entry layout to the compiled settlement word.
+      zh-CN: 为编译后的结算词构造对应版本的栈入口。
   - name: protocol/token.py
     description:
       en: Open a token output under the approved local policy and read its asset, units, carrier and holder.
@@ -49,7 +53,7 @@ sections:
         [协议](docs/spec.zh-CN.md) · [协议接入](docs/sdk.zh-CN.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
       - |-
         `forth/` 和 `protocol/` 放合约、构造词和代币编码规则。`acceptance/reference/` 和 `acceptance/replay/` 放参考校验与历史回放。
-        `versions/` 保存版本证据，`experiments/` 保存 STAS 与 SPV Token 对照实验。 [验收入口](acceptance/README.md)
+        `versions/` 保存版本证据，`experiments/` 保存 STAS 与 SPV Token 对照实验。 [验收计划](docs/acceptance.zh-CN.md) · [复现入口](acceptance/README.md)
   reproduction:
     en:
       - |-

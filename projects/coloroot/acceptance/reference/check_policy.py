@@ -1,4 +1,4 @@
-"""Compile and evaluate the ColorRoot quantity predicates."""
+"""Compile and evaluate Coloroot's Forth policy predicates."""
 
 from functools import cache
 from hashlib import sha256
@@ -37,8 +37,20 @@ def validate_units(entry: str, units: tuple[int, ...]) -> bool:
     arity, script = _predicate(entry)
     if len(units) != arity or any(type(value) is not int or value.bit_length() > 64 for value in units):
         return False
+    return _accepted(script, [encode_num(value) for value in units])
+
+
+def validate_issue_inputs(actual: bytes, anchor: bytes, sponsor: bytes) -> bool:
+    """Compare the wire input vector with the approved anchor and selected sponsor."""
+    values = [actual, anchor, sponsor]
+    if any(type(value) is not bytes for value in values):
+        return False
+    return _accepted(_predicate("issue-input-order")[1], values)
+
+
+def _accepted(script: bytes, values: list[bytes]) -> bool:
     try:
-        stack, alt = evaluate(script, [encode_num(value) for value in units])
+        stack, alt = evaluate(script, values)
     except ScriptError:
         return False
     return len(stack) == 1 and decode_num(stack[0]) != 0 and not alt

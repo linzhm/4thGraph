@@ -7,6 +7,7 @@ import unittest
 from fourthgraph.bsv.spend import UTXO
 from fourthgraph.bsv.transaction import MAX_MONEY, Input, Outpoint, Output, Transaction, hash256, preimage_forkid
 
+from check_policy import validate_issue_inputs
 from issuance_intent import build_issuance, check_issuance
 from payment_intent import SIGHASH, ReceiptProfile, TokenState, TransferPolicy, _owner_lock
 
@@ -57,15 +58,14 @@ class IssuanceIntentTest(unittest.TestCase):
         self.assertEqual(intent.budget.fee_sats, 1_000)
         self.assertEqual(self.check(intent.tx), intent)
 
-        reversed_intent = self.check(replace(intent.tx, inputs=intent.tx.inputs[::-1]))
-        requests = reversed_intent.issuer_signing_request(), reversed_intent.sponsor_signing_request(SPONSOR)
-        for request, prev, index, role in zip(requests, (self.anchor, self.sponsor), (1, 0),
+        requests = intent.issuer_signing_request(), intent.sponsor_signing_request(SPONSOR)
+        for request, prev, index, role in zip(requests, (self.anchor, self.sponsor), (0, 1),
                                                ("issuer", "sponsor"), strict=True):
             with self.subTest(role=role):
                 self.assertEqual((request.input_index, request.outpoint, request.authorizer, request.sighash),
                                  (index, prev.outpoint, role, SIGHASH))
                 self.assertEqual(request.digest, hash256(preimage_forkid(
-                    reversed_intent.tx, index, prev.output.value, prev.output.script, SIGHASH,
+                    intent.tx, index, prev.output.value, prev.output.script, SIGHASH,
                 )))
         with self.assertRaisesRegex(ValueError, "sponsor public key"):
             intent.sponsor_signing_request(ISSUER)
@@ -112,6 +112,19 @@ class IssuanceIntentTest(unittest.TestCase):
         for inputs in ((replace(issuer, vout=1), sponsor), (issuer, issuer), (issuer, sponsor, Input(b"x" * 32, 0))):
             with self.subTest(inputs=inputs), self.assertRaisesRegex(ValueError, "actual approved anchor"):
                 self.check(replace(tx, inputs=inputs))
+
+    def test_rejects_swapped_issuer_and_sponsor_inputs(self):
+        tx = self.build().tx
+        with self.assertRaisesRegex(ValueError, "approved anchor at vin 0"):
+            self.check(replace(tx, inputs=tx.inputs[::-1]))
+
+    def test_forth_checks_exact_outpoint_boundaries(self):
+        anchor, sponsor = (txin.outpoint() for txin in self.build().tx.inputs)
+        actual = anchor + sponsor
+        self.assertTrue(validate_issue_inputs(actual, anchor, sponsor))
+        self.assertFalse(validate_issue_inputs(sponsor + anchor, anchor, sponsor))
+        self.assertFalse(validate_issue_inputs(actual + b"\x00", anchor, sponsor))
+        self.assertFalse(validate_issue_inputs(actual, anchor[:-1], anchor[-1:] + sponsor))
 
     def test_rejects_redirected_or_underfunded_issuer_change_and_extra_outputs(self):
         tx = self.build().tx
