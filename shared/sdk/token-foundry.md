@@ -116,6 +116,22 @@ until their measured receipt-to-send paths are supplied. Charter's receipt
 trigger and proving split are tracked in [#228][proof]. Coloroot's are tracked
 in [#247][coloroot].
 
+### Receive without a reusable receipt
+
+The separate `receipt_bootstrap_checks` row covers the same fixture edge with a
+wallet that has no reusable receipt for the accepted outpoint. Receipt handling
+queues exactly one preparation for that outpoint before returning. Work starts
+before the sender requests the next payment. The recorded preparation material
+omits next-payment inputs such as a candidate transaction or its destination.
+The runner passes the receive stage alone to this provider. The trace uses the
+later send request as a timing boundary. The check covers work initiation and
+leaves proof completion to the protocol.
+
+Inert traces test this branch independently from the existing-receipt cold and
+hot controls, which require zero regenerations. The runner reports
+`adapter_not_provided` until Charter [#228][proof] and Coloroot [#247][coloroot]
+supply measured traces from their wallet paths.
+
 | Source | Integration point |
 | --- | --- |
 | [Charter rc.5 packaging and release evidence][rc5] | Pinned source `746656d2913c755ee47ab41ccee1183c0b4c52c8`. The direct receipt report is the first projection. |

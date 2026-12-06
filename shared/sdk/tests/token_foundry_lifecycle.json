@@ -11,6 +11,7 @@
   ],
   "checks": [{"stage": "split", "phase": "prepare"}],
   "readiness_checks": [{"receive": "cold-receive", "send": "onward"}],
+  "receipt_bootstrap_checks": [{"receive": "cold-receive", "send": "onward"}],
   "measurements": [
     "settlement_signed_bytes",
     "verifier_preparation_signed_bytes",

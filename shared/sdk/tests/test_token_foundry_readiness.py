@@ -5,8 +5,11 @@ import json
 from pathlib import Path
 import unittest
 
-from foundry_readiness import ReadinessMismatch, ReadinessTrace, WorkWindow, timing_report, validate_traces
-from run_token_foundry import run_fixture, run_readiness_check
+from foundry_readiness import (
+    MissingReceiptTrace, ReadinessMismatch, ReadinessTrace, ReceiptPreparation, WorkWindow,
+    timing_report, validate_missing_receipt, validate_traces,
+)
+from run_token_foundry import run_fixture, run_readiness_check, run_receipt_bootstrap_check
 from shared.token_foundry import Adapter, AdapterPin, Operation, Phase
 
 
@@ -86,6 +89,61 @@ class ReadinessTests(unittest.TestCase):
         absent = Adapter(pin, pin, {})
         result = run_readiness_check(receive, send, lambda *_: (absent, inert_traces()))
         self.assertEqual(result["status"], "unsupported_capability")
+
+
+
+class MissingReceiptTests(unittest.TestCase):
+    def setUp(self):
+        self.preparation = ReceiptPreparation(OUTPOINT, "receive", 11, 14, ())
+        self.trace = MissingReceiptTrace("inert", OUTPOINT, None, 10, 12, 25, (self.preparation,))
+
+    def test_receive_starts_once_for_the_current_output(self):
+        self.assertEqual(validate_missing_receipt(self.trace), self.preparation)
+
+    def test_rejects_receipt_reuse_in_bootstrap_and_missing_or_duplicate_starts(self):
+        for change, error in (
+            ({"reusable_receipt_id": "original"}, "without a reusable receipt"),
+            ({"preparations": ()}, "exactly one preparation"),
+            ({"preparations": (self.preparation, self.preparation)}, "exactly one preparation"),
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ReadinessMismatch, error):
+                validate_missing_receipt(replace(self.trace, **change))
+
+    def test_rejects_wrong_output_future_material_and_late_start(self):
+        for change, error in (
+            ({"outpoint": "different:0"}, "exact received outpoint"),
+            ({"payment_bound_material": ("candidate_transaction",)}, "next-payment material"),
+            ({"trigger": "send"}, "receive must queue"),
+            ({"queued_ns": 13}, "receive must queue"),
+            ({"started_ns": self.trace.send_requested_ns}, "before send is requested"),
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ReadinessMismatch, error):
+                validate_missing_receipt(replace(self.trace, preparations=(replace(self.preparation, **change),)))
+
+    def test_bootstrap_row_keeps_missing_adapters_and_withholds_send_material(self):
+        fixture = json.loads(Path(__file__).with_name("token_foundry_lifecycle.json").read_text(encoding="utf-8"))
+        providers = {"spv-token": None, "coloroot": None}
+        row, = run_fixture(fixture, providers)["receipt_bootstrap_checks"]
+        self.assertEqual((row["receive"], row["send"]), ("cold-receive", "onward"))
+        self.assertEqual(row["adapters"], {
+            "spv-token": {"status": "adapter_not_provided"},
+            "coloroot": {"status": "adapter_not_provided"},
+        })
+        pin = AdapterPin("inert", "a1" * 32, "b2" * 32)
+        adapter = Adapter(pin, pin, {(Operation.RECEIVE, Phase.VALIDATE): lambda _: None})
+        seen = []
+
+        def provider(receive):
+            seen.append(receive)
+            return adapter, self.trace
+
+        receive = {"operation": "receive", "receipt_for": "merge:payment"}
+        send = {"operation": "transfer", "inputs": ["merge:payment"], "outputs": {"payment": 60}}
+        result = run_receipt_bootstrap_check(receive, send, provider)
+        self.assertEqual(seen, [receive])
+        self.assertEqual(result["status"], "infrastructure_error")
+        self.assertIn("measured trace", result["detail"])
+        self.assertNotIn("timings", result)
 
 
 if __name__ == "__main__":

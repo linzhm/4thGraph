@@ -98,3 +98,42 @@ def timing_report(trace):
         "settlement_proof": window(trace.settlement_proof),
         "wallet_provenance": window(trace.wallet_provenance),
     }
+
+
+@dataclass(frozen=True)
+class ReceiptPreparation:
+    outpoint: str
+    trigger: Literal["receive", "send"]
+    queued_ns: int
+    started_ns: int
+    payment_bound_material: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class MissingReceiptTrace:
+    source: Literal["inert", "measured"]
+    received_outpoint: str
+    reusable_receipt_id: str | None
+    accepted_ns: int
+    receive_returned_ns: int
+    send_requested_ns: int
+    preparations: tuple[ReceiptPreparation, ...]
+
+
+def validate_missing_receipt(trace):
+    """Check that receipt acceptance starts preparation for the current output."""
+    if trace.reusable_receipt_id is not None:
+        raise ReadinessMismatch("receipt bootstrap requires an output without a reusable receipt")
+    if len(trace.preparations) != 1:
+        raise ReadinessMismatch("expected exactly one preparation for the accepted output")
+    preparation, = trace.preparations
+    if not trace.received_outpoint or preparation.outpoint != trace.received_outpoint:
+        raise ReadinessMismatch("receipt preparation must target the exact received outpoint")
+    if preparation.payment_bound_material:
+        raise ReadinessMismatch("receipt preparation cannot use next-payment material")
+    if preparation.trigger != "receive" or not (
+        0 <= trace.accepted_ns <= preparation.queued_ns <= trace.receive_returned_ns < trace.send_requested_ns
+        and preparation.queued_ns <= preparation.started_ns < trace.send_requested_ns
+    ):
+        raise ReadinessMismatch("receive must queue preparation and work must start before send is requested")
+    return preparation
