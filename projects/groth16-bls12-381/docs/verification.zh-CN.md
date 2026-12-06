@@ -71,6 +71,8 @@ v0.13.0 比较 1、4、8、16 次 G1 倍点的 Z 坐标分批方案，每种分�
 固定线截距归一化和成对 G1 倍点归约让两个时代的 `projective-cofactor` 锁各减少 8,013 B。两份夹具的见证都逐字节复现，实测栈数据峰值从 35,690 B 升到 35,924 B。Genesis 对照中，合并连续两个 Miller 零位还能进一步缩锁，峰值升到 53,232 B。[射影布局优化对照](../versions/v0.14.0/measurements.json)
 
 
+[四输入中立 ABI v1 测试包](four-input-v1.md)
+
 ## nChain 与 sCrypt 对照
 
 Genesis regtest 使用同一把 BLS12-381 验证密钥、两份证明、五个有界的花费时公开输入和同一交易版本。序列化脚本路径包含锁定脚本、解锁脚本及各自的 CompactSize 长度。区间对应两份证明。[v0.13.0 入金回放](../versions/v0.13.0/nchain-comparison.json)
