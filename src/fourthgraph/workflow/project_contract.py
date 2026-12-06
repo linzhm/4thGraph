@@ -68,9 +68,14 @@ class ProjectContract:
             raise ContractError("UnapprovedManifest", "manifest differs from local approval")
         self.digest = approved_digest
         self.package = json.loads(raw)
-        if self.package["abi"] != ABI:
+        if not isinstance(self.package, dict):
+            raise ContractError("InvalidManifest", "manifest must be a JSON object")
+        if self.package.get("abi") != ABI:
             raise ContractError("UnsupportedABI", "unknown project contract ABI")
-        self.max_signature_bytes = self.package.get("signer", {}).get("max_signature_bytes")
+        signer = self.package.get("signer", {})
+        if not isinstance(signer, dict):
+            raise ContractError("InvalidManifest", "manifest signer must be an object")
+        self.max_signature_bytes = signer.get("max_signature_bytes")
         if self.max_signature_bytes is not None and (
                 type(self.max_signature_bytes) is not int or not 0 < self.max_signature_bytes <= MAX_ABI_BYTES // 2):
             raise ContractError("InvalidManifest", "max_signature_bytes must fit the ABI request")
@@ -79,6 +84,9 @@ class ProjectContract:
                 or len(set(optional)) != len(optional)):
             raise ContractError("InvalidManifest", "optional_exports must list supported optional exports without duplicates")
         self.optional_exports = frozenset(optional)
+        paths = self.package.get("paths")
+        if not isinstance(paths, dict) or any(not isinstance(rule, dict) for rule in paths.values()):
+            raise ContractError("InvalidManifest", "manifest paths must map path names to objects")
         self.module = checked_file(path.parent, self.package["module"])
         self.template = checked_file(path.parent, self.package["script"]).read_bytes()
         parameters = self.package["parameters"]
@@ -91,7 +99,7 @@ class ProjectContract:
                 raise ContractError("InvalidManifest", "overlapping or out-of-range parameter layout")
             end = stop
         boundaries = {0} | {row["offset"]+1 for row in script_listing(self.template) if row["op"]=="OP_CODESEPARATOR"}
-        for rule in self.package["paths"].values():
+        for rule in paths.values():
             offset = rule["script_code_offset"]
             mode = rule["mode"]
             signatures = rule["signatures"]

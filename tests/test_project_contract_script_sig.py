@@ -45,6 +45,26 @@ def _check_native(parent, spend, *, activation=2, spent=4, created=3):
                         utxo_heights=(created,))
 
 
+class ScriptSigDiagnosticTests(unittest.TestCase):
+    def test_malformed_manifest_has_a_json_diagnostic(self):
+        with TemporaryDirectory() as scratch:
+            path = Path(scratch) / "manifest.json"
+            for malformed in ({"paths": []}, {"paths": {}, "signer": None}):
+                with self.subTest(manifest=malformed):
+                    raw = json.dumps({"abi": "4thgraph.project-contract", **malformed}).encode()
+                    path.write_bytes(raw)
+                    result = subprocess.run(
+                        [sys.executable, "-m", "fourthgraph.cli", "project-contract", "build-script-sig", str(path),
+                         "--approved-sha256", sha256(raw).hexdigest(), "--request", "-"],
+                        cwd=ROOT, input="{}", capture_output=True, text=True, timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    diagnostic = json.loads(result.stdout)
+                    self.assertEqual(diagnostic["schema"], "4thgraph.script-sig-build/1")
+                    self.assertEqual(diagnostic["status"], "failed")
+                    self.assertEqual(diagnostic["diagnostic"]["code"], "InvalidManifest")
+
+
 @unittest.skipUnless(os.environ.get("GO") and shutil.which("node"), "requires GO and the WASI runtime")
 class SettlementScriptSigTests(unittest.TestCase):
     @classmethod
@@ -126,10 +146,12 @@ class SettlementScriptSigTests(unittest.TestCase):
                     "request": request,
                     "script_sig": settlement_witness(self.host, path, self.parent, self.candidate).hex(),
                 }))
-                receipt_file.write_text(json.dumps(receipt), encoding="utf-8")
+                # Replay binds the JSON values and the raw Script bytes.
+                reordered_receipt = {key: receipt[key] for key in reversed(receipt)}
+                receipt_file.write_text(json.dumps(reordered_receipt, indent=2), encoding="utf-8")
                 receipt_source = "-" if path == "bip143" else receipt_file
                 self.assertEqual(self._cli("verify-script-sig", "--receipt", receipt_source,
-                                           content=json.dumps(receipt) if receipt_source == "-" else None), (0, {
+                                           content=json.dumps(reordered_receipt) if receipt_source == "-" else None), (0, {
                     "schema": "4thgraph.script-sig-verification/1", "status": "verified", **identity,
                 }))
 

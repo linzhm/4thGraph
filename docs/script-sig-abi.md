@@ -4,6 +4,10 @@
 
 `4thgraph.project-contract` defines the construction interfaces for output and input Script. The host checks a locally approved manifest digest and the package artifact digests. The approved profile and path determine the witness layout and encoding. Rebuild the project package to use the current ABI with the approved on-chain Script templates.
 
+## Format stability
+
+The public format fixes the ABI identifier, export names and signatures, field names and types, byte encodings, and status values defined below. Each CLI schema identifier fixes its document format. Request, result, and receipt values allow any JSON object member order and whitespace. Package approval hashes the exact manifest file bytes. Input and output array order is part of the transaction. Any incompatible change to the wire or receipt format requires a distinct identifier. Projects can publish new templates and paths using the same format.
+
 ## Operations
 
 | Name | Result |
