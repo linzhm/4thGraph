@@ -52,6 +52,8 @@ The comparison used the same witness, expected journal, and genuine predecessor 
 
 At limit 20 both cases use one segment, and the actual padded cycles drop from 1,048,576 to 524,288. At limit 19 the split also drops from 1,048,576 to 524,288. The merge at limit 19 uses 557,056 padded cycles in the candidate. The host reports both `user_cycles` and `padded_cycles`. A complete proof also includes recursion and host cost. The earlier split produced and independently verified a 223,290 B receipt in 1,373.8 seconds at limit 20.
 
+The same 6,000-satoshi CR04 outpoint completed a new proof in 520.7 seconds at limit 19, 62.1% less wall time in these two CPU runs. The candidate receipt is 223,290 B and independently verified under image `8735ba5a2a621e32eb54e6484d383bd205b19e260f1eee54233eafd3c1a2e3d2`. The receipt-first runner started the job with its chain view at height 106 and constructed both outgoing candidates afterward. It published the confirmed receipt after checking the incoming transaction's inclusion at height 107. The new journal binds the candidate image ID.
+
 Build the candidate with `build --renewal` as above. The [receipt-first runner](foundry_receipt_before_send.py) exports `witness.bin`, `journal.bin` and `assumptions.json`. To hold the journal and predecessor approval constant in execution tests, give both images the same three files and independently pin each ELF's actual image ID.
 
 ```sh
