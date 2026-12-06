@@ -107,12 +107,66 @@ only Testnet and a caller-selected Testnet publisher.
    BSV fees, protocol validity, and inclusion have separate fields. A future
    9P view can consume this same projection under the caller's wallet scope.
 
-The application example supplies no wallet signer, proof service, or publisher.
+The Python callback example supplies no wallet signer, proof service, or publisher.
 Before an authorized live run, qualify the public Testnet policy, Desktop's
 exact ordinary-input approval path, any Charter witness authority, and one
 publisher/validating node. Record approval, submitted txid, mined inclusion,
 and recipient verification as separate results. Desktop approval for its
 ordinary funding input gives no authority over a custom Charter input.
+
+## BRC-100 pending action and original transaction readback
+
+The Node example [`desktop_action.mjs`](../examples/desktop_action.mjs) accepts
+the application's BRC-100 client, an already approved Testnet candidate, exact
+funding parent, and the input BEEF for app-managed inputs. It uses the normal
+Desktop `createAction` permission path. The toolbox appends wallet-managed
+funding inputs and signs them when the action is completed. An outpoint
+explicitly supplied in `inputs` is an app-managed input for this signing
+flow, even if a wallet record for it exists. The example accepts only a plan
+whose last input is the already selected, supported ordinary wallet output.
+A different wallet-selected input, fee or layout stops the flow. Use this
+BRC-100 example in place of the separate Python approval and assembly callbacks
+when Desktop is the funding wallet. It returns the whole held transaction for
+the application's separately selected Testnet publisher. [BRC-100][brc100] ·
+[Toolbox input handling][toolbox].
+
+1. Stage with `signAndProcess: false`, `randomizeOutputs: false` and `noSend: true`.
+   Desktop can reserve funding while the action is pending. Compare the returned
+   Atomic BEEF's raw parents, version, lock time, input order, sequence numbers,
+   output bytes and preselected witnesses against the proposed transaction.
+2. Confirm the exact proposal with the operator. An app input with an existing
+   `unlockingScript` keeps it. An app input that declared an
+   `unlockingScriptLength` receives its own witness from the Charter profile, in
+   the corresponding `spends[vin]` field. Use the same pending `reference` and
+   `noSend: true` for `signAction`. Cancellation or a mismatch before completion
+   aborts the pending action. Wallet reservations are local state even with `noSend`.
+3. Require exact returned transaction bytes, preserved witnesses, the matching
+   calculated txid and independent whole-transaction verification. Publication
+   stays an explicit separate step. If completion has an uncertain outcome,
+   inspect wallet history before another attempt. [Toolbox completion][complete] ·
+   [Desktop permission path][desktop].
+
+The new approval tests used real Atomic BEEF from pinned `@bsv/sdk@2.8.6`
+with in-process wallet responses. They made no calls to Desktop or the network.
+Testnet compatibility for the public Charter profile and funding policy remains
+to be demonstrated.
+
+`charter_archive_activity.archived_transfer_activity` supplies native decoder
+observations to `transaction_activity`. The application passes the authorized
+wallet owner keys and visible previous outpoints. It need not supply token
+amounts or flow labels. The pinned `alice-to-bob` archive sample
+`7c24c92c5d5f41c02ecd8a1479530b68c53e0405a6e3f596d25fc434d9a46184`
+reports 275 units sent, 225 returned and a net change of −275 for the sender.
+The recipient sees 275 units received. A wallet scope covering both keys
+reports zero gross movement and zero net, with no inferred change intent.
+Hidden token inputs or mixed contributors leave flow attribution unknown.
+This static readback checks the approved output and native state bytes.
+Receipt provenance and inclusion remain unknown on this path.
+
+[brc100]: https://github.com/bsv-blockchain/BRCs/blob/87bdb5898a2718025c8b52f60af7d825c65b02ae/wallet/0100.md
+[toolbox]: https://github.com/bsv-blockchain/wallet-toolbox/blob/320a82b59e7cf0207698cb96b5bfe260a2f9e45a/src/signer/methods/buildSignableTransaction.ts#L81-L145
+[complete]: https://github.com/bsv-blockchain/wallet-toolbox/blob/320a82b59e7cf0207698cb96b5bfe260a2f9e45a/src/signer/methods/signAction.ts#L15-L53
+[desktop]: https://bsvblockchain.com/docs/wallets/bsv-desktop/#approvals-and-permissions
 
 [#304](https://github.com/linzhm/4thGraph/issues/304) ·
 [Desktop preflight #284](https://github.com/linzhm/4thGraph/pull/284) ·

@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Beef, LockingScript, Transaction, UnlockingScript } from '@bsv/sdk'
+import { stageDesktopAction } from './desktop_action.mjs'
+
+const fundingLock = '76a914' + 'ab'.repeat(20) + '88ac'
+const output = (satoshis, lock = '51') => ({ satoshis, lockingScript: LockingScript.fromHex(lock) })
+const parent = (tag, sats, lock) => new Transaction(2, [{
+  sourceTXID: tag.repeat(32), sourceOutputIndex: 1, unlockingScript: UnlockingScript.fromHex(''), sequence: 0xffffffff
+}], [output(sats, lock)])
+const externalA = parent('11', 1000, '51')
+const externalB = parent('22', 1000, '51')
+const funding = parent('33', 3000, fundingLock)
+const otherFunding = parent('44', 3000, fundingLock)
+const input = (sourceTransaction, script = '') => ({
+  sourceTransaction, sourceOutputIndex: 0, unlockingScript: UnlockingScript.fromHex(script), sequence: 0xffffffff
+})
+const transaction = ({ first = '51', second = '', feeInput = '', parentFunding = funding, expectedAmount = 4900 } = {}) =>
+  new Transaction(2, [input(externalA, first), input(externalB, second), input(parentFunding, feeInput)],
+    [output(expectedAmount)], 37)
+const externalBeef = new Beef()
+externalBeef.mergeTransaction(externalA)
+externalBeef.mergeTransaction(externalB)
+const makeResult = tx => ({ tx: tx.toAtomicBEEF(true), txid: tx.id('hex') })
+
+function fake ({ proposal = transaction(), signed = transaction({ second: '52', feeInput: '53' }) } = {}) {
+  const calls = []
+  return {
+    calls,
+    async getNetwork () {
+      calls.push(['getNetwork'])
+      return { network: 'testnet' }
+    },
+    async createAction (args) {
+      calls.push(['createAction', args])
+      return { signableTransaction: { reference: 'aW5lcnQ=', tx: proposal.toAtomicBEEF(true) } }
+    },
+    async signAction (args) {
+      calls.push(['signAction', args])
+      return makeResult(signed)
+    },
+    async abortAction (args) {
+      calls.push(['abortAction', args])
+      return { aborted: true }
+    }
+  }
+}
+
+const args = wallet => ({
+  wallet,
+  candidateHex: transaction().toHex(),
+  fundingParentHex: funding.toHex(),
+  inputBEEF: externalBeef.toBinary(),
+  maxFeeSatoshis: 100,
+  maxFundingSatoshis: 3000,
+  deferredLengths: { 1: 1 },
+  async confirmCandidate (proposal) {
+    assert.equal(proposal.candidateHex, transaction().toHex())
+    assert.equal(proposal.fundingSatoshis, 3000)
+    return true
+  },
+  async prepareWitnesses (_raw, vins) {
+    assert.deepEqual(vins, [1])
+    return { 1: '52' }
+  },
+  async verifySigned (raw) {
+    assert.equal(raw, transaction({ second: '52', feeInput: '53' }).toHex())
+    return true
+  }
+})
+
+test('preserves preselected witnesses, finishes only deferred Charter slots, and holds the signed action', async () => {
+  const wallet = fake()
+  const result = await stageDesktopAction(args(wallet))
+  assert.equal(result.status, 'signed_nosend')
+  assert.equal(result.publication, 'not_run')
+  assert.deepEqual(wallet.calls.map(([method]) => method), ['getNetwork', 'createAction', 'getNetwork', 'signAction'])
+  const [, create] = wallet.calls[1]
+  assert.deepEqual(create.options, { signAndProcess: false, randomizeOutputs: false, noSend: true, returnTXIDOnly: false })
+  assert.equal(create.inputs.length, 2)
+  assert.equal(create.inputs[0].unlockingScript, '51')
+  assert.equal(create.inputs[1].unlockingScriptLength, 1)
+  assert.equal(create.lockTime, 37)
+  assert.deepEqual(wallet.calls[3][1], {
+    reference: 'aW5lcnQ=', spends: { 1: { unlockingScript: '52' } },
+    options: { noSend: true, returnTXIDOnly: false }
+  })
+})
+
+test('declining review aborts the pending action before signAction', async () => {
+  const wallet = fake()
+  const result = await stageDesktopAction({ ...args(wallet), confirmCandidate: async () => false })
+  assert.deepEqual(result, { status: 'declined', publication: 'not_run' })
+  assert.deepEqual(wallet.calls.map(([method]) => method), ['getNetwork', 'createAction', 'abortAction'])
+})
+
+test('rejects different wallet-selected funding, changed output, or changed preselected witness before signing', async () => {
+  for (const proposal of [
+    transaction({ parentFunding: otherFunding }), transaction({ expectedAmount: 4890 }), transaction({ first: '55' })
+  ]) {
+    const wallet = fake({ proposal })
+    await assert.rejects(stageDesktopAction({ ...args(wallet), confirmCandidate: assert.fail }), /Desktop changed/)
+    assert.deepEqual(wallet.calls.map(([method]) => method), ['getNetwork', 'createAction', 'abortAction'])
+  }
+})
+
+test('rejects altered signed witness and does not retry a wallet write', async () => {
+  const wallet = fake({ signed: transaction({ first: '55', second: '52', feeInput: '53' }) })
+  await assert.rejects(stageDesktopAction(args(wallet)), /preserve the exact authorized witnesses/)
+  assert.deepEqual(wallet.calls.map(([method]) => method), ['getNetwork', 'createAction', 'getNetwork', 'signAction'])
+})
+
+test('wrong network, oversized fee and wallet refusal stop before signing', async () => {
+  const mainnet = { getNetwork: async () => ({ network: 'mainnet' }), createAction: assert.fail }
+  await assert.rejects(stageDesktopAction(args(mainnet)), /must be on Testnet/)
+  await assert.rejects(stageDesktopAction({ ...args({ getNetwork: assert.fail }), maxFeeSatoshis: 99 }), /approved budget/)
+  await assert.rejects(stageDesktopAction({ ...args({ getNetwork: assert.fail }), maxFundingSatoshis: 2999 }),
+    /approved amount/)
+  const refused = { getNetwork: async () => ({ network: 'testnet' }),
+    createAction: async () => { throw new Error('User denied Desktop permission') },
+    signAction: assert.fail, abortAction: assert.fail }
+  await assert.rejects(stageDesktopAction(args(refused)), /denied Desktop permission/)
+})
