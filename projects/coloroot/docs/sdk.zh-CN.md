@@ -19,6 +19,12 @@ Coloroot 与 SPV Token 使用相同的目录和产品接口。`forth/` 放合约
 
 Token Foundry 负责按批准配置选择 `scriptCode`，解析真实父交易，构造并冻结整笔候选交易，计算费用和普通找零，以及调度签名、出证、钱包和演示。它向构造词传入选定的原始字段和分离式 DER 签名。有序 `TxOut` 参数不含输出计数。现有项目 WASM ABI 的单输入请求只附一个前序输出，Coloroot 组装需要的真实兄弟币与赞助父交易由 Foundry 提供。 [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
 
+## Foundry 管理入口
+
+CR04 原生适配器在本地批准的配置和 Script 摘要匹配后注册 `freeze`、`unfreeze` 的 `prepare` 和 `assemble`。`prepare` 接收三个角色的完整父交易和 `vout`、矿工费及赞助和验证器公钥，返回未签原文的 SHA-256、按 `vin` 排序的签名请求以及证明原像和公开信号。调用方按 `signing.role` 原样提交 `manager`、`sponsor`、`verifier` 的外部分离 DER，提供原候选摘要和证明材料。`assemble` 重做准备，核对签名和证明声明，返回签后原文及精确的后继出点。签后交易仍需完整输入执行验证。
+
+`recognize/validate` 使用原始交易字节和显示格式 `txid:vout`，返回批准锁中的冻结位、持有人和聪数。管理入口采用原生编译与装配。CR03 编译包继续通过 Foundry 提供 WASM 构锁与识别。销毁和强制划转作为独立能力跟踪。 [原生适配器](../contract/foundry_management.py) · [管理议题 #302](https://github.com/linzhm/4thGraph/issues/302)
+
 ## SDK 模型对照
 
 | 参考 | 可借鉴的接口 | Coloroot 应用 |

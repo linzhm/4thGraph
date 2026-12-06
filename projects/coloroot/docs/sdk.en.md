@@ -23,6 +23,12 @@ Token Foundry selects the approved `scriptCode`, resolves real parent transactio
 - The 1Sat Ordinals token builder takes explicit token and payment inputs, separate change destinations and an option to leave inputs unsigned. Expose those controls in a frozen payment intent. [Pinned 1Sat SDK](https://github.com/BitcoinSchema/js-1sat-ord/blob/7256c14d400cb2a9b432a33bd6e33eb83059f522/src/transferOrdinals.ts)
 - Coloroot supplies the issuance anchor, fungible quantity rules and holder policy. The shared receipt interface uses the locally selected SPV Token proof provider and profile. [Shared receipt interface](https://github.com/linzhm/4thGraph/pull/226) · [SPV Token wallet acceptance](https://github.com/linzhm/4thGraph/issues/229)
 
+## Foundry management interface
+
+The CR04 native adapter registers `prepare` and `assemble` for `freeze` and `unfreeze` under an independently approved script and profile digest. Prepare takes each full parent transaction and selected output, the miner fee and the sponsor and verifier keys. It returns the unsigned transaction digest, ordered signing requests and exact proving preimage and public signals. Assembly recomputes the candidate and accepts detached DER under the returned `manager`, `sponsor` and `verifier` role names alongside the proof material. It returns the signed wire transaction and its exact successor outpoint for full-input verification.
+
+`recognize/validate` takes transaction bytes and a display `txid:vout` and returns the approved lock's frozen state, holder and value. The management path uses the native compiler and assembly. The CR03 compiled bundle supplies WASM lock construction and recognition in Foundry. Burn and seizure are tracked as separate capabilities. [Native adapter](../contract/foundry_management.py) · [Issue #302](https://github.com/linzhm/4thGraph/issues/302)
+
 ## v0.1.4 reference and archive interfaces
 
 | Operation | Current behavior |

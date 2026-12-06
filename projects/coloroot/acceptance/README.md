@@ -77,6 +77,51 @@ The [archived lifecycle](replay/lineage.md) contains issuance, split, merge and
 onward payment records. The [Token Foundry SDK](https://github.com/linzhm/4thGraph/pull/285)
 uses this acceptance entry for the common wallet replay.
 
+To exercise the latest Foundry `receive/validate` and `verify/validate` with
+the genuine fifth-hop receipt, select the Foundry checkout and the locally
+approved native verifier. Each call opens a fresh process and verifies the
+same exact outpoint. The fixture also tries the preceding hop's valid proof.
+
+```sh
+PYTHONPATH="$FOUNDRY_CHECKOUT" python projects/coloroot/acceptance/foundry_cr03_receipt.py \
+  --checkpoint-verify "$CHECKPOINT_VERIFY" --approved-verifier-sha256 "$APPROVED_CHECKPOINT_VERIFY_SHA256"
+```
+
+## CR04 Foundry management
+
+Run the isolated management covenant controls with the pinned chain-gang
+environment. The optional peerless node checks each input using `verifyscript`.
+These controls use a signature-only companion to isolate covenant behavior.
+
+```sh
+export PYTHONPATH=src:.:projects/coloroot/acceptance/replay
+bash tools/verify_node.sh --profile long-script -- \
+  python projects/coloroot/acceptance/replay/managed_controls.py --node \
+  --transactions "$CR04_CONTROL_TXS" > "$CR04_CONTROL_REPORT"
+```
+
+For the Groth16 run, use Foundry based on `charter/dev` commit `874fafa` or its
+integration branch. Set `FOUNDRY_CHECKOUT` to its absolute worktree path. Use
+the SPV Token checkout, linker, Circom, snarkjs and phase-one transcript pinned
+in the [proof build guide](replay/proof/README.md). Set `CR04_OUTPUT` to a new
+local directory.
+
+```sh
+export PYTHONPATH="$PYTHONPATH:$FOUNDRY_CHECKOUT"
+bash tools/verify_node.sh --profile long-script -- \
+  python projects/coloroot/acceptance/replay/foundry_management_case.py --node \
+  --output "$CR04_OUTPUT" --spv-checkout "$SPV_CHECKOUT" \
+  --linker-checkout "$LINKER_CHECKOUT" --circom "$CIRCOM" \
+  --snarkjs "$SNARKJS" --ptau "$PTAU"
+```
+
+The runner creates a fresh test-only setup and writes `report.json` and
+`transactions.json.xz`. The report records the signed fixture issuance and both exact
+management successors, the public statement, the proof digest and independent
+input verdicts. The raw graph includes the direct parents. The setup and fixture
+keys are for offline replay. The run leaves block inclusion and CR04 recursive
+provenance pending and current spendability unknown. [Acceptance gate](../docs/acceptance.zh-CN.md#cr04-管理关口)
+
 ## Archived evidence
 
 The route in each release manifest points to the relocated checks. The original
