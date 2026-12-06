@@ -77,6 +77,43 @@ chain-gang revision. Both revisions must be installed directly from their
 commit so the runner can verify the package provenance. `--chain-only` and
 `--bench-only` provide diagnostic reports with an incomplete acceptance status.
 
+## Compare compiled CPN candidates
+
+From the checkout root, use a Python virtual environment to replay the Counter layouts from one fixed starting UTXO. [Counter fixture](../projects/proof-counter/docs/cpn-layout-comparison.md#fixed-starting-utxo)
+
+```sh
+python -m pip install ecdsa==0.19.1 -r tools/requirements-chronicle.txt
+OUT=workspace/cpn-fixed-comparison
+CPN_PYTHON=python bash tools/cpn_demo.sh --fixed-start "$OUT"
+git rev-parse HEAD > "$OUT/compiler-commit.txt"
+```
+
+Read `decision/decision-report.md` or the matching `decision-report.json`. Both use the same CPN plan and independently rechecked receipts. The shared fixture ID commits to the ordered funding UTXOs and validation context. The signed paths measure 1,399 B for `path/direct` and 4,352 B for `path/handoff`, including deployment. Stage values use bytes, with deltas for matching stages. In `atomic-decision`, adding just `atomic: advance decide ;` excludes handoff with `atomicity_required`; its replay status is `not_run`.
+
+To regenerate the comparison from saved inputs, run the existing reporting entry point. With an installed CLI from the same checkout, use `4thgraph-report` in place of the Python module invocation.
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.reporting "$OUT/report.json" --output-dir "$OUT/decision" \
+  --starting-fixture "$OUT/starting-fixture.json" --cpn-baseline path/direct \
+  --candidate path/handoff --receipt path/direct "$OUT/direct-receipt.json" \
+  --receipt path/handoff "$OUT/handoff-receipt.json"
+```
+
+For the atomic control, pass `atomic-report.json`, `atomic-decision` and `atomic-direct-receipt.json` with the same candidate IDs, omitting the handoff receipt. Read planning exclusions, `replay_error` and tested control rejections independently. A different starting state, fixture, or workload invalidates the comparison. A separately funded regtest can supply observations, while eligibility for the path ranking requires a common synthetic starting fixture. Missing measurements appear as `N/A`.
+
+Keep the planning report, starting fixture, source, catalog, chosen candidate ID and its replay receipt. Use the exact selected ID for rebuild and verification.
+
+```sh
+export PYTHONPATH=src:.
+python -m fourthgraph.workflow.protocol cpn replay "$OUT/workflow.fth" \
+  --report "$OUT/report.json" --backend-catalog "$OUT/catalog.json" --candidate path/direct \
+  --synthetic --starting-fixture "$OUT/starting-fixture.json" --output "$OUT/selected-replay.json"
+python -m fourthgraph.workflow.protocol cpn verify "$OUT/selected-replay.json" \
+  --report "$OUT/report.json" --candidate path/direct
+```
+
+For Forth pass or kernel comparisons, use the saved `experiment run` request and `experiment replay` workflow. [Experiment replay](README.md#agent-tuning-loop)
+
 ## Interpretation
 
 The reports measure complete 2×2, 3×2 and 2×3 transactions under BIP143 ALL

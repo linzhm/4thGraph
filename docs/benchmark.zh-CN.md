@@ -72,6 +72,43 @@ python -m unittest tests.test_benchmark tests.test_layout tests.test_verify_node
 上比较另一份固定的 chain-gang 版本。环境直接从对应提交安装依赖，以便核对
 来源。`--chain-only` 和 `--bench-only` 用于定位问题，报告会标明验收未完成。
 
+## 比较已编译的 CPN 候选
+
+在仓库根目录使用 Python 虚拟环境，从同一个固定起始 UTXO 复跑 Counter 布局。 [Counter 夹具](../projects/proof-counter/docs/cpn-layout-comparison.zh-CN.md#固定起始-utxo)
+
+```sh
+python -m pip install ecdsa==0.19.1 -r tools/requirements-chronicle.txt
+OUT=workspace/cpn-fixed-comparison
+CPN_PYTHON=python bash tools/cpn_demo.sh --fixed-start "$OUT"
+git rev-parse HEAD > "$OUT/compiler-commit.txt"
+```
+
+查看 `decision/decision-report.md` 或同目录的 `decision-report.json`。两份报告使用同一规划和独立复验的回执。共同夹具 ID 绑定有序资金 UTXO 和验证上下文。含部署的完整签名路径为 `path/direct` 1,399 B、`path/handoff` 4,352 B。阶段数据以字节计，同名阶段提供差值。`atomic-decision` 只加 `atomic: advance decide ;`，交接方案因 `atomicity_required` 被排除，复放状态为 `not_run`。
+
+用现有报告入口从保存的输入重生成结果。若使用同一份检出安装的 CLI，可将 Python 模块调用替换为 `4thgraph-report`。
+
+```sh
+PYTHONPATH=src:. python -m fourthgraph.reporting "$OUT/report.json" --output-dir "$OUT/decision" \
+  --starting-fixture "$OUT/starting-fixture.json" --cpn-baseline path/direct \
+  --candidate path/handoff --receipt path/direct "$OUT/direct-receipt.json" \
+  --receipt path/handoff "$OUT/handoff-receipt.json"
+```
+
+重生成原子性对照时使用 `atomic-report.json`、`atomic-decision` 和 `atomic-direct-receipt.json`，沿用相同候选 ID，省略交接回执。分别读规划排除、`replay_error` 和实测反例拒绝。起点、夹具或工作负载不一致时，比较失效。独立入金的 regtest 提供独立观测，路径排名要求同一个合成起始夹具。未取得的指标显示为 `N/A`。
+
+保留规划报告、起始夹具、源码、目录、所选候选 ID 和对应回执。重建和复验都传入同一个确切候选 ID。
+
+```sh
+export PYTHONPATH=src:.
+python -m fourthgraph.workflow.protocol cpn replay "$OUT/workflow.fth" \
+  --report "$OUT/report.json" --backend-catalog "$OUT/catalog.json" --candidate path/direct \
+  --synthetic --starting-fixture "$OUT/starting-fixture.json" --output "$OUT/selected-replay.json"
+python -m fourthgraph.workflow.protocol cpn verify "$OUT/selected-replay.json" \
+  --report "$OUT/report.json" --candidate path/direct
+```
+
+比较 Forth 优化规则或内核时，沿用保存的 `experiment run` 请求和 `experiment replay`。 [实验复放](README.zh-CN.md#agent-tuning-loop)
+
 ## 指标说明
 
 BIP143 ALL 与 Chronicle OTDA ALL 均运行两进两出、三进两出和两进三出的
