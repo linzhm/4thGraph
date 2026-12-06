@@ -1,12 +1,12 @@
 # BSV SPV Token
 
-This project develops an experimental BSV UTXO token protocol with receiver-side verification. Its first bridge application uses an EVM reserve to back a BSV token with source-chain USDC. The current test profile is the **Two-Slot Lifecycle**, named for its two business input and output slots.
+This project develops an experimental BSV UTXO token protocol with receiver-side verification. Its first bridge application uses an EVM reserve to back a BSV token with source-chain USDC. The recorded **Two-Slot Lifecycle** experiment uses two business input and output slots.
 
 [Design conditions](#design-conditions) · [Implementation challenges](#implementation-challenges) · [Current progress](#current-progress) · [Roadmap](#roadmap) · [Replay the evidence](#replay-the-evidence)
 
 [Stage 1 research and evidence](docs/stage-1-research.md) · [阶段一研发与证据索引](docs/stage-1-research.zh-CN.md)
 
-[4thGraph acceptance fixture and review](acceptance/README.md)
+[4thGraph acceptance fixture and review](acceptance/README.md) · [Receiver-verifiable lifecycle #214](https://github.com/linzhm/4thGraph/issues/214)
 
 ## Design conditions
 
@@ -35,16 +35,16 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 | **Two-Slot Lifecycle** | Independent BSV Node 1.2.3 regtest and a local Anvil reserve confirmed three mints, two successive transfers with different parents, freeze and unfreeze, partial burn, and final burn. Both redemptions settled. The reserve and outstanding BSV supply ended at **225** fixture units each. |
 | **Receiver verification and size** | All nine recorded BSV actions can be replayed from the stored headers, transactions, and Merkle branches. Bob re-spent a verified receipt. Two successive transfers in the same shape showed **0 B** of history growth. Settlement was **212,506 B** per action. An ordinary transfer used **673,539 B** including verifier and companion funding. |
 | **Python Groth16 proving** | The prover consumes standard BLS12-381 `.zkey` and `.wtns` inputs, runs number-theoretic transforms on Metal, and uses arkworks for curve operations. Standard-parameter component runs include a split and a real token parent checkpoint. The nine lifecycle witness assignments were also checked in Python. |
-| **Where verification stops today** | The recorded full lifecycle used its original test parameters. The standard Python lifecycle still needs a matching `2^24` parameter setup and fresh node inclusion. Ordinary transfers in the tested profile require two active token inputs and two positive token outputs. Public testnet work has reached read-only preflight. |
+| **Proving scope** | The archived Two-Slot lifecycle used its original test parameters. Ordinary transfers in that experiment required two active token inputs and two positive token outputs. For the selected demo, measure the proving domain from the pinned circuit and prover. Record fresh proofs, recipient renewal and re-spend evidence against that same profile. |
 
-[Lifecycle evidence and measurements](docs/two-slot-lifecycle.md) · [Python proving and parameters](docs/python-proving.md) · [Requirements and evidence walkthrough](docs/protocol-requirements-walkthrough.md)
+[Lifecycle evidence and measurements](docs/two-slot-lifecycle.md) · [Python proving and parameters](docs/python-proving.md) · [Requirements and evidence walkthrough](docs/protocol-requirements-walkthrough.md) · [Receipt preparation](docs/received-output-preparation.md)
 
 ## Roadmap
 
-1. **Enable payment from a single received coin.** Support `1→1`, change, and single-coin freeze and redemption. Prove on regtest that an independent recipient can re-spend with only the received coin and a BSV fee input.
-2. **Reproduce the complete lifecycle with standard Python proving.** Publish the pinned circuit and assignment artifacts, obtain or generate matching BLS12-381 parameters, and repeat the nine actions and negative cases on an independent node.
-3. **Reduce complete payment cost and measure width.** Reduce repeated verifier funding and reconstruction bytes. Measure baseline and marginal input/output cost for small shapes, then test wider distinct-parent batches with both node and wallet acceptance.
-4. **Exercise the bridge on public testnets.** Deploy a test reserve, fund the signing and BSV paths, and verify deposit, mint, burn, release, replay protection, and reconciliation under the available node policy.
+1. **Fix one executable lifecycle profile.** Specify issuance rights, holder authorization and exact transaction bindings for mint, split, distinct-parent merge, transfer and burn. Demonstrate payment from a single received coin with an ordinary BSV fee input, with and without Token change. [Protocol #230](https://github.com/linzhm/4thGraph/issues/230) · [Wallet #229](https://github.com/linzhm/4thGraph/issues/229)
+2. **Prove and replay the selected lifecycle.** Pin the circuit, witness format and verifier. Record the public inputs and padded proving domain for the selected backend, then pin compatible parameters and the verification key. Generate fresh proofs and demonstrate receipt verification and renewal from two isolated recipient stores. Run the lifecycle through the existing acceptance launcher and record independent replay and chain observations. [Proof #228](https://github.com/linzhm/4thGraph/issues/228) · [Demo #231](https://github.com/linzhm/4thGraph/issues/231)
+3. **Reduce complete payment cost and measure width.** Reduce repeated verifier funding and reconstruction bytes. Measure baseline and marginal input/output cost for small shapes, then test wider distinct-parent batches with both node and wallet acceptance. [Replay #206](https://github.com/linzhm/4thGraph/issues/206) · [Comparison #208](https://github.com/linzhm/4thGraph/issues/208)
+4. **Exercise the bridge on public testnets.** After local two-ledger acceptance, deploy a test reserve and verify deposit, mint, burn, release, replay protection and reconciliation under the available node policy. [Bridge #227](https://github.com/linzhm/4thGraph/issues/227)
 
 ## Replay the evidence
 
@@ -59,4 +59,4 @@ python projects/spv-token/recursion/run_prepared_lifecycle_regtest.py \
   --out projects/spv-token/fixtures/two-slot-lifecycle-regtest --replay
 ```
 
-For the fresh-proof path and its optional GPU dependencies, use the [proving guide](docs/python-proving.md). See the [recorded negative cases](fixtures/two-slot-lifecycle-regtest/summary.json) and [public testnet preflight](fixtures/two-slot-lifecycle-regtest/public-preflight.json) for the underlying evidence.
+For the Two-Slot proving experiments and their optional GPU dependencies, use the [proving guide](docs/python-proving.md). See the [recorded negative cases](fixtures/two-slot-lifecycle-regtest/summary.json) and [public testnet preflight](fixtures/two-slot-lifecycle-regtest/public-preflight.json) for the underlying evidence.

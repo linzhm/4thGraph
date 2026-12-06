@@ -63,4 +63,4 @@ python3 projects/spv-token/recursion/run_prepared_lifecycle_regtest.py \
   --out projects/spv-token/fixtures/two-slot-lifecycle-regtest --replay
 ```
 
-完整生命周期的 `.r1cs` 包含 13,787,986 条约束，需 `2^24` 档 BLS12-381 第一阶段参数。标准 witness 生成已用归档的实际交易校验九个动作。新 `.zkey`、新 BSV 验证器以及完整生命周期重新入块仍待同一套参数完成。 [Python 出证与验收进度](python-proving.md)
+上述历史双槽电路的 `.r1cs` 包含 13,787,986 条约束，按该 BLS12-381 后端重新设置密钥时需要 `2^24` 档第一阶段参数。标准 witness 生成已用归档的实际交易校验九个动作。该版本使用标准参数重新出证及入块仍待实测。当前 Demo 按选定电路与出证后端实测所需域。 [Python 出证与验收进度](python-proving.md) · [出证验收 #228](https://github.com/linzhm/4thGraph/issues/228)
