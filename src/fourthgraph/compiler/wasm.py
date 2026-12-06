@@ -249,7 +249,6 @@ class _Lowerer:
         self.stack_slots = self.depth
         self.code = []
         self.locals = {}
-        self.temporary = 0
         self.next_loop = 0
         self.loops = []
         self.loop_locals = []
@@ -264,8 +263,7 @@ class _Lowerer:
             self._return(self.word.at)
         arguments = [f"(param $arg{i} i64)" for i in range(len(self.word.inputs))]
         result = ["(result " + " ".join(["i64"] * len(self.word.outputs)) + ")"] if self.word.outputs else []
-        local_names = [*(f"$s{i}" for i in range(self.stack_slots)), *self.locals.values(),
-                       *(f"$t{i}" for i in range(self.temporary)), *self.loop_locals]
+        local_names = [*(f"$s{i}" for i in range(self.stack_slots)), *self.locals.values(), *self.loop_locals]
         declarations = [f"(local {name} i64)" for name in local_names]
         return "\n".join([f"(func {self.word.label} " + " ".join(arguments + result), *declarations, *self.code, ")"])
 
@@ -397,12 +395,15 @@ class _Lowerer:
 
     def _shuffle(self, at):
         count, order = _SHUFFLE[at.name]
-        arguments = self._pop(count, at)
-        self.temporary = max(self.temporary, count if order else 0)
-        if order:
-            self.code.extend(f"(local.set $t{i} {arg})" for i, arg in enumerate(arguments))
-            for index in order:
-                self._push(f"(local.get $t{index})")
+        base = self.depth - count
+        if base < 0:
+            raise at.error("Forth stack underflow")
+        moves = [(destination, source) for destination, source in enumerate(order) if destination != source]
+        # Read the original values before writing any overlapping slots.
+        self.code.extend(f"local.get $s{base + source}" for _, source in moves)
+        self.code.extend(f"local.set $s{base + destination}" for destination, _ in reversed(moves))
+        self.depth = base + len(order)
+        self.stack_slots = max(self.depth, self.stack_slots)
 
     def _call(self, at, word):
         arguments = self._pop(len(word.inputs), at)
