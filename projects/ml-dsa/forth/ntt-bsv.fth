@@ -1,14 +1,18 @@
 REQUIRE ntt-bsv-transform.fth
 REQUIRE ntt-bsv-packing.fth
 
-( Conservative maximum magnitude for both centered transforms rounded up
-  to a multiple of q. The offset keeps all 26-byte lanes positive and
-  preserves their residues. This literal is one big-endian lane. )
-: ntt-bias-lane ( -- bytes )
-    bytes-hex 025bbc3edc4c0cdc02541c5a4a4a9e0bd63fa637404ab5c250c0 ;
+( For each transform, add its magnitude bound to the smallest positive
+  integer with a nonzero high byte, then round up to a multiple of q.
+  The offset preserves residues and all lanes have
+  a nonzero, sign-clear high byte, so each ScriptNum encoding is minimal. )
+: ntt-forward-bias-lane ( -- bytes )
+    bytes-hex 12362e4325b2c77f81b2f2c3e42bfa7bd136524817485a078d ;
 
-: ntt-read-lane ( script -- script )
-    ntt-lane-width bsv-num op-split op-swap op-bin2num ;
+: ntt-inverse-bias-lane ( -- bytes )
+    bytes-hex 035bbc3edc4c0cdc02541c5a4a4a9e0bd63fa637404ab5a447d9 ;
+
+: ntt-read-lane ( script cell -- script )
+    bsv-num op-split op-swap ;
 
 : ntt-dot-product ( script bytes cell cell cell -- script )
     { code coefficients offset inputs last-row | slot-mode -- }
@@ -31,13 +35,13 @@ REQUIRE ntt-bsv-packing.fth
 : ntt-pointwise ( script bytes cell cell cell -- script )
     { code coefficients index rows inputs | offset last-row -- }
     code
-    bsv-empty ntt-read-lane op-swap inputs 1- bsv-repeat-code bsv-cat-code op-bin2num
+    bsv-empty ntt-forward-width ntt-read-lane op-swap inputs 1- bsv-repeat-code bsv-cat-code
     rows 0 do
         i rows 1- = to last-row
         index rows * i + inputs * to offset
         coefficients offset inputs last-row ntt-dot-product
         last-row if op-over else inputs 1+ bsv-num op-pick then
-        op-mod ntt-lane-width bsv-num op-num2bin op-toaltstack
+        op-mod ntt-inverse-width bsv-num op-num2bin op-toaltstack
     loop
     op-fromaltstack
     bsv-empty op-fromaltstack op-cat rows 1- bsv-repeat-code bsv-cat-code
@@ -45,17 +49,17 @@ REQUIRE ntt-bsv-packing.fth
 
 : ntt-write-rows ( script bytes cell -- script )
     { code order rows | tail:script last:script -- }
-    bsv-empty ntt-read-lane rows 2 + bsv-num op-pick op-mod op-3 op-num2bin
+    bsv-empty ntt-inverse-width ntt-read-lane rows 2 + bsv-num op-pick op-mod op-3 op-num2bin
     rows 1+ bsv-num op-roll op-swap op-cat op-swap
     rows 1- bsv-repeat-code to tail
-    bsv-empty op-bin2num rows 1+ bsv-num op-pick op-mod op-3 op-num2bin
+    bsv-empty rows 1+ bsv-num op-pick op-mod op-3 op-num2bin
     rows bsv-num op-roll op-swap op-cat to last
     code ntt-degree bsv-num op-roll ntt-modulus bsv-num
     bsv-empty op-0 rows bsv-repeat-code bsv-cat-code
     order ntt-degree 0 do
         i rows 2 + ntt-take
         swap rows 2 + bsv-num op-pick op-add
-        ntt-lane-width rows * bsv-num op-num2bin tail bsv-cat-code last bsv-cat-code
+        ntt-inverse-width rows * bsv-num op-num2bin tail bsv-cat-code last bsv-cat-code
         swap
     loop
     drop bsv-empty op-cat rows 1- bsv-repeat-code bsv-cat-code op-nip op-nip ;
@@ -70,15 +74,15 @@ REQUIRE ntt-bsv-packing.fth
     bsv-empty op-fromaltstack ntt-degree bsv-repeat-code to restore
     code op-size columns bits * ntt-degree * 8 / ntt-degree + bsv-num op-numequalverify
     op-toaltstack
-    bytes-hex 01 bytes-hex 00 ntt-lane-width bytes-repeat bytes-cat bsv-num-be
-    ntt-bias-lane inputs ntt-emit-packed-bias op-fromaltstack
-    columns bits gamma1 ntt-pack-expanded-response
+    bytes-hex 01 bytes-hex 00 ntt-forward-width bytes-repeat bytes-cat bsv-num-be
+    ntt-forward-bias-lane inputs ntt-emit-packed-bias op-fromaltstack
+    columns bits gamma1 ntt-forward-width ntt-pack-expanded-response
     ( Add the packed bias once to the constant term before the transform. )
     op-nip restore bsv-cat-code ntt-degree bsv-num op-roll op-add
     0 ntt-paired-transform drop ntt-modulus bsv-num
     ntt-degree 0 do
-        op-swap ntt-lane-width inputs * bsv-num op-num2bin
+        op-swap ntt-forward-width inputs * bsv-num op-num2bin
         coefficients i rows inputs ntt-pointwise
     loop
-    op-drop ntt-bias-lane rows ntt-emit-packed-bias
+    op-drop ntt-inverse-bias-lane rows ntt-emit-packed-bias
     restore bsv-cat-code -1 ntt-paired-transform rows ntt-write-rows ;

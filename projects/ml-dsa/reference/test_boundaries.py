@@ -4,6 +4,7 @@ from dataclasses import replace
 from hashlib import shake_256
 from itertools import product
 import os
+from pathlib import Path
 import unittest
 
 from challenge_script import sample_from_stream_script
@@ -20,7 +21,9 @@ from signature_script import (
 )
 from fourthgraph.benchmark.validation import Node
 from fourthgraph.bsv.chain_gang import validate_at_heights
+from fourthgraph.bsv.pushtx import N, R
 from fourthgraph.bsv.script import asm, encode_num, number
+from fourthgraph.compiler.script.builder import ScriptBuilder
 
 
 # (transaction version, previous output creation height, spend height).
@@ -70,6 +73,23 @@ class BoundaryTests(unittest.TestCase):
             self.check_cases(number(width) + asm('OP_NUM2BIN'), cases,
                              rejection='OP_NUM2BIN failed, number does not fit the size')
 
+    def test_binding_der_keeps_minimal_positive_integers(self):
+        source = Path(__file__).resolve().parents[1] / 'forth' / 'payment-binding.fth'
+        binding = ScriptBuilder.from_file(source).emit('ml-dsa-binding-der', b'')
+        cases = []
+        for scalar in (0, 1, 127, 128, 255, 256, 1 << 247, N // 2, N // 2 + 1, N - 1):
+            digest = ((scalar - R) % N).to_bytes(32, 'big')
+            expected = None
+            if scalar:
+                low_s = min(scalar, N - scalar)
+                encoded = low_s.to_bytes((low_s.bit_length() + 7) // 8, 'big')
+                if encoded[0] & 0x80:
+                    encoded = b'\x00' + encoded
+                body = b'\x02\x20' + R.to_bytes(32, 'big') + bytes((2, len(encoded))) + encoded
+                expected = bytes((0x30, len(body))) + body
+            cases.append((f'binding DER scalar {scalar}', (digest,), expected))
+        self.check_cases(binding, cases)
+
     def test_ntt_rejects_noncanonical_or_out_of_range_coefficients(self):
         values = [MODULUS - 1] + [0] * (DEGREE - 2) + [MODULUS - 1]
         valid = _residues(values)
@@ -112,10 +132,16 @@ class BoundaryTests(unittest.TestCase):
             max_indices = range(DEGREE - weight, DEGREE)
             valid_max = bytes(max_indices) + bytes(rows - 1) + bytes((weight,))
             across_rows = b'\xff\xff' + bytes(weight - 2) + bytes((1,)) * (rows - 1) + b'\x02'
+            zero_first = bytes(weight) + b'\x01' * rows
+            odd_count = b'\x00\xff\x00' + bytes(weight - 3) + b'\x02' * (rows - 1) + b'\x03'
+            descending_last = bytes(range(weight - 1)) + b'\x00' + bytes(rows - 1) + bytes((weight,))
             cases = [
                 ('empty hints', (empty,), b''),
+                ('single zero index', (zero_first,), _indices((0,))),
                 ('highest weight and last index', (valid_max,), _indices((rows - 1) * DEGREE + i for i in max_indices)),
                 ('same byte index in different rows', (across_rows,), _indices((DEGREE - 1, rows * DEGREE - 1))),
+                ('odd index count across empty rows', (odd_count,), _indices((0, DEGREE - 1, (rows - 1) * DEGREE))),
+                ('last occupied index breaks order', (descending_last,), None),
                 ('hint vector too short', (empty[:-1],), None),
                 ('hint vector too long', (empty + b'\x00',), None),
             ]

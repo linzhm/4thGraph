@@ -16,12 +16,13 @@ from hint_script import (
 )
 from mldsa import authorize_digest, test_only_vector as deterministic_test_vector, verify_openssl
 from ntt_script import (
-    checked_equation_script, packed_response_equation_script, ring_product_script, transform_script,
-    verification_equation_script,
+    _centered_transform_bound, checked_equation_script, packed_response_equation_script,
+    ring_product_script, transform_script, verification_equation_script,
 )
 from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, ROOT_OF_UNITY, inverse_ntt, ntt
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.compiler.script_builder import ScriptBuilder
+from fourthgraph.compiler.source import evaluate as evaluate_forth
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "versions/v0.1.0"
 _FORTH_NTT = Path(__file__).resolve().parents[1] / "forth/ntt-bsv.fth"
@@ -157,8 +158,24 @@ class ArithmeticTests(unittest.TestCase):
                     "ml-dsa-verify-equation", b"", coefficients, parameters.rows, parameters.columns,
                     parameters.response_bits, parameters.gamma1,
                 )
-                self.assertEqual(kernel, packed_response_equation_script(public_key, compact_packing=True))
+                baseline = packed_response_equation_script(public_key, compact_packing=True)
+                lane_count = parameters.rows + parameters.columns + 1
+                self.assertGreaterEqual(len(baseline) - len(kernel), DEGREE * lane_count)
                 self.assertEqual(evaluate(kernel, [kept, signed_challenge + packed]), ([kept, expected], []))
+
+    def test_forth_packed_lanes_are_minimal_positive_script_numbers(self):
+        forth = ScriptBuilder.from_file(_FORTH_NTT)
+        for inverse in (False, True):
+            direction = "inverse" if inverse else "forward"
+            with self.subTest(direction=direction):
+                raw, = evaluate_forth(forth.words[f"ntt-{direction}-bias-lane"])
+                width, = evaluate_forth(forth.words[f"ntt-{direction}-width"])
+                bias = int.from_bytes(raw, "big")
+                bound = _centered_transform_bound(inverse=inverse)
+                self.assertEqual(len(raw), width)
+                self.assertEqual(bias % MODULUS, 0)
+                self.assertGreaterEqual(bias - bound, 1 << (8 * (width - 1)))
+                self.assertLess(bias + bound, 1 << (8 * width - 1))
 
     def test_forward_and_inverse_ntt(self):
         batch = ([0] * DEGREE, [0] * (DEGREE - 1) + [MODULUS - 1], *synthetic_polynomials())

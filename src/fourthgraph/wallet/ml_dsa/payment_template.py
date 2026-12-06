@@ -11,7 +11,7 @@ from .polynomial import DEGREE
 from .template_artifact import load_artifact
 
 
-TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.19.0/templates"
+TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.20.0/templates"
 SLOT = asm("OP_RESERVED")
 _KEY_TAG = b"4thGraph/ML-DSA/payment\x01"
 _DROP = asm("OP_DROP")

@@ -10,7 +10,7 @@ REQUIRE BSV
     swap bytes-hex ff bsv-push swap bsv-tile-top ;
 
 : ntt-emit-packed-bias ( script bytes cell -- script )
-    ( The input is a big-endian lane padded to 26 bytes. )
+    ( The input is one big-endian lane padded to its fixed width. )
     bytes-repeat bsv-num-be ;
 
 : ntt-packing-shorter ( script script -- script ) { literal tiled -- }
@@ -73,8 +73,8 @@ REQUIRE BSV
         columns bits 128 i rshift ntt-packing-spread-stage
     loop ;
 
-: ntt-packing-response-bias ( cell -- bytes ) { value -- }
-    bytes-hex 00 23 bytes-repeat
+: ntt-packing-response-bias ( cell cell -- bytes ) { value width -- }
+    bytes-hex 00 width 3 - bytes-repeat
     value 65536 / cell>byte bytes-cat
     value 256 / 256 mod cell>byte bytes-cat
     value 256 mod cell>byte bytes-cat ;
@@ -91,9 +91,9 @@ REQUIRE BSV
     code bsv-empty op-2drop count 2 / ntt-packing-repeat
     bsv-empty op-drop count 2 mod ntt-packing-repeat ;
 
-: ntt-pack-expanded-response ( script cell cell cell -- script ) { code columns bits gamma1 -- }
+: ntt-pack-expanded-response ( script cell cell cell cell -- script ) { code columns bits gamma1 width -- }
     ( Complementing u adds gamma1 - 1 to z. Subtract the packed bias once. )
-    code op-toaltstack gamma1 1- ntt-packing-response-bias columns ntt-emit-packed-bias
+    code op-toaltstack gamma1 1- width ntt-packing-response-bias columns ntt-emit-packed-bias
     op-fromaltstack 256 bsv-num op-split columns bits ntt-expand-wire-response
     bsv-empty 768 bsv-num op-split columns 1- ntt-packing-repeat
     bsv-empty columns 1+ ntt-packing-coefficient 256 ntt-packing-repeat

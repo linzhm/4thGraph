@@ -25,6 +25,10 @@ CONSERVATIVE_REWRITES = {
     (DUP, SWAP): DUP,
     (DUP2, DROP): OVER,
     (SWAP, DROP): NIP,
+    (DUP, DUP, DUP): DUP + DUP2,
+    (DUP, ROT, OVER): TUCK + TUCK,
+    (ROT, number(3) + ROLL): SWAP2 + SWAP,
+    (number(4) + ROLL, number(5) + ROLL): ROT2 + SWAP,
 }
 
 
@@ -108,6 +112,11 @@ def _rewrite(window, *, conservative):
         if (middle, last) == (ROT, SWAP) and (depth := _roll_depth(first)) is not None and depth >= 2:
             # Swap the original top two items before pulling the deeper one up.
             return SWAP + _roll(depth)
+        if conservative and (first, last) == (SWAP, ROT):
+            depth = _roll_depth(middle)
+            if depth is not None and depth >= 2:
+                # Move the same deep item, then exchange the final two.
+                return _roll(depth) + SWAP
     if len(window) == 4:
         first, second, third, last = window
         if second == last == DROP and (left := _roll_depth(first)) is not None:

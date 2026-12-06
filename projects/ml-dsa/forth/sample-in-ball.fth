@@ -13,6 +13,7 @@ REQUIRE BSV
       signs, active polynomial prefix, unread draws. )
     swap op-size 221 bsv-num op-numequalverify op-toaltstack
     bytes-hex 80 bsv-push 256 bsv-tile-top
+    bytes-hex 00 bsv-push op-cat
     op-1 256 bsv-tile-top
     bytes-hex ff bsv-push 256 bsv-tile-top
     op-fromaltstack op-8 op-split op-swap ml-dsa-sample-unsigned
@@ -20,33 +21,33 @@ REQUIRE BSV
 
 : ml-dsa-sample-first-match ( script cell -- script )
     ( Pad unread draws with ff. Guard bits prevent borrow across bytes,
-      then isolate the accepted draw positions from the difference. )
+      then isolate the accepted draw positions from the difference.
+      Keep a zero sign byte in both vectors for the bitwise comparison. )
     swap op-dup op-4 op-pick op-cat 256 bsv-num op-split op-drop
-    op-dup op-7 op-pick op-or ml-dsa-sample-unsigned
+    bytes-hex 00 bsv-push op-cat
+    op-dup op-7 op-pick op-or op-bin2num
     swap 127 - bsv-num op-7 op-pick op-mul op-sub
-    257 bsv-num op-num2bin 256 bsv-num op-split op-drop
-    op-and op-6 op-pick op-and op-6 op-pick op-xor op-1 op-rshift
+    257 bsv-num op-num2bin
+    op-and op-invert op-6 op-pick op-and
 
-    ( In the nonzero mask, the minimal length of x XOR its predecessor
-      is one more than the first accepted byte's zero-based index. )
-    op-dup op-bin2num op-dup op-0notequal op-verify op-1sub
-    256 bsv-num op-num2bin op-xor op-bin2num op-size op-nip op-1sub ;
+    ( The first hit and lower bytes become ff under x XOR its predecessor.
+      The minimal positive encoding includes one zero sign byte, making
+      its length two more than the first accepted byte's index. )
+    op-dup op-bin2num op-dup op-verify op-1sub
+    257 bsv-num op-num2bin op-xor op-bin2num op-size op-nip op-2 op-sub ;
 
 : ml-dsa-sample-update ( script -- script )
     ( Consume all rejected draws and the accepted draw j. )
     op-split op-nip op-1 op-split op-swap ml-dsa-sample-unsigned
 
-    ( Append the next sign at i, then exchange it with coefficient j.
-      The j = i case leaves the just-appended sign in place. )
+    ( Append the next sign at i, then move it to j. Rotate the intervening
+      coefficients by one to copy the old j coefficient to i. When j = i,
+      the rotation splits an empty string at zero. )
     op-swap op-toaltstack op-rot op-dup op-2 op-div op-toaltstack
     op-2 op-mod op-if op-1negate op-else op-1 op-endif
     op-rot op-swap op-cat op-swap op-split op-size op-1sub
-    op-dup op-0notequal op-if
-        op-split op-swap op-1 op-split op-swap op-cat op-cat
-    op-else
-        op-drop
-    op-endif
-    op-cat op-fromaltstack op-swap op-fromaltstack ;
+    op-split op-swap op-size op-0notequal op-split op-swap op-cat
+    op-cat op-cat op-fromaltstack op-swap op-fromaltstack ;
 
 : ml-dsa-sample-stream ( script cell -- script )
     tuck ml-dsa-sample-start swap

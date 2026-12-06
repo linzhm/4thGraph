@@ -34,14 +34,14 @@ class ChallengeScriptTests(unittest.TestCase):
         else:
             validate_at_heights(spend, (parent,), **args)
 
-    def test_standalone_forth_build_preserves_sampler_bytes(self):
+    def test_standalone_forth_build_matches_sampler(self):
         source = Path(__file__).resolve().parents[1] / "forth" / "sample-in-ball.fth"
-        previous = (
-            (4040, "365002a07f01c3ca9c114d51645e1238097d4247a8b2d38245907b74436f873b"),
-            (5070, "41e36a3fb76454caddd6e5abd2c17ed4526e7a2806f245f5424e549110c7a088"),
-            (6203, "b28c72daeb30c9e43e3fd55c233980981ad9ee1402a6032503992fa767c0d248"),
+        measured = (
+            (3506, "f8b5b0cd05f1899bd5afc8c51f63441c7a72cca3f3104bda83cfee3e500015e2"),
+            (4396, "1a689a64af8fa9cb7611cc1d0bd834ac71a0447d15426b47cdd96d216ff5a6ec"),
+            (5375, "1d08378167c508d07a8748d837f6ff2ccde6e3b548408ad9652a1bf4ac503a64"),
         )
-        for profile, (size, digest) in zip(PARAMETER_SETS, previous, strict=True):
+        for profile, (size, digest) in zip(PARAMETER_SETS, measured, strict=True):
             with self.subTest(profile=profile.name):
                 entry = f"ml-dsa-sample-stream-{profile.name.rsplit('-', 1)[1]}"
                 artifact = build(BuildRequest(source, entry=entry, kind="script-builder"))["artifact"]
@@ -87,6 +87,21 @@ class ChallengeScriptTests(unittest.TestCase):
                 script = Script()
                 script.append_data(code)
                 self.assertTrue(Context(script=script, tx_version=1).evaluate())
+
+    def test_repeated_draw_moves_the_previous_coefficient(self):
+        stream = b'\x55' * CHALLENGE_SIGN_BYTES + bytes(SAMPLE_IN_BALL_BYTES - CHALLENGE_SIGN_BYTES)
+        for parameters in PARAMETER_SETS:
+            with self.subTest(parameters=parameters.name):
+                signs = [-1 if index % 2 == 0 else 1 for index in range(parameters.challenge_weight)]
+                first = DEGREE - len(signs)
+                coefficients = [0] * DEGREE
+                coefficients[0] = signs[-1]
+                coefficients[first + 1:] = signs[:-1]
+                script = sample_from_stream_script(signed=True, search=True, find_by_borrow=True,
+                                                   parameters=parameters)
+                expected = pack(coefficients, signed=True)
+                self.check(script, stream, expected, version=1, creation=1, height=2)
+                self.check(script, stream, expected)
 
 
 if __name__ == '__main__':

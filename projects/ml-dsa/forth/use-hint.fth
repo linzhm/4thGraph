@@ -6,25 +6,34 @@ REQUIRE BSV
 : hint-check-residue-width ( script cell -- script )
     768 * swap op-over op-size swap bsv-num op-numequalverify op-drop ;
 
-: hint-adjust-one ( script cell -- script )
+: hint-keep-patch-constants ( script cell -- script )
+    ( Keep twice gamma2, the exclusive positive cutoff, the equivalent
+      downward step and q-1 below the residues and sparse indices. )
+    swap op-toaltstack op-toaltstack
+    over 2 * bsv-num over 1+ bsv-num
+    over 2 * 8380416 swap - bsv-num 8380416 bsv-num
+    op-fromaltstack op-fromaltstack swap drop ;
+
+: hint-adjust-one ( script -- script )
     ( Runtime: patch one occupied index. At q-1 the remainder is zero
       and the special negative low digit selects the downward step. )
-    swap
     op-size op-0notequal op-if op-2 op-split op-swap op-bin2num
     op-3 op-mul op-rot op-swap op-split op-3 op-split op-swap op-bin2num op-dup
-    over 2 * bsv-num op-mod op-1 over 1+ bsv-num op-within op-if
-    over 2 * bsv-num op-else
-    swap 2 * 8380416 swap - bsv-num op-endif op-add
-    8380416 bsv-num op-mod op-3 op-num2bin
+    op-8 op-pick op-mod op-1 op-8 op-pick op-within op-if
+        op-7 op-pick
+    op-else
+        op-5 op-pick
+    op-endif op-add op-4 op-pick op-mod op-3 op-num2bin
     op-swap op-cat op-cat op-swap op-endif ;
 
 : hint-adjust-residues ( script cell cell -- script cell )
     ( Build stack: script, row count, maximum hint count. )
     rot rot tuck hint-check-residue-width
     over 4 = if 95232 else 261888 then
-    bsv-empty swap hint-adjust-one
+    hint-keep-patch-constants bsv-empty hint-adjust-one
     2swap rot rot bsv-repeat-code rot swap bsv-cat-code
-    op-size op-0 op-numequalverify op-drop swap ;
+    op-size op-0 op-numequalverify op-drop
+    op-toaltstack op-2drop op-2drop op-fromaltstack swap ;
 
 : hint-patched-residues ( script cell cell -- script )
     hint-adjust-residues drop ;

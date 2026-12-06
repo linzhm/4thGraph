@@ -202,24 +202,27 @@ def _paired_butterflies(order, *, inverse, sorted_output=False):
 
 
 @cache
+def _centered_transform_bound(*, inverse):
+    # Propagate absolute bounds through the centered butterflies.
+    bounds = [MODULUS - 1] * DEGREE
+    for width, factors in _transform_stages(inverse=inverse):
+        for group, zeta in enumerate(factors):
+            start = group * 2 * width
+            factor = abs(_centered_twiddle(zeta))
+            for left in range(start, start + width):
+                right = left + width
+                a, b = bounds[left], bounds[right]
+                if inverse:
+                    bounds[left], bounds[right] = a + b, (a + b) * factor
+                else:
+                    bounds[left] = bounds[right] = a + b * factor
+    return max(bounds)
+
+
+@cache
 def _positive_lane_offset():
-    # Propagate absolute bounds through the same centered butterflies as the
-    # emitted code. Adding the offset changes none of the residues mod q.
-    maximum = 0
-    for inverse in (False, True):
-        bounds = [MODULUS - 1] * DEGREE
-        for width, factors in _transform_stages(inverse=inverse):
-            for group, zeta in enumerate(factors):
-                start = group * 2 * width
-                factor = abs(_centered_twiddle(zeta))
-                for left in range(start, start + width):
-                    right = left + width
-                    a, b = bounds[left], bounds[right]
-                    if inverse:
-                        bounds[left], bounds[right] = a + b, (a + b) * factor
-                    else:
-                        bounds[left] = bounds[right] = a + b * factor
-        maximum = max(maximum, max(bounds))
+    # Adding the offset changes none of the residues mod q.
+    maximum = max(_centered_transform_bound(inverse=inverse) for inverse in (False, True))
     offset = (maximum // MODULUS + 1) * MODULUS
     # The top bit of every lane stays clear, including the high lane of the
     # whole packed integer, so the serialized values need no sign byte.

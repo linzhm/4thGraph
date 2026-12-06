@@ -29,12 +29,16 @@ def _engine_script(raw):
 
 
 class ShakeScriptTests(unittest.TestCase):
-    def test_forth_lowering_preserves_production_shake_bytes(self):
-        workloads = ((32, 221), (48, 221), (64, 221), (98, 64), (832, 32), (832, 48), (1088, 64))
-        for message_bytes, output_bytes in workloads:
+    def test_forth_lowering_shortens_production_shake(self):
+        workloads = ((32, 221, 335), (48, 221, 335), (64, 221, 335), (98, 64, 184),
+                     (832, 32, 1100), (832, 48, 1100), (1088, 64, 1408))
+        for message_bytes, output_bytes, savings in workloads:
             with self.subTest(message_bytes=message_bytes, output_bytes=output_bytes):
-                self.assertEqual(_forth_shake256(message_bytes, output_bytes),
-                                 shake256_script(message_bytes, output_bytes))
+                message = bytes((index * 129 + 7) % 256 for index in range(message_bytes))
+                script = _forth_shake256(message_bytes, output_bytes)
+                self.assertLessEqual(len(script), len(shake256_script(message_bytes, output_bytes)) - savings)
+                code = push(message) + script + push(shake_256(message).digest(output_bytes)) + asm('OP_EQUAL')
+                self.assertTrue(Context(script=_engine_script(code), tx_version=1).evaluate())
 
     def test_zero_state_permutation(self):
         # XKCP tests/TestVectors/KeccakF-1600-IntermediateValues.txt, final lanes.
@@ -77,13 +81,16 @@ class ShakeScriptTests(unittest.TestCase):
                     self.assertTrue(Context(script=_engine_script(code), tx_version=2).evaluate())
 
     def test_wrong_input_length_fails(self):
-        code = push(b'a') + shake256_script(2, 32) + asm('OP_DROP OP_1')
-        self.assertFalse(Context(script=_engine_script(code), tx_version=1).evaluate(quiet=True))
+        for emitter in (shake256_script, _forth_shake256):
+            with self.subTest(xof=emitter.__name__):
+                code = push(b'a') + emitter(2, 32) + asm('OP_DROP OP_1')
+                self.assertFalse(Context(script=_engine_script(code), tx_version=1).evaluate(quiet=True))
 
     def test_explicit_chronicle_context(self):
         message = bytes(range(34))
         regimes = ((14999, 14998), (15000, 14999), (15001, 15000))
-        for emitter, oracle in ((shake128_script, shake_128), (shake256_script, shake_256)):
+        for emitter, oracle in ((shake128_script, shake_128), (shake256_script, shake_256),
+                                (_forth_shake256, shake_256)):
             digest = oracle(message).digest(32)
             lock = emitter(len(message), len(digest)) + push(digest) + asm('OP_EQUAL')
             # Synthetic inputs/UTXOs isolate the Script primitive from signing.

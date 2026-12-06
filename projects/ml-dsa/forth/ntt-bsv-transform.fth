@@ -3,7 +3,8 @@ REQUIRE BSV
 ( Shared constants for the ML-DSA ring and its packed Script lanes. )
 : ntt-degree ( -- cell ) 256 ;
 : ntt-modulus ( -- cell ) 8380417 ;
-: ntt-lane-width ( -- cell ) 26 ;
+: ntt-forward-width ( -- cell ) 25 ;
+: ntt-inverse-width ( -- cell ) 26 ;
 
 ( 1753 to the power of the eight-bit reversal of index, modulo q.
   The centered factors minimize the size of the emitted ScriptNums. )

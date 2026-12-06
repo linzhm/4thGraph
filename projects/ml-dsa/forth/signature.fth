@@ -85,15 +85,49 @@ REQUIRE stdlib/script-fragments.fth
     prefix op-swap op-2 op-pick op-sub row bsv-num weight bsv-tile-top
     op-swap op-split op-drop op-swap op-cat ;
 
-: ml-dsa-append-hint-index ( script -- script )
-    ( Runtime stack: row bytes, result, previous index, remaining index bytes.
-      Pair the index with its row to obtain a two-byte LE global index. )
-    op-size op-0notequal op-if
-        op-1 op-split op-swap op-4 op-roll op-1 op-split op-toaltstack op-cat op-dup op-bin2num
-        op-dup op-4 op-pick op-greaterthan op-verify op-3 op-roll op-drop
-        op-toaltstack op-rot op-swap op-cat op-fromaltstack op-rot
-        op-fromaltstack op-swap op-2swap op-rot
-    op-endif ;
+: ml-dsa-spread-hint-bytes ( script cell -- script ) { prefix half -- }
+    ( In each block the occupied bytes start at the left. Move the
+      second occupied half into the other half of the physical block. )
+    prefix op-dup
+    half 3 < if
+        bytes-hex 00 half bytes-repeat
+        bytes-hex ff half bytes-repeat bytes-cat
+        bytes-hex 00 half 2 * bytes-repeat bytes-cat bsv-push
+    else
+        op-0 half bsv-num op-num2bin
+        bytes-hex ff bsv-push half bsv-tile-top op-cat
+        op-0 half 2 * bsv-num op-num2bin op-cat
+    then
+    128 half / bsv-tile-top op-and op-dup
+    half 8 * bsv-num op-rshift op-or op-xor ;
+
+: ml-dsa-pad-hint-bytes ( script -- script )
+    script-le-unsigned 256 bsv-num op-num2bin ;
+
+: ml-dsa-interleave-hint-indices ( script -- script )
+    ( The row bytes are on the main stack and their equally sized index
+      bytes are on the altstack. Save the occupied length in bytes. )
+    op-fromaltstack op-size op-2 op-mul op-toaltstack
+    ml-dsa-pad-hint-bytes op-swap ml-dsa-pad-hint-bytes op-cat
+    ( Spread both vectors together, leaving one zero after each byte. )
+    7 0 do 64 i rshift ml-dsa-spread-hint-bytes loop
+    256 bsv-num op-split op-8 op-rshift op-or ;
+
+: ml-dsa-check-hint-index-order ( script -- script )
+    ( Add the guard bit to each 16-bit global index. Subtract its
+      predecessor and one, except at the first index. With indices at
+      most 2047, this cannot borrow across lanes. The guard stays set
+      exactly where strict order holds. At most 80 lanes are occupied,
+      so the last lane has zero index and predecessor. Subtracting one
+      clears its sign bit, keeping the positive result within 256 bytes. )
+    op-dup bytes-hex 0080 bsv-push 128 bsv-tile-top op-tuck op-or script-le-unsigned
+    op-2 op-pick op-16 op-rshift op-bin2num op-sub
+    bytes-hex 0100 bsv-push 128 bsv-tile-top op-16 op-rshift op-bin2num op-sub
+    256 bsv-num op-num2bin op-over op-and op-fromaltstack
+    ( Compare the guard bits only where hints are present, then discard
+      the padding after the last index. An empty list needs no branch. )
+    op-tuck op-split op-drop op-rot op-2 op-pick op-split op-drop
+    op-equalverify op-split op-drop ;
 
 : ml-dsa-build-sparse-indices ( script cell cell -- script )
     { prefix rows weight -- }
@@ -103,8 +137,7 @@ REQUIRE stdlib/script-fragments.fth
     loop
     ( The remaining endpoint is the count for row zero. )
     op-swap op-0 op-swap op-num2bin op-swap op-cat
-    op-0 op-1negate op-fromaltstack
-    bsv-empty ml-dsa-append-hint-index weight script-append-repeated op-2drop op-nip ;
+    ml-dsa-interleave-hint-indices ml-dsa-check-hint-index-order ;
 
 : ml-dsa-decode-hints ( script cell cell -- script )
     { prefix rows weight -- }

@@ -50,7 +50,7 @@ sections:
       - ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages,
         BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set.
         [Verifier scope](docs/developer.en.md#verification-kernel)
-      - The v0.19.0 candidate uses compile-time stack compaction to shorten the shared verifier.
+      - The v0.20.0 candidate shortens the shared verifier with narrower NTT packing, parallel hint validation, and a smaller SHAKE256 permutation.
         The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA.
         [Payment templates](docs/developer.en.md#payment-templates)
       - The Python wallet runtime handles key-dependent template linking and external signature verification.
@@ -65,7 +65,7 @@ sections:
         regtest method](../../docs/benchmark.md#funded-regtest-measurements)
     zh-CN:
       - ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
-      - v0.19.0 候选版在编译时压缩共用验签器的栈操作。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
+      - v0.20.0 候选版通过收窄 NTT 打包、并行检查提示和缩短 SHAKE256 置换来压缩共用验签器。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
       - Python 钱包运行时负责公钥模板链接和外部签名验签。`reference/` 存放合规检查、夹具和实验代码。[钱包运行时](docs/developer.zh-CN.md#sdk)
       - 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式
         ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
@@ -284,6 +284,7 @@ sections:
       - '[付款接口](../../src/fourthgraph/wallet/ml_dsa/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)'
   transactions:
     en:
+      - The v0.20.0 candidate measures the Forth components, linked locks, and two-input, two-output payments. [Forth size measurements](docs/developer.en.md#forth-size-measurements)
       - The v0.19.0 candidate compares the compacted verifier, linked locks, and two-input, two-output payments. [Stack compaction measurements](docs/developer.en.md#compaction-measurements)
       - The v0.18.0 candidate compares the high-bit encoder, linked locks, and two-input, two-output payments. [High-bit measurements](docs/developer.en.md#high-bits-measurements)
       - The v0.17.0 candidate compares NTT and SHAKE256 changes, linked locks, and two-input, two-output payments. [Vector layout measurements](docs/developer.en.md#vector-measurements)
@@ -301,6 +302,7 @@ sections:
         | `pure-ml-dsa-44` · `0x41` | 2×2 | 251,702 / 251,704 | 2,588 × 2 | 251,701 × 2 | 508,700 | — / — | — |
         | `pure-ml-dsa-44` · `0x61` | 2×2 | 251,708 / 251,700 | 505,950 × 2 | 251,694 / 251,700 | 1,515,420 | — / — | — |
     zh-CN:
+      - v0.20.0 候选版测量 Forth 组件、付款锁和两进两出交易的尺寸。[Forth 尺寸测量](docs/developer.zh-CN.md#forth-size-measurements)
       - v0.19.0 候选版对照压缩后的验签片段、付款锁和两进两出交易尺寸。[栈操作压缩测量](docs/developer.zh-CN.md#compaction-measurements)
       - v0.18.0 候选版对照高位编码、付款锁和两进两出交易的尺寸。[高位编码测量](docs/developer.zh-CN.md#high-bits-measurements)
       - v0.17.0 候选版对照 NTT 和 SHAKE256 的组件尺寸、付款锁和两进两出交易。[向量布局测量](docs/developer.zh-CN.md#vector-measurements)

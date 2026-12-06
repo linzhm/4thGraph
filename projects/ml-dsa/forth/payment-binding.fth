@@ -1,4 +1,4 @@
-REQUIRE BSV
+REQUIRE stdlib/script-fragments.fth
 
 ( Native scriptCode excludes the preceding verifier and contains the payment tag. )
 : ml-dsa-payment-tag ( script -- script )
@@ -39,8 +39,13 @@ REQUIRE BSV
     op-endif ;
 
 : ml-dsa-reverse-digest ( script -- script )
-    31 0 do op-1 op-split loop
-    31 0 do op-swap op-cat loop ;
+    ( Swap byte groups within a 32-byte field, then exchange its halves. )
+    1
+    1 4 script-field-byte-swap
+    2 3 script-field-byte-swap
+    4 2 script-field-byte-swap
+    8 1 script-field-byte-swap drop
+    op-16 op-split op-swap op-cat ;
 
 : ml-dsa-fixed-key-x ( -- bytes )
     bytes-hex 79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 ;

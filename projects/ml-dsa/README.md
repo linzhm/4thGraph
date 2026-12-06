@@ -24,7 +24,7 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages, BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set. [Verifier scope](docs/developer.en.md#verification-kernel)
 
-The v0.19.0 candidate uses compile-time stack compaction to shorten the shared verifier. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
+The v0.20.0 candidate shortens the shared verifier with narrower NTT packing, parallel hint validation, and a smaller SHAKE256 permutation. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
 
 The Python wallet runtime handles key-dependent template linking and external signature verification. The `reference/` directory contains conformance checks, fixtures, and experiments. [Wallet runtime](docs/developer.en.md#sdk)
 
@@ -171,6 +171,8 @@ Use the matching archived release to spend outputs created with earlier template
 OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions with version greater than 1 can use lossless reconstruction to reduce the repeated witness data. [Wallet SDK options](docs/sdk.en.md#otda)
 
 ## Complete transactions and stack measurements
+
+The v0.20.0 candidate measures the Forth components, linked locks, and two-input, two-output payments. [Forth size measurements](docs/developer.en.md#forth-size-measurements)
 
 The v0.19.0 candidate compares the compacted verifier, linked locks, and two-input, two-output payments. [Stack compaction measurements](docs/developer.en.md#compaction-measurements)
 
