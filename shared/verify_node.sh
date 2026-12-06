@@ -26,6 +26,14 @@ if [[ $profile == managed-demo ]]; then
   mining_fee=0.00000001
   policy+=(-minrelaytxfee=0.00000001)
 fi
+if [[ -n ${REGTEST_MINING_FEE_SAT_KB:-} ]]; then
+  if [[ ! $REGTEST_MINING_FEE_SAT_KB =~ ^[0-9]{1,16}$ ]] || (( 10#$REGTEST_MINING_FEE_SAT_KB > 2100000000000000 )); then
+    printf '%s\n' 'REGTEST_MINING_FEE_SAT_KB must be a nonnegative satoshi amount per kB.' >&2
+    exit 2
+  fi
+  rate=$((10#$REGTEST_MINING_FEE_SAT_KB))
+  printf -v mining_fee '%d.%08d' "$((rate / 100000000))" "$((rate % 100000000))"
+fi
 node_dir=$(mktemp -d)
 node_pid=
 cleanup() {
