@@ -7,6 +7,7 @@ import json
 from lifecycle import integer, public_key, select_parent, wire
 from proof_lineage import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
 from shared.chain_gang import validate_at_heights
+from demo70_token import burn_record, successor_script
 from shared.pushtx import PUBLIC
 from shared.script import asm, push
 from shared.transaction import FORKID, SIGHASH_ALL, Input, Output, Transaction, hash256, preimage_all
@@ -54,8 +55,7 @@ def funding_lock(transaction, digest, *, signed=False, satoshis=VERIFIER_SATS):
 
 
 def successor(code, owner, units, satoshis, *, frozen=False):
-    state = owner + bytes([units | (0x80 if frozen else 0)])
-    return Output(integer(satoshis, minimum=1), push(state) + SEPARATOR + code)
+    return Output(integer(satoshis, minimum=1), successor_script(code, owner, units, frozen=frozen))
 
 
 def transition(config, name, request, current, previous, code):
@@ -84,8 +84,8 @@ def transition(config, name, request, current, previous, code):
         else:
             refund = Output(integer(available, minimum=1), push(owner) + asm("OP_CHECKSIG"))
         action = bytes([amount])
-        record = BURN_DOMAIN + wire(config["profile_sha256"], 32) + action
-        return action, (refund, Output(0, asm("OP_0 OP_RETURN") + push(record))), owner, "holder"
+        record = burn_record(wire(config["profile_sha256"], 32), amount)
+        return action, (refund, Output(0, record)), owner, "holder"
     recipient = public_key(request["recipient"]["owner"])
     amount = integer(request["recipient"]["units"], minimum=1, maximum=units)
     change = units - amount

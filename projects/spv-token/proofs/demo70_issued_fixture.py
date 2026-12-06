@@ -15,7 +15,7 @@ from fourthgraph.bsv.transaction import Input, Outpoint, Output, Transaction, am
 from lifecycle_profile import digest, fixture_key, require
 
 
-ACCEPTANCE = Path(__file__).resolve().parents[1] / "acceptance"
+CONTRACTS = Path(__file__).resolve().parents[1] / "contracts"
 PROFILE = "demo-70-issued-first-payment-candidate-v1"
 
 
@@ -26,7 +26,7 @@ def write(path, value):
 def compile_lock(toolchain, out, name, source, entry, bindings):
     flags = [arg for key, value in bindings.items() for arg in ("--bind-bytes", f"{key}={value.hex()}")]
     process = subprocess.run(
-        [sys.executable, "-m", "fourthgraph.cli", "build", str(ACCEPTANCE / source), "--kind", "script-builder",
+        [sys.executable, "-m", "fourthgraph.cli", "build", str(CONTRACTS / source), "--kind", "script-builder",
          "--entry", entry, *flags], cwd=toolchain, text=True, capture_output=True)
     require(process.returncode == 0, f"{name}: {process.stdout}{process.stderr}")
     artifact = json.loads(process.stdout)

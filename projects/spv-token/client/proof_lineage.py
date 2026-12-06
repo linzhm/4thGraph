@@ -2,17 +2,14 @@
 
 from hashlib import sha256
 
+from demo70_token import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, burn_record, decode_state
 from lifecycle import integer, public_key, wire
 from shared.chain_gang import validate_at_heights
-from shared.script import OPS, push
 from shared.transaction import Transaction
 
 
 POLICY_SCHEMA = "spv-token.demo70-lineage-policy/1"
 REQUEST_SCHEMA = "4thgraph.spend-request/1"
-MANAGED_STATE = "owner33-signed-magnitude-units-v1"
-ACTIVE_STATE = "owner33-unsigned-units-v1"
-BURN_DOMAIN = b"4thGraph/demo70/burn/v1\0"
 MAX_UINT32 = (1 << 32) - 1
 
 
@@ -26,15 +23,11 @@ def parse_outpoint(value):
 
 
 def token_state(output, code_hash, *, managed, active_only=False):
-    script = output.script
-    if (len(script) <= 36 or script[0] != 34 or script[35] != OPS["OP_CODESEPARATOR"]
-            or sha256(script[36:]).digest() != code_hash):
-        raise ValueError("output does not carry the pinned token Script")
-    owner = public_key(script[1:34].hex()).hex()
-    if managed:
-        return {"owner": owner, "units": integer(script[34] & 0x7f, minimum=1, maximum=70),
-                "frozen": bool(script[34] & 0x80)}
-    return {"owner": owner, "units": integer(script[34], minimum=1, maximum=70 if active_only else 255)}
+    state = decode_state(output.script, code_hash, managed=managed, active_only=active_only)
+    result = {"owner": state.owner.hex(), "units": state.units}
+    if state.frozen is not None:
+        result["frozen"] = state.frozen
+    return result
 
 
 def verify_lineage(policy, expectation, requests, *, wallet_checkpoints=None):
@@ -178,7 +171,7 @@ def verify_lineage(policy, expectation, requests, *, wallet_checkpoints=None):
         if receipt != expected_state:
             raise ValueError("selected token does not match the expected owner, units or frozen state")
     else:
-        record = bytes((OPS["OP_0"], OPS["OP_RETURN"])) + push(BURN_DOMAIN + identity + bytes([expected_units]))
+        record = burn_record(identity, expected_units)
         if selected.value != 0 or selected.script != record:
             raise ValueError("selected output does not match the expected burn record")
         receipt = {"units": expected_units}

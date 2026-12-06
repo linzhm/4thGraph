@@ -1,12 +1,16 @@
-# BSV SPV Token
+# Charter
 
-This project develops an experimental BSV UTXO token protocol with receiver-side verification. Demo-70 tests standalone issuance and payments. The archived Two-Slot Lifecycle also tests a bridge backed by USDC in an EVM reserve.
+Charter, formerly SPV Token, is an experimental BSV UTXO token protocol with receiver-side verification. Demo-70 tests standalone issuance and payments. The archived Two-Slot Lifecycle also tests a bridge backed by USDC in an EVM reserve.
 
 [Design conditions](#design-conditions) · [Implementation challenges](#implementation-challenges) · [Current progress](#current-progress) · [Roadmap](#roadmap) · [Replay the evidence](#replay-the-evidence)
 
 [Stage 1 research and evidence](docs/stage-1-research.md) · [阶段一研发与证据索引](docs/stage-1-research.zh-CN.md)
 
 [4thGraph acceptance fixture and review](acceptance/README.md)
+
+## Protocol ownership
+
+[Charter contracts](contracts/README.md) hold the Forth rules for issuance, state transitions and management. The protocol adapter uses the [Demo-70 Token state reference](reference/demo70_token.py) to read pin-bound states and assemble the corresponding output bytes. Charter and Coloroot keep their own issuance anchors, authorization rules and policy profiles. Token Foundry owns the common SDK, WASM adapter interface and cross-protocol fixtures. The existing operator CLI, wallet and Demo-70 launchers consume the Charter contracts. [Foundry #283](https://github.com/linzhm/4thGraph/issues/283)
 
 ## Design conditions
 

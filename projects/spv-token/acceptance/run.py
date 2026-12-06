@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
+CONTRACTS = ROOT.parent / "contracts"
 TOOLCHAIN = "a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3"
 PATH_SPEC = "8cd36a1eeef97476ecb3c5fa46f1fa718a0a3f8d82f6557053c81b6bf4d16b16"
 ARCHIVE = ROOT.parent / "fixtures/two-slot-lifecycle-regtest/packets.json.xz"
@@ -235,7 +236,7 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
 
     def build_lock(name, source, entry, bindings):
         parameters = [arg for key, value in bindings.items() for arg in ("--bind-bytes", f"{key}={value.hex()}")]
-        return cli_report(toolchain, output, name, "build", ROOT / source, "--kind", "script-builder",
+        return cli_report(toolchain, output, name, "build", CONTRACTS / source, "--kind", "script-builder",
                           "--entry", entry, *parameters)
 
     result = assemble(profile, replay, evidence, regtest)
