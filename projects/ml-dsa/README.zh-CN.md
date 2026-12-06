@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# 纯模式 ML-DSA-44 v0.11.0
+# 纯模式 ML-DSA v0.11.0
 
 [English](README.md) · [4thGraph](../../README.zh-CN.md) · [项目目录](../README.zh-CN.md) · [版本](versions/index.json)
 
@@ -8,7 +8,7 @@
 
 **[钱包 SDK 快速上手](docs/sdk.zh-CN.md#quickstart)** · [统一钱包 SDK](../../sdk/README.zh-CN.md#quickstart)
 
-用原始 ML-DSA-44 公钥生成付款锁，再用纯模式和空上下文签署付款消息。
+v0.11.0 发布版覆盖 ML-DSA-44。[v0.24.0 候选版](versions/v0.24.0/manifest.json)支持 ML-DSA-44、ML-DSA-65 和 ML-DSA-87。一次 Forth 构建生成 WASM 验签器、ABI 和 BSV 付款模板。钱包把公钥链接到预编译模板，生成 BIP143 和 Chronicle OTDA 共用的付款锁。
 
 [协议](docs/developer.zh-CN.md) · [算法与执行](#算法与执行) · [复现方法](#复现方法) · [完整交易与栈测量](#完整交易与栈测量) · [实测数据](versions/v0.11.0/measurements.json)
 
@@ -22,13 +22,9 @@
 
 ## 使用场景与取舍
 
-ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
+v0.24.0 三档固定公钥付款锁实测为 151,946–218,256 字节。花费并创建这类锁的两进两出交易，BIP143 ALL 为 309,181–446,227 字节，OTDA ALL 为 502,296–818,109 字节。[v0.24.0 测量](docs/developer.zh-CN.md#batched-ntt-shake-measurements) · [用 `4thg` 对照](../../docs/benchmark.zh-CN.md#compare-builds-and-spends)
 
-v0.24.0 候选版通过逆 NTT 批量约简和复用一组打包 SHAKE256 掩码缩短共用验签器。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
-
-Python 钱包运行时负责公钥模板链接和外部签名验签。`reference/` 存放合规检查、夹具和实验代码。[钱包运行时](docs/developer.zh-CN.md#sdk)
-
-验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式 ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
+Python 钱包运行时负责公钥模板链接和外部签名验签。锁中嵌入原始公钥，公钥决定参数集。独立验签接受消息和可选上下文，付款封装则用 32 字节交易摘要作为纯模式 ML-DSA 的消息，并使用空上下文。`reference/` 存放合规检查、夹具和实验代码。[钱包运行时](docs/developer.zh-CN.md#sdk) · [验签范围](docs/developer.zh-CN.md#verification-kernel)
 
 已发布的 v0.11.0 夹具使用约 252 kB 的固定公钥付款锁。如果计划实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
 
@@ -40,7 +36,9 @@ ML-DSA 是 NIST 在 FIPS 204 中标准化的后量子数字签名算法，源自
 
 验签先检查签名编码、响应范数和提示值，再用数论变换（NTT）进行多项式运算，并用 SHAKE256 重算并核对挑战。生成 BSV 付款锁时，钱包用固定公钥计算矩阵及公钥多项式系数，再填入预编译模板。[Script 验签实现](forth/challenge.fth) · [付款链接器](../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
-挑战采样遵循 FIPS 204 附录 C 表 3 的 221 字节上限，耗尽时验签失败。消息验签和付款绑定分别有测试向量。 [采样实现](reference/challenge_script.py) · [确定性向量](versions/v0.1.0/deterministic.json)
+v0.24.0 对逆 NTT 做批量约简，三处付款哈希复用同一组打包 SHAKE256 掩码。[实现细节](docs/developer.zh-CN.md#verification-kernel)
+
+ML-DSA-44 的挑战采样遵循 FIPS 204 附录 C 表 3 的 221 字节上限，耗尽时验签失败。消息验签和付款绑定分别有测试向量。 [采样实现](reference/challenge_script.py) · [确定性向量](versions/v0.1.0/deterministic.json)
 
 ## 复现方法
 
