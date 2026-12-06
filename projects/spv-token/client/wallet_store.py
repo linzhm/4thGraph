@@ -8,6 +8,7 @@ import sqlite3
 from lifecycle import integer, wire
 from managed_lifecycle import ManagedPrepared
 from proof_lineage import ACTIVE_STATE, MANAGED_STATE, parse_outpoint, verify_lineage
+from receipt_preparation import ReceiptTarget, VerifiedPortableReceipt
 from shared.transaction import Output, Transaction, hash256
 from spv_payment import RegtestHeaderChain
 from wallet_receipt import BlockInclusion
@@ -35,38 +36,63 @@ def checked_receipt(policy, expectation, requests, *, wallet_checkpoints=None):
     return {**verified, "network": policy["network"]}
 
 
-def import_coin(path, policy, expectation, requests):
+def receipt_target(path, record, verified):
+    """Identify preparation for the exact output already verified by this wallet."""
+    output_sha256 = verified.get("output_sha256")
+    if output_sha256 is None:
+        txid, vout = parse_outpoint(verified["outpoint"])
+        tx = Transaction.parse(wire(record["requests"][-1]["transaction_hex"]))
+        if tx.txid_wire() != txid or vout >= len(tx.outputs):
+            raise ValueError("receipt output differs from the verified outpoint")
+        output_sha256 = sha256(tx.outputs[vout].serialize()).hexdigest()
+    return ReceiptTarget(path.resolve(), verified["outpoint"],
+                         sha256(canonical(record["policy"]).encode()).hexdigest(), wire(output_sha256, 32).hex())
+
+
+def _portable_snapshot(evidence, approval):
+    return VerifiedPortableReceipt(sha256(canonical(approval).encode()).hexdigest(), canonical(evidence))
+
+
+def import_coin(path, policy, expectation, requests, *, receipt_preparation=None):
     verified = checked_receipt(policy, expectation, requests)
     outpoint = verified["outpoint"]
     # Store the selected policy and original receipt once, after verification.
     record = {"policy": policy, "expectation": {**expectation, "outpoint": outpoint}, "requests": requests}
-    return save_receipt(path, record, verified)
+    return save_receipt(path, record, verified, receipt_preparation=receipt_preparation)
 
 
-def import_recursive_coin(path, policy, expectation, evidence, approval, verifier):
+def import_recursive_coin(path, policy, expectation, evidence, approval, verifier, *, receipt_preparation=None):
     from recursive_receipt import verify_recursive
 
     verified = verify_recursive(policy, expectation, evidence, approval, verifier)
     record = {"policy": policy, "expectation": {**expectation, "outpoint": verified["outpoint"]},
               "recursive": evidence}
-    return save_receipt(path, record, verified)
+    portable = _portable_snapshot(evidence, approval) if receipt_preparation is not None else None
+    return save_receipt(path, record, verified, receipt_preparation=receipt_preparation, portable=portable)
 
 
-def save_receipt(path, record, verified):
+def save_receipt(path, record, verified, *, receipt_preparation=None, portable=None):
     outpoint = verified["outpoint"]
+    target = receipt_target(path, record, verified) if receipt_preparation is not None else None
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS token_receipts(outpoint TEXT PRIMARY KEY, receipt TEXT NOT NULL) WITHOUT ROWID")
         added = db.execute("INSERT INTO token_receipts VALUES (?, ?) ON CONFLICT(outpoint) DO NOTHING",
                            (outpoint, canonical(record))).rowcount == 1
         if not added:
             saved, = db.execute("SELECT receipt FROM token_receipts WHERE outpoint = ?", (outpoint,)).fetchone()
-            if json.loads(saved)["policy"] != record["policy"]:
+            saved_record = json.loads(saved)
+            if saved_record["policy"] != record["policy"]:
                 raise ValueError("the wallet already has this outpoint under a different local policy")
+            if portable is None and "recursive" in saved_record:
+                # Let the existing portable restore path reverify the saved proof under its approval.
+                target = None
+    if target is not None:
+        receipt_preparation.accepted(target, portable)
     return {**verified, "wallet_import": "added" if added else "already_known"}
 
 
-def load_coin(path, outpoint, *, approval=None, verifier=None):
-    outpoint = normalize_outpoint(outpoint)
+def stored_receipt(path, outpoint):
+    """Read a committed wallet record. Callers still need to check its evidence."""
     if not path.is_file():
         raise ValueError("wallet database does not exist")
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
@@ -76,10 +102,17 @@ def load_coin(path, outpoint, *, approval=None, verifier=None):
         if row is None and has_table(db, "verified_checkpoints"):
             saved = load_checkpoint(db, outpoint)
             if saved is not None:
-                return saved, saved["verified"]
+                return saved, True
     if row is None:
         raise ValueError("exact token outpoint is not in this wallet")
-    record = json.loads(row[0])
+    return json.loads(row[0]), False
+
+
+def load_coin(path, outpoint, *, approval=None, verifier=None, receipt_preparation=None):
+    outpoint = normalize_outpoint(outpoint)
+    record, is_checkpoint = stored_receipt(path, outpoint)
+    if is_checkpoint:
+        return record, record["verified"]
     if "recursive" in record:
         from recursive_receipt import verify_recursive
 
@@ -90,6 +123,9 @@ def load_coin(path, outpoint, *, approval=None, verifier=None):
         verified = checked_receipt(record["policy"], record["expectation"], record["requests"])
     if verified["outpoint"] != outpoint:
         raise ValueError("stored receipt does not match the wallet outpoint")
+    if receipt_preparation is not None and "recursive" in record:
+        target = receipt_target(path, record, verified)
+        receipt_preparation.accepted(target, _portable_snapshot(record["recursive"], approval))
     return record, verified
 
 
@@ -102,7 +138,7 @@ def load_checkpoint(db, outpoint):
     return None if row is None else json.loads(row[0])
 
 
-def save_checkpoint(path, policy, raw, verified, evidence):
+def save_checkpoint(path, policy, raw, verified, evidence, *, receipt_preparation=None):
     # This table is local wallet state. Checkpoints are created by a replay, never imported from another wallet.
     txid, vout = parse_outpoint(verified["outpoint"])
     tx = Transaction.parse(wire(raw))
@@ -111,6 +147,7 @@ def save_checkpoint(path, policy, raw, verified, evidence):
     verified = {**verified, "stages": [verified["stages"][-1]],
                 "output_sha256": sha256(tx.outputs[vout].serialize()).hexdigest(), "checkpoint_evidence": evidence}
     record = {"policy": policy, "requests": [{"transaction_hex": raw}], "verified": verified}
+    target = receipt_target(path, record, verified) if receipt_preparation is not None else None
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS verified_checkpoints(outpoint TEXT PRIMARY KEY, receipt TEXT NOT NULL) WITHOUT ROWID")
         added = db.execute("INSERT INTO verified_checkpoints VALUES (?, ?) ON CONFLICT(outpoint) DO NOTHING",
@@ -120,6 +157,12 @@ def save_checkpoint(path, policy, raw, verified, evidence):
             if (saved["policy"] != policy or saved["verified"]["stages"] != verified["stages"]
                     or saved["verified"]["output_sha256"] != verified["output_sha256"]):
                 raise ValueError("the wallet already has a different checkpoint for this outpoint")
+        if target is not None and has_table(db, "token_receipts"):
+            saved = db.execute("SELECT receipt FROM token_receipts WHERE outpoint = ?", (verified["outpoint"],)).fetchone()
+            if saved and "recursive" in json.loads(saved[0]):
+                target = None
+    if target is not None:
+        receipt_preparation.accepted(target)
     return {**verified, "wallet_checkpoint": "added" if added else "already_known"}
 
 
@@ -129,7 +172,7 @@ def checkpoint_coin(path, outpoint):
     return save_checkpoint(path, record["policy"], record["requests"][-1]["transaction_hex"], verified, evidence)
 
 
-def renew_coin(path, policy, expectation, request):
+def renew_coin(path, policy, expectation, request, *, receipt_preparation=None):
     tx = Transaction.parse(wire(request["transaction_hex"]))
     if not path.is_file():
         raise ValueError("wallet database does not exist")
@@ -146,7 +189,8 @@ def renew_coin(path, policy, expectation, request):
                 raise ValueError(f"wallet checkpoint differs from the selected policy or outpoint {outpoint}")
             checkpoints[outpoint] = checkpoint["verified"]
     verified = checked_receipt(policy, expectation, [request], wallet_checkpoints=checkpoints)
-    return save_checkpoint(path, policy, request["transaction_hex"], verified, "direct-parent-script-replay")
+    return save_checkpoint(path, policy, request["transaction_hex"], verified, "direct-parent-script-replay",
+                           receipt_preparation=receipt_preparation)
 
 
 def observed_at_tip(view, tip_hash, outpoint):
