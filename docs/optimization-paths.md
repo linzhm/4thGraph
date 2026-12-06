@@ -78,6 +78,67 @@ The `byte-layout` caller reverses and masks a single 32-byte field and a packed 
 
 Use `"enumerate":"binding-combinations"` to try the baseline, single substitutions, and combinations across distinct call sites. The search allows one kernel per site and admits up to 32 plans. It links and verifies each plan before ranking. `max_payload_bytes` filters the ranking by the observed main-plus-alternate stack payload on the fixed development vectors, including caller sentinels. The report retains the spend receipts and exclusion reason for over-budget candidates. Replay rechecks the budget and ranking. All four variants pass 24 positive and 24 changed-content spends, and both engines reject malformed field lengths.
 
+<a name="compact-record-prefixes"></a>
+
+### Compact fixed-width record prefixes
+
+`bsv-compact-record-prefixes ( script cell cell cell -- script )` takes
+the record count, record width and retained prefix width at build time. At
+runtime the top item on the main stack must be exactly `count × width` bytes.
+It replaces that item with the concatenated prefixes in input order and
+preserves the caller's other main-stack items and alternate stack. Build-time
+limits are 1–16,384 records, a positive record width, a prefix width from zero
+through the record width, and at most 750,000 input bytes.
+
+A zero-width prefix returns an empty byte string. A full-width prefix leaves
+the validated input in place. For other widths, the builder emits direct
+slices when the count is odd or the prefix exceeds half a record. Otherwise it
+also tries masking the discarded bytes and packing groups with shifts and
+bitwise operations. It picks the shorter Script and chooses direct slicing on
+a tie.
+
+This example keeps the first three bytes of each of 192 records of 52 bytes.
+Run it from the repository root with `4thg` and `jq`.
+
+```sh
+mkdir -p workspace/record-prefix-comparison
+cat > workspace/record-prefix-comparison/records.fth <<'FORTH'
+REQUIRE BSV
+
+: slice-record-prefixes ( script cell cell cell -- script )
+    { code count width prefix | trim:script split:script restore:script -- }
+    bsv-empty prefix bsv-num op-split op-drop to trim
+    bsv-empty width bsv-num op-split op-swap trim bsv-cat-code op-toaltstack to split
+    bsv-empty op-fromaltstack op-swap op-cat to restore
+    code op-size count width * bsv-num op-numequalverify
+    count 1- 0 ?do split bsv-cat-code loop
+    trim bsv-cat-code
+    count 1- 0 ?do restore bsv-cat-code loop ;
+
+: split-records ( -- script )
+    bsv-empty 192 52 3 slice-record-prefixes ;
+
+: compact-records ( -- script )
+    bsv-empty 192 52 3 bsv-compact-record-prefixes ;
+FORTH
+
+for entry in split-records compact-records; do
+  4thg build workspace/record-prefix-comparison/records.fth --kind script-builder --entry "$entry" |
+    jq -r '"\(.entry) \(.artifact.script_bytes) B"'
+done
+```
+
+```text
+split-records 2109 B
+compact-records 224 B
+```
+
+These are raw Script sizes, including the exact-length guard. Both entries
+consume 9,984 bytes and produce one 576-byte item. For a Script vector,
+fill each 52-byte record with its zero-based record index as a byte and
+expect each index byte three times in order. A 9,983-byte input is rejected.
+[Run native Script vectors with `4thg compare`](benchmark.md#compare-script-vectors)
+
 ## secp256k1 doubling windows
 
 `doubling-window` exposes the exact coordinates after its first doubling, then runs a separate nine-round window. Each binding checks the secp256k1 field prime at stack bottom. A nearby-field plan copies the prime below `X Y Z` once and drops the copy at exit. It preserves the caller stack, and the report includes setup, cleanup, field check, and linked kernel spans. [Forth caller](../src/fourthgraph/benchmark/fixtures/doubling-window.fth) · [Bundled kernels](../src/fourthgraph/stdlib/secp256k1.fth)

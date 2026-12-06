@@ -11,6 +11,7 @@ from fourthgraph.compiler.script.constants import compact_push
 from fourthgraph.compiler.script.fixed_bytes import push_constant, rotate_left, xor_mask
 from fourthgraph.compiler.script.numeric_lanes import positive_lane_bias
 from fourthgraph.compiler.script.peephole import compact_stack_moves
+from fourthgraph.compiler.script.record_compaction import compact_record_prefixes
 from fourthgraph.compiler.script.source import read_assertion_graph
 from fourthgraph.compiler.source import MAX_EXPANSION, CompileError, Located, SourceCompiler, Word, evaluate, named_token
 from fourthgraph.compiler.formula.source import read_formula
@@ -129,6 +130,7 @@ SCRIPT_WORDS = {
     "bsv-num-be": build_word("script bytes", "script",
                              lambda code, data: code + number(int.from_bytes(data, "big"))),
     "bsv-cat-code": build_word("script script", "script", concatenate_scripts),
+    "bsv-compact-record-prefixes": build_word("script cell cell cell", "script", compact_record_prefixes),
     "bsv-compact-stack": build_word("script", "script", compact_fragment),
     "bsv-repeat-code": build_word("script cell", "script", repeat),
     "bsv-tile-top": build_word("script cell", "script", append_tile),
