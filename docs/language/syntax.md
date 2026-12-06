@@ -126,6 +126,22 @@ TypeScript 的 JSDoc 类型是工具读取注解的例子。Rust 属性提供显
 
 `bsv-tile-top ( script cell -- script )` 追加代码，将运行时栈顶字节项替换为若干份拼接结果。构造时传入正数份数，生成的代码通过倍增和拼接完成重复。
 
+`bsv-push-compact ( script bytes -- script )` 追加代码，执行后留下一个与构建期输入逐字节相同的栈项。对不超过 4,096 字节的数据，它尝试直接压入、拼接较短种子的完整重复，以及用 `OP_NUM2BIN` 生成两端零段或最长内部零段。它选择字节最少的候选，同长时优先选指令较少的方案，直接压入同长时优先。超过上限时直接压入。生成过程中的单个中间栈项不会超过结果的宽度。要求纯压栈的上下文应使用 `bsv-push`。
+
+这个词复用了 ML-DSA 对重复打包数据存储短种子和在 Script 中生成 SHAKE 填充的经验。把 8 字节种子重复 17 次的片段从 138 B 缩到 19 B。用 `1f` 和 `80` 包围 118 个零字节的 120 字节填充片段从 122 B 缩到 10 B。[ML-DSA 尺寸测量](../../projects/ml-dsa/README.zh-CN.md#脚本尺寸)
+
+将构造器保存为 `padding.fth`，即可编译带标记字节的填充示例。
+
+```forth
+bytes-param: padding 120 ;
+: emit-padding ( -- script ) bsv-empty padding bsv-push-compact ;
+```
+
+```sh
+4thgraph build padding.fth --kind script-builder --entry emit-padding \
+  --bind-bytes padding="$(python3 -c 'print("1f" + "00" * 118 + "80")')"
+```
+
 <a name="stack-compaction"></a>
 
 `bsv-compact-stack ( script -- script )` 是显式调用的 `ScriptBuilder` 构造词。它在构建时把 Script 累加器中支持的栈操作改写为更短的指令序列，并保留相同的栈效果和最低输入栈深。

@@ -77,7 +77,7 @@ PYTHONPATH=src:projects/ml-dsa/reference \
   python projects/ml-dsa/reference/generate_payment_templates.py --check
 ```
 
-v0.23.0 生成新的付款锁字节和模板哈希。花费 v0.22.0 创建的输出时，在独立目录检出 `c56e4f2` 后使用该版本的钱包。v0.21.0 至 v0.13.0 分别对应 `8345dfc`、`6d81447`、`1508368`、`5044cd0`、`9d93096`、`0782ace`、`9f75cf4`、`dfb209c` 和 `54787c7`。[版本归档](../versions/index.json) · [v0.11.0 源码](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 候选版源码](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+v0.23.0 生成新的付款锁字节和模板哈希。花费 v0.22.0 创建的输出时，在独立目录检出 `5b815f9cfde0` 后使用该版本的钱包。v0.21.0 至 v0.13.0 分别对应 `19ef1ce6a114`、`5a4536d3b34b`、`4cbd026405a0`、`3980ec67676f`、`b14fa5a588a5`、`e3257cfc2996`、`ebfbff3552c7`、`7f7718fd8178` 和 `7a2558347d49`。[版本归档](../versions/index.json) · [v0.11.0 源码](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 候选版源码](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 
