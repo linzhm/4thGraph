@@ -5,6 +5,7 @@ from pathlib import Path
 from fourthgraph.bsv.script import OPS, number, push, tile_top
 
 from fourthgraph.compiler.formula.lowering import compile_formula, validate_formula_passes
+from fourthgraph.compiler.script.constants import compact_push
 from fourthgraph.compiler.script.source import read_assertion_graph
 from fourthgraph.compiler.source import CompileError, Located, SourceCompiler, Word, evaluate, named_token
 from fourthgraph.compiler.formula.source import read_formula
@@ -55,6 +56,7 @@ SCRIPT_WORDS = {
 } | {
     "bsv-empty": build_word("", "script", bytes),
     "bsv-push": build_word("script bytes", "script", lambda code, data: code + push(data)),
+    "bsv-push-compact": build_word("script bytes", "script", lambda code, data: code + compact_push(data)),
     "bsv-num": build_word("script cell", "script", lambda code, value: code + number(value)),
     "bsv-num-be": build_word("script bytes", "script",
                              lambda code, data: code + number(int.from_bytes(data, "big"))),
