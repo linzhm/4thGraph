@@ -32,6 +32,8 @@ PAYMENT_FIXTURES = {
     "p384-payment-hash160": ("owner_hash160", 20, 97),
     P384_INVERSE_FIXTURE: ("owner_hash160", 20, 97),
 }
+SUCCESSFUL_CASE_STATUSES = {"Match", "Prepared", "Built", "Verified"}
+CONSTRUCTION_RESULT_FIELDS = {"prepared", "script_sig", "script_pubkey"}
 
 
 def canonical(value):
@@ -165,8 +167,8 @@ def test_keys(ephemeral, fixture):
 
 def case_failure(case, step, expected, actual, *, detail, engines):
     fields = expected.keys() | set(case.get("absent", [])) | {"status"}
-    if expected["status"] not in {"Match", "Prepared", "Assembled", "Verified"}:
-        fields |= {"prepared", "unlock"}
+    if expected["status"] not in SUCCESSFUL_CASE_STATUSES:
+        fields |= CONSTRUCTION_RESULT_FIELDS
     observed = {key: diagnostic_value(actual[key]) for key in sorted(fields) if key in actual}
     wanted = {key: diagnostic_value(value) for key, value in expected.items()}
     return VerificationFailure(RECEIPT_SCHEMA, "fixture_failed", detail, case_id=case["id"],
@@ -204,12 +206,12 @@ def run_case(host, case, inputs, parent, candidate, signed, preimage, expected_u
         if signed is None:
             raise ValueError("covered mutation requires the completed fixture spend")
         return {"status": "Verified" if verify(replace(signed, outputs=changed.outputs)) else "Rejected"}, signed
-    if entry == "build_lock":
+    if entry == "build_script_pubkey":
         try:
-            lock = host.build_lock(inputs["template"], inputs["params"])
+            lock = host.build_script_pubkey(inputs["template"], inputs["params"])
         except ContractError as exc:
             return {"status": exc.status}, signed
-        return {"status": "Built", "lock_sha256": sha256(lock).hexdigest()}, signed
+        return {"status": "Built", "script_pubkey_sha256": sha256(lock).hexdigest()}, signed
     return host.call(entry, inputs), signed
 
 
@@ -255,14 +257,14 @@ def verify_bundle(manifest, approval, node=None, *, ephemeral=False, include_io=
         if fixture in P384_FIXTURES:
             names["changed_signature"] = sign(hash256(preimage_forkid(changed, 0, prior.value,
                                                                       prior.script[rule["script_code_offset"]:], rule["mode"]))).hex()
-            names["lock_sha256"] = sha256(prior.script).hexdigest()
+            names["script_pubkey_sha256"] = sha256(prior.script).hexdigest()
         signed = None
         for case in cases["cases"]:
             entry = case["entry"]
             inputs = dict(request)
-            if entry == "assemble_unlock":
+            if entry == "build_script_sig":
                 inputs.update(prepared=prepared,authorizations=[s.hex() for s in signatures])
-            elif entry == "build_lock":
+            elif entry == "build_script_pubkey":
                 inputs = {"template": package["profile"] + "@" + package["template_version"],
                           "params": {package["parameters"][0]["name"]: prior.script[slot].hex()}}
             inputs = patch(inputs, resolve(case.get("patch",{}),names))
@@ -277,8 +279,8 @@ def verify_bundle(manifest, approval, node=None, *, ephemeral=False, include_io=
                 actual = {"status": getattr(exc, "status", type(exc).__name__)}
                 raise case_failure(case, step, expected, actual, detail=diagnostic_value(str(exc)), engines=verdicts) from exc
             passed = all(result.get(k)==v for k,v in expected.items()) and all(k not in result for k in case.get("absent", []))
-            if expected["status"] not in {"Match","Prepared","Assembled","Verified"}:
-                passed = passed and "prepared" not in result and "unlock" not in result
+            if expected["status"] not in SUCCESSFUL_CASE_STATUSES:
+                passed = passed and CONSTRUCTION_RESULT_FIELDS.isdisjoint(result)
             if not passed:
                 raise case_failure(case, step, expected, result, detail="case differs from fixture expectation", engines=verdicts)
             row = {"id":case["id"],"step":step,"entry":entry,"expected_status":expected["status"],
@@ -502,9 +504,9 @@ def p384_coverage(host, cases, parent, pub, node, *, sign=None, recorded=None):
             if mode == 0x42:
                 changed = replace(candidate, outputs=(replace(outputs[0], value=outputs[0].value - 1), outputs[1]))
                 request = host.request(parent, changed, 1, path, pub)
-                assembled = host.call("assemble_unlock", {**request, "prepared": prepared, "authorizations": [der.hex()]})
-                if assembled["status"] != "CandidateMismatch":
-                    raise ValueError("WASM assembled a different candidate with a matching NONE digest")
+                built = host.call("build_script_sig", {**request, "prepared": prepared, "authorizations": [der.hex()]})
+                if built["status"] != "CandidateMismatch":
+                    raise ValueError("WASM built scriptSig for a different candidate with a matching NONE digest")
         check_witness(signed.inputs[1].script, prepared, pub, step, fixture)
         if sign is None:
             verify(signed, True)
@@ -584,7 +586,7 @@ def verify_settlement(manifest, host, engine, node, *, include_io=False):
                                   "authorizations": []}, "CandidateMismatch"),
             ("unexpected_authorization", {"prepared": prepared[path], "authorizations": ["01"]}, "InvalidAuthorization"),
         ):
-            expect(f"{path}.{label}", host.call("assemble_unlock", {**request, **changes})["status"], expected)
+            expect(f"{path}.{label}", host.call("build_script_sig", {**request, **changes})["status"], expected)
         invalid = replace(candidate, outputs=candidate.outputs[::-1])
         expect(f"{path}.wrong_outputs", host.call("prepare_spend", host.request(parent, invalid, 0, path))["status"],
                "InvalidSuccessor")

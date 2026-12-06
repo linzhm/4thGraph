@@ -44,12 +44,12 @@ func (project) Prepare(r abi.Request) abi.Result {
 	}
 	return abi.Result{Status: "Prepared", Prepared: p}
 }
-func (project) Assemble(r abi.Request, p *abi.Prepared) abi.Result {
+func (project) BuildScriptSig(r abi.Request, p *abi.Prepared) abi.Result {
 	if len(r.Authorizations) != 0 {
 		return abi.Fail("InvalidAuthorization", "advance takes no wallet signatures")
 	}
 	witness := abi.Push(p.Preimage)
-	return abi.Result{Status: "Assembled", Unlock: &witness}
+	return abi.Result{Status: "Built", ScriptSig: &witness}
 }
 
 //go:wasmexport recognize
@@ -58,7 +58,7 @@ func recognize(n uint32) uint64 { return abi.Run(project{}, "recognize", n) }
 //go:wasmexport prepare_spend
 func prepare(n uint32) uint64 { return abi.Run(project{}, "prepare_spend", n) }
 
-//go:wasmexport assemble_unlock
-func assemble(n uint32) uint64 { return abi.Run(project{}, "assemble_unlock", n) }
+//go:wasmexport build_script_sig
+func buildScriptSig(n uint32) uint64 { return abi.BuildScriptSig(project{}, n) }
 
 func main() {}

@@ -95,16 +95,16 @@
       }
     },
     {
-      "id": "assemble",
-      "entry": "assemble_unlock",
+      "id": "build-script-sig",
+      "entry": "build_script_sig",
       "expect": {
-        "status": "Assembled",
-        "unlock": "$expected_unlock"
+        "status": "Built",
+        "script_sig": "$expected_unlock"
       }
     },
     {
       "id": "missing-signature",
-      "entry": "assemble_unlock",
+      "entry": "build_script_sig",
       "patch": {
         "authorizations": []
       },
@@ -114,7 +114,7 @@
     },
     {
       "id": "changed-candidate",
-      "entry": "assemble_unlock",
+      "entry": "build_script_sig",
       "patch": {
         "transaction": "$changed_tx"
       },
@@ -172,7 +172,7 @@
     },
     {
       "id": "wrong-signature-format",
-      "entry": "assemble_unlock",
+      "entry": "build_script_sig",
       "patch": {
         "authorizations": [
           "3000"
@@ -184,7 +184,7 @@
     },
     {
       "id": "wrong-digest-signature",
-      "entry": "assemble_unlock",
+      "entry": "build_script_sig",
       "patch": {
         "authorizations": [
           "$changed_signature"
@@ -195,16 +195,16 @@
       }
     },
     {
-      "id": "build-lock",
-      "entry": "build_lock",
+      "id": "build-script-pubkey",
+      "entry": "build_script_pubkey",
       "expect": {
         "status": "Built",
-        "lock_sha256": "$lock_sha256"
+        "script_pubkey_sha256": "$script_pubkey_sha256"
       }
     },
     {
       "id": "wrong-commitment-width",
-      "entry": "build_lock",
+      "entry": "build_script_pubkey",
       "patch": {
         "params": {
           "owner_hash160": "0000000000000000000000000000000000000000000000000000000000000000"
@@ -216,7 +216,7 @@
     },
     {
       "id": "wrong-template-version",
-      "entry": "build_lock",
+      "entry": "build_script_pubkey",
       "patch": {
         "template": "p2pkh-p384@0.0.0"
       },

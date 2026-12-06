@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 
 	abi "github.com/linzhm/4thGraph/sdk/go/contractabi"
 )
@@ -27,21 +26,17 @@ func (project) Prepare(r abi.Request) abi.Result {
 	return abi.Result{Status: "Prepared", Prepared: prepared}
 }
 
-func (project) Assemble(r abi.Request, _ *abi.Prepared) abi.Result {
+func (project) BuildScriptSig(r abi.Request, _ *abi.Prepared) abi.Result {
 	if len(r.Authorizations) != 1 || !validPacket(r.Authorizations[0]) {
 		return abi.Fail("InvalidWitnessEncoding", "expected one packet with exact arity and canonical field and scalar limbs")
 	}
 	witness := abi.Push(r.Authorizations[0])
-	return abi.Result{Status: "Assembled", Unlock: &witness}
+	return abi.Result{Status: "Built", ScriptSig: &witness}
 }
 
-//go:wasmexport build_lock
-func buildLockABI(length uint32) uint64 {
-	config, err := json.Marshal(abi.TemplateConfig{Template: desc.Profile + "@" + desc.ID, Script: lock})
-	if err != nil {
-		return abi.EncodeResult(abi.Fail("InvalidTemplate", "invalid embedded verifier template"))
-	}
-	return abi.BuildLock(config, length)
+//go:wasmexport build_script_pubkey
+func buildScriptPubkeyABI(length uint32) uint64 {
+	return abi.BuildScriptPubkey(abi.TemplateConfig{Template: desc.Profile + "@" + desc.ID, Script: lock}, length)
 }
 
 //go:wasmexport prepare_spend
@@ -54,7 +49,7 @@ func recognizeABI(length uint32) uint64 {
 	return abi.Run(project{}, "recognize", length)
 }
 
-//go:wasmexport assemble_unlock
-func assembleABI(length uint32) uint64 {
-	return abi.Run(project{}, "assemble_unlock", length)
+//go:wasmexport build_script_sig
+func buildScriptSigABI(length uint32) uint64 {
+	return abi.BuildScriptSig(project{}, length)
 }

@@ -53,24 +53,24 @@ On iOS, the digest overload in `CryptoKit.P384.Signing` signs the second SHA-256
 
 ## 4thGraph and the wallet ABI
 
-Run the following from the repository checkout. `4thg` and `4thgraph` are aliases for the same compiler.
+Run the following from the repository checkout. `4thg` and `4thgraph` are aliases for the same compiler. Build the current `4thgraph.project-contract` package in a fresh output directory.
 
 ```sh
 4thg build --request projects/p2pkh-p384/contract/build-request.json
-4thg project-contract build p2pkh-p384 workspace/p384-v030
+4thg project-contract build p2pkh-p384 workspace/p384-project
 bash tools/verify_node.sh -- \
-  4thg project-contract build p2pkh-p384 workspace/p384-v030 --verify --with-bsv-node
+  4thg project-contract build p2pkh-p384 workspace/p384-project --verify --with-bsv-node
 ```
 
-The first command compiles the Forth source and returns the template hex and digest. To compile a specific recipient's lock, run `4thg build projects/p2pkh-p384/forth/payment-lock-inverse.fth --kind script-builder --entry payment-lock --optimize auto --bind-bytes "owner-hash160=$owner_hash160"` with the recipient's commitment as 40 hex digits in `owner_hash160`. Bundle v0.4.0 includes the v0.3.0 binary template, listing, WASM, ABI manifest, and fixtures. [Build request](../contract/build-request.json) · [Versioned package](../versions/v0.3.0/contract/manifest.json) · [Dual-engine receipt](../versions/v0.3.0/contract/receipt.json)
+The first command compiles the Forth source and returns the template hex and digest. To compile a specific recipient's lock, run `4thg build projects/p2pkh-p384/forth/payment-lock-inverse.fth --kind script-builder --entry payment-lock --optimize auto --bind-bytes "owner-hash160=$owner_hash160"` with the recipient's commitment as 40 hex digits in `owner_hash160`. The project build pairs the v0.3.0 Script template with the current WASM and manifest. The archive records the package and receipt from the original measurement. [Build request](../contract/build-request.json) · [Archived package](../versions/v0.3.0/contract/manifest.json) · [Archived dual-engine receipt](../versions/v0.3.0/contract/receipt.json)
 
 | ABI export | Wallet input and result |
 | --- | --- |
-| `build_lock` | Fill the 20-byte `owner_hash160` slot for `p2pkh-p384@0.3.0` |
+| `build_script_pubkey` | Fill the 20-byte `owner_hash160` slot for `p2pkh-p384@0.3.0` and return `script_pubkey` |
 | `recognize` | Check the actual prevout template and local P-384 public-key commitment |
 | `prepare_spend` | Derive the selected path’s preimage and 32-byte signing digest from the actual prevout, transaction, and input index |
-| `assemble_unlock` | Recheck the prepared transaction, verify one DER signature from the external signer, and assemble the unlock |
+| `build_script_sig` | Recheck the prepared transaction, verify one DER signature from the external signer, and return `script_sig` |
 
-The manifest lists all 12 paths. Names use `ordinary` for ForkID, `otda` for Chronicle, and the `-anyonecanpay` suffix where applicable. Start with `ordinary-all` (`0x41`) for a conventional payment. For a signed OTDA path, supply `chronicle_active: true` from the trusted chain context. An unpaired OTDA SINGLE response keeps the requested `mode`, includes `companion: true`, and returns the ForkID companion preimage to sign. `assemble_unlock` binds the result to the exact prepared transaction even when the chosen signature mode leaves a field free. [ABI specification](../../../docs/project-contracts.md)
+The manifest lists all 12 paths. Names use `ordinary` for ForkID, `otda` for Chronicle, and the `-anyonecanpay` suffix where applicable. Start with `ordinary-all` (`0x41`) for a conventional payment. For a signed OTDA path, supply `chronicle_active: true` from the trusted chain context. An unpaired OTDA SINGLE response keeps the requested `mode`, includes `companion: true`, and returns the ForkID companion preimage to sign. `build_script_sig` binds the result to the exact prepared transaction even when the chosen signature mode leaves a field free. [ABI specification](../../../docs/script-sig-abi.md)
 
 The WASM ABI assembles the compact signature payload with a literal preimage. The Python, TypeScript, Go and Rust wallet SDKs can also reconstruct eligible preimages on Chronicle-active version 2 transactions. For v0.3.0 this covers BIP143 ForkID ALL and OTDA when the selected encoding is smaller. The SDK uses literal preimages for version 1. [Wallet SDK](sdk.en.md#quickstart) · [Lifecycle measurements](../versions/v0.3.0/measurements.json)

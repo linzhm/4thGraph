@@ -3,7 +3,6 @@
   "template_version": "1/dual-linked-context",
   "role": "settlement",
   "module": "settlement.wasm",
-  "optional_exports": ["build_script_sig"],
   "parameters": [],
   "fixture": "pels-settlement"
 }

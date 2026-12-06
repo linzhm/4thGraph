@@ -9,6 +9,7 @@ import (
 	"crypto/elliptic"
 	_ "embed"
 	"encoding/hex"
+	"encoding/json"
 	"math/big"
 
 	abi "github.com/linzhm/4thGraph/sdk/go/contractabi"
@@ -20,6 +21,9 @@ type project struct{}
 //
 //go:embed lock-template.json
 var compiledTemplate []byte
+
+//go:embed template.script
+var compiledScript abi.Bytes
 
 const fixed = "3f1f0afba36349ab0e2ced42237ea09bf93549c20f1e7d069dee444aeadebec6"
 
@@ -48,7 +52,7 @@ func (project) Prepare(r abi.Request) abi.Result {
 	}
 	return abi.Result{Status: "Prepared", Prepared: p}
 }
-func (project) Assemble(r abi.Request, p *abi.Prepared) abi.Result {
+func (project) BuildScriptSig(r abi.Request, p *abi.Prepared) abi.Result {
 	if len(r.Authorizations) != 1 || len(r.Authorizations[0]) != 64 {
 		return abi.Fail("InvalidAuthorization", "expected raw P-256 r||s")
 	}
@@ -64,7 +68,7 @@ func (project) Assemble(r abi.Request, p *abi.Prepared) abi.Result {
 		inverse[i], inverse[j] = inverse[j], inverse[i]
 	}
 	witness := abi.Bytes(bytes.Join([][]byte{abi.Push(p.Preimage), abi.Push(r.Pubkey), abi.Push(sig), abi.Push(inverse), {0}}, nil))
-	return abi.Result{Status: "Assembled", Unlock: &witness}
+	return abi.Result{Status: "Built", ScriptSig: &witness}
 }
 
 //go:wasmexport recognize
@@ -73,10 +77,16 @@ func recognize(n uint32) uint64 { return abi.Run(project{}, "recognize", n) }
 //go:wasmexport prepare_spend
 func prepare(n uint32) uint64 { return abi.Run(project{}, "prepare_spend", n) }
 
-//go:wasmexport assemble_unlock
-func assemble(n uint32) uint64 { return abi.Run(project{}, "assemble_unlock", n) }
+//go:wasmexport build_script_sig
+func buildScriptSig(n uint32) uint64 { return abi.BuildScriptSig(project{}, n) }
 
-//go:wasmexport build_lock
-func buildLock(n uint32) uint64 { return abi.BuildLock(compiledTemplate, n) }
+//go:wasmexport build_script_pubkey
+func buildScriptPubkey(n uint32) uint64 {
+	config := abi.TemplateConfig{Script: compiledScript}
+	if err := json.Unmarshal(compiledTemplate, &config); err != nil {
+		return abi.EncodeResult(abi.Fail("InvalidTemplate", "invalid embedded template metadata"))
+	}
+	return abi.BuildScriptPubkey(config, n)
+}
 
 func main() {}

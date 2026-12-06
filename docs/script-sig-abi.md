@@ -1,19 +1,18 @@
-# ScriptSig construction ABI
+# scriptPubKey and scriptSig construction ABI
 
 [简体中文](script-sig-abi.zh-CN.md) · [Project WASM packages](project-contracts.md)
 
-`4thgraph.project-contract/1` builds the raw `scriptSig` for one selected transaction input from an approved project package, a fixed spend candidate, and its public authorizations. The host checks a locally approved manifest digest and the package artifact digests. The approved profile and path determine the witness layout and encoding.
+`4thgraph.project-contract` defines the construction interfaces for output and input Script. The host checks a locally approved manifest digest and the package artifact digests. The approved profile and path determine the witness layout and encoding. Rebuild the project package to use the current ABI with the approved on-chain Script templates.
 
 ## Operations
 
 | Name | Result |
 | --- | --- |
 | `recognize` | Match the actual prevout's `scriptPubKey` against the approved canonical template and the project's public context. On success, return `Match` and any recognized parameters. |
-| `build_lock` (optional) | Fill an approved output template with its fixed-width parameters. Return `Built` with the raw `scriptPubKey` in `lock`. The host compares the bytes with its own template fill. |
+| `build_script_pubkey` (optional) | Fill an approved output template. Return `Built` with the raw `scriptPubKey` in `script_pubkey`. |
 | `prepare_spend` | Bind the selected input and approved path to the fixed candidate. Return `Prepared` with its transaction and signing data. |
 | External signer | Accept the prepared signing digest for the fixed candidate and return the path's signature bytes. The signer controls private keys. |
-| `build_script_sig` (optional) | Assemble the complete raw `scriptSig` from the same candidate and its supplied public authorizations. |
-| `assemble_unlock` (legacy required export) | Assemble the same field using the existing `Assembled.unlock` wire result. |
+| `build_script_sig` | Assemble the complete raw `scriptSig` from the same candidate and its supplied public authorizations. |
 
 Preparation takes the actual parent output and its candidate input. The selected input's `script` is empty. The `prepared` object binds `candidate` (SHA-256 of the exact serialized candidate), `outpoint`, `input_index`, `path`, `mode`, `preimage`, and `digest` (SHA256d of the preimage). An approved companion path includes `companion: true`. The host independently checks this object before requesting authorization.
 
@@ -23,9 +22,19 @@ Builders must return identical Script bytes for the same approved artifacts, can
 
 ## Project WASM wire
 
-The host calls `abi_buffer(i32 length) -> i32` to allocate the request, writes UTF-8 JSON to linear memory, then invokes the selected entry with the byte length. The optional export is `build_script_sig(i32 length) -> i64`. The high 32 bits of the result give the result buffer pointer and the low 32 bits give its byte length. The request and result are each limited to 8 MiB.
+The host calls `abi_buffer(i32 length) -> i32` to allocate the request, writes UTF-8 JSON to linear memory, then invokes the selected entry with the byte length. Each operation has the signature `(i32 length) -> i64`. The high 32 bits of the result give the result buffer pointer and the low 32 bits give its byte length. The request and result are each limited to 8 MiB. [Go wire types](../sdk/go/contractabi/contract.go) · [WASM reactor](../sdk/go/contractabi/reactor_wasip1.go)
 
-`build_script_sig` takes the same JSON object as `assemble_unlock`.
+<a name="build-script-pubkey"></a>
+
+### Output construction
+
+An approved manifest can declare `build_script_pubkey` in `optional_exports`. The request contains `template`, the approved `profile@template_version`, and `params`, a map of the declared names to fixed-width hexadecimal values. Success returns `{"status":"Built","script_pubkey":"..."}` with the full raw Script in hex. The host independently fills the approved slots and requires the returned bytes to match. A missing declaration or export gives `UnsupportedCapability`.
+
+Python callers use `ProjectContract.build_script_pubkey(template, params) -> bytes`. The caller uses the returned bytes as the output's `scriptPubKey`. The transaction serializer adds the amount and CompactSize framing. [Host implementation](../src/fourthgraph/workflow/project_contract.py)
+
+### Input construction
+
+`build_script_sig` takes the preparation request plus `prepared` and `authorizations`.
 
 | Request field | Value |
 | --- | --- |
@@ -35,11 +44,9 @@ The host calls `abi_buffer(i32 length) -> i32` to allocate the request, writes U
 | `chronicle_active` | Boolean supplied from trusted chain context when required by the path. |
 | `prepared`, `authorizations` | The exact `Prepared.prepared` object and the path's ordered array of authorization bytes in hex. Use `[]` when the path requires no external authorization. |
 
-Current v1 path profiles declare zero or one external signature. The approved path defines its encoding. For a signed Chronicle path, the host requires `chronicle_active: true` before preparation.
+Current path profiles declare zero or one external signature. The approved path defines its encoding. For a signed Chronicle path, the host requires `chronicle_active: true` before preparation.
 
 The module runs recognition and preparation again and requires the supplied `prepared` fields to match the fresh result before assembly. The success object is `{"status":"Built","script_sig":"..."}`. `script_sig` contains the full raw Script as hex, including its push opcodes or reconstruction instructions. An empty Script is `""`. The transaction serializer supplies the CompactSize prefix and input framing.
-
-The approved manifest declares `build_script_sig` in `optional_exports` and the module exports it. When the manifest omits this capability, the host's construction method calls the approved legacy `assemble_unlock` and reads `{"status":"Assembled","unlock":"..."}`. A direct call to an undeclared optional entry, or a declared entry missing from the module, gives `UnsupportedCapability`. A declared entry's failure is returned to the caller. [Go wire types](../sdk/go/contractabi/contract.go) · [WASM reactor](../sdk/go/contractabi/reactor_wasip1.go) · [Host implementation](../src/fourthgraph/workflow/project_contract.py)
 
 ## Build and check one input
 

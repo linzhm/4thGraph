@@ -1,4 +1,4 @@
-// Package contractabi contains the version-one wire types for project contract modules.
+// Package contractabi contains the wire types for project contract modules.
 package contractabi
 
 import (
@@ -63,7 +63,7 @@ type Result struct {
 	Detail     string    `json:"detail,omitempty"`
 	Parameters Bytes     `json:"parameters,omitempty"`
 	Prepared   *Prepared `json:"prepared,omitempty"`
-	Unlock     *Bytes    `json:"unlock,omitempty"`
+	ScriptSig  *Bytes    `json:"script_sig,omitempty"`
 }
 
 func Fail(status, detail string) Result { return Result{Status: status, Detail: detail} }

@@ -96,7 +96,7 @@ def build_forth_wasm(source, output):
                 'profile': profile, 'script': script_entry, 'module': module_entry,
                 # Keep the original module field for existing callers.
                 'artifact': module_entry,
-                'runtime': 'standalone numeric WASM helper; no imports; not 4thgraph.project-contract/1',
+                'runtime': 'standalone import-free numeric WASM helper',
                 'trust': ('independently authenticate the module, standalone Script and intended source; '
                           'exported WASM memory is host-writable')}
     manifest_bytes = json.dumps(manifest, indent=2, sort_keys=True).encode('utf-8') + b'\n'

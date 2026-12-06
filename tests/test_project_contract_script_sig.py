@@ -1,4 +1,4 @@
-"""Test the optional project scriptSig export and replayable CLI receipts."""
+"""Test the project ScriptSig builder and replayable CLI receipts."""
 
 from hashlib import sha256
 import json
@@ -16,13 +16,14 @@ from fourthgraph.bsv.script import script_operations
 from fourthgraph.bsv.transaction import Transaction
 from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 from tools.build_project_contract import build
-from tools.verify_project_contract import settlement_inputs, settlement_witness
+from tools.verify_project_contract import settlement_inputs, settlement_witness, test_keys as fixture_keys
 
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVED_CONTRACTS = (
-    ROOT / "projects/pels-counter/versions/v0.1.0/contract",
-    ROOT / "projects/p2pkh-r1/versions/v0.6.0/contract",
+    ("pels-counter", "v0.1.0"),
+    ("p2pkh-r1", "v0.6.0"),
+    ("p2pkh-p384", "v0.3.0"),
 )
 
 
@@ -76,22 +77,21 @@ class SettlementScriptSigTests(unittest.TestCase):
         self.assertTrue(result.stdout, result.stderr)
         return result.returncode, json.loads(result.stdout)
 
-    def test_new_wasm_export_matches_both_legacy_witnesses_and_spends(self):
-        self.assertIn("build_script_sig", self.host.optional_exports)
+    def test_wasm_builder_matches_both_reference_witnesses_and_spends(self):
+        self.assertNotIn("build_script_sig", self.host.optional_exports)
         for path in self.paths:
             with self.subTest(path=path):
                 context = {"chronicle_active": path == "otda"}
                 prepared = self.host.prepare(self.parent, self.candidate, 0, path, **context)
                 request = self.host.request(self.parent, self.candidate, 0, path, **context)
-                legacy = self.host.call("assemble_unlock", {
+                expected = settlement_witness(self.host, path, self.parent, self.candidate)
+                self.assertEqual(self.host.call("build_script_sig", {
                     **request, "prepared": prepared, "authorizations": [],
-                })
-                self.assertEqual(legacy["status"], "Assembled")
+                }), {"status": "Built", "script_sig": expected.hex()})
                 with patch.object(self.host, "call", wraps=self.host.call) as call:
                     unlock = self.host.build_script_sig(self.parent, self.candidate, 0, path, **context)
                     self.assertEqual(call.call_args.args[0], "build_script_sig")
-                self.assertEqual(unlock, bytes.fromhex(legacy["unlock"]))
-                self.assertEqual(unlock, settlement_witness(self.host, path, self.parent, self.candidate))
+                self.assertEqual(unlock, expected)
                 _check_native(self.parent, self.candidate.with_script(0, unlock))
 
     def test_rejects_unexpected_authorization_and_mismatched_preparation(self):
@@ -141,59 +141,46 @@ class SettlementScriptSigTests(unittest.TestCase):
                                          (2, "failed", "ReceiptMismatch"))
 
 
-@unittest.skipUnless(shutil.which("node"), "requires the WASI runtime")
+@unittest.skipUnless(os.environ.get("GO") and shutil.which("node"), "requires GO and the WASI runtime")
 class ArchivedScriptSigTests(unittest.TestCase):
-    def test_declared_capability_requires_a_matching_export(self):
-        source = ARCHIVED_CONTRACTS[0]
-        legacy = _host(source)
-        receipt = json.loads((source / "receipt.json").read_bytes())
-        step = receipt["steps"][0]
-        parent = Transaction.parse(bytes.fromhex(step["parent_tx"]))
-        candidate = Transaction.parse(bytes.fromhex(step["raw_tx"])).with_script(0, b"")
-        path = receipt["path"]
-        self.assertEqual(legacy.call("build_script_sig", {})["status"], "UnsupportedCapability")
+    def test_current_modules_reproduce_archived_locks_and_signed_transactions(self):
         with TemporaryDirectory() as scratch:
-            directory = Path(scratch) / "contract"
-            shutil.copytree(source, directory)
-            manifest = directory / "manifest.json"
-            package = json.loads(manifest.read_bytes())
-            package.setdefault("optional_exports", []).append("build_script_sig")
-            manifest.write_text(json.dumps(package), encoding="utf-8")
-            host = _host(directory)
-            with self.assertRaises(ContractError) as rejected:
-                host.build_script_sig(parent, candidate, 0, path)
-            self.assertEqual(rejected.exception.status, "UnsupportedCapability")
-            self.assertIn("module does not export build_script_sig", str(rejected.exception))
+            for project, version in ARCHIVED_CONTRACTS:
+                archive = ROOT / "projects" / project / "versions" / version / "contract"
+                output = Path(scratch) / project
+                with self.subTest(project=project):
+                    build(project, output)
+                    host = _host(output)
+                    self.assertEqual(host.template, (archive / "template.script").read_bytes())
+                    receipt = json.loads((archive / "receipt.json").read_bytes())
+                    for step in receipt["steps"]:
+                        self._reproduce_step(host, receipt, step)
 
-    def test_legacy_fallback_preserves_counter_and_owner_witnesses(self):
-        for directory in ARCHIVED_CONTRACTS:
-            host = _host(directory)
-            self.assertNotIn("build_script_sig", host.optional_exports)
-            receipt = json.loads((directory / "receipt.json").read_bytes())
-            pubkey = bytes.fromhex(receipt["public_key"] or "")
-            for step in receipt["steps"]:
-                with self.subTest(profile=receipt["profile"], txid=step["txid"]):
-                    parent = Transaction.parse(bytes.fromhex(step["parent_tx"]))
-                    signed = Transaction.parse(bytes.fromhex(step["raw_tx"]))
-                    candidate = signed.with_script(0, b"")
-                    expected = signed.inputs[0].script
-                    authorizations = ()
-                    if pubkey:
-                        # The archived ordinary R1 witness carries preimage, pubkey, raw r||s, inverse and OP_0.
-                        _, _, signature, _, _ = script_operations(expected)
-                        self.assertEqual(signature[0], 64)
-                        authorizations = (signature[1:],)
-                    with patch.object(host, "call", wraps=host.call) as call:
-                        unlock = host.build_script_sig(parent, candidate, 0, receipt["path"], pubkey,
-                                                       authorizations=authorizations)
-                        self.assertEqual(call.call_args.args[0], "assemble_unlock")
-                    self.assertEqual(unlock, expected)
-                    _check_native(parent, candidate.with_script(0, unlock), activation=receipt["activation_height"],
-                                  spent=receipt["spend_height"], created=receipt["utxo_height"])
-                    if authorizations:
-                        raw, = authorizations
-                        altered = raw[:-1] + bytes((raw[-1] ^ 1,))
-                        with self.assertRaises(ContractError) as rejected:
-                            host.build_script_sig(parent, candidate, 0, receipt["path"], pubkey,
-                                                  authorizations=(altered,))
-                        self.assertEqual(rejected.exception.status, "InvalidAuthorization")
+    def _reproduce_step(self, host, receipt, step):
+        path = receipt["path"]
+        pubkey = bytes.fromhex(receipt["public_key"] or "")
+        parent = Transaction.parse(bytes.fromhex(step["parent_tx"]))
+        signed = Transaction.parse(bytes.fromhex(step["raw_tx"]))
+        candidate = signed.with_script(0, b"")
+        authorizations = ()
+        if receipt["profile"] == "p2pkh-r1":
+            _, _, signature, _, _ = script_operations(signed.inputs[0].script)
+            self.assertEqual(signature[0], 64)
+            authorizations = (signature[1:],)
+        elif receipt["profile"] == "p2pkh-p384":
+            # The P-384 witness commits to r and inverse s. Use the deterministic test fixture's DER signature.
+            fixed_key, _, sign = fixture_keys(False, host.package["fixture"])
+            self.assertEqual(fixed_key, pubkey)
+            prepared = host.prepare(parent, candidate, 0, path, pubkey)
+            authorizations = (sign(bytes.fromhex(prepared["digest"])),)
+        unlock = host.build_script_sig(parent, candidate, 0, path, pubkey, authorizations=authorizations)
+        reconstructed = candidate.with_script(0, unlock)
+        self.assertEqual(reconstructed.serialize().hex(), step["raw_tx"])
+        _check_native(parent, reconstructed, activation=receipt["activation_height"],
+                      spent=receipt["spend_height"], created=receipt["utxo_height"])
+        if authorizations:
+            raw, = authorizations
+            altered = raw[:-1] + bytes((raw[-1] ^ 1,))
+            with self.assertRaises(ContractError) as rejected:
+                host.build_script_sig(parent, candidate, 0, path, pubkey, authorizations=(altered,))
+            self.assertEqual(rejected.exception.status, "InvalidAuthorization")

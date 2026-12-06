@@ -19,7 +19,7 @@
 
 TypeScript, Rust and Go use even-length, unprefixed hex for serialized transactions, public keys and Script, and canonical decimal strings for integer satoshis. Python uses bytes and integer satoshis, with a display-order txid string. The signer receives and returns binary bytes in all four languages. A recognition miss is `null`, `None`, or `nil`. A malformed request raises or returns an error.
 
-Project WASM packages may declare the per-input `build_script_sig` export. Wallets can use the host interface to assemble raw Script from authorized bytes and reproduce that construction with `4thg`. [ScriptSig construction ABI](../../docs/script-sig-abi.md)
+The project WASM ABI exposes `build_script_sig` to construct one input's Script from supplied authorizations. Packages can declare `build_script_pubkey` for output Script construction. Wallets can reproduce the per-input build with `4thg`. [Script construction ABI](../../docs/script-sig-abi.md)
 
 ML-DSA recognition reads the embedded public key and template hash from a verified canonical lock. The caller can supply an expected public key for comparison. [ML-DSA recognition](../../projects/ml-dsa/docs/sdk.en.md#quickstart)
 

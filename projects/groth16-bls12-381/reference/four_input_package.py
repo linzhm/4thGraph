@@ -1,4 +1,4 @@
-"""Build and check the neutral four-input BLS12-381 ABI v1 package."""
+"""Build and check the neutral four-input BLS12-381 project-contract package."""
 
 import argparse
 from hashlib import sha256
@@ -123,7 +123,7 @@ def build(output, go, cases):
     manifest = bundle / "manifest.json"
     write(manifest, {
         "abi": ABI, "approval": "test-only", "profile": PROFILE, "template_version": template_id,
-        "script_era": "chronicle", "parameters": [], "optional_exports": ["build_lock"],
+        "script_era": "chronicle", "parameters": [], "optional_exports": ["build_script_pubkey"],
         "paths": {"verify": {"mode": 0x41, "script_code_offset": 0,
                              "signatures": 0, "authorizations": ["groth16-proof-packet"]}},
         "module": describe(module), "script": describe(script), "listing": describe(listing),
@@ -150,17 +150,17 @@ def main():
         pin = describe(manifest)["sha256"]
         host = ProjectContract(manifest, pin)
         identity = host.package["profile"] + "@" + host.package["template_version"]
-        lock = host.build_lock(identity, {})
+        lock = host.build_script_pubkey(identity, {})
         report = output / "build-report.json"
         write(report, {
             "approval": "test-only", "abi": ABI, "fixture_count": len(cases),
             "package_manifest_sha256": pin, "verification_key_sha256": TEST_VK_SHA256,
             "script_bytes": len(lock), "script_sha256": sha256(lock).hexdigest(),
-            "build_lock": "byte-identical", "proof_verification": "not_run", "script_replay": "not_run",
+            "build_script_pubkey": "byte-identical", "proof_verification": "not_run", "script_replay": "not_run",
         })
         print(report)
     except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-        parser.exit(1, f"four-input v1 package check failed: {error}\n")
+        parser.exit(1, f"four-input package check failed: {error}\n")
 
 
 if __name__ == "__main__":

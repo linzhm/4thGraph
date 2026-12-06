@@ -55,24 +55,24 @@ iOS 可用 `CryptoKit.P384.Signing` 的摘要重载，对由原像计算出的 `
 
 ## 4thGraph 和钱包 ABI
 
-在仓库根目录运行以下命令。`4thg` 和 `4thgraph` 是同一个编译器入口。
+在仓库根目录运行以下命令。`4thg` 和 `4thgraph` 是同一个编译器入口。请在新目录构建使用当前 `4thgraph.project-contract` ABI 的项目包。
 
 ```sh
 4thg build --request projects/p2pkh-p384/contract/build-request.json
-4thg project-contract build p2pkh-p384 workspace/p384-v030
+4thg project-contract build p2pkh-p384 workspace/p384-project
 bash tools/verify_node.sh -- \
-  4thg project-contract build p2pkh-p384 workspace/p384-v030 --verify --with-bsv-node
+  4thg project-contract build p2pkh-p384 workspace/p384-project --verify --with-bsv-node
 ```
 
-第一条命令从 Forth 编译，返回模板的十六进制和摘要。要直接编译某个收款人的锁，使用 `4thg build projects/p2pkh-p384/forth/payment-lock-inverse.fth --kind script-builder --entry payment-lock --optimize auto --bind-bytes "owner-hash160=$owner_hash160"`，其中 `owner_hash160` 是收款承诺的 40 个十六进制字符。v0.4.0 版本包包含 v0.3.0 二进制模板、WASM、汇编清单、ABI 清单和夹具。 [构建请求](../contract/build-request.json) · [版本包](../versions/v0.3.0/contract/manifest.json) · [双引擎回执](../versions/v0.3.0/contract/receipt.json)
+第一条命令从 Forth 编译，返回模板的十六进制和摘要。要直接编译某个收款人的锁，使用 `4thg build projects/p2pkh-p384/forth/payment-lock-inverse.fth --kind script-builder --entry payment-lock --optimize auto --bind-bytes "owner-hash160=$owner_hash160"`，其中 `owner_hash160` 是收款承诺的 40 个十六进制字符。项目构建将 v0.3.0 Script 模板与当前 WASM 和清单配对。归档记录原始测量所用的包及回执。[构建请求](../contract/build-request.json) · [归档项目包](../versions/v0.3.0/contract/manifest.json) · [归档双引擎回执](../versions/v0.3.0/contract/receipt.json)
 
 | ABI 导出 | 钱包输入与结果 |
 | --- | --- |
-| `build_lock` | 为 `p2pkh-p384@0.3.0` 填入 20 字节 `owner_hash160` |
+| `build_script_pubkey` | 为 `p2pkh-p384@0.3.0` 填入 20 字节 `owner_hash160`，返回 `script_pubkey` |
 | `recognize` | 核对真实上一输出的模板及本地 P-384 公钥的承诺 |
 | `prepare_spend` | 用真实上一输出、交易和输入索引计算所选路径的原像及 32 字节待签摘要 |
-| `assemble_unlock` | 再次核对准备结果和交易，验证外部签名器返回的一份 DER 签名，然后组装解锁脚本 |
+| `build_script_sig` | 再次核对准备结果和交易，验证外部签名器返回的一份 DER 签名，然后返回 `script_sig` |
 
-清单声明全部 12 条路径。ForkID 路径以 `ordinary` 开头，Chronicle 路径以 `otda` 开头，`-anyonecanpay` 后缀表示允许改变其他输入。普通付款选用 `ordinary-all`（`0x41`）。选择 OTDA 时，从可信链视图设置 `chronicle_active: true`。无配对 OTDA SINGLE 保留请求的 `mode`，并返回 `companion: true` 和实际待签的 ForkID 伴随原像。即使所选签名模式允许改变部分字段，`assemble_unlock` 仍核对准备时的整笔候选交易。 [ABI 规范](../../../docs/project-contracts.zh-CN.md)
+清单声明全部 12 条路径。ForkID 路径以 `ordinary` 开头，Chronicle 路径以 `otda` 开头，`-anyonecanpay` 后缀表示允许改变其他输入。普通付款选用 `ordinary-all`（`0x41`）。选择 OTDA 时，从可信链视图设置 `chronicle_active: true`。无配对 OTDA SINGLE 保留请求的 `mode`，并返回 `companion: true` 和实际待签的 ForkID 伴随原像。即使所选签名模式允许改变部分字段，`build_script_sig` 仍核对准备时的整笔候选交易。[ABI 规范](../../../docs/script-sig-abi.zh-CN.md)
 
 WASM ABI 组装紧凑签名载荷，并用字面原像。Python、TypeScript、Go 和 Rust 钱包 SDK 还可在 Chronicle 已激活的版本 2 交易里重建原像。v0.3.0 会为 BIP143 ForkID ALL 和 OTDA 选择更短的可用编码。版本 1 继续使用字面原像。 [钱包 SDK](sdk.zh-CN.md#quickstart) · [整链路实测](../versions/v0.3.0/measurements.json)

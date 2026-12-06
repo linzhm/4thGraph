@@ -12,11 +12,11 @@ from fourthgraph.bsv.spend_authorization import prepare_authorization
 from fourthgraph.bsv.transaction import CHRONICLE, SIGHASH_SINGLE, SIGHASH_TYPES, Input, hash256, preimage_forkid, preimage_otda
 
 
-ABI = "4thgraph.project-contract/1"
+ABI = "4thgraph.project-contract"
 MAX_ABI_BYTES = 8 * 1024 * 1024
 SETTLEMENT_FIELDS = ("version", "outpoint", "sequence", "outputs", "locktime")
-REQUIRED_METHODS = ("recognize", "prepare_spend", "assemble_unlock")
-OPTIONAL_METHODS = ("build_lock", "build_script_sig")
+REQUIRED_METHODS = ("recognize", "prepare_spend", "build_script_sig")
+OPTIONAL_METHODS = ("build_script_pubkey",)
 
 
 class ContractError(ValueError):
@@ -75,13 +75,14 @@ class ProjectContract:
                 type(self.max_signature_bytes) is not int or not 0 < self.max_signature_bytes <= MAX_ABI_BYTES // 2):
             raise ContractError("InvalidManifest", "max_signature_bytes must fit the ABI request")
         optional = self.package.get("optional_exports", [])
-        if not isinstance(optional, list) or any(not isinstance(name, str) for name in optional):
-            raise ContractError("InvalidManifest", "optional_exports must be an array of names")
+        if (not isinstance(optional, list) or any(name not in OPTIONAL_METHODS for name in optional)
+                or len(set(optional)) != len(optional)):
+            raise ContractError("InvalidManifest", "optional_exports must list supported optional exports without duplicates")
         self.optional_exports = frozenset(optional)
         self.module = checked_file(path.parent, self.package["module"])
         self.template = checked_file(path.parent, self.package["script"]).read_bytes()
         parameters = self.package["parameters"]
-        if "build_lock" in self.optional_exports:
+        if "build_script_pubkey" in self.optional_exports:
             parameters = validated_template_slots(parameters, len(self.template))
         self.slots = sorted((s["offset"], s["offset"]+s["length"]) for s in parameters)
         end = 0
@@ -136,10 +137,10 @@ class ProjectContract:
         except (subprocess.SubprocessError, OSError, ValueError) as exc:
             raise ContractError("ModuleFailure", f"{method}: {exc}") from exc
 
-    def build_lock(self, template, params):
-        """Build an output and verify the module's bytes against the approved template."""
-        if "build_lock" not in self.optional_exports:
-            raise ContractError("UnsupportedCapability", "manifest does not declare build_lock")
+    def build_script_pubkey(self, template, params):
+        """Build and check the output Script using an approved constructor."""
+        if "build_script_pubkey" not in self.optional_exports:
+            raise ContractError("UnsupportedCapability", "manifest does not declare build_script_pubkey")
         identifier = self.package["profile"] + "@" + self.package["template_version"]
         if template != identifier:
             raise ContractError("UnknownTemplate", "template differs from approved manifest")
@@ -157,17 +158,17 @@ class ProjectContract:
             if len(value) != length:
                 raise ContractError("InvalidParameters", "parameters must be fixed-width hex strings")
             expected[start:start + length] = value
-        result = self.call("build_lock", {"template": template, "params": params})
+        result = self.call("build_script_pubkey", {"template": template, "params": params})
         if not isinstance(result, dict) or not isinstance(result.get("status"), str):
-            raise ContractError("InvalidResult", "build_lock must return a result object")
+            raise ContractError("InvalidResult", "build_script_pubkey must return a result object")
         if result["status"] != "Built":
-            raise ContractError(result["status"], result.get("detail", "build_lock failed"))
+            raise ContractError(result["status"], result.get("detail", "build_script_pubkey failed"))
         try:
-            built = unhexlify(result["lock"])
+            built = unhexlify(result["script_pubkey"])
         except (KeyError, TypeError, ValueError) as error:
-            raise ContractError("InvalidResult", "build_lock must return hexadecimal bytes") from error
+            raise ContractError("InvalidResult", "build_script_pubkey must return hexadecimal script_pubkey bytes") from error
         if built != expected:
-            raise ContractError("InvalidResult", "module lock differs from approved template and parameters")
+            raise ContractError("InvalidResult", "module scriptPubKey differs from approved template and parameters")
         return built
 
     def matches(self, lock):
@@ -252,19 +253,15 @@ class ProjectContract:
         if self.max_signature_bytes is not None and any(len(item) > self.max_signature_bytes for item in authorizations):
             raise ContractError("InvalidSignature", "signature exceeds the approved maximum size")
         request = {**request, "prepared": prepared, "authorizations": [item.hex() for item in authorizations]}
-        if "build_script_sig" in self.optional_exports:
-            method, status, field = "build_script_sig", "Built", "script_sig"
-        else:
-            method, status, field = "assemble_unlock", "Assembled", "unlock"
-        result = self.call(method, request)
+        result = self.call("build_script_sig", request)
         if not isinstance(result, dict) or not isinstance(result.get("status"), str):
-            raise ContractError("InvalidResult", f"{method} must return a result object")
-        if result["status"] != status:
-            raise ContractError(result["status"], result.get("detail", "scriptSig construction failed"))
+            raise ContractError("InvalidResult", "build_script_sig must return a result object")
+        if result["status"] != "Built":
+            raise ContractError(result["status"], result.get("detail", "build_script_sig failed"))
         try:
-            return unhexlify(result[field])
+            return unhexlify(result["script_sig"])
         except (KeyError, TypeError, ValueError) as error:
-            raise ContractError("InvalidResult", f"{method} must return raw scriptSig as hexadecimal bytes") from error
+            raise ContractError("InvalidResult", "build_script_sig must return hexadecimal script_sig bytes") from error
 
     def spend(self, parent, tx, index, path, pubkey, authorize, verify, *, chronicle_active=False):
         """Authorize this concrete candidate, then independently check the completed transaction."""

@@ -21,5 +21,5 @@
   ],
   "fixture": "p384-payment-hash160-inverse",
   "witness_payload_bytes": 193,
-  "optional_exports": ["build_lock"]
+  "optional_exports": ["build_script_pubkey"]
 }

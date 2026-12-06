@@ -5,8 +5,8 @@ import { createHash } from "node:crypto";
 import { WASI } from "node:wasi";
 
 const [filename, digest, entry] = process.argv.slice(2);
-const requiredMethods = ["recognize", "prepare_spend", "assemble_unlock"];
-const optionalMethods = ["build_lock", "build_script_sig"];
+const requiredMethods = ["recognize", "prepare_spend", "build_script_sig"];
+const optionalMethods = ["build_script_pubkey"];
 if (![...requiredMethods, ...optionalMethods].includes(entry)) throw Error("unknown ABI entry");
 const raw = readFileSync(filename);
 if (createHash("sha256").update(raw).digest("hex") !== digest) throw Error("module digest mismatch");

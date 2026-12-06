@@ -129,7 +129,7 @@ In these comparisons, **BIP143 / OTDA** names the two BSV signature digest forma
 
 ## Assemble spends with the WASM ABI
 
-WASM gives a wallet one interface for working with approved contract packages. Use `recognize` to identify a lock, `prepare_spend` to bind an actual previous output to a candidate transaction, and `assemble_unlock` to encode signatures or proof data. Packages may also expose `build_lock` to construct an output from declared parameters. **WASM assembles the spend; Bitcoin Script decides whether it is valid.** [WASM ABI v1 and replay guide](docs/project-contracts.md)
+WASM gives a wallet one interface for working with approved contract packages. `recognize` identifies the lock, `prepare_spend` binds an actual previous output to a candidate transaction, and `build_script_sig` encodes the Script for one input. Packages can expose `build_script_pubkey` to fill an output template from declared parameters. Independent Script validation uses the assembled transaction and actual parents. [Project WASM ABI and replay guide](docs/project-contracts.md)
 
 For Groth16, a released verifier fixes the circuit, verification key, and public input order. New proofs and public values reuse the same lock. [Common verifier specification](https://github.com/linzhm/4thGraph/issues/164) · [BLS12-381 development](https://github.com/linzhm/4thGraph/issues/166) · [BLS12-377 development](https://github.com/linzhm/4thGraph/issues/167) · [BW6-761 development](https://github.com/linzhm/4thGraph/issues/165). The curve issues track delivery; they do not imply that every package is released or supports recursive provenance.
 
