@@ -4,7 +4,8 @@ Foundry provides a shared SDK, a host-side adapter contract and offline validati
 fixtures for the independently deployable Charter and Coloroot protocols. Charter
 currently ships as SPV Token rc.5. Existing commands and report identifiers use
 `spv-token`. Version 1 of the Foundry host contract uses the existing
-[4thGraph project WASM ABI][abi].
+[4thGraph project WASM ABI][abi]. The [API crosswalk][api] covers host receipt
+planning and Test Kit boundaries.
 
 ## Host and adapter
 
@@ -146,3 +147,4 @@ supply measured traces from their wallet paths.
 [testnet]: https://github.com/linzhm/4thGraph/issues/233
 [coloroot]: https://github.com/linzhm/4thGraph/issues/247
 [desktop]: https://github.com/linzhm/4thGraph/pull/284
+[api]: foundry-api.md

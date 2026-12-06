@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from re import fullmatch
 from typing import Callable, Iterable, Literal, Mapping
 
 
@@ -63,6 +64,46 @@ class ReceiptEvidence:
     spend: TipSpend | None = None
 
 
+
+@dataclass(frozen=True)
+class AcceptedOutput:
+    """An exact wallet-accepted output under a locally selected profile."""
+
+    outpoint: str
+    output_sha256: str
+    profile_sha256: str
+
+    def __post_init__(self):
+        if (not fullmatch(r"[0-9a-f]{64}:(0|[1-9][0-9]{0,9})", self.outpoint)
+                or int(self.outpoint.split(":")[1]) > 0xffffffff):
+            raise ValueError("expected a canonical display outpoint")
+        for digest in (self.output_sha256, self.profile_sha256):
+            if not fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError("expected a canonical SHA-256 digest")
+
+
+@dataclass(frozen=True)
+class ReuseVerifiedReceipt:
+    output: AcceptedOutput
+    receipt_ref: str
+
+
+@dataclass(frozen=True)
+class PrepareReceipt:
+    output: AcceptedOutput
+    input_refs: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class MissingReceiptPrerequisite:
+    output: AcceptedOutput
+    input_refs: tuple[str, ...]
+
+
+ReceiptPlan = ReuseVerifiedReceipt | PrepareReceipt | MissingReceiptPrerequisite
+ReceiptPlanner = Callable[[AcceptedOutput], ReceiptPlan]
+
+
 Payload = Mapping[str, object]
 Handler = Callable[[Payload], Payload | ReceiptEvidence]
 
@@ -71,10 +112,12 @@ class Adapter:
     """Dispatch registered operations after the host has authenticated the artifact."""
 
     def __init__(self, approved: AdapterPin, loaded: AdapterPin,
-                 handlers: Mapping[tuple[Operation, Phase], Handler]):
+                 handlers: Mapping[tuple[Operation, Phase], Handler], *,
+                 receipt_planner: ReceiptPlanner | None = None):
         if loaded != approved or loaded.project_abi != PROJECT_ABI or loaded.contract_version != CONTRACT_VERSION:
             raise ValueError("adapter must match the locally approved artifact, ABI, and profile")
         self.pin = loaded
+        self._receipt_planner = receipt_planner
         self._handlers: dict[tuple[Operation, Phase], Handler] = {}
         for (operation, phase), handler in handlers.items():
             op, step = Operation(operation), Phase(phase)
@@ -98,6 +141,29 @@ class Adapter:
         if key[1] is Phase.VALIDATE and not isinstance(result, ReceiptEvidence):
             raise TypeError("validation handlers must return receipt evidence")
         return result
+
+
+    @property
+    def can_prepare_received_output(self) -> bool:
+        return self._receipt_planner is not None
+
+    def prepare_received_output(self, output: AcceptedOutput) -> ReceiptPlan:
+        """Describe detached receipt work for this output after wallet acceptance."""
+        if self._receipt_planner is None:
+            raise UnsupportedCapability("adapter does not plan receipts for accepted outputs")
+        if not isinstance(output, AcceptedOutput):
+            raise TypeError("expected an accepted output")
+        if output.profile_sha256 != self.pin.profile_sha256:
+            raise ValueError("accepted output uses a different profile")
+        plan = self._receipt_planner(output)
+        if not isinstance(plan, (ReuseVerifiedReceipt, PrepareReceipt, MissingReceiptPrerequisite)):
+            raise TypeError("receipt planner must return a supported plan")
+        if plan.output != output:
+            raise ValueError("receipt plan targets a different output")
+        refs = (plan.receipt_ref,) if isinstance(plan, ReuseVerifiedReceipt) else plan.input_refs
+        if not isinstance(refs, tuple) or not refs or any(not isinstance(ref, str) or not ref.strip() for ref in refs):
+            raise ValueError("receipt plan requires explicit local references")
+        return plan
 
 
 def ordered_signing_rows(entries: Iterable[tuple[str, bytes, bytes, bytes]]) -> list[dict[str, object]]:
