@@ -71,6 +71,15 @@ class TxInclusion:
         return tx, chain.confirmations(self.inclusion)
 
 
+def read_packet(chain, packet):
+    height = packet["height"]
+    if type(height) is not int or not 0 <= height < len(chain.headers):
+        raise ValueError("unexpected packet block height")
+    inclusion = BlockInclusion(chain.headers[height], height, packet["index"], packet["leaf_count"],
+                               tuple(bytes.fromhex(sibling) for sibling in packet["siblings"]))
+    return TxInclusion(bytes.fromhex(packet["raw"]), inclusion)
+
+
 @dataclass(frozen=True)
 class VerifiedPayment:
     transaction: Transaction
