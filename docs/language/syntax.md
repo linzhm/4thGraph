@@ -142,9 +142,63 @@ bytes-param: padding 120 ;
   --bind-bytes padding="$(python3 -c 'print("1f" + "00" * 118 + "80")')"
 ```
 
+<a name="stack-compaction"></a>
+
+`bsv-compact-stack ( script -- script )` 是显式调用的 `ScriptBuilder` 构造词。它在构建时把 Script 累加器中支持的栈操作改写为更短的指令序列，并保留相同的栈效果和最低输入栈深。
+
+先用 `bsv-empty` 构造独立片段，压缩后再用 `bsv-cat-code` 追加。下例追加一条 `OP_2DROP`。
+
+```forth
+: append-drop-pair ( script -- script )
+    bsv-empty op-drop op-drop bsv-compact-stack bsv-cat-code ;
+```
+
+编译器会拒绝带链接信息的片段，以及含有 `OP_CHECKSIG`、`OP_CODESEPARATOR` 等影响签名的指令的片段。普通片段可以包含原样保留的占位指令。链接位置以压缩后的字节偏移为准。sighash 输入和签名所需的元数据以最终拼装的 Script 为准。
+
+ScriptBuilder 词可用 `{ 输入名 | 局部变量 -- }` 起头，按声明顺序绑定输入。`cell` 局部变量初值为零，`名字:bytes` 和 `名字:script` 初值为空。变量名读取其值，`to 名字` 写入同类型的值。以 `{ -- }` 开头时，输入留在数据栈上。这些词中的 `limit start do ... loop` 和 `?do ... loop` 接受构建期计算出的界限，循环体保持栈类型，并可用 `i` 和 `j` 读取循环索引。编译器在构建时执行局部变量操作和循环。
+
 运算采用后缀写法（RPN）。`2 3 +` 先压入两个值，再由 `+` 消耗它们并留下 `5`。`+`、`-` 和 `*` 使用 64 位 `cell` 的回绕语义。`=`、`<` 和 `>` 产生 Forth flag。使用 `u32+` 进行无符号 32 位加法，使用 `int+`、`int-` 和 `int*` 进行 ScriptNum 运算。字节串使用 `bytes-cat` 和 `bytes=` 拼接或比较，`OP_SIZE` 保留输入并产生长度，`OP_SPLIT` 消耗输入和偏移并留下两段。 [语言语义](specification.md)
 
 如果唯一的解锁条件是两个见证值相等，就把 `OP_EQUAL` 的结果交给末尾的 `verify`。值不等时，结果为 `0`，解锁失败。这个锁只编译出一条 `OP_EQUAL`。
+
+<a name="byte-kernels"></a>
+
+### 定宽 Script 构建词
+
+这些 `ScriptBuilder` 词在构建时接收布局参数。调用它们的 Forth 验签器负责建立运行时字节宽度和数值范围。
+
+| 构建词及栈效果 | 生成的操作 |
+| --- | --- |
+| `bsv-rotl-bits ( script cell cell -- script )` | 循环左移栈顶字节串。参数是正字节宽度和位数，位数按总位宽取模。编译器用切分和拼接完成整字节旋转，其他位数按实际大小选择更短的移位编码。 |
+| `bsv-push-constant ( script bytes -- script )` | 生成压入编译期原始字节串的代码。编译器比较最短字面量、数值补位和重复片段的长度，短常量还尝试分段拼接。数值补位读取的 ScriptNum 受 Genesis 后默认中继策略的宽度约束。 |
+| `bsv-xor-mask ( script bytes -- script )` | 将栈顶字节串与等宽常量掩码异或。编译器比较直接推入、可用的 ScriptNum 填充和只处理非零区间三种编码。全零掩码保留原值。 |
+| `bsv-interleave-bytes ( script cell -- script )` | 消耗主栈上的高字节列和栈顶的低字节列，每列最多 `N` 字节。结果按低字节在前生成 `N` 对字节，缺位补零。容量 `N` 为 1 至 262,144 之间的二次幂，最大的临时栈项为 `4N` 字节。 |
+| `bsv-positive-lane-bias ( bytes cell cell -- bytes )` | 接收非空无符号大端幅值上界 `B`、正模数 `q` 和宽度 `w`，宽度为 1 至 750,000 字节。求出一个 `q` 的倍数，使偏移后的 `[-B, B]` 区间始终具有非零且符号位为零的最高字节。返回 `w` 个大端字节，放不下时构建失败。调用处负责证明运行时各槽的幅值上界。 |
+
+```forth
+REQUIRE BSV
+: rotate-mask ( -- script )
+    bsv-empty 4 9 bsv-rotl-bits
+    bytes-hex 00008000 bsv-xor-mask ;
+```
+
+用 `4thg build example.fth --kind script-builder --entry rotate-mask` 构建。生成的 Script 消耗并返回一个四字节值。标准库 `stdlib/script-fragments.fth` 中的 `script-push-tiled ( script bytes cell -- script )` 可生成正数份常量字节的拼接代码。
+
+<a name="wasm-target"></a>
+
+### WASM 目标
+
+用 `4thg build --kind wasm` 构建的源文件需要声明每个词的栈效果，并用 `export` 声明公开入口。`REQUIRE` 加载相对路径的 Forth 模块。编译器会检查词调用、条件分支及循环回边的栈深。
+
+```forth
+: sum-bytes ( address length -- sum ) { address length -- }
+    0 length 0 ?do address i + c@ + loop ;
+export sum-bytes
+```
+
+目标使用 64 位单元，支持局部变量和 `to`、`if ... else ... then`、`begin ... while ... repeat`、`begin ... until`，以及 `do` 或 `?do ... loop`。起点和上限相同时，`?do` 跳过循环。可用 `create name N allot` 分配静态内存，也可用 `create table 3 , 5 ,` 初始化单元。内存操作包括 `@`、`!`、`c@`、`c!`、`move`、`fill` 和 `erase`。
+
+执行 `4thg build example.fth --kind wasm --output build` 会生成 `contract.wasm`、`abi.json` 和 `manifest.json`。ABI 按顺序列出参数和结果，均为 i64 单元。`input-base` 是调用者可使用的首个字节地址，`memory-size` 是当前线性内存的字节数。更低的地址留给模块。各导出词分别定义并检查可接受的缓冲区范围。[可执行的 ML-DSA 示例](../../projects/ml-dsa/docs/developer.zh-CN.md#forth-wasm)
 
 ```forth
 REQUIRE BSV

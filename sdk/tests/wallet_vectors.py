@@ -222,6 +222,9 @@ def replay(project, rows):
             row["recognition"]["publicKey"] = key.hex()
         assert client.recognize(lock, public_key=key, **scoped) == row["recognition"]
         assert client.recognize(b"\x00" + lock[1:], public_key=key, **scoped) is None
+        if project == "ml-dsa":
+            assert client.recognize(lock) == row["recognition"]
+            assert client.recognize(lock, public_key=bytes.fromhex(row["mismatchedPublicKey"])) is None
         if (owner := row["recognition"].get("ownerHash160")) and not row.get("existingOutput"):
             assert client.create_lock(owner_hash160=bytes.fromhex(owner), **scoped) == lock
         if owner := row["recognition"].get("ownerSha256"):

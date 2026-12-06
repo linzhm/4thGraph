@@ -14,17 +14,23 @@
 
 | 入口 | 用途 |
 | --- | --- |
-| `fips204.verify(public_key, message, signature, context=...)` | Python 纯模式消息验签 |
-| `script.verify_message_script(public_key, message_bytes, context=...)` | 生成固定公钥、消息长度和上下文的消息验签脚本 |
-| `script.locking_script(public_key)` | 生成绑定当前花费输入的付款锁 |
+| `4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle` | 从 Forth 源码构建可执行 WASM 验签器及其 ABI，并生成三套参数的原始及压缩 BSV 付款模板和槽位偏移。[Forth 构建包](docs/developer.zh-CN.md#forth-package) |
+| `fourthgraph.wallet.ml_dsa.fips204.verify(public_key, message, signature, context=...)` | 通过 Python 钱包运行时验证字节消息及可选上下文。 |
+| `script.verify_message_script(public_key, message_bytes, context=...)` | 按固定公钥、消息长度和上下文编译独立验签脚本，用于离线复放。[参考工具](reference/script.py) |
+| `fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` | 将公钥相关数据填入预编译模板，生成 BIP143 和 OTDA 共用的付款锁。 |
+| `fourthgraph.wallet.ml_dsa.payment_template.recognize_lock(script, expected_key=None)` | 核对完整锁定脚本并返回其中的原始公钥及模板标识。 |
 
 ## 使用场景与取舍
 
-这一检出版本可用同一套消息验签和付款流程[对照 ML-DSA-44、ML-DSA-65 与 ML-DSA-87](docs/developer.zh-CN.md#parameter-comparison)。参数集由经过认证的公钥确定。
+ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
+
+v0.23.0 候选版的三处付款哈希均使用打包 SHAKE256，缩短共用验签器。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
+
+Python 钱包运行时负责公钥模板链接和外部签名验签。`reference/` 存放合规检查、夹具和实验代码。[钱包运行时](docs/developer.zh-CN.md#sdk)
 
 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式 ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
 
-实测夹具的固定公钥付款锁约为 252 kB。如果计划对这种输出实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
+已发布的 v0.11.0 夹具使用约 252 kB 的固定公钥付款锁。如果计划实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
 
 ## 算法与执行
 
@@ -32,7 +38,7 @@
 
 ML-DSA 是 NIST 在 FIPS 204 中标准化的后量子数字签名算法，源自 CRYSTALS-Dilithium，安全性基于模格问题的计算困难性。ML-DSA-44 面向 NIST 第 2 类安全目标，在三套标准参数中公钥和签名最小，分别为 1,312 和 2,420 字节。名称中的两个 4 对应 4 × 4 的公开矩阵。[NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)
 
-验签先检查签名编码、响应范数和提示值，再用数论变换（NTT）进行多项式运算，并用 SHAKE256 重算并核对挑战。本项目在生成 BSV 付款锁时，会为固定公钥预计算矩阵和变换后的公钥多项式。[Script 验签实现](reference/script.py)
+验签先检查签名编码、响应范数和提示值，再用数论变换（NTT）进行多项式运算，并用 SHAKE256 重算并核对挑战。生成 BSV 付款锁时，钱包用固定公钥计算矩阵及公钥多项式系数，再填入预编译模板。[Script 验签实现](forth/challenge.fth) · [付款链接器](../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
 挑战采样遵循 FIPS 204 附录 C 表 3 的 221 字节上限，耗尽时验签失败。消息验签和付款绑定分别有测试向量。 [采样实现](reference/challenge_script.py) · [确定性向量](versions/v0.1.0/deterministic.json)
 
@@ -49,7 +55,7 @@ PYTHONPATH=src:.:projects/ml-dsa/reference python -c 'from benchmark_adapter imp
 PYTHONPATH=src:. bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
 ```
 
-付款锁和独立消息验证器从 [payment-lock.fth](forth/payment-lock.fth) 和 [challenge.fth](forth/challenge.fth) 编译。宿主提供公钥、消息长度、上下文和算术内核。
+一次构建生成两种 Forth 目标产物，并核对 Script 指令和槽位偏移是否与随附钱包模板一致。[构建命令](docs/developer.zh-CN.md#forth-package) · [模板校验](docs/developer.zh-CN.md#payment-templates)
 
 OpenSSL 夹具使用公开测试种子。
 
@@ -112,15 +118,37 @@ v0.11.0 将非零接受掩码减一后与原掩码异或，利用结果的最短
 
 ## 开发和钱包接入
 
-1. 调用 `locking_script(public_key)` 生成新版付款输出，并保存经认证的完整公钥。钱包可用同一公钥识别和花费此前十一版锁。用 `locking_script(public_key, legacy=True)` 可复现最初的 v0.1.0 锁。签名前核对 outpoint、金额、确认数和预期收款输出。
+1. 用经认证的原始公钥调用 `locking_script(public_key)` 生成标准付款锁。签名前核对 outpoint、金额、确认数和预期收款输出。花费采用早期模板创建的输出时，使用对应的归档版本。
 2. 单输入付款用 `sign_payment`，已排好输入输出的交易逐输入调用 `sign_spend`。付款支持 BIP143 与 Chronicle OTDA 的十二种签名模式，无配对 OTDA SINGLE 使用伴随绑定。
-3. 外部签名器把收到的 32 字节作为纯模式的消息，使用空上下文并返回 2,420 字节签名。钱包验签后构造解锁脚本。通用消息验签可另行指定上下文和消息长度。
+3. 外部签名器把收到的 32 字节作为纯模式消息，使用空上下文并返回该公钥参数集的原始签名。钱包验签后组装解锁脚本。Chronicle 激活后，版本号大于 1 的交易可以重建 OTDA 原像，缩小解锁脚本。
 
-[付款接口](reference/payment.py) · [付款验收矩阵](reference/payment-acceptance.md) · [验证绑定实现](../../src/fourthgraph/bsv/pushtx.py)
+[付款接口](../../src/fourthgraph/wallet/ml_dsa/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)
 
 ## 完整交易与栈测量
 
-BSV Node 1.2.3 和项目固定的 chain-gang 版本用显式提供的上一输出验证了新版锁的完整交易。表中大小以字节计，按输入和输出顺序排列，`× n` 表示相同大小重复 n 次。开发求值器缺少所需的比较指令，暂无栈峰值。v0.10.0 的两进两出夹具在 BIP143 ALL 和 OTDA ALL 下分别为 520,616 和 1,551,168 字节。
+v0.23.0 候选版对照打包 SHAKE256、付款锁和两进两出交易的尺寸。[打包 SHAKE 测量](docs/developer.zh-CN.md#packed-shake-measurements)
+
+v0.22.0 候选版对照 NTT 分组操作数、付款锁和两进两出交易的尺寸。[打包列测量](docs/developer.zh-CN.md#packed-column-measurements)
+
+v0.21.0 候选版对照 Forth 组件、付款锁和两进两出交易的尺寸。[打包验签器测量](docs/developer.zh-CN.md#packed-verifier-measurements)
+
+v0.20.0 候选版测量 Forth 组件、付款锁和两进两出交易的尺寸。[Forth 尺寸测量](docs/developer.zh-CN.md#forth-size-measurements)
+
+v0.19.0 候选版对照压缩后的验签片段、付款锁和两进两出交易尺寸。[栈操作压缩测量](docs/developer.zh-CN.md#compaction-measurements)
+
+v0.18.0 候选版对照高位编码、付款锁和两进两出交易的尺寸。[高位编码测量](docs/developer.zh-CN.md#high-bits-measurements)
+
+v0.17.0 候选版对照 NTT 和 SHAKE256 的组件尺寸、付款锁和两进两出交易。[向量布局测量](docs/developer.zh-CN.md#vector-measurements)
+
+v0.16.0 候选版记录打包响应校验、付款锁和两进两出交易的尺寸。[响应校验测量](docs/developer.zh-CN.md#response-measurements)
+
+v0.15.0 候选版对照 v0.14.0 的付款锁和两进两出交易尺寸。[紧凑付款锁测量](docs/developer.zh-CN.md#compact-lock-measurements)
+
+v0.14.0 候选版记录三套参数的付款锁尺寸和两种 `ALL` 模式的交易尺寸。[候选版测量](docs/developer.zh-CN.md#kernel-measurements)
+
+v0.13.0 候选版在两进两出的 OTDA ALL 夹具上对照直接推入原像和重建原像的见证。完整输入验证和已入资 regtest 复放有各自的记录。[候选版测量](docs/developer.zh-CN.md#otda-measurements)
+
+下表记录 v0.11.0 的夹具。BSV Node 1.2.3 和项目固定的 chain-gang 版本用显式提供的上一输出验证了完整交易。表中大小以字节计，按输入和输出顺序排列，`× n` 表示相同大小重复 n 次。开发求值器缺少所需的比较指令，暂无栈峰值。v0.10.0 的两进两出夹具在 BIP143 ALL 和 OTDA ALL 下分别为 520,616 和 1,551,168 字节。
 
 | 模板与模式 | 输入×输出 | 上一输出锁定 | 解锁 | 新输出锁定 | 整笔 | 主栈 / 备用栈 | 两栈载荷 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -129,7 +157,7 @@ BSV Node 1.2.3 和项目固定的 chain-gang 版本用显式提供的上一输�
 
 ## 输入输出边际与生命周期
 
-每个边际单元格为 **新增整笔字节（输出锁定脚本 / 输入解锁脚本 / 其余序列化字节）**。其余字节包括金额、outpoint、序列号和 CompactSize 等字段。上一输出脚本列用于说明被花费的锁，该脚本长度属于此前创建 UTXO 的交易。生命周期从原生 P2PKH 入金开始，以原生 P2PKH 退出，周转列在两者之间增加一次项目内转付。
+下表记录 v0.11.0 的生命周期夹具。每个边际单元格为 **新增整笔字节（输出锁定脚本 / 输入解锁脚本 / 其余序列化字节）**。其余字节包括金额、outpoint、序列号和 CompactSize 等字段。上一输出脚本列用于说明被花费的锁，该脚本长度属于此前创建 UTXO 的交易。生命周期从原生 P2PKH 入金开始，以原生 P2PKH 退出，周转列在两者之间增加一次项目内转付。
 
 | 模板与模式 | 加输入后 | 加输入成本 | 加输出后 | 加输出成本 | 入金与直接退出 | 含一次周转 |
 | --- | --- | --- | --- | --- | --- | --- |

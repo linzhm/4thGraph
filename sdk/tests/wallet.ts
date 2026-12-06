@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { WalletClient, type Output, type SigningRequest, type WalletInput, type WalletRecognition } from "../typescript/index.ts";
+import { LocalClient, WalletClient, type Output, type SigningRequest, type WalletInput, type WalletRecognition } from "../typescript/index.ts";
 
 const project = process.env.SCRIPT_LAB_SDK_PROJECT;
 const fixture = process.env.SCRIPT_LAB_SDK_VECTOR;
@@ -16,6 +16,7 @@ interface Vector {
   vout: number;
   lock: string;
   recognition: WalletRecognition;
+  mismatchedPublicKey?: string;
   request: WalletInput;
   outputs: Output[];
   metadata: Omit<SigningRequest, "payload" | "userId">;
@@ -28,7 +29,8 @@ const vectors: Vector[] = JSON.parse(readFileSync(fixture, "utf8"));
 assert.ok(vectors.length);
 for (const row of vectors) {
   test(`${row.profile} 0x${row.request.sighash?.toString(16)}`, async () => {
-    const client = new WalletClient(project, { bridge, python: process.env.SCRIPT_LAB_SDK_PYTHON, template: row.profile });
+    const config = { bridge, python: process.env.SCRIPT_LAB_SDK_PYTHON };
+    const client = new WalletClient(project, { ...config, template: row.profile });
     const prevout = client.prevoutFromFunding(row.funding, row.vout);
     assert.deepEqual(prevout, row.request.prevout);
     const scope = row.signature === null ? { valueSats: prevout.valueSats } : {};
@@ -36,6 +38,15 @@ for (const row of vectors) {
       assert.equal(client.createLock({ publicKey: row.request.publicKey, ...scope }), row.lock);
     }
     assert.deepEqual(client.recognize({ script: row.lock, publicKey: row.request.publicKey, ...scope }), row.recognition);
+    if (project === "ml-dsa") {
+      assert.ok(row.mismatchedPublicKey);
+      assert.deepEqual(client.recognize({ script: row.lock }), row.recognition);
+      assert.equal(client.recognize({ script: row.lock, publicKey: row.mismatchedPublicKey }), null);
+      const legacy = new LocalClient(project, config);
+      const { project: _project, ...recognition } = row.recognition;
+      assert.deepEqual(legacy.recognize(row.lock), recognition);
+      assert.equal(legacy.recognize(row.lock, row.mismatchedPublicKey), null);
+    }
     if (row.recognition.ownerHash160 && !row.existingOutput) {
       assert.equal(client.createLock({ ownerHash160: row.recognition.ownerHash160, ...scope }), row.lock);
     }

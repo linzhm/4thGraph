@@ -19,11 +19,13 @@
 
 TypeScript, Rust and Go use even-length, unprefixed hex for serialized transactions, public keys and Script, and canonical decimal strings for integer satoshis. Python uses bytes and integer satoshis, with a display-order txid string. The signer receives and returns binary bytes in all four languages. A recognition miss is `null`, `None`, or `nil`. A malformed request raises or returns an error.
 
+ML-DSA recognition reads the embedded public key and template hash from a verified canonical lock. The caller can supply an expected public key for comparison. [ML-DSA recognition](../../projects/ml-dsa/docs/sdk.en.md#quickstart)
+
 You can pass an authenticated prevout directly. `prevoutFromFunding` reads serialized funding bytes and calculates the txid. The wallet uses its chain view to check outpoint existence, confirmation, spendability and amount. `signPayment` checks that output amounts plus the fee equal the prevout amount. For a transaction with multiple inputs, approve the total fee using all prevouts before calling `signInput` for each unsigned input. `prevout.vout` always refers to the parent transaction. `inputIndex` always refers to the spending transaction.
 
 Wallet signing defaults to BIP143 ALL (`0x41`). `SINGLE` requires an output at the same index for the other schemes. P-384 also supports unpaired `SINGLE`, which commits to no output. Set `chronicleActive` from the trusted chain context before choosing OTDA. The callback receives `algorithm`, `payloadKind` (`digest` or `message`), `signatureFormat`, `sighash`, `payload`, and the SM2 `userId` when present. Use the operation and encoding for your scheme. [Signing schemes](../README.md#scheme-integrations)
 
-Leave the reconstruction option unset to use the scheme's default. SM2 and Schnorr automatically use reconstruction when it shortens the OTDA unlock. In Go, `CompressOTDA` is a `*bool`, with `nil` for the default. In Rust, `compress_otda` is an `Option<bool>`, with `None` for the default. Use a pointer to `false`, `Some(false)`, or `false` in TypeScript and Python to reproduce the literal encoding.
+Leave the reconstruction option unset to use the scheme's default. SM2, Schnorr, and ML-DSA automatically use reconstruction when it shortens an eligible OTDA unlock. In Go, `CompressOTDA` is a `*bool`, with `nil` for the default. In Rust, `compress_otda` is an `Option<bool>`, with `None` for the default. Use a pointer to `false`, `Some(false)`, or `false` in TypeScript and Python to reproduce the literal encoding.
 
 <a name="one-time-signing"></a>
 

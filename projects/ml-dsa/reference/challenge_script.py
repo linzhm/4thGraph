@@ -1,14 +1,22 @@
 """ML-DSA SampleInBall with an explicit Script XOF budget."""
 
 from functools import cache
+from pathlib import Path
 
-from fips204 import CHALLENGE_SIGN_BYTES, ML_DSA_44, SAMPLE_IN_BALL_BYTES
+from fourthgraph.wallet.ml_dsa.fips204 import CHALLENGE_SIGN_BYTES, ML_DSA_44, SAMPLE_IN_BALL_BYTES
 from shake_script import shake256_script
 from fourthgraph.bsv.script import asm, number, push
-from polynomial import DEGREE, MODULUS
+from fourthgraph.compiler.script_builder import ScriptBuilder
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 
 _COEFFICIENT_BYTES = 3
 _UNSIGNED = push(b'\x00') + asm('OP_CAT OP_BIN2NUM')
+_SAMPLER_SOURCE = Path(__file__).resolve().parents[1] / "forth" / "sample-in-ball.fth"
+
+
+@cache
+def _sample_stream_builder():
+    return ScriptBuilder.from_file(_SAMPLER_SOURCE)
 
 
 def _replace_lane(lane_bytes, scale):
@@ -40,10 +48,14 @@ def _sample_byte(width, *, signed):
 @cache
 def sample_from_stream_script(*, signed=False, search=False, find_by_borrow=False, parameters=ML_DSA_44):
     """Decode a SHAKE256 prefix into three-byte residues or one-byte signed coefficients."""
+    if search and signed and find_by_borrow:
+        first = DEGREE - parameters.challenge_weight
+        assert 128 <= first < DEGREE
+        return _sample_stream_builder().emit("ml-dsa-sample-stream", b"", first)
     width = 1 if signed else _COEFFICIENT_BYTES
     shape = asm('OP_SIZE') + number(SAMPLE_IN_BALL_BYTES) + asm('OP_NUMEQUALVERIFY')
     if search and signed:
-        return shape + _search_sample_script(parameters.challenge_weight, find_by_borrow=find_by_borrow)
+        return shape + _search_sample_script(parameters.challenge_weight)
     shape += number(CHALLENGE_SIGN_BYTES) + asm('OP_SPLIT OP_SWAP')
     shape += _UNSIGNED + asm('OP_0')
     shape += number(DEGREE * width) + asm('OP_NUM2BIN') + number(DEGREE - parameters.challenge_weight)
@@ -54,20 +66,20 @@ def sample_from_stream_script(*, signed=False, search=False, find_by_borrow=Fals
     return shape + draws + end
 
 
-def _search_sample_script(challenge_weight, *, find_by_borrow):
-    """Find one acceptable byte per selection using parallel comparisons."""
+def _search_sample_script(challenge_weight):
+    """Keep the binary-search sampler available for earlier fixtures."""
     first = DEGREE - challenge_weight
     assert DEGREE == 256 and 128 <= first < DEGREE
     assert SAMPLE_IN_BALL_BYTES - CHALLENGE_SIGN_BYTES < DEGREE
     width = number(DEGREE)
     fit = number(DEGREE + 1) + asm('OP_NUM2BIN') + width + asm('OP_SPLIT OP_DROP')
 
-    # [guard mask, byte multiplier, padding, signs, polynomial, unread draws].
+    # [guard mask, byte multiplier, padding, signs, active polynomial prefix, unread draws].
     code = asm('OP_TOALTSTACK')
     for seed in (push(b'\x80'), asm('OP_1'), push(b'\xff')):
         code += seed + asm('OP_DUP OP_CAT') * (DEGREE.bit_length() - 1)
     code += asm('OP_FROMALTSTACK OP_8 OP_SPLIT OP_SWAP') + _UNSIGNED
-    code += asm('OP_0') + width + asm('OP_NUM2BIN OP_ROT')
+    code += asm('OP_0') + number(first) + asm('OP_NUM2BIN OP_ROT')
 
     # Fill unread positions with 0xff, which rejects for i below 255.
     # The guard bit permits subtraction without borrowing across bytes.
@@ -76,35 +88,30 @@ def _search_sample_script(challenge_weight, *, find_by_borrow):
     test = asm('OP_DUP OP_7 OP_PICK OP_OR') + _UNSIGNED
     accepted_mask = fit + asm('OP_AND OP_6 OP_PICK OP_AND OP_6 OP_PICK OP_XOR OP_1 OP_RSHIFT')
     # Indicators are now 0x40 so their high bit cannot become a numeric sign.
-    if find_by_borrow:
-        # XORing x with x-1 leaves 0xff in every byte below the first hit,
-        # 0x7f at the hit and zero above it. Its minimal size is index + 1.
-        search = asm('OP_DUP OP_BIN2NUM OP_DUP OP_0NOTEQUAL OP_VERIFY OP_1SUB')
-        search += width + asm('OP_NUM2BIN OP_XOR OP_BIN2NUM OP_SIZE OP_NIP OP_1SUB')
-    else:
-        search = asm('OP_DUP OP_BIN2NUM OP_0NOTEQUAL OP_VERIFY OP_0 OP_SWAP')
-        for level in reversed(range(DEGREE.bit_length() - 1)):
-            half = number(1 << level)
-            search += half + asm('OP_SPLIT OP_SWAP OP_DUP OP_BIN2NUM OP_0NOTEQUAL OP_IF OP_NIP')
-            search += asm('OP_ELSE OP_DROP OP_SWAP') + half + asm('OP_ADD OP_SWAP OP_ENDIF')
-        search += asm('OP_DROP')
+    search = asm('OP_DUP OP_BIN2NUM OP_0NOTEQUAL OP_VERIFY OP_0 OP_SWAP')
+    for level in reversed(range(DEGREE.bit_length() - 1)):
+        half = number(1 << level)
+        search += half + asm('OP_SPLIT OP_SWAP OP_DUP OP_BIN2NUM OP_0NOTEQUAL OP_IF OP_NIP')
+        search += asm('OP_ELSE OP_DROP OP_SWAP') + half + asm('OP_ADD OP_SWAP OP_ENDIF')
+    search += asm('OP_DROP')
 
     # Consume up to and including the first acceptable byte. The last
     # selection accepts every byte, but still requires a remaining draw.
     read = asm('OP_SPLIT OP_NIP OP_1 OP_SPLIT OP_SWAP') + _UNSIGNED
-    replace = _replace_lane(asm('OP_1'), b'')
-    get_entry = asm('OP_SWAP OP_TOALTSTACK OP_2DUP OP_SPLIT OP_NIP OP_1 OP_SPLIT OP_DROP')
-    save_entry = asm('OP_TOALTSTACK OP_SWAP')
-    set_sign = asm('OP_SWAP OP_2 OP_PICK OP_2 OP_MOD OP_IF OP_1NEGATE OP_ELSE OP_1 OP_ENDIF OP_1 OP_NUM2BIN')
-    advance = asm('OP_SWAP OP_2 OP_DIV OP_SWAP OP_FROMALTSTACK')
+    # Append the sign at i, then exchange it with the coefficient at j.
+    # When j equals i the suffix contains only the new sign.
+    update = asm('OP_SWAP OP_TOALTSTACK OP_ROT OP_DUP OP_2 OP_DIV OP_TOALTSTACK')
+    update += asm('OP_2 OP_MOD OP_IF OP_1NEGATE OP_ELSE OP_1 OP_ENDIF')
+    update += asm('OP_ROT OP_SWAP OP_CAT OP_SWAP OP_SPLIT OP_SIZE OP_1SUB OP_DUP OP_0NOTEQUAL OP_IF')
+    update += asm('OP_SPLIT OP_SWAP OP_1 OP_SPLIT OP_SWAP OP_CAT OP_CAT OP_ELSE OP_DROP OP_ENDIF')
+    update += asm('OP_CAT OP_FROMALTSTACK OP_SWAP OP_FROMALTSTACK')
     for i in range(first, DEGREE):
         if i == DEGREE - 1:
             code += asm('OP_0')
         else:
             threshold = number(i - 127) + asm('OP_7 OP_PICK OP_MUL OP_SUB')
             code += padded + test + threshold + accepted_mask + search
-        code += read + get_entry + save_entry + number(i) + asm('OP_FROMALTSTACK') + replace
-        code += set_sign + replace + advance
+        code += read + update
     return code + asm('OP_DROP OP_TOALTSTACK OP_2DROP OP_2DROP OP_FROMALTSTACK')
 
 

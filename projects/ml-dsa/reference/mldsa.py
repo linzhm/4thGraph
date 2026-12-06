@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from fips204 import ML_DSA_44, PARAMETER_SETS, parameters_for_key, verify
+from fourthgraph.wallet.ml_dsa.fips204 import ML_DSA_44, PARAMETER_SETS, parameters_for_key, verify
 
 DIGEST_BYTES = 32
 

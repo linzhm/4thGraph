@@ -21,6 +21,8 @@ pub struct Recognition {
     pub template: String,
     pub owner_hash160: Option<String>,
     pub owner_sha256: Option<String>,
+    pub public_key: Option<String>,
+    pub template_sha256: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]

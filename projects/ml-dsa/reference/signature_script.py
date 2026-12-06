@@ -11,10 +11,11 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
-from fips204 import GAMMA1, ML_DSA_44, RESPONSE_BITS, RESPONSE_NORM_LIMIT
+from fourthgraph.wallet.ml_dsa.fips204 import GAMMA1, ML_DSA_44, RESPONSE_BITS, RESPONSE_NORM_LIMIT
 from ntt_script import COEFFICIENT_BYTES
-from polynomial import DEGREE, MODULUS
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.compiler.script.builder import ScriptBuilder
 
 CHALLENGE_BYTES = 32
 RESPONSE_COUNT = HINT_ROWS = 4
@@ -25,6 +26,12 @@ HINT_PACKED_BYTES = HINT_WEIGHT_LIMIT + HINT_ROWS
 HINT_BITMAP_BYTES = HINT_ROWS * DEGREE // 8
 
 _UNSIGNED = push(b'\x00') + asm('OP_CAT OP_BIN2NUM')
+_SIGNATURE_SOURCE = Path(__file__).resolve().parents[1] / 'forth' / 'signature.fth'
+
+
+@cache
+def _signature_builder():
+    return ScriptBuilder.from_file(_SIGNATURE_SOURCE)
 
 
 @cache
@@ -71,37 +78,21 @@ def _signed_response_with_constants():
 @cache
 def packed_response_check_script(parameters=ML_DSA_44):
     """Verify the strict norm bound while preserving the wire encoding."""
-    coefficients = 64
-    width = coefficients * parameters.response_bits // 8
-    repeated_lane = sum(1 << (parameters.response_bits * i) for i in range(coefficients))
-    guard = push((parameters.gamma1 * repeated_lane).to_bytes(width, 'little'))
-    minimum = parameters.beta + 1
-    upper_exclusive = parameters.response_norm_limit
-    trim = number(width + 1) + asm('OP_NUM2BIN') + number(width) + asm('OP_SPLIT OP_DROP')
-
-    code = asm('OP_SIZE') + number(parameters.response_bytes) + asm('OP_NUMEQUALVERIFY OP_DUP OP_TOALTSTACK')
-    code += guard + number(minimum * repeated_lane) + number(upper_exclusive * repeated_lane)
-    code += asm('OP_FROMALTSTACK')
-
-    # [original response, guard bits, lower bound, upper bound, unread bytes].
-    # Setting the highest bit in each lane prevents cross-lane borrows.
-    chunk = number(width) + asm('OP_SPLIT OP_SWAP OP_DUP OP_5 OP_PICK OP_OR') + _UNSIGNED
-    # A lane with that bit clear must have its low part at least minimum.
-    chunk += asm('OP_DUP OP_5 OP_PICK OP_SUB') + trim
-    chunk += asm('OP_2 OP_PICK OP_OR OP_6 OP_PICK OP_AND OP_6 OP_PICK OP_EQUALVERIFY')
-    # A lane with that bit set must have its low part below the upper bound.
-    chunk += asm('OP_3 OP_PICK OP_SUB') + trim + asm('OP_AND OP_4 OP_PICK OP_AND')
-    chunk += _UNSIGNED + asm('OP_0 OP_NUMEQUALVERIFY')
-    return code + chunk * (parameters.response_bytes // width) + asm('OP_2DROP OP_2DROP')
+    return _signature_builder().emit(
+        'ml-dsa-check-packed-response', b'', parameters.response_bytes, parameters.response_bits,
+        parameters.gamma1, parameters.response_norm_limit,
+    )
 
 
 @cache
 def hint_decode_script(*, compact=True, sparse=False, parameters=ML_DSA_44):
     """Decode HintBitPack into bitmaps or ordered two-byte global indices."""
+    if sparse:
+        return _signature_builder().emit('ml-dsa-decode-hints', b'', parameters.rows, parameters.hint_weight)
     code = bytearray(asm('OP_SIZE') + number(parameters.hint_weight + parameters.rows) + asm('OP_NUMEQUALVERIFY'))
     code += number(parameters.hint_weight) + asm('OP_SPLIT')
-    if compact or sparse:
-        return bytes(code) + _compact_hint_decode(sparse=sparse, parameters=parameters)
+    if compact:
+        return bytes(code) + _compact_hint_decode(parameters)
     if parameters != ML_DSA_44:
         raise ValueError("historical hint decoder requires ML-DSA-44")
     code += asm('OP_0')
@@ -137,7 +128,7 @@ def hint_decode_script(*, compact=True, sparse=False, parameters=ML_DSA_44):
     return bytes(code)
 
 
-def _compact_hint_decode(*, sparse, parameters):
+def _compact_hint_decode(parameters):
     # Check the ordered unsigned endpoints and the unused tail of the index array.
     endpoint = asm('OP_1 OP_SPLIT OP_SWAP') + _UNSIGNED + asm('OP_SWAP')
     code = endpoint * (parameters.rows - 1) + _UNSIGNED
@@ -148,35 +139,28 @@ def _compact_hint_decode(*, sparse, parameters):
     code += asm('OP_ROLL OP_SWAP OP_SPLIT')
     code += asm('OP_SIZE OP_0 OP_SWAP OP_NUM2BIN OP_EQUALVERIFY OP_TOALTSTACK')
 
-    # [earlier endpoints, (msb), cursor, output, previous index, remaining].
+    # [earlier endpoints, msb, cursor, output, previous index, remaining].
     # Global indices increase across row boundaries, including empty rows.
     bitmap_bytes = parameters.rows * DEGREE // 8
-    if sparse:
-        code += asm('OP_0 OP_0')
-    else:
-        code += push(b'\x80' + bytes(bitmap_bytes - 1))
-        code += asm('OP_0 OP_0') + number(bitmap_bytes) + asm('OP_NUM2BIN')
+    code += push(b'\x80' + bytes(bitmap_bytes - 1))
+    code += asm('OP_0 OP_0') + number(bitmap_bytes) + asm('OP_NUM2BIN')
     code += asm('OP_1NEGATE OP_FROMALTSTACK')
     index = asm('OP_SIZE OP_0NOTEQUAL OP_IF OP_1 OP_SPLIT OP_SWAP') + _UNSIGNED
-    mask_slots = 0 if sparse else 1
-    index += asm('OP_4 OP_PICK') + number(6 + mask_slots) + asm('OP_PICK OP_GREATERTHANOREQUAL')
-    for depth in range(8, 8 + parameters.rows - 2):
-        index += asm('OP_5 OP_PICK') + number(depth + mask_slots)
+    index += asm('OP_4 OP_PICK OP_7 OP_PICK OP_GREATERTHANOREQUAL')
+    for depth in range(9, 9 + parameters.rows - 2):
+        index += asm('OP_5 OP_PICK') + number(depth)
         index += asm('OP_PICK OP_GREATERTHANOREQUAL OP_ADD')
     index += number(DEGREE) + asm('OP_MUL OP_ADD OP_DUP OP_3 OP_PICK OP_GREATERTHAN OP_VERIFY OP_ROT OP_DROP')
     index += asm('OP_DUP OP_2 OP_NUM2BIN')
-    if sparse:
-        index += asm('OP_3 OP_ROLL OP_SWAP OP_CAT')
-    else:
-        # Convert the global index to a big-endian shift count for a LSB-first bitmap.
-        index += push(b'\x07\x00') + asm('OP_XOR OP_BIN2NUM')
-        index += asm('OP_5 OP_PICK OP_SWAP OP_RSHIFT OP_3 OP_ROLL OP_OR')
+    # Convert the global index to a big-endian shift count for a LSB-first bitmap.
+    index += push(b'\x07\x00') + asm('OP_XOR OP_BIN2NUM')
+    index += asm('OP_5 OP_PICK OP_SWAP OP_RSHIFT OP_3 OP_ROLL OP_OR')
     index += asm('OP_ROT OP_ROT OP_SWAP')
     index += asm('OP_TOALTSTACK OP_TOALTSTACK OP_SWAP OP_1ADD OP_SWAP '
                  'OP_FROMALTSTACK OP_FROMALTSTACK OP_ENDIF')
     code += index * parameters.hint_weight
     code += asm('OP_2DROP OP_TOALTSTACK')
-    remaining = parameters.rows + int(not sparse)
+    remaining = parameters.rows + 1
     code += asm('OP_2DROP') * (remaining // 2) + asm('OP_DROP') * (remaining % 2)
     return code + asm('OP_FROMALTSTACK')
 
@@ -185,6 +169,9 @@ def _compact_hint_decode(*, sparse, parameters):
 def signature_decode_script(*, compact=True, signed_response=False, sparse_hints=False, packed_response=False,
                             parameters=ML_DSA_44):
     """Split a signature into c-tilde, checked z, and decoded hints."""
+    if packed_response and sparse_hints:
+        profile = int(parameters.name.removeprefix('ML-DSA-'))
+        return _signature_builder().emit('ml-dsa-decode-signature', b'', profile)
     if not packed_response and parameters != ML_DSA_44:
         raise ValueError("historical response decoder requires ML-DSA-44")
     code = asm('OP_SIZE') + number(parameters.signature_bytes) + asm('OP_NUMEQUALVERIFY')

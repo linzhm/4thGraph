@@ -43,7 +43,7 @@ bash sdk/verify.sh --interop p2pkh-r1 p2pkh-sm2
 
 各 Wallet Toolbox 实现派生出相同的 BRC-29 P2PKH 锁定脚本。4thGraph 生成签名请求，签名回调使用收款方的派生密钥。各 BSV SDK 根据模拟入金输出验签。浏览器包和移动端包均在 Node.js 中验证。[BRC-29 付款示例](../interop/python/payment.py)
 
-验证读取当前检出中各钱包项目的 `versions/index.json`，覆盖 `current` 版本和已登记的 `next` 候选版。4thGraph 钱包 API 复放付款或 Deferred 启用，chain-gang 校验交易输入，四种 BSV SDK 对照交易原始字节、outpoint 和交易 ID。用 `bash tools/verify_node.sh --profile raised -- bash sdk/verify.sh --interop` 可加跑 BSV Node 复核。[项目复放](../interop/python/projects.py) · [验证脚本](../verify.sh)
+验证读取各钱包项目的 `versions/index.json`。通常覆盖 `current` 版本和已登记的 `next` 候选版。ML-DSA 优先复放当前检出中与标准锁对应的候选版，未登记候选版时复放当前版。早期 ML-DSA 模板请从对应归档源码复放。4thGraph 钱包 API 复放付款或 Deferred 启用，chain-gang 校验交易输入，四种 BSV SDK 对照交易原始字节、outpoint 和交易 ID。用 `bash tools/verify_node.sh --profile raised -- bash sdk/verify.sh --interop` 可加跑 BSV Node 复核。[项目复放](../interop/python/projects.py) · [ML-DSA 源码版本](../../projects/ml-dsa/docs/developer.zh-CN.md#protocol) · [验证脚本](../verify.sh)
 
 <a name="wallet-workflow"></a>
 

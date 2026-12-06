@@ -4,22 +4,26 @@ from dataclasses import replace
 from hashlib import shake_256
 from itertools import product
 import os
+from pathlib import Path
 import unittest
 
 from challenge_script import sample_from_stream_script
 from check_chain_gang import _case
-from fips204 import CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, ML_DSA_65, ML_DSA_87, SAMPLE_IN_BALL_BYTES, _pack, _use_hint
-from hint_script import apply_hints_with_packed_nibbles_script, apply_hints_with_packed_rounding_script
-from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _LANE_BYTES, transform_script
-from polynomial import DEGREE, MODULUS, ntt
+from fourthgraph.wallet.ml_dsa.fips204 import (
+    CHALLENGE_SIGN_BYTES, ML_DSA_44, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, _pack, _use_hint,
+)
+from hint_script import _pack_high_digits, apply_hints_with_packed_nibbles_script, apply_hints_with_packed_rounding_script
+from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _expand_wire_response, _LANE_BYTES, transform_script
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, ntt
 from shake_script import shake256_script
 from signature_script import (
-    GAMMA1, HINT_ROWS, HINT_WEIGHT_LIMIT, RESPONSE_BITS, RESPONSE_COUNT, RESPONSE_NORM_LIMIT,
-    hint_decode_script, packed_response_check_script,
+    HINT_ROWS, HINT_WEIGHT_LIMIT, hint_decode_script, packed_response_check_script,
 )
 from fourthgraph.benchmark.validation import Node
 from fourthgraph.bsv.chain_gang import validate_at_heights
+from fourthgraph.bsv.pushtx import N, R
 from fourthgraph.bsv.script import asm, encode_num, number
+from fourthgraph.compiler.script.builder import ScriptBuilder
 
 
 # (transaction version, previous output creation height, spend height).
@@ -69,6 +73,23 @@ class BoundaryTests(unittest.TestCase):
             self.check_cases(number(width) + asm('OP_NUM2BIN'), cases,
                              rejection='OP_NUM2BIN failed, number does not fit the size')
 
+    def test_binding_der_keeps_minimal_positive_integers(self):
+        source = Path(__file__).resolve().parents[1] / 'forth' / 'payment-binding.fth'
+        binding = ScriptBuilder.from_file(source).emit('ml-dsa-binding-der', b'')
+        cases = []
+        for scalar in (0, 1, 127, 128, 255, 256, 1 << 247, N // 2, N // 2 + 1, N - 1):
+            digest = ((scalar - R) % N).to_bytes(32, 'big')
+            expected = None
+            if scalar:
+                low_s = min(scalar, N - scalar)
+                encoded = low_s.to_bytes((low_s.bit_length() + 7) // 8, 'big')
+                if encoded[0] & 0x80:
+                    encoded = b'\x00' + encoded
+                body = b'\x02\x20' + R.to_bytes(32, 'big') + bytes((2, len(encoded))) + encoded
+                expected = bytes((0x30, len(body))) + body
+            cases.append((f'binding DER scalar {scalar}', (digest,), expected))
+        self.check_cases(binding, cases)
+
     def test_ntt_rejects_noncanonical_or_out_of_range_coefficients(self):
         values = [MODULUS - 1] + [0] * (DEGREE - 2) + [MODULUS - 1]
         valid = _residues(values)
@@ -83,42 +104,77 @@ class BoundaryTests(unittest.TestCase):
         self.check_cases(transform_script(compact=True), cases)
 
     def test_packed_response_norm_and_length(self):
-        minimum = GAMMA1 - RESPONSE_NORM_LIMIT + 1
-        maximum = GAMMA1 + RESPONSE_NORM_LIMIT - 1
-        values = [minimum, maximum] * (RESPONSE_COUNT * DEGREE // 2)
-        valid = _pack(values, RESPONSE_BITS)
-        cases = [('inside both norm limits', (valid,), valid),
-                 ('truncated packed response', (valid[:-1],), None),
-                 ('oversized packed response', (valid + b'\x00',), None)]
-        positions = (0, 1, 63, 64, DEGREE - 1, DEGREE, len(values) - 1)
-        outside = (0, minimum - 1, maximum + 1, (1 << RESPONSE_BITS) - 1)
-        for index, value in product(positions, outside):
-            changed = values.copy()
-            changed[index] = value
-            cases.append((f'response value {value} at {index}', (_pack(changed, RESPONSE_BITS),), None))
-        self.check_cases(packed_response_check_script(), cases)
+        for parameters in PARAMETER_SETS:
+            minimum = parameters.beta + 1
+            maximum = parameters.gamma1 + parameters.response_norm_limit - 1
+            bits = parameters.response_bits
+            count = parameters.columns * DEGREE
+            values = [minimum, maximum] * (count // 2)
+            valid = _pack(values, bits)
+            reverse = _pack([maximum, minimum] * (count // 2), bits)
+            cases = [('inside both norm limits', (valid,), valid),
+                     ('reverse alternating bounds', (reverse,), reverse),
+                     ('truncated packed response', (valid[:-1],), None),
+                     ('oversized packed response', (valid + b'\x00',), None)]
+            positions = (0, 1, 63, 64, DEGREE - 1, DEGREE, count - 1)
+            outside = (0, minimum - 1, maximum + 1, (1 << bits) - 1)
+            for index, value in product(positions, outside):
+                changed = values.copy()
+                changed[index] = value
+                cases.append((f'response value {value} at {index}', (_pack(changed, bits),), None))
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(packed_response_check_script(parameters), cases)
 
     def test_hint_wire_endpoints_padding_and_order(self):
-        empty = bytes(HINT_WEIGHT_LIMIT + HINT_ROWS)
-        max_indices = range(DEGREE - HINT_WEIGHT_LIMIT, DEGREE)
-        valid_max = bytes(max_indices) + bytes((0, 0, 0, HINT_WEIGHT_LIMIT))
-        across_rows = b'\xff\xff' + bytes(HINT_WEIGHT_LIMIT - 2) + bytes((1, 1, 1, 2))
-        cases = [
-            ('empty hints', (empty,), b''),
-            ('highest weight and last index', (valid_max,), _indices(3 * DEGREE + i for i in max_indices)),
-            ('same byte index in different rows', (across_rows,), _indices((DEGREE - 1, 4 * DEGREE - 1))),
-            ('hint vector too short', (empty[:-1],), None),
-            ('hint vector too long', (empty + b'\x00',), None),
-        ]
-        bad_endpoints = ((0, 0, 0, HINT_WEIGHT_LIMIT + 1), (0, 0, 0, 255), (1, 0, 0, 0))
-        for endpoints in bad_endpoints:
-            cases.append((f'out of range endpoints {endpoints}', (bytes(HINT_WEIGHT_LIMIT) + bytes(endpoints),), None))
-        for label, used in (('duplicate index', b'\xff\xff'), ('descending indices', b'\xff\xfe')):
-            cases.append((label, (used + bytes(HINT_WEIGHT_LIMIT - 2) + bytes((2, 2, 2, 2)),), None))
-        for padding in (1, 0x80):
-            cases.append((f'nonzero padding byte {padding}',
-                          (bytes(HINT_WEIGHT_LIMIT - 1) + bytes((padding,)) + bytes(HINT_ROWS),), None))
-        self.check_cases(hint_decode_script(sparse=True), cases)
+        for parameters in PARAMETER_SETS:
+            rows, weight = parameters.rows, parameters.hint_weight
+            empty = bytes(weight + rows)
+            max_indices = range(DEGREE - weight, DEGREE)
+            first_row_max = bytes(max_indices) + bytes((weight,)) * rows
+            valid_max = bytes(max_indices) + bytes(rows - 1) + bytes((weight,))
+            across_rows = b'\xff\xff' + bytes(weight - 2) + bytes((1,)) * (rows - 1) + b'\x02'
+            zero_first = bytes(weight) + b'\x01' * rows
+            odd_count = b'\x00\xff\x00' + bytes(weight - 3) + b'\x02' * (rows - 1) + b'\x03'
+            descending_last = bytes(range(weight - 1)) + b'\x00' + bytes(rows - 1) + bytes((weight,))
+            cases = [
+                ('empty hints', (empty,), b''),
+                ('single zero index', (zero_first,), _indices((0,))),
+                ('highest weight in the first row', (first_row_max,), _indices(max_indices)),
+                ('highest weight and last index', (valid_max,), _indices((rows - 1) * DEGREE + i for i in max_indices)),
+                ('same byte index in different rows', (across_rows,), _indices((DEGREE - 1, rows * DEGREE - 1))),
+                ('odd index count across empty rows', (odd_count,), _indices((0, DEGREE - 1, (rows - 1) * DEGREE))),
+                ('last occupied index breaks order', (descending_last,), None),
+                ('hint vector too short', (empty[:-1],), None),
+                ('hint vector too long', (empty + b'\x00',), None),
+            ]
+            bad_endpoints = (bytes(rows - 1) + bytes((weight + 1,)), bytes(rows - 1) + b'\xff',
+                             b'\x01' + bytes(rows - 1))
+            for endpoints in bad_endpoints:
+                cases.append((f'out of range endpoints {endpoints}', (bytes(weight) + endpoints,), None))
+            for label, used in (('duplicate index', b'\xff\xff'), ('descending indices', b'\xff\xfe')):
+                cases.append((label, (used + bytes(weight - 2) + b'\x02' * rows,), None))
+            for padding in (1, 0x80):
+                cases.append((f'nonzero padding byte {padding}',
+                              (bytes(weight - 1) + bytes((padding,)) + bytes(rows),), None))
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(hint_decode_script(sparse=True, parameters=parameters), cases)
+
+    def test_expanded_response_at_bit_and_polynomial_boundaries(self):
+        for parameters in PARAMETER_SETS:
+            bits = parameters.response_bits
+            mask = (1 << bits) - 1
+            count = parameters.columns * DEGREE
+            values = [(0x9E3779B9 * index) & mask for index in range(count)]
+            for index in (0, 1, 2, 3, 127, 128, DEGREE - 1, DEGREE, count - 1):
+                values[index] = mask if index % 2 else 0
+            cases = [
+                ('diverse coefficients across byte and polynomial boundaries', (_pack(values, bits),),
+                 _residues(mask ^ value for value in values)),
+                ('largest complemented coefficients', (bytes(parameters.response_bytes),),
+                 _residues([mask] * count)),
+            ]
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(_expand_wire_response(parameters), cases)
 
     def test_sparse_hint_index_and_split_bounds(self):
         count = HINT_ROWS * DEGREE
@@ -133,13 +189,15 @@ class BoundaryTests(unittest.TestCase):
                  ('long residue vector', (residues + b'\x00', last_hint), None)]
         kernel = apply_hints_with_packed_rounding_script()
         self.check_cases(kernel, cases)
-        for indices, reason in (((-count, -1), 'n negative'), ((count, (1 << 15) - 1), 'n out of range')):
-            cases = [(f'sparse index {index} out of bounds', (residues, _indices((index,))), None)
-                     for index in indices]
-            self.check_cases(kernel, cases, rejection=f'OP_SPLIT failed, {reason}')
+        cases = [(f'sparse index {index} does not fit a global index', (residues, _indices((index,))), None)
+                 for index in (-count, -1, 2048, (1 << 15) - 1)]
+        self.check_cases(kernel, cases)
+        cases = [(f'sparse index {index} exceeds the residue vector', (residues, _indices((index,))), None)
+                 for index in (count, 2047)]
+        self.check_cases(kernel, cases, rejection='OP_SPLIT failed, n out of range')
 
-    def test_packed_nibbles_at_rounding_and_chunk_boundaries(self):
-        for parameters in (ML_DSA_65, ML_DSA_87):
+    def test_packed_high_parts_at_rounding_and_row_boundaries(self):
+        for parameters in PARAMETER_SETS:
             count = parameters.rows * DEGREE
             gamma2 = parameters.gamma2
             boundaries = sorted({
@@ -149,7 +207,7 @@ class BoundaryTests(unittest.TestCase):
                 if 0 <= edge + offset < MODULUS
             })
             # Cycle through the boundaries with differing neighboring lanes.
-            # Hints on both sides of a chunk and row boundary exercise wrapping.
+            # Hints at different packing block positions exercise wrapping.
             values = [boundaries[index % len(boundaries)] for index in range(count)]
             indices = frozenset((0, 3, 4, 63, 64, 255, 256, count - 1))
             cases = []
@@ -158,20 +216,43 @@ class BoundaryTests(unittest.TestCase):
                                   for index, value in enumerate(values)], parameters.high_bits)
                 cases.append((f"{parameters.name} with {len(hints)} hints",
                               (_residues(values), _indices(sorted(hints))), expected))
-            self.check_cases(apply_hints_with_packed_nibbles_script(parameters), cases)
+            kernel = (apply_hints_with_packed_rounding_script() if parameters == ML_DSA_44
+                      else apply_hints_with_packed_nibbles_script(parameters))
+            self.check_cases(kernel, cases)
+
+    def test_high_digit_packing_across_all_rows(self):
+        for parameters in PARAMETER_SETS:
+            count = parameters.rows * DEGREE
+            maximum = parameters.high_modulus - 1
+            varied = [(29 * index + 7 * (index // DEGREE) + index // 4) % parameters.high_modulus
+                      for index in range(count)]
+            cases = [
+                ('distinct digits across all rows', (_residues(varied),), _pack(varied, parameters.high_bits)),
+                ('highest digits across all rows', (_residues([maximum] * count),),
+                 _pack([maximum] * count, parameters.high_bits)),
+            ]
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(_pack_high_digits(parameters), cases)
 
     def test_sampler_exhaustion_and_length(self):
         signs = b'\xff' * CHALLENGE_SIGN_BYTES
         candidate_count = SAMPLE_IN_BALL_BYTES - CHALLENGE_SIGN_BYTES
-        draws = b'\xff' * (candidate_count - CHALLENGE_WEIGHT) + bytes(range(CHALLENGE_WEIGHT))
-        valid = signs + draws
-        expected = b'\x81' * CHALLENGE_WEIGHT + bytes(DEGREE - CHALLENGE_WEIGHT)
-        cases = [('last available draw is accepted', (valid,), expected),
-                 ('missing final selection', (signs + b'\xff' + draws[:-1],), None),
-                 ('no acceptable draw', (signs + b'\xff' * candidate_count,), None),
-                 ('truncated SHAKE prefix', (valid[:-1],), None),
-                 ('oversized SHAKE prefix', (valid + b'\x00',), None)]
-        self.check_cases(sample_from_stream_script(signed=True, search=True, find_by_borrow=True), cases)
+        for parameters in PARAMETER_SETS:
+            weight = parameters.challenge_weight
+            draws = b'\xff' * (candidate_count - weight) + bytes(range(weight))
+            valid = signs + draws
+            expected = b'\x81' * weight + bytes(DEGREE - weight)
+            expected_max = b'\x81' * (weight - 1) + bytes(DEGREE - weight) + b'\x81'
+            cases = [('last available draw is accepted', (valid,), expected),
+                     ('last selection accepts 255', (valid[:-1] + b'\xff',), expected_max),
+                     ('missing final selection', (signs + b'\xff' + draws[:-1],), None),
+                     ('stream exhausted after first selection', (signs + b'\x00' + b'\xff' * (candidate_count - 1),), None),
+                     ('no acceptable draw', (signs + b'\xff' * candidate_count,), None),
+                     ('truncated SHAKE prefix', (valid[:-1],), None),
+                     ('oversized SHAKE prefix', (valid + b'\x00',), None)]
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(sample_from_stream_script(signed=True, search=True, find_by_borrow=True,
+                                                          parameters=parameters), cases)
 
     def test_shake_checks_rate_boundary_length(self):
         message = bytes(range(136))

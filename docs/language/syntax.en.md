@@ -146,9 +146,63 @@ bytes-param: padding 120 ;
   --bind-bytes padding="$(python3 -c 'print("1f" + "00" * 118 + "80")')"
 ```
 
+<a name="stack-compaction"></a>
+
+`bsv-compact-stack ( script -- script )` is an opt-in `ScriptBuilder` word. At build time it rewrites supported stack operations in the Script accumulator into shorter sequences with the same stack effect and minimum input depth.
+
+Start the fragment with `bsv-empty`, compact it, and then append it with `bsv-cat-code`. This example appends one `OP_2DROP`.
+
+```forth
+: append-drop-pair ( script -- script )
+    bsv-empty op-drop op-drop bsv-compact-stack bsv-cat-code ;
+```
+
+The compiler rejects linked fragments and fragments containing signature-sensitive opcodes such as `OP_CHECKSIG` and `OP_CODESEPARATOR`. A plain fragment can include opaque placeholder opcodes. Record link spans after compaction so they refer to the final byte offsets. Derive sighash inputs and signing metadata from the final assembled Script.
+
+ScriptBuilder words may begin with `{ input-names | locals -- }`. The names bind the declared inputs in order. Optional locals start at zero for `cell` and empty for `name:bytes` or `name:script`. A local name reads its value and `to name` replaces it with a value of the same type. An initial `{ -- }` keeps inputs on the data stack. In these words, `limit start do ... loop` and `?do ... loop` accept bounds computed during the build, preserve the loop body's stack types, and use `i` and `j` for loop indices. The compiler executes the locals and loops during the build.
+
 Operations use postfix notation (RPN). `2 3 +` pushes both values, then `+` consumes them and leaves `5`. `+`, `-`, and `*` use wrapping 64-bit `cell` arithmetic. `=`, `<`, and `>` produce Forth flags. Use `u32+` for unsigned 32-bit addition and `int+`, `int-`, and `int*` for ScriptNum arithmetic. For byte strings, `bytes-cat` concatenates and `bytes=` compares. `OP_SIZE` preserves the input and leaves its length. `OP_SPLIT` consumes the input and offset and leaves two pieces. [Language semantics (Chinese)](specification.md)
 
 When equality of two witness values is the sole spending condition, pass the `OP_EQUAL` result to a terminal `verify`. If the values differ, the result is `0` and the spend fails. This lock compiles to a single `OP_EQUAL` instruction.
+
+<a name="byte-kernels"></a>
+
+### Fixed-width Script construction
+
+These `ScriptBuilder` words take layout parameters at build time. The calling Forth verifier establishes the runtime byte widths and numeric bounds.
+
+| Word and build stack effect | Lowering |
+| --- | --- |
+| `bsv-rotl-bits ( script cell cell -- script )` | Rotate the top byte string left. Supply its positive byte width and the bit count, which is reduced modulo the bit width. The compiler uses a split and concatenation for byte-aligned rotations and chooses the shorter shift encoding for other counts. |
+| `bsv-push-constant ( script bytes -- script )` | Append code that pushes the exact compile-time bytes. The compiler compares a minimal literal, numeric padding, repeated fragments, and splits for short constants. Numeric padding keeps the consumed Script number within the default post-Genesis relay width. |
+| `bsv-xor-mask ( script bytes -- script )` | XOR the top byte string with a constant mask of the same width. The compiler compares a literal, an eligible padded ScriptNum, and code limited to the nonzero span. A zero mask leaves the input in place. |
+| `bsv-interleave-bytes ( script cell -- script )` | Consume a high-byte column beneath a low-byte column on the main stack. Each column contains at most `N` bytes. The result has `N` little-endian byte pairs, with missing entries filled with zero. `N` must be a power of two from 1 through 262,144. The largest temporary item is `4N` bytes. |
+| `bsv-positive-lane-bias ( bytes cell cell -- bytes )` | Take an unsigned, nonempty big-endian magnitude bound `B`, a positive modulus `q`, and a lane width `w` from 1 through 750,000 bytes. Compute a multiple of `q` whose offset of the interval `[-B, B]` has a nonzero, sign-clear high byte throughout. Return that offset as `w` big-endian bytes, or fail the build if it cannot fit. The caller establishes the bound for each runtime lane. |
+
+```forth
+REQUIRE BSV
+: rotate-mask ( -- script )
+    bsv-empty 4 9 bsv-rotl-bits
+    bytes-hex 00008000 bsv-xor-mask ;
+```
+
+Build with `4thg build example.fth --kind script-builder --entry rotate-mask`. The resulting Script consumes and produces one four-byte value. The standard library also provides `script-push-tiled ( script bytes cell -- script )` in `stdlib/script-fragments.fth` to emit a constant byte string repeated a positive number of times.
+
+<a name="wasm-target"></a>
+
+### WASM target
+
+A file for `4thg build --kind wasm` declares each word's stack effect and lists public words with `export`. `REQUIRE` loads relative Forth modules. The compiler checks stack depth across word calls, conditional branches, and loop back edges.
+
+```forth
+: sum-bytes ( address length -- sum ) { address length -- }
+    0 length 0 ?do address i + c@ + loop ;
+export sum-bytes
+```
+
+Cells are 64-bit. The target supports locals and `to`, `if ... else ... then`, `begin ... while ... repeat`, `begin ... until`, and `do` or `?do ... loop`. For an empty counted range use `?do`, which skips an equal start and limit. Static storage uses `create name N allot` or cell initializers such as `create table 3 , 5 ,`. Memory words include `@`, `!`, `c@`, `c!`, `move`, `fill`, and `erase`.
+
+Build with `4thg build example.fth --kind wasm --output build`. The compiler emits `contract.wasm`, `abi.json`, and `manifest.json`. The ABI lists the ordered parameters and results as i64 cells. `input-base` is the first byte available for caller data and `memory-size` is the current linear-memory size in bytes. Reserve lower addresses for the module. Each exported word defines and checks the buffer ranges it accepts. [Executable ML-DSA example](../../projects/ml-dsa/docs/developer.en.md#forth-wasm)
 
 ```forth
 REQUIRE BSV

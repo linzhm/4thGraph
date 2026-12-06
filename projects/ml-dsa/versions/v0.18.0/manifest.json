@@ -1,0 +1,11 @@
+{
+  "version": "0.18.0",
+  "previous": "0.17.0",
+  "artifacts": ["templates/ml-dsa-44.zlib", "templates/ml-dsa-65.zlib", "templates/ml-dsa-87.zlib"],
+  "fixtures": [],
+  "evidence": ["measurements.json", "funded.json"],
+  "payment_profiles": ["pure-ml-dsa-44", "pure-ml-dsa-65", "pure-ml-dsa-87"],
+  "integration": "docs/sdk.en.md",
+  "build": "PYTHONPATH=src:projects/ml-dsa/reference python projects/ml-dsa/reference/generate_payment_templates.py",
+  "verify": "PYTHONPATH=projects/ml-dsa/reference bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference"
+}

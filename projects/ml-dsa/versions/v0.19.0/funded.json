@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "profile": "default",
+  "bsv_node_version": 101020300,
+  "project": "ml-dsa",
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "script_lab_commit": "5044cd06b2afc0b9496f3aa0dbb59d5f44eb5a79",
+  "common_consensus_options": {
+    "genesisactivationheight": 1,
+    "chronicleactivationheight": 2,
+    "excessiveblocksize": 1000000000,
+    "maxstackmemoryusageconsensus": 100000000
+  },
+  "minminingtxfee": "0.000005",
+  "spend_fee_sats": 1500000,
+  "cases": {
+    "ml-dsa/pure-ml-dsa-44/41": {
+      "funding": {
+        "txid": "ada88984a857628462e363b26e3ad8a4e09b49175ac65c1d1903230790e3f8d8",
+        "bytes": 457122,
+        "mempool": true,
+        "mined": true,
+        "block": "6052063640cd6cdf09826dae31b549da82189fb4a6efc9ed09085f95937fc6a2",
+        "height": 102
+      },
+      "turnover": {
+        "txid": "02f015538b3baa6fcd9b897c47c0a4f170de167c7a5db8206dabd538f67ce6af",
+        "bytes": 462248,
+        "mempool": true,
+        "mined": true,
+        "block": "3cb8007e61424b3f0b80eec197389c14d75b6ff86747be3355dff7177319a298",
+        "height": 103
+      },
+      "exit": {
+        "txid": "9780ee1516d040ce480644294d4375bacc27dace240083f25fbfe8b1640c29eb",
+        "bytes": 5340,
+        "mempool": true,
+        "mined": true,
+        "block": "575fced93746fb6b038739b56f9e482cd6bd71f6f3f5c6e72de9fd915930b7be",
+        "height": 104
+      }
+    },
+    "ml-dsa/pure-ml-dsa-44/61": {
+      "funding": {
+        "txid": "3046826e263360b3352667132eb80aec44947a1b8b2c6f2f245e9ea25b9e9a83",
+        "bytes": 457181,
+        "mempool": true,
+        "mined": true,
+        "block": "330cfdcd015ce4b668472ba2b551d2cedc783b1ab7379ff81d5b53993cde3c95",
+        "height": 105
+      },
+      "turnover": {
+        "txid": "acfb6938e86bf4e0ec63aca3233ed0d6d6c723ec9034a4c567f6750c5fdd0a12",
+        "bytes": 695355,
+        "mempool": true,
+        "mined": true,
+        "block": "069b710ea110942adb15a58bbd9699090d12789a48f11270b5be3695d5b2e49d",
+        "height": 106
+      },
+      "exit": {
+        "txid": "6e45d49d402ae91584ec7bca4f1b888317494a7ca0b812b19a064cb035c86e6b",
+        "bytes": 5310,
+        "mempool": true,
+        "mined": true,
+        "block": "76fbf2f36394de26e0febe521742bb9ee958cf7843ea6a73f111756f927eed1d",
+        "height": 107
+      }
+    },
+    "ml-dsa/pure-ml-dsa-65/41": {
+      "funding": {
+        "txid": "4e86bcf50d25bfbdfa0b1f97903fc75e97f64b9d29f5055520c70fedd5ebfc08",
+        "bytes": 551465,
+        "mempool": true,
+        "mined": true,
+        "block": "58a2aaa034f89e71dfb5c73f31fdcbd79aa11b5247907fcd3958d37d5403a610",
+        "height": 108
+      },
+      "turnover": {
+        "txid": "0e88e9846fb2a5258f28b0684e1d6aecf8a1551cd14075b02d08e1be20ec8fb0",
+        "bytes": 558309,
+        "mempool": true,
+        "mined": true,
+        "block": "389bf3b135655ff7fea622e711157825ee683078425f0286d4978becf9441fdb",
+        "height": 109
+      },
+      "exit": {
+        "txid": "5fa13e4fb071d282e2d363b18225ceb58934f16e1585e72347941374cfca413c",
+        "bytes": 7118,
+        "mempool": true,
+        "mined": true,
+        "block": "473a6a173ac7681d0f5998fb95461ce0d06ae1a1417cf82410d4f446b4f22053",
+        "height": 110
+      }
+    },
+    "ml-dsa/pure-ml-dsa-65/61": {
+      "funding": {
+        "txid": "bf39276a3b4a973ece3f9422b35a59377571882c60ff5bf1f4fd62a8438cad4b",
+        "bytes": 551467,
+        "mempool": true,
+        "mined": true,
+        "block": "550669e42f2ba6ed38aa2afc77da6ca98a635a6e2181b9e832af157426e23882",
+        "height": 111
+      },
+      "turnover": {
+        "txid": "0ce5e60163440fb04138d480b596f3d7bc15bc821490b260e5ee8a2260570a84",
+        "bytes": 933701,
+        "mempool": true,
+        "mined": true,
+        "block": "0372e01474c9d637d6286dd475e09f1a907a55c1e304c0a2d143ca822db7eb4d",
+        "height": 112
+      },
+      "exit": {
+        "txid": "468d01004bf92d1dc951d338e49fb77e16d2cc91ab04731d6144f84a834731d6",
+        "bytes": 7086,
+        "mempool": true,
+        "mined": true,
+        "block": "576c37bd84dabb5aaf21e905dd88c7722fbd3641898921ad89ec2f89275fe17c",
+        "height": 113
+      }
+    },
+    "ml-dsa/pure-ml-dsa-87/41": {
+      "funding": {
+        "txid": "0abc68214540b446113106cf301a8871bd60ebe6f046527da351b5a654d2fb62",
+        "bytes": 750988,
+        "mempool": true,
+        "mined": true,
+        "block": "354f99a3287c5c8d5d7d6e97dec9e53bf5494af4e9703d749cfd26d57c4f220f",
+        "height": 114
+      },
+      "turnover": {
+        "txid": "37d34c11299484557d514748f8057fc5762beeea42e7229b6af3087ddbd11b3f",
+        "bytes": 760481,
+        "mempool": true,
+        "mined": true,
+        "block": "398b93600a3fbeae13b7e3238c8e54e96566868fbd77740a6ea68dfafb240dd9",
+        "height": 115
+      },
+      "exit": {
+        "txid": "98c2a486ae007988ce110fd3173f996afd9034fecf201c6c3b602c9805caa2bb",
+        "bytes": 9754,
+        "mempool": true,
+        "mined": true,
+        "block": "37432d5c903d9031d3064de67a88ce074f357f19504ab854fb8ab380a6d51a1d",
+        "height": 116
+      }
+    },
+    "ml-dsa/pure-ml-dsa-87/61": {
+      "funding": {
+        "txid": "980ccbdecb2264d0915754586aa5f59f6dd503be5461b60a1e5c966f8c5eb5fc",
+        "bytes": 751002,
+        "mempool": true,
+        "mined": true,
+        "block": "59004c3680ce5d7ce2c1c9e93518aecf6de502627bfd35610e8ed95dc13f5529",
+        "height": 117
+      },
+      "turnover": {
+        "txid": "cd28949f503e66bbf53e9069294cea78831e5a4ad6e46c48ad5dd3edf165f2c6",
+        "bytes": 1374211,
+        "mempool": true,
+        "mined": true,
+        "block": "20ad9721b0be8ede1e30637550dd9132d24abb61f5eb2d951794783c9c71d53b",
+        "height": 118
+      },
+      "exit": {
+        "txid": "8c8fe79c23430175c1c8f45221186a5e8ae274f3f600a0f378348643fbfd6e3d",
+        "bytes": 9722,
+        "mempool": true,
+        "mined": true,
+        "block": "44d2e1e4c19ab86502c0c6670af3415b56f87a796f022a3f81b6e9018e9cfe3e",
+        "height": 119
+      }
+    }
+  }
+}

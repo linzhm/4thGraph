@@ -1,13 +1,15 @@
 """Check the bounded ML-DSA challenge sampler against the FIPS reference."""
 
+from pathlib import Path
 import unittest
 
 from challenge_script import sample_from_stream_script, sample_in_ball_script
-from fips204 import CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, SAMPLE_IN_BALL_BYTES, sample_challenge
-from polynomial import DEGREE, MODULUS
+from fourthgraph.wallet.ml_dsa.fips204 import CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, sample_challenge
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.script import asm, push
 from fourthgraph.bsv.transaction import Input, Output, Transaction
+from fourthgraph.compiler.api import BuildRequest, build
 from tx_engine import Context, Script
 
 
@@ -31,6 +33,22 @@ class ChallengeScriptTests(unittest.TestCase):
                 validate_at_heights(spend, (parent,), **args)
         else:
             validate_at_heights(spend, (parent,), **args)
+
+    def test_standalone_forth_build_matches_sampler(self):
+        source = Path(__file__).resolve().parents[1] / "forth" / "sample-in-ball.fth"
+        measured = (
+            (3260, "a73c0d348861c77307b7957ecf8089c2545f42d3192c9ca6bec8e7c01cc35062"),
+            (4090, "1b543436d0934eb93608f23c4274198d54fde8b5e4620b948a65ebbf85b2374b"),
+            (5003, "d6d19d5ef2aaf8df917f8e8567abcad0c8cabc49a16671aa4d16b40213e530b3"),
+        )
+        for profile, (size, digest) in zip(PARAMETER_SETS, measured, strict=True):
+            with self.subTest(profile=profile.name):
+                entry = f"ml-dsa-sample-stream-{profile.name.rsplit('-', 1)[1]}"
+                artifact = build(BuildRequest(source, entry=entry, kind="script-builder"))["artifact"]
+                self.assertEqual((artifact["script_bytes"], artifact["script_sha256"]), (size, digest))
+                self.assertEqual(bytes.fromhex(artifact["script_hex"]), sample_from_stream_script(
+                    signed=True, search=True, find_by_borrow=True, parameters=profile,
+                ))
 
     def test_challenge_matches_fips_204_across_chronicle(self):
         script = sample_in_ball_script(signed=True, search=True, vector_bytes=True,
@@ -56,15 +74,34 @@ class ChallengeScriptTests(unittest.TestCase):
                 self.check(script, stream[:-1], None)
 
     def test_search_skips_one_above_each_selection_index(self):
-        first = DEGREE - CHALLENGE_WEIGHT
-        draws = b''.join(bytes((i + 1, i)) for i in range(first, DEGREE - 1)) + b'\xff'
-        stream = (b'\x55' * CHALLENGE_SIGN_BYTES + draws).ljust(SAMPLE_IN_BALL_BYTES, b'\x00')
-        coefficients = [0] * first + [(-1 if i % 2 == 0 else 1) for i in range(CHALLENGE_WEIGHT)]
-        code = push(stream) + sample_from_stream_script(signed=True, search=True, find_by_borrow=True)
-        code += push(pack(coefficients, signed=True)) + asm('OP_EQUAL')
-        script = Script()
-        script.append_data(code)
-        self.assertTrue(Context(script=script, tx_version=1).evaluate())
+        for parameters in PARAMETER_SETS:
+            with self.subTest(parameters=parameters.name):
+                first = DEGREE - parameters.challenge_weight
+                draws = b''.join(bytes((i + 1, i)) for i in range(first, DEGREE - 1)) + b'\xff'
+                stream = (b'\x55' * CHALLENGE_SIGN_BYTES + draws).ljust(SAMPLE_IN_BALL_BYTES, b'\x00')
+                coefficients = [0] * first + [(-1 if i % 2 == 0 else 1) for i in range(parameters.challenge_weight)]
+                code = push(stream) + sample_from_stream_script(
+                    signed=True, search=True, find_by_borrow=True, parameters=parameters,
+                )
+                code += push(pack(coefficients, signed=True)) + asm('OP_EQUAL')
+                script = Script()
+                script.append_data(code)
+                self.assertTrue(Context(script=script, tx_version=1).evaluate())
+
+    def test_repeated_draw_moves_the_previous_coefficient(self):
+        stream = b'\x55' * CHALLENGE_SIGN_BYTES + bytes(SAMPLE_IN_BALL_BYTES - CHALLENGE_SIGN_BYTES)
+        for parameters in PARAMETER_SETS:
+            with self.subTest(parameters=parameters.name):
+                signs = [-1 if index % 2 == 0 else 1 for index in range(parameters.challenge_weight)]
+                first = DEGREE - len(signs)
+                coefficients = [0] * DEGREE
+                coefficients[0] = signs[-1]
+                coefficients[first + 1:] = signs[:-1]
+                script = sample_from_stream_script(signed=True, search=True, find_by_borrow=True,
+                                                   parameters=parameters)
+                expected = pack(coefficients, signed=True)
+                self.check(script, stream, expected, version=1, creation=1, height=2)
+                self.check(script, stream, expected)
 
 
 if __name__ == '__main__':

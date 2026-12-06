@@ -55,7 +55,7 @@ The input contract for both words requires `abs(n) ≤ 360000` and `1 ≤ d ≤ 
 
 The two independent [calculator](../../projects/workflow-examples/exact-exp/calculator.fth) and [caller](../../projects/workflow-examples/exact-exp/independent.fth) sources import this same library. The tests exercise the 4thGraph source evaluator, generated Script replayed by chain-gang, and Gforth when the respective dependencies are installed. Chain-gang replay is not a test against an actual BSV node. They test changing runtime inputs without recompiling the selected word; the input operation and profile remain fixed. A caller that needs authorization, transaction binding, canonical witness encoding or a checked expected output must add those constraints: the arithmetic words alone do not authenticate a transaction or enforce a particular claim.
 
-The library does not provide arbitrary expressions, an approximate `exp`/`ln` numerical evaluator, a circuit or a WASM exponential/logarithm artifact. The current toolchain does not provide a general Forth-to-WASM backend. Compilation or simulation does not establish a network deployment or a consensus validation result.
+The library does not provide arbitrary expressions, an approximate `exp`/`ln` numerical evaluator, a circuit or a WASM exponential/logarithm artifact. Its exact arithmetic uses the Script target. Compilation or simulation does not establish a network deployment or a consensus validation result.
 
 Run the focused tests from the repository root:
 

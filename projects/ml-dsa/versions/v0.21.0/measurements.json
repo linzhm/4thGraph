@@ -1,0 +1,276 @@
+{
+  "baseline_commit": "6d8144722971b02eb58bcab020b9631581014d7a",
+  "build_manifest_sha256": "04a3c9c9158a4fb50b07970d8f07debaa19f061534073f68e04f800eb8363567",
+  "bsv_node_version": 101020300,
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "python_version": "3.12.14",
+  "openssl_version": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+  "acvp_commit": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+  "synthetic_profile": "raised",
+  "artifacts": {
+    "ML-DSA-44": {
+      "artifact_bytes": 11015,
+      "script_bytes": 197936,
+      "template_sha256": "d57f6fc1245f8b6d3a6867111aac1bae69db8996849ac042a524e517b47d7db9",
+      "operand_slots": 5121,
+      "key_header_bytes": 1372
+    },
+    "ML-DSA-65": {
+      "artifact_bytes": 11412,
+      "script_bytes": 231240,
+      "template_sha256": "fe9063a8d40a80f530f2d471112c9fe12ce9c176678b1d7db27566993e3971eb",
+      "operand_slots": 9217,
+      "key_header_bytes": 2012
+    },
+    "ML-DSA-87": {
+      "artifact_bytes": 12198,
+      "script_bytes": 304257,
+      "template_sha256": "3ed210258b6df81dd030b3b102e7c6e463180e5b5d027e3dbf1d0102a184fa18",
+      "operand_slots": 16385,
+      "key_header_bytes": 2652
+    }
+  },
+  "compiler": {
+    "word": "bsv-compact-stack",
+    "challenge_script_bytes": {
+      "ML-DSA-44": {
+        "before": 213783,
+        "after": 212805,
+        "saved": 978
+      },
+      "ML-DSA-65": {
+        "before": 259346,
+        "after": 258367,
+        "saved": 979
+      },
+      "ML-DSA-87": {
+        "before": 354065,
+        "after": 352882,
+        "saved": 1183
+      }
+    }
+  },
+  "components": {
+    "payment_script_bytes": {
+      "ML-DSA-44": {
+        "decode_signature": 497,
+        "sample_challenge": 23375,
+        "verify_equation": 105725,
+        "apply_hints": 3830,
+        "hash_mu": 10111,
+        "hash_challenge": 70159,
+        "authorization": 126,
+        "input_binding": 409,
+        "payment_lock": 214717
+      },
+      "ML-DSA-65": {
+        "decode_signature": 548,
+        "sample_challenge": 24205,
+        "verify_equation": 151398,
+        "apply_hints": 2839,
+        "hash_mu": 10111,
+        "hash_challenge": 70159,
+        "authorization": 126,
+        "input_binding": 409,
+        "payment_lock": 260919
+      },
+      "ML-DSA-87": {
+        "decode_signature": 595,
+        "sample_challenge": 25118,
+        "verify_equation": 224315,
+        "apply_hints": 3667,
+        "hash_mu": 10111,
+        "hash_challenge": 90173,
+        "authorization": 126,
+        "input_binding": 409,
+        "payment_lock": 356074
+      }
+    }
+  },
+  "templates": {
+    "pure-ml-dsa-44": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 434726,
+          "3x2": 437361,
+          "2x3": 649447
+        },
+        "extra_input_bytes": 2635,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 214721,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 429620,
+            "exit": 5340
+          },
+          "turnover": {
+            "funding": 429612,
+            "turnover": 434725,
+            "exit": 5340
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 434960,
+          "turnover": 869677
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 664236,
+          "3x2": 782579,
+          "2x3": 968837
+        },
+        "extra_input_bytes": 118343,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 304601,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 429618,
+            "exit": 5308
+          },
+          "turnover": {
+            "funding": 429614,
+            "turnover": 665336,
+            "exit": 5308
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 434926,
+          "turnover": 1100258
+        }
+      }
+    },
+    "pure-ml-dsa-65": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 528937,
+          "3x2": 532451,
+          "2x3": 789869
+        },
+        "extra_input_bytes": 3514,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 260932,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 522040,
+            "exit": 7118
+          },
+          "turnover": {
+            "funding": 522035,
+            "turnover": 528939,
+            "exit": 7118
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 529158,
+          "turnover": 1058092
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 902130,
+          "3x2": 1092024,
+          "2x3": 1324579
+        },
+        "extra_input_bytes": 189894,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 422449,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 522050,
+            "exit": 7086
+          },
+          "turnover": {
+            "funding": 522049,
+            "turnover": 901331,
+            "exit": 7086
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 529136,
+          "turnover": 1430466
+        }
+      }
+    },
+    "pure-ml-dsa-87": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 721824,
+          "3x2": 726668,
+          "2x3": 1077903
+        },
+        "extra_input_bytes": 4844,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 356079,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 712316,
+            "exit": 9754
+          },
+          "turnover": {
+            "funding": 712276,
+            "turnover": 721838,
+            "exit": 9754
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 722070,
+          "turnover": 1443868
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 1332790,
+          "3x2": 1645785,
+          "2x3": 1969148
+        },
+        "extra_input_bytes": 312995,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 636358,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 712292,
+            "exit": 9722
+          },
+          "turnover": {
+            "funding": 712318,
+            "turnover": 1334044,
+            "exit": 9722
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 722014,
+          "turnover": 2056084
+        }
+      }
+    }
+  },
+  "validation": {
+    "reference_tests_passed": 52,
+    "compiler_and_stdlib_tests_passed": 62,
+    "acvp_vectors_per_profile": 15,
+    "acvp_backends": [
+      "script",
+      "forth-wasm"
+    ],
+    "portable_bundle_reproduced": true,
+    "wallet_replays_per_language": 6,
+    "synthetic_transactions": {
+      "pure-ml-dsa-44": {
+        "accepted_transactions": 16,
+        "rejected_controls": 2
+      },
+      "pure-ml-dsa-65": {
+        "accepted_transactions": 16,
+        "rejected_controls": 2
+      },
+      "pure-ml-dsa-87": {
+        "accepted_transactions": 16,
+        "rejected_controls": 2
+      }
+    }
+  }
+}

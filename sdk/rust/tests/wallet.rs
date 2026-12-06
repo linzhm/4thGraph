@@ -1,6 +1,6 @@
 use bsv_script_lab_local_sdk::{
-    Activation, Config, LockRequest, RecognizeRequest, SigningRequest, WalletClient, WalletInput,
-    WalletPayment, WalletRecognition,
+    Activation, Config, LocalClient, LockRequest, Recognition, RecognizeRequest, SigningRequest,
+    WalletClient, WalletInput, WalletPayment, WalletRecognition,
 };
 use serde_json::{json, Value};
 use std::{env, fs, path::PathBuf};
@@ -15,16 +15,13 @@ fn replay() {
     let rows: Vec<Value> = serde_json::from_slice(&source).unwrap();
     assert!(!rows.is_empty());
     let project = env::var("SCRIPT_LAB_SDK_PROJECT").unwrap().leak();
+    let config = || Config {
+        python: PathBuf::from(env::var("SCRIPT_LAB_SDK_PYTHON").unwrap()),
+        bridge: PathBuf::from(env::var("SCRIPT_LAB_SDK_BRIDGE").unwrap()),
+    };
     for row in rows {
         let field = |name: &str| row[name].as_str().unwrap();
-        let client = WalletClient::new(
-            project,
-            Config {
-                python: PathBuf::from(env::var("SCRIPT_LAB_SDK_PYTHON").unwrap()),
-                bridge: PathBuf::from(env::var("SCRIPT_LAB_SDK_BRIDGE").unwrap()),
-            },
-            Some(field("profile").into()),
-        );
+        let client = WalletClient::new(project, config(), Some(field("profile").into()));
         let prevout = client
             .prevout_from_funding(field("funding"), row["vout"].as_u64().unwrap() as u32)
             .unwrap();
@@ -75,6 +72,32 @@ fn replay() {
                     lock
                 );
             }
+        }
+        if project == "ml-dsa" {
+            let mismatched = field("mismatchedPublicKey");
+            assert_eq!(
+                client
+                    .recognize(RecognizeRequest {
+                        script: lock.clone(),
+                        public_key: None,
+                        value_sats: None,
+                    })
+                    .unwrap()
+                    .as_ref(),
+                Some(&expected)
+            );
+            assert!(client
+                .recognize(RecognizeRequest {
+                    script: lock.clone(),
+                    public_key: Some(mismatched.into()),
+                    value_sats: None,
+                })
+                .unwrap()
+                .is_none());
+            let legacy = LocalClient::new(project, config());
+            let expected: Recognition = serde_json::from_value(row["recognition"].clone()).unwrap();
+            assert_eq!(legacy.recognize(&lock, None).unwrap(), Some(expected));
+            assert!(legacy.recognize(&lock, Some(mismatched)).unwrap().is_none());
         }
         assert_eq!(
             client

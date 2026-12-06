@@ -20,6 +20,10 @@ tar -xzf 4thgraph-*.tar.gz
 
 用 `--kind script-builder` 构建无构建时参数的 Script 构造器。对机器调用使用 `build --request FILE`，JSON 包含 `schema: 4thgraph.build-request/1`、`source`、`entry`，以及可选的 `kind`、`bindings` 和 `options`。绑定值使用十六进制字符串。文件路径相对于请求文件解析。使用 `-` 从标准输入读取时，相对路径以当前目录为准。JSON 请求、实验报告和固定计划的任何层级都禁止重复键。新入口每次在标准输出返回一个 JSON，编译诊断可附源码位置。Python 调用方可直接使用 `fourthgraph.compiler.api.BuildRequest` 与 `build`。
 
+运行 `4thg build source.fth --kind wasm --output build` 可一次生成可执行 WebAssembly 模块、ABI 和哈希清单。构建前在同一 Python 环境安装固定版本的 Wasmtime 构建依赖。[WASM Forth 语法](language/syntax.md#wasm-target) · [构建依赖](../tools/requirements-linear-wasm.txt)
+
+WASM 构建请求可通过 `options.script_templates` 一并输出 Script 模板。每项提供无参数的 ScriptBuilder `entry`、相对于请求文件的 Forth `source` 和产物 `name`。编译器将 `OP_RESERVED` 指令的偏移记录到 `<name>.slots.json`，脚本写入 `<name>.script`。设置八字节 ASCII `storage_tag` 还会生成包含同一脚本和差分编码偏移的 `<name>.zlib`。[ML-DSA 构建请求](../projects/ml-dsa/build-request.json)
+
 ```sh
 ./4thgraph/4thgraph experiment run tuning.json > report.json
 ./4thgraph/4thgraph experiment pin report.json --candidate "$CANDIDATE_ID" > selected.json

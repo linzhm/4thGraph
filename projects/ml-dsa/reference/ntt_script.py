@@ -8,9 +8,9 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
-from fourthgraph.bsv.script import asm, number, push
-from fips204 import ML_DSA_44, parameters_for_key, verification_key_rows
-from polynomial import DEGREE, MODULUS, twiddle
+from fourthgraph.bsv.script import asm, number, push, tile_top
+from fourthgraph.wallet.ml_dsa.fips204 import ML_DSA_44, parameters_for_key, scaled_verification_key_rows, verification_key_rows
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, twiddle
 
 COEFFICIENT_BYTES = 3
 POLYNOMIAL_BYTES = DEGREE * COEFFICIENT_BYTES
@@ -88,11 +88,12 @@ def _centered_twiddle(zeta):
     return zeta - MODULUS if zeta > MODULUS // 2 else zeta
 
 
-def _compact_butterfly(zeta, *, inverse):
+def _compact_butterfly(operand, *, inverse, sum_first=False):
     # Reduce at serialization. All eight stages grow magnitudes by at most
     # 2q each, so even after inverse scaling they fit in 30 ScriptNum bytes.
-    multiply = number(_centered_twiddle(zeta)) + asm("OP_MUL")
-    butterfly = asm("OP_2DUP OP_ADD OP_TOALTSTACK OP_SUB")
+    multiply = operand + asm("OP_MUL")
+    butterfly = asm("OP_2DUP OP_SUB OP_TOALTSTACK OP_ADD" if sum_first
+                    else "OP_2DUP OP_ADD OP_TOALTSTACK OP_SUB")
     return (butterfly + multiply if inverse else multiply + butterfly) + asm("OP_FROMALTSTACK")
 
 
@@ -128,7 +129,8 @@ def _butterflies(order, *, inverse, signed_residues=False, compact=False):
     for width, factors in _transform_stages(inverse=inverse):
         for group, zeta in enumerate(factors):
             start = group * 2 * width
-            operations = _compact_butterfly(zeta, inverse=inverse) if compact else butterfly(zeta)
+            operations = (_compact_butterfly(number(_centered_twiddle(zeta)), inverse=inverse)
+                          if compact else butterfly(zeta))
             for left in range(start, start + width):
                 right = left + width
                 code += _take(order, left, compact=compact)
@@ -137,51 +139,90 @@ def _butterflies(order, *, inverse, signed_residues=False, compact=False):
     return code
 
 
-def _paired_butterflies(order, *, inverse):
+def _paired_twiddles(first_pair, second_pair, *, inverse, reuse):
+    """Emit setup literals and the four twiddle reads in execution order."""
+    operands = tuple(number(_centered_twiddle(zeta)) for zeta in (*reversed(first_pair), *second_pair))
+    first_right, first_left, second_left, second_right = operands
+    if reuse:
+        # The two saved twiddles sit below four live coefficients. In the
+        # inverse kernels a difference has already consumed two of them.
+        depth = 3 if inverse else 4
+        near = number(depth) + asm("OP_PICK")
+        far = number(depth + 1) + asm("OP_PICK")
+        if inverse:
+            return second_left + first_right, (near, first_left, far, far + asm("OP_NEGATE"))
+        return first_right + second_left, (far, far, near, second_right)
+    if not inverse and len(first_right) > 3:
+        # With one block in the group, cache its shared first-stage factor until
+        # the next butterfly. Both butterflies still balance the altstack.
+        operands = (first_right + asm("OP_DUP OP_TOALTSTACK"), asm("OP_FROMALTSTACK"),
+                    second_left, second_right)
+    return b"", operands
+
+
+def _paired_butterflies(order, *, inverse, sorted_output=False):
     """Evaluate two dependent layers while each four-coefficient group is on top."""
     code = bytearray()
     layers = _transform_stages(inverse=inverse)
     for (first_width, first), (second_width, second) in zip(layers[::2], layers[1::2], strict=True):
         width = min(first_width, second_width)
-        for group, start in enumerate(range(0, DEGREE, 4 * width)):
+        groups = tuple(enumerate(range(0, DEGREE, 4 * width)))
+        sort_tail = sorted_output and not inverse and width == 1
+        for group, start in (reversed(groups) if sort_tail else groups):
             if inverse:
-                first_pair, second_pair = first[2 * group:2 * group + 2], (second[group],) * 2
+                first_pair = first[2 * group:2 * group + 2]
+                # The final inputs are reversed. Their sum stays the same,
+                # and the negated twiddle compensates for the opposite difference.
+                second_pair = (second[group], MODULUS - second[group])
             else:
                 first_pair, second_pair = (first[group],) * 2, second[2 * group:2 * group + 2]
-            first_left, first_right = (_compact_butterfly(zeta, inverse=inverse) for zeta in first_pair)
-            second_left, second_right = (_compact_butterfly(zeta, inverse=inverse) for zeta in second_pair)
-            # Staged as [a, b, c, d]. First combine (c, d) and (a, b),
-            # then (a, c) and (b, d), leaving [c, a, d, b].
+                if sort_tail:
+                    second_pair = second_pair[::-1]
+            setup, operands = _paired_twiddles(first_pair, second_pair, inverse=inverse, reuse=width > 1)
+            first_right, first_left = (_compact_butterfly(operand, inverse=inverse, sum_first=sort_tail)
+                                       for operand in operands[:2])
+            second_left, second_right = (_compact_butterfly(operand, inverse=inverse) for operand in operands[2:])
+            # The final forward layer processes groups in descending order and
+            # yields [d, b, c, a], so pointwise consumes labels 0 through 255.
             block = first_right + asm("OP_2SWAP") + first_left
-            block += asm("OP_ROT") + second_left + asm("OP_2SWAP OP_SWAP") + second_right
+            block += asm("OP_ROT") + second_left
+            block += asm("OP_2SWAP" if inverse else "OP_2SWAP OP_SWAP") + second_right
+            if setup:
+                block += asm("OP_2ROT")
+            code += setup
             for a in range(start, start + width):
                 b, c, d = a + first_width, a + second_width, a + 3 * width
-                for above, index in enumerate((a, b, c, d)):
+                for above, index in enumerate((a, b, c, d), start=2 if setup else 0):
                     code += _take(order, index, above=above, compact=True)
                 code += block
-                order.extend((c, a, d, b))
+                order.extend((d, b, c, a) if sort_tail else (c, a, d, b))
+            if setup:
+                code += asm("OP_2DROP")
     return code
 
 
 @cache
+def _centered_transform_bound(*, inverse):
+    # Propagate absolute bounds through the centered butterflies.
+    bounds = [MODULUS - 1] * DEGREE
+    for width, factors in _transform_stages(inverse=inverse):
+        for group, zeta in enumerate(factors):
+            start = group * 2 * width
+            factor = abs(_centered_twiddle(zeta))
+            for left in range(start, start + width):
+                right = left + width
+                a, b = bounds[left], bounds[right]
+                if inverse:
+                    bounds[left], bounds[right] = a + b, (a + b) * factor
+                else:
+                    bounds[left] = bounds[right] = a + b * factor
+    return max(bounds)
+
+
+@cache
 def _positive_lane_offset():
-    # Propagate absolute bounds through the same centered butterflies as the
-    # emitted code. Adding the offset changes none of the residues mod q.
-    maximum = 0
-    for inverse in (False, True):
-        bounds = [MODULUS - 1] * DEGREE
-        for width, factors in _transform_stages(inverse=inverse):
-            for group, zeta in enumerate(factors):
-                start = group * 2 * width
-                factor = abs(_centered_twiddle(zeta))
-                for left in range(start, start + width):
-                    right = left + width
-                    a, b = bounds[left], bounds[right]
-                    if inverse:
-                        bounds[left], bounds[right] = a + b, (a + b) * factor
-                    else:
-                        bounds[left] = bounds[right] = a + b * factor
-        maximum = max(maximum, max(bounds))
+    # Adding the offset changes none of the residues mod q.
+    maximum = max(_centered_transform_bound(inverse=inverse) for inverse in (False, True))
     offset = (maximum // MODULUS + 1) * MODULUS
     # The top bit of every lane stays clear, including the high lane of the
     # whole packed integer, so the serialized values need no sign byte.
@@ -229,9 +270,10 @@ def ring_product_script():
 def verification_equation_script(public_key, *, signed_residues=False, compact=False):
     """Evaluate the fixed-key verification equation on already-decoded polynomials.
 
-    Input is one packed item containing c, z[0], ..., z[3] in canonical
-    coefficient form. Output contains the four reconstructed rows. Signature
-    decoding, the challenge, the z norm, and hint use remain caller checks.
+    Input is one packed item containing c and the response polynomials in
+    canonical coefficient form. The output contains the reconstructed rows
+    for the key's parameter set. Signature decoding, the challenge, the z
+    norm, and hint use remain caller checks.
     """
     rows = list(verification_key_rows(public_key))
     if compact:
@@ -258,40 +300,28 @@ def verification_equation_script(public_key, *, signed_residues=False, compact=F
     return bytes(code)
 
 
-def checked_equation_script(public_key, *, packed=True, paired=True, signed_challenge=False):
+def checked_equation_script(public_key, *, paired=True, signed_challenge=False):
     """Reconstruct rows from the sampler and the range-checked signed response."""
-    rows = _scaled_key_rows(public_key)
-    if packed:
-        return _packed_equation(rows, paired=paired, signed_challenge=signed_challenge)
-    return _compact_equation(rows, integrated=True)
+    return _packed_equation(scaled_verification_key_rows(public_key), paired=paired, signed_challenge=signed_challenge)
 
 
-def packed_response_equation_script(public_key, *, compact_packing=False):
+def packed_response_equation_script(public_key, *, compact_packing=False, encode_pointwise=number):
     """Reconstruct rows from one-byte c and an already range-checked wire z."""
-    return _packed_equation(_scaled_key_rows(public_key), paired=True, signed_challenge=True,
+    return _packed_equation(scaled_verification_key_rows(public_key), paired=True, signed_challenge=True,
                             packed_response=True, compact_packing=compact_packing,
-                            parameters=parameters_for_key(public_key))
+                            parameters=parameters_for_key(public_key), encode_pointwise=encode_pointwise)
 
 
-def _scaled_key_rows(public_key):
-    # The inverse transform is linear. Fold its 1/256 factor into the public
-    # coefficients so each unpacked output lane needs only reduction mod q.
-    return [
-        [tuple(value * _INVERSE_SCALE % MODULUS for value in column) for column in row]
-        for row in verification_key_rows(public_key)
-    ]
-
-
-def _compact_equation(rows, *, integrated=False):
+def _compact_equation(rows):
     input_count, row_count = len(rows[0]), len(rows)
     code = bytearray(asm("OP_SIZE") + number(input_count * POLYNOMIAL_BYTES) + asm("OP_NUMEQUALVERIFY"))
     split_polynomial = number(POLYNOMIAL_BYTES) + asm("OP_SPLIT OP_SWAP")
-    forward = _transform(inverse=False, compact=True, trusted=integrated)
+    forward = _transform(inverse=False, compact=True)
     code += (split_polynomial + forward + asm("OP_TOALTSTACK")) * input_count
     code += asm("OP_DROP") + asm("OP_FROMALTSTACK") * input_count + asm("OP_0") * row_count
 
-    # The stack holds the five polynomial tails followed by the four row
-    # buffers. Read each column's next coefficient once for all four rows.
+    # The stack holds the polynomial tails followed by the row buffers.
+    # Read each column's next coefficient once for all rows.
     read = number(input_count + row_count - 1) + asm("OP_ROLL")
     read += _SPLIT_COEFFICIENT + asm("OP_BIN2NUM OP_TOALTSTACK")
     read = read * input_count + asm("OP_FROMALTSTACK") * input_count
@@ -306,23 +336,21 @@ def _compact_equation(rows, *, integrated=False):
             code += number(depth) + asm("OP_ROLL OP_SWAP OP_CAT OP_TOALTSTACK")
         code += asm("OP_FROMALTSTACK") * row_count
     drop_tails = asm("OP_2DROP") * (input_count // 2) + asm("OP_DROP") * (input_count % 2)
-    if integrated:
-        code += asm("OP_CAT") * (row_count - 1) + asm("OP_TOALTSTACK")
-        return bytes(code) + drop_tails + asm("OP_FROMALTSTACK") + _packed_inverse()
     inverse = _transform(inverse=True, compact=True, trusted=True)
     code += (inverse + asm("OP_TOALTSTACK")) * row_count + drop_tails
     return bytes(code) + asm("OP_FROMALTSTACK") + asm("OP_FROMALTSTACK OP_CAT") * (row_count - 1)
 
 
-def _dot_product(columns, coefficient, *, consume):
+def _dot_product(columns, coefficient, *, consume, encode_constant=number):
     """Apply fixed coefficients to NTT values ordered from the top down."""
-    code = bytearray()
+    # Every FIPS 204 profile supplies at least three values. Duplicating the
+    # first three as a group lets us consume them with SWAP while preserving
+    # the original input for subsequent rows.
+    code = bytearray(b"" if consume else asm("OP_3DUP"))
     for column, values in enumerate(columns):
-        if consume:
-            code += asm("OP_SWAP") if column else b""
-        else:
-            code += number(column + 1) + asm("OP_PICK") if column else asm("OP_DUP")
-        code += number(values[coefficient]) + asm("OP_MUL")
+        if column:
+            code += asm("OP_SWAP") if consume or column < 3 else number(column + 1) + asm("OP_PICK")
+        code += encode_constant(values[coefficient]) + asm("OP_MUL")
         if column:
             code += asm("OP_ADD")
     return code
@@ -333,7 +361,7 @@ def _packed_bias(lanes, offset):
 
 
 def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, compact_packing=False,
-                     parameters=ML_DSA_44):
+                     parameters=ML_DSA_44, encode_pointwise=number):
     input_count, row_count = len(rows[0]), len(rows)
     offset = _positive_lane_offset() if paired else _LANE_OFFSET
     read_lane = _READ_POSITIVE_LANE if paired else _READ_LANE
@@ -349,21 +377,29 @@ def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, c
     else:
         code += _pack_signed_response(input_count, challenge_bytes, signed_challenge=signed_challenge)
     restore = asm("OP_FROMALTSTACK") * DEGREE
-    code += restore
+    if compact_packing:
+        # The radix is no longer needed. Add the packed bias to coefficient
+        # zero, so the constant term contributes it to every forward output.
+        code += asm("OP_NIP") + restore + number(DEGREE) + asm("OP_ROLL OP_ADD")
+    else:
+        code += restore
 
     order = list(reversed(range(DEGREE)))
-    code += (_paired_butterflies(order, inverse=False) if paired
+    code += (_paired_butterflies(order, inverse=False, sorted_output=compact_packing) if paired
              else _butterflies(order, inverse=False, compact=True))
     if compact_packing:
-        # Keep the forward bias and modulus above the unconsumed coefficients.
-        code += number(DEGREE) + asm("OP_ROLL") + _Q
+        assert order == list(reversed(range(DEGREE)))
+        code += _Q
     for coefficient in range(DEGREE):
-        code += _take(order, coefficient, above=2 if compact_packing else 0, compact=True)
-        bias_depth = 2 if compact_packing else len(order) + 1
-        code += number(bias_depth) + asm("OP_PICK OP_ADD")
+        if compact_packing:
+            code += asm("OP_SWAP")
+        else:
+            code += _take(order, coefficient, compact=True)
+            code += number(len(order) + 1) + asm("OP_PICK OP_ADD")
         code += number(_LANE_BYTES * input_count + extra_byte) + asm("OP_NUM2BIN")
         if packed_response:
-            code += _pack_pointwise_rows(rows, coefficient, input_count, shared_modulus=compact_packing)
+            code += _pack_pointwise_rows(rows, coefficient, input_count, shared_modulus=compact_packing,
+                                         encode_constant=encode_pointwise)
         else:
             # The biased values are congruent to the forward NTT values mod q.
             code += (read_lane + asm("OP_SWAP")) * input_count + asm("OP_DROP")
@@ -377,7 +413,7 @@ def _packed_equation(rows, *, paired, signed_challenge, packed_response=False, c
 
     # All forward coefficients have been consumed. The altstack holds one
     # packed coefficient per inverse butterfly input, with row zero low.
-    code += asm("OP_2DROP OP_DROP") if compact_packing else asm("OP_2DROP")
+    code += asm("OP_DROP") if compact_packing else asm("OP_2DROP")
     code += _packed_bias(row_count, offset) + restore
     order = list(reversed(range(DEGREE)))
     code += (_paired_butterflies(order, inverse=True) if paired
@@ -402,14 +438,12 @@ def _pack_signed_response(input_count, challenge_bytes, *, signed_challenge):
 
 
 def _pack_wire_response(input_count, response_bytes, parameters, *, compact_packing=False):
-    unsigned = push(b"\x00") + asm("OP_CAT OP_BIN2NUM")
-    bias = number(parameters.gamma1)
     if compact_packing:
-        # Complementing each encoded u makes it z + gamma1 - 1. Subtract
-        # that constant across the packed response lanes at once.
-        unsigned = asm("OP_INVERT") + unsigned
-        bias = _packed_bias(input_count - 1, parameters.gamma1 - 1)
-    code = asm("OP_TOALTSTACK") + bias + number(1 << parameters.response_bits) + asm("OP_FROMALTSTACK")
+        return _pack_expanded_wire_response(input_count, parameters)
+
+    unsigned = push(b"\x00") + asm("OP_CAT OP_BIN2NUM")
+    code = (asm("OP_TOALTSTACK") + number(parameters.gamma1) + number(1 << parameters.response_bits)
+            + asm("OP_FROMALTSTACK"))
     code += number(DEGREE) + asm("OP_SPLIT")
     split = number(response_bytes) + asm("OP_SPLIT OP_SWAP") + unsigned + asm("OP_SWAP")
     code += split * (input_count - 2) + unsigned
@@ -417,28 +451,87 @@ def _pack_wire_response(input_count, response_bytes, parameters, *, compact_pack
     # The challenge tail and the z tails are on top. Pull one coefficient
     # from each tail while forming the wide NTT input lane.
     challenge = number(input_count - 1) + asm("OP_ROLL OP_1 OP_SPLIT OP_SWAP OP_BIN2NUM")
+    roll_tail = number(input_count) + asm("OP_ROLL")
+    lane_radix = number(input_count + 5) + asm("OP_PICK")
     wire_radix = number(input_count + 2) + asm("OP_PICK")
-    response = number(input_count) + asm("OP_ROLL OP_DUP") + wire_radix + asm("OP_MOD")
-    if not compact_packing:
-        response += number(input_count + 3) + asm("OP_PICK OP_SWAP OP_SUB")
+    response = roll_tail + asm("OP_DUP") + wire_radix + asm("OP_MOD")
+    response += number(input_count + 3) + asm("OP_PICK OP_SWAP OP_SUB")
     response += asm("OP_SWAP") + wire_radix + asm("OP_DIV OP_ROT")
-    response += number(input_count + 5) + asm("OP_PICK OP_MUL OP_ROT OP_ADD")
+    response += lane_radix + asm("OP_MUL OP_ROT OP_ADD")
     pack = challenge + response * (input_count - 1)
-    if compact_packing:
-        pack += number(input_count + 2) + asm("OP_PICK OP_SUB")
     code += (pack + asm("OP_TOALTSTACK")) * DEGREE
     remaining = input_count + 2  # polynomial tails, response bias and wire radix
     return code + asm("OP_2DROP") * (remaining // 2) + asm("OP_DROP") * (remaining % 2)
 
 
-def _pack_pointwise_rows(rows, coefficient, input_count, *, shared_modulus=False):
-    # Keep q below the forward lanes for all four dot products. Serialize
+def _pack_expanded_wire_response(input_count, parameters):
+    # The bitwise complement of u is z + gamma1 - 1. Subtract the bias once
+    # from the combined lanes after concatenating the challenge and response.
+    bias = _packed_bias(input_count - 1, parameters.gamma1 - 1)
+    code = asm("OP_TOALTSTACK") + bias + asm("OP_FROMALTSTACK")
+    code += number(DEGREE) + asm("OP_SPLIT") + _expand_wire_response(parameters)
+    code += (number(POLYNOMIAL_BYTES) + asm("OP_SPLIT")) * (input_count - 2)
+    challenge = number(input_count - 1) + asm("OP_ROLL OP_1 OP_SPLIT OP_SWAP OP_BIN2NUM")
+    response = number(input_count) + asm("OP_ROLL") + _SPLIT_COEFFICIENT + asm("OP_BIN2NUM OP_ROT")
+    response += number(input_count + 4) + asm("OP_PICK OP_MUL OP_ADD")
+    store = number(input_count + 1) + asm("OP_PICK OP_SUB OP_TOALTSTACK")
+    code += (challenge + response * (input_count - 1) + store) * DEGREE
+    remaining = input_count + 1  # polynomial tails and the response bias
+    return code + asm("OP_2DROP") * (remaining // 2) + asm("OP_DROP") * (remaining % 2)
+
+
+@cache
+def _expand_wire_response(parameters):
+    """Complement the wire response and spread each coefficient into three bytes."""
+    def zero_bytes(size):
+        return asm("OP_0") + number(size) + asm("OP_NUM2BIN")
+
+    def ones_bytes(size):
+        return push(b"\xff") + tile_top(size)
+
+    bits = parameters.response_bits
+    gap = 8 * COEFFICIENT_BYTES - bits
+    wire_width = DEGREE * bits // 8
+    columns = parameters.columns
+    append_padding = zero_bytes(POLYNOMIAL_BYTES - wire_width) + asm("OP_CAT")
+    prepare = number(wire_width) + asm("OP_SPLIT OP_SWAP") + append_padding + asm("OP_TOALTSTACK")
+    code = asm("OP_INVERT") + prepare * (columns - 1) + append_padding
+    code += asm("OP_FROMALTSTACK OP_SWAP OP_CAT") * (columns - 1)
+    fit = number(POLYNOMIAL_BYTES * columns) + asm("OP_NUM2BIN")
+
+    for level in reversed(range(DEGREE.bit_length() - 1)):
+        half = 1 << level
+        half_bits = bits * half
+        block_bytes = 2 * half * COEFFICIENT_BYTES
+        mask = push((((1 << half_bits) - 1) << half_bits).to_bytes(block_bytes, "little"))
+        if half_bits % 8 == 0:
+            width = half_bits // 8
+            tiled_mask = (zero_bytes(width) + ones_bytes(width) + asm("OP_CAT")
+                          + zero_bytes(block_bytes - 2 * width) + asm("OP_CAT"))
+            mask = min(mask, tiled_mask, key=len)
+        mask += tile_top(DEGREE * columns // (2 * half))
+
+        # The high half is dense in each padded block. Replace it with the
+        # same bits shifted past the low half's gap. Other blocks are disjoint.
+        # The highest bit stays in the padding, so each vector stays nonnegative.
+        shift = gap * half
+        factor = number((1 << shift) - 1)
+        if shift % 8 == 0:
+            tiled_factor = ones_bytes(shift // 8) + push(b"\x00") + asm("OP_CAT OP_BIN2NUM")
+            factor = min(factor, tiled_factor, key=len)
+        code += asm("OP_DUP") + mask + asm("OP_AND OP_BIN2NUM")
+        code += factor + asm("OP_MUL OP_SWAP OP_BIN2NUM OP_ADD") + fit
+    return code
+
+
+def _pack_pointwise_rows(rows, coefficient, input_count, *, shared_modulus=False, encode_constant=number):
+    # Keep q below the forward lanes for all dot products. Serialize
     # the reduced rows to fixed-width lanes and concatenate them for INTT.
     code = b"" if shared_modulus else _Q + asm("OP_SWAP")
     code += (_READ_POSITIVE_LANE + asm("OP_SWAP")) * (input_count - 1) + asm("OP_BIN2NUM")
     for row_index, row in enumerate(reversed(rows)):
         last = row_index == len(rows) - 1
-        code += _dot_product(row, coefficient, consume=last)
+        code += _dot_product(row, coefficient, consume=last, encode_constant=encode_constant)
         if last:
             code += asm("OP_OVER") if shared_modulus else asm("OP_SWAP")
         else:
@@ -465,33 +558,14 @@ def _serialize_positive_rows(order, lanes, *, fixed_bias=False):
     return bytes(code) + asm("OP_CAT") * (lanes - 1) + asm("OP_NIP OP_NIP")
 
 
-@cache
-def _packed_inverse():
-    """Apply the inverse butterflies to all four already scaled rows together."""
-    lanes = 4
-    half = _LANE_RADIX // 2
-    code = bytearray(asm("OP_TOALTSTACK") + _packed_bias(lanes, half) + number(half) + asm("OP_FROMALTSTACK"))
-    code += (number(POLYNOMIAL_BYTES) + asm("OP_SPLIT")) * (lanes - 1)
-    read = asm("OP_3 OP_ROLL") + _SPLIT_COEFFICIENT
-    read += asm("OP_BIN2NUM") + number(_LANE_BYTES) + asm("OP_NUM2BIN OP_TOALTSTACK")
-    pack = asm("OP_FROMALTSTACK") + asm("OP_FROMALTSTACK OP_SWAP OP_CAT") * (lanes - 1)
-    code += (read * lanes + pack + asm("OP_BIN2NUM OP_TOALTSTACK")) * DEGREE
-    code += asm("OP_2DROP OP_2DROP") + asm("OP_FROMALTSTACK") * DEGREE
-
-    order = list(reversed(range(DEGREE)))
-    code += _butterflies(order, inverse=True, compact=True)
-    return bytes(code) + _serialize_inverse_rows(order, lanes, unbias=True)
-
-
-def _serialize_inverse_rows(order, lanes, *, unbias=False, positive=False):
+def _serialize_inverse_rows(order, lanes, *, positive=False):
     read_lane = _READ_POSITIVE_LANE if positive else _READ_LANE
     code = bytearray(asm("OP_0") * lanes)
     for index in range(DEGREE):
         code += _take(order, index, above=lanes, compact=True)
-        depth = number(len(order) + lanes + 1 + int(unbias)) + asm("OP_PICK")
+        depth = number(len(order) + lanes + 1) + asm("OP_PICK")
         width = _LANE_BYTES * lanes + (0 if positive else 1)
         code += depth + asm("OP_ADD") + number(width) + asm("OP_NUM2BIN")
-        residue = depth + asm("OP_SUB") + _REDUCE + _NORMALIZE if unbias else _REDUCE
         append = _COEFF + asm("OP_NUM2BIN") + number(lanes + 1) + asm("OP_ROLL OP_SWAP OP_CAT OP_SWAP")
-        code += (read_lane + residue + append) * lanes + asm("OP_DROP")
-    return bytes(code) + asm("OP_CAT") * (lanes - 1) + asm("OP_NIP") * (1 + int(unbias))
+        code += (read_lane + _REDUCE + append) * lanes + asm("OP_DROP")
+    return bytes(code) + asm("OP_CAT") * (lanes - 1) + asm("OP_NIP")

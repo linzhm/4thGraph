@@ -56,6 +56,7 @@
 │   ├── replay/                   # Funded regtest and evidence generation
 │   ├── stdlib/                   # Bundled Forth words and interface catalog
 │   ├── verification/             # Script, circuits and proof backends
+│   ├── wallet/                   # Wallet runtime code
 │   ├── workflow/                 # Transaction state and workflow frontends
 │   └── reporting.py
 ├── tests/                        # Toolchain, packaging and layout regression tests
@@ -75,7 +76,7 @@ Each Forth entry is a standalone `.fth` file. Follow its `REQUIRE` imports for t
 | Groth16 BLS12-381 | [Modular verifier](../projects/groth16-bls12-381/forth/verifier.fth) | [Release replay](../projects/groth16-bls12-381/reference/replay_plan.py), [affine-inline plan](../projects/groth16-bls12-381/versions/v0.13.0/manifest.json), [projective-cofactor and affine-witness plans](../projects/groth16-bls12-381/versions/v0.14.0/manifest.json) |
 | Groth16 BN254 | [v0.6.0 verifier](../projects/groth16-bn254/forth/last-use-verifier.fth), [modular verifier](../projects/groth16-bn254/forth/verifier.fth), [fixed statement](../projects/groth16-bn254/forth/statement.fth) | [Build launcher](../projects/groth16-bn254/reference/build.sh), [v0.6.0 release commands](../projects/groth16-bn254/versions/v0.6.0/manifest.json) |
 | Lamport OTS | [Payment locks](../projects/lamport-ots/forth/payment-lock.fth), [committed verifier](../projects/lamport-ots/forth/committed-verifier.fth), [fixed-weight verifier](../projects/lamport-ots/forth/subset-verifier.fth) | [Lock compiler](../projects/lamport-ots/reference/script.py) |
-| ML-DSA-44 | [Payment lock](../projects/ml-dsa/forth/payment-lock.fth), [challenge reconstruction](../projects/ml-dsa/forth/challenge.fth) | [Compiler and kernel bindings](../projects/ml-dsa/reference/script.py) |
+| ML-DSA | [Payment lock](../projects/ml-dsa/forth/payment-lock.fth), [WASM verifier](../projects/ml-dsa/forth/wasm/verify.fth) | [Build request](../projects/ml-dsa/build-request.json), [wallet runtime](../src/fourthgraph/wallet/ml_dsa) |
 | Native P2PK/P2PKH | [P2PK entry](../projects/p2pk-p2pkh-baseline/forth/p2pk.fth), [P2PKH entry](../projects/p2pk-p2pkh-baseline/forth/p2pkh.fth) | [Shared lock compiler](../src/fourthgraph/bsv/native_payments.py), [project fixtures](../projects/p2pk-p2pkh-baseline/reference/script_lab.py) |
 | P2PK-R1 | [Fixed-public-key payment lock](../projects/p2pk-r1/forth/p2pk-r1.fth) | [Build and compare fixed-base combs](../projects/p2pk-r1/forth/compile_p2pk_r1.py) |
 | P2PKH-R1 | [Baseline payment lock](../projects/p2pkh-r1/forth/r1-baseline.fth), [PELS lock](../projects/p2pkh-r1/forth/r1-pels-lock.fth) | [Build and pinned plan replay](../projects/p2pkh-r1/forth/compile_r1.py) |
@@ -89,6 +90,6 @@ Each Forth entry is a standalone `.fth` file. Follow its `REQUIRE` imports for t
 | Workflow Examples | [Counter example](../projects/workflow-examples/example.fth), [fork/join graph](../projects/workflow-examples/fork-join-graph.fth), [PELS settlement](../projects/workflow-examples/pels-settle.fth) | [Workflow compiler](../src/fourthgraph/workflow/protocol.py) |
 | WOTS+ | [v0.12.0 payment lock](../projects/wots-plus/forth/payment-lock.fth), [canonical SDK lock](../projects/wots-plus/forth/canonical.fth), [compact chain words](../projects/wots-plus/forth/compact.fth) | [Lock compiler](../projects/wots-plus/reference/script.py), [template check](../projects/wots-plus/reference/generate_reconstruction.py) |
 
-The ML-DSA compiler binds individual signature, polynomial and SHAKE256 kernels to the Forth challenge flow. The SM2 compiler binds the generated SM3 fragments to the Forth lock. The STARK projects use Rust and Winterfell for full proof generation and verification. Their Forth sources cover the counter transition, SHA-256 compatibility checks and the Merkle opening of a committed trace row.
+The ML-DSA build request compiles the Forth message verifier and payment templates. Its wallet runtime prepares the key-dependent operands and validates external signatures in Python. The SM2 compiler binds the generated SM3 fragments to the Forth lock. The STARK projects use Rust and Winterfell for full proof generation and verification. Their Forth sources cover the counter transition, SHA-256 compatibility checks and the Merkle opening of a committed trace row.
 
 The [SDL documentation](language/README.md) describes code shipped with 4thGraph. The [Codex skill](../skills/4thgraph/SKILL.md) has its own installation and uses the toolchain through documented inputs and commands. The [showcase](../showcase/README.md) links measurements to the project that produced them.
