@@ -1,6 +1,7 @@
 REQUIRE signature.fth
 REQUIRE sample-in-ball.fth
 REQUIRE ntt-bsv.fth
+REQUIRE polynomial-bsv.fth
 REQUIRE use-hint.fth
 REQUIRE shake-bsv.fth
 
@@ -19,9 +20,14 @@ REQUIRE shake-bsv.fth
 : ml-dsa-sample-challenge ( script bytes -- script )
     -1 ml-dsa-sample-challenge-with-bank ;
 
-: ml-dsa-reconstruct-equation ( script bytes bytes -- script ) { code pointwise parameters -- }
-    code pointwise parameters 0 bytes-index parameters 1 bytes-index
-    parameters 4 bytes-index dup 1- 1 swap lshift ml-dsa-verify-equation ;
+: ml-dsa-equation-for-layout ( script bytes bytes cell -- script )
+    { code operands parameters polynomial -- }
+    code operands parameters 0 bytes-index parameters 1 bytes-index
+    parameters 4 bytes-index dup 1- 1 swap lshift
+    polynomial if ml-dsa-verify-polynomial-equation else ml-dsa-verify-equation then ;
+
+: ml-dsa-reconstruct-equation ( script bytes bytes -- script )
+    0 ml-dsa-equation-for-layout ;
 
 : ml-dsa-use-hints ( script bytes -- script ) { code parameters -- }
     code parameters 0 bytes-index parameters 5 bytes-index ml-dsa-apply-hints ;
@@ -51,10 +57,10 @@ REQUIRE shake-bsv.fth
 : ml-dsa-hash-challenge ( script bytes -- script )
     -1 ml-dsa-hash-challenge-with-bank ;
 
-( Pointwise operands are dense big-endian columns. The prefix is tr || context encoding.
+( Equation operands use the selected layout. The prefix is tr || context encoding.
   Empty values emit link slots for a key-independent empty-context payment. )
-: ml-dsa-reconstruct-challenge ( script bytes bytes cell cell -- script )
-    { code pointwise prefix message-size profile | parameters:bytes -- }
+: ml-dsa-reconstruct-challenge-for-layout ( script bytes bytes cell cell cell -- script )
+    { code operands prefix message-size profile polynomial | parameters:bytes -- }
     profile ml-dsa-bsv-profile to parameters
     code op-over op-size message-size bsv-num op-numequalverify op-drop
 
@@ -65,7 +71,7 @@ REQUIRE shake-bsv.fth
     ( message, c_tilde, z, hints -> message, c_tilde, c || z )
     ( With hints on altstack, message, c_tilde and z remain below the copy being hashed. )
     op-toaltstack op-over parameters 3 ml-dsa-sample-challenge-with-bank
-    op-swap op-cat pointwise parameters ml-dsa-reconstruct-equation
+    op-swap op-cat operands parameters polynomial ml-dsa-equation-for-layout
     op-fromaltstack parameters ml-dsa-use-hints
 
     ( Hash the approval message, then recompute the signature challenge. )
@@ -77,10 +83,16 @@ REQUIRE shake-bsv.fth
     parameters 1 ml-dsa-hash-challenge-with-bank
     op-toaltstack shake-packed-drop-masks op-fromaltstack ;
 
-: ml-dsa-challenge ( script bytes bytes cell cell -- script )
-    { code pointwise prefix message-size profile -- }
-    code bsv-empty pointwise prefix message-size profile ml-dsa-reconstruct-challenge
+: ml-dsa-reconstruct-challenge ( script bytes bytes cell cell -- script )
+    0 ml-dsa-reconstruct-challenge-for-layout ;
+
+: ml-dsa-challenge-for-layout ( script bytes bytes cell cell cell -- script )
+    { code operands prefix message-size profile polynomial -- }
+    code bsv-empty operands prefix message-size profile polynomial ml-dsa-reconstruct-challenge-for-layout
     bsv-compact-stack bsv-cat-code ;
+
+: ml-dsa-challenge ( script bytes bytes cell cell -- script )
+    0 ml-dsa-challenge-for-layout ;
 
 : ml-dsa-verify-message ( script bytes bytes cell cell -- script )
     ml-dsa-challenge op-equal ;

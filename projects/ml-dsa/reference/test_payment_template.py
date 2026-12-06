@@ -11,12 +11,12 @@ import unittest
 from unittest.mock import patch
 import zlib
 
-from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.bsv.script import asm, number, push, script_operations
 from fourthgraph.wallet.ml_dsa import payment_template
-from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS, scaled_verification_key_rows
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS, scaled_verification_key_rows, verification_key_rows
 from fourthgraph.wallet.ml_dsa.payment_template import artifact_path, key_header, locking_script, recognize_lock
-from fourthgraph.wallet.ml_dsa.polynomial import DEGREE
-from fourthgraph.wallet.ml_dsa.template_artifact import decode_artifact, dump_artifact
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, ntt
+from fourthgraph.wallet.ml_dsa.template_artifact import POLYNOMIAL_TEMPLATE_TAG, decode_artifact, dump_artifact
 
 from generate_payment_templates import build_artifact
 from script import compile_payment_body
@@ -119,6 +119,43 @@ class PaymentTemplateTests(unittest.TestCase):
                     start = offset + 1
                 expected.extend(template.script[start:])
                 self.assertEqual(locking_script(key), bytes(expected))
+
+    def test_polynomial_snapshot_links_unscaled_rows_without_replacing_default(self):
+        with TemporaryDirectory() as directory:
+            location = Path(directory)
+            for parameters in PARAMETER_SETS:
+                with self.subTest(parameters=parameters.name):
+                    key = shake_256(b"polynomial ML-DSA template slots").digest(parameters.public_key_bytes)
+                    current = locking_script(key)
+                    count = parameters.rows * (parameters.columns + 1) + 1
+                    path = location / artifact_path(parameters).name
+                    path.write_bytes(dump_artifact(asm("OP_RESERVED") * count, range(count),
+                                                   storage_tag=POLYNOMIAL_TEMPLATE_TAG))
+                    template = payment_template.read_payment_template(parameters, path)
+                    linked = locking_script(key, template=template)
+                    header, drop, *operands, prefix = script_operations(linked)
+                    self.assertEqual(drop, asm("OP_DROP"))
+                    self.assertTrue(header.endswith(bytes.fromhex(template.template_hash) + key))
+                    self.assertEqual(prefix, push(shake_256(key).digest(64) + b"\x00\x00"))
+                    expected = (polynomial for row in verification_key_rows(key) for polynomial in row)
+                    for operand, frequency in zip(operands, expected, strict=True):
+                        block = operand[3:]
+                        self.assertEqual(len(block), 3 * DEGREE)
+                        self.assertEqual(operand, push(block))
+                        values = [int.from_bytes(block[offset:offset + 3], "little")
+                                  for offset in range(0, len(block), 3)]
+                        self.assertLess(max(values), MODULUS)
+                        self.assertEqual(ntt(values), frequency)
+                    self.assertEqual(locking_script(key), current)
+                    self.assertIsNone(recognize_lock(linked))
+                    with patch.object(payment_template, "TEMPLATE_DIR", location):
+                        payment_template._template.cache_clear()
+                        try:
+                            self.assertEqual(locking_script(key), linked)
+                            self.assertEqual(recognize_lock(linked)["templateSha256"], template.template_hash)
+                        finally:
+                            payment_template._template.cache_clear()
+                    self.assertEqual(locking_script(key), current)
 
     def test_current_marker_rejects_invalid_slot_layouts(self):
         parameters = PARAMETER_SETS[0]

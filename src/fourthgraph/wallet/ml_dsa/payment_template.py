@@ -8,9 +8,11 @@ from fourthgraph._paths import CHECKOUT
 from fourthgraph.bsv.script import asm, number, push
 from fourthgraph.bsv.script_template import reserved_slot_offsets
 
-from .fips204 import parameters_for_key, pure_message_prefix, scaled_verification_key_rows
-from .polynomial import DEGREE
-from .template_artifact import decode_artifact, load_artifact
+from .fips204 import _pack, parameters_for_key, pure_message_prefix, scaled_verification_key_rows, verification_key_rows
+from .polynomial import DEGREE, inverse_ntt
+from .template_artifact import (
+    POINTWISE_TEMPLATE_TAG, POLYNOMIAL_TEMPLATE_TAG, decode_artifact, load_artifact,
+)
 
 
 TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.24.0/templates"
@@ -25,9 +27,18 @@ def artifact_path(parameters):
     return TEMPLATE_DIR / f"{parameters.name.lower()}.zlib"
 
 
+def _key_operand_count(parameters, storage_tag):
+    """Count the public-key operands in a payment template layout."""
+    if storage_tag == POINTWISE_TEMPLATE_TAG:
+        return DEGREE * (parameters.columns + 1)
+    if storage_tag == POLYNOMIAL_TEMPLATE_TAG:
+        return parameters.rows * (parameters.columns + 1)
+    raise ValueError("unknown Script template artifact tag")
+
+
 def _checked_template(parameters, artifact):
-    pointwise_count = DEGREE * (parameters.columns + 1)
-    if len(artifact.offsets) != pointwise_count + 1 or artifact.offsets != reserved_slot_offsets(artifact.script):
+    count = _key_operand_count(parameters, artifact.storage_tag)
+    if len(artifact.offsets) != count + 1 or artifact.offsets != reserved_slot_offsets(artifact.script):
         raise ValueError(f"invalid {parameters.name} payment template slots")
     return artifact
 
@@ -59,10 +70,22 @@ def pointwise_columns(public_key):
             yield sum(row[coefficient] << (24 * index) for index, row in enumerate(column))
 
 
+def key_polynomials(public_key):
+    """Yield canonical coefficient-domain rows, three little-endian bytes per coefficient."""
+    for row in verification_key_rows(public_key):
+        for polynomial in row:
+            yield _pack(inverse_ntt(polynomial), 24)
+
+
 @lru_cache(maxsize=16)
-def _link(parameters, public_key, template=None):
-    artifact = _template(parameters) if template is None else template
-    operands = chain(map(number, pointwise_columns(public_key)), (push(pure_message_prefix(public_key, b"")),))
+def _link(public_key, artifact):
+    if artifact.storage_tag == POINTWISE_TEMPLATE_TAG:
+        key_operands = map(number, pointwise_columns(public_key))
+    elif artifact.storage_tag == POLYNOMIAL_TEMPLATE_TAG:
+        key_operands = map(push, key_polynomials(public_key))
+    else:
+        raise ValueError("unknown Script template artifact tag")
+    operands = chain(key_operands, (push(pure_message_prefix(public_key, b"")),))
     lock = bytearray(_key_header(public_key, artifact))
     start = 0
     for offset, operand in zip(artifact.offsets, operands, strict=True):
@@ -76,9 +99,7 @@ def _link(parameters, public_key, template=None):
 def locking_script(public_key, *, template=None):
     """Fill the public key's data slots in its precompiled payment template."""
     parameters = parameters_for_key(public_key)
-    if template is not None:
-        return _link(parameters, public_key, template)
-    return _link(parameters, public_key)
+    return _link(public_key, _template(parameters) if template is None else template)
 
 
 def recognize_lock(script, expected_key=None):
@@ -98,8 +119,9 @@ def recognize_lock(script, expected_key=None):
         parameters = parameters_for_key(public_key)
     except ValueError:
         return None
-    template_hash = _template(parameters).template_hash
-    if script[hash_start:key_start].hex() != template_hash or script != _link(parameters, public_key):
+    template = _template(parameters)
+    template_hash = template.template_hash
+    if script[hash_start:key_start].hex() != template_hash or script != _link(public_key, template):
         return None
     return {
         "template": f"pure-{parameters.name.lower()}",
