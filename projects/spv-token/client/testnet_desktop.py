@@ -8,7 +8,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from charter_two_slot_case import BUILD, RECOGNIZE, two_slot_template_probe
 from lifecycle import integer, public_key, wire
-from managed_issuance import p2pkh
+from managed_issuance import DeploymentPrepared, p2pkh
 from proof_lineage import parse_outpoint
 from shared.transaction import Input, Output, Transaction
 
@@ -153,6 +153,34 @@ def preview(read, outpoint, parent_raw, archive, *, capital, fee, max_budget, so
     }
 
 
+def preview_managed_funding(policy, intent, *, max_budget, read=None):
+    """Preview the managed profile's native anchor or verifier funding action."""
+    if read is not None and policy.get("network") != "testnet":
+        raise ValueError("a Desktop funding check requires a locally selected managed Testnet policy")
+    max_budget = integer(max_budget, minimum=1)
+    plan = DeploymentPrepared.build(policy, "fund", intent)
+    txin, = plan.transaction.inputs
+    previous = plan.parent.outputs[txin.vout]
+    if previous.value > max_budget:
+        raise ValueError("the selected no-change funding output exceeds the explicit budget")
+    outpoint = f"{plan.parent.txid()}:{txin.vout}"
+    parent_raw = plan.parent.serialize()
+    wallet = None
+    if read is not None:
+        _, _, version = match_funding(read, outpoint, parent_raw)
+        wallet = {"network": "testnet", "version": version, "reports_spendable": True}
+    return {
+        "schema": "foundry.charter-desktop-managed-funding/1",
+        "network": policy["network"],
+        "destination": intent["destination"],
+        "funding": {"outpoint": outpoint, "satoshis": previous.value,
+                    "parent_sha256": sha256(parent_raw).hexdigest()},
+        "max_budget_satoshis": max_budget, "wallet": wallet,
+        "signing": plan.signer_request(), "proving": plan.proving_request(),
+        "authorization": "not_requested", "publication": "not_run",
+    }
+
+
 def fixture(archive):
     public_key_bytes = bytes.fromhex("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")
     lock = p2pkh(public_key_bytes)
@@ -172,6 +200,12 @@ def add_arguments(parser):
     commands = parser.add_subparsers(dest="desktop_command", required=True)
     offline = commands.add_parser("fixture", help="run the pinned sample without contacting a wallet")
     stage = commands.add_parser("preview", help="read the local Testnet wallet and preview unsigned staging")
+    managed = commands.add_parser("managed-funding", help="preview native funding for a selected managed policy")
+    managed.add_argument("--policy", type=Path, required=True)
+    managed.add_argument("--intent", type=Path, required=True)
+    managed.add_argument("--max-budget-satoshis", type=int, required=True)
+    managed.add_argument("--check-wallet", action="store_true", help="match the exact input in the local Testnet wallet")
+    managed.add_argument("--output", type=Path)
     stage.add_argument("--outpoint", required=True, help="wallet funding outpoint as txid:vout")
     stage.add_argument("--parent-hex", required=True, type=Path, help="file with the original funding transaction hex")
     for name in ("capital", "fee", "max-budget"):
@@ -182,6 +216,11 @@ def add_arguments(parser):
 
 
 def run_command(args, project):
+    if args.desktop_command == "managed-funding":
+        policy = json.loads(args.policy.read_text(encoding="utf-8"))
+        intent = json.loads(args.intent.read_text(encoding="utf-8"))
+        read = DesktopWallet().read if args.check_wallet else None
+        return preview_managed_funding(policy, intent, max_budget=args.max_budget_satoshis, read=read)
     archive = args.archive or project / "fixtures/two-slot-lifecycle-regtest"
     if args.desktop_command == "fixture":
         return fixture(archive)
