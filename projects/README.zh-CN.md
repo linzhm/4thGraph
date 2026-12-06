@@ -20,7 +20,7 @@
 
 ## 代币实验
 
-[ColorRoot](colorroot/README.zh-CN.md) 使用 SPV Token 的证明路径开展固定策略 BSV 转移与分离式 zk 溯源实验，并保留了可复验的 STAS 原始交易对照。
+[Coloroot](coloroot/README.zh-CN.md) 使用 SPV Token 的证明路径开展固定策略 BSV 转移与分离式 zk 溯源实验，并保留了可复验的 STAS 原始交易对照。
 
 ## 付款与签名方案
 

@@ -20,7 +20,7 @@
 
 ## Token experiments
 
-[ColorRoot](colorroot/README.md) studies fixed-policy BSV transfers and detached zk provenance using the SPV Token proof path. The raw-transaction comparison with STAS has its own reproducible fixtures.
+[Coloroot](coloroot/README.md) studies fixed-policy BSV transfers and detached zk provenance using the SPV Token proof path. The raw-transaction comparison with STAS has its own reproducible fixtures.
 
 ## Payments and signing schemes
 
