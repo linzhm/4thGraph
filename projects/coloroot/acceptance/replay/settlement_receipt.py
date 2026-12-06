@@ -14,6 +14,7 @@ from fourthgraph.bsv.spend import UTXO
 from fourthgraph.bsv.transaction import Outpoint, Transaction, blob, hash256, preimage_all
 
 from contract import SIGHASH, BatchSettlementPolicy, SettlementPolicy, open_token_lock, proof_field_hash
+from projects.coloroot.protocol.profile import load_policy, parse_outpoint
 
 
 @dataclass(frozen=True)
@@ -114,13 +115,6 @@ def make_receipt(tx: Transaction, vout: int, companion: UTXO, proof_document: di
     return receipt
 
 
-def parse_outpoint(text):
-    txid, separator, vout = text.partition(":")
-    if len(txid) != 64 or not separator or not vout.isdecimal() or not 0 <= int(vout) < 2**32:
-        raise ValueError("expected txid:vout")
-    return Outpoint(bytes.fromhex(txid)[::-1], int(vout))
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipt", type=Path)
@@ -134,8 +128,6 @@ def main():
     args = parser.parse_args()
     profile = json.loads(args.profile.read_bytes())
     if "verifier_funding_txid" in profile or "verifier_slots" in profile:
-        from lineage import load_policy
-
         if args.batch_verifier_lock is None:
             parser.error("the batch profile requires the locally approved verifier lock")
         policy = load_policy(args.profile)

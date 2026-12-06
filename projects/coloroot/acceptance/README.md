@@ -32,6 +32,31 @@ issuance output. The template package declares an empty spend-path map, so
 `prepare_spend` and `assemble_unlock` return `UnsupportedPath`. Use the replay
 suite for the complete native input verdicts.
 
+## Separate source and compiled delivery
+
+The export writes two archives into a new directory. The source archive
+contains the Forth, build recipe and pinned settlement input. The compiled
+archive contains the five manifest-bound project files. Use an independently
+approved manifest digest for package approval. `SHA256SUMS` checks archive
+transport. [Source build instructions](../contract/README.md)
+
+```sh
+python projects/coloroot/contract/export_distribution.py "$bundle/manifest.json" \
+  --approved-sha256 "$APPROVED_CR03_MANIFEST_SHA256" --output ./dist/coloroot-cr03
+python projects/coloroot/acceptance/test_wasm_template.py \
+  --export-transaction ./dist/coloroot-cr03-issuance.tx
+```
+
+To test a copied compiled directory in an empty workspace, use the same Python
+verifier with the generic 4thGraph runtime installed and Node.js available. The
+`--transaction` path supplies the exact archived issuance wire bytes.
+
+```sh
+python /path/to/test_wasm_template.py ./compiled-cr03/manifest.json \
+  --approved-sha256 "$APPROVED_CR03_MANIFEST_SHA256" \
+  --transaction ./coloroot-cr03-issuance.tx
+```
+
 ## Cold receipt fixture
 
 The v0.1.4 fixture exports the exact confirmed fifth-hop payment. The cold

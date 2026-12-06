@@ -11,9 +11,10 @@ from typing import TYPE_CHECKING
 
 from fourthgraph.bsv.transaction import Outpoint, Output, Transaction, amount, hash256
 
-from contract import BATCH_SLOTS, BatchSettlementPolicy, SettlementPolicy, open_token_lock, script_code
+from contract import BatchSettlementPolicy, open_token_lock
 from lineage_inclusion import verify_lineage_inclusion
-from settlement_receipt import parse_outpoint
+from projects.coloroot.protocol.profile import Policy as LineagePolicy
+from projects.coloroot.protocol.profile import load_policy, parse_outpoint, policy_script_code
 
 if TYPE_CHECKING:
     from lineage_risc0 import Risc0Verifier
@@ -24,11 +25,6 @@ CLAIM_DOMAIN = b"ColorRoot/confirmed-lineage/v1\0"
 MAX_WITNESS_BYTES = 8 * 1024 * 1024
 MAX_WITNESS_TXS = 64
 MAX_TX_BYTES = 2_000_000
-LineagePolicy = SettlementPolicy | BatchSettlementPolicy
-
-
-def policy_script_code(policy: LineagePolicy) -> bytes:
-    return script_code(batched=True) if isinstance(policy, BatchSettlementPolicy) else script_code()
 
 
 def check_batch_companion(policy: LineagePolicy, point: Outpoint) -> None:
@@ -107,25 +103,6 @@ def select_witness_transactions(policy: LineagePolicy, target: Outpoint,
         if transfer:
             pending.extend(txin.txid for txin in tx.inputs[:-2])
     return tuple(selected.values())
-
-
-def load_policy(path: Path) -> LineagePolicy:
-    profile = json.loads(path.read_bytes())
-    anchor = parse_outpoint(profile["issuance_anchor"])
-    rule_id = bytes.fromhex(profile["policy_sha256"])
-    lock_hash = bytes.fromhex(profile["companion_script_field_sha256"])
-    if "verifier_funding_txid" in profile or "verifier_slots" in profile:
-        funding_txid = profile["verifier_funding_txid"]
-        slots = profile["verifier_slots"]
-        if type(funding_txid) is not str or len(funding_txid) != 64 or type(slots) is not int or slots != BATCH_SLOTS:
-            raise ValueError("invalid approved ColorRoot proof companion batch")
-        policy = BatchSettlementPolicy(anchor, rule_id, bytes.fromhex(funding_txid)[::-1], lock_hash)
-    else:
-        policy = SettlementPolicy(anchor, rule_id, lock_hash)
-    policy.identity()
-    if sha256(policy_script_code(policy)).hexdigest() != profile["token_script_code_sha256"]:
-        raise ValueError("local contract build differs from the approved ColorRoot profile")
-    return policy
 
 
 def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats: int,
