@@ -8,7 +8,7 @@ from typing import Callable, Iterable, Literal, Mapping
 
 
 CONTRACT_VERSION = 1
-PROJECT_ABI = "4thgraph.project-contract/1"
+PROJECT_ABI = "4thgraph.project-contract"
 
 
 class Operation(StrEnum):
