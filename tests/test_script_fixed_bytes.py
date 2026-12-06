@@ -4,11 +4,36 @@ import unittest
 
 from fourthgraph.bsv.evaluate import evaluate
 from fourthgraph.bsv.script import asm, push
-from fourthgraph.compiler.script.fixed_bytes import rotate_left, xor_mask
+from fourthgraph.compiler.script.fixed_bytes import push_constant, rotate_left, xor_mask
+from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.workflow.transaction_graph import CompileError
 
 
 class FixedByteScriptTests(unittest.TestCase):
+    def test_constant_lowering_preserves_exact_bytes(self):
+        values = (
+            b"", b"\x00", b"\x01", b"\x10", b"\x81", b"\x80", bytes(200),
+            bytes(199) + b"\x80", b"\x01" + bytes(198) + b"\x80",
+            b"\xff" * 200, b"\x91\xa1\x00" * 69, bytes(range(200)),
+            bytes(39) + b"\x06\x81" + bytes(47),
+        )
+        builder = ScriptBuilder("REQUIRE BSV\n: constant ( script bytes -- script ) bsv-push-constant ;")
+        for value in values:
+            with self.subTest(length=len(value), prefix=value[:8]):
+                code = builder.emit("constant", b"", value)
+                self.assertLessEqual(len(code), len(push(value)))
+                self.assertEqual(evaluate(code, [b"prefix"]), ([b"prefix", value], []))
+
+    def test_constant_lowering_matches_relay_policy(self):
+        self.assertEqual(push_constant(b"", b"\x01"), asm("OP_1"))
+        self.assertEqual(push_constant(b"", b"\x81"), asm("OP_1NEGATE"))
+        self.assertEqual(push_constant(b"", bytes(200)), asm("OP_0 200 OP_NUM2BIN"))
+        # A wide byte vector may be built from a short number, but the
+        # compiler must avoid converting a wider input than relay permits.
+        self.assertEqual(push_constant(b"", bytes(12_000)), asm("OP_0 12000 OP_NUM2BIN"))
+        value = b"\x02" * 10_001 + bytes(30)
+        self.assertEqual(push_constant(b"", value), push(value))
+
     def test_rotation_matches_fixed_width_big_endian_math(self):
         widths = (1, 2, 8, 16, 40)
         for width in widths:
