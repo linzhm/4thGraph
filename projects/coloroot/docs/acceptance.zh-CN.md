@@ -66,6 +66,8 @@ python tools/build_project_contract.py workflow-examples workspace/coloroot-neut
 | 槽耗尽 | 在同一个节点链尖观察实际花费。解冻输出仍为未花费 UTXO，六个固定验证器输出均已由真实交易花费，因此下一笔无法分配获准槽 |
 | 可补充验证器 | CR05 在 Forth 中固定验证器锁字段摘要。每笔从实际最后一个 `vin` 打开对应原始父交易，核对零聪和完整锁字段。签名型夹具覆盖八笔沿用同一 CR05 身份的结算，含异父合并后继续付款。两个独立引擎均执行全部输入，错误父原文、错误锁、非零聪等各自拒绝 |
 
+同一 regtest 发行的 RISC Zero 基础收据为 223,290 B。Foundry 冷钱包在固定链尖 112 下验证发行输出，得到 7 次确认，额外祖先读取数为零，并可直接复用验真收据。此回执的当前花费状态仍由单独的链尖观察提供。
+
 CR05 的 `scriptCode` 为 15,797 B。另用真实 Groth16 锁构造并复验七笔独立准备交易，使用第七个出点实测一笔 `1→1` 的完整 Script。该支付为 333,181 B，验证器父交易为 283,113 B，证明推送为 1,251 B。此用例使用合成起始代币，入块和溯源另行验收。旧 CR04 的槽由原批次 `txid:vout` 固定，发行后花完便无法切换到另一批。 [入块与递归复现](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts) · [CR05 复验](../acceptance/README.md#cr05-fresh-verifier-control)
 
 ## Forth、宿主与 Token Foundry 的边界

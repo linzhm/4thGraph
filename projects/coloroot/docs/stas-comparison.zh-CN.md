@@ -40,6 +40,17 @@ CR03 批次配置已用同样的染色聪数以及全额付款、拆分、异父
 - **借鉴父输出认证。** SDK 固定提交的 `build_stas3_merge_tx` 生成了有签名的交易，但两个代币 Script 拒绝裸交易类型槽。本夹具按 v0.2.4 §8.1 填充真实对方父交易的反序片段和片段数，保留原签名。成品通过 SDK、chain-gang 和 Node 的全部输入检查。
 - **签名、脚本及同发行池单列。** 我们另从同一发行者产生不同发行池，经过拆分及转移后，6,000 单位父币的锁和金额与原样本逐字节相同。跨池的 STAS 合并通过了 SDK、chain-gang 和 Node。STAS 的同池判定由协议规定的索引规则承担。此夹具独立核对了两个发行出点，不调用索引器。原始 CR 的对应混合锚夹具由两个代币 Script 拒绝。Coloroot 的正式验收用同一对照检查 zk 认证的发行锚。 [STAS 规范 v0.2.4](https://stastech.org/docs/spec) · [STAS SDK 与溯源边界](https://stastech.org/docs/sdks)
 
+## 冻结和解冻对照
+
+两组离线夹具各管理 10,000 染色聪，保持原持有人。普通 P2PKH 输入支付手续费。STAS 使用代币和赞助两个输入，CR04 另用一个零聪验证器输入。独立引擎验证完整输入的 Script。
+
+| 场景 | STAS 结算 B | CR04 结算 B |
+| --- | ---: | ---: |
+| 冻结 | 6,535 | 43,937 |
+| 解冻 | 6,536 | 43,937 |
+
+固定 Rust SDK 生成的冻结见证在此夹具上先被拒绝。按规范用 `OP_2` 编码冻结字段，保留原签名和输出后，SDK 和两个独立引擎均接受。STAS 采用 500 sat/kB 的 SDK 费率估算，各实付 1,656 聪。CR04 夹具固定 1,000 聪，并执行了大小为 1,251 B 的 Groth16 伴随证明。这两组数据比较 Script 结算和字节数。 [STAS 管理夹具](../experiments/stas-management/README.md) · [CR04 复现](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts)
+
 ## 复现
 
 4thGraph 基线为 `e84bd249a3a2ca8f59b20ca7e70c7413863e302c`。已实测 chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` 和独立 BSV Node 1.2.3 `verifyscript`。资金父交易是确定性的离线测试夹具。Rust SDK 与脚本模板由构建器检出固定提交，编译测试先把模板的 v0.0.9 引擎与 SDK 锁定字节比对。用 Rust 1.95.0 和有固定 chain-gang、`ecdsa==0.19.2` 的 Python 运行。 [原始 CR 回执与交易](../experiments/raw-graph/evidence/colorroot.json.xz) · [STAS 回执与交易](../experiments/raw-graph/evidence/stas.json.xz)

@@ -2,6 +2,11 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+setup_only=false
+if [[ ${1:-} == --setup-only ]]; then
+    setup_only=true
+    shift
+fi
 out=$(mkdir -p "${1:?pass an output directory}" && cd "$1" && pwd)
 sdk="$out/sdk"
 templates="$out/templates"
@@ -20,6 +25,9 @@ checkout() {
 checkout https://github.com/Bittoku/bsv-sdk-rust.git "$sdk" "$sdk_commit"
 checkout https://github.com/stassso/STAS-3-script-templates.git "$templates" "$template_commit"
 cp "$here/Cargo.lock" "$sdk/Cargo.lock"
+if "$setup_only"; then
+    exit 0
+fi
 cp "$here/stas_fixture.rs" "$sdk/crates/bsv-tokens/tests/colorroot_fixture.rs"
 
 (
