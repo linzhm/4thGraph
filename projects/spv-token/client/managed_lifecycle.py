@@ -4,12 +4,13 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 
+from foundry_signing import SIGHASH, signing_request
 from lifecycle import integer, public_key, select_parent, wire
 from proof_lineage import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
 from shared.chain_gang import validate_at_heights
 from shared.pushtx import PUBLIC
 from shared.script import asm, push
-from shared.transaction import FORKID, SIGHASH_ALL, Input, Output, Transaction, hash256, preimage_all
+from shared.transaction import Input, Output, Transaction, hash256, preimage_all
 
 
 MANAGEMENT_ACTIONS = {"freeze": b"FZ", "unfreeze": b"UF"}
@@ -20,7 +21,6 @@ PROOF_PACKET_BYTES = (8 + 12 + 4 + 2) * 48
 VERIFIER_SATS = 1000
 FEE_FROM_TOKEN_SATS = 100
 CHANGE_SATS = 1200
-SIGHASH = bytes([FORKID | SIGHASH_ALL])
 SEPARATOR = asm("OP_CODESEPARATOR")
 
 
@@ -93,14 +93,6 @@ def transition(config, name, request, current, previous, code):
     if change:
         outputs += (successor(code, owner, change, CHANGE_SATS),)
     return recipient + bytes([amount]), outputs, owner, "holder"
-
-
-def signing_request(name, policy_digest, transaction, authorizations, preimages):
-    return {"action": name, "policy_digest": policy_digest.hex(),
-            "unsigned_transaction": transaction.serialize().hex(),
-            "roles": [{"vin": i, "role": role, "key": key.hex(), "digest": hash256(preimage).hex(),
-                       "sighash": SIGHASH.hex()}
-                      for i, ((role, key), preimage) in enumerate(zip(authorizations, preimages, strict=True))]}
 
 
 def proving_request(policy_digest, verifier_digest, transaction, preimage, *, schema=PROOF_SCHEMA):

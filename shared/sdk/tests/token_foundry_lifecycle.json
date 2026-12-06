@@ -9,6 +9,7 @@
     {"id": "verify", "operation": "verify", "receipt_for": "merge:payment", "units": 69},
     {"id": "onward", "operation": "transfer", "inputs": ["merge:payment"], "outputs": {"payment": 60, "change": 9}}
   ],
+  "checks": [{"stage": "split", "phase": "prepare"}],
   "measurements": [
     "settlement_signed_bytes",
     "verifier_preparation_signed_bytes",

@@ -33,6 +33,31 @@ its own selected tip, source and evidence reference. For the SPV Token rc.5 dire
 projects the verified Script replay and inclusion. The CLI keeps its flat
 report, with live spend observations still supplied by its existing host path.
 
+## Runnable SPV signing-request check
+
+The native SPV adapter runs the signing-request stage of `transfer/prepare` on
+already prepared protocol material. Signer and prover requests still come from
+the protocol's existing prepare path. The same formatter serves the SPV CLI's
+managed, funding, issuance and merge paths. The protocol supplies ForkID ALL,
+prepared preimages and serialization. The SDK formats the ordered role rows.
+This check consumes no authorization and invokes no prover or wallet.
+
+From the repository root run:
+
+```sh
+PYTHONPATH=.:projects/spv-token/client:projects/spv-token/fixtures/foundry \
+  python3 -B shared/sdk/tests/run_token_foundry.py
+```
+
+The shared runner selects the 70-unit split and checks exact unsigned bytes and
+signing JSON against an rc.5 vector generated from inert inputs. The native source
+adapter and inert profile are pinned in `spv_foundry_split.json`. A configured
+adapter reports `passed`, `unsupported_capability`, `adapter_failed` for output
+mismatches, or `infrastructure_error` for setup or execution errors. A missing
+adapter reports `adapter_not_provided`. Coloroot is currently in that state.
+The command succeeds when all selected SPV checks pass. Its scope ends at the
+signing request. BSV Desktop funding preparation is tracked in [#284][desktop].
+
 ## Offline comparison
 
 [`token_foundry_lifecycle.json`][fixture] defines issue, split/change, a transfer
@@ -56,9 +81,9 @@ Run the interface and projection checks from the repository root.
 PYTHONPATH=.:projects/spv-token/client python3 -B shared/sdk/tests/test_token_foundry.py
 ```
 
-The test uses in-memory responses and checks the declarative fixture graph.
-Full two-adapter measurements require the actual protocol artifacts and a
-common offline fixture runner.
+The test checks the host contract and fixture graph with inert responses. Full
+two-adapter measurements require the protocol artifacts and runner support for
+the remaining lifecycle stages.
 
 | Source | Integration point |
 | --- | --- |
@@ -73,3 +98,4 @@ common offline fixture runner.
 [proof]: https://github.com/linzhm/4thGraph/issues/228
 [testnet]: https://github.com/linzhm/4thGraph/issues/233
 [coloroot]: https://github.com/linzhm/4thGraph/issues/247
+[desktop]: https://github.com/linzhm/4thGraph/pull/284
