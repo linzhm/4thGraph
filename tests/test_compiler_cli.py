@@ -71,6 +71,20 @@ class CompilerCliTests(unittest.TestCase):
             self.assertEqual(status, 2)
             self.assertEqual(receipt["diagnostic"]["message"], "duplicate JSON key 'trace'")
 
+    def test_wasm_name_stripping_rejects_non_boolean_options_and_other_kinds(self):
+        request = {"schema": BUILD_REQUEST, "source": "main.fth"}
+        for kind, value in (("wasm", 1), ("word", True), ("script-builder", True)):
+            document = {**request, "kind": kind, "options": {"strip_wasm_names": value}}
+            with self.subTest(kind=kind), patch("sys.stdin", StringIO(json.dumps(document))):
+                status, receipt = invoke(["build", "--request", "-"])
+                self.assertEqual(status, 2)
+                self.assertEqual(receipt["diagnostic"]["code"], "invalid_request")
+        with patch("sys.stdin", StringIO(json.dumps(request))) as source:
+            status, receipt = invoke(["build", "--request", "-", "--strip-wasm-names"])
+            self.assertEqual(status, 2)
+            self.assertIn("options from the document", receipt["diagnostic"]["message"])
+            self.assertEqual(source.tell(), 0)
+
     def test_experiment_rejects_duplicate_keys_in_objects_inside_arrays(self):
         source = StringIO('{"fixture":"square","plans":[{"passes":[],"passes":[]}]}')
         out = StringIO()

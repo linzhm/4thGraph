@@ -33,6 +33,54 @@ WASM 构建请求可通过 `options.script_templates` 一并输出 Script 模板
 
 `validate-spend` 的请求使用 `4thgraph.spend-request/1`。提供 `transaction_hex`、父交易十六进制字符串数组 `parents`、按输入顺序排列的 `utxo_heights`，以及整数 `spend_height` 和 `activation_height`。退出码 0 表示通过，3 表示脚本或交易拒绝（例如输出总额超过输入），2 表示请求错误，1 表示引擎错误（包括安装或执行失败）。回执包含提交的高度和验证引擎的源码版本。入网与确认使用现有 regtest 工具。
 
+<a name="strip-wasm-names"></a>
+
+## 移除 WebAssembly 调试名称
+
+`--strip-wasm-names` 会删除 `contract.wasm` 中可选的 `name` 自定义段。
+包的导出接口、ABI 和附带的 BSV Script 模板保持原样。该段的符号名称用于调试。
+在仓库根目录执行以下示例。
+
+```sh
+4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm \
+  --strip-wasm-names --output workspace/ml-dsa-stripped
+```
+
+请求文件中的 `options.strip_wasm_names` 接受 JSON 布尔值，默认为 `false`，
+仅适用于 `kind: "wasm"`。启用时，构建回执包含
+`package.wasm_options: {"strip_names": true}`，生成的 `manifest.json` 也包含同一个 `wasm_options` 对象。
+
+对照大小时，保存两个构建请求，只改这一项。下面复制完整的 ML-DSA 打包请求，并根据
+请求文件的新目录调整 Forth 源码路径。[对比构建与完整交易](benchmark.zh-CN.md#compare-builds-and-spends)
+
+```sh
+mkdir -p workspace
+wasm_compare=$(mktemp -d workspace/wasm-name-compare.XXXXXX)
+jq '.source |= "../../projects/ml-dsa/\(.)" |
+    .options.script_templates[].source |= "../../projects/ml-dsa/\(.)"' \
+  projects/ml-dsa/build-request.json > "$wasm_compare/default.json"
+jq '.options.strip_wasm_names = true' "$wasm_compare/default.json" > "$wasm_compare/stripped.json"
+cat > "$wasm_compare/compare.json" <<'JSON'
+{
+  "schema": "4thgraph.compare-request/1",
+  "baseline": "default",
+  "variants": {
+    "default": {"build": "default.json"},
+    "stripped": {"build": "stripped.json"}
+  }
+}
+JSON
+4thg compare "$wasm_compare/compare.json" --output "$wasm_compare/builds" \
+  > "$wasm_compare/report.json"
+jq '.comparisons.stripped.artifacts | {wasm, abi,
+    templates: (with_entries(select(.key | startswith("template:"))) | map_values(.status))}' \
+  "$wasm_compare/report.json"
+```
+
+ML-DSA 的 `contract.wasm` 从 13,238 字节缩减到 9,739 字节。报告显示 WASM 哈希变化，
+ABI 和 BSV 模板产物保持一致。独立的 Wasmtime 复放覆盖三套 ML-DSA 参数，移除名称后的模块与全部
+45 条固定 NIST ACVP 用例的预期结果一致。[ACVP 复放说明](../projects/ml-dsa/docs/developer.zh-CN.md#forth-wasm)
+
 ## CLI
 
 在 macOS 或 Linux 上使用 Python 3.11 或更高版本。从 4thGraph 仓库根目录运行。

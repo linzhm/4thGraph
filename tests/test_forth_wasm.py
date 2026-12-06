@@ -13,6 +13,7 @@ import zlib
 from fourthgraph.cli import main
 from fourthgraph.compiler.api import BUILD_SCHEMA
 from fourthgraph.compiler.wasm import build_package
+from fourthgraph.compiler.wasm_binary import strip_name_section
 
 try:
     import wasmtime
@@ -25,6 +26,16 @@ def invoke(arguments):
     with redirect_stdout(output):
         status = main(arguments)
     return status, json.loads(output.getvalue())
+
+
+class WasmNameSectionTests(unittest.TestCase):
+    def test_strips_only_the_name_custom_section(self):
+        header = b"\x00asm\x01\x00\x00\x00"
+        names = b"\x00\x05\x04name"
+        metadata = b"\x00\x0a\x05names\x00\x01\x02\x03"
+        type_section = b"\x01\x01\x00"
+        wasm = header + names + type_section + metadata + names
+        self.assertEqual(strip_name_section(wasm), header + type_section + metadata)
 
 
 @unittest.skipIf(wasmtime is None, "install tools/requirements-linear-wasm.txt")
@@ -98,6 +109,46 @@ class ForthWasmTests(unittest.TestCase):
                 with self.subTest(update=update), self.assertRaisesRegex(ValueError, diagnostic):
                     build_package(source, None, destination, script_templates=[{**specification, **update}])
                 self.assertFalse(destination.exists())
+
+    def test_name_stripping_preserves_executable_and_script_template_contracts(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "verify.fth"
+            source.write_text(": verify ( value -- result ) 1+ ;\nexport verify\n")
+            (root / "lock.fth").write_text(": lock ( -- script ) bsv-empty op-reserved op-1 ;\n")
+            template = {"name": "fixture", "source": "lock.fth", "entry": "lock", "storage_tag": "TESTSLOT"}
+            document = {"schema": "4thgraph.build-request/1", "kind": "wasm", "source": source.name}
+            requests = {}
+            for variant, options in (("default", {}), ("stripped", {"strip_wasm_names": True})):
+                path = root / f"{variant}.json"
+                path.write_text(json.dumps({**document, "options": {"script_templates": [template], **options}}))
+                requests[variant] = {"build": path.name}
+
+            comparison = root / "comparison.json"
+            comparison.write_text(json.dumps({"schema": "4thgraph.compare-request/1", "baseline": "default",
+                                               "variants": requests}))
+            bundles = root / "bundles"
+            status, report = invoke(["compare", str(comparison), "--output", str(bundles)])
+            self.assertEqual(status, 0, report)
+            self.assertNotIn("wasm_options", report["variants"]["default"])
+            self.assertEqual(report["variants"]["stripped"]["wasm_options"], {"strip_names": True})
+            artifacts = report["comparisons"]["stripped"]["artifacts"]
+            self.assertLess(artifacts["wasm"]["delta_bytes"], 0)
+            for name in ("abi", "template:fixture:script", "template:fixture:slots", "template:fixture:compressed"):
+                self.assertEqual(artifacts[name]["status"], "unchanged")
+
+            stripped = (bundles / "stripped" / "contract.wasm").read_bytes()
+            cli = root / "direct"
+            status, receipt = invoke(["build", str(source), "--kind", "wasm", "--strip-wasm-names",
+                                      "--output", str(cli)])
+            self.assertEqual(status, 0, receipt)
+            self.assertEqual(stripped, (cli / "contract.wasm").read_bytes())
+            self.assertEqual(receipt["package"]["wasm_options"], {"strip_names": True})
+            engine = wasmtime.Engine()
+            store = wasmtime.Store(engine)
+            module = wasmtime.Module(engine, stripped)
+            exports = wasmtime.Instance(store, module, []).exports(store)
+            self.assertEqual(exports["verify"](store, 41), 42)
 
     def test_one_request_publishes_wasm_and_script_template_with_slots(self):
         with TemporaryDirectory() as directory:
