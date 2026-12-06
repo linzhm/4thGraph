@@ -2,14 +2,21 @@
 
 from functools import cache
 from hashlib import shake_128, shake_256
+import os
 from pathlib import Path
 import unittest
 
 from shake_script import keccak_f1600_script, shake128_script, shake256_script
+from fourthgraph.benchmark.validation import NODE_CHRONICLE, NODE_GENESIS_FLAGS, NODE_UTXO_AFTER_CHRONICLE, Node
+from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.bsv.script import asm, push
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 from fourthgraph.compiler.script_builder import ScriptBuilder
+from fourthgraph.compiler.source import evaluate
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE
 from tx_engine import Context, Script, Tx
+from tx_engine.interface.verify_script import ScriptFlags
 
 
 @cache
@@ -26,6 +33,20 @@ def _engine_script(raw):
     script = Script()
     script.append_data(raw)
     return script
+
+
+def _phase_layout(state, phase):
+    # The reference uses little-endian lanes at x + 5*y. Packed phase zero
+    # represents each lane as a big-endian word rotated right by 16 bits.
+    shift = 2 + 4 * phase
+    lanes = [state[offset:offset + 8][::-1] for offset in range(0, len(state), 8)]
+    return b"".join(lane[-shift:] + lane[:-shift] for lane in lanes)
+
+
+def _sentinel_lock(kernel, expected):
+    return (push(b'main') + asm('OP_SWAP') + push(b'alt') + asm('OP_TOALTSTACK')
+            + kernel + push(expected) + asm('OP_EQUALVERIFY')
+            + push(b'main') + asm('OP_EQUALVERIFY OP_FROMALTSTACK') + push(b'alt') + asm('OP_EQUAL'))
 
 
 class ShakeScriptTests(unittest.TestCase):
@@ -121,6 +142,103 @@ class ShakeScriptTests(unittest.TestCase):
                             else:
                                 with self.assertRaises(ValueError):
                                     candidate.validate_with_chronicle_context(*args, consensus_only=True)
+
+
+class PackedShakeScriptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cookie = os.environ.get('REGTEST_COOKIE')
+        cls.node = Node(os.environ.get('REGTEST_URL', 'http://127.0.0.1:18443'), cookie) if cookie else None
+
+    def _replay(self, lock, payload, *, accepted=True):
+        activation = 3
+        funding = Transaction((Input(b'\x53' * 32, 0),), (Output(1000, lock),))
+        requests = []
+        for version, creation, spend_height in ((1, 1, 2), (1, 1, 4), (1, 3, 4), (2, 1, 4), (2, 3, 4)):
+            with self.subTest(version=version, creation=creation, spend_height=spend_height):
+                spend = Transaction((Input(funding.txid_wire(), 0, push(payload)),),
+                                    (Output(900, asm('OP_1')),), version=version)
+                context = dict(spend_height=spend_height, activation_height=activation, utxo_heights=(creation,))
+                if accepted:
+                    validate_at_heights(spend, (funding,), **context)
+                else:
+                    with self.assertRaises(ValueError):
+                        validate_at_heights(spend, (funding,), **context)
+                if self.node:
+                    flags = NODE_GENESIS_FLAGS | ScriptFlags.SCRIPT_VERIFY_MINIMALDATA
+                    if spend_height >= activation:
+                        flags |= NODE_CHRONICLE
+                    if creation >= activation:
+                        flags |= NODE_UTXO_AFTER_CHRONICLE
+                    requests.append(dict(tx=spend.serialize().hex(), n=0, flags=flags, reportflags=True,
+                                         txo=dict(lock=lock.hex(), value=1000, height=creation)))
+        if self.node:
+            results = self.node.call('verifyscript', [requests, False, 50_000])
+            self.assertEqual([row['flags'] for row in results], [request['flags'] for request in requests])
+            self.assertEqual([row['result'] for row in results], ['ok' if accepted else 'error'] * len(requests), results)
+
+    def test_packed_permutation_preserves_all_lanes_and_both_phases(self):
+        builder = _forth_builder()
+        edge_bits = b''.join((1 << (63 if lane % 2 else 0)).to_bytes(8, 'little') for lane in range(25))
+        for state in (edge_bits, bytes(range(200)), shake_256(b'packed Keccak phase fixture').digest(200)):
+            oracle = Context(script=_engine_script(push(state) + keccak_f1600_script(packed_rows=False)), tx_version=1)
+            self.assertTrue(oracle.evaluate_core())
+            self.assertEqual(oracle.stack.size(), 1)
+            permuted = oracle.stack[0]
+            for phase in (0, 1):
+                with self.subTest(state=state.hex(), phase=phase):
+                    # Exercise a live value between the resident masks and the state.
+                    live = b'live'
+                    code = builder.emit('shake-packed-mask-bank', b'') + push(live) + asm('OP_SWAP')
+                    code = builder.emit('shake-packed-permutation', code, phase, 1)
+                    code += asm('OP_SWAP') + push(live) + asm('OP_EQUALVERIFY')
+                    code = builder.emit('shake-packed-drop-masks', code)
+                    self._replay(_sentinel_lock(code, _phase_layout(permuted, phase ^ 1)), _phase_layout(state, phase))
+
+    def test_packed_sponge_matches_hashlib_at_padding_and_rate_edges(self):
+        builder = _forth_builder()
+        rate = 136
+        lengths = ((0, 1), (0, 2 * rate + 1), *((rate - pad, 64) for pad in range(1, 10)),
+                   (rate, rate - 1), (rate + 1, rate), (2 * rate, rate + 1),
+                   (3 * rate + 9, 2 * rate), (4 * rate - 1, 3 * rate + 19))
+        for message_bytes, output_bytes in lengths:
+            with self.subTest(message_bytes=message_bytes, output_bytes=output_bytes):
+                message = shake_256(b'packed SHAKE input').digest(message_bytes)
+                expected = shake_256(message).digest(output_bytes)
+                code = builder.emit('ml-dsa-shake256-packed', b'', message_bytes, output_bytes)
+                lock = _sentinel_lock(code, expected)
+                self.assertTrue(Context(script=_engine_script(push(message) + lock), tx_version=1).evaluate())
+
+    def test_packed_sponge_validates_across_eras_with_minimal_pushes(self):
+        builder = _forth_builder()
+        for message_bytes, output_bytes in ((135, 1), (279, 409), (832, 32), (1088, 64)):
+            with self.subTest(message_bytes=message_bytes, output_bytes=output_bytes):
+                message = shake_256(b'packed SHAKE era fixture').digest(message_bytes)
+                expected = shake_256(message).digest(output_bytes)
+                code = builder.emit('ml-dsa-shake256-packed', b'', message_bytes, output_bytes)
+                lock = _sentinel_lock(code, expected)
+                self._replay(lock, message)
+        self._replay(lock, message[:-1], accepted=False)
+
+    def test_payment_hashes_use_packed_shake(self):
+        source = Path(__file__).resolve().parents[1] / 'forth' / 'challenge.fth'
+        builder = ScriptBuilder.from_file(source)
+        scalar = builder.emit('ml-dsa-shake256-scalar', b'', 98, 64)
+        self.assertEqual(builder.emit('ml-dsa-shake256', b'', 98, 64), scalar)
+        self.assertEqual(builder.emit('ml-dsa-hash-mu', b'', bytes(67), 31), scalar)
+        payment_mu = builder.emit('ml-dsa-shake256-packed', b'', 98, 64)
+        self.assertEqual(builder.emit('ml-dsa-hash-mu', b'', bytes(66), 32), payment_mu)
+        self.assertEqual(builder.emit('ml-dsa-hash-mu', b'', b'', 32), payment_mu)
+        for profile in PARAMETER_SETS:
+            with self.subTest(profile=profile.name):
+                profile_id = int(profile.name.rsplit('-', 1)[1])
+                parameters, = evaluate(builder.words['ml-dsa-bsv-profile'], profile_id)
+                message_bytes = 64 + profile.rows * DEGREE * profile.high_bits // 8
+                packed = builder.emit('ml-dsa-shake256-packed', b'', message_bytes, profile.challenge_bytes)
+                self.assertEqual(builder.emit('ml-dsa-hash-challenge', b'', parameters), packed)
+                sampling = builder.emit('ml-dsa-shake256-packed', b'', profile.challenge_bytes, 221)
+                sampling = builder.emit('ml-dsa-sample-stream', sampling, DEGREE - profile.challenge_weight)
+                self.assertEqual(builder.emit('ml-dsa-sample-challenge', b'', parameters), sampling)
 
 
 if __name__ == '__main__':

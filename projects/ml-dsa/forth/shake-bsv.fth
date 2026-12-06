@@ -1,4 +1,5 @@
 REQUIRE BSV
+REQUIRE shake-bsv-packed.fth
 
 ( SHAKE256 with a 136-byte rate and a 200-byte Keccak state.
   Bytes crossing the sponge boundary are little-endian within each lane.
@@ -36,14 +37,6 @@ REQUIRE BSV
 : shake-chi ( script -- script )
     shake-row-pack op-dup 40 64 bsv-rotl-bits op-invert op-over
     40 128 bsv-rotl-bits op-and op-xor ;
-
-( FIPS 202 rho offsets, indexed by x and then y. )
-: shake-rho-offsets ( -- bytes )
-    bytes-hex 0024032912
-    bytes-hex 012c0a2d02 bytes-cat
-    bytes-hex 3e062b0f3d bytes-cat
-    bytes-hex 1c37191538 bytes-cat
-    bytes-hex 1b1427080e bytes-cat ;
 
 ( Invert pi, which maps source x,y to y,2x+3y mod 5. )
 : shake-pi-source ( cell cell -- cell cell ) { x y -- }
@@ -87,25 +80,6 @@ REQUIRE BSV
     2 advance shake-rho-pi-row drop
     op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack ;
 
-: shake-round-constant ( cell -- bytes ) { round -- }
-    bytes-hex 00000000000000010000000000008082800000000000808a8000000080008000000000000000808b000000008000000180000000800080818000000000008009
-    bytes-hex 000000000000008a00000000000000880000000080008009000000008000000a000000008000808b800000000000008b80000000000080898000000000008003
-    bytes-cat
-    bytes-hex 80000000000080028000000000000080000000000000800a800000008000000a8000000080008081800000000000808000000000800000018000000080008008
-    bytes-cat round 8 * 8 bytes-slice ;
-
-: shake-orient-constant ( bytes cell -- bytes )
-    { lane right | oriented:bytes whole part -- }
-    right 8 / to whole
-    right 8 mod to part
-    8 0 do
-        oriented
-        lane i whole - 8 + 8 mod bytes-index part rshift
-        lane i whole - 7 + 8 mod bytes-index 8 part - lshift 255 and or
-        cell>byte bytes-cat to oriented
-    loop
-    oriented ;
-
 : shake-iota ( script bytes cell -- script ) { code lane orientation -- }
     code lane orientation shake-orient-constant bytes-hex 00 32 bytes-repeat bytes-cat
     bsv-xor-mask ;
@@ -148,16 +122,12 @@ REQUIRE BSV
     bytes-hex 00000000ffff0000 shake-add-byte-mask
     op-fromaltstack ;
 
-: shake-byte-swap-step ( script cell cell -- script ) { code shift depth -- }
-    code op-dup op-dup shift bsv-num op-rshift op-xor
-    depth bsv-num op-pick op-and op-dup shift bsv-num op-lshift op-xor op-xor ;
-
 : shake-rate-layout ( script cell cell -- script ) { code above phase -- }
     ( Reverse bytes inside each pair, then exchange two 2-byte groups.
       Lanes rotated 16 bits exchange groups 1 and 3. The 48-bit phase
       exchanges groups 0 and 2. Each conversion is its own inverse. )
-    code 8 above 4 + shake-byte-swap-step
-    32 above phase if 2 else 3 then + shake-byte-swap-step ;
+    code 8 above 4 + shake-mask-swap-step
+    32 above phase if 2 else 3 then + shake-mask-swap-step ;
 
 : shake-pad ( script cell -- script ) { code size -- }
     code size 9 >= if
@@ -184,15 +154,26 @@ REQUIRE BSV
     code op-dup 136 bsv-num op-split op-drop 2 phase shake-rate-layout
     op-rot op-swap op-cat op-swap permutation bsv-cat-code ;
 
-( At execution, replace the exact-size message with the requested digest. )
-: ml-dsa-shake256 ( script cell cell -- script )
-    { code message-bytes output-bytes | final-size extra-squeeze phase
-      phase16:script phase48:script -- }
+( At execution, replace the exact-size message with the requested digest.
+  Absorption keeps only the three rate masks above the optional bank.
+  Squeezing additionally keeps the digest accumulator below the state. )
+: shake256-by-layout ( script cell cell cell -- script )
+    { code message-bytes output-bytes packed | final-size extra-squeeze phase
+      phase16:script phase48:script squeeze16:script squeeze48:script -- }
     message-bytes 0 >= OP_VERIFY output-bytes 1 >= OP_VERIFY
-    bsv-empty 0 shake-permutation to phase16
-    bsv-empty 1 shake-permutation to phase48
+    packed if
+        bsv-empty 0 3 shake-packed-permutation to phase16
+        bsv-empty 1 3 shake-packed-permutation to phase48
+        bsv-empty 0 4 shake-packed-permutation to squeeze16
+        bsv-empty 1 4 shake-packed-permutation to squeeze48
+    else
+        bsv-empty 0 shake-permutation dup to phase16 to squeeze16
+        bsv-empty 1 shake-permutation dup to phase48 to squeeze48
+    then
     1 to phase
-    code op-size message-bytes bsv-num op-numequalverify shake-byte-masks
+    code op-size message-bytes bsv-num op-numequalverify
+    packed if shake-packed-mask-bank then
+    shake-byte-masks
     136 message-bytes 136 mod - shake-pad
     message-bytes 136 < if
         0 0 shake-rate-with-capacity phase16 bsv-cat-code
@@ -208,7 +189,7 @@ REQUIRE BSV
     extra-squeeze if
         code op-0 op-swap to code
         extra-squeeze 0 do
-            code phase if phase48 else phase16 then phase shake-squeeze-next to code
+            code phase if squeeze48 else squeeze16 then phase shake-squeeze-next to code
             phase 1 xor to phase
         loop
     then
@@ -216,4 +197,9 @@ REQUIRE BSV
     code 136 bsv-num op-split op-drop extra-squeeze if 1 else 0 then phase shake-rate-layout
     final-size 136 <> if final-size bsv-num op-split op-drop then
     extra-squeeze if op-cat then
-    op-nip op-nip op-nip ;
+    op-nip op-nip op-nip
+    packed if shake-packed-drop-masks then ;
+
+: ml-dsa-shake256-scalar ( script cell cell -- script ) 0 shake256-by-layout ;
+: ml-dsa-shake256-packed ( script cell cell -- script ) 1 shake256-by-layout ;
+: ml-dsa-shake256 ( script cell cell -- script ) ml-dsa-shake256-scalar ;

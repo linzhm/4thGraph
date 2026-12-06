@@ -13,7 +13,7 @@ REQUIRE shake-bsv.fth
     then then ;
 
 : ml-dsa-sample-challenge ( script bytes -- script ) { code parameters -- }
-    code parameters 2 bytes-index 221 ml-dsa-shake256
+    code parameters 2 bytes-index 221 ml-dsa-shake256-packed
     parameters 3 bytes-index ml-dsa-sample-stream ;
 
 : ml-dsa-reconstruct-equation ( script bytes bytes -- script ) { code pointwise parameters -- }
@@ -26,14 +26,22 @@ REQUIRE shake-bsv.fth
 : ml-dsa-prefix-size ( bytes -- cell )
     OP_SIZE nip dup 0= if drop 66 then ;
 
-: ml-dsa-hash-mu ( script bytes cell -- script ) { code prefix message-size -- }
-    code prefix ml-dsa-prefix-size message-size + 64 ml-dsa-shake256 ;
+: ml-dsa-hash-mu ( script bytes cell -- script ) { code prefix message-size | prefix-size -- }
+    ( Use the packed layout for the empty-context, 32-byte payment message. )
+    prefix ml-dsa-prefix-size to prefix-size
+    code prefix-size message-size + 64
+    prefix-size 66 = message-size 32 = and if
+        ml-dsa-shake256-packed
+    else
+        ml-dsa-shake256
+    then ;
 
 : ml-dsa-hash-challenge ( script bytes -- script ) { code parameters -- }
+    ( The long w1 hash reuses the packed Keccak masks across its blocks. )
     code parameters 0 bytes-index parameters 6 bytes-index * 32 * 64 +
-    parameters 2 bytes-index ml-dsa-shake256 ;
+    parameters 2 bytes-index ml-dsa-shake256-packed ;
 
-( Pointwise operands are packed LE cells. The prefix is tr || context encoding.
+( Pointwise operands are dense big-endian columns. The prefix is tr || context encoding.
   Empty values emit link slots for a key-independent empty-context payment. )
 : ml-dsa-reconstruct-challenge ( script bytes bytes cell cell -- script )
     { code pointwise prefix message-size profile | parameters:bytes -- }

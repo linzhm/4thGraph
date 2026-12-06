@@ -24,7 +24,7 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages, BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set. [Verifier scope](docs/developer.en.md#verification-kernel)
 
-The v0.22.0 candidate shortens the NTT verifier with a bytewise transpose, packed key columns, and deferred modular reduction. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
+The v0.23.0 candidate shortens the shared verifier with packed SHAKE256 for all three payment hashes. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
 
 The Python wallet runtime handles key-dependent template linking and external signature verification. The `reference/` directory contains conformance checks, fixtures, and experiments. [Wallet runtime](docs/developer.en.md#sdk)
 
@@ -171,6 +171,8 @@ Use the matching archived release to spend outputs created with earlier template
 OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions with version greater than 1 can use lossless reconstruction to reduce the repeated witness data. [Wallet SDK options](docs/sdk.en.md#otda)
 
 ## Complete transactions and stack measurements
+
+The v0.23.0 candidate compares packed SHAKE256, linked locks, and two-input, two-output payments. [Packed SHAKE measurements](docs/developer.en.md#packed-shake-measurements)
 
 The v0.22.0 candidate compares grouped NTT operands, linked locks, and two-input, two-output payments. [Packed-column measurements](docs/developer.en.md#packed-column-measurements)
 
