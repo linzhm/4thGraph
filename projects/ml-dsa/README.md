@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# Pure ML-DSA-44 v0.11.0
+# Pure ML-DSA v0.11.0
 
 [简体中文](README.zh-CN.md) · [4thGraph](../../README.md) · [Project index](../README.md) · [Versions](versions/index.json)
 
@@ -8,7 +8,7 @@
 
 **[Wallet SDK quickstart](docs/sdk.en.md#quickstart)** · [Unified wallet SDK](../../sdk/README.md#quickstart)
 
-Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pure mode with an empty context.
+The v0.11.0 release covers ML-DSA-44. The [v0.24.0 candidate](versions/v0.24.0/manifest.json) supports ML-DSA-44, ML-DSA-65, and ML-DSA-87. Build the WASM verifier, ABI, and BSV payment templates in one Forth build. The wallet links each public key into a single lock for BIP143 and Chronicle OTDA.
 
 [Protocol](docs/developer.en.md) · [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks) · [Complete transactions and stack measurements](#complete-transactions-and-stack-measurements) · [Measurements data](versions/v0.11.0/measurements.json)
 
@@ -22,13 +22,9 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 ## Use cases and trade-offs
 
-ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages, BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set. [Verifier scope](docs/developer.en.md#verification-kernel)
+In v0.24.0, the three fixed-key payment locks measure 151,946–218,256 bytes. Two-input, two-output transactions spending and creating these locks measure 309,181–446,227 bytes for BIP143 ALL and 502,296–818,109 bytes for OTDA ALL. [v0.24.0 measurements](docs/developer.en.md#batched-ntt-shake-measurements) · [Compare with `4thg`](../../docs/benchmark.md#compare-builds-and-spends)
 
-The v0.24.0 candidate shortens the shared verifier with batched inverse NTT reduction and a single packed SHAKE256 mask bank. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
-
-The Python wallet runtime handles key-dependent template linking and external signature verification. The `reference/` directory contains conformance checks, fixtures, and experiments. [Wallet runtime](docs/developer.en.md#sdk)
-
-Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits. A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44 with an empty context. Key and signature validation, transaction binding, and node admission each have their own evidence. [Reproduction steps](#reproduce-the-checks)
+The Python wallet runtime handles key-dependent template linking and external signature verification. The lock embeds the original public key, which selects the parameter set. Detached verification accepts a message and optional context. The payment wrapper uses the 32-byte transaction digest as the Pure ML-DSA message and supplies an empty context. The `reference/` directory contains conformance checks, fixtures, and experiments. [Wallet runtime](docs/developer.en.md#sdk) · [Verifier scope](docs/developer.en.md#verification-kernel)
 
 The released v0.11.0 fixture uses a fixed-key payment lock of about 252 kB. Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
 
@@ -51,6 +47,8 @@ When building a BSV payment lock, the wallet prepares matrix and public-key
 polynomial coefficients for the fixed key and links them into a compiled template.
 [Script verifier](forth/challenge.fth) · [Payment linker](../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
+v0.24.0 batches inverse NTT reduction and reuses one packed SHAKE256 mask bank across the payment hashes. [Implementation](docs/developer.en.md#verification-kernel)
+
 The payment wrapper supports all twelve BIP143 and Chronicle OTDA sighash
 combinations. Unpaired OTDA `SINGLE` uses the companion BIP143 binding.
 The wallet checks the funding output before requesting an
@@ -60,7 +58,7 @@ approves the transaction intent.
 
 ### Sampling boundary
 
-Python and Script use the same 221-byte SHAKE256 output budget specified by
+For ML-DSA-44, Python and Script use the same 221-byte SHAKE256 output budget specified by
 FIPS 204 Appendix C, Table 3. It includes eight sign bytes and up to 213
 candidate indices for 39 selections. At exhaustion the verifier fails. The
 Script sampler discards its intermediate stack values before failing.
