@@ -47,6 +47,18 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(report["shared_verified"], [])
         self.assertFalse(report["parity_passed"])
 
+    def test_rebuilt_coloroot_manifest_requires_its_own_approval(self):
+        with TemporaryDirectory() as directory:
+            archive = Path(directory)
+            manifest = archive / "manifest.json"
+            manifest.write_bytes(b"not an approved manifest")
+            report = run_interface_fixture(self.fixture, None, charter_archive=archive,
+                                           coloroot_manifest=manifest)
+        coloroot = report["adapters"]["coloroot"]
+        self.assertEqual(coloroot["status"], "infrastructure_error")
+        self.assertIn("independently approved CR03 package manifest SHA-256", coloroot["detail"])
+        self.assertFalse(report["parity_passed"])
+
     def test_malformed_case_is_an_infrastructure_error_before_loading_wasm(self):
         with TemporaryDirectory() as directory:
             archive = Path(directory)

@@ -58,22 +58,25 @@ def read_coloroot_case(case_path, approved_case_sha256):
     return raw_tx, params, recognition, case_sha256
 
 
-def coloroot_template_probe(manifest, case_path, approved_case_sha256):
+def coloroot_template_probe(manifest, case_path, approved_case_sha256, *, approved_manifest_sha256):
     manifest.stat()
     if case_path is not None:
         raw_tx, params, expected_recognition, case_sha256 = read_coloroot_case(case_path, approved_case_sha256)
 
+    if not isinstance(approved_manifest_sha256, str) or not fullmatch(r"[0-9a-f]{64}", approved_manifest_sha256):
+        raise ValueError("an independently approved CR03 package manifest SHA-256 is required")
+
     from fourthgraph.bsv.transaction import Transaction
     from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 
-    host = ProjectContract(manifest, approved_digest=COLOROOT_MANIFEST)
+    host = ProjectContract(manifest, approved_digest=approved_manifest_sha256)
     # The locally approved manifest pins both the profile and the module bytes.
-    pin = AdapterPin("coloroot", COLOROOT_MANIFEST, host.package["module"]["sha256"],
+    pin = AdapterPin("coloroot", host.digest, host.package["module"]["sha256"],
                      project_abi=host.package["abi"])
 
     def build(request):
         try:
-            lock = host.build_lock(request["template"], request["params"])
+            lock = host.build_script_pubkey(request["template"], request["params"])
         except ContractError as error:
             if error.status == "UnsupportedCapability":
                 raise UnsupportedCapability(str(error)) from error
@@ -87,7 +90,7 @@ def coloroot_template_probe(manifest, case_path, approved_case_sha256):
             return {"status": error.status, "detail": str(error)}
 
     handlers = {RECOGNIZE: recognize}
-    if "build_lock" in host.optional_exports:
+    if "build_script_pubkey" in host.optional_exports:
         handlers[BUILD] = build
     adapter = Adapter(pin, pin, handlers)
     if case_path is None:
@@ -155,13 +158,15 @@ def unavailable_coloroot():
 
 
 def run_interface_fixture(fixture, charter_provider, *, charter_archive=None, coloroot_manifest=None,
-                          coloroot_case=None, coloroot_case_sha256=None):
+                          coloroot_manifest_sha256=None, coloroot_case=None, coloroot_case_sha256=None):
     if fixture["contract_version"] != CONTRACT_VERSION:
         raise ValueError("unsupported Foundry fixture version")
     if (coloroot_case is None) != (coloroot_case_sha256 is None):
         raise ValueError("the CR03 case and its independently approved SHA-256 must be supplied together")
     if coloroot_case is not None and coloroot_manifest is None:
         raise ValueError("a Coloroot fixture requires the approved CR03 manifest")
+    if coloroot_manifest_sha256 is not None and coloroot_manifest is None:
+        raise ValueError("a CR03 manifest digest requires a Coloroot package")
     if charter_archive is None:
         split = next((stage for stage in fixture["sequence"] if stage["id"] == "split"), None)
         if split is None:
@@ -189,7 +194,8 @@ def run_interface_fixture(fixture, charter_provider, *, charter_archive=None, co
     if coloroot_manifest is not None:
         try:
             adapter, cases, evidence = coloroot_template_probe(
-                coloroot_manifest, coloroot_case, coloroot_case_sha256)
+                coloroot_manifest, coloroot_case, coloroot_case_sha256,
+                approved_manifest_sha256=coloroot_manifest_sha256)
             coloroot = {**run_interfaces(adapter, cases, "wasm"), "handoff": COLOROOT_HANDOFF}
             if evidence:
                 coloroot["evidence"] = evidence

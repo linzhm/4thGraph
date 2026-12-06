@@ -20,7 +20,7 @@ execute an operation.
 
 Use the project ABI's approved manifest, bounded UTF-8 JSON buffers and
 `abi_buffer` request/response convention for WASM calls. For a project spend
-path, use `recognize`, `prepare_spend` and `assemble_unlock`. The Foundry phases
+path, use `recognize`, `prepare_spend` and `build_script_sig`. The Foundry phases
 are host-side names. Register handlers for paths declared by the approved package
 and present in the module. The host invokes the module for those paths and keeps
 wallet I/O, signing, receipt storage, proof generation and broadcasting outside
@@ -139,7 +139,7 @@ supply measured traces from their wallet paths.
 | [Charter CLI][cli] · [Receipt and proof lifecycle][proof] | Consume existing external-signing and evidence contracts. The [public Testnet delivery][testnet] has its own acceptance. |
 | [Coloroot integration][coloroot] | Coloroot owns its profile, issuance and verifier integration. Its adapter artifact and independent cold receipt evidence are tracked in #247. |
 
-[abi]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/docs/project-contracts.md
+[abi]: https://github.com/linzhm/4thGraph/blob/d1b9c0b935eaf8eca2d7439a03f109af9103f895/docs/script-sig-abi.md
 [fixture]: tests/token_foundry_lifecycle.json
 [rc5]: https://github.com/linzhm/4thGraph/pull/281
 [cli]: https://github.com/linzhm/4thGraph/issues/249

@@ -10,35 +10,34 @@ from shared.token_foundry import Adapter, AdapterPin, Operation, Phase
 
 
 PROFILE = "pels-counter"
-APPROVED_MANIFEST = "5b9f758728c5b520ed97297a2b167561eb1ba1014e33e980d93b8f387569b78b"
-APPROVED_MODULE = "c58ee15c8f6a7e3a0a983a1eca7b5b4e42c0463c47bbdd83f770a49336409c05"
 PATH = "advance"
 FEE = 1000
 
 
-def load_counter(manifest):
+def load_counter(manifest, approved_digest):
     """Authenticate the package before binding the example's native spending path."""
-    host = ProjectContract(manifest, approved_digest=APPROVED_MANIFEST)
-    approved = AdapterPin(PROFILE, APPROVED_MANIFEST, APPROVED_MODULE)
-    loaded = AdapterPin(host.package["profile"], host.digest, host.package["module"]["sha256"],
+    host = ProjectContract(manifest, approved_digest=approved_digest)
+    module_digest = host.package["module"]["sha256"]
+    approved = AdapterPin(PROFILE, approved_digest, module_digest)
+    loaded = AdapterPin(host.package["profile"], host.digest, module_digest,
                         project_abi=host.package["abi"])
 
     def prepare(request):
         return host.prepare(request["parent"], request["candidate"], 0, PATH)
 
-    def assemble(request):
+    def build_script_sig(request):
         # The protocol declares zero wallet authorizations for this path.
         wire = host.request(request["parent"], request["candidate"], 0, PATH)
-        result = host.call("assemble_unlock", {
+        result = host.call("build_script_sig", {
             **wire, "prepared": request["prepared"], "authorizations": [],
         })
-        if result["status"] != "Assembled":
-            raise ContractError(result["status"], result.get("detail", "counter assembly rejected"))
+        if result["status"] != "Built":
+            raise ContractError(result["status"], result.get("detail", "counter scriptSig construction rejected"))
         return result
 
     adapter = Adapter(approved, loaded, {
         (Operation.TRANSFER, Phase.PREPARE): prepare,
-        (Operation.TRANSFER, Phase.ASSEMBLE): assemble,
+        (Operation.TRANSFER, Phase.ASSEMBLE): build_script_sig,
     })
     return host, adapter
 
@@ -64,23 +63,24 @@ def advance_candidate(host, parent):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
+    parser.add_argument("--approved-sha256", required=True)
     args = parser.parse_args()
-    host, adapter = load_counter(args.manifest)
+    host, adapter = load_counter(args.manifest, args.approved_sha256)
     parent = fixture_parent(host)
     recognized, candidate = advance_candidate(host, parent)
     request = {"parent": parent, "candidate": candidate}
     prepared = adapter.dispatch("transfer", "prepare", request)
-    assembled = adapter.dispatch("transfer", "assemble", {**request, "prepared": prepared})
+    built = adapter.dispatch("transfer", "assemble", {**request, "prepared": prepared})
     print(json.dumps({
         "abi": adapter.pin.project_abi,
         "profile": adapter.pin.protocol,
         "recognize": recognized["status"],
         "prepare": "Prepared",
-        "assemble": assembled["status"],
+        "build_script_sig": built["status"],
         "candidate_sha256": prepared["candidate"],
         "sighash": prepared["mode"],
         "native_digest": prepared["digest"],
-        "unlock_bytes": len(bytes.fromhex(assembled["unlock"])),
+        "script_sig_bytes": len(bytes.fromhex(built["script_sig"])),
         "script_verification": "not_run",
     }, indent=2, sort_keys=True))
 
