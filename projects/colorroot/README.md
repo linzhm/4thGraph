@@ -14,23 +14,20 @@ A satoshi-denominated BSV fungible-asset experiment using the SPV Token zk proof
 
 | Entry point | Purpose |
 | --- | --- |
+| `protocol/token.py` | Open a token output under the approved local policy and read its asset, units, carrier and holder. |
 | `forth/policy.fth` | Bounded quantity predicates for issuance, transfer, split and merge. |
 | `forth/settlement-batch.fth` | Bind the actual verifier input to a preapproved batch slot. |
 | `reference/payment_intent.py` | Build and audit a transfer body, budget the fee and request the sponsor signature. |
 | `reference/issuance_intent.py` | Check the locally configured issuer outpoint, initial supply and separate BSV funding. |
 | `reference/zk_handoff.py` | Bind the approved transaction body and actual input roles before shared detached receipt verification. |
 | `reference/check_spv_archive.py` | Replay the pinned SPV Token proof fixtures through the shared cryptographic and transaction checks. |
-| `demo/lifecycle.py` | Execute a test issuance and Groth16-required transfers in Script or on an isolated regtest node. |
-| `demo/settlement_sdk.py` | Prepare a single settlement and assemble its detached signatures and proof packet. |
-| `demo/lineage.py` | Prepare a sender's private lineage witness or verify a confirmed output with a RISC Zero receipt. |
-| `demo/lineage_relay.py` | Replay renewable receipts across confirmed payments, split outputs and a two-parent merge. |
-| `demo/benchmark_archive.py` | Recheck archived ColorRoot and STAS input scripts and transaction measurements. |
+| `acceptance/run.py` | Export and independently reverify the exact five-hop ColorRoot payment receipt. |
 
 ## Algorithm and execution
 
 A colored satoshi is one CR. The settlement covenant binds actual inputs and
 ordered outputs. A detached RISC Zero receipt authenticates the issuance lineage
-of a confirmed output. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sdk.en.md)
+of a confirmed output. [Protocol](docs/spec.en.md) · [Protocol integration](docs/sdk.en.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
 
 ## Reproduce the checks
 
@@ -50,4 +47,4 @@ PYTHONPATH=src:projects/colorroot/reference python -m unittest discover -s proje
 PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
 ```
 
-[Run the settlement demo](demo/README.md) · [Verify a lineage receipt](demo/lineage.md) · [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)
+[Replay the archived settlement demo](demo/README.md) · [Verify a lineage receipt](demo/lineage.md) · [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)

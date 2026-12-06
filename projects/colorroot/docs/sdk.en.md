@@ -1,14 +1,16 @@
-# ColorRoot SDK requirements
+# ColorRoot protocol integration
 
 [简体中文](sdk.zh-CN.md) · [Protocol](spec.en.md) · [STAS measurements](stas-comparison.zh-CN.md)
 
-Use a common BSV transaction stack with an application-specific ColorRoot policy and SPV Token's proof infrastructure. The settlement demo fixes the input order as tokens, sponsor, then zero-satoshi verifier. [Run the demo](../demo/README.md)
+ColorRoot and SPV Token use the same project layout and product contract. The `forth/` directory contains contract sources, `protocol/` defines token state and how to open it under a local policy, and `acceptance/` contains executable checks. Release evidence and documentation live under `versions/` and `docs/`. Each protocol defines its issuance, conservation and owner rules. Token Foundry owns the common SDK, signing orchestration, wallet, proof scheduling and two-protocol demos on the existing 4thGraph project WASM ABI. [ColorRoot token state](../protocol/token.py) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
+
+The shared core covers issue, full transfer, payment with change, distinct-parent merge, cold receipt verification and onward spend. The wallet can prepare the accepted predecessor as soon as it verifies the payment. The chosen spend determines its transaction body, ordered input and output commitments, signatures and spend proof. [Archived receipt acceptance](../acceptance/run.py)
 
 - STAS 3.0 provides shape-specific issuance, transfer, split and merge builders. Its separate fee input, destinations and change provide the payment construction model. [Pinned Rust SDK](https://github.com/Bittoku/bsv-sdk-rust/tree/825a8240063724deb2d2255bb979a5a553db490f)
 - The 1Sat Ordinals token builder takes explicit token and payment inputs, separate change destinations and an option to leave inputs unsigned. Expose those controls in a frozen payment intent. [Pinned 1Sat SDK](https://github.com/BitcoinSchema/js-1sat-ord/blob/7256c14d400cb2a9b432a33bd6e33eb83059f522/src/transferOrdinals.ts)
 - ColorRoot supplies the issuance anchor, fungible quantity rules and holder policy. The shared receipt interface uses the locally selected SPV Token proof provider and profile. [Shared receipt interface](https://github.com/linzhm/4thGraph/pull/226) · [SPV Token wallet acceptance](https://github.com/linzhm/4thGraph/issues/229)
 
-## Local transaction API
+## v0.1.4 reference and archive interfaces
 
 | Operation | Current behavior |
 | --- | --- |

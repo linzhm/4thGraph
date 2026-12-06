@@ -1,8 +1,10 @@
-# ColorRoot SDK 需求
+# ColorRoot 协议接入
 
 [English](sdk.en.md) · [协议](spec.zh-CN.md) · [STAS 实测](stas-comparison.zh-CN.md)
 
-ColorRoot SDK 复用 4thGraph 的交易层和 SPV Token 的 zk 工具链。ColorRoot 定义发行策略、数量和角色约束。演示通过同一组 SDK 接口构造、签名、结算，并让独立收款方验真 RISC Zero 收据。 [运行演示](../demo/README.md)
+ColorRoot 与 SPV Token 使用相同的目录和产品接口。`forth/` 放合约源文件，`protocol/` 定义 Token 状态及本机策略下的读取规则，`acceptance/` 提供可执行的验收，`versions/` 与 `docs/` 发布证据和协议文档。两个协议各自定义发行、守恒和持有人约束，使用同一 Foundry SDK 及 4thGraph 项目 WASM ABI。共用签名、钱包、出证调度和双协议演示在 Token Foundry 开发。 [Token 状态](../protocol/token.py) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
+
+共同核心功能包括发行、全额转账、拆分找零、异父合并、空缓存收款验真和再花。钱包收到并验证本笔材料后即可准备前序证明。待用户选择花费时，再构造和签署绑定有序输入输出的交易，并生成绑定该笔交易的证明。 [归档收据验收](../acceptance/run.py)
 
 ## SDK 模型对照
 
@@ -14,7 +16,7 @@ ColorRoot SDK 复用 4thGraph 的交易层和 SPV Token 的 zk 工具链。Color
 
 [STAS Rust SDK 固定提交](https://github.com/Bittoku/bsv-sdk-rust/tree/825a8240063724deb2d2255bb979a5a553db490f) · [1Sat 转移构造器固定提交](https://github.com/BitcoinSchema/js-1sat-ord/blob/7256c14d400cb2a9b432a33bd6e33eb83059f522/src/transferOrdinals.ts) · [SPV Token 收款与再花需求](https://github.com/linzhm/4thGraph/issues/229)
 
-## 本地交易接口
+## v0.1.4 参考实现与归档接口
 
 | 动作 | 当前行为 |
 | --- | --- |

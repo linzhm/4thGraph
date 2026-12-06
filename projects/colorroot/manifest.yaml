@@ -7,6 +7,10 @@ summary:
   en: A satoshi-denominated BSV fungible-asset experiment using the SPV Token zk proof path.
   zh-CN: 以染色 satoshi 计量、对接 SPV Token zk 证明路径的 BSV 同质化资产实验。
 entry_points:
+  - name: protocol/token.py
+    description:
+      en: Open a token output under the approved local policy and read its asset, units, carrier and holder.
+      zh-CN: 按本机批准策略读取代币输出的资产、数量、载体聪数和持有人。
   - name: forth/policy.fth
     description:
       en: Bounded quantity predicates for issuance, transfer, split and merge.
@@ -31,37 +35,21 @@ entry_points:
     description:
       en: Replay the pinned SPV Token proof fixtures through the shared cryptographic and transaction checks.
       zh-CN: 通过共用密码学与交易检查复验固定的 SPV Token 归档。
-  - name: demo/lifecycle.py
+  - name: acceptance/run.py
     description:
-      en: Execute a test issuance and Groth16-required transfers in Script or on an isolated regtest node.
-      zh-CN: 在 Script 回放或独立 regtest 中执行测试发行和要求 Groth16 证明的转账。
-  - name: demo/settlement_sdk.py
-    description:
-      en: Prepare a single settlement and assemble its detached signatures and proof packet.
-      zh-CN: 构造单笔结算，组装各方的分离签名和证明包。
-  - name: demo/lineage.py
-    description:
-      en: Prepare a sender's private lineage witness or verify a confirmed output with a RISC Zero receipt.
-      zh-CN: 构造发送者的私有溯源见证，或用 RISC Zero 收据核验已确认的输出。
-  - name: demo/lineage_relay.py
-    description:
-      en: Replay renewable receipts across confirmed payments, split outputs and a two-parent merge.
-      zh-CN: 逐笔复验已确认的付款、两个拆分输出及异父合并的续证收据。
-  - name: demo/benchmark_archive.py
-    description:
-      en: Recheck archived ColorRoot and STAS input scripts and transaction measurements.
-      zh-CN: 从原始交易复验 ColorRoot 和 STAS 的输入脚本与尺寸费用。
+      en: Export and independently reverify the exact five-hop ColorRoot payment receipt.
+      zh-CN: 导出并独立复验 ColorRoot 第五跳的精确收款出点。
 sections:
   algorithm:
     en:
       - |-
         A colored satoshi is one CR. The settlement covenant binds actual inputs and
         ordered outputs. A detached RISC Zero receipt authenticates the issuance lineage
-        of a confirmed output. [Protocol](docs/spec.en.md) · [SDK requirements](docs/sdk.en.md)
+        of a confirmed output. [Protocol](docs/spec.en.md) · [Protocol integration](docs/sdk.en.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
     zh-CN:
       - |-
         1 染色 sat 等于 1 CR。结算合约绑定实际输入和有序输出，已确认收款用分离式 RISC Zero 收据认证发行溯源。
-        [协议](docs/spec.zh-CN.md) · [SDK 需求](docs/sdk.zh-CN.md)
+        [协议](docs/spec.zh-CN.md) · [协议接入](docs/sdk.zh-CN.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
   reproduction:
     en:
       - |-
@@ -76,7 +64,7 @@ sections:
         PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
         ```
 
-        [Run the settlement demo](demo/README.md) · [Verify a lineage receipt](demo/lineage.md) · [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)
+        [Replay the archived settlement demo](demo/README.md) · [Verify a lineage receipt](demo/lineage.md) · [Reproduce the raw transaction comparison](docs/stas-comparison.zh-CN.md)
     zh-CN:
       - |-
         在仓库根目录运行本地 Forth 校验。复验归档需要
@@ -89,4 +77,4 @@ sections:
         PYTHONPATH=src python projects/colorroot/reference/check_spv_archive.py "$SPV_CHECKOUT"
         ```
 
-        [运行结算演示](demo/README.md) · [验证发行溯源收据](demo/lineage.md) · [复现原始交易对照](docs/stas-comparison.zh-CN.md)
+        [回放归档结算演示](demo/README.md) · [验证发行溯源收据](demo/lineage.md) · [复现原始交易对照](docs/stas-comparison.zh-CN.md)
