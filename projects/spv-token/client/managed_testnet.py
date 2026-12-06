@@ -1,6 +1,5 @@
 """Live-node evidence and policy checks for the managed Demo-70 profile."""
 
-from decimal import Decimal
 from hashlib import sha256
 
 from lifecycle import integer, wire
@@ -8,7 +7,7 @@ from managed_issuance import DeploymentPrepared
 from managed_lifecycle import companion_funding
 from proof_lineage import MANAGED_STATE, POLICY_SCHEMA, parse_outpoint, token_state, verify_lineage
 from shared.transaction import Output, Transaction
-from testnet_rpc import AdoptedTestnetHeaders, verify_probe
+from testnet_rpc import AdoptedTestnetHeaders, fee_at_floor, node_amount, observed_relay_floors, verify_probe, verify_scripts
 
 
 def require_policy(policy, *, require_anchor=True):
@@ -57,15 +56,6 @@ def live_chain_status(node, verified, raw, receipt, spending=None):
             "confirmation": "threshold_met", "replay_height_matches_inclusion": True,
             "observation_source": observation_source, "spending_evidence": spending_evidence,
             "spendable_at_selected_tip": observed == "unspent" and verified.get("kind") == "token" and not verified.get("frozen")}
-
-
-def node_amount(value):
-    if type(value) not in (int, Decimal) or not Decimal(value).is_finite():
-        raise ValueError("node returned an invalid satoshi amount")
-    satoshis = value * 100_000_000
-    if satoshis != int(satoshis):
-        raise ValueError("node returned an amount below satoshi precision")
-    return integer(int(satoshis))
 
 
 def read_assembled(policy, artifact):
@@ -155,12 +145,8 @@ def submit_managed(node, policy, artifact, *, check_only=False):
     fee = sum(output.value for output in inputs) - sum(output.value for output in tx.outputs)
     if fee < 0:
         raise ValueError("managed transaction spends more satoshis than its observed funding")
-    relay = node.network_info.get("relayfee")
-    minimum = node.rpc("getmempoolinfo").get("mempoolminfee")
-    limits = {"relay_satoshis_per_kb": node_amount(relay) if relay is not None else None,
-              "mempool_min_satoshis_per_kb": node_amount(minimum) if minimum is not None else None}
-    available_floors = [rate for rate in limits.values() if rate is not None]
-    floor_fee = (max(available_floors) * len(raw) + 999) // 1_000 if available_floors else None
+    limits = observed_relay_floors(node)
+    floor_fee = fee_at_floor(len(raw), *limits.values())
     result.update(fee_satoshis=fee, transaction_bytes=len(raw), observed_fee_policy=limits,
                   fee_satoshis_at_observed_floor=floor_fee,
                   meets_observed_fee_floor=(fee >= floor_fee) if floor_fee is not None else None)
@@ -172,15 +158,6 @@ def submit_managed(node, policy, artifact, *, check_only=False):
 
     # Let the node select flags and obtain the actual spent outputs at this tip.
     checks = [{"tx": signed_hex, "n": i, "reportflags": True, "prevblockhash": node.tip} for i in range(len(inputs))]
-    scripts = node.rpc("verifyscript", checks, False, 5000)
-    names = [row["result"] for row in scripts]
-    if len(names) != len(inputs) or any(name not in ("ok", "error", "timeout", "skipped") for name in names):
-        raise ValueError("testnet node returned unexpected input Script results")
+    status, scripts = verify_scripts(node, checks)
     node.ensure_tip()
-    if "error" in names:
-        status = "rejected"
-    elif names == ["ok"] * len(inputs):
-        status = "verified"
-    else:
-        status = "timeout"
     return {**result, "node_script": status, "input_scripts": scripts, "submission": "unchecked"}

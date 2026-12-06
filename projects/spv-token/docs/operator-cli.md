@@ -195,6 +195,18 @@ Configure a validating BSV testnet node reachable over loopback and a checkpoint
 
 With a connected node, add `--probe` to verify a known transaction at any height on the sampled adopted chain. The CLI checks the probe block hash and the sampled tip again before reporting confirmation depth. Use `testnet-preflight` for BSV chain evidence and `verify` for a Token receipt.
 
+### Check the selected node before funding
+
+Use `--node-policy` to read the selected Testnet node's reported relay, mempool and mining fees, standard and nonstandard Script validation time limits, and header height and peer count. The Linux candidate's `testnet/managed-script-probe.json` adds eight previously mined demo transactions, including issuance, verifier funding and the managed payments. Run the same read-only command with an independently selected checkpoint at a height your node has already adopted.
+
+```sh
+./spv-token testnet-preflight --rpc-url "$TESTNET_RPC" --cookie "$TESTNET_COOKIE" \
+  --checkpoint "$TESTNET_CHECKPOINT" --node-policy \
+  --script-probe testnet/managed-script-probe.json
+```
+
+The probe derives the exact input locks and amounts from the archived parents and asks the selected node to check them under their recorded Script flags. The report shows Script results and compares archived fees against the sampled relay and mining floors separately. Exit status 1 accompanies a rejected or timed-out Script or an identified fee shortfall, and the command still writes its report. The report leaves live funding, submission and mined inclusion unchecked. Use the confirmed checkpoint and the results to qualify the node before obtaining and signing with approved Testnet inputs. [Funded public Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
+
 Export the Merkle receipt for an exact confirmed transaction with `testnet-receipt`. It returns the `spv-token.testnet-probe/1` JSON used directly by `verify-lineage`. The command reads the node's adopted header and a Merkle branch for the selected txid. It verifies the branch and checks that the sampled tip and block still agree before writing the receipt.
 
 ```sh

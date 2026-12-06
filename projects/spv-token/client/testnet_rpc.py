@@ -23,6 +23,12 @@ def testnet_checkpoint(checkpoint):
             "block_hash": wire(checkpoint["block_hash"], 32).hex()}
 
 
+class RpcError(ValueError):
+    def __init__(self, method, code, message):
+        self.code = code
+        super().__init__(f"RPC {method} rejected the request ({code}): {message}")
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -54,7 +60,7 @@ class BsvRpc:
                 result = json.load(error, parse_float=Decimal)
         if result["error"] is not None:
             detail = result["error"]
-            raise ValueError(f"RPC {method} rejected the request ({detail['code']}): {detail['message']}")
+            raise RpcError(method, detail["code"], detail["message"])
         return result["result"]
 
     def block_at(self, height):
@@ -77,6 +83,7 @@ class SelectedNode(BsvRpc):
         if chain["chain"] != ("test" if network == "testnet" else "regtest"):
             raise ValueError(f"RPC node is not on {network}")
         self.network_info = self.rpc("getnetworkinfo")
+        self.header_height = chain.get("headers")
         self.version = self.network_info["subversion"]
         if "Bitcoin SV" not in self.version:
             raise ValueError("RPC node is not running Bitcoin SV")
@@ -280,9 +287,16 @@ def preflight_checkpoint(checkpoint, probe):
             "confirmations": None, "current_spend": "unknown"}
 
 
-def preflight_report(url, cookie, checkpoint, probe=None):
+def preflight_report(url, cookie, checkpoint, probe=None, *, node_policy=False, script_probe=None):
     node = TestnetNode(url, cookie, checkpoint)
     result = {**node.report(), "inclusion": "unchecked", "current_spend": "unknown"}
+    if node_policy or script_probe is not None:
+        from testnet_script_probe import check_probe, sample_policy
+
+        policy = sample_policy(node)
+        result["node_policy"] = policy
+        if script_probe is not None:
+            result["script_probe"] = check_probe(node, script_probe, policy)
     if probe is None:
         node.ensure_tip()
         return result
@@ -291,3 +305,38 @@ def preflight_report(url, cookie, checkpoint, probe=None):
     observed = verify_probe(probe, chain[height], height)
     chain.ensure_snapshot()
     return {**result, "probe": observed, "inclusion": "verified", "confirmations": len(chain) - height}
+
+
+def node_amount(value):
+    if type(value) not in (int, Decimal) or not Decimal(value).is_finite():
+        raise ValueError("node returned an invalid satoshi amount")
+    satoshis = value * 100_000_000
+    if satoshis != int(satoshis):
+        raise ValueError("node returned an amount below satoshi precision")
+    return integer(int(satoshis))
+
+
+def observed_relay_floors(node):
+    relay = node.network_info.get("relayfee")
+    minimum = node.rpc("getmempoolinfo").get("mempoolminfee")
+    return {"relay_satoshis_per_kb": node_amount(relay) if relay is not None else None,
+            "mempool_min_satoshis_per_kb": node_amount(minimum) if minimum is not None else None}
+
+
+def fee_at_floor(size, *rates):
+    observed = [rate for rate in rates if rate is not None]
+    return (max(observed) * size + 999) // 1_000 if observed else None
+
+
+def verify_scripts(node, checks):
+    scripts = node.rpc("verifyscript", checks, False, 5000)
+    names = [row["result"] for row in scripts]
+    if len(names) != len(checks) or any(name not in ("ok", "error", "timeout", "skipped") for name in names):
+        raise ValueError("testnet node returned unexpected input Script results")
+    if "error" in names:
+        status = "rejected"
+    elif all(name == "ok" for name in names):
+        status = "verified"
+    else:
+        status = "timeout"
+    return status, scripts
