@@ -1,10 +1,11 @@
-"""Build and check the neutral four-input BLS12-381 ABI v1 package."""
+"""Build and check a four-input BLS12-381 ABI v1 package."""
 
 import argparse
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from re import fullmatch
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from fourthgraph.bsv.artifacts import script_listing
 from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier
 from fourthgraph.verification.bls12381.field import read_fp2_source
 from fourthgraph.verification.bls12381.verifier import (
-    AFFINE_BYTES, G1_PREIMAGE_BYTES, PACKET_BYTES,
+    AFFINE_BYTES, G1_PREIMAGE_BYTES, PACKET_BYTES, public_signals,
 )
 from fourthgraph.workflow.project_contract import ABI, ProjectContract
 
@@ -46,16 +47,17 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def link_source(output):
+def link_source(output, key_file, key_sha256):
+    key_bytes = key_file.read_bytes()
+    require(sha256(key_bytes).hexdigest() == key_sha256, "verification key differs from its test pin")
     source = output / "source"
     shutil.copytree(PROJECT / "forth", source / "forth")
     shutil.copyfile(FIXTURE / "link.fth", source / "link.fth")
     path = source / "forth/verifier.fth"
     key = source / "verification-key.json"
-    shutil.copyfile(FIXTURE / "verification-key.json", key)
-    require(describe(key)["sha256"] == TEST_VK_SHA256, "verification key differs from its test pin")
+    key.write_bytes(key_bytes)
     fp2_source = read_fp2_source()
-    verifier = ForthVerifier(key.read_bytes(), path.read_bytes(), source_path=path, entry="verify-proof",
+    verifier = ForthVerifier(key_bytes, path.read_bytes(), source_path=path, entry="verify-proof",
                              script_era="chronicle", witness_layout="projective-cofactor",
                              plan=ArithmeticPlan(**PLAN), fp2_source=fp2_source)
     configuration = source / "link.json"
@@ -63,7 +65,7 @@ def link_source(output):
         "source": "forth/verifier.fth", "source_sha256": describe(path)["sha256"],
         "libraries": {item.name: item.sha256 for item in verifier.libraries},
         "fp2_kernel_sha256": sha256(fp2_source).hexdigest(), "entry": "verify-proof",
-        "verification_key": key.name, "verification_key_sha256": TEST_VK_SHA256,
+        "verification_key": key.name, "verification_key_sha256": key_sha256,
         "public_inputs": SOURCES, "script_era": "chronicle", "witness_layout": "projective-cofactor",
         "arithmetic_plan": PLAN,
     })
@@ -98,8 +100,8 @@ def compile_reactor(bundle, lock_file, template_id, go):
     return module
 
 
-def build(output, go, cases):
-    lock, link = link_source(output)
+def build(output, go, cases, *, key_file, key_sha256):
+    lock, link = link_source(output, key_file, key_sha256)
     bundle = output / "package"
     bundle.mkdir()
     script = bundle / "template.script"
@@ -133,20 +135,45 @@ def build(output, go, cases):
     return manifest
 
 
+def read_caller_cases(path):
+    cases = json.loads(path.read_bytes())
+    require(isinstance(cases, list) and 1 <= len(cases) <= 255, "provide 1 to 255 public/proof cases")
+    for case in cases:
+        require(isinstance(case, dict) and case.keys() == {"public", "proof"} and isinstance(case["proof"], dict),
+                "expected a public vector and proof object for each case")
+        public = public_signals(json.dumps(case["public"]))
+        require(len(public) == len(SOURCES) and all(value < 1 << 128 for value in public),
+                "expected four unsigned 128-bit public scalars")
+    return cases
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--go", default=os.environ.get("GO", "go"))
+    parser.add_argument("--verification-key", type=Path, help="caller-supplied test verification key")
+    parser.add_argument("--verification-key-sha256", help="independently pinned lowercase SHA-256")
+    parser.add_argument("--cases", type=Path, help="caller-supplied JSON array of public/proof cases")
     args = parser.parse_args()
+    supplied = (args.verification_key, args.verification_key_sha256, args.cases)
+    custom = any(value is not None for value in supplied)
+    if custom and any(value is None for value in supplied):
+        parser.error("--verification-key, --verification-key-sha256 and --cases must be provided together")
+    if custom and not fullmatch("[0-9a-f]{64}", args.verification_key_sha256):
+        parser.error("--verification-key-sha256 must be a lowercase SHA-256 hex digest")
     output = args.output.resolve()
 
     try:
-        cases = [
-            {"public": json.loads((FIXTURE / f"case-{i}.public.json").read_bytes()),
-             "proof": json.loads((FIXTURE / f"case-{i}.proof.json").read_bytes())} for i in (1, 2)
-        ]
+        if custom:
+            key_file, key_sha256, cases = args.verification_key, args.verification_key_sha256, read_caller_cases(args.cases)
+        else:
+            key_file, key_sha256 = FIXTURE / "verification-key.json", TEST_VK_SHA256
+            cases = [
+                {"public": json.loads((FIXTURE / f"case-{i}.public.json").read_bytes()),
+                 "proof": json.loads((FIXTURE / f"case-{i}.proof.json").read_bytes())} for i in (1, 2)
+            ]
         output.mkdir()
-        manifest = build(output, args.go, cases)
+        manifest = build(output, args.go, cases, key_file=key_file, key_sha256=key_sha256)
         pin = describe(manifest)["sha256"]
         host = ProjectContract(manifest, pin)
         identity = host.package["profile"] + "@" + host.package["template_version"]
@@ -154,7 +181,7 @@ def main():
         report = output / "build-report.json"
         write(report, {
             "approval": "test-only", "abi": ABI, "fixture_count": len(cases),
-            "package_manifest_sha256": pin, "verification_key_sha256": TEST_VK_SHA256,
+            "package_manifest_sha256": pin, "verification_key_sha256": key_sha256,
             "script_bytes": len(lock), "script_sha256": sha256(lock).hexdigest(),
             "build_lock": "byte-identical", "proof_verification": "not_run", "script_replay": "not_run",
         })
