@@ -73,6 +73,18 @@ The regtest bootstrap, signed spends, blocks and txids are specific to each fres
 
 An independent reviewer should rerun from separate checkouts with the pinned revisions and use the native reports to compare verdicts. An unexpected CLI exit or verdict stops the run. The application release status stays `pending` until the open gates have matching evidence.
 
+## BSV testnet read-only preflight
+
+The local launcher remains the default. To opt in, set `CHAIN_EVIDENCE_CHECKOUT` to a clean checkout of the merged [dev commit `2c831ea869b9910e8e638273d45167a072554b15`](https://github.com/linzhm/4thGraph/commit/2c831ea869b9910e8e638273d45167a072554b15), which includes the chain evidence adapter from [#225](https://github.com/linzhm/4thGraph/pull/225).
+
+```sh
+python projects/spv-token/acceptance/run.py --testnet-preflight --toolchain "$CHAIN_EVIDENCE_CHECKOUT" --output "$reports/testnet"
+```
+
+The [testnet profile](testnet.json) pins the network, genesis, source, checkpoint and a [published testnet BSV payment](https://bsvblockchain.com/docs/get-started/try-it/). The preflight checks the sampled provider tip header, hashes the known raw transaction and checks its Merkle proof against the pinned checkpoint. It writes the provider inputs and verdict to `testnet-preflight.json` and a brief to `testnet-preflight.md`. Confirmation is scoped to the pinned checkpoint. The preflight leaves depth at the sampled tip and current outpoint status unknown. The optional observation interface requires a reviewer-configured source, exact outpoint and matching tip.
+
+The adapter only makes GET requests to the configured testnet endpoint and rejects redirects. The preflight covers a public BSV payment. Testnet Token receipt and onward spend are tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
+
 ## 简体中文
 
 SPV Token 作为 4thGraph 的验收应用。按上面的命令，用独立干净的固定版本工具链运行。应用负责夹具、归档格式转换和预期结果，CPN、Forth、出点绑定和 Script 判定由 4thGraph 执行。输出目录保留原生回执和 `summary.json`，可供独立复核。
