@@ -23,7 +23,8 @@ def current_input_unlock(auth, public_key, signature, *, reconstruct_preimage=Fa
     return auth.witness(signature)
 
 
-def sign_spend(tx, index, funding_raw, public_key, signer, *, sighash=DEFAULT_SIGHASH, compress_otda=True):
+def sign_spend(tx, index, funding_raw, public_key, signer, *, sighash=DEFAULT_SIGHASH, compress_otda=True,
+               template=None):
     """Verify the funding template before requesting signer(message32).
 
     The caller authenticates funding and authorizes the intended transaction.
@@ -42,12 +43,13 @@ def sign_spend(tx, index, funding_raw, public_key, signer, *, sighash=DEFAULT_SI
         raise ValueError("payment requires outputs")
     tx.serialize()
     return sign_previous(tx, index, funding.outputs[current.vout], public_key, signer,
-                         sighash=sighash, compress_otda=compress_otda)
+                         sighash=sighash, compress_otda=compress_otda, template=template)
 
 
-def sign_previous(tx, index, previous, public_key, signer, *, sighash=DEFAULT_SIGHASH, compress_otda=True):
+def sign_previous(tx, index, previous, public_key, signer, *, sighash=DEFAULT_SIGHASH, compress_otda=True,
+                  template=None):
     """Authorize an input with its already matched previous output."""
-    if not matches_lock(previous.script, public_key):
+    if not matches_lock(previous.script, public_key, template=template):
         raise ValueError("funding output does not match public key and canonical template")
     auth = authorization(tx, index, previous.value, sighash)
     signature = signer(auth.checked_digest())

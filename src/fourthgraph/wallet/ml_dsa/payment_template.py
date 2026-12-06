@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from itertools import chain
+from pathlib import Path
 
 from fourthgraph._paths import CHECKOUT
 from fourthgraph.bsv.script import asm, number, push
@@ -9,7 +10,7 @@ from fourthgraph.bsv.script_template import reserved_slot_offsets
 
 from .fips204 import parameters_for_key, pure_message_prefix, scaled_verification_key_rows
 from .polynomial import DEGREE
-from .template_artifact import load_artifact
+from .template_artifact import decode_artifact, load_artifact
 
 
 TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.24.0/templates"
@@ -24,18 +25,29 @@ def artifact_path(parameters):
     return TEMPLATE_DIR / f"{parameters.name.lower()}.zlib"
 
 
-@lru_cache(maxsize=3)
-def _template(parameters):
-    artifact = load_artifact(artifact_path(parameters))
+def _checked_template(parameters, artifact):
     pointwise_count = DEGREE * (parameters.columns + 1)
     if len(artifact.offsets) != pointwise_count + 1 or artifact.offsets != reserved_slot_offsets(artifact.script):
         raise ValueError(f"invalid {parameters.name} payment template slots")
     return artifact
 
 
-def key_header(public_key):
-    template = _template(parameters_for_key(public_key))
+@lru_cache(maxsize=3)
+def _template(parameters):
+    return _checked_template(parameters, load_artifact(artifact_path(parameters)))
+
+
+def read_payment_template(parameters, path):
+    """Read a compiled template snapshot for one ML-DSA parameter set."""
+    return _checked_template(parameters, decode_artifact(Path(path).read_bytes()))
+
+
+def _key_header(public_key, template):
     return push(_KEY_TAG + bytes.fromhex(template.template_hash) + public_key) + _DROP
+
+
+def key_header(public_key):
+    return _key_header(public_key, _template(parameters_for_key(public_key)))
 
 
 def pointwise_columns(public_key):
@@ -48,10 +60,10 @@ def pointwise_columns(public_key):
 
 
 @lru_cache(maxsize=16)
-def _link(parameters, public_key):
-    artifact = _template(parameters)
+def _link(parameters, public_key, template=None):
+    artifact = _template(parameters) if template is None else template
     operands = chain(map(number, pointwise_columns(public_key)), (push(pure_message_prefix(public_key, b"")),))
-    lock = bytearray(key_header(public_key))
+    lock = bytearray(_key_header(public_key, artifact))
     start = 0
     for offset, operand in zip(artifact.offsets, operands, strict=True):
         lock.extend(artifact.script[start:offset])
@@ -61,9 +73,12 @@ def _link(parameters, public_key):
     return bytes(lock)
 
 
-def locking_script(public_key):
+def locking_script(public_key, *, template=None):
     """Fill the public key's data slots in its precompiled payment template."""
-    return _link(parameters_for_key(public_key), public_key)
+    parameters = parameters_for_key(public_key)
+    if template is not None:
+        return _link(parameters, public_key, template)
+    return _link(parameters, public_key)
 
 
 def recognize_lock(script, expected_key=None):
@@ -93,6 +108,6 @@ def recognize_lock(script, expected_key=None):
     }
 
 
-def matches_lock(script, public_key):
+def matches_lock(script, public_key, *, template=None):
     """Match the canonical lock for the authenticated public key."""
-    return script == locking_script(public_key)
+    return script == locking_script(public_key, template=template)

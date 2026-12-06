@@ -77,6 +77,77 @@ chain-gang revision. Both revisions must be installed directly from their
 commit so the runner can verify the package provenance. `--chain-only` and
 `--bench-only` provide diagnostic reports with an incomplete acceptance status.
 
+<a name="compare-builds-and-spends"></a>
+
+## Compare builds and spends
+
+`4thg compare` runs standard build requests and compares each named variant with
+`baseline`. It reads `4thgraph.compare-request/1` from a file or from stdin with
+`-`, and writes a `4thgraph.comparison/1` JSON report to stdout. Use `--output DIR`
+to keep each WASM bundle in a named subdirectory. Relative build paths resolve
+from the comparison request file's directory, or from the working directory
+when using stdin.
+For a build-only comparison, omit `spend` and the variant `options`, then run
+`4thg compare request.json` directly. Editors and Python tools can call
+`fourthgraph.benchmark.compare.compare(document, directory=...)`.
+
+This example compares literal and compressed OTDA witnesses for the same ML-DSA
+build. Run it from the repository root after installing the Wasmtime build
+dependency and the ML-DSA benchmark dependencies above. [Wasmtime dependency](../tools/requirements-linear-wasm.txt)
+
+```sh
+bash tools/verify_node.sh --profile raised -- \
+  4thg compare - --output workspace/ml-dsa-comparison <<'JSON'
+{
+  "schema": "4thgraph.compare-request/1",
+  "baseline": "literal",
+  "variants": {
+    "literal": {
+      "build": "projects/ml-dsa/build-request.json",
+      "options": {"compress_otda": false}
+    },
+    "compressed": {
+      "build": "projects/ml-dsa/build-request.json",
+      "options": {"compress_otda": true}
+    }
+  },
+  "spend": {
+    "project": "ml-dsa",
+    "shapes": [[2, 2]],
+    "engines": ["chain_gang", "bsv_node"],
+    "samples": 5,
+    "stack": true
+  }
+}
+JSON
+```
+
+The optional `spend` section uses the project benchmark adapter. Positions
+match by template, sighash and input/output shape. Each shape lists inputs
+first and outputs second, with `[[2, 2]]` as the default. `chain_gang` runs for
+every spend comparison. Include `bsv_node` to add node verification. `samples`
+requests timing repetitions, defaulting to zero. `stack` enables measurement
+of the first input, defaulting to false.
+
+The report's `variants` object records each named build and its measurements.
+`comparisons` is keyed by candidate and holds the deltas from `baseline`.
+Artifacts include raw Script, WASM, ABI, template and slot-table bytes when the
+build supplies them. Artifact comparisons report `delta_bytes` and
+`percent_change`. Scalar spend metrics use `delta` and `percent_change`,
+including complete serialized transaction size and sizes by input and output
+position. Deltas are candidate minus baseline, so a negative byte delta
+indicates a reduction.
+
+Spend fixtures share the same keys, amounts, input/output shape and sighash.
+Each variant builds and signs its own transactions, including new parent
+outpoints and signing digests when funding lock bytes change.
+
+Each engine rotates the order of variants within a case and reports its samples
+and median. Timings include the engine's Python adapter or RPC overhead. Stack
+measurements count data payload on the main and alternate stacks in the
+development evaluator. Use separate measurements for node memory and network
+admission policy.
+
 ## Interpretation
 
 The reports measure complete 2×2, 3×2 and 2×3 transactions under BIP143 ALL
