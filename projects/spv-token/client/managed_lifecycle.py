@@ -4,10 +4,10 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 
-from demo70_token import ACTIVE_STATE, MANAGED_STATE, SEPARATOR, burn_record, successor_script
 from lifecycle import integer, public_key, select_parent, wire
-from proof_lineage import MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
+from proof_lineage import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
 from shared.chain_gang import validate_at_heights
+from demo70_token import burn_record, successor_script
 from shared.pushtx import PUBLIC
 from shared.script import asm, push
 from shared.transaction import FORKID, SIGHASH_ALL, Input, Output, Transaction, hash256, preimage_all
@@ -22,6 +22,7 @@ VERIFIER_SATS = 1000
 FEE_FROM_TOKEN_SATS = 100
 CHANGE_SATS = 1200
 SIGHASH = bytes([FORKID | SIGHASH_ALL])
+SEPARATOR = asm("OP_CODESEPARATOR")
 
 
 def companion_funding(config):
