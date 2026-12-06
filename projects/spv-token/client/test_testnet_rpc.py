@@ -101,6 +101,7 @@ class TestnetReceiptTests(unittest.TestCase):
         tx = Transaction((Input(parent.txid_wire(), 0),), (Output(9_900, b"\x51"),))
         rpc = FixtureRPC([GENESIS.hex()], tx)
         open_rpc = rpc.open
+        skip_script = False
 
         def open_probe(request, *, timeout):
             payload = json.loads(request.data)
@@ -112,7 +113,7 @@ class TestnetReceiptTests(unittest.TestCase):
             elif method == "verifyscript":
                 self.assertEqual(params, [[{"tx": tx.serialize().hex(), "n": 0, "flags": 7, "reportflags": True,
                                             "txo": {"lock": "51", "value": 10_000}}], False, 5000])
-                result = [{"result": "ok", "flags": 7}]
+                result = [{"result": "skipped"}] if skip_script else [{"result": "ok", "flags": 7}]
             else:
                 return open_rpc(request, timeout=timeout)
             rpc.methods.append(method)
@@ -135,10 +136,13 @@ class TestnetReceiptTests(unittest.TestCase):
             self.assertFalse(check["meets_sampled_mining_floor"])
             self.assertEqual(report["script_probe"]["funding"], "unchecked")
             self.assertEqual(report["script_probe"]["submission"], "unchecked")
+            skip_script = True
+            skipped = preflight_report("http://127.0.0.1:1", cookie, pin, script_probe=probe)
+            self.assertEqual(skipped["script_probe"]["transactions"][0]["node_script"], "timeout")
             row["parents"] = [tx.serialize().hex()]
             with self.assertRaisesRegex(ValueError, "exact distinct archived parent outpoints"):
                 preflight_report("http://127.0.0.1:1", cookie, pin, script_probe=probe)
-        self.assertEqual(rpc.methods.count("verifyscript"), 1)
+        self.assertEqual(rpc.methods.count("verifyscript"), 2)
         self.assertNotIn("gettxout", rpc.methods)
         self.assertNotIn("sendrawtransaction", rpc.methods)
 

@@ -72,7 +72,8 @@ def check_probe(node, fixture, policy):
     for row in rows:
         size, paid, checks = probe_transaction(row)
         status, scripts = verify_scripts(node, checks)
-        if any(result.get("flags") != check["flags"] for result, check in zip(scripts, checks, strict=True)):
+        if any(result.get("flags") != check["flags"] for result, check in zip(scripts, checks, strict=True)
+               if result["result"] == "ok" or "flags" in result):
             raise ValueError("node did not use the recorded Script flags")
         relay = fee_at_floor(size, fees["relay_satoshis_per_kb"], fees["mempool_min_satoshis_per_kb"])
         mining = fee_at_floor(size, fees["mining_satoshis_per_kb"])
