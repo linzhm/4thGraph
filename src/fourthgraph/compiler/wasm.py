@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from fourthgraph.bsv.script_template import TemplateArtifact, dump_artifact, reserved_slot_offsets
 from fourthgraph.compiler.script.builder import ScriptBuilder
 from fourthgraph.compiler.source import CompileError, Tokens
+from fourthgraph.compiler.wasm_binary import strip_name_section
 from fourthgraph.compiler.wordsets import cell_literal
 
 
@@ -531,8 +532,10 @@ def _build_templates(specifications, directory):
     return artifacts, metadata
 
 
-def build_package(source, entry, output, *, script_templates=None):
+def build_package(source, entry, output, *, script_templates=None, strip_wasm_names=False):
     """Emit the executable, ABI, and optional Script templates in one atomic build."""
+    if type(strip_wasm_names) is not bool:
+        raise ValueError("strip_wasm_names must be boolean")
     specifications = () if script_templates is None else read_script_templates(script_templates)
     try:
         import wasmtime
@@ -550,6 +553,11 @@ def build_package(source, entry, output, *, script_templates=None):
     entries = frontend.entries(entry)
     try:
         wasm = bytes(wasmtime.wat2wasm(frontend.wat(entries)))
+        if strip_wasm_names:
+            try:
+                wasm = strip_name_section(wasm)
+            except ValueError as error:
+                raise CompileError(f"invalid WebAssembly lowering: {error}") from error
         wasmtime.Module.validate(wasmtime.Engine(), wasm)
     except (wasmtime.WasmtimeError, RecursionError) as error:
         raise CompileError(f"invalid WebAssembly lowering: {error}") from error
@@ -569,6 +577,8 @@ def build_package(source, entry, output, *, script_templates=None):
     }
     if templates:
         manifest["script_templates"] = templates
+    if strip_wasm_names:
+        manifest["wasm_options"] = {"strip_names": True}
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="forth-wasm-", dir=destination.parent) as directory:
         stage = Path(directory)

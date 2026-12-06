@@ -111,6 +111,8 @@ def compare(document, *, directory=None, output=None):
             if request.kind == "wasm":
                 package = receipt["package"]
                 observation.update(sources=package["sources"], script_templates=package.get("script_templates", {}))
+                if "wasm_options" in package:
+                    observation["wasm_options"] = package["wasm_options"]
             if bundle is not None and output is not None:
                 observation["bundle"] = str(bundle)
             if spend is not None:

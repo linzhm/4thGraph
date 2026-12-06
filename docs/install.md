@@ -33,6 +33,58 @@ A WASM build request can include `options.script_templates` to publish Script te
 
 The `validate-spend` request uses schema `4thgraph.spend-request/1`. Supply `transaction_hex`, `parents` as an array of complete parent transaction hex strings, `utxo_heights` in input order, and integer `spend_height` and `activation_height`. Exit codes are 0 for acceptance, 3 for a script or transaction rejection (such as outputs exceeding inputs), 2 for a request error, and 1 for an engine error (including installation or execution failures). The receipt records the supplied heights and the engine's source commit. Use the regtest tools for node admission and confirmation checks.
 
+<a name="strip-wasm-names"></a>
+
+## Strip WebAssembly debug names
+
+`--strip-wasm-names` removes the optional `name` custom section from
+`contract.wasm`. The package keeps the same exports, ABI, and any BSV
+Script templates. The section's symbolic names are useful when debugging.
+Run this example from the repository root.
+
+```sh
+4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm \
+  --strip-wasm-names --output workspace/ml-dsa-stripped
+```
+
+For request files, `options.strip_wasm_names` takes a JSON boolean and defaults
+to `false`. It is available only for `kind: "wasm"`. When enabled,
+the build receipt includes `package.wasm_options: {"strip_names": true}` and
+the generated `manifest.json` includes the same `wasm_options` object.
+
+To measure the difference, save two build requests and vary only this option.
+The example copies the full ML-DSA package request and adjusts its Forth source
+paths for the new request directory. [Compare builds and spends](benchmark.md#compare-builds-and-spends)
+
+```sh
+mkdir -p workspace
+wasm_compare=$(mktemp -d workspace/wasm-name-compare.XXXXXX)
+jq '.source |= "../../projects/ml-dsa/\(.)" |
+    .options.script_templates[].source |= "../../projects/ml-dsa/\(.)"' \
+  projects/ml-dsa/build-request.json > "$wasm_compare/default.json"
+jq '.options.strip_wasm_names = true' "$wasm_compare/default.json" > "$wasm_compare/stripped.json"
+cat > "$wasm_compare/compare.json" <<'JSON'
+{
+  "schema": "4thgraph.compare-request/1",
+  "baseline": "default",
+  "variants": {
+    "default": {"build": "default.json"},
+    "stripped": {"build": "stripped.json"}
+  }
+}
+JSON
+4thg compare "$wasm_compare/compare.json" --output "$wasm_compare/builds" \
+  > "$wasm_compare/report.json"
+jq '.comparisons.stripped.artifacts | {wasm, abi,
+    templates: (with_entries(select(.key | startswith("template:"))) | map_values(.status))}' \
+  "$wasm_compare/report.json"
+```
+
+The ML-DSA build reduces `contract.wasm` from 13,238 to 9,739 bytes. The report
+shows the different WASM hashes and identical ABI and BSV template artifacts.
+In a separate Wasmtime replay, the stripped module matched all 45 pinned NIST
+ACVP cases across the three ML-DSA parameter sets. [ACVP replay instructions](../projects/ml-dsa/docs/developer.en.md#forth-wasm)
+
 ## CLI
 
 Use Python 3.11 or later on macOS or Linux. From the root of a 4thGraph checkout, run:

@@ -7,9 +7,11 @@ from fourthgraph.compiler.api import BUILD_SCHEMA, INSPECT_SCHEMA, KINDS, BuildR
 from fourthgraph.compiler.source import CompileError
 
 
+_BUILD_OPTION_ARGS = ("optimize", "passes", "rules", "trace", "assume_input_ranges", "strip_wasm_names")
+
+
 def _cli_request(args):
-    kinds = ("optimize", "passes", "rules", "trace", "assume_input_ranges")
-    options = {key: getattr(args, key) for key in kinds if getattr(args, key, None) is not None}
+    options = {key: getattr(args, key) for key in _BUILD_OPTION_ARGS if getattr(args, key, None) is not None}
     if args.request is not None:
         if getattr(args, "link_groth16", None) is not None:
             raise ValueError("--link-groth16 requires explicit source arguments")
@@ -48,6 +50,8 @@ def command(mode, argv):
         parser.add_argument("--pass", dest="passes", action="append")
         parser.add_argument("--rule", dest="rules", action="append")
         parser.add_argument("--trace", action="store_true", default=None)
+        parser.add_argument("--strip-wasm-names", action="store_true", default=None,
+                            help="omit the WebAssembly debug name section")
     else:
         parser.set_defaults(entry=None)
     parser.add_argument("--kind", choices=KINDS)
@@ -59,7 +63,7 @@ def command(mode, argv):
             from fourthgraph.benchmark.experiment import build_pinned_plan
 
             if args.source is not None or args.bind_bytes or args.kind or args.entry or args.link_groth16 or args.output or any(
-                    getattr(args, key) is not None for key in ("optimize", "passes", "rules", "trace", "assume_input_ranges")):
+                    getattr(args, key) is not None for key in _BUILD_OPTION_ARGS):
                 raise ValueError("--plan takes all build options from the document")
             document, _ = read_document(args.plan)
             result = build_pinned_plan(document)

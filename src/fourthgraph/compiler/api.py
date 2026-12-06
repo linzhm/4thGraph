@@ -17,7 +17,8 @@ INSPECT_SCHEMA = "4thgraph.inspect/1"
 KINDS = ("word", "script-builder", "wasm")
 WORD_OPTIONS = {"optimize", "assume_input_ranges"}
 BUILDER_OPTIONS = {"optimize", "passes", "rules", "trace"}
-BUILD_OPTIONS = {"word": WORD_OPTIONS, "script-builder": BUILDER_OPTIONS, "wasm": {"script_templates"}}
+WASM_OPTIONS = {"script_templates", "strip_wasm_names"}
+BUILD_OPTIONS = {"word": WORD_OPTIONS, "script-builder": BUILDER_OPTIONS, "wasm": WASM_OPTIONS}
 
 
 def decode_bindings(bindings):
@@ -51,7 +52,11 @@ class BuildRequest:
         allowed = BUILD_OPTIONS[self.kind]
         if not isinstance(self.options, dict) or self.options.keys() - allowed:
             raise ValueError(f"unknown options for {self.kind} builds")
-        flags = ("assume_input_ranges",) if self.kind == "word" else ("optimize", "trace")
+        flags = {
+            "word": ("assume_input_ranges",),
+            "script-builder": ("optimize", "trace"),
+            "wasm": ("strip_wasm_names",),
+        }[self.kind]
         for flag in flags:
             if flag in self.options and type(self.options[flag]) is not bool:
                 raise ValueError(f"{flag} must be boolean")
@@ -167,7 +172,8 @@ def build(request, *, linked_verifier=None, output=None):
             raise ValueError("WASM builds require an output directory")
         return {"schema": BUILD_SCHEMA, "status": "passed", "kind": request.kind, "compiler_version": PROJECT_VERSION,
                 "package": build_package(request.source, request.entry, output,
-                                         script_templates=request.options.get("script_templates"))}
+                                         script_templates=request.options.get("script_templates"),
+                                         strip_wasm_names=request.options.get("strip_wasm_names", False))}
     if output is not None:
         raise ValueError("--output is for WASM builds")
     if request.entry is None:
