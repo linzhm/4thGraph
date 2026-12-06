@@ -119,3 +119,5 @@ payment-binding prove-dual-merge "$DUAL_GUEST" "$FIXTURE/policy.json" "$LEFT" "$
 ```
 
 Run `verify_lineage.py --dual` with the verifier built using `--features host`, the approved image, the merged receipt and selected inclusion opening. Use `recipient-0.json` for the 40-unit output or `recipient-1.json` for the 5-unit change. An independent receiver needs neither branch receipt nor any signed ancestor bytes. [Proof acceptance #228](https://github.com/linzhm/4thGraph/issues/228)
+
+The standalone wallet accepts the same receipt through `wallet import-recursive` with `wallet-policy.json` and the selected `wallet-expect-0.json` or `wallet-expect-1.json`. Provision the approved verifier, image, deployment digest and dual-lineage policy digest as described in the [operator CLI guide](../../docs/operator-cli.md#receive-a-portable-receipt). Restore each outpoint with `wallet show` under the same local approval.

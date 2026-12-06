@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from prepare_lineage import outpoint, read, save
-from proof_lineage import parse_outpoint, token_state
+from proof_lineage import ACTIVE_STATE, POLICY_SCHEMA, parse_outpoint, token_state
 from shared.transaction import Transaction, hash256
 from spv_payment import RegtestHeaderChain
 from wallet_receipt import BlockInclusion
@@ -17,7 +17,7 @@ def prepare(evidence, output):
     profile = report["profile"]
     profile_hash = bytes.fromhex(report["profile_sha256"])
     if (report["chain_inclusion"] != "isolated-regtest-confirmed" or profile["approval"] != "test-only"
-            or profile["issuance_right_count"] != 2 or profile["issued_units"] != 70
+            or profile["issuance_right_count"] != 2 or profile["issued_units"] != 70 or profile["state_encoding"] != ACTIVE_STATE
             or sha256(json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()).digest() != profile_hash):
         raise ValueError("expected the pinned mined dual-issuance Demo-70 policy")
     cases = report["cases"]
@@ -54,6 +54,10 @@ def prepare(evidence, output):
               "merge_verifier_sha256": list(merge_verifier)}
     output.mkdir()
     save(output / "policy.json", policy)
+    save(output / "wallet-policy.json", {"schema": POLICY_SCHEMA, "network": "regtest", "state_encoding": ACTIVE_STATE,
+         "profile": profile, "profile_sha256": profile_hash.hex(), "issuance_right_count": 2,
+         "anchor": report["approved_anchor"], "token_code_sha256": code.hex(),
+         "verifier_lock_sha256": verifier.hex(), "merge_verifier_lock_sha256": merge_verifier.hex(), "chronicle_activation_height": 2})
     (output / "right.wire").write_bytes(rights_raw)
 
     def prove_expected(name, tx, raw, directory, mask, token_inputs, expectations, view_name):
@@ -85,6 +89,8 @@ def prepare(evidence, output):
             public.append(coin)
             save(directory / f"recipient-{vout}.json", {"policy_sha256": list(policy_hash),
                  **{key: coin[key] for key in ("outpoint", "owner", "units", "frozen")}})
+            save(directory / f"wallet-expect-{vout}.json", {"kind": "token", "outpoint": expected["outpoint"],
+                 "owner": state["owner"], "units": state["units"], "frozen": False})
         save(directory / "expect.json", {"policy_sha256": list(policy_hash), "right_mask": mask,
              "token_inputs": [outpoint(item.txid, item.vout) for item in tx.inputs[:token_inputs]], "outputs": public})
 
