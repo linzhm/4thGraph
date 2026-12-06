@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from shared.transaction import Input, Output, Transaction, hash256
 from spv_token_cli import main
-from testnet_rpc import PROBE_SCHEMA, preflight_checkpoint
+from testnet_rpc import PROBE_SCHEMA, TSC_SNAPSHOT_SCHEMA, preflight_checkpoint
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -25,12 +25,22 @@ PROBE = {"schema": PROBE_SCHEMA, "txid": TXID, "raw": TX.serialize().hex(), "hea
          "height": HEIGHT, "index": 0, "leaf_count": 1, "siblings": []}
 
 
+LEFT_BRANCH = hash256(b"\x13" * 32 + b"\x37" * 32)
+TSC_ROOT = hash256(LEFT_BRANCH + hash256(TX.txid_wire() * 2))
+TSC_HEADER = HEADER[:36] + TSC_ROOT + HEADER[68:]
+TSC_PIN = {**PIN, "block_hash": hash256(TSC_HEADER)[::-1].hex()}
+TSC = {"schema": TSC_SNAPSHOT_SCHEMA, "network": "testnet", "height": HEIGHT, "header": TSC_HEADER.hex(),
+       "raw": TX.serialize().hex(), "leaf_count": 3,
+       "proof": {"targetType": "hash", "target": TSC_PIN["block_hash"], "txOrId": TXID, "index": 2,
+                 "nodes": ["*", LEFT_BRANCH[::-1].hex()]}}
+
+
 class TestnetProbeOutpointTests(TestCase):
-    def cli(self, args, *, include_probe=True):
+    def cli(self, args, *, pin=PIN, snapshot=PROBE, include_probe=True):
         with TemporaryDirectory() as tmp:
             checkpoint, probe = Path(tmp) / "checkpoint.json", Path(tmp) / "probe.json"
-            checkpoint.write_text(json.dumps(PIN))
-            probe.write_text(json.dumps(PROBE))
+            checkpoint.write_text(json.dumps(pin))
+            probe.write_text(json.dumps(snapshot))
             cmd = ["spv-token", "testnet-preflight", "--checkpoint", str(checkpoint)]
             if include_probe:
                 cmd += ["--probe", str(probe)]
@@ -79,3 +89,41 @@ class TestnetProbeOutpointTests(TestCase):
         status, out, err = self.cli(["--outpoint", f"{TXID}:1"], include_probe=False)
         self.assertEqual((status, out), (1, ""))
         self.assertIn("--outpoint requires a local checkpoint and probe", err)
+
+
+    def test_saved_tsc_matches_the_equivalent_probe_for_an_exact_output(self):
+        normalized = {**PROBE, "header": TSC_HEADER.hex(), "leaf_count": 3, "index": 2,
+                      "siblings": [TX.txid_wire().hex(), LEFT_BRANCH.hex()]}
+        option = ["--outpoint", f"{TXID}:1"]
+        standard = self.cli(option, pin=TSC_PIN, snapshot=normalized)
+        saved_tsc = self.cli(option, pin=TSC_PIN, snapshot=TSC)
+        self.assertEqual(saved_tsc, standard)
+        status, out, err = saved_tsc
+        self.assertEqual((status, err), (0, ""))
+        result = json.loads(out)
+        self.assertEqual(result["inclusion"], "verified")
+        self.assertEqual(result["probe"]["output_sha256"], sha256(TX.outputs[1].serialize()).hexdigest())
+        self.assertIsNone(result["confirmations"])
+        self.assertEqual(result["current_spend"], "unknown")
+
+    def test_saved_tsc_rejects_wrong_network_or_height(self):
+        for overrides in ({"network": "mainnet"}, {"height": HEIGHT + 1}):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, "at the selected height"):
+                preflight_checkpoint(TSC_PIN, {**TSC, **overrides})
+        with self.assertRaisesRegex(ValueError, "pinned testnet checkpoint"):
+            preflight_checkpoint(PIN, TSC)
+
+    def test_saved_tsc_checks_claimed_transaction_target_and_merkle_nodes(self):
+        mismatches = (({"target": "11" * 32}, "different transaction or block"),
+                      ({"txOrId": "11" * 32}, "different transaction or block"),
+                      ({"nodes": ["*", "*"]}, "unexpected duplicate-last marker"),
+                      ({"nodes": ["*", "13" * 32]}, "invalid transaction Merkle inclusion"))
+        for overrides, error in mismatches:
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, error):
+                preflight_checkpoint(TSC_PIN, {**TSC, "proof": {**TSC["proof"], **overrides}})
+
+    def test_saved_tsc_refuses_rpc_options_before_dispatch(self):
+        status, out, err = self.cli(["--rpc-url", "unused", "--cookie", "unused"],
+                                    pin=TSC_PIN, snapshot=TSC)
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("saved TSC snapshots require a local checkpoint without RPC options", err)
