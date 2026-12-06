@@ -29,6 +29,11 @@ configured Testnet node to check eight archived transactions and compare their
 fees before arranging public funding. The package's offline replay
 checks the pinned public block. [Node policy check](https://github.com/linzhm/4thGraph/blob/feat/spv-token-233-script-preflight/projects/spv-token/docs/operator-cli.md#check-the-selected-node-before-funding)
 
+Use `testnet-fee-budget --evidence managed/continuing-proof-report.json
+--preflight "$NODE_PREFLIGHT" --output "$BUDGET"` to derive new funding
+amounts from a sampled node fee floor. The output is the budget input for
+a fresh managed profile. [Fee budget and proof rebuild](https://github.com/linzhm/4thGraph/blob/feat/spv-token-233-fee-planner/projects/spv-token/docs/demo70-management.md#derive-a-budget-for-a-different-fee-floor)
+
 ## Rebuild from source
 
 From the source commit recorded in `manifest.json`, prepare a fresh dual-issuance run, a mined managed run and an isolated deployment replay with renewal measurements. The [acceptance launcher](https://github.com/linzhm/4thGraph/blob/feat/spv-token-249-release-integration/projects/spv-token/acceptance/README.md#fresh-demo-70-lifecycle-on-a-peerless-regtest-node) and [managed Demo-70 guide](https://github.com/linzhm/4thGraph/blob/feat/spv-token-249-release-integration/projects/spv-token/docs/demo70-management.md) describe these runs.
