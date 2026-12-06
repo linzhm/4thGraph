@@ -223,6 +223,13 @@ The [CR06 merge benchmark](../experiments/cr05-performance/README.md#cr06-异父
 replays both holder inputs and mines matched CR05 and CR06 distinct-parent
 merges with a real Groth16 verifier.
 
+The [shared sponsor check](../experiments/cr06-sponsor-check/README.md) tests a
+smaller holder covenant with its own profile. The [fixed-policy verifier
+comparison](../experiments/groth16-fixed-policy/README.md) measures a smaller
+verifier with the same proving and verification keys. The [renewal
+benchmark](replay/lineage-risc0.md#renewal-computation-comparison) measures
+receipt proving separately from settlement.
+
 ## Archived evidence
 
 The route in each release manifest points to the relocated checks. The original
