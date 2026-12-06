@@ -38,3 +38,29 @@ python3 projects/coloroot/acceptance/replay/lineage_risc0.py --toolchain tools.j
 The first published test image includes the absolute source paths emitted by the Rust toolchain. Builds from different directories may produce a different image ID. Verify archived receipts with the locally approved ID for their published image.
 
 A recipient can construct `Risc0Verifier` with the `checkpoint-verify` binary alone. `verify_receipt` takes the receipt path and the locally approved image ID and expected journal digest as 32-byte values. Both proof entry points require native `succinct` receipts. The prover runs locally with RISC Zero development mode disabled.
+
+## Renewal computation comparison
+
+The renewal guest reads the exact transaction and compiled covenant into word-aligned buffers. RISC Zero SHA-256 can hash full blocks there without copying those fields. The guest hashes the shared covenant once per receipt and uses the already validated selected output to build the journal. The existing private witness format, complete transaction SHA256d, exact TxOut commitment, and verification of every actual colored predecessor still apply. Block inclusion can be checked after proving begins. [Receipt-first acceptance](../README.md#start-receipt-work-before-choosing-a-spend)
+
+The comparison used the same witness, expected journal, and genuine predecessor receipts on each side. The split uses CR04 with one confirmed base receipt. The distinct-parent merge uses the [v0.1.3 CR03 profile](../../versions/v0.1.3/settlement-profile.json) with two independently proved predecessor receipts.
+
+| Archive replay | Renewal user cycles before | After | Reduction | Segments at limit 19 |
+| --- | ---: | ---: | ---: | ---: |
+| CR04 split, 6,000 colored satoshis | 757,547 | 388,335 | 48.7% | 2 → 1 |
+| CR03 distinct-parent merge, 10,000 colored satoshis | 608,885 | 362,632 | 40.4% | 2 → 2 |
+
+At limit 20 both cases use one segment, and the actual padded cycles drop from 1,048,576 to 524,288. At limit 19 the split also drops from 1,048,576 to 524,288. The merge at limit 19 uses 557,056 padded cycles in the candidate. The host reports both `user_cycles` and `padded_cycles`. A complete proof also includes recursion and host cost. The earlier split produced and independently verified a 223,290 B receipt in 1,373.8 seconds at limit 20.
+
+Build the candidate with `build --renewal` as above. The [receipt-first runner](foundry_receipt_before_send.py) exports `witness.bin`, `journal.bin` and `assumptions.json`. To hold the journal and predecessor approval constant in execution tests, give both images the same three files and independently pin each ELF's actual image ID.
+
+```sh
+COLORROOT_SEGMENT_PO2=19 "$CR_RENEWAL_HOST" execute "$R0VM" "$CR_RENEWAL_ELF" \
+  "$CR_FRAME/witness.bin" "$CR_FRAME/journal.bin" "$CR_RENEWAL_IMAGE_ID" - "$CR_FRAME/assumptions.json"
+```
+
+Use the candidate image ID in the wallet's new receipt profile and in the proof witness when generating a new receipt. A new image ID requires explicit local approval. Recursive predecessors are checked against the renewal image ID carried by the approved profile, so continuity across a change of renewal image needs its own acceptance. Archived image approvals and proofs remain usable for their original profiles.
+
+## Wallet verification cost
+
+The verifier now constructs the journal from the canonical TxOut after checking the adopted-chain inclusion. Foundry uses that same verified output for predecessor preparation. It still checks the locally approved verifier binary and performs native receipt verification for each proof. In 30 interleaved runs per variant with real CR04 issuance, split and merge receipts, median wallet CPU time for a fresh adapter and first validation fell from 11.15, 11.22 and 12.81 ms to 9.99, 10.33 and 11.18 ms, respectively. These intervals exclude the native verifier call. End-to-end times varied across the shared host samples.

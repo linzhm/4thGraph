@@ -151,16 +151,17 @@ impl<'a> Tx<'a> {
 struct Identity<'a>(&'a [u8]);
 
 impl<'a> Identity<'a> {
+    fn size_for_tag(tag: &[u8]) -> Check<usize> {
+        match tag {
+            MANAGED_TAG => Ok(MANAGED_IDENTITY_SIZE),
+            LEGACY_TAG | BATCH_TAG => Ok(IDENTITY_SIZE),
+            _ => Err("wrong ColorRoot covenant tag"),
+        }
+    }
+
     fn read(r: &mut Cursor<'a>) -> Check<Self> {
         let start = r.0;
-        let tag = r.take(3)?;
-        let end = if tag == MANAGED_TAG {
-            MANAGED_IDENTITY_SIZE
-        } else if tag == LEGACY_TAG || tag == BATCH_TAG {
-            IDENTITY_SIZE
-        } else {
-            return Err("wrong ColorRoot covenant tag");
-        };
+        let end = Self::size_for_tag(r.take(3)?)?;
         r.take(end - 3)?;
         let identity = &start[..end];
         if end == MANAGED_IDENTITY_SIZE && !matches!(identity[IDENTITY_SIZE], 2 | 3) {
@@ -461,19 +462,26 @@ pub fn prove_frame(frame: &[u8], hash: Sha256) -> Check<Hash> {
 
 impl Graph<'_> {
     fn claim(&self, point: &Point, output: &Output) -> Check<Hash> {
-        let mut claim = CLAIM_DOMAIN.to_vec();
+        let coin = self.coin(output)?;
+        let code_digest = (self.hash)(self.script_code);
+        Ok(self.coin_claim(point, coin, output.wire, &code_digest))
+    }
+
+    fn coin_claim(&self, point: &Point, coin: Coin, wire: &[u8], code_digest: &Hash) -> Hash {
+        let mut claim = Vec::with_capacity(CLAIM_DOMAIN.len() + self.identity.0.len() + 32 + 36 + 8 + KEY_SIZE + 32);
+        claim.extend_from_slice(CLAIM_DOMAIN);
         claim.extend_from_slice(self.identity.0);
-        claim.extend_from_slice(&(self.hash)(self.script_code));
+        claim.extend_from_slice(code_digest);
         claim.extend_from_slice(point);
-        claim.extend_from_slice(&output.value.to_le_bytes());
-        claim.extend_from_slice(&self.coin(output)?.owner);
-        claim.extend_from_slice(&sha256d(self.hash, output.wire));
-        Ok(sha256d(self.hash, &claim))
+        claim.extend_from_slice(&coin.value.to_le_bytes());
+        claim.extend_from_slice(&coin.owner);
+        claim.extend_from_slice(&sha256d(self.hash, wire));
+        sha256d(self.hash, &claim)
     }
 }
 
 mod renewal;
-pub use renewal::prove_renewal;
+pub use renewal::{prove_renewal, prove_renewal_from_reader};
 
 #[cfg(all(test, feature = "native"))]
 mod tests;

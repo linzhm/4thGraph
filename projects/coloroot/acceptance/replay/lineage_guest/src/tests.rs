@@ -134,7 +134,35 @@ fn renewal_authenticates_the_exact_parent_status_and_batch_point() {
         }
         Ok(())
     };
-    assert!(prove_renewal(&witness(0, 5), hash, verify_parent).is_ok());
+    let body = witness(0, 5);
+    let stream = |body: &[u8]| {
+        let mut remaining = body;
+        prove_renewal_from_reader(
+            body.len(),
+            |out| {
+                if out.len() >= 252 {
+                    assert_eq!(out.as_ptr().align_offset(4), 0);
+                    assert_eq!(out.len() % 4, 0);
+                }
+                let (next, rest) = remaining.split_at(out.len());
+                out.copy_from_slice(next);
+                remaining = rest;
+            },
+            hash,
+            verify_parent,
+        )
+    };
+    let expected = prove_renewal(&body, hash, verify_parent).unwrap();
+    assert_eq!(stream(&body), Ok(expected));
+    for end in 0..body.len() {
+        assert!(stream(&body[..end]).is_err(), "accepted truncated witness at {end}");
+    }
+    let mut trailing = body;
+    trailing.push(0);
+    assert_eq!(stream(&trailing), Err("renewal has trailing data"));
+    assert_eq!(stream(&witness(1, 5)), Err("wrong assumption"));
+    assert_eq!(stream(&witness(2, 5)), Err("wrong managed ColorRoot status"));
+    assert_eq!(stream(&witness(0, 6)), Err("incorrect proof companion batch slot"));
     assert_eq!(
         prove_renewal(&witness(1, 5), hash, verify_parent),
         Err("wrong assumption")

@@ -188,6 +188,8 @@ fn main() -> Result<()> {
         "guest execution has an unexpected output claim or unresolved assumption"
     );
 
+    let segment_sizes: Vec<_> = session.segments.iter().map(|segment| segment.po2).collect();
+    let padded_cycles = segment_sizes.iter().map(|size| 1u64 << size).sum::<u64>();
     let mut report = json!({
         "status": "executed",
         "image_id": hex::encode(image_id.as_bytes()),
@@ -196,6 +198,8 @@ fn main() -> Result<()> {
         "parent_receipt_bytes": parents.iter().map(|parent| parent.receipt_bytes).collect::<Vec<_>>(),
         "segment_limit_po2": segment_po2,
         "segments": session.segments.len(),
+        "segment_sizes_po2": segment_sizes,
+        "padded_cycles": padded_cycles,
         "user_cycles": session.cycles(),
         "execute_seconds": execute_seconds,
     });

@@ -17,6 +17,7 @@ from projects.coloroot.protocol.managed import ManagedSettlementPolicy, managed_
 from projects.coloroot.protocol.profile import Policy as LegacyPolicy
 from projects.coloroot.protocol.profile import parse_outpoint, parse_policy as parse_legacy_policy
 from projects.coloroot.protocol.profile import policy_script_code as legacy_script_code
+from projects.coloroot.protocol.token import Token
 
 if TYPE_CHECKING:
     from lineage_risc0 import Risc0Verifier
@@ -102,8 +103,13 @@ def receipt_claim(policy: LineagePolicy, target: Outpoint, output: Output) -> by
     token = open_lineage_token(policy, output)
     if token is None:
         raise ValueError("expected a canonical ColorRoot output")
-    return hash256(CLAIM_DOMAIN + policy.identity() + sha256(policy_script_code(policy)).digest() + _outpoint_wire(target)
-                   + amount(token.sats) + token.owner_key + hash256(output.serialize()))
+    return _receipt_claim(policy, target, token, hash256(output.serialize()))
+
+
+def _receipt_claim(policy: LineagePolicy, target: Outpoint, token: Token, output_hash: bytes) -> bytes:
+    """Bind a token already opened against this policy to its complete TxOut hash."""
+    return hash256(CLAIM_DOMAIN + token.asset_id + sha256(policy_script_code(policy)).digest() + _outpoint_wire(target)
+                   + amount(token.sats) + token.owner_key + output_hash)
 
 
 def select_witness_transactions(policy: LineagePolicy, target: Outpoint,
@@ -148,6 +154,26 @@ def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats
                              trusted_tip_height: int | None = None,
                              expected_frozen: bool | None = None) -> dict:
     """Verify confirmation and zk lineage using only the received transaction and proof."""
+    report, _ = _verify_included_receipt(
+        raw_tx=raw_tx, expected=expected, expectation=(expected_sats, expected_owner, expected_frozen),
+        policy=policy, evidence=evidence, active_header=active_header, proof=proof,
+        approved_image_id=approved_image_id, verifier=verifier, approved_base_image_id=approved_base_image_id,
+        trusted_tip_height=trusted_tip_height,
+    )
+    return report
+
+
+def _verify_included_receipt(*, raw_tx: bytes, expected: Outpoint, expectation: tuple[int, bytes, bool | None] | None,
+                             policy: LineagePolicy, evidence: Mapping, active_header: Callable[[int], str | None],
+                             proof: Path, approved_image_id: bytes, verifier: "Risc0Verifier",
+                             approved_base_image_id: bytes | None = None,
+                             trusted_tip_height: int | None = None,
+                             expected_output_sha256: str | None = None) -> tuple[dict, Output]:
+    """Verify the exact output and return it for renewal.
+
+    An absent expectation is for a predecessor whose state is learned from
+    its proof-bound TxOut at the actual input outpoint.
+    """
     from lineage_risc0 import verify_receipt
 
     if type(raw_tx) is not bytes or len(raw_tx) > MAX_TX_BYTES:
@@ -165,20 +191,25 @@ def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats
                             trusted_tip={"height": trusted_tip_height, "block_hash": tip_hash})
     selected = tx.outputs[expected.vout]
     token = open_lineage_token(policy, selected)
-    if token is None or (token.sats, token.owner_key) != (expected_sats, expected_owner):
-        raise ValueError("wrong received ColorRoot amount or owner")
     managed = isinstance(policy, ManagedSettlementPolicy)
-    if managed and (type(expected_frozen) is not bool or token.frozen != expected_frozen):
-        raise ValueError("wrong received CR04 frozen state")
-    if not managed and expected_frozen is not None:
-        raise ValueError("legacy ColorRoot receipts have no managed state")
-    if approved_base_image_id is None:
-        journal = receipt_claim(policy, expected, selected)
-    else:
-        from lineage_renewal import renewal_claim
+    if expectation is not None:
+        sats, owner, frozen = expectation
+        if token is None or (token.sats, token.owner_key) != (sats, owner):
+            raise ValueError("wrong received ColorRoot amount or owner")
+        if managed and (type(frozen) is not bool or token.frozen != frozen):
+            raise ValueError("wrong received CR04 frozen state")
+        if not managed and frozen is not None:
+            raise ValueError("legacy ColorRoot receipts have no managed state")
+    elif token is None:
+        raise ValueError("selected output is not a token under the approved ColorRoot policy")
+    output_sha256 = sha256(selected.serialize()).digest()
+    if expected_output_sha256 is not None and output_sha256.hex() != expected_output_sha256:
+        raise ValueError("stored receipt differs from the exact accepted output")
+    journal = _receipt_claim(policy, expected, token, sha256(output_sha256).digest())
+    if approved_base_image_id is not None:
+        from lineage_renewal import _checked_images, _renewed_claim
 
-        journal = renewal_claim(policy=policy, target=expected, output=selected,
-                                renewal_image_id=approved_image_id, base_image_id=approved_base_image_id)
+        journal = _renewed_claim(_checked_images(approved_image_id, approved_base_image_id), journal)
     verified = verify_receipt(verifier, proof, approved_image_id, journal)
     report = {
         "outpoint": expected.text(), "colored_sats": token.sats, "owner_key": token.owner_key.hex(),
@@ -190,8 +221,8 @@ def verify_confirmed_receipt(*, raw_tx: bytes, expected: Outpoint, expected_sats
         "spend_observation": "unknown",
     }
     if managed:
-        report.update(frozen=token.frozen, output_sha256=sha256(selected.serialize()).hexdigest())
-    return report
+        report.update(frozen=token.frozen, output_sha256=output_sha256.hex())
+    return report, selected
 
 
 def _prepare(args):

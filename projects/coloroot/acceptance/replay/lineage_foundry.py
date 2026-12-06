@@ -15,7 +15,7 @@ from shared.token_foundry import (
     Phase, PrepareReceipt, ReceiptEvidence, ReuseVerifiedReceipt,
 )
 
-from lineage import MAX_TX_BYTES, MAX_WITNESS_BYTES, check_batch_companion, verify_confirmed_receipt
+from lineage import MAX_TX_BYTES, MAX_WITNESS_BYTES, _verify_included_receipt, check_batch_companion
 from lineage_inclusion import verify_lineage_inclusion
 from lineage_renewal import BASE, RECURSIVE, ParentReceiptClaim, _checked_images, encode_renewal_witness
 from lineage_risc0 import Risc0Verifier
@@ -144,24 +144,26 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
             raise ValueError("selected output is not a token under the approved CR04 policy")
         return tx, output, ManagedReceiptExpectation(token.sats, token.owner_key, token.frozen)
 
-    def verify_packet(point, expectation, data):
+    def verify_packet(point, data, *, expectation=None, expected_output_sha256=None):
         raw_tx, inclusion, proof, renewed = data
         if _verifier_digest(verifier) != approved.artifact_sha256:
             raise ValueError("CR04 checkpoint verifier differs from the approved artifact")
+        required = (expectation.satoshis, expectation.owner, expectation.frozen) if expectation is not None else None
         with TemporaryDirectory(prefix="coloroot-cr04-receipt-") as directory:
             path = Path(directory) / "receipt.bin"
             path.write_bytes(proof)
-            return verify_confirmed_receipt(
-                raw_tx=raw_tx, expected=point, expected_sats=expectation.satoshis,
-                expected_owner=expectation.owner, expected_frozen=expectation.frozen, policy=policy,
-                evidence=inclusion, active_header=active.get, proof=path, verifier=verifier,
+            return _verify_included_receipt(
+                raw_tx=raw_tx, expected=point, expectation=required, policy=policy, evidence=inclusion,
+                active_header=active.get, proof=path, verifier=verifier, expected_output_sha256=expected_output_sha256,
                 approved_image_id=renewal_image_id if renewed else base_image_id,
                 approved_base_image_id=base_image_id if renewed else None, trusted_tip_height=trusted_tip_height,
             )
 
-    def proof_report(outpoint, packet):
+    def proof_report(outpoint, packet, *, expected_output_sha256=None):
         point, expectation = target_expectation(outpoint)
-        return verify_packet(point, expectation, _decode_packet(packet))
+        report, _ = verify_packet(point, _decode_packet(packet), expectation=expectation,
+                                  expected_output_sha256=expected_output_sha256)
+        return report
 
     def validate(request):
         if request.get("network") != "regtest":
@@ -173,9 +175,7 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
         stored = lookup_receipt(output) if lookup_receipt is not None else None
         if stored is not None:
             reference, packet = stored
-            report = proof_report(output.outpoint, packet)
-            if report["output_sha256"] != output.output_sha256:
-                raise ValueError("stored receipt differs from the exact accepted output")
+            proof_report(output.outpoint, packet, expected_output_sha256=output.output_sha256)
             return ReuseVerifiedReceipt(output, reference)
         if lookup_incoming is None:
             return MissingReceiptPrerequisite(output, ("local:verified-cr04-receipt",))
@@ -211,8 +211,7 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
             references.append(incoming.inclusion_ref)
         for parent, (ref, packet) in zip(predecessors, packets, strict=True):
             data = _decode_packet(packet)
-            _, parent_output, parent_state = resolve_output(parent, data[0], data[1])
-            verify_packet(parent, parent_state, data)
+            _, parent_output = verify_packet(parent, data)
             claims.append(ParentReceiptClaim(RECURSIVE if data[3] else BASE, parent, parent_output))
             references.append(ref)
         encode_renewal_witness(policy=policy, target=point, transaction=tx, parents=tuple(claims),

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
@@ -22,6 +23,7 @@ from lineage import receipt_claim
 from lineage_foundry import (
     IncomingReceiptMaterial, ManagedReceiptExpectation, encode_receipt_packet, receipt_adapter, receipt_pin,
 )
+from lineage_inclusion import verify_lineage_inclusion
 from lineage_renewal import renewal_claim
 from lineage_risc0 import ReceiptReport, Risc0Verifier
 from managed_controls import FEE_SATS, PACKET, ManagedFixture
@@ -87,9 +89,13 @@ class LineageFoundryTests(unittest.TestCase):
 
     def test_plans_only_after_verifying_actual_predecessors_in_vin_order(self):
         lookup = Mock(side_effect=self.predecessors.get)
-        with patch("lineage_risc0.verify_receipt", side_effect=self.checked_fixture) as verify:
+        with (patch("lineage_foundry.verify_lineage_inclusion", wraps=verify_lineage_inclusion) as incoming_check,
+              patch("lineage.verify_lineage_inclusion", wraps=verify_lineage_inclusion) as parent_check,
+              patch("lineage_risc0.verify_receipt", side_effect=self.checked_fixture) as verify):
             selection = self.adapter(lookup_predecessor=lookup).prepare_received_output(self.accepted)
         self.assertEqual(selection, PrepareReceipt(self.accepted, ("in:wire", "in:inclusion", "proof:0", "proof:1")))
+        incoming_check.assert_called_once()
+        self.assertEqual(parent_check.call_count, 2)
         left, right = self.parents
         self.assertEqual([call.args[0] for call in lookup.call_args_list], [f"{item.txid()}:0" for item in self.parents])
         self.assertEqual([call.args[2:] for call in verify.call_args_list], [
@@ -166,6 +172,32 @@ class LineageFoundryTests(unittest.TestCase):
             self.assertEqual(adapter.prepare_received_output(self.accepted), ReuseVerifiedReceipt(self.accepted, "cached"))
         fetch.assert_not_called()
         verify.assert_called_once()
+
+    def test_wrong_cached_output_digest_rejects_before_native_proof_verification(self):
+        packet = encode_receipt_packet(self.tx.serialize(), self.incoming.inclusion, b"fixture:current", renewed=True)
+        adapter = self.adapter(lookup_receipt=lambda _: ("cached", packet))
+        target = replace(self.accepted, output_sha256="0" * 64)
+        with patch("lineage_risc0.verify_receipt") as verify:
+            with self.assertRaisesRegex(ValueError, "exact accepted output"):
+                adapter.prepare_received_output(target)
+        verify.assert_not_called()
+
+    def test_local_verifier_bytes_are_rechecked_after_success(self):
+        packet = encode_receipt_packet(self.tx.serialize(), self.incoming.inclusion, b"fixture:current", renewed=True)
+        request = {"network": "regtest", "outpoint": self.accepted.outpoint, "packet": packet}
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "verifier"
+            path.write_bytes(b"fixture:old")
+            path.chmod(0o700)
+            verifier = Risc0Verifier(path)
+            pin = receipt_pin(self.policy, verifier, base_image_id=self.base, renewal_image_id=self.renewal)
+            adapter = self.adapter(approved=pin, verifier=verifier)
+            with patch("lineage_risc0.verify_receipt", side_effect=self.checked_fixture) as verify:
+                self.assertEqual(adapter.dispatch("verify", "validate", request).provenance, "proof")
+                path.write_bytes(b"fixture:new")
+                with self.assertRaisesRegex(ValueError, "checkpoint verifier differs"):
+                    adapter.dispatch("verify", "validate", request)
+                verify.assert_called_once()
 
 
 if __name__ == "__main__":
