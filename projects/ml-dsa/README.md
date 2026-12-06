@@ -20,6 +20,8 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 ## Use cases and trade-offs
 
+This checkout includes ML-DSA-65 and ML-DSA-87 for side-by-side message and payment verification with ML-DSA-44. The authenticated public key selects the parameter set. See the [parameter comparison](docs/developer.en.md#parameter-comparison).
+
 Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits. A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44 with an empty context. Key and signature validation, transaction binding, and node admission each have their own evidence. [Reproduction steps](#reproduce-the-checks)
 
 The fixed-key payment lock is about 252 kB in the measured fixtures. Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
@@ -62,7 +64,7 @@ Script sampler discards its intermediate stack values before failing.
 Run the release commands from the repository root with Python 3.12, OpenSSL 3.5 or later, and the pinned Chronicle SDK dependencies.
 
 ```sh
-python -m pip install -r tools/requirements-chronicle.txt
+python -m pip install -r tools/requirements-chronicle.txt ecdsa
 ```
 
 ```sh

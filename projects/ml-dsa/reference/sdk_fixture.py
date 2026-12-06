@@ -1,17 +1,23 @@
 import os
 
+from fips204 import PARAMETER_SETS
 from mldsa import test_only_vector
 
 
 def cases():
     openssl = os.environ.get("ML_DSA_OPENSSL", "openssl")
-    for seed, sighash in ((3, 0x41), (4, 0xe1)):
-        seed = bytes([seed]) * 32
-        public, _ = test_only_vector(seed, bytes(32), openssl=openssl)
+    for parameters in PARAMETER_SETS:
+        for seed_byte, sighash in ((3, 0x41), (4, 0xe1)):
+            yield _case(bytes((seed_byte,)) * 32, sighash, openssl, parameters)
 
-        def signer(message):
-            derived, signature = test_only_vector(seed, message, openssl=openssl)
-            assert public == derived
-            return signature
 
-        yield dict(public_key=public, signer=signer, profile="pure-ml-dsa-44", sighash=sighash)
+def _case(seed, sighash, openssl, parameters):
+    public, _ = test_only_vector(seed, bytes(32), openssl=openssl, parameters=parameters)
+
+    def signer(message):
+        derived, signature = test_only_vector(seed, message, openssl=openssl, parameters=parameters)
+        assert public == derived
+        return signature
+
+    profile = f"pure-{parameters.name.lower()}"
+    return dict(public_key=public, signer=signer, profile=profile, sighash=sighash, algorithm=profile)

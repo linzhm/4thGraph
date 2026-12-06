@@ -31,7 +31,7 @@
 | [P2PKH-SM2](p2pkh-sm2/README.md) | [v1.11.0](p2pkh-sm2/versions/v1.11.0/manifest.json) | Verify raw SM2 and SignedData payments and replay eligible OTDA reconstruction | [SM2 signer](p2pkh-sm2/docs/sdk.en.md#quickstart) |
 | [Lamport OTS](lamport-ots/README.md) | [v0.1.0](lamport-ots/versions/v0.1.0/manifest.json) | Compare full-key and committed-key SHA-256 one-time payment locks | [One-time signer](lamport-ots/docs/sdk.en.md#quickstart) |
 | [WOTS+](wots-plus/README.md) | [v0.12.0](wots-plus/versions/v0.12.0/manifest.json) | Build the compact Winternitz lock and replay its OTDA reconstruction | [One-time signer](wots-plus/docs/sdk.en.md#quickstart) |
-| [Pure ML-DSA-44](ml-dsa/README.md) | [v0.11.0](ml-dsa/versions/v0.11.0/manifest.json) | Build and replay Pure ML-DSA-44 payments with an empty signing context | [FIPS 204 signer](ml-dsa/docs/sdk.en.md#quickstart) |
+| [Pure ML-DSA](ml-dsa/README.md) | [v0.11.0](ml-dsa/versions/v0.11.0/manifest.json) | Replay ML-DSA-44 payments and compare 44, 65, and 87 in the [v0.12.0 candidate](ml-dsa/versions/v0.12.0/manifest.json) | [FIPS 204 signer](ml-dsa/docs/sdk.en.md#quickstart) |
 
 The current-version links open each project's release manifest with the pinned build, fixtures and replay commands. The version indexes for [BLS12-381](groth16-bls12-381/versions/index.json), [Lamport OTS](lamport-ots/versions/index.json) and [P2PKH-SM2](p2pkh-sm2/versions/index.json) also list their next candidates. [P2PKH-R1](p2pkh-r1/versions/index.json) and [P2PKH-SM2](p2pkh-sm2/versions/index.json) record their separate wallet SDK defaults.
 

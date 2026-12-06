@@ -20,6 +20,8 @@
 
 ## 使用场景与取舍
 
+这一检出版本可用同一套消息验签和付款流程[对照 ML-DSA-44、ML-DSA-65 与 ML-DSA-87](docs/developer.zh-CN.md#parameter-comparison)。参数集由经过认证的公钥确定。
+
 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式 ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
 
 实测夹具的固定公钥付款锁约为 252 kB。如果计划对这种输出实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
@@ -39,7 +41,7 @@ ML-DSA 是 NIST 在 FIPS 204 中标准化的后量子数字签名算法，源自
 从仓库根目录使用 Python 3.12、OpenSSL 3.5 或更新版本及固定的 Chronicle 依赖。
 
 ```sh
-python -m pip install -r tools/requirements-chronicle.txt
+python -m pip install -r tools/requirements-chronicle.txt ecdsa
 ```
 
 ```sh

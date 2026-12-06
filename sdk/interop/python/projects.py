@@ -16,7 +16,7 @@ def profiles(project, version, manifest):
     if project == "p2pk-p2pkh-baseline":
         return ("p2pk", "p2pkh")
     if project == "ml-dsa":
-        return ("pure-ml-dsa-44",)
+        return tuple(manifest.get("payment_profiles", ["pure-ml-dsa-44"]))
     if project == "lamport-ots":
         if version == "0.1.0":
             return ("committed-key-forth-compact",)
