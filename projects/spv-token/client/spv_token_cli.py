@@ -8,6 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 from urllib.error import URLError
 
+from foundry_receipt import receipt_result
 from lifecycle import ACTIONS, Prepared, expected_output, integer, parse_policy, wire
 from shared.benchmark_validation import CONTEXT_PIN, chain_metadata
 from spv_payment import RegtestHeaderChain, read_packet
@@ -56,15 +57,6 @@ def pinned_engine():
     if version["commit"] != CONTEXT_PIN:
         raise ValueError("install the pinned chain-gang build in shared/requirements-chronicle.txt")
     return version
-
-
-def receipt_result(payment, evidence):
-    return {
-        "outpoint": f"{payment.transaction.txid()}:{int.from_bytes(payment.outpoint[32:], 'little')}",
-        "script": "verified", "inclusion": "verified", "confirmations": payment.confirmations,
-        "current_spend": payment.spend_status.name.lower(), "fee_satoshis": payment.fee,
-        "evidence": evidence,
-    }
 
 
 def receive(config, expectation, chain, packet):

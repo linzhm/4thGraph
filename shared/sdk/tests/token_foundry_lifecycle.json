@@ -1,0 +1,25 @@
+{
+  "contract_version": 1,
+  "sequence": [
+    {"id": "issue", "operation": "issue", "inputs": [], "outputs": {"issued": 70}},
+    {"id": "split", "operation": "transfer", "inputs": ["issue:issued"], "outputs": {"payment": 40, "change": 30}},
+    {"id": "separate-parent", "operation": "transfer", "inputs": ["split:payment"], "outputs": {"payment": 39, "change": 1}},
+    {"id": "merge", "operation": "transfer", "inputs": ["split:change", "separate-parent:payment"], "outputs": {"payment": 69}},
+    {"id": "cold-receive", "operation": "receive", "receipt_for": "merge:payment", "units": 69},
+    {"id": "verify", "operation": "verify", "receipt_for": "merge:payment", "units": 69},
+    {"id": "onward", "operation": "transfer", "inputs": ["merge:payment"], "outputs": {"payment": 60, "change": 9}}
+  ],
+  "checks": [{"stage": "split", "phase": "prepare"}],
+  "readiness_checks": [{"receive": "cold-receive", "send": "onward"}],
+  "receipt_bootstrap_checks": [{"receive": "cold-receive", "send": "onward"}],
+  "measurements": [
+    "settlement_signed_bytes",
+    "verifier_preparation_signed_bytes",
+    "settlement_fee_satoshis",
+    "verifier_preparation_fee_satoshis",
+    "proving_ns",
+    "receipt_bytes",
+    "verification_ns",
+    "ancestor_reads"
+  ]
+}
