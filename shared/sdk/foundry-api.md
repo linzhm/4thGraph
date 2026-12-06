@@ -74,6 +74,45 @@ v1 exports above. Protocols opt into the host planner only when they supply it.
 
 
 
+## Compare the first protocol interfaces
+
+The same fixture runner can report the initial Charter and Coloroot interface
+slice before either protocol supplies full WASM spend or receipt flows.
+
+```sh
+PYTHONPATH=.:projects/spv-token/client:projects/spv-token/fixtures/foundry \
+  python3 -B shared/sdk/tests/run_token_foundry.py --interface-parity
+```
+
+The SDK binds template calls to a `TemplateResult` with the operation, approved
+identity, native status and original response. The report uses the same
+operation/phase keys for each profile and preserves native results under `result`. Its rows distinguish `passed`,
+`supported_not_exercised`, `unsupported_capability`, and execution errors.
+`shared_verified` lists operations exercised successfully on both. A missing
+adapter row stays `adapter_not_provided`. Declared capabilities in that row
+identify their handoff source. Interface mode exits nonzero until both required
+operations (`build_lock/prepare` and `recognize/validate`) pass on both approved
+projects. The default Charter smoke remains separate.
+
+Charter uses the pinned rc.5 **native** split signing-request adapter from
+[#286][charter-signing]. The runner checks its identity and uses the fixture's
+expected bytes independently of the provider. Its result proves `transfer/prepare` alone. Coloroot's
+[CR03 handoff][coloroot-cr03] declares `build_lock/prepare` and
+`recognize/validate` for one WASM template. It reports an empty spend-path map.
+The shared intersection remains empty until the actual package, exact issuance
+fixture and a corresponding Charter template capability are available.
+
+To exercise the CR03 template, put the compatible 4thGraph platform `src` on
+`PYTHONPATH` and add `--coloroot-manifest /path/to/manifest.json --coloroot-case
+/path/to/case.json`. Use the five-file compiled bundle identified in the handoff.
+The case JSON supplies `transaction_hex` from the separate archived issuance,
+the `params` map for the approved template, and `recognize` as the exact
+expected response object. The runner checks the published issuance txid,
+vout and satoshis before calling the module and compares the built lock with
+the original serialized output's lock bytes. It loads only the approved manifest
+digest. Providing the manifest alone allows reporting the package's declarations
+without exercising the two template calls.
+
 ## Verification
 
 Run the focused SDK and Test Kit tests from the repository root.
@@ -100,3 +139,5 @@ Charter and Coloroot WASM acceptance remains separate.
 [host]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/src/fourthgraph/workflow/project_contract.py
 [pels]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/projects/pels-counter/versions/v0.1.0/contract/manifest.json
 [charter]: https://github.com/linzhm/4thGraph/pull/289
+[charter-signing]: https://github.com/linzhm/4thGraph/pull/286
+[coloroot-cr03]: https://github.com/linzhm/4thGraph/issues/247#issuecomment-7453354513
