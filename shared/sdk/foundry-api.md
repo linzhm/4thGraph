@@ -80,8 +80,9 @@ The same fixture runner can report the initial Charter and Coloroot interface
 slice before either protocol supplies full WASM spend or receipt flows.
 
 ```sh
-PYTHONPATH=.:projects/spv-token/client:projects/spv-token/fixtures/foundry \
-  python3 -B shared/sdk/tests/run_token_foundry.py --interface-parity
+export PYTHONPATH=.:projects/spv-token/recursion:projects/spv-token/reference:projects/groth16/reference
+python3 -B shared/sdk/tests/run_token_foundry.py --interface-parity
+python3 -B shared/sdk/tests/test_charter_two_slot.py
 ```
 
 The SDK binds template calls to a `TemplateResult` with the operation, approved
@@ -94,13 +95,20 @@ identify their handoff source. Interface mode exits nonzero until both required
 operations (`build_lock/prepare` and `recognize/validate`) pass on both approved
 projects. The default Charter smoke remains separate.
 
-Charter uses the pinned rc.5 **native** split signing-request adapter from
-[#286][charter-signing]. The runner checks its identity and uses the fixture's
-expected bytes independently of the provider. Its result proves `transfer/prepare` alone. Coloroot's
-[CR03 handoff][coloroot-cr03] declares `build_lock/prepare` and
-`recognize/validate` for one WASM template. It reports an empty spend-path map.
-The shared intersection remains empty until the actual package, exact issuance
-fixture and a corresponding Charter template capability are available.
+Charter uses the rc.5 **native** Two-Slot wire codec against the archived
+`mint-300` output at
+`3a0bc89c359c6938096aac476398a0cbecb639c92ea0add9eb09e83899981fe8:1`.
+The probe checks the codec and archive digests, binds the verifier companion
+policy, and compares the constructed TxOut and recognized state to the
+archived transaction and summary. It reads one selected action as static data.
+The runner uses the checked-in Two-Slot fixture directory by default.
+Use `--charter-archive` for another local copy with the same approved digests.
+Charter's signing-request smoke remains a separate check. [rc.5 archive][charter-archive]
+
+The [CR03 handoff][coloroot-cr03] declares `build_lock/prepare` and
+`recognize/validate` for one WASM template and reports an empty spend-path map.
+The verified intersection requires the actual CR03 package and its independent
+issuance fixture.
 
 To exercise the CR03 template, put the compatible 4thGraph platform `src` on
 `PYTHONPATH` and add `--coloroot-manifest /path/to/manifest.json --coloroot-case
@@ -139,5 +147,5 @@ Charter and Coloroot WASM acceptance remains separate.
 [host]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/src/fourthgraph/workflow/project_contract.py
 [pels]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/projects/pels-counter/versions/v0.1.0/contract/manifest.json
 [charter]: https://github.com/linzhm/4thGraph/pull/289
-[charter-signing]: https://github.com/linzhm/4thGraph/pull/286
 [coloroot-cr03]: https://github.com/linzhm/4thGraph/issues/247#issuecomment-7453354513
+[charter-archive]: https://github.com/linzhm/4thGraph/tree/746656d2913c755ee47ab41ccee1183c0b4c52c8/projects/spv-token/fixtures/two-slot-lifecycle-regtest

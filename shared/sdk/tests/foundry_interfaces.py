@@ -120,18 +120,31 @@ def unavailable_coloroot():
     }
 
 
-def run_interface_fixture(fixture, charter_provider, *, coloroot_manifest=None, coloroot_case=None):
+def run_interface_fixture(fixture, charter_provider, *, charter_archive=None, coloroot_manifest=None, coloroot_case=None):
     if fixture["contract_version"] != CONTRACT_VERSION:
         raise ValueError("unsupported Foundry fixture version")
-    split = next((stage for stage in fixture["sequence"] if stage["id"] == "split"), None)
-    if split is None:
-        raise ValueError("interface fixture is missing the Charter split stage")
-    adapter, request, _ = charter_provider(split)
-    if adapter.pin != CHARTER_PIN:
-        raise ValueError("Charter adapter does not match the approved native fixture")
-    vector = Path(__file__).resolve().parents[3] / CHARTER_VECTOR
-    expected = {"signing": json.loads(vector.read_text(encoding="utf-8"))["signing"]}
-    charter = run_interfaces(adapter, {PREPARE: (request, expected)}, "native")
+    if charter_archive is None:
+        split = next((stage for stage in fixture["sequence"] if stage["id"] == "split"), None)
+        if split is None:
+            raise ValueError("interface fixture is missing the Charter split stage")
+        adapter, request, _ = charter_provider(split)
+        if adapter.pin != CHARTER_PIN:
+            raise ValueError("Charter adapter does not match the approved native fixture")
+        vector = Path(__file__).resolve().parents[3] / CHARTER_VECTOR
+        expected = {"signing": json.loads(vector.read_text(encoding="utf-8"))["signing"]}
+        charter = run_interfaces(adapter, {PREPARE: (request, expected)}, "native")
+    else:
+        from charter_two_slot import TWO_SLOT_PIN, two_slot_template_probe
+
+        try:
+            adapter, cases, evidence = two_slot_template_probe(charter_archive)
+            if adapter.pin != TWO_SLOT_PIN:
+                raise ValueError("Charter adapter does not match the approved Two-Slot profile")
+            charter = {**run_interfaces(adapter, cases, "native"), "evidence": evidence}
+        except FileNotFoundError:
+            charter = {"status": "adapter_not_provided", "detail": "approved Charter archive files are missing"}
+        except (ImportError, OSError, ValueError, KeyError, TypeError) as error:
+            charter = {"status": "infrastructure_error", "detail": f"{type(error).__name__}: {error}"}
 
     coloroot = unavailable_coloroot()
     if coloroot_manifest is not None:
@@ -144,7 +157,7 @@ def run_interface_fixture(fixture, charter_provider, *, coloroot_manifest=None, 
         raise ValueError("a Coloroot fixture requires the approved CR03 manifest")
 
     intersection = [
-        key for key, outcome in charter["capabilities"].items()
+        key for key, outcome in charter.get("capabilities", {}).items()
         if outcome["status"] == "passed"
         and coloroot.get("status") == "loaded"
         and coloroot["capabilities"][key]["status"] == "passed"
