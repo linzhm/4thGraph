@@ -39,3 +39,9 @@ name = "dual-guest"
 path = "src/bin/dual_guest.rs"
 test = false
 bench = false
+
+[[bin]]
+name = "burn-guest"
+path = "src/bin/burn_guest.rs"
+test = false
+bench = false

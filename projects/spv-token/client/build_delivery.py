@@ -2,6 +2,7 @@
 
 import argparse
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
@@ -17,6 +18,12 @@ PROJECT = ROOT / "projects/spv-token"
 
 def read(path):
     return json.loads(path.read_bytes())
+
+
+def validate_approval(approval, deployment_sha256, verifier_sha256):
+    if (approval["schema"] != "spv-token.demo70-recursive-approval/1"
+            or approval["deployment_sha256"] != deployment_sha256 or approval["verifier_sha256"] != verifier_sha256):
+        raise ValueError("the recursive demo must use its approved verifier and deployment")
 
 
 def evidence_files(directory):
@@ -42,10 +49,9 @@ def recursive_files(directory, profile_sha256):
     approval = read(directory / "approval.json")
     verifier = (directory / "payment-binding").read_bytes()
     deployment_sha256 = sha256(json.dumps(policy, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    if (policy["profile_sha256"] != profile_sha256 or approval["schema"] != "spv-token.demo70-recursive-approval/1"
-            or approval["deployment_sha256"] != deployment_sha256
-            or approval["verifier_sha256"] != sha256(verifier).hexdigest()):
-        raise ValueError("the recursive demo must use an approved verifier and the managed delivery policy")
+    validate_approval(approval, deployment_sha256, sha256(verifier).hexdigest())
+    if policy["profile_sha256"] != profile_sha256:
+        raise ValueError("recursive management receipts must use the managed delivery policy")
     for stage in ("freeze", "unfreeze"):
         receipt = summary[stage]["restored"]
         if (receipt["proof"] != "verified" or receipt["inclusion"] != "verified" or receipt["units"] != 18
@@ -61,7 +67,41 @@ def recursive_files(directory, profile_sha256):
     return verifier, {name: (directory / name).read_bytes() for name in names}
 
 
-def deliver(version, dual, managed, node, output, recursive=None):
+def dual_lineage_files(directory, profile_sha256):
+    policy = read(directory / "policy.json")
+    verifier = (directory / "payment-binding").read_bytes()
+    merge = read(directory / "merge-approval.json")
+    burn = read(directory / "burn-approval.json")
+    deployment_sha256 = sha256(json.dumps(policy, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    for approval in (merge, burn):
+        validate_approval(approval, deployment_sha256, sha256(verifier).hexdigest())
+    if (policy["profile_sha256"] != profile_sha256 or burn["merge_image_id"] != merge["image_id"]
+            or merge["lineage_policy_sha256"] != burn["lineage_policy_sha256"]):
+        raise ValueError("the merge and burn receipts must use one approved dual-issuance policy")
+    names = ["policy.json", "merge-approval.json", "burn-approval.json", "merge.receipt", "burn.receipt",
+             "expect.json", "proof-measurements.json", "observed-supply.json"]
+    for stage in ("merge", "onward-payment", "partial-burn", "full-burn"):
+        names.extend(f"{stage}/{name}.json" for name in ("checkpoint", "inclusion"))
+    names.extend(("merge/wallet-expect-0.json", "merge/wallet-expect-1.json",
+                  "onward-payment/wallet-expect.json", "partial-burn/wallet-expect.json"))
+    return verifier, {name: (directory / name).read_bytes() for name in names}
+
+
+def burn_verifier_app():
+    source = PROJECT / "proofs/payment_binding"
+    modules = {"__main__.py": source / "verify_burn.py", "verify_lineage.py": source / "verify_lineage.py",
+               "statement.py": PROJECT / "reference/statement.py", "wallet_receipt.py": PROJECT / "reference/wallet_receipt.py",
+               "shared/transaction.py": ROOT / "shared/transaction.py", "shared/script.py": ROOT / "shared/script.py"}
+    stream = BytesIO()
+    stream.write(b"#!/usr/bin/env python3\n")
+    with ZipFile(stream, "w") as archive:
+        archive.writestr(ZipInfo("shared/__init__.py"), b"")
+        for name, path in sorted(modules.items()):
+            archive.writestr(ZipInfo(name), path.read_bytes(), compress_type=ZIP_DEFLATED)
+    return stream.getvalue()
+
+
+def deliver(version, dual, managed, node, output, recursive=None, dual_lineage=None):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
         raise ValueError("build the delivery from a clean checkout of the recorded source revision")
@@ -74,6 +114,7 @@ def deliver(version, dual, managed, node, output, recursive=None):
     if renewal["issued_policy_sha256"] != managed_report["profile_sha256"]:
         raise ValueError("node replay and managed delivery evidence must use the same issued policy")
     cold_wallet = recursive_files(recursive, managed_report["profile_sha256"]) if recursive is not None else None
+    dual_proofs = dual_lineage_files(dual_lineage, dual_report["profile_sha256"]) if dual_lineage is not None else None
 
     with TemporaryDirectory(prefix=".spv-token-delivery-", dir=output.parent) as scratch:
         cli = Path(scratch) / "spv-token"
@@ -106,6 +147,8 @@ def deliver(version, dual, managed, node, output, recursive=None):
             }, "evidence": {"two_slot": "archived-regtest", "demo70": "isolated-regtest-confirmed",
                             "testnet": "preflight-and-node-adapter", "funded_public_testnet": "pending",
                             "cold_wallet_portable_proof": "managed-regtest-wallet" if cold_wallet else "pending"}}
+            if dual_proofs is not None:
+                manifest["evidence"]["dual_portable_proof"] = "merge-and-burn-regtest"
             add("manifest.json", (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
             copy(PROJECT / "proofs", "", ("replay_demo70_delivery.py", "replay_demo70_dual_wallet.py",
                                           "replay_demo70_regtest_wallet.py"))
@@ -119,6 +162,12 @@ def deliver(version, dual, managed, node, output, recursive=None):
                 add("recursive/payment-binding", verifier, mode=0o755)
                 for name, data in sorted(files.items()):
                     add(f"recursive/{name}", data)
+            if dual_proofs is not None:
+                verifier, files = dual_proofs
+                add("dual-lineage/payment-binding", verifier, mode=0o755)
+                add("dual-lineage/verify-burn.pyz", burn_verifier_app(), mode=0o755)
+                for name, data in sorted(files.items()):
+                    add(f"dual-lineage/{name}", data)
             archive.writestr(ZipInfo("SHA256SUMS"), "".join(checksums))
         output.hardlink_to(candidate)
 
@@ -129,9 +178,11 @@ def main():
     for flag in ("dual-run", "managed-evidence", "node-replay", "output"):
         parser.add_argument(f"--{flag}", type=lambda value: Path(value).resolve(), required=True)
     parser.add_argument("--recursive-demo", type=lambda value: Path(value).resolve(), help="recursive wallet replay directory")
+    parser.add_argument("--dual-lineage", type=lambda value: Path(value).resolve(), help="verified dual-issuance receipt directory")
     args = parser.parse_args()
     try:
-        deliver(args.version, args.dual_run, args.managed_evidence, args.node_replay, args.output, args.recursive_demo)
+        deliver(args.version, args.dual_run, args.managed_evidence, args.node_replay, args.output,
+                args.recursive_demo, args.dual_lineage)
     except (KeyError, OSError, ValueError) as error:
         parser.exit(1, f"delivery build failed: {error}\n")
 

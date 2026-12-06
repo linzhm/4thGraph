@@ -29,8 +29,9 @@ def proof_data(path):
 
 def verify_recursive(policy, expected, evidence, approval, verifier):
     dual = policy["state_encoding"] == ACTIVE_STATE and policy.get("issuance_right_count") == 2
+    continuation = "merge_image_id" in approval
     if (approval["schema"] != APPROVAL_SCHEMA or policy["schema"] != POLICY_SCHEMA or policy["network"] != "regtest"
-            or not (dual or policy["state_encoding"] == MANAGED_STATE)):
+            or not (dual or policy["state_encoding"] == MANAGED_STATE) or (continuation and not dual)):
         raise ValueError("recursive receipts require an approved Demo-70 regtest deployment")
     if digest(policy) != wire(approval["deployment_sha256"], 32).hex():
         raise ValueError("deployment differs from the locally approved recursive policy")
@@ -71,8 +72,11 @@ def verify_recursive(policy, expected, evidence, approval, verifier):
         proof_path = Path(directory) / "lineage.receipt"
         statement_path.write_text(json.dumps(statement), encoding="utf-8")
         proof_path.write_bytes(proof)
-        mode = "verify-dual-coin" if dual else "verify-received-lineage"
-        checked = subprocess.run([verifier, mode, image, statement_path, proof_path],
+        if continuation:
+            backend = ["verify-continuing-coin", image, wire(approval["merge_image_id"], 32).hex()]
+        else:
+            backend = ["verify-dual-coin" if dual else "verify-received-lineage", image]
+        checked = subprocess.run([verifier, *backend, statement_path, proof_path],
                                  capture_output=True, check=False)
     if checked.returncode:
         raise ValueError("recursive proof did not verify under the locally approved statement")

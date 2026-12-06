@@ -12,6 +12,33 @@ from spv_payment import RegtestHeaderChain
 from wallet_receipt import BlockInclusion
 
 
+def mined_transaction(evidence, report, name):
+    case = report["cases"][name]
+    request = read(evidence / case["spend_request"])
+    raw = bytes.fromhex(request["transaction_hex"])
+    tx = Transaction.parse(raw)
+    if tx.txid() != case["txid"] or tx.txid() != report["node"]["transactions"][name]["txid"]:
+        raise ValueError(f"{name} differs from the exact mined transaction")
+    return tx, raw
+
+
+def selected_inclusion(evidence, report, name, view_name, txid):
+    view = read(evidence / report["wallet_views"][view_name])
+    heights = RegtestHeaderChain(tuple(bytes.fromhex(header) for header in view["headers"]))
+    mined = report["node"]["transactions"][name]
+    height = mined["height"]
+    header = heights.headers[height]
+    proof = view["proof"]
+    block = hash256(header)[::-1].hex()
+    if block != mined["blockhash"] or block != proof["block_hash"]:
+        raise ValueError(f"{name} does not match the selected isolated node block")
+    branch = BlockInclusion(header, height, proof["index"], proof["leaf_count"],
+                            tuple(bytes.fromhex(item) for item in proof["siblings"]))
+    branch.verify(txid)
+    return ({"height": height, "header": header.hex(), **{key: proof[key] for key in ("index", "leaf_count", "siblings")}},
+            {"network": "regtest", "height": height, "block_hash": block})
+
+
 def prepare(evidence, output):
     report = read(evidence / "continuing-proof-report.json")
     profile = report["profile"]
@@ -20,20 +47,9 @@ def prepare(evidence, output):
             or profile["issuance_right_count"] != 2 or profile["issued_units"] != 70 or profile["state_encoding"] != ACTIVE_STATE
             or sha256(json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()).digest() != profile_hash):
         raise ValueError("expected the pinned mined dual-issuance Demo-70 policy")
-    cases = report["cases"]
-    node = report["node"]["transactions"]
-
-    def transaction(name):
-        request = read(evidence / cases[name]["spend_request"])
-        raw = bytes.fromhex(request["transaction_hex"])
-        tx = Transaction.parse(raw)
-        if tx.txid() != cases[name]["txid"] or tx.txid() != node[name]["txid"]:
-            raise ValueError(f"{name} differs from the exact mined transaction")
-        return tx, raw
-
     anchor, anchor_vout = parse_outpoint(report["approved_anchor"])
-    rights, rights_raw = transaction("genesis-right")
-    mints = [transaction(f"authorized-mint-{side}") for side in ("a", "b")]
+    rights, rights_raw = mined_transaction(evidence, report, "genesis-right")
+    mints = [mined_transaction(evidence, report, f"authorized-mint-{side}") for side in ("a", "b")]
     right_hashes = [sha256(item.serialize()).digest() for item in rights.outputs]
     mint_hashes = [sha256(tx.outputs[0].serialize()).digest() for tx, _ in mints]
     code = bytes.fromhex(report["token_code_sha256"])
@@ -64,20 +80,9 @@ def prepare(evidence, output):
         directory.mkdir()
         (directory / "transaction.wire").write_bytes(raw)
         public = []
-        view = read(evidence / report["wallet_views"][view_name])
-        heights = RegtestHeaderChain(tuple(bytes.fromhex(header) for header in view["headers"]))
-        height = node[name]["height"]
-        header = heights.headers[height]
-        proof = view["proof"]
-        block = hash256(header)[::-1].hex()
-        if block != node[name]["blockhash"] or block != proof["block_hash"]:
-            raise ValueError(f"{name} does not match the selected isolated node block")
-        branch = BlockInclusion(header, height, proof["index"], proof["leaf_count"],
-                                tuple(bytes.fromhex(item) for item in proof["siblings"]))
-        branch.verify(tx.txid_wire())
-        save(directory / "inclusion.json", {"height": height, "header": header.hex(),
-             **{key: proof[key] for key in ("index", "leaf_count", "siblings")}})
-        save(directory / "checkpoint.json", {"network": "regtest", "height": height, "block_hash": block})
+        inclusion, checkpoint = selected_inclusion(evidence, report, name, view_name, tx.txid_wire())
+        save(directory / "inclusion.json", inclusion)
+        save(directory / "checkpoint.json", checkpoint)
         for vout, (item, expected) in enumerate(zip(tx.outputs, expectations, strict=True)):
             state = token_state(item, code, managed=False, active_only=True)
             if (expected["outpoint"] != f"{tx.txid()}:{vout}" or state["owner"] != expected["owner"]
@@ -96,12 +101,12 @@ def prepare(evidence, output):
 
     for index, (side, (_, mint_raw)) in enumerate(zip(("a", "b"), mints, strict=True)):
         name = f"transfer-{side}"
-        tx, raw = transaction(name)
+        tx, raw = mined_transaction(evidence, report, name)
         directory = output / side
         prove_expected(name, tx, raw, directory, 1 << index, 1, [report["merge_inputs"][index]], name)
         (directory / "mint.wire").write_bytes(mint_raw)
-        (directory / "split.wire").write_bytes(transaction(f"split-{side}")[1])
-    tx, raw = transaction("merge")
+        (directory / "split.wire").write_bytes(mined_transaction(evidence, report, f"split-{side}")[1])
+    tx, raw = mined_transaction(evidence, report, "merge")
     prove_expected("merge", tx, raw, output / "merge", 3, 2, report["merge"]["outputs"], "merge-recipient")
 
 

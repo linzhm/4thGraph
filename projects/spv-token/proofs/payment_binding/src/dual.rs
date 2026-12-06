@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{hash256, lineage::Coin, sha, Cursor, Outpoint, MAX_MONEY};
 
+pub mod continuation;
+
 pub const MAX_DUAL_WIRE_BYTES: usize = 1_500_000;
 const DOMAIN: &[u8] = b"4thGraph/demo70/dual-lineage-policy/v1\0";
 
@@ -134,34 +136,35 @@ impl<'a> WireTx<'a> {
     }
 
     fn coins(&self, policy: &DualPolicy) -> Result<Vec<Coin>, &'static str> {
-        self.outputs
-            .iter()
-            .enumerate()
-            .map(|(vout, output)| {
-                let script = output.script;
-                if script.len() <= 36
-                    || script[0] != 34
-                    || !matches!(script[1], 2 | 3)
-                    || script[35] != 0xab
-                    || sha(&script[36..]) != policy.token_code_sha256
-                    || !(1..=70).contains(&script[34])
-                    || output.satoshis == 0
-                {
-                    return Err("expected an active output under the pinned Demo-70 Script");
-                }
-                Ok(Coin {
-                    outpoint: Outpoint {
-                        txid_wire: self.txid,
-                        vout: vout as u32,
-                    },
-                    output_sha256: sha(output.encoded),
-                    owner: script[1..34].to_vec(),
-                    units: script[34],
-                    frozen: false,
-                    satoshis: output.satoshis,
-                })
-            })
+        (0..self.outputs.len())
+            .map(|vout| self.coin(policy, vout))
             .collect()
+    }
+
+    fn coin(&self, policy: &DualPolicy, vout: usize) -> Result<Coin, &'static str> {
+        let output = self.outputs.get(vout).ok_or("expected a token output")?;
+        let script = output.script;
+        if script.len() <= 36
+            || script[0] != 34
+            || !matches!(script[1], 2 | 3)
+            || script[35] != 0xab
+            || sha(&script[36..]) != policy.token_code_sha256
+            || !(1..=70).contains(&script[34])
+            || output.satoshis == 0
+        {
+            return Err("expected an active output under the pinned Demo-70 Script");
+        }
+        Ok(Coin {
+            outpoint: Outpoint {
+                txid_wire: self.txid,
+                vout: vout as u32,
+            },
+            output_sha256: sha(output.encoded),
+            owner: script[1..34].to_vec(),
+            units: script[34],
+            frozen: false,
+            satoshis: output.satoshis,
+        })
     }
 }
 
