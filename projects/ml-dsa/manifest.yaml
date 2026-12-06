@@ -45,7 +45,7 @@ sections:
       - ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages,
         BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set.
         [Verifier scope](docs/developer.en.md#verification-kernel)
-      - The v0.15.0 candidate shortens NTT, sparse hint decoding, challenge sampling, and the payment binding.
+      - The v0.16.0 candidate shortens the packed response norm check, NTT unpacking, and SHAKE256.
         The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA.
         [Payment templates](docs/developer.en.md#payment-templates)
       - Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits.
@@ -58,7 +58,7 @@ sections:
         regtest method](../../docs/benchmark.md#funded-regtest-measurements)
     zh-CN:
       - ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
-      - v0.15.0 候选版缩小 NTT、稀疏提示解码、挑战采样和付款绑定脚本。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
+      - v0.16.0 候选版缩小打包响应的范数检查、NTT 解包和 SHAKE256 脚本。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
       - 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式
         ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
       - 实测夹具的固定公钥付款锁约为 252 kB。如果计划对这种输出实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
@@ -275,6 +275,7 @@ sections:
       - '[付款接口](reference/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)'
   transactions:
     en:
+      - The v0.16.0 candidate measures the packed response checks, linked locks, and two-input, two-output payments. [Response measurements](docs/developer.en.md#response-measurements)
       - The v0.15.0 candidate compares lock sizes and two-input, two-output payments against v0.14.0. [Compact lock measurements](docs/developer.en.md#compact-lock-measurements)
       - The v0.14.0 candidate records the linked lock sizes and both `ALL` modes for all three parameter sets. [Candidate measurements](docs/developer.en.md#kernel-measurements)
       - The v0.13.0 candidate compares literal and reconstructed OTDA ALL witnesses for two-input, two-output fixtures. The complete input tests and funded regtest replay are recorded separately. [Candidate measurements](docs/developer.en.md#otda-measurements)
@@ -288,6 +289,7 @@ sections:
         | `pure-ml-dsa-44` · `0x41` | 2×2 | 251,702 / 251,704 | 2,588 × 2 | 251,701 × 2 | 508,700 | — / — | — |
         | `pure-ml-dsa-44` · `0x61` | 2×2 | 251,708 / 251,700 | 505,950 × 2 | 251,694 / 251,700 | 1,515,420 | — / — | — |
     zh-CN:
+      - v0.16.0 候选版记录打包响应校验、付款锁和两进两出交易的尺寸。[响应校验测量](docs/developer.zh-CN.md#response-measurements)
       - v0.15.0 候选版对照 v0.14.0 的付款锁和两进两出交易尺寸。[紧凑付款锁测量](docs/developer.zh-CN.md#compact-lock-measurements)
       - v0.14.0 候选版记录三套参数的付款锁尺寸和两种 `ALL` 模式的交易尺寸。[候选版测量](docs/developer.zh-CN.md#kernel-measurements)
       - v0.13.0 候选版在两进两出的 OTDA ALL 夹具上对照直接推入原像和重建原像的见证。完整输入验证和已入资 regtest 复放有各自的记录。[候选版测量](docs/developer.zh-CN.md#otda-measurements)

@@ -10,13 +10,12 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
-from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.bsv.script import asm, number, push, tile_top
 
 
 _LANE_BYTES = 8
 _ROW_BYTES = 5 * _LANE_BYTES
 _STATE_BYTES = 5 * _ROW_BYTES
-_LANE_LSB_MASK = (bytes(_LANE_BYTES - 1) + b'\x01') * 5
 _POSITIONS = tuple((x, y) for y in range(5) for x in range(5))
 _ROW_ORDER = tuple(range(5))
 # This order keeps frequently selected rho/pi lanes nearer the stack top.
@@ -50,6 +49,11 @@ _REVERSE_LANE = (
 _PACK_ROW = asm('OP_CAT') * 4
 _SPLIT_ROW = asm('OP_8 OP_SPLIT') * 4
 _UNPACK_ROWS = _SPLIT_ROW + (asm('OP_FROMALTSTACK') + _SPLIT_ROW) * 4
+# Build the row's low-bit mask from one lane and keep its complement for all rounds.
+_ROW_MASK_PREAMBLE = (
+    asm('OP_0') + number(_LANE_BYTES - 1) + asm('OP_NUM2BIN OP_1 OP_CAT')
+    + tile_top(_ROW_BYTES // _LANE_BYTES) + asm('OP_DUP OP_INVERT OP_ROT')
+)
 
 
 def _rotate_left(bits):
@@ -218,15 +222,15 @@ def keccak_f1600_script(*, compact=True, optimize=True, packed_rows=True):
 
 
 def _packed_theta():
-    # The low-bit mask sits below five rows. XORing rows gives all five
-    # column parities at once. The byte rotations shift the lane indices.
+    # The low-bit mask and its complement sit below five rows. XORing rows
+    # gives all five column parities at once.
     code = asm('OP_DUP')
     for depth in range(2, 6):
         code += number(depth) + asm('OP_PICK OP_XOR')
     code += asm('OP_DUP') + _rotate_bytes(_LANE_BYTES)
     # Mask away the bits crossing lane boundaries, then add the wrap bits.
-    code += asm('OP_DUP OP_1 OP_LSHIFT OP_8 OP_PICK OP_INVERT OP_AND OP_SWAP')
-    code += number(63) + asm('OP_RSHIFT OP_8 OP_PICK OP_AND OP_OR OP_SWAP')
+    code += asm('OP_DUP OP_1 OP_LSHIFT OP_8 OP_PICK OP_AND OP_SWAP')
+    code += number(63) + asm('OP_RSHIFT OP_9 OP_PICK OP_AND OP_OR OP_SWAP')
     code += _rotate_bytes(_ROW_BYTES - _LANE_BYTES) + asm('OP_XOR')
     # Apply the same correction to all rows and split them for rho and pi.
     code += asm('OP_SWAP OP_OVER OP_XOR OP_TOALTSTACK') * 4 + asm('OP_XOR')
@@ -283,26 +287,26 @@ def _keccak_rows(*, stream_rows=False, short_rotations=False):
 
 def _packed_keccak():
     code = bytearray(asm('OP_SIZE') + number(_STATE_BYTES) + asm('OP_NUMEQUALVERIFY'))
-    code += push(_LANE_LSB_MASK) + asm('OP_SWAP')
+    code += _ROW_MASK_PREAMBLE
     reverse = _reverse_bytes(_LANE_BYTES)
     split_lane = asm('OP_8 OP_SPLIT OP_SWAP') + reverse + asm('OP_SWAP')
     code += split_lane * 24 + reverse
     code += (_PACK_ROW + asm('OP_TOALTSTACK')) * 4 + _PACK_ROW + asm('OP_FROMALTSTACK') * 4
     code += _keccak_rows() + asm('OP_TOALTSTACK') * 4 + _UNPACK_ROWS
     concat_lane = asm('OP_SWAP') + reverse + asm('OP_SWAP OP_CAT')
-    return bytes(code) + reverse + concat_lane * 24 + asm('OP_NIP')
+    return bytes(code) + reverse + concat_lane * 24 + asm('OP_NIP OP_NIP')
 
 
 @cache
 def _state_permutation(*, stream_rows=False, short_rotations=False):
     """Permute an internal state whose lanes are already big-endian."""
-    code = push(_LANE_LSB_MASK) + asm('OP_SWAP') + (number(_ROW_BYTES) + asm('OP_SPLIT')) * 4
+    code = _ROW_MASK_PREAMBLE + (number(_ROW_BYTES) + asm('OP_SPLIT')) * 4
     if stream_rows:
         code += _reorder_rows(_ROW_ORDER, _STREAM_ROW_ORDER)
     code += _keccak_rows(stream_rows=stream_rows, short_rotations=short_rotations)
     if stream_rows:
         code += _reorder_rows(_STREAM_ROW_ORDER, _ROW_ORDER)
-    return code + _PACK_ROW + asm('OP_NIP')
+    return code + _PACK_ROW + asm('OP_NIP OP_NIP')
 
 
 def _reorder_rows(source, target):

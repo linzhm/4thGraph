@@ -16,8 +16,7 @@ from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _LANE_BYTES, transfo
 from polynomial import DEGREE, MODULUS, ntt
 from shake_script import shake256_script
 from signature_script import (
-    GAMMA1, HINT_ROWS, HINT_WEIGHT_LIMIT, RESPONSE_BITS, RESPONSE_COUNT, RESPONSE_NORM_LIMIT,
-    hint_decode_script, packed_response_check_script,
+    HINT_ROWS, HINT_WEIGHT_LIMIT, hint_decode_script, packed_response_check_script,
 )
 from fourthgraph.benchmark.validation import Node
 from fourthgraph.bsv.chain_gang import validate_at_heights
@@ -85,20 +84,26 @@ class BoundaryTests(unittest.TestCase):
         self.check_cases(transform_script(compact=True), cases)
 
     def test_packed_response_norm_and_length(self):
-        minimum = GAMMA1 - RESPONSE_NORM_LIMIT + 1
-        maximum = GAMMA1 + RESPONSE_NORM_LIMIT - 1
-        values = [minimum, maximum] * (RESPONSE_COUNT * DEGREE // 2)
-        valid = _pack(values, RESPONSE_BITS)
-        cases = [('inside both norm limits', (valid,), valid),
-                 ('truncated packed response', (valid[:-1],), None),
-                 ('oversized packed response', (valid + b'\x00',), None)]
-        positions = (0, 1, 63, 64, DEGREE - 1, DEGREE, len(values) - 1)
-        outside = (0, minimum - 1, maximum + 1, (1 << RESPONSE_BITS) - 1)
-        for index, value in product(positions, outside):
-            changed = values.copy()
-            changed[index] = value
-            cases.append((f'response value {value} at {index}', (_pack(changed, RESPONSE_BITS),), None))
-        self.check_cases(packed_response_check_script(), cases)
+        for parameters in PARAMETER_SETS:
+            minimum = parameters.beta + 1
+            maximum = parameters.gamma1 + parameters.response_norm_limit - 1
+            bits = parameters.response_bits
+            count = parameters.columns * DEGREE
+            values = [minimum, maximum] * (count // 2)
+            valid = _pack(values, bits)
+            reverse = _pack([maximum, minimum] * (count // 2), bits)
+            cases = [('inside both norm limits', (valid,), valid),
+                     ('reverse alternating bounds', (reverse,), reverse),
+                     ('truncated packed response', (valid[:-1],), None),
+                     ('oversized packed response', (valid + b'\x00',), None)]
+            positions = (0, 1, 63, 64, DEGREE - 1, DEGREE, count - 1)
+            outside = (0, minimum - 1, maximum + 1, (1 << bits) - 1)
+            for index, value in product(positions, outside):
+                changed = values.copy()
+                changed[index] = value
+                cases.append((f'response value {value} at {index}', (_pack(changed, bits),), None))
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(packed_response_check_script(parameters), cases)
 
     def test_hint_wire_endpoints_padding_and_order(self):
         for parameters in PARAMETER_SETS:

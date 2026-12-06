@@ -6,6 +6,7 @@ subsequent verifier stages. It does not authorize a payment.
 """
 
 from functools import cache
+from math import gcd
 from pathlib import Path
 import sys
 
@@ -71,28 +72,33 @@ def _signed_response_with_constants():
 @cache
 def packed_response_check_script(parameters=ML_DSA_44):
     """Verify the strict norm bound while preserving the wire encoding."""
-    coefficients = 64
-    width = coefficients * parameters.response_bits // 8
-    repeated_lane = sum(1 << (parameters.response_bits * i) for i in range(coefficients))
-    guard = push((parameters.gamma1 * repeated_lane).to_bytes(width, 'little'))
-    minimum = parameters.beta + 1
-    upper_exclusive = parameters.response_norm_limit
+    width = parameters.response_bytes
+    bits = parameters.response_bits
+    lanes_per_pattern = 8 // gcd(bits, 8)
+    pattern_bytes = lanes_per_pattern * bits // 8
+    lanes = sum(1 << (bits * i) for i in range(lanes_per_pattern))
+    repeat = tile_top(width // pattern_bytes)
     trim = number(width + 1) + asm('OP_NUM2BIN') + number(width) + asm('OP_SPLIT OP_DROP')
 
-    code = asm('OP_SIZE') + number(parameters.response_bytes) + asm('OP_NUMEQUALVERIFY OP_DUP OP_TOALTSTACK')
-    code += guard + number(minimum * repeated_lane) + number(upper_exclusive * repeated_lane)
+    # Encode just the shortest byte-aligned pattern and tile it across z.
+    def repeated_bytes(value):
+        return push((value * lanes).to_bytes(pattern_bytes, 'little')) + repeat
+
+    code = asm('OP_SIZE') + number(width) + asm('OP_NUMEQUALVERIFY OP_DUP OP_TOALTSTACK')
+    code += repeated_bytes(parameters.gamma1)
+    code += repeated_bytes(parameters.beta + 1) + asm('OP_BIN2NUM')
+    code += repeated_bytes(parameters.response_norm_limit) + asm('OP_BIN2NUM')
     code += asm('OP_FROMALTSTACK')
 
-    # [original response, guard bits, lower bound, upper bound, unread bytes].
-    # Setting the highest bit in each lane prevents cross-lane borrows.
-    chunk = number(width) + asm('OP_SPLIT OP_SWAP OP_DUP OP_5 OP_PICK OP_OR') + _UNSIGNED
+    # [original response, guard bits, lower bound, upper bound, response copy].
+    # The highest bit stops borrows at every lane, including across polynomials.
+    code += asm('OP_DUP OP_4 OP_PICK OP_OR') + _UNSIGNED
     # A lane with that bit clear must have its low part at least minimum.
-    chunk += asm('OP_DUP OP_5 OP_PICK OP_SUB') + trim
-    chunk += asm('OP_2 OP_PICK OP_OR OP_6 OP_PICK OP_AND OP_6 OP_PICK OP_EQUALVERIFY')
+    code += asm('OP_DUP OP_4 OP_PICK OP_SUB') + trim
+    code += asm('OP_2 OP_PICK OP_OR OP_5 OP_PICK OP_AND OP_5 OP_PICK OP_EQUALVERIFY')
     # A lane with that bit set must have its low part below the upper bound.
-    chunk += asm('OP_3 OP_PICK OP_SUB') + trim + asm('OP_AND OP_4 OP_PICK OP_AND')
-    chunk += _UNSIGNED + asm('OP_0 OP_NUMEQUALVERIFY')
-    return code + chunk * (parameters.response_bytes // width) + asm('OP_2DROP OP_2DROP')
+    code += asm('OP_2 OP_PICK OP_SUB') + trim + asm('OP_AND OP_3 OP_PICK OP_AND')
+    return code + _UNSIGNED + asm('OP_0 OP_NUMEQUALVERIFY OP_2DROP OP_DROP')
 
 
 @cache

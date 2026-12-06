@@ -409,12 +409,20 @@ def _pack_wire_response(input_count, response_bytes, parameters, *, compact_pack
     # The challenge tail and the z tails are on top. Pull one coefficient
     # from each tail while forming the wide NTT input lane.
     challenge = number(input_count - 1) + asm("OP_ROLL OP_1 OP_SPLIT OP_SWAP OP_BIN2NUM")
-    wire_radix = number(input_count + 2) + asm("OP_PICK")
-    response = number(input_count) + asm("OP_ROLL OP_DUP") + wire_radix + asm("OP_MOD")
-    if not compact_packing:
+    roll_tail = number(input_count) + asm("OP_ROLL")
+    lane_radix = number(input_count + 5) + asm("OP_PICK")
+    if compact_packing:
+        # Divide the tail with the same radix used for the digit. Restore
+        # the digit above the shortened tail to add it after scaling.
+        response = roll_tail + number(input_count + 1) + asm("OP_PICK OP_2DUP OP_MOD")
+        response += asm("OP_TOALTSTACK OP_DIV OP_FROMALTSTACK OP_ROT")
+        response += lane_radix + asm("OP_MUL OP_ADD")
+    else:
+        wire_radix = number(input_count + 2) + asm("OP_PICK")
+        response = roll_tail + asm("OP_DUP") + wire_radix + asm("OP_MOD")
         response += number(input_count + 3) + asm("OP_PICK OP_SWAP OP_SUB")
-    response += asm("OP_SWAP") + wire_radix + asm("OP_DIV OP_ROT")
-    response += number(input_count + 5) + asm("OP_PICK OP_MUL OP_ROT OP_ADD")
+        response += asm("OP_SWAP") + wire_radix + asm("OP_DIV OP_ROT")
+        response += lane_radix + asm("OP_MUL OP_ROT OP_ADD")
     pack = challenge + response * (input_count - 1)
     if compact_packing:
         pack += number(input_count + 2) + asm("OP_PICK OP_SUB")

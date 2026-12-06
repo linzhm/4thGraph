@@ -10,7 +10,7 @@ from template_artifact import load_artifact
 from fourthgraph.bsv.script import asm, number, push
 
 
-TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "versions/v0.15.0/templates"
+TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "versions/v0.16.0/templates"
 SLOT = asm("OP_RESERVED")
 _KEY_TAG = b"4thGraph/ML-DSA/payment\x01"
 _DROP = asm("OP_DROP")

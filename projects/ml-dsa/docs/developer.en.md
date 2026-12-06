@@ -28,6 +28,8 @@ v0.14.0 shortened the dot product and the SHAKE256 permutation. The dot product 
 
 v0.15.0 moves the packed NTT bias into coefficient zero before the forward transform. The constant term contributes the same bias to each transformed coefficient. Sparse hint decoding builds one row byte per occupied slot from the validated cumulative endpoints, then pairs it with the index byte and checks strict order. `SampleInBall` appends the next sign and uses a canonical Boolean to decide whether to swap it with the selected coefficient. It preserves the first acceptable draw and the 221-byte budget. [NTT arithmetic](../reference/ntt_script.py) · [Hint decoder](../reference/signature_script.py) · [Challenge sampling](../reference/challenge_script.py)
 
+v0.16.0 checks the strict response norm with one pair of packed bounds checks across the wire vector. Guard bits isolate the coefficients, including across polynomial boundaries. The script generates the masks by repeating short byte patterns and passes the original response bytes to the NTT. The NTT unpacker reuses the wire radix for the quotient and remainder of each coefficient. SHAKE256 constructs the mask for the low bit of each lane and its complement once per permutation and reuses them in every round. [Response bounds](../reference/signature_script.py) · [NTT unpacking](../reference/ntt_script.py) · [Keccak masks](../reference/shake_script.py)
+
 `verify_message_script(public_key, message_bytes, context=...)` compiles for a fixed key, a byte length, and a context of up to 255 bytes. The caller places the message and signature on the stack. BIP143 and OTDA prepare their respective transaction authorizations. OTDA can supply its preimage as bytes or reconstruct it in the unlock. The payment wrapper hashes the preimage, uses the 32-byte digest as the Pure ML-DSA message with an empty context, and checks the input binding. [Payment wrapper](../forth/payment-lock.fth) · [Authorization](../reference/payment.py)
 
 The v0.15.0 payment compiler uses the shared compact PUSHTX fragments for its sighash type, preimage shape, and companion checks. The payment matrix exercises all twelve BIP143 and OTDA sighash combinations. [Binding fragments](../reference/script.py) · [Payment tests](../reference/test_payment.py)
@@ -36,7 +38,7 @@ The v0.15.0 payment compiler uses the shared compact PUSHTX fragments for its si
 
 ### Precompiled payment templates
 
-Each parameter set ships one precompiled Script artifact. The offline build runs the Forth compiler and records the byte positions of the key-dependent operands. At runtime, `payment_template.locking_script(public_key)` fills those slots with the scaled public-key equation coefficients and the Pure ML-DSA message prefix. BIP143 and OTDA use the same linked lock. Creation, recognition, and signing use the packaged artifact and public-key arithmetic without loading the Forth compiler. [Payment linker](../reference/payment_template.py) · [v0.15.0 artifacts](../versions/v0.15.0/templates)
+Each parameter set ships one precompiled Script artifact. The offline build runs the Forth compiler and records the byte positions of the key-dependent operands. At runtime, `payment_template.locking_script(public_key)` fills those slots with the scaled public-key equation coefficients and the Pure ML-DSA message prefix. BIP143 and OTDA use the same linked lock. Creation, recognition, and signing use the packaged artifact and public-key arithmetic without loading the Forth compiler. [Payment linker](../reference/payment_template.py) · [v0.16.0 artifacts](../versions/v0.16.0/templates)
 
 The lock starts with a `PUSHDATA2` containing `4thGraph/ML-DSA/payment`, version byte `0x01`, the 32-byte template SHA256, and the raw public key, followed by `OP_DROP`. The template hash covers the uncompressed canonical artifact, including the instructions and ordered slot offsets. `recognize_lock(script, expected_key=None)` reads the header and checks the complete lock against the linked bytes before returning `template`, `publicKey`, and `templateSha256`. An expected key, when supplied, must also match. The wallet uses its authenticated key for the same byte-for-byte check before signing. [Recognition and linking](../reference/payment_template.py)
 
@@ -47,7 +49,7 @@ PYTHONPATH=src:projects/ml-dsa/reference \
   python projects/ml-dsa/reference/generate_payment_templates.py --check
 ```
 
-v0.15.0 uses the same header format and wallet APIs with new template hashes and lock bytes. To spend an output created by v0.14.0 or v0.13.0, use its wallet from a separate checkout at `dfb209c` or `54787c7`, respectively. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+v0.16.0 keeps the header format and wallet APIs and generates new template hashes and lock bytes. To spend an output created by v0.15.0, use its wallet from a separate checkout at `9f75cf4`. The corresponding revisions for v0.14.0 and v0.13.0 are `dfb209c` and `54787c7`. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 
@@ -73,6 +75,29 @@ The reconstruction must yield the native preimage byte for byte, including the s
 
 The ML-DSA-44 payment acceptance domain has 640 rows. Its baseline includes 80 Wycheproof cases. The development evaluator lacks the comparison opcodes needed for ML-DSA stack measurements. [Script and transaction sizes](../README.md#script-sizes)
 
+<a name="response-measurements"></a>
+
+### v0.16.0 response and payment sizes
+
+The v0.15.0 and v0.16.0 comparisons use the same public keys and parameter sets. The transaction fixtures spend two inputs and create two outputs. The last column gives the v0.16.0 compressed artifact size on disk. [Measurements](../versions/v0.16.0/measurements.json)
+
+| Parameter set | Payment lock (B) | BIP143 ALL 2×2 (B) | OTDA ALL 2×2 (B) | Template file (B) |
+| --- | ---: | ---: | ---: | ---: |
+| ML-DSA-44 | 246,568 → 242,793 | 498,428 → 490,878 | 743,184 → 735,388 | 10,866 |
+| ML-DSA-65 | 298,198 → 293,635 | 603,495 → 594,369 | 990,640 → 981,202 | 11,111 |
+| ML-DSA-87 | 404,694 → 398,555 | 819,064 → 806,786 | 1,444,686 → 1,432,060 | 11,969 |
+
+The norm check drops from 1,359, 1,635, and 2,091 bytes to 142, 142, and 148 bytes respectively. NTT unpacking saves 2,048, 2,560, and 3,584 bytes. Reusing the SHAKE256 masks across the lock saves a further 510, 510, and 612 bytes. [Component measurements](../versions/v0.16.0/measurements.json)
+
+Both engines verified the synthetic payments. All three parameter sets matched 45 pinned NIST ACVP cases in total and passed the Python, TypeScript, Go, and Rust wallet replays. Under default-policy BSV Node 1.2.3 regtest, each profile completed funding, turnover, and exit to P2PKH in both `ALL` modes with a 1,500,000 sat fee per spend. [Funded regtest](../versions/v0.16.0/funded.json)
+
+```sh
+bash tools/verify_node.sh --profile raised -- python -m fourthgraph.benchmark.run \
+  --worker --project ml-dsa --bench-only --samples 0 --no-stack --output workspace/ml-dsa-verifier.json
+bash tools/verify_node.sh --profile default -- python -m fourthgraph.benchmark.admission \
+  ml-dsa --turnover --spend-fee-sats 1500000 --output workspace/ml-dsa-funded.json
+```
+
 <a name="compact-lock-measurements"></a>
 
 ### v0.15.0 lock and payment sizes
@@ -88,13 +113,6 @@ The comparisons from v0.14.0 to v0.15.0 use the same public keys and parameter s
 The signature decoder saves 1,843, 1,836, and 3,401 bytes respectively. The sampler saves 429, 539, and 660 bytes. All three save 769 bytes in the NTT equation and 131 bytes in the payment binding. [Component measurements](../versions/v0.15.0/measurements.json)
 
 Both engines verified the synthetic payments. Each parameter set matched all 15 pinned NIST ACVP cases and passed the wallet SDK replay in Python, TypeScript, Go, and Rust. The separate default-policy BSV Node 1.2.3 regtest mined funding, turnover, and exit to P2PKH for each profile in both `ALL` modes, with a fee of 1,500,000 sat per spend. [Funded regtest](../versions/v0.15.0/funded.json)
-
-```sh
-bash tools/verify_node.sh --profile raised -- python -m fourthgraph.benchmark.run \
-  --worker --project ml-dsa --bench-only --samples 0 --no-stack --output workspace/ml-dsa-verifier.json
-bash tools/verify_node.sh --profile default -- python -m fourthgraph.benchmark.admission \
-  ml-dsa --turnover --spend-fee-sats 1500000 --output workspace/ml-dsa-funded.json
-```
 
 <a name="kernel-measurements"></a>
 
