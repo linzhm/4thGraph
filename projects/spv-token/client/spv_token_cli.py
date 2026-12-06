@@ -207,7 +207,7 @@ def main(project):
     preflight.add_argument("--rpc-url")
     preflight.add_argument("--cookie", type=Path)
     preflight.add_argument("--checkpoint", type=Path, required=True)
-    preflight.add_argument("--probe", type=Path, help="verify a known transaction in the selected block")
+    preflight.add_argument("--probe", type=Path, help="verify a saved transaction probe or TSC snapshot")
     preflight.add_argument("--outpoint", help="require this exact txid:vout in the local checkpoint probe")
     preflight.add_argument("--node-policy", action="store_true", help="report the selected node's fee and validation settings")
     preflight.add_argument("--script-probe", type=Path, help="check archived Scripts and fees without live funding")
@@ -368,12 +368,15 @@ def main(project):
 
             result = desktop_command(args, project)
         elif args.command == "testnet-preflight":
-            from testnet_rpc import preflight_checkpoint, preflight_report
+            from testnet_rpc import TSC_SNAPSHOT_SCHEMA, preflight_checkpoint, preflight_report
 
             if args.outpoint is not None and (args.probe is None or args.rpc_url is not None or args.cookie is not None):
                 raise ValueError("--outpoint requires a local checkpoint and probe without RPC options")
             checkpoint = read(args.checkpoint)
             probe = read(args.probe) if args.probe else None
+            if (isinstance(probe, dict) and probe.get("schema") == TSC_SNAPSHOT_SCHEMA
+                    and (args.rpc_url is not None or args.cookie is not None)):
+                raise ValueError("saved TSC snapshots require a local checkpoint without RPC options")
             if args.rpc_url is not None and args.cookie is not None:
                 result = preflight_report(args.rpc_url, args.cookie, checkpoint, probe, node_policy=args.node_policy,
                                           script_probe=read(args.script_probe) if args.script_probe else None)

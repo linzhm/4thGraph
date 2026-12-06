@@ -16,6 +16,7 @@ from wallet_receipt import BlockInclusion
 
 MAX_HEIGHT = (1 << 32) - 1
 PROBE_SCHEMA = "spv-token.testnet-probe/1"
+TSC_SNAPSHOT_SCHEMA = "spv-token.testnet-tsc-snapshot/1"
 
 
 def testnet_checkpoint(checkpoint):
@@ -295,8 +296,18 @@ def preflight_checkpoint(checkpoint, probe, *, outpoint=None):
     header = wire(probe["header"], 80)
     if hash256(header)[::-1].hex() != pin["block_hash"]:
         raise ValueError("probe header does not match the pinned testnet checkpoint")
+    height = pin["height"]
+    if probe["schema"] == TSC_SNAPSHOT_SCHEMA:
+        if probe["network"] != "testnet" or integer(probe["height"], maximum=MAX_HEIGHT) != height:
+            raise ValueError("expected a saved Testnet TSC snapshot at the selected height")
+        raw = wire(probe["raw"])
+        txid = hash256(raw)[::-1].hex()
+        leaf_count = integer(probe["leaf_count"], minimum=1, maximum=MAX_HEIGHT)
+        index, siblings = proof_nodes(probe["proof"], txid, pin["block_hash"], leaf_count)
+        probe = {"schema": PROBE_SCHEMA, "txid": txid, "raw": raw.hex(), "header": header.hex(),
+                 "height": height, "index": index, "leaf_count": leaf_count, "siblings": siblings}
     return {"network": "testnet", "evidence": "pinned-testnet-header", "checkpoint": pin,
-            "probe": verify_probe(probe, header, pin["height"], outpoint=outpoint), "inclusion": "verified",
+            "probe": verify_probe(probe, header, height, outpoint=outpoint), "inclusion": "verified",
             "confirmations": None, "current_spend": "unknown"}
 
 

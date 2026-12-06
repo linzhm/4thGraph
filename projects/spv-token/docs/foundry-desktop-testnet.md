@@ -110,6 +110,16 @@ projects/spv-token/spv-token testnet-preflight \
 
 The checkpoint pins the header and the probe checks inclusion of the serialized transaction. The optional `--outpoint` then requires that transaction and an existing output index. The report includes the selected output value and serialized TxOut SHA-256. With only a pinned checkpoint, confirmation depth remains unknown and the current spend status remains unknown. These fields carry no token policy or receipt verdict.
 
+The same local command accepts a saved TSC hash-target proof as `--probe`.
+Use a JSON object with `schema` set to `spv-token.testnet-tsc-snapshot/1`,
+`network` set to `testnet`, the checkpoint `height`, the 80-byte `header` in
+hex, the original transaction `raw` in hex, and the saved block's
+`leaf_count`. Put the selected TSC record in `proof` with its `txOrId`,
+block-hash `target`, zero-based `index` and `nodes` array. Preserve any
+duplicate-last `"*"` markers. Supply the checkpoint independently of the
+snapshot. The proof follows the same inclusion and outpoint checks as a
+standard probe. Both files are read locally.
+
 ## Inspect saved Testnet Arcade responses
 
 The `testnet-arcade` command reads a local JSON snapshot with `network: "testnet"`, an integer `http_status`, and an `arcade_response` object. The snapshot records caller-supplied broadcaster evidence. A status such as `MINED` does not establish adopted-chain inclusion, depth, or current outpoint status.
