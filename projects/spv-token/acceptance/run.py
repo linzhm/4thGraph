@@ -184,7 +184,7 @@ def load_evidence_adapter(checkout, module):
     return result
 
 
-def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest):
+def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest, *, fixture_bootstrap_nonce=0):
     sys.path.insert(0, str(toolchain / "src"))
     try:
         from lifecycle_profile import assemble, check_declarations
@@ -221,7 +221,7 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
                 f"{name}: unexpected demo authorization verdict")
         return f"demo-{name}.json"
 
-    result = assemble(profile, replay, evidence, regtest)
+    result = assemble(profile, replay, evidence, regtest, fixture_bootstrap_nonce=fixture_bootstrap_nonce)
     require(result["remaining"] == {"split-a-change": 12, "split-b-change": 13, "merge-change": 5, "r1-change": 1},
             "demo replay must leave the four expected token outputs")
     require([row["outpoint"] for row in result["main"]["merge"]["vin"][:2]]

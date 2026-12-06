@@ -97,28 +97,39 @@ def selected_opening(tx, vout):
     return bytes.fromhex(tx.txid()) + vout.to_bytes(4, "big") + sha256(tx.outputs[vout].serialize()).digest()
 
 
-def assemble(profile, replay, evidence=None, regtest=None):
+def fixture_key(holder):
     from ecdsa import SECP256k1, SigningKey
+
+    secret = 1 + int(digest(["spv-token/demo-70/test-only", holder]), 16) % (SECP256k1.order - 1)
+    return SigningKey.from_secret_exponent(secret, curve=SECP256k1)
+
+
+def fixture_output(policy_id, role, state, public_key=None):
+    commitment = bytes.fromhex(digest([policy_id, role, state]))
+    if state["kind"] == "burn-receipt":
+        return Output(0, asm("OP_0 OP_RETURN") + push(commitment))
+    if public_key is None:
+        public_key = fixture_key(state["holder"]).verifying_key.to_string("compressed")
+    lock = p2pk_lock(public_key)
+    if state["kind"] != "native-fee":
+        lock = push(commitment) + asm("OP_DROP") + lock
+    return Output(state["satoshis"], lock)
+
+
+def assemble(profile, replay, evidence=None, regtest=None, *, fixture_bootstrap_nonce=0):
     from ecdsa.util import sigencode_der_canonize
 
+    require(type(fixture_bootstrap_nonce) is int and 0 <= fixture_bootstrap_nonce < 1 << 32
+            and (regtest is None or fixture_bootstrap_nonce == 0), "bootstrap nonce requires the offline fixture")
     policy, coins = profile["policy"], profile["coins"]
     policy_id = digest(policy)
     holders = sorted({coin["holder"] for coin in coins.values() if "holder" in coin})
-    keys = {holder: SigningKey.from_secret_exponent(
-        1 + int(digest(["spv-token/demo-70/test-only", holder]), 16) % (SECP256k1.order - 1), curve=SECP256k1,
-    ) for holder in holders}
+    keys = {holder: fixture_key(holder) for holder in holders}
     public = {holder: key.verifying_key.to_string("compressed") for holder, key in keys.items()}
-    locks = {holder: p2pk_lock(key) for holder, key in public.items()}
 
     def output(coin):
         state = coins[coin]
-        commitment = bytes.fromhex(digest([policy_id, coin, state]))
-        if state["kind"] == "burn-receipt":
-            return Output(0, asm("OP_0 OP_RETURN") + push(commitment))
-        lock = locks[state["holder"]]
-        if state["kind"] != "native-fee":
-            lock = push(commitment) + asm("OP_DROP") + lock
-        return Output(state["satoshis"], lock)
+        return fixture_output(policy_id, coin, state, public.get(state.get("holder")))
 
     def record(coin, tx, vout):
         return {"role": coin, **coins[coin], "outpoint": Outpoint(tx.txid_wire(), vout).text(),
@@ -137,7 +148,10 @@ def assemble(profile, replay, evidence=None, regtest=None):
 
     bootstrap_outputs = tuple(output(coin) for coin in profile["bootstrap_vout"])
     if regtest is None:
-        bootstrap = Transaction((Input(bytes(32), 0xffffffff, push(bytes.fromhex(policy_id))),), bootstrap_outputs)
+        marker = push(bytes.fromhex(policy_id))
+        if fixture_bootstrap_nonce:
+            marker += push(fixture_bootstrap_nonce.to_bytes(4, "little"))
+        bootstrap = Transaction((Input(bytes(32), 0xffffffff, marker),), bootstrap_outputs)
         bootstrap_admission, bootstrap_height = None, 3
     else:
         bootstrap, bootstrap_admission = regtest.fund(bootstrap_outputs)
