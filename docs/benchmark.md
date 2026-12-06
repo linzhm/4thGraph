@@ -87,7 +87,7 @@ commit so the runner can verify the package provenance. `--chain-only` and
 to keep each WASM bundle in a named subdirectory. Relative build paths resolve
 from the comparison request file's directory, or from the working directory
 when using stdin.
-For a build-only comparison, omit `spend` and the variant `options`, then run
+For a build-only comparison, omit `spend`, `script_test` and the variant `options`, then run
 `4thg compare request.json` directly. Editors and Python tools can call
 `fourthgraph.benchmark.compare.compare(document, directory=...)`.
 
@@ -147,6 +147,101 @@ and median. Timings include the engine's Python adapter or RPC overhead. Stack
 measurements count data payload on the main and alternate stacks in the
 development evaluator. Use separate measurements for node memory and network
 admission policy.
+
+<a name="compare-script-vectors"></a>
+
+### Compare Script stack vectors
+
+Add `script_test` to compare `word` or `script-builder` builds against the
+same vectors. Each vector has an `id`, `inputs_hex` and `outputs_hex`. List
+stack items from bottom to top as raw hex strings. `""` represents one empty
+byte item and `[]` represents an empty stack. `expect` defaults to
+`"accepted"` and can be set to `"rejected"`. The runner wraps each compiled
+Script in a synthetic spend that checks the exact item count and bytes of the
+expected main stack. Use fragments without `OP_RETURN` so execution reaches
+the appended checks. A rejected outcome covers a failure in the fragment or
+in the appended checks.
+
+This example compares a literal 128-byte XOR mask with the same mask emitted
+by `bsv-push-constant`. Both entries XOR the all-zero input to the mask. The
+one-byte input exercises XOR's equal-width requirement. Keep the expected
+output in that rejection vector so a variant that produces the expected bytes
+reports an unexpected acceptance. Run from the repository root with `4thg`
+and the pinned chain-gang installed. [Chain-gang dependencies](../tools/requirements-chronicle.txt)
+
+```sh
+mkdir -p workspace/mask-compare
+cat > workspace/mask-compare/mask.fth <<'FORTH'
+REQUIRE BSV
+: mask-literal ( -- script )
+    bsv-empty bytes-hex 0000ffff 32 bytes-repeat bsv-push op-xor ;
+: mask-compact ( -- script )
+    bsv-empty bytes-hex 0000ffff 32 bytes-repeat bsv-push-constant op-xor ;
+FORTH
+
+python3 - <<'PY'
+from json import dumps
+from pathlib import Path
+
+directory = Path("workspace/mask-compare")
+for name in ("literal", "compact"):
+    build = {
+        "schema": "4thgraph.build-request/1",
+        "kind": "script-builder",
+        "source": "mask.fth",
+        "entry": f"mask-{name}",
+    }
+    (directory / f"{name}.json").write_text(dumps(build), encoding="utf-8")
+
+mask = "0000ffff" * 32
+request = {
+    "schema": "4thgraph.compare-request/1",
+    "baseline": "literal",
+    "variants": {"literal": {"build": "literal.json"}, "compact": {"build": "compact.json"}},
+    "script_test": {
+        "vectors": [
+            {"id": "zero-input", "inputs_hex": ["00" * 128], "outputs_hex": [mask]},
+            {"id": "short-input", "inputs_hex": ["00"], "outputs_hex": [mask], "expect": "rejected"},
+        ],
+    },
+}
+(directory / "compare.json").write_text(dumps(request), encoding="utf-8")
+PY
+
+4thg compare workspace/mask-compare/compare.json > workspace/mask-compare/report.json
+python3 - <<'PY'
+from json import loads
+from pathlib import Path
+
+report = loads(Path("workspace/mask-compare/report.json").read_text(encoding="utf-8"))
+script = report["comparisons"]["compact"]["artifacts"]["script"]
+print(report['status'], f"{script['baseline']['bytes']} -> {script['candidate']['bytes']} bytes",
+      f"({script['delta_bytes']:+d})")
+for name in ("literal", "compact"):
+    cases = report["variants"][name]["script_test"]["cases"]
+    print(name, *(cases[vector]["engines"]["chain_gang"]["status"]
+                  for vector in ("zero-input", "short-input")))
+PY
+```
+
+Expected output with `chain_gang`.
+
+```text
+passed 131 -> 16 bytes (-115)
+literal accepted rejected
+compact accepted rejected
+```
+
+`chain_gang` runs by default. To add BSV Node, set `script_test.engines` to
+`["chain_gang", "bsv_node"]` and run the comparison through
+`bash tools/verify_node.sh -- 4thg compare workspace/mask-compare/compare.json`.
+
+The report retains Script byte counts and SHA-256 hashes, and records each
+vector's expected result, case status and engine statuses under
+`variants.<name>.script_test.cases.<id>`. A mismatch or an engine error
+sets the report status to `failed` and gives the CLI a nonzero exit code.
+Engine errors are recorded separately from rejection. These are local
+Script checks against synthetic prevouts.
 
 ## Interpretation
 

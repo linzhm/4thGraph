@@ -80,7 +80,7 @@ python -m unittest tests.test_benchmark tests.test_layout tests.test_verify_node
 命令从文件读取 `4thgraph.compare-request/1` 请求，也可以用 `-` 从标准输入读取，
 然后将 `4thgraph.comparison/1` JSON 报告写到标准输出。用 `--output DIR`
 在以方案命名的子目录中保留各自的 WASM 包。构建请求的相对路径以对比请求文件所在
-目录为起点，使用标准输入时则相对于当前工作目录。只比较构建时，省略 `spend` 和各方案的 `options`，
+目录为起点，使用标准输入时则相对于当前工作目录。只比较构建时，省略 `spend`、`script_test` 和各方案的 `options`，
 直接运行 `4thg compare request.json`。编辑器和 Python 工具可以调用
 `fourthgraph.benchmark.compare.compare(document, directory=...)`。
 
@@ -131,6 +131,94 @@ JSON
 各引擎在同一用例内轮换方案的计时顺序，报告每次耗时和中位数。耗时包含引擎的
 Python 接口或 RPC 开销。栈测量采用开发求值器，统计主栈和备用栈的数据载荷。
 节点内存和网络接纳策略需要单独测量。
+
+<a name="compare-script-vectors"></a>
+
+### 对照 Script 栈向量
+
+加入 `script_test` 后，可用同一组向量对照 `word` 或 `script-builder` 构建。
+每条向量包含 `id`、`inputs_hex` 和 `outputs_hex`。栈项用十六进制字符串表示，
+按栈底到栈顶排列。`""` 表示一个空字节项，`[]` 表示空栈。`expect` 默认为
+`"accepted"`，也可设为 `"rejected"`。工具把编译后的 Script 放入合成花费，
+核对主栈的项数和每项字节。片段不能含 `OP_RETURN`，这样才能执行附加的检查。
+片段执行失败或附加检查失败，均会判为拒绝。
+
+下例对照直接压入 128 字节 XOR 掩码与用 `bsv-push-constant` 生成同一掩码。
+两个入口都应将全零输入异或成掩码。一字节输入检验 XOR 对两侧宽度相同的要求。
+拒绝向量也填写预期输出，这样如果某个方案仍生成预期字节，报告会指出它意外通过。
+在仓库根目录执行，需已安装 `4thg` 和固定版本的 chain-gang。[chain-gang 依赖](../tools/requirements-chronicle.txt)
+
+```sh
+mkdir -p workspace/mask-compare
+cat > workspace/mask-compare/mask.fth <<'FORTH'
+REQUIRE BSV
+: mask-literal ( -- script )
+    bsv-empty bytes-hex 0000ffff 32 bytes-repeat bsv-push op-xor ;
+: mask-compact ( -- script )
+    bsv-empty bytes-hex 0000ffff 32 bytes-repeat bsv-push-constant op-xor ;
+FORTH
+
+python3 - <<'PY'
+from json import dumps
+from pathlib import Path
+
+directory = Path("workspace/mask-compare")
+for name in ("literal", "compact"):
+    build = {
+        "schema": "4thgraph.build-request/1",
+        "kind": "script-builder",
+        "source": "mask.fth",
+        "entry": f"mask-{name}",
+    }
+    (directory / f"{name}.json").write_text(dumps(build), encoding="utf-8")
+
+mask = "0000ffff" * 32
+request = {
+    "schema": "4thgraph.compare-request/1",
+    "baseline": "literal",
+    "variants": {"literal": {"build": "literal.json"}, "compact": {"build": "compact.json"}},
+    "script_test": {
+        "vectors": [
+            {"id": "zero-input", "inputs_hex": ["00" * 128], "outputs_hex": [mask]},
+            {"id": "short-input", "inputs_hex": ["00"], "outputs_hex": [mask], "expect": "rejected"},
+        ],
+    },
+}
+(directory / "compare.json").write_text(dumps(request), encoding="utf-8")
+PY
+
+4thg compare workspace/mask-compare/compare.json > workspace/mask-compare/report.json
+python3 - <<'PY'
+from json import loads
+from pathlib import Path
+
+report = loads(Path("workspace/mask-compare/report.json").read_text(encoding="utf-8"))
+script = report["comparisons"]["compact"]["artifacts"]["script"]
+print(report['status'], f"{script['baseline']['bytes']} -> {script['candidate']['bytes']} bytes",
+      f"({script['delta_bytes']:+d})")
+for name in ("literal", "compact"):
+    cases = report["variants"][name]["script_test"]["cases"]
+    print(name, *(cases[vector]["engines"]["chain_gang"]["status"]
+                  for vector in ("zero-input", "short-input")))
+PY
+```
+
+使用 `chain_gang` 时的预期输出如下。
+
+```text
+passed 131 -> 16 bytes (-115)
+literal accepted rejected
+compact accepted rejected
+```
+
+默认用 `chain_gang`。如需同时使用 BSV Node，将 `script_test.engines` 设为
+`["chain_gang", "bsv_node"]`，并通过
+`bash tools/verify_node.sh -- 4thg compare workspace/mask-compare/compare.json` 执行对照。
+
+报告保留 Script 字节数和 SHA-256，在 `variants.<name>.script_test.cases.<id>`
+下记录每条向量的预期结果、用例状态和各引擎状态。结果与预期不符或引擎报错时，
+报告状态为 `failed`，命令以非零状态退出。引擎报错单独记录。这些是使用合成前序输出
+的本地 Script 验证。
 
 ## 指标说明
 

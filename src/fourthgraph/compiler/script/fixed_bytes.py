@@ -2,7 +2,7 @@
 
 from functools import cache
 
-from fourthgraph.bsv.script import asm, decode_num, number, push, tile_top
+from fourthgraph.bsv.script import asm, decode_num, minimal_push, number, tile_top
 from fourthgraph.compiler.formula.ir import GENESIS_NUM_BYTES
 from fourthgraph.workflow.transaction_graph import CompileError
 
@@ -13,15 +13,6 @@ _MAX_SPLIT_WIDTH = 256
 # Bitcoin SV 1.2.3's default ScriptNum policy. This bounds the number
 # consumed by NUM2BIN; the produced byte vector may be wider.
 _POLICY_NUM_BYTES = 10_000
-
-
-def _minimal_push(data):
-    if len(data) == 1:
-        if 1 <= data[0] <= 16:
-            return number(data[0])
-        if data[0] == 0x81:
-            return number(-1)
-    return push(data)
 
 
 def push_constant(code, data):
@@ -35,7 +26,7 @@ def push_constant(code, data):
     @cache
     def lower(value):
         width = len(value)
-        best = _minimal_push(value)
+        best = minimal_push(value)
         if len(best) <= 3:
             return best
 
@@ -91,14 +82,14 @@ def xor_mask(code, mask):
     span = mask.strip(b"\0")
     if not span:
         return code
-    full = _minimal_push(mask) + asm("OP_XOR")
+    full = minimal_push(mask) + asm("OP_XOR")
     if len(mask) <= GENESIS_NUM_BYTES and (value := decode_num(mask)):
         # NUM2BIN restores the sign bit at the end of the padded vector.
         # Negative zero has no ScriptNum that can restore its sign bit.
         padded = number(value) + number(len(mask)) + asm("OP_NUM2BIN OP_XOR")
         full = min(padded, full, key=len)
     start = len(mask) - len(mask.lstrip(b"\0"))
-    cropped = _minimal_push(span) + asm("OP_XOR")
+    cropped = minimal_push(span) + asm("OP_XOR")
     if start + len(span) < len(mask):
         cropped = number(len(span)) + asm("OP_SPLIT OP_SWAP") + cropped + asm("OP_SWAP OP_CAT")
     if start:
