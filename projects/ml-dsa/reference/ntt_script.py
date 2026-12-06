@@ -88,10 +88,10 @@ def _centered_twiddle(zeta):
     return zeta - MODULUS if zeta > MODULUS // 2 else zeta
 
 
-def _compact_butterfly(zeta, *, inverse, sum_first=False):
+def _compact_butterfly(operand, *, inverse, sum_first=False):
     # Reduce at serialization. All eight stages grow magnitudes by at most
     # 2q each, so even after inverse scaling they fit in 30 ScriptNum bytes.
-    multiply = number(_centered_twiddle(zeta)) + asm("OP_MUL")
+    multiply = operand + asm("OP_MUL")
     butterfly = asm("OP_2DUP OP_SUB OP_TOALTSTACK OP_ADD" if sum_first
                     else "OP_2DUP OP_ADD OP_TOALTSTACK OP_SUB")
     return (butterfly + multiply if inverse else multiply + butterfly) + asm("OP_FROMALTSTACK")
@@ -129,13 +129,35 @@ def _butterflies(order, *, inverse, signed_residues=False, compact=False):
     for width, factors in _transform_stages(inverse=inverse):
         for group, zeta in enumerate(factors):
             start = group * 2 * width
-            operations = _compact_butterfly(zeta, inverse=inverse) if compact else butterfly(zeta)
+            operations = (_compact_butterfly(number(_centered_twiddle(zeta)), inverse=inverse)
+                          if compact else butterfly(zeta))
             for left in range(start, start + width):
                 right = left + width
                 code += _take(order, left, compact=compact)
                 code += _take(order, right, above=1, compact=compact) + operations
                 order.extend((right, left))
     return code
+
+
+def _paired_twiddles(first_pair, second_pair, *, inverse, reuse):
+    """Emit setup literals and the four twiddle reads in execution order."""
+    operands = tuple(number(_centered_twiddle(zeta)) for zeta in (*reversed(first_pair), *second_pair))
+    first_right, first_left, second_left, second_right = operands
+    if reuse:
+        # The two saved twiddles sit below four live coefficients. In the
+        # inverse kernels a difference has already consumed two of them.
+        depth = 3 if inverse else 4
+        near = number(depth) + asm("OP_PICK")
+        far = number(depth + 1) + asm("OP_PICK")
+        if inverse:
+            return second_left + first_right, (near, first_left, far, far + asm("OP_NEGATE"))
+        return first_right + second_left, (far, far, near, second_right)
+    if not inverse and len(first_right) > 3:
+        # With one block in the group, cache its shared first-stage factor until
+        # the next butterfly. Both butterflies still balance the altstack.
+        operands = (first_right + asm("OP_DUP OP_TOALTSTACK"), asm("OP_FROMALTSTACK"),
+                    second_left, second_right)
+    return b"", operands
 
 
 def _paired_butterflies(order, *, inverse, sorted_output=False):
@@ -156,20 +178,26 @@ def _paired_butterflies(order, *, inverse, sorted_output=False):
                 first_pair, second_pair = (first[group],) * 2, second[2 * group:2 * group + 2]
                 if sort_tail:
                     second_pair = second_pair[::-1]
-            first_left, first_right = (_compact_butterfly(zeta, inverse=inverse, sum_first=sort_tail)
-                                       for zeta in first_pair)
-            second_left, second_right = (_compact_butterfly(zeta, inverse=inverse) for zeta in second_pair)
+            setup, operands = _paired_twiddles(first_pair, second_pair, inverse=inverse, reuse=width > 1)
+            first_right, first_left = (_compact_butterfly(operand, inverse=inverse, sum_first=sort_tail)
+                                       for operand in operands[:2])
+            second_left, second_right = (_compact_butterfly(operand, inverse=inverse) for operand in operands[2:])
             # The final forward layer processes groups in descending order and
             # yields [d, b, c, a], so pointwise consumes labels 0 through 255.
             block = first_right + asm("OP_2SWAP") + first_left
             block += asm("OP_ROT") + second_left
             block += asm("OP_2SWAP" if inverse else "OP_2SWAP OP_SWAP") + second_right
+            if setup:
+                block += asm("OP_2ROT")
+            code += setup
             for a in range(start, start + width):
                 b, c, d = a + first_width, a + second_width, a + 3 * width
-                for above, index in enumerate((a, b, c, d)):
+                for above, index in enumerate((a, b, c, d), start=2 if setup else 0):
                     code += _take(order, index, above=above, compact=True)
                 code += block
                 order.extend((d, b, c, a) if sort_tail else (c, a, d, b))
+            if setup:
+                code += asm("OP_2DROP")
     return code
 
 

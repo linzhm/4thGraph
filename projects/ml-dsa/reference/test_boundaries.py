@@ -9,9 +9,9 @@ import unittest
 from challenge_script import sample_from_stream_script
 from check_chain_gang import _case
 from fips204 import (
-    CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, ML_DSA_65, ML_DSA_87, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, _pack, _use_hint,
+    CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, ML_DSA_44, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, _pack, _use_hint,
 )
-from hint_script import apply_hints_with_packed_nibbles_script, apply_hints_with_packed_rounding_script
+from hint_script import _pack_high_digits, apply_hints_with_packed_nibbles_script, apply_hints_with_packed_rounding_script
 from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _expand_wire_response, _LANE_BYTES, transform_script
 from polynomial import DEGREE, MODULUS, ntt
 from shake_script import shake256_script
@@ -166,8 +166,8 @@ class BoundaryTests(unittest.TestCase):
                      for index in indices]
             self.check_cases(kernel, cases, rejection=f'OP_SPLIT failed, {reason}')
 
-    def test_packed_nibbles_at_rounding_and_chunk_boundaries(self):
-        for parameters in (ML_DSA_65, ML_DSA_87):
+    def test_packed_high_parts_at_rounding_and_row_boundaries(self):
+        for parameters in PARAMETER_SETS:
             count = parameters.rows * DEGREE
             gamma2 = parameters.gamma2
             boundaries = sorted({
@@ -177,7 +177,7 @@ class BoundaryTests(unittest.TestCase):
                 if 0 <= edge + offset < MODULUS
             })
             # Cycle through the boundaries with differing neighboring lanes.
-            # Hints on both sides of a chunk and row boundary exercise wrapping.
+            # Hints at different packing block positions exercise wrapping.
             values = [boundaries[index % len(boundaries)] for index in range(count)]
             indices = frozenset((0, 3, 4, 63, 64, 255, 256, count - 1))
             cases = []
@@ -186,7 +186,23 @@ class BoundaryTests(unittest.TestCase):
                                   for index, value in enumerate(values)], parameters.high_bits)
                 cases.append((f"{parameters.name} with {len(hints)} hints",
                               (_residues(values), _indices(sorted(hints))), expected))
-            self.check_cases(apply_hints_with_packed_nibbles_script(parameters), cases)
+            kernel = (apply_hints_with_packed_rounding_script() if parameters == ML_DSA_44
+                      else apply_hints_with_packed_nibbles_script(parameters))
+            self.check_cases(kernel, cases)
+
+    def test_high_digit_packing_across_all_rows(self):
+        for parameters in PARAMETER_SETS:
+            count = parameters.rows * DEGREE
+            maximum = parameters.high_modulus - 1
+            varied = [(29 * index + 7 * (index // DEGREE) + index // 4) % parameters.high_modulus
+                      for index in range(count)]
+            cases = [
+                ('distinct digits across all rows', (_residues(varied),), _pack(varied, parameters.high_bits)),
+                ('highest digits across all rows', (_residues([maximum] * count),),
+                 _pack([maximum] * count, parameters.high_bits)),
+            ]
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(_pack_high_digits(parameters), cases)
 
     def test_sampler_exhaustion_and_length(self):
         signs = b'\xff' * CHALLENGE_SIGN_BYTES
