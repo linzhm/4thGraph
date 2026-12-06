@@ -213,6 +213,10 @@ The [CR05 opening benchmark](../experiments/cr05-performance/README.md)
 reuses that signed fixture to compare reconstruction costs and also mines a
 separately funded optimized payment with a fresh Groth16 proof.
 
+The [CR06 merge benchmark](../experiments/cr05-performance/README.md#cr06-异父合并)
+replays both holder inputs and mines matched CR05 and CR06 distinct-parent
+merges with a real Groth16 verifier.
+
 ## Archived evidence
 
 The route in each release manifest points to the relocated checks. The original

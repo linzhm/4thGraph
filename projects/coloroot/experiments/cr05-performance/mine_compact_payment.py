@@ -20,6 +20,8 @@ from regtest import RegtestDemo
 
 
 class FundedFixture(Fixture):
+    edition = 5
+
     def __init__(self, demo, build):
         super().__init__(demo.node, build)
         self.demo = demo
@@ -44,7 +46,7 @@ class FundedFixture(Fixture):
         anchor = self.funding("issuance-anchor", Output(10_000, issuer_lock))
         sponsor = self.funding("sponsor-issuance", Output(370_000, self.sponsor_lock))
         self.identity, = evaluate(
-            self.constructor.words["cr05-identity"], anchor.outpoint.txid + anchor.vout.to_bytes(4, "little"),
+            self.constructor.words[f"cr0{self.edition}-identity"], anchor.outpoint.txid + anchor.vout.to_bytes(4, "little"),
             self.proof_build.policy_digest, sha256(blob(self.verifier_lock)).digest(), self.keys.public["operator"],
         )
         draft = build_spend((anchor, sponsor), (self.coin(10_000, "alice"), Output(320_000, self.sponsor_lock)))

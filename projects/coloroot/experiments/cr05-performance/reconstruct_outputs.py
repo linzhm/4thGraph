@@ -1,4 +1,4 @@
-"""Reuse the already witnessed CR05 scriptCode when constructing ordered TxOuts."""
+"""Reuse the witnessed managed covenant when constructing ordered TxOuts."""
 
 from fourthgraph.bsv.script import asm, number, push, script_operations
 from fourthgraph.bsv.transaction import Transaction, hash256
@@ -15,14 +15,15 @@ def _push_data(operation: bytes) -> bytes:
     return payload
 
 
-def reconstruct_ordered_unlock(tx: Transaction, vin: int, *, verifier_parent_program: bytes | None = None) -> bytes:
+def reconstruct_ordered_unlock(tx: Transaction, vin: int, *, verifier_parent_program: bytes | None = None,
+                               edition: int = 5) -> bytes:
     """Build the original witness stack with one copy of the shared covenant bytes.
 
     An optional verifier parent program must leave exactly the original parent
     bytes on top of the stack. It runs before the preimage uses the altstack.
     """
-    if tx.version != 2 or type(vin) is not int or not 0 <= vin < len(tx.inputs) - 2:
-        raise ValueError("expected an actual CR05 holder vin in a version-2 transaction")
+    if tx.version != 2 or type(vin) is not int or not 0 <= vin < len(tx.inputs) - 2 or edition not in (5, 6):
+        raise ValueError("expected an actual CR05 or CR06 holder vin in a version-2 transaction")
     fields = tuple(script_operations(tx.inputs[vin].script))
     if len(fields) != 8:
         raise ValueError("expected the original eight CR05 witness fields")
@@ -35,13 +36,14 @@ def reconstruct_ordered_unlock(tx: Transaction, vin: int, *, verifier_parent_pro
     if preimage[104:105] != b"\xfd" or width < 253 or len(preimage) != 159 + width:
         raise ValueError("expected the CR05 preimage's canonical CompactSize scriptCode")
     code = preimage[107:107 + width]
+    state_prefix = b"\x4c\xaaCR" + bytes((edition,))
     restore_code = (asm("OP_FROMALTSTACK OP_DUP OP_TOALTSTACK") + number(107) + asm("OP_SPLIT OP_NIP")
                     + number(width) + asm("OP_SPLIT OP_DROP OP_CAT"))
     parts = []
     colored = 0
     for output in tx.outputs:
         raw = output.serialize()
-        if len(output.script) == 173 + width and output.script.startswith(b"\x4c\xaaCR\x05") and raw.endswith(code):
+        if len(output.script) == 173 + width and output.script.startswith(state_prefix) and raw.endswith(code):
             parts.append(push(raw[:-width]) + restore_code)
             colored += 1
         else:
