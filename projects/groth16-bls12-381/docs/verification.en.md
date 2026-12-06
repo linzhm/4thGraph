@@ -70,6 +70,8 @@ Use a separate `--output` directory for each layout and Script era. The runner c
 
 Normalizing the fixed line intercepts and pairing G1 doublings cut 8,013 B from each projective-cofactor lock. Both fixture witnesses reproduce byte-for-byte. The measured stack payload rises from 35,690 B to 35,924 B. Pairing zero rounds also shrinks the lock and raises the peak to 53,232 B in the Genesis trial. [Projective-cofactor comparison](../versions/v0.14.0/measurements.json)
 
+[Four-input neutral ABI v1 test package](four-input-v1.md)
+
 ## nChain and sCrypt comparison
 
 The Genesis regtest compares the same BLS12-381 key, two proofs, five bounded spend-time inputs, and transaction version. The serialized script path is the lock plus the unlock with both CompactSize lengths. The ranges cover the two proofs. [v0.13.0 funded replay](../versions/v0.13.0/nchain-comparison.json)
