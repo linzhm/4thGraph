@@ -6,8 +6,9 @@ from hashlib import new, sha1, sha256
 from operator import add, mul, sub
 import re
 
-from fourthgraph.bsv.transaction import Outpoint
+from fourthgraph.bsv.pushtx import fixed_key_checksig
 from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.bsv.transaction import FORKID, SIGHASH_ALL, Outpoint
 
 CELL_BITS = 64
 CELL_MODULUS = 1 << CELL_BITS
@@ -132,6 +133,17 @@ def check_byte_size(value, size):
     return value
 
 
+def script_num16(value):
+    magnitude = abs(value)
+    if magnitude >= 1 << 15:
+        raise ValueError("ScriptNum does not fit in two bytes")
+    return (magnitude | (0x8000 if value < 0 else 0)).to_bytes(2, "little")
+
+
+def require_native_forkid_context(*_):
+    raise ValueError("ForkID binding requires an executing input")
+
+
 BSV_PRIMITIVES = {
     "cell>int": script_word("cell", "script-int", b"", int, repeatable=True),
     "int+": script_word("script-int script-int", "script-int", asm("OP_ADD"), add),
@@ -148,6 +160,15 @@ BSV_PRIMITIVES = {
                                      check_byte_size, may_fail=True, repeatable=True),
     "bytes-sha256": script_word("bytes", "bytes", asm("OP_SHA256"), lambda x: sha256(x).digest(), repeatable=True),
     "bytes=": cell_comparison("bytes bytes", asm("OP_EQUAL"), lambda x, y: x == y),
+    # The native decode preserves the full magnitude. Callers bound the result
+    # before using it as a signed Forth cell in arithmetic.
+    "unsigned-le>cell": script_word("bytes", "cell", push(b"\x00") + asm("OP_CAT OP_BIN2NUM"),
+                                    lambda data: int.from_bytes(data, "little"), may_fail=True),
+    "cell>script-num16": script_word("cell", "bytes", asm("OP_2 OP_NUM2BIN"), script_num16, may_fail=True),
+    "bind-forkid-all": Primitive(("bytes",), ("cell",),
+                                asm("OP_HASH256") + fixed_key_checksig(FORKID | SIGHASH_ALL, compact=True),
+                                require_native_forkid_context, "native ForkID ALL CHECKSIG", may_fail=True,
+                                requires_checksig=True),
 }
 
 
