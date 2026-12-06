@@ -224,8 +224,8 @@ def keccak_f1600_script(*, compact=True, optimize=True, packed_rows=True):
 def _packed_theta():
     # The low-bit mask and its complement sit below five rows. XORing rows
     # gives all five column parities at once.
-    code = asm('OP_DUP')
-    for depth in range(2, 6):
+    code = asm('OP_2DUP OP_XOR')
+    for depth in range(3, 6):
         code += number(depth) + asm('OP_PICK OP_XOR')
     code += asm('OP_DUP') + _rotate_bytes(_LANE_BYTES)
     # Mask away the bits crossing lane boundaries, then add the wrap bits.
@@ -237,9 +237,11 @@ def _packed_theta():
     return code + _UNPACK_ROWS
 
 
-def _round_iota(constant):
+def _round_iota(constant, *, right_bytes=0):
     """XOR lane (0, 0), omitting zero bytes when a narrower split is shorter."""
     lane = constant.to_bytes(_LANE_BYTES, 'big')
+    if right_bytes:
+        lane = lane[-right_bytes:] + lane[:-right_bytes]
     suffix = asm('OP_XOR OP_SWAP OP_CAT')
     full = asm('OP_8 OP_SPLIT OP_SWAP') + push(lane) + suffix
     start = len(lane) - len(lane.lstrip(b'\x00'))
@@ -261,6 +263,12 @@ def _keccak_rows(*, stream_rows=False, short_rotations=False):
     rho_pi = _Round(compact=True, rotate=_rotate_short_lane if short_rotations else _rotate_packed_lane)
     before_iota = bytearray(_packed_theta())
     after_iota = bytearray()
+    # In the short-rotation schedule, rotate every lane right by one
+    # additional byte per round. Theta and chi commute with this change of
+    # orientation. Iota uses the same cumulative orientation as the state,
+    # which returns to canonical order after 24 rounds.
+    lane_step = int(stream_rows and short_rotations)
+    assert len(_ROUND_CONSTANTS) * lane_step % _LANE_BYTES == 0
     if stream_rows:
         # After rho and pi produce each row, apply chi immediately and
         # move the row off the main stack before selecting more lanes.
@@ -271,7 +279,8 @@ def _keccak_rows(*, stream_rows=False, short_rotations=False):
             for x in range(5):
                 source_x, source_y = _PI_SOURCES[x, y]
                 rho_pi.roll(('a', source_x, source_y))
-                rho_pi.code += rho_pi.rotate(_ROTATION[source_x][source_y])
+                rotation = (_ROTATION[source_x][source_y] - 8 * lane_step) % (8 * _LANE_BYTES)
+                rho_pi.code += rho_pi.rotate(rotation)
             del rho_pi.lanes[-5:]
             row_code += rho_pi.code[start:] + chi
             if y == 0:
@@ -282,7 +291,10 @@ def _keccak_rows(*, stream_rows=False, short_rotations=False):
         rho_pi.move_and_rotate(theta_done=True)
         before_iota += rho_pi.code + (chi + asm('OP_TOALTSTACK')) * 4 + chi
     after_iota += asm('OP_FROMALTSTACK') * 4
-    return b''.join(before_iota + _round_iota(constant) + after_iota for constant in _ROUND_CONSTANTS)
+    return b''.join(
+        before_iota + _round_iota(constant, right_bytes=round_index * lane_step % _LANE_BYTES) + after_iota
+        for round_index, constant in enumerate(_ROUND_CONSTANTS, 1)
+    )
 
 
 def _packed_keccak():

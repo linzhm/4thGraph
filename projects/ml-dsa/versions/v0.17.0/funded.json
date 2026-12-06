@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "profile": "default",
+  "bsv_node_version": 101020300,
+  "project": "ml-dsa",
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "common_consensus_options": {
+    "genesisactivationheight": 1,
+    "chronicleactivationheight": 2,
+    "excessiveblocksize": 1000000000,
+    "maxstackmemoryusageconsensus": 100000000
+  },
+  "minminingtxfee": "0.000005",
+  "spend_fee_sats": 1500000,
+  "cases": {
+    "ml-dsa/pure-ml-dsa-44/41": {
+      "funding": {
+        "txid": "a11b6338e72c5d44f614234b34fafdefb882a5192024ca741db49d3dcdec3c9f",
+        "bytes": 475983,
+        "mempool": true,
+        "mined": true,
+        "block": "75990b0a201032bb1c845637fdebeb3b7e8c5b076fed32c87252e837dc8c1457",
+        "height": 102
+      },
+      "turnover": {
+        "txid": "6bb7201db994b4594b95d3fca0bcc99633d02be53ffda4731b6a04405f3a2c19",
+        "bytes": 481108,
+        "mempool": true,
+        "mined": true,
+        "block": "096354842dbc5cdc86eb1f1c8384d10c090c09350074a8ae091001b3fc71a3bf",
+        "height": 103
+      },
+      "exit": {
+        "txid": "deafcc1449aedbea2b57a562302beb2510f8f973b1d287977d3d603a8ce9ba1c",
+        "bytes": 5340,
+        "mempool": true,
+        "mined": true,
+        "block": "1c65545b5777c276f6b22c9a9111615047e9cba17ac0a512454bc8fb60669251",
+        "height": 104
+      }
+    },
+    "ml-dsa/pure-ml-dsa-44/61": {
+      "funding": {
+        "txid": "c554aff50420a12601b1fa1d6fc3d29ae2aab33209fa38f9923ad79584454e13",
+        "bytes": 476040,
+        "mempool": true,
+        "mined": true,
+        "block": "1247513be189bfd24e4af0785620c16f4c1a8d6e3364e2485d07e79223fb8872",
+        "height": 105
+      },
+      "turnover": {
+        "txid": "5d80f8beaf5071c3e2f7a9c9b4dcae7869989f7ebdf8ecdac18f35d2285af3a1",
+        "bytes": 715609,
+        "mempool": true,
+        "mined": true,
+        "block": "0ea30d24d7a9592fad28d8de419e007d24791d70036d08750e90bd707e3e1e69",
+        "height": 106
+      },
+      "exit": {
+        "txid": "f73ebe8d497e3fa5c32ca9f7dd6c9b566cb2b9c832132b364ac0e1ce62f21f62",
+        "bytes": 5312,
+        "mempool": true,
+        "mined": true,
+        "block": "7d91335370d09bab2209f6a070eb3237c1871d792e73938cc893ab551cc5577f",
+        "height": 107
+      }
+    },
+    "ml-dsa/pure-ml-dsa-65/41": {
+      "funding": {
+        "txid": "8e7f1c3f1fcddfdc456977029e938e530a29dc1c6572d8154eb9df395f3cfad3",
+        "bytes": 576240,
+        "mempool": true,
+        "mined": true,
+        "block": "34d9b69a9f5fe79552d2a7d5f61126e3eb8721786d91eb65b836d75b2467f627",
+        "height": 108
+      },
+      "turnover": {
+        "txid": "8ff2b7ce5aa298fa920f8ce9b82f095fdd198791122ef1646d219cc964616261",
+        "bytes": 583083,
+        "mempool": true,
+        "mined": true,
+        "block": "5dd70c56064c3443d0d56f1295923e9ab2be13e68305ebde889f03989faec34c",
+        "height": 109
+      },
+      "exit": {
+        "txid": "fd0398423d63c4914e8e5748f2a1b3fbb771f9d22c93600fba4162f3a5c13764",
+        "bytes": 7118,
+        "mempool": true,
+        "mined": true,
+        "block": "2c6c74c619aaaf6bba283bc8149b54040748bfd3b6d41cb47e61b39ce492adc3",
+        "height": 110
+      }
+    },
+    "ml-dsa/pure-ml-dsa-65/61": {
+      "funding": {
+        "txid": "ed86da5cf704f0387d21cc60c9de4a1de20ba8821ac69d8323297c5d23590029",
+        "bytes": 576240,
+        "mempool": true,
+        "mined": true,
+        "block": "6e9cac089493a13caa5295170141d7a0a847371cfe8fc0f32454f4cb166beaa1",
+        "height": 111
+      },
+      "turnover": {
+        "txid": "abeab131884d3a152a6a9e3eb022d38703eee2b4421df2d34765c75cca6757bb",
+        "bytes": 959849,
+        "mempool": true,
+        "mined": true,
+        "block": "24ece1258c058b64a49bdc4219c557907852ed5d7bcc3e1c14d4b08170795927",
+        "height": 112
+      },
+      "exit": {
+        "txid": "3977b26217bb99890360c73a6cd7947f35022e42a5ce9849f19ccc1511cc01ee",
+        "bytes": 7086,
+        "mempool": true,
+        "mined": true,
+        "block": "6181aa3c04df238e8a0077dbf36f1023d3d857e737ffd8c8ff2104a4a37e5083",
+        "height": 113
+      }
+    },
+    "ml-dsa/pure-ml-dsa-87/41": {
+      "funding": {
+        "txid": "9db6332c89d374a9b909b70fedbe56693d913826d53a11b4bf6a0df5b1632bc5",
+        "bytes": 782522,
+        "mempool": true,
+        "mined": true,
+        "block": "67e115c6594e86b395d21867656b6a74ab5ae4aa419dde6b673aa97cea85cade",
+        "height": 114
+      },
+      "turnover": {
+        "txid": "c137004724029790e591552414017935a94b10eaf803e341ab8987fe7d9bf66d",
+        "bytes": 792015,
+        "mempool": true,
+        "mined": true,
+        "block": "177f38ebba87a8c4c86ae160983a9a66af93d925f1ebc1907d645654fd1744b2",
+        "height": 115
+      },
+      "exit": {
+        "txid": "52e9937123b7d7e7bf262a36001187f2709c06bc456d7d1a6d009e1bd618c740",
+        "bytes": 9754,
+        "mempool": true,
+        "mined": true,
+        "block": "348fcb9113795b98cbabab9c88481154443b58f18bc4cf53873cd9366140c7d3",
+        "height": 116
+      }
+    },
+    "ml-dsa/pure-ml-dsa-87/61": {
+      "funding": {
+        "txid": "1b9b5f79868980923ab016713d485d6ad0196b8a9cd37926e0f72c96f563a06a",
+        "bytes": 782536,
+        "mempool": true,
+        "mined": true,
+        "block": "7156d03b6374802bfddef0eb95bff4e5f666fb809402501c681420597357532b",
+        "height": 117
+      },
+      "turnover": {
+        "txid": "9454586e0107c25a4df7da8dd3610f05734b2bc68280dd66b26887160f3682c4",
+        "bytes": 1407065,
+        "mempool": true,
+        "mined": true,
+        "block": "0e1b5fa4f94b08e8ccc62a2e901138378e5a4b0bfbbe12b81c87dd2b96420f0a",
+        "height": 118
+      },
+      "exit": {
+        "txid": "053b04b7a51a2f8815ef7999e16d73fe3203cad7a0806467b63d69a22e5ae720",
+        "bytes": 9722,
+        "mempool": true,
+        "mined": true,
+        "block": "3627b991c59a1323c3b158199cfbaeb8aff9070bcbbfcf20343f1bc5a43cd2f2",
+        "height": 119
+      }
+    }
+  },
+  "candidate_version": "0.17.0"
+}

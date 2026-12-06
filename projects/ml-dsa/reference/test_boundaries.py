@@ -12,7 +12,7 @@ from fips204 import (
     CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, ML_DSA_65, ML_DSA_87, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, _pack, _use_hint,
 )
 from hint_script import apply_hints_with_packed_nibbles_script, apply_hints_with_packed_rounding_script
-from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _LANE_BYTES, transform_script
+from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _expand_wire_response, _LANE_BYTES, transform_script
 from polynomial import DEGREE, MODULUS, ntt
 from shake_script import shake256_script
 from signature_script import (
@@ -130,6 +130,23 @@ class BoundaryTests(unittest.TestCase):
                               (bytes(weight - 1) + bytes((padding,)) + bytes(rows),), None))
             with self.subTest(parameters=parameters.name):
                 self.check_cases(hint_decode_script(sparse=True, parameters=parameters), cases)
+
+    def test_expanded_response_at_bit_and_polynomial_boundaries(self):
+        for parameters in PARAMETER_SETS:
+            bits = parameters.response_bits
+            mask = (1 << bits) - 1
+            count = parameters.columns * DEGREE
+            values = [(0x9E3779B9 * index) & mask for index in range(count)]
+            for index in (0, 1, 2, 3, 127, 128, DEGREE - 1, DEGREE, count - 1):
+                values[index] = mask if index % 2 else 0
+            cases = [
+                ('diverse coefficients across byte and polynomial boundaries', (_pack(values, bits),),
+                 _residues(mask ^ value for value in values)),
+                ('largest complemented coefficients', (bytes(parameters.response_bytes),),
+                 _residues([mask] * count)),
+            ]
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(_expand_wire_response(parameters), cases)
 
     def test_sparse_hint_index_and_split_bounds(self):
         count = HINT_ROWS * DEGREE
