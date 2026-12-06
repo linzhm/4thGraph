@@ -1,0 +1,56 @@
+{
+  "build": "distinct_fixed_locks",
+  "cases": {
+    "other": {
+      "archived_lock_sha256": "d345d061ca24aac4b3f54661c97b522b33860b64390f6fe96e3add2a5e42feed",
+      "compile_time_public_inputs": [
+        "20",
+        "1",
+        "19",
+        "1",
+        "2"
+      ],
+      "host_verification": "passed",
+      "matches_archived_lock": true,
+      "public_inputs": [
+        "20",
+        "1",
+        "19",
+        "1",
+        "2"
+      ],
+      "rebuilt_lock_bytes": 464395,
+      "rebuilt_lock_sha256": "d345d061ca24aac4b3f54661c97b522b33860b64390f6fe96e3add2a5e42feed"
+    },
+    "wrap": {
+      "archived_lock_sha256": "a38aa210d508e7f8b5dd30365c618fe3cfea4fc73e2c29debbbcfa5d7a79ff04",
+      "compile_time_public_inputs": [
+        "0",
+        "0",
+        "4294967295",
+        "1",
+        "2"
+      ],
+      "host_verification": "passed",
+      "matches_archived_lock": true,
+      "public_inputs": [
+        "0",
+        "0",
+        "4294967295",
+        "1",
+        "2"
+      ],
+      "rebuilt_lock_bytes": 464397,
+      "rebuilt_lock_sha256": "a38aa210d508e7f8b5dd30365c618fe3cfea4fc73e2c29debbbcfa5d7a79ff04"
+    }
+  },
+  "fixture_sha256": "d8eee6da5ed5780fb71dc91fa08744d1644ff1db7f53974aafb48bb26c2dd10c",
+  "forth_source_sha256": "5a8fb51748f0a17c851bb7a1f8d3862fd3009259a6e6ebd80442a004a9df9d6a",
+  "host_verifier": "snarkjs@0.7.5",
+  "performance": "not_measured",
+  "runar_revision": "dbcc4269f8e0895c4738cf86948b05b7d62a2010",
+  "same_lock_gate": "blocked_fixed_public_inputs",
+  "same_lock_script_execution": "not_run",
+  "seal_only_continuation": "not_run",
+  "verification_key_sha256": "e1f15882e450f282ca0581e34fad0c8db6754e8531e2a05490e78c395a5ccd0b"
+}
