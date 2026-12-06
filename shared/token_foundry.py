@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 from re import fullmatch
+from types import MappingProxyType
 from typing import Callable, Iterable, Literal, Mapping
 
 
@@ -11,6 +12,8 @@ PROJECT_ABI = "4thgraph.project-contract/1"
 
 
 class Operation(StrEnum):
+    BUILD_LOCK = "build_lock"
+    RECOGNIZE = "recognize"
     ISSUE = "issue"
     TRANSFER = "transfer"
     RECEIVE = "receive"
@@ -105,6 +108,18 @@ ReceiptPlanner = Callable[[AcceptedOutput], ReceiptPlan]
 
 
 Payload = Mapping[str, object]
+
+
+@dataclass(frozen=True)
+class TemplateResult:
+    """A template operation with its approved identity and original response."""
+
+    operation: Literal[Operation.BUILD_LOCK, Operation.RECOGNIZE]
+    pin: AdapterPin
+    status: str
+    original: Payload
+
+
 Handler = Callable[[Payload], Payload | ReceiptEvidence]
 
 
@@ -121,7 +136,9 @@ class Adapter:
         self._handlers: dict[tuple[Operation, Phase], Handler] = {}
         for (operation, phase), handler in handlers.items():
             op, step = Operation(operation), Phase(phase)
-            if (op in (Operation.RECEIVE, Operation.VERIFY)) != (step is Phase.VALIDATE):
+            if (op in (Operation.RECOGNIZE, Operation.RECEIVE, Operation.VERIFY)) != (step is Phase.VALIDATE):
+                raise ValueError(f"{op} does not have a {step} phase")
+            if op is Operation.BUILD_LOCK and step is not Phase.PREPARE:
                 raise ValueError(f"{op} does not have a {step} phase")
             self._handlers[op, step] = handler
 
@@ -129,7 +146,7 @@ class Adapter:
     def capabilities(self) -> tuple[tuple[Operation, Phase], ...]:
         return tuple(sorted(self._handlers))
 
-    def dispatch(self, operation: str, phase: str, request: Payload) -> Payload | ReceiptEvidence:
+    def dispatch(self, operation: str, phase: str, request: Payload) -> Payload | ReceiptEvidence | TemplateResult:
         try:
             key = Operation(operation), Phase(phase)
         except ValueError:
@@ -138,7 +155,11 @@ class Adapter:
         if handler is None:
             raise UnsupportedCapability(f"unsupported token capability: {operation}/{phase}")
         result = handler(request)
-        if key[1] is Phase.VALIDATE and not isinstance(result, ReceiptEvidence):
+        if key[0] in (Operation.BUILD_LOCK, Operation.RECOGNIZE):
+            if not isinstance(result, Mapping) or not isinstance(result.get("status"), str):
+                raise TypeError("template handlers must return a response with a native status")
+            return TemplateResult(key[0], self.pin, result["status"], MappingProxyType(dict(result)))
+        if key[0] in (Operation.RECEIVE, Operation.VERIFY) and not isinstance(result, ReceiptEvidence):
             raise TypeError("validation handlers must return receipt evidence")
         return result
 

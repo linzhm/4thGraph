@@ -47,6 +47,22 @@ assert not adapter.can_prepare_received_output
 output = sdk.AcceptedOutput("12" * 32 + ":0", "34" * 32, pin.profile_sha256)
 planner = sdk.Adapter(pin, pin, {}, receipt_planner=lambda target: sdk.PrepareReceipt(target, ("local:parent",)))
 assert planner.prepare_received_output(output).input_refs == ("local:parent",)
+templates = sdk.Adapter(pin, pin, {
+    (sdk.Operation.BUILD_LOCK, sdk.Phase.PREPARE): lambda _: {"status": "Built", "lock": "51"},
+    (sdk.Operation.RECOGNIZE, sdk.Phase.VALIDATE): lambda _: {"status": "Match", "parameters": "01"},
+})
+built = templates.dispatch("build_lock", "prepare", {})
+matched = templates.dispatch("recognize", "validate", {})
+assert isinstance(built, sdk.TemplateResult) and isinstance(matched, sdk.TemplateResult)
+assert built.pin == matched.pin == pin
+assert (built.status, built.original["lock"]) == ("Built", "51")
+assert (matched.status, matched.original["parameters"]) == ("Match", "01")
+try:
+    templates.dispatch("receive", "validate", {})
+except sdk.UnsupportedCapability:
+    pass
+else:
+    raise AssertionError("template recognition must not register receipt validation")
 """
 
 

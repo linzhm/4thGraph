@@ -20,12 +20,18 @@ The existing host may provide the deterministic HASH160 primitive. [WASM ABI][ab
 
 | Wire export | Host call and Foundry use | Request and successful result | Missing context and rejection |
 | --- | --- | --- | --- |
-| `recognize` | `ProjectContract.recognize(parent, vout, pubkey)`. An adapter may use this when handling `receive/validate` or `verify/validate`. | Actual prevout outpoint, amount and lock, plus any protocol-required public key. Returns `Match` and the parameters recognized by the project. The adapter needs separate evidence before returning `ReceiptEvidence`. | Missing output index is a host `MissingContext`. Missing wire amount or prevout fields produces module `MissingContext`. An unrecognized lock returns `NoMatch`. |
+| `recognize` | `ProjectContract.recognize(parent, vout, pubkey)`. Foundry exposes template recognition as `recognize/validate`. | Actual prevout outpoint, amount and lock, plus any protocol-required public key. Returns `Match` and the parameters recognized by the project. The adapter needs separate evidence before returning `ReceiptEvidence`. | Missing output index is a host `MissingContext`. Missing wire amount or prevout fields produces module `MissingContext`. An unrecognized lock returns `NoMatch`. |
 | `prepare_spend` | `ProjectContract.prepare(parent, tx, index, path, pubkey)`. A `transfer/prepare` adapter may compose one or more such calls. | Actual prevout, candidate transaction, input index and approved path. Returns `Prepared` with candidate hash, outpoint, index, path, sighash mode, preimage and digest. The host recomputes the bound material before requesting authorization. | Missing spend context gives `MissingContext`. Unknown paths can be rejected by the approved manifest or module as `UnsupportedPath`. Invalid input or changed candidate binding gives `CandidateMismatch`. |
 | `assemble_unlock` | `ProjectContract.spend(parent, tx, index, path, pubkey, authorize, verify)` invokes it after preparation. A `transfer/assemble` adapter can use the same per-input boundary. | Same candidate and prevout, the original prepared result and externally supplied authorization bytes. Returns `Assembled` and unlock bytes for that input. The host inserts the witness and invokes independent validation. | Recomputed preparation must equal the caller's prepared record. Bad binding or authorization is rejected as `CandidateMismatch` or `InvalidAuthorization`. Independent rejection is host `VerificationFailed`. |
-| `build_lock` (optional) | `ProjectContract.build_lock(template, params)`. An adapter may use it while constructing an output. | Locally approved `profile@template_version` and named, fixed-width hex parameters. Returns `Built` and complete Script hex. The host independently fills the manifest slots and compares the bytes. | An absent declaration or export gives `UnsupportedCapability`. The host selects the template and validates its parameters, and rejects inconsistent module results. |
+| `build_lock` (optional) | `ProjectContract.build_lock(template, params)`. Foundry exposes this as `build_lock/prepare` for an approved template. | Locally approved `profile@template_version` and named, fixed-width hex parameters. Returns `Built` and complete Script hex. The host independently fills the manifest slots and compares the bytes. | An absent declaration or export gives `UnsupportedCapability`. The host selects the template and validates its parameters, and rejects inconsistent module results. |
 | Host validation | `Adapter.dispatch("receive", "validate", request)` and `dispatch("verify", "validate", request)`. | Protocol-native inputs and locally selected proof or chain context. Returns `ReceiptEvidence` for the exact display outpoint. Provenance, inclusion and tip-scoped spend remain separate fields. | Missing operation/phase raises SDK `UnsupportedCapability`. The adapter owns evidence requirements and rejections. |
 | Host receipt planning | `Adapter.prepare_received_output(AcceptedOutput(...))`. | Exact accepted output and selected profile. Returns one of the bound receipt plans below. | A missing planner raises SDK `UnsupportedCapability`. An unmet dependency returns `MissingReceiptPrerequisite`. The host rejects a different profile, a result for a different output or a plan without references. |
+
+The SDK projects template calls as `TemplateResult`, carrying the operation,
+approved protocol/profile/artifact identity, native status and original response.
+Template recognition identifies an output shape. A receipt's validity requires
+the separate validation and evidence path. Constructing a lock covers its Script
+bytes. Issuance still follows its own protocol operation.
 
 Domain operations are richer than individual wire calls. For example, a
 protocol may implement `issue/prepare` with its own issuance policy and
@@ -65,6 +71,8 @@ planning, `prepare_received_output` is a candidate manifest-declared optional
 extension returning a plan only. The current WASM runtime exposes the existing
 v1 exports above. Protocols opt into the host planner only when they supply it.
 [Charter receipt hook][charter]
+
+
 
 ## Verification
 
