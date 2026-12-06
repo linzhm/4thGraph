@@ -21,6 +21,14 @@ Set `FOURTHGRAPH` to the path of the pinned toolchain checkout. Review `summary.
 
 The [logical fixture](lifecycle.cpn.json) follows a single-asset, 70-unit policy. Two approved rights yield 30 and 40 units. Separate splits produce 18 and 27 unit inputs for a distinct-parent merge into 40 and 5. R1 receives 40 and sends 39 to R2 with 1 as change. R2 burns 9 and then 30. The checked-in historical Two-Slot archive uses a separate policy and amounts. Each evidence source keeps its own scope.
 
+## Static Demo-70 profile and evidence sources
+
+The [Demo-70 profile](lifecycle-profile.json) records the historical synthetic policy, ordered input and output roles, and detached receipt public-input layout from [#235](https://github.com/linzhm/4thGraph/pull/235). The canonical policy SHA-256 is `2c4c7508c3e28cf996c3347deeab9cf41984f3540879bb6222a18481f2be643a`, computed over the `policy` member as sorted-key, minified UTF-8 JSON. Its `proof_artifacts.status` remains `blocked`. It is a static reference separate from the archived Two-Slot and current managed policies.
+
+The historical application CLI used [`a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3`](https://github.com/linzhm/4thGraph/commit/a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3). In [the final #235 source](https://github.com/linzhm/4thGraph/commit/46f87cba1bcf8e2ad7dad127323fd8778f18b6c1), both the chain and detached-receipt evidence adapters used [`2c831ea869b9910e8e638273d45167a072554b15`](https://github.com/linzhm/4thGraph/commit/2c831ea869b9910e8e638273d45167a072554b15). Those pins identify their respective historical inputs. The acceptance launcher above retains its existing inputs and behavior.
+
+简体中文：此配置保留历史 Demo-70 合成资产、输入输出槽位和分离式回执公共输入定义。证明制品仍为 blocked。上面两个提交分别对应原 CLI 和共用的链证据／分离凭证适配器；当前验收入口沿用原配置。
+
 ## Red-team review gates
 
 | Gate | Evidence in this slice | Remaining acceptance |
