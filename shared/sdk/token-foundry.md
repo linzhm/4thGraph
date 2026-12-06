@@ -90,6 +90,32 @@ The test checks the host contract and fixture graph with inert responses. Full
 two-adapter measurements require the protocol artifacts and runner support for
 the remaining lifecycle stages.
 
+## Prepare after receive
+
+The readiness check follows the fixture's `cold-receive` and `onward` stages.
+Compare two offline runs of the same protocol profile, received outpoint,
+existing receipt and payment. In the cold control, preparation starts once the
+sender requests the payment. In the hot run, receipt acceptance starts
+background preparation and the material is READY before the sender requests
+payment. The host then prepares the onward send for that exact input. The check
+requires the original receipt identifier and zero regenerations of that receipt.
+
+A provider records receive acceptance, preparation start, material ready, send
+requested, payment fixed and send ready on one monotonic nanosecond clock per
+run. Payment fixed means the sender has determined the exact payment. Send
+ready means the host has valid assembly inputs, including any chain-required
+proof. The timing report keeps settlement proof and detached wallet receipt
+windows separate, with a ready time and post-payment wall time for each. Both
+runs cover the same proof tracks. Unused proof windows are null. Count each
+measured work window's overlap with time after payment is fixed and report the
+elapsed wait from payment fixed to send ready. Work windows can overlap.
+
+Tests use inert traces to check ordering, receipt reuse and time accounting.
+The runner returns `adapter_not_provided` for Charter and Coloroot readiness
+until their measured receipt-to-send paths are supplied. Charter's receipt
+trigger and proving split are tracked in [#228][proof]. Coloroot's are tracked
+in [#247][coloroot].
+
 | Source | Integration point |
 | --- | --- |
 | [Charter rc.5 packaging and release evidence][rc5] | Pinned source `746656d2913c755ee47ab41ccee1183c0b4c52c8`. The direct receipt report is the first projection. |
