@@ -65,30 +65,42 @@ def reproduce(args):
     issue_receipt = args.issue_receipt.resolve(strict=True)
     parent = ParentReceipt(ParentReceiptClaim(BASE, previous, issue.outputs[0]), issue_receipt)
     parent_packet = encode_receipt_packet(issue.serialize(), issue_opening, issue_receipt.read_bytes(), renewed=False)
-    local_material = IncomingReceiptMaterial("receive:wire", received.serialize(), "receive:inclusion", opening)
-    references = (local_material.transaction_ref, local_material.inclusion_ref, "receive:issue-receipt")
     height = opening["height"]
-    headers = {int(h): value for h, value in read(view)["active_header_hashes"].items() if int(h) <= height}
-    verify_lineage_inclusion(received.serialize(), selected, opening, headers.get)
+    headers = {int(h): value for h, value in read(view)["active_header_hashes"].items()}
+    acceptance_height = height - int(args.before_inclusion)
+    inclusion_ref = None if args.before_inclusion else "receive:inclusion"
+    local_material = IncomingReceiptMaterial("receive:wire", received.serialize(), inclusion_ref,
+                                             None if args.before_inclusion else opening)
+    issue_ref = "receive:issue-receipt"
+    references = (local_material.transaction_ref, issue_ref)
+    if inclusion_ref is not None:
+        verify_lineage_inclusion(local_material.raw_tx, selected, opening, headers.get)
+        references = (local_material.transaction_ref, inclusion_ref, issue_ref)
     received_token = open_managed_token(received.outputs[1], policy)
     if received_token is None or (received_token.sats, received_token.holder, received_token.frozen) != (
         6_000, keys.public["review"], False,
     ):
         raise ValueError("unexpected wallet receive under the approved policy")
-    acceptance = receipt_adapter(
-        policy, approved=pin, verifier=verifier, **image_ids, headers=headers, trusted_tip_height=height,
-        trusted_tip_hash=headers[height], expectations={
-            selected.text(): ManagedReceiptExpectation(6_000, keys.public["review"], False),
-            previous.text(): ManagedReceiptExpectation(10_000, keys.public["alice"], False),
-        }, lookup_incoming=lambda output: local_material if output.outpoint == selected.text() else None,
-        lookup_predecessor=lambda outpoint: (references[2], parent_packet) if outpoint == previous.text() else None,
-    )
+
+    def adapter_at(tip_height):
+        active = {block_height: digest for block_height, digest in headers.items() if block_height <= tip_height}
+        return receipt_adapter(
+            policy, approved=pin, verifier=verifier, **image_ids, headers=active, trusted_tip_height=tip_height,
+            trusted_tip_hash=active[tip_height], expectations={
+                selected.text(): ManagedReceiptExpectation(6_000, keys.public["review"], False),
+                previous.text(): ManagedReceiptExpectation(10_000, keys.public["alice"], False),
+            }, lookup_incoming=lambda output: local_material if output.outpoint == selected.text() else None,
+            lookup_predecessor=lambda outpoint: (issue_ref, parent_packet) if outpoint == previous.text() else None,
+        )
+
+    acceptance = adapter_at(acceptance_height)
     accepted = AcceptedOutput(selected.text(), sha256(received.outputs[1].serialize()).hexdigest(), pin.profile_sha256)
     args.output.mkdir(parents=True, exist_ok=False)
     write(args.output / "accepted.json", asdict(accepted))
     accepted_ns = monotonic_ns()
     start = Event()
     events = {}
+    proof = args.output / "pending-receipt.bin"
 
     def prepare(plan):
         if plan != PrepareReceipt(accepted, references):
@@ -97,7 +109,6 @@ def reproduce(args):
             policy=policy, target=selected, transaction=received, parents=(parent,), **image_ids,
         )
         _write_material(args.output, witness, journal, assumptions)
-        proof = args.output / "pending-receipt.bin"
         mode = "prove" if args.prove else "execute"
         target = proof if args.prove else "-"
         with subprocess.Popen(
@@ -111,15 +122,9 @@ def reproduce(args):
             if process.returncode:
                 raise RuntimeError(stderr.strip())
         result = json.loads(stdout)
-        if args.prove:
-            if result.get("status") != "proved_and_verified" or result.get("journal") != journal.hex():
-                raise ValueError("renewal host did not finish the expected receipt")
-            packet = encode_receipt_packet(received.serialize(), opening, proof.read_bytes(), renewed=True)
-            verified = acceptance.dispatch("verify", "validate", {
-                "network": "regtest", "outpoint": selected.text(), "packet": packet,
-            })
-            result["receipt"] = asdict(verified)
-            proof.rename(args.output / "receipt.bin")
+        status = "proved_and_verified" if args.prove else "executed"
+        if result.get("status") != status or result.get("journal") != journal.hex():
+            raise ValueError("renewal host did not finish with the expected journal")
         return result
 
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -130,7 +135,7 @@ def reproduce(args):
             if future.done():
                 future.result()
             raise RuntimeError("receipt worker never started")
-        # Replay the snapshot at receipt height. Only now choose the later spend's funding, destination and fee.
+        # Only now choose the next draft's funding, destination and fee.
         right, _ = incoming(archive, "right")
         with lzma.open(archive / "transactions.json.xz", "rt", encoding="utf-8") as source:
             transactions = json.load(source)
@@ -154,10 +159,19 @@ def reproduce(args):
             raise ValueError("receipt work did not precede construction of the next spend")
         result = {"outpoint": accepted.outpoint, "plan_refs": list(plan.input_refs),
                   "accepted_ns": accepted_ns, **events, "later_spend_constructed_ns": constructed_ns,
+                  "acceptance_header_height": acceptance_height, "inclusion_height": height,
+                  "current_inclusion_at_acceptance": inclusion_ref is not None,
                   "later_spend_candidate": first["candidate"], "revised_spend_candidate": revised["candidate"]}
         write(args.output / "timeline.json", result)
         print("Actual receipt worker started before constructing the later CR04 payment", flush=True)
         result["receipt_worker"] = future.result()
+    if args.prove:
+        packet = encode_receipt_packet(received.serialize(), opening, proof.read_bytes(), renewed=True)
+        verified = adapter_at(height).dispatch("verify", "validate", {
+            "network": "regtest", "outpoint": selected.text(), "packet": packet,
+        })
+        result["receipt_worker"]["receipt"] = asdict(verified)
+        proof.rename(args.output / "receipt.bin")
     write(args.output / "report.json", result)
 
 
@@ -167,6 +181,7 @@ def main():
         parser.add_argument("--" + name.replace("_", "-"), type=Path, required=True)
     for name in ("approved_view_sha256", "approved_base_id", "approved_renewal_id", "approved_verifier_sha256"):
         parser.add_argument("--" + name.replace("_", "-"), required=True)
+    parser.add_argument("--before-inclusion", action="store_true", help="accept the wire before its block is known")
     parser.add_argument("--prove", action="store_true", help="publish a freshly proved and verified receipt")
     reproduce(parser.parse_args())
 

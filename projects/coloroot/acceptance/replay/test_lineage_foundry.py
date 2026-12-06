@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from hashlib import sha256
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -115,6 +116,47 @@ class LineageFoundryTests(unittest.TestCase):
             source = replace(self.incoming, inclusion={**self.incoming.inclusion, "block_hash": "0" * 64})
             self.adapter(lookup_incoming=lambda _: source, lookup_predecessor=lookup).prepare_received_output(self.accepted)
         lookup.assert_not_called()
+
+    def test_plans_finalized_current_transaction_before_it_is_included(self):
+        pending = IncomingReceiptMaterial("in:wire", self.tx.serialize())
+        parent_headers = {height: block for height, block in self.headers.items() if height < 12}
+        adapter = self.adapter(lookup_incoming=lambda _: pending, headers=parent_headers, trusted_tip_height=11,
+                               trusted_tip_hash=parent_headers[11])
+        with patch("lineage_risc0.verify_receipt", side_effect=self.checked_fixture) as verify:
+            selection = adapter.prepare_received_output(self.accepted)
+        self.assertEqual(selection, PrepareReceipt(self.accepted, ("in:wire", "proof:0", "proof:1")))
+        self.assertEqual(verify.call_count, 2)
+
+    def test_pending_current_inclusion_requires_exact_wire_and_output(self):
+        lookup = Mock()
+        pending = IncomingReceiptMaterial("in:wire", self.tx.with_script(0, b"\x51").serialize())
+        with self.assertRaisesRegex(ValueError, "does not match the expected outpoint"):
+            self.adapter(lookup_incoming=lambda _: pending, lookup_predecessor=lookup).prepare_received_output(self.accepted)
+        pending = replace(pending, raw_tx=self.tx.serialize())
+        with self.assertRaisesRegex(ValueError, "exact accepted CR04 output"):
+            self.adapter(lookup_incoming=lambda _: pending, lookup_predecessor=lookup).prepare_received_output(
+                replace(self.accepted, output_sha256="0" * 64),
+            )
+        lookup.assert_not_called()
+
+    def test_inclusion_pair_and_verified_packets_require_their_record(self):
+        for ref, inclusion in ((None, self.incoming.inclusion), ("in:inclusion", None)):
+            with self.subTest(reference=ref), self.assertRaisesRegex(ValueError, "both a local reference"):
+                IncomingReceiptMaterial("in:wire", self.tx.serialize(), ref, inclusion)
+        with self.assertRaisesRegex(ValueError, "an inclusion record"):
+            encode_receipt_packet(self.tx.serialize(), None, b"fixture:current", renewed=True)
+
+        without_inclusion = json.dumps({"transaction": self.tx.serialize().hex(), "proof": b"fixture".hex(),
+                                        "renewed": True}).encode()
+        pending = IncomingReceiptMaterial("in:wire", self.tx.serialize())
+        adapter = self.adapter(lookup_incoming=lambda _: pending, lookup_predecessor=lambda _: ("parent", without_inclusion))
+        with patch("lineage_risc0.verify_receipt") as verify:
+            with self.assertRaisesRegex(ValueError, "requires an inclusion record"):
+                adapter.prepare_received_output(self.accepted)
+            with self.assertRaisesRegex(ValueError, "requires an inclusion record"):
+                adapter.dispatch("verify", "validate", {"network": "regtest", "outpoint": self.accepted.outpoint,
+                                                        "packet": without_inclusion})
+        verify.assert_not_called()
 
     def test_rechecks_cached_proof_without_requesting_other_material(self):
         packet = encode_receipt_packet(self.tx.serialize(), self.incoming.inclusion, b"fixture:current", renewed=True)

@@ -9,7 +9,7 @@ from re import fullmatch
 from tempfile import TemporaryDirectory
 
 from fourthgraph.bsv.script import is_compressed_public_key
-from fourthgraph.bsv.transaction import Outpoint
+from fourthgraph.bsv.transaction import Outpoint, Transaction
 from shared.token_foundry import (
     AcceptedOutput, Adapter, AdapterPin, Inclusion, MissingReceiptPrerequisite, Operation,
     Phase, PrepareReceipt, ReceiptEvidence, ReuseVerifiedReceipt,
@@ -37,12 +37,18 @@ class ManagedReceiptExpectation:
 
 @dataclass(frozen=True)
 class IncomingReceiptMaterial:
-    """Locally resolved wire transaction and inclusion data for one receipt job."""
+    """Locally resolved wire transaction and optional current inclusion data."""
 
     transaction_ref: str
     raw_tx: bytes
-    inclusion_ref: str
-    inclusion: Mapping
+    inclusion_ref: str | None = None
+    inclusion: Mapping | None = None
+
+    def __post_init__(self):
+        if self.inclusion_ref is None and self.inclusion is None:
+            return
+        if not isinstance(self.inclusion_ref, str) or not self.inclusion_ref.strip() or not isinstance(self.inclusion, Mapping):
+            raise ValueError("current inclusion requires both a local reference and an inclusion record")
 
 
 def _verifier_digest(verifier: Risc0Verifier) -> str:
@@ -86,6 +92,8 @@ def _decode_packet(packet):
     data = json.loads(packet)
     if not isinstance(data, dict) or type(data.get("renewed")) is not bool:
         raise ValueError("expected an explicit CR04 receipt kind")
+    if not isinstance(data.get("inclusion"), Mapping):
+        raise ValueError("a CR04 receipt packet requires an inclusion record")
     return _packet_bytes(data["transaction"]), data["inclusion"], _packet_bytes(data["proof"]), data["renewed"]
 
 
@@ -98,9 +106,9 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
                     lookup_predecessor: Callable[[str], tuple[str, bytes] | None] | None = None) -> Adapter:
     """Verify regtest receipts and opt into reuse or preparation from local data.
 
-    Preparation references list the exact incoming wire and inclusion record,
-    followed by verified predecessor packets in actual colored input order.
-    The host uses those references to execute the receipt job for this output.
+    Preparation references list the exact incoming wire, then the inclusion
+    record if available and the verified predecessor packets in actual colored
+    input order. The host uses those references to execute the receipt job.
     """
     active = dict(headers)
     expected = dict(expectations)
@@ -119,16 +127,21 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
             raise ValueError("no locally approved expectation for the selected CR04 outpoint")
         return point, expectation
 
-    def included_output(point, raw_tx, inclusion):
+    def resolve_output(point, raw_tx, inclusion):
         if type(raw_tx) is not bytes or len(raw_tx) > MAX_TX_BYTES:
             raise ValueError("received transaction exceeds the CR04 proof profile")
-        tx = verify_lineage_inclusion(raw_tx, point, inclusion, active.get)
-        if inclusion["height"] > trusted_tip_height:
-            raise ValueError("inclusion is beyond the locally approved tip")
+        if inclusion is None:
+            tx = Transaction.parse(raw_tx)
+            if tx.txid_wire() != point.txid or not 0 <= point.vout < len(tx.outputs):
+                raise ValueError("incoming transaction does not match the expected outpoint")
+        else:
+            tx = verify_lineage_inclusion(raw_tx, point, inclusion, active.get)
+            if inclusion["height"] > trusted_tip_height:
+                raise ValueError("inclusion is beyond the locally approved tip")
         output = tx.outputs[point.vout]
         token = open_managed_token(output, policy)
         if token is None:
-            raise ValueError("included output is not a token under the approved CR04 policy")
+            raise ValueError("selected output is not a token under the approved CR04 policy")
         return tx, output, ManagedReceiptExpectation(token.sats, token.owner_key, token.frozen)
 
     def verify_packet(point, expectation, data):
@@ -173,7 +186,7 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
             return MissingReceiptPrerequisite(output, (f"local:cr04-incoming:{output.outpoint}",))
         if not isinstance(incoming, IncomingReceiptMaterial):
             raise ValueError("expected locally resolved CR04 incoming receipt material")
-        tx, selected, actual = included_output(point, incoming.raw_tx, incoming.inclusion)
+        tx, selected, actual = resolve_output(point, incoming.raw_tx, incoming.inclusion)
         if actual != expectation or sha256(selected.serialize()).hexdigest() != output.output_sha256:
             raise ValueError("incoming transaction differs from the exact accepted CR04 output")
         points = tuple(Outpoint(item.txid, item.vout) for item in tx.inputs)
@@ -193,10 +206,12 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
                         for item, value in zip(predecessors, packets, strict=True) if value is None)
         if missing:
             return MissingReceiptPrerequisite(output, missing)
-        claims, references = [], [incoming.transaction_ref, incoming.inclusion_ref]
+        claims, references = [], [incoming.transaction_ref]
+        if incoming.inclusion_ref is not None:
+            references.append(incoming.inclusion_ref)
         for parent, (ref, packet) in zip(predecessors, packets, strict=True):
             data = _decode_packet(packet)
-            _, parent_output, parent_state = included_output(parent, data[0], data[1])
+            _, parent_output, parent_state = resolve_output(parent, data[0], data[1])
             verify_packet(parent, parent_state, data)
             claims.append(ParentReceiptClaim(RECURSIVE if data[3] else BASE, parent, parent_output))
             references.append(ref)

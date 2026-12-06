@@ -190,6 +190,12 @@ outgoing candidates before waiting for the prover result. The renewal journal
 uses the received output. The settlement proof for a later payment uses the
 actual inputs and outputs of that later candidate.
 
+Pass `--before-inclusion` to replay acceptance from the previous block tip,
+with no inclusion record for the current transaction in the job. With the
+actual predecessor receipt already confirmed, the same journal is available
+from the finalized incoming wire. The final `--prove` receipt is published
+after verifying the separate inclusion evidence with an updated chain view.
+
 ## CR05 fresh verifier control
 
 The successor Forth locks authenticate the full zero-satoshi verifier output
