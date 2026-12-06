@@ -184,10 +184,18 @@ def load_evidence_adapter(checkout, module):
     return result
 
 
-def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest):
+def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest, *, proof_view=None):
+    profile = json.loads((ROOT / "lifecycle-profile.json").read_bytes())
     sys.path.insert(0, str(toolchain / "src"))
     try:
         from lifecycle_profile import assemble, check_declarations
+
+        if proof_view:
+            from proof_view_fixture import check_proof_view
+
+            receipt = check_proof_view(*proof_view, policy=profile["policy"])
+            receipt["fixture_sha256"] = sha256((ROOT / "proof_view_fixture.py").read_bytes()).hexdigest()
+            write_json(output / "proof-view.json", receipt)
 
         evidence = regtest = None
         if isolated_regtest:
@@ -203,7 +211,6 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
     finally:
         sys.path.pop(0)
 
-    profile = json.loads((ROOT / "lifecycle-profile.json").read_bytes())
     model = json.loads((ROOT / "lifecycle.cpn.json").read_bytes())
     cases = json.loads((ROOT / "cases.json").read_bytes())
     check_declarations(profile, model, cases)
@@ -229,11 +236,17 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
             "merge must consume both actual transfer results in order")
     result["scope"] = ("isolated regtest, input authorization Script and application accounting" if regtest else
                        "synthetic transactions, input authorization Script and application accounting")
+    if proof_view:
+        result["proof_view_experiment"] = {"report": "proof-view.json", "status": receipt["status"],
+                                           "scope": receipt["scope"]}
     write_json(output / "demo-profile.json", result)
     write_human_summary(output, result)
-    return {"policy_sha256": result["policy_sha256"], "scope": result["scope"],
-            "path": "demo-profile.json", "outstanding_units": result["outstanding_units"],
-            "proof": result["proof"]["status"], "node": result["node"]}
+    summary = {"policy_sha256": result["policy_sha256"], "scope": result["scope"],
+               "path": "demo-profile.json", "outstanding_units": result["outstanding_units"],
+               "proof": result["proof"]["status"], "node": result["node"]}
+    if proof_view:
+        summary["proof_view_experiment"] = result["proof_view_experiment"]
+    return summary
 
 
 def write_human_summary(output, profile):
@@ -253,10 +266,14 @@ def write_human_summary(output, profile):
         lines.append(f"R1 and R2 used separate fixture stores. Chain scope is {profile['chain_view']['scope']}.")
     if profile["bootstrap_admission"]:
         lines.append("The isolated BSV node admitted and mined every main fixture transaction.")
+    if "proof_view_experiment" in profile:
+        lines.extend(["", "The optional inert proof-view check passed. See `proof-view.json` for the unchanged "
+                      "ForkID ALL view, changed wire identities, and input and output controls. "
+                      "The evidence covers host ABI and serialization. Token Script authentication remains pending."])
     (output / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False):
+def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False, *, proof_view=None):
     def git(*arguments):
         return subprocess.check_output(["git", "-C", str(toolchain), *arguments], text=True).strip()
 
@@ -281,7 +298,8 @@ def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_
         "fixture_sha256": {name: sha256((ROOT / name).read_bytes()).hexdigest() for name in sources},
         "model": check_model(toolchain, output),
         "conservation": check_conservation(toolchain, output),
-        "demo_profile": replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest),
+        "demo_profile": replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest,
+                                            proof_view=proof_view),
         "archived_path": check_archived_path(toolchain, output),
         "archived_actions": replay_archived_actions(toolchain, output, archive_bytes),
         "application_release": "pending",
@@ -307,10 +325,15 @@ def main():
     parser.add_argument("--proof-toolchain", type=Path, help="same dev checkout as --chain-toolchain")
     parser.add_argument("--isolated-regtest", action="store_true",
                         help="admit the fixture through the existing peerless regtest launcher")
+    parser.add_argument("--proof-view-package", type=Path, help="four-input test-only ABI v1 manifest for the inert probe")
+    parser.add_argument("--proof-view-package-sha256", help="independently pinned digest of the test manifest")
     args = parser.parse_args()
+    if (args.proof_view_package is None) != (args.proof_view_package_sha256 is None):
+        parser.error("--proof-view-package and --proof-view-package-sha256 must be supplied together")
+    proof_view = (args.proof_view_package.resolve(), args.proof_view_package_sha256) if args.proof_view_package else None
     try:
         result = run(args.toolchain.resolve(), args.output.resolve(), args.chain_toolchain,
-                     args.proof_toolchain, args.isolated_regtest)
+                     args.proof_toolchain, args.isolated_regtest, proof_view=proof_view)
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
