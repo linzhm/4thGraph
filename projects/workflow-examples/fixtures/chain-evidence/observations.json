@@ -1,0 +1,9 @@
+{
+  "network": "synthetic",
+  "outpoints": {
+    "e281b12c2756775b5d604a9c2270b50c302df5430be9a2774d1d13689e0cd14c:1": "unspent"
+  },
+  "schema_version": 1,
+  "source": "fixture-observer",
+  "tip": "85db2dd7f76251074d5902adc996fbd67b754bdd03ae7318c9e9881e31c8f7ef"
+}
