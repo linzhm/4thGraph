@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 
 from lifecycle import integer, public_key, select_parent, wire
+from operator_values import FEE_FROM_TOKEN_SATS
 from proof_lineage import ACTIVE_STATE, BURN_DOMAIN, MANAGED_STATE, MAX_UINT32, POLICY_SCHEMA, parse_outpoint, token_state
 from shared.chain_gang import validate_at_heights
 from shared.pushtx import PUBLIC
@@ -18,7 +19,6 @@ FIELDS = ("policy_hash_hi128", "policy_hash_lo128", "forkid_all_digest_hi128", "
 # Affine proof and residue, G1 cofactor preimages, and the claimed folded VK point.
 PROOF_PACKET_BYTES = (8 + 12 + 4 + 2) * 48
 VERIFIER_SATS = 1000
-FEE_FROM_TOKEN_SATS = 100
 CHANGE_SATS = 1200
 SIGHASH = bytes([FORKID | SIGHASH_ALL])
 SEPARATOR = asm("OP_CODESEPARATOR")

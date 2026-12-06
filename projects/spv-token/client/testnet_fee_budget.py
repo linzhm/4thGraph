@@ -3,9 +3,7 @@
 from hashlib import sha256
 import json
 
-from lifecycle import integer
-from managed_lifecycle import FEE_FROM_TOKEN_SATS
-from testnet_rpc import fee_at_floor
+from operator_values import FEE_FROM_TOKEN_SATS, fee_at_floor, integer
 
 
 MAX_SATOSHIS = 2_100_000_000_000_000

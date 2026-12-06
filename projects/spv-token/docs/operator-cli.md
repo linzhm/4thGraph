@@ -252,6 +252,35 @@ The separate `testnet-arcade` command uses the BSV Association Testnet endpoint 
 
 `submit-fixture` runs entirely offline against in-process responses. It makes a BRC-30 Extended Format request from an unsigned, zero-value fixture with a false source lock. The envelope is `POST /tx` with `application/octet-stream`. Each input carries the value and lock of its exact source output. The adapter checks the txid in the acknowledgment and status against the standard transaction serialization. The fixture records each request and marks `public_post` as `not_run`. Public transport supports only the two read operations. [BRC-30](https://github.com/bsv-blockchain/BRCs/blob/master/transactions/0030.md)
 
+### Run the BSV Desktop funding demo
+
+Keep BSV Desktop open and unlocked on **BSV Testnet**. Run the CLI on the same machine. The demo uses the documented BRC-100 JSON interface at `http://localhost:3321`. The wallet may ask you to grant read access for `localhost`. The Desktop route needs Python and the pure-Python `ecdsa` package. First run the offline fixture with inert wallet responses to produce the unsigned staging plan.
+
+```sh
+python projects/spv-token/client/build_cli.py --output "$working/spv-token.pyz"
+python -m pip install ecdsa==0.19.2
+python "$working/spv-token.pyz" testnet-desktop fixture --output desktop-fixture.json
+```
+
+Set `TXID` and `VOUT` to the funding transaction and the output controlled by Desktop. Save the raw parent transaction as hex from your Testnet explorer. The demo recomputes the txid and compares the exact amount and P2PKH lock with the wallet's spendable-output view. A wallet observation leaves chain inclusion unchecked.
+
+```sh
+curl --fail --silent --show-error "https://api.whatsonchain.com/v1/bsv/test/tx/$TXID/hex" -o funding-parent.hex
+python "$working/spv-token.pyz" testnet-desktop inspect \
+  --outpoint "$TXID:$VOUT" --parent-hex funding-parent.hex --output desktop-funding.json
+```
+
+Use the rc.5 managed measurements and the selected Testnet node's preflight report to prepare an unsigned staging transaction. An explicit `--satoshis-per-kb` can replace `--preflight`. The preview derives the staging public key on Desktop and shows the anchor and verifier funding allocations, reserve, fee, unsigned bytes and ForkID ALL digest. It returns the reserve to the funding output's original lock.
+
+```sh
+python "$working/spv-token.pyz" testnet-desktop prepare-setup \
+  --outpoint "$TXID:$VOUT" --parent-hex funding-parent.hex \
+  --evidence managed/continuing-proof-report.json --preflight node-preflight.json \
+  --output desktop-setup.json
+```
+
+The demo stops at the unsigned funding setup. Its receipt records `signing` and `broadcast` as `not_run`. A later wallet or external signer must produce and validate the intended signed transaction before public submission. Use the independently selected chain for confirmation. [BSV Desktop interface](https://bsvblockchain.com/docs/sdk/typescript/wallet-client/) · [Testnet #233](https://github.com/linzhm/4thGraph/issues/233)
+
 ## 简体中文
 
 `spv-token` 可从仓库直接运行，也可打成独立可执行包。上面的 `demo --export` 复放 9 个归档动作，按原字节重新组装，并导出每个动作的策略、意图、签名、证明和收款凭证。新交易用 `prepare` 生成给签名器和出证器的请求，再用 `assemble` 检查全部输入和输出。测试网模式通过本机验证节点核对采用链和精确出点，公共链联测结果由 #233 单独验收。

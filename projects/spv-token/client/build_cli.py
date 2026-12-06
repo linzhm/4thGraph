@@ -15,6 +15,9 @@ sys.path[:0] = [str(archive / path) for path in (
     project + "client", "", project + "reference", project + "recursion",
     "projects/groth16/reference",
 )]
+if sys.argv[1:2] == ["testnet-desktop"]:
+    from testnet_desktop import main
+    raise SystemExit(main(sys.argv[2:]))
 from spv_token_cli import main
 raise SystemExit(main(ArchivePath(archive, project)))
 """

@@ -5,6 +5,7 @@ from hashlib import sha256
 
 from burn_receipt import BurnReceipt
 from mint_events import compressed_key
+from operator_values import integer, public_key, wire
 from prepared_lifecycle import Action, Policy, Previous
 from prepared_lifecycle_wire import ACTIVE, BURN, FREEZE, FROZEN, ISSUANCE, MINT, TRANSFER, UNFREEZE, State
 from shared.chain_gang import validate_at_heights
@@ -18,25 +19,6 @@ ACTIONS = {"issue": MINT, "transfer": TRANSFER, "freeze": FREEZE, "unfreeze": UN
 STATE_KINDS = {"active": ACTIVE, "frozen": FROZEN}
 POLICY_SCHEMA = "spv-token.two-slot-policy/1"
 PROOF_SCHEMA = "spv-token.two-slot-proving-request/1"
-
-
-def wire(value, size=None):
-    if not isinstance(value, str) or any(c not in "0123456789abcdefABCDEF" for c in value):
-        raise ValueError("expected hexadecimal data")
-    result = bytes.fromhex(value)
-    if size is not None and len(result) != size:
-        raise ValueError(f"expected {size} bytes of hexadecimal data")
-    return result
-
-
-def integer(value, *, minimum=0, maximum=(1 << 64) - 1):
-    if type(value) is not int or not minimum <= value <= maximum:
-        raise ValueError(f"expected an integer between {minimum} and {maximum}")
-    return value
-
-
-def public_key(value):
-    return compressed_key(wire(value, 33))
 
 
 def coin(value, *, active_only=False):
