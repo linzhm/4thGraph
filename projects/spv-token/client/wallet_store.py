@@ -8,7 +8,7 @@ import sqlite3
 from lifecycle import integer, wire
 from managed_lifecycle import ManagedPrepared
 from proof_lineage import ACTIVE_STATE, MANAGED_STATE, parse_outpoint, verify_lineage
-from shared.transaction import Transaction, hash256
+from shared.transaction import Output, Transaction, hash256
 from spv_payment import RegtestHeaderChain
 from wallet_receipt import BlockInclusion
 
@@ -40,18 +40,32 @@ def import_coin(path, policy, expectation, requests):
     outpoint = verified["outpoint"]
     # Store the selected policy and original receipt once, after verification.
     record = {"policy": policy, "expectation": {**expectation, "outpoint": outpoint}, "requests": requests}
+    return save_receipt(path, record, verified)
+
+
+def import_recursive_coin(path, policy, expectation, evidence, approval, verifier):
+    from recursive_receipt import verify_recursive
+
+    verified = verify_recursive(policy, expectation, evidence, approval, verifier)
+    record = {"policy": policy, "expectation": {**expectation, "outpoint": verified["outpoint"]},
+              "recursive": evidence}
+    return save_receipt(path, record, verified)
+
+
+def save_receipt(path, record, verified):
+    outpoint = verified["outpoint"]
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS token_receipts(outpoint TEXT PRIMARY KEY, receipt TEXT NOT NULL) WITHOUT ROWID")
         added = db.execute("INSERT INTO token_receipts VALUES (?, ?) ON CONFLICT(outpoint) DO NOTHING",
                            (outpoint, canonical(record))).rowcount == 1
         if not added:
             saved, = db.execute("SELECT receipt FROM token_receipts WHERE outpoint = ?", (outpoint,)).fetchone()
-            if json.loads(saved)["policy"] != policy:
+            if json.loads(saved)["policy"] != record["policy"]:
                 raise ValueError("the wallet already has this outpoint under a different local policy")
     return {**verified, "wallet_import": "added" if added else "already_known"}
 
 
-def load_coin(path, outpoint):
+def load_coin(path, outpoint, *, approval=None, verifier=None):
     outpoint = normalize_outpoint(outpoint)
     if not path.is_file():
         raise ValueError("wallet database does not exist")
@@ -66,7 +80,14 @@ def load_coin(path, outpoint):
     if row is None:
         raise ValueError("exact token outpoint is not in this wallet")
     record = json.loads(row[0])
-    verified = checked_receipt(record["policy"], record["expectation"], record["requests"])
+    if "recursive" in record:
+        from recursive_receipt import verify_recursive
+
+        if approval is None or verifier is None:
+            raise ValueError("restore this recursive receipt with its locally selected approval and verifier")
+        verified = verify_recursive(record["policy"], record["expectation"], record["recursive"], approval, verifier)
+    else:
+        verified = checked_receipt(record["policy"], record["expectation"], record["requests"])
     if verified["outpoint"] != outpoint:
         raise ValueError("stored receipt does not match the wallet outpoint")
     return record, verified
@@ -200,7 +221,41 @@ def chain_status(verified, view):
             "observed_tip": {"height": len(block_ids) - 1, "block_hash": tip_hash}}
 
 
+def recursive_chain_status(record, verified, view, node):
+    if node is None:
+        if view is not None:
+            opening = record["recursive"]["inclusion"]
+            branch = {key: opening[key] for key in ("index", "leaf_count", "siblings")}
+            return chain_status(verified, {**view, "proof": {**branch, "block_hash": verified["receipt_block"]}})
+        return {**chain_status(verified, None), "inclusion": "verified", "included_height": verified["included_height"]}
+    if view is not None or node.network != verified["network"]:
+        raise ValueError("select the matching regtest node as the single chain source")
+    height = verified["included_height"]
+    block_hash = verified["receipt_block"]
+    if height > node.height or node.block_at(height) != block_hash:
+        raise ValueError("recursive receipt block is outside the node's adopted chain")
+    txid, vout = parse_outpoint(verified["outpoint"])
+    row = node.rpc("gettxout", txid[::-1].hex(), vout, True)
+    available = row is not None and wire(row["bestblock"], 32).hex() == node.tip
+    if available:
+        from managed_testnet import node_amount
+
+        output = Output(node_amount(row["value"]), wire(row["scriptPubKey"]["hex"]))
+        if sha256(output.serialize()).hexdigest() != verified["output_sha256"]:
+            raise ValueError("node output does not match the recursive receipt")
+    node.ensure_tip()
+    return {**node.report(), "inclusion": "verified", "included_height": height,
+            "confirmation": "threshold_met", "confirmations": node.height - height + 1,
+            "current_spend": "unspent" if available else "unknown",
+            "observation_source": "validating-node-gettxout" if available else None,
+            "spendable_at_selected_tip": available and not verified["frozen"]}
+
+
 def wallet_chain_status(record, verified, view, *, node=None, receipt=None, spending=None):
+    if "recursive" in record:
+        if receipt is not None or spending is not None:
+            raise ValueError("the recursive record supplies its own inclusion opening")
+        return recursive_chain_status(record, verified, view, node)
     if node is None:
         if receipt is not None or spending is not None:
             raise ValueError("live wallet evidence requires the selected testnet node")
@@ -214,15 +269,16 @@ def wallet_chain_status(record, verified, view, *, node=None, receipt=None, spen
     return live_chain_status(node, verified, raw, receipt, spending)
 
 
-def show_coin(path, outpoint, view=None, *, node=None, receipt=None, spending=None):
-    record, verified = load_coin(path, outpoint)
+def show_coin(path, outpoint, view=None, *, node=None, receipt=None, spending=None, approval=None, verifier=None):
+    record, verified = load_coin(path, outpoint, approval=approval, verifier=verifier)
     return {**verified, **wallet_chain_status(record, verified, view, node=node, receipt=receipt, spending=spending)}
 
 
-def prepare_payment(path, outpoint, request, *, view=None, offline_preview=False, node=None, receipt=None, spending=None):
+def prepare_payment(path, outpoint, request, *, view=None, offline_preview=False, node=None, receipt=None, spending=None,
+                    approval=None, verifier=None, token_parent=None):
     if offline_preview and (view is not None or node is not None):
         raise ValueError("an offline wallet preview uses no chain view")
-    record, verified = load_coin(path, outpoint)
+    record, verified = load_coin(path, outpoint, approval=approval, verifier=verifier)
     result = {**verified, **wallet_chain_status(record, verified, view, node=node, receipt=receipt, spending=spending)}
     if verified.get("frozen"):
         raise ValueError("a frozen wallet output cannot be transferred")
@@ -230,8 +286,22 @@ def prepare_payment(path, outpoint, request, *, view=None, offline_preview=False
         raise ValueError("wallet transfer requires confirmed, unspent evidence at the selected tip")
     if "token" in request:
         raise ValueError("the token input is selected from the stored wallet receipt")
-    _, vout = parse_outpoint(verified["outpoint"])
-    token = {"transaction": record["requests"][-1]["transaction_hex"], "vout": vout}
+    txid, vout = parse_outpoint(verified["outpoint"])
+    if "recursive" in record:
+        if not offline_preview and node is None:
+            raise ValueError("recursive preparation requires a validating node to check both inputs at the same tip")
+        if token_parent is None:
+            raise ValueError("recursive preparation requires the exact signed token parent transaction")
+        parent = Transaction.parse(token_parent)
+        if (parent.txid_wire() != txid or vout >= len(parent.outputs)
+                or sha256(parent.outputs[vout].serialize()).hexdigest() != verified["output_sha256"]):
+            raise ValueError("signed token parent does not match the recursively verified outpoint and output")
+        token_raw = token_parent.hex()
+    else:
+        if token_parent is not None:
+            raise ValueError("the wallet already holds the signed token parent from its replay")
+        token_raw = record["requests"][-1]["transaction_hex"]
+    token = {"transaction": token_raw, "vout": vout}
     intent = {**request, "token": token}
     prepared = ManagedPrepared.build(record["policy"], "transfer", intent)
     if node is not None:

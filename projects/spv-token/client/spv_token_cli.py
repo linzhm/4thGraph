@@ -28,6 +28,17 @@ def write(path, value):
 
 
 def live_wallet_arguments(args):
+    if args.recursive_approval:
+        if args.receipt or args.spending_proof:
+            raise ValueError("the recursive wallet uses its stored receipt and inclusion opening")
+        endpoint, cookie, checkpoint = args.rpc_url, args.cookie, args.checkpoint
+        if not any((endpoint, cookie, checkpoint)):
+            return {}
+        if not all((endpoint, cookie, checkpoint)) or args.chain_view or getattr(args, "offline_preview", False):
+            raise ValueError("live recursive wallet checks require one RPC URL, cookie and locally selected checkpoint")
+        from testnet_rpc import SelectedNode
+
+        return {"node": SelectedNode(endpoint, cookie, read(checkpoint), network="regtest")}
     inputs = args.receipt, args.checkpoint, args.rpc_url, args.cookie
     if not any(inputs) and args.spending_proof is None:
         return {}
@@ -165,13 +176,16 @@ def main(project):
     for flag in ("policy", "expect"):
         store.add_argument(f"--{flag}", type=Path, required=True)
     store.add_argument("--spend-request", type=Path, action="append", required=True, help="repeat with each parent before its spend")
+    recursive = wallet_commands.add_parser("import-recursive", help="verify a portable managed Demo-70 receipt")
+    for flag in ("policy", "expect", "proof", "inclusion", "checkpoint", "recursive-approval", "recursive-verifier"):
+        recursive.add_argument(f"--{flag}", type=Path, required=True)
     checkpoint = wallet_commands.add_parser("checkpoint", help="retain a verified exact outpoint in this wallet")
     renew = wallet_commands.add_parser("renew", help="verify a direct successor from this wallet's parent checkpoints")
     for flag in ("policy", "expect", "spend-request"):
         renew.add_argument(f"--{flag}", type=Path, required=True)
     show = wallet_commands.add_parser("show", help="restore a token receipt and display separate chain evidence")
     onward = wallet_commands.add_parser("prepare", help="prepare a payment from the restored token outpoint")
-    for operation in (store, checkpoint, renew, show, onward):
+    for operation in (store, recursive, checkpoint, renew, show, onward):
         operation.add_argument("--db", type=Path, required=True)
         operation.add_argument("--output", type=Path)
     for operation in (checkpoint, show, onward):
@@ -179,15 +193,16 @@ def main(project):
     show_source = show.add_mutually_exclusive_group()
     show_source.add_argument("--chain-view", type=Path)
     show_source.add_argument("--receipt", type=Path, help="inclusion receipt for the configured Testnet node")
-    source = onward.add_mutually_exclusive_group(required=True)
+    source = onward.add_mutually_exclusive_group()
     source.add_argument("--chain-view", type=Path)
     source.add_argument("--receipt", type=Path, help="inclusion receipt for the configured Testnet node")
     source.add_argument("--offline-preview", action="store_true")
     for operation in (show, onward):
-        for flag in ("checkpoint", "cookie", "spending-proof"):
+        for flag in ("checkpoint", "cookie", "spending-proof", "recursive-approval", "recursive-verifier"):
             operation.add_argument(f"--{flag}", type=Path)
         operation.add_argument("--rpc-url")
     onward.add_argument("--intent", type=Path, required=True)
+    onward.add_argument("--token-parent", type=Path, help="binary signed token transaction for a recursive receipt")
     demo = commands.add_parser("demo", help="replay the archived nine-action Two-Slot lifecycle")
     demo.add_argument("--archive", type=Path, default=project / "fixtures/two-slot-lifecycle-regtest")
     demo.add_argument("--rebuild", action="store_true", help="reassemble all nine transactions with archived proofs")
@@ -301,23 +316,35 @@ def main(project):
                         status = 1
             result["engine"] = engine
         elif args.command == "wallet":
-            from wallet_store import checkpoint_coin, import_coin, prepare_payment, renew_coin, show_coin
+            from wallet_store import checkpoint_coin, import_coin, import_recursive_coin, prepare_payment, renew_coin, show_coin
 
             engine = pinned_engine()
             if args.wallet_command == "import":
                 result = import_coin(args.db, read(args.policy), read(args.expect), [read(p) for p in args.spend_request])
+            elif args.wallet_command == "import-recursive":
+                from recursive_receipt import proof_data
+
+                evidence = {"proof": proof_data(args.proof), "inclusion": read(args.inclusion), "checkpoint": read(args.checkpoint)}
+                result = import_recursive_coin(args.db, read(args.policy), read(args.expect), evidence,
+                                               read(args.recursive_approval), args.recursive_verifier)
+                result.update(inclusion="verified", confirmations=None, current_spend="unknown")
             elif args.wallet_command == "checkpoint":
                 result = checkpoint_coin(args.db, args.outpoint)
             elif args.wallet_command == "renew":
                 result = renew_coin(args.db, read(args.policy), read(args.expect), read(args.spend_request))
             else:
+                if bool(args.recursive_approval) != bool(args.recursive_verifier):
+                    raise ValueError("provide both the recursive verifier and its local approval")
+                backend = {"approval": read(args.recursive_approval), "verifier": args.recursive_verifier} if args.recursive_approval else {}
                 view = read(args.chain_view) if args.chain_view else None
                 live = live_wallet_arguments(args)
                 if args.wallet_command == "show":
-                    result = show_coin(args.db, args.outpoint, view, **live)
+                    result = show_coin(args.db, args.outpoint, view, **live, **backend)
                 else:
                     result = prepare_payment(args.db, args.outpoint, read(args.intent), view=view,
-                                             offline_preview=args.offline_preview, **live)
+                                             offline_preview=args.offline_preview,
+                                             token_parent=args.token_parent.read_bytes() if args.token_parent else None,
+                                             **live, **backend)
             result["engine"] = engine
         elif args.command == "demo":
             result = run_demo(args.archive, rebuild=args.rebuild, export=args.export)
