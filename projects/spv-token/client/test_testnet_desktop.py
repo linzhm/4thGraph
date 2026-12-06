@@ -17,7 +17,7 @@ from shared.token_activity import WalletOutput, transaction_activity
 from shared.token_foundry import Inclusion, ReceiptEvidence
 from shared.transaction import Input, Output, Transaction
 from spv_token_cli import main
-from testnet_desktop import inspect_snapshot, preview
+from testnet_desktop import inspect_snapshot, preview, preview_setup
 
 
 ARCHIVE = Path(__file__).resolve().parents[1] / "fixtures/two-slot-lifecycle-regtest"
@@ -91,6 +91,90 @@ class DesktopSnapshotTests(unittest.TestCase):
             self.inspect()
         pages["1"] = {"totalOutputs": 2, "outputs": [self.row]}
         self.assertEqual(self.inspect()["funding"]["outpoint"], self.outpoint)
+
+
+class DesktopSetupPreviewTests(unittest.TestCase):
+    def setUp(self):
+        self.source_lock = p2pkh(bytes.fromhex(PUBLIC))
+        self.capital_key = "03" + PUBLIC[2:]
+        self.parent = Transaction((Input(b"\x47" * 32, 0),), (Output(20_000, self.source_lock),))
+        profile = {"id": "demo-70-issued-proof-managed-p2pkh-budget-v1", "approval": "test-only",
+                   "previous_satoshis": 3_000, "proof_funding_satoshis": 200_000}
+        paths = ("first-payment", "freeze-carol", "unfreeze-carol", "restored-holder-transfer")
+        self.measured = {
+            "profile": profile,
+            "profile_sha256": sha256(json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "chain_inclusion": "isolated-regtest-confirmed",
+            "operator_operations": {path: {} for path in paths},
+            "node": {"transactions": {
+                "setup": {"bytes": 500}, "issuance-anchor": {"bytes": 100},
+                "genesis-right": {"bytes": 200}, "authorized-mint": {"bytes": 300},
+                **{f"proof-funding-{i + 1}": {"bytes": 400} for i in range(len(paths))},
+                **{path: {"bytes": 500, "fee_satoshis": 200_100} for path in paths},
+            }},
+        }
+
+    def prepare(self, *, max_budget=8_500, margin=100):
+        return preview_setup(f"{self.parent.txid()}:0", self.parent.serialize(), self.capital_key, self.measured,
+                             rate=1_000, margin=margin, max_budget=max_budget)
+
+    def test_cli_preserves_budget_allocation_order_and_exact_parent(self):
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            measurements, parent, report = (folder / filename for filename in ("budget.json", "parent.hex", "out.json"))
+            measurements.write_text(json.dumps(self.measured), encoding="utf-8")
+            parent.write_text(self.parent.serialize().hex(), encoding="ascii")
+            args = ["spv-token", "testnet-desktop", "prepare-setup", "--outpoint", f"{self.parent.txid()}:0",
+                    "--parent-hex", str(parent), "--measurements", str(measurements), "--output", str(report),
+                    "--capital-public-key", self.capital_key, "--satoshis-per-kb", "1000",
+                    "--size-margin-bytes", "100", "--max-budget-satoshis", "8500"]
+            with patch("sys.argv", args), patch("testnet_desktop.DesktopWallet",
+                                                side_effect=AssertionError("no wallet transport")):
+                self.assertEqual(main(folder), 0)
+            result = json.loads(report.read_text(encoding="utf-8"))
+
+        candidate = Transaction.parse(bytes.fromhex(result["unsigned_transaction"]))
+        capital_lock = p2pkh(bytes.fromhex(self.capital_key))
+        marker = b"SPV Token Demo-70 managed testnet"
+        self.assertEqual(candidate.inputs, (Input(self.parent.txid_wire(), 0),))
+        self.assertEqual(candidate.outputs, (Output(3900, capital_lock), *((Output(1000, capital_lock),) * 4),
+                                             Output(11_500, self.source_lock),
+                                             Output(0, b"\x00\x6a" + bytes([len(marker)]) + marker)))
+        self.assertEqual([out["role"] for out in result["outputs"]], [
+            "anchor-capital", "verifier-capital-1", "verifier-capital-2",
+            "verifier-capital-3", "verifier-capital-4", "wallet-reserve", "marker",
+        ])
+        self.assertEqual([out["vout"] for out in result["outputs"]], list(range(7)))
+        self.assertEqual(result["debit_satoshis"], 8500)
+        self.assertEqual(result["fee_satoshis"], 600)
+        self.assertEqual(self.parent.outputs[0].value - sum(o.value for o in candidate.outputs), 600)
+        self.assertEqual(result["max_signed_bytes"], len(candidate.with_script(0, bytes(140)).serialize()))
+        self.assertEqual((result["chain_inclusion"], result["current_spend"]), ("unchecked", "unknown"))
+
+    def test_rejects_above_cap_and_requires_positive_reserve(self):
+        with self.assertRaisesRegex(ValueError, "exceed the explicit budget"):
+            self.prepare(max_budget=8_499)
+        self.parent = replace(self.parent, outputs=(Output(8500, self.source_lock),))
+        with self.assertRaisesRegex(ValueError, "positive reserve"):
+            self.prepare()
+
+    def test_rejects_fee_below_candidate_size_estimate(self):
+        self.measured["node"]["transactions"]["setup"]["bytes"] = 1
+        with self.assertRaisesRegex(ValueError, "increase the byte margin"):
+            self.prepare(margin=0)
+
+    def test_rejects_invalid_capital_key(self):
+        self.capital_key = "04" + PUBLIC[2:]
+        with self.assertRaisesRegex(ValueError, "expected compressed secp256k1 public key"):
+            self.prepare()
+
+    def test_rejects_wrong_parent_and_modified_measurement_profile(self):
+        with self.assertRaisesRegex(ValueError, "parent transaction"):
+            preview_setup("00" * 32 + ":0", self.parent.serialize(), self.capital_key, self.measured,
+                          rate=1000, margin=100, max_budget=8500)
+        self.measured["profile"]["previous_satoshis"] += 1
+        with self.assertRaisesRegex(ValueError, "mined managed P2PKH budgeted Demo-70 report"):
+            self.prepare()
 
 
 class DesktopTests(unittest.TestCase):

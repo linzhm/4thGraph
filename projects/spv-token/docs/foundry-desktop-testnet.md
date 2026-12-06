@@ -74,6 +74,31 @@ serialized-output digests. `wallet_reports_spendable` is a claim from the
 saved response. Chain inclusion remains `unchecked` and current spend status
 remains `unknown`.
 
+## Preview the Demo-70 capital setup from local files
+
+Pass the saved test-only Demo-70 measurement report used as input to
+`testnet-fee-budget`. Supply a locally selected compressed capital public
+key, the original P2PKH parent transaction, and an explicit fee rate and cap.
+
+```sh
+/tmp/foundry-charter testnet-desktop prepare-setup \
+  --outpoint "$FUNDING_TXID:$FUNDING_VOUT" --parent-hex "$PARENT_HEX_FILE" \
+  --capital-public-key "$CAPITAL_PUBLIC_KEY_HEX" --measurements "$DEMO70_MEASUREMENTS_JSON" \
+  --satoshis-per-kb "$FEE_RATE" --max-budget-satoshis "$CAP_SATOSHIS"
+```
+
+The preview constructs the unsigned capital split in the historical output
+order. The cap includes anchor capital, one verifier allocation per measured
+operation, and the estimated setup fee. The rest returns to the original
+source lock. The command requires a positive reserve and checks the fee
+against the candidate size with a conservative P2PKH unlock estimate.
+`--size-margin-bytes` adjusts the margin used for the saved measurements.
+
+The report uses saved test-only measurements and leaves chain inclusion and
+current spend status unknown. The capital key comes from the caller. The
+command does no wallet lookup or key derivation. Actual anchor or verifier
+funding is a separate operation with its own approved policy.
+
 ## Check an archived Testnet outpoint
 
 Use a locally selected Testnet checkpoint and a saved transaction probe containing the original transaction bytes and its Merkle opening. This check works with local files.
