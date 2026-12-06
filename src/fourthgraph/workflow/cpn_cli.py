@@ -74,6 +74,10 @@ def main(argv):
     commands.add_parser("solve-linear", help="solve a bounded rational linear system and verify its certificate")
     commands.add_parser("verify-path", help="check a supplied path and replay archived input scripts")
     commands.add_parser("verify-chain-evidence", help="replay transaction inclusion and attributed outpoint observations")
+    start = commands.add_parser("inspect-start", help="inspect a synthetic CPN starting fixture or receipt")
+    start.add_argument("input", type=Path)
+    start.add_argument("--receipt", action="store_true", help="read deployment inputs from a synthetic receipt")
+    start.add_argument("--starting-fixture", type=Path, help="compare the synthetic receipt with this fixture")
     commands.add_parser("compile-forth-cpn", help="compile a bounded Forth CPN assertion")
     commands.add_parser("build-forth-wasm", help="bundle a bounded Forth lock and numeric WASM constructor")
     commands.add_parser("evaluate-formulas", help="evaluate explicitly wired Forth constraints")
@@ -177,6 +181,23 @@ def main(argv):
             if report["diagnostics"]:
                 print(json.dumps(report, indent=2, sort_keys=True))
                 raise SystemExit(1)
+        elif args.command == "inspect-start":
+            from fourthgraph.cli.io import parse_document
+            from fourthgraph.replay.cpn_start import load_starting_fixture, observed_start, start_id
+
+            if args.starting_fixture and not args.receipt:
+                cli.error("--starting-fixture requires --receipt")
+            start = (observed_start(parse_document(args.input.read_bytes())) if args.receipt
+                     else load_starting_fixture(args.input))
+            identity = start_id(start)
+            report = {"schema_version": 1, "start": start, "start_id": identity, "status": "inspected",
+                      "script_replay": "not_run"}
+            if args.starting_fixture:
+                expected = start_id(load_starting_fixture(args.starting_fixture))
+                report.update(expected_start_id=expected, status="match" if identity == expected else "mismatch")
+                if identity != expected:
+                    print(json.dumps(report, indent=2, sort_keys=True))
+                    raise SystemExit(1)
         elif args.command == "verify-model":
             from fourthgraph.workflow.tune_model import verify_model
 

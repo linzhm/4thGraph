@@ -82,3 +82,14 @@ selected output exists. Exit 1 means that gate was not met. Exit 2 indicates
 invalid input. The fixture shows two confirmations, a matching vout and an
 attributed unspent observation. The command does not select a chain, validate
 consensus, or query live spendability.
+
+## Inspect the starting inputs of a synthetic CPN run
+
+From the repository root, inspect the [Counter starting fixture](../projects/proof-counter/fixtures/cpn-fixed-start.json).
+
+```sh
+fixture=projects/proof-counter/fixtures/cpn-fixed-start.json
+PYTHONPATH=src python3 -m fourthgraph.cli cpn inspect-start "$fixture"
+```
+
+The command checks the stored parent bytes and ordered TxOuts and emits the canonical starting identity. For a saved synthetic receipt, add `--receipt` and optionally `--starting-fixture "$fixture"` to compare its deployment inputs, stated policy and validation context. A comparison mismatch exits 1. Invalid input exits 2. These are read-only metadata checks. The report records Script replay as unrun.

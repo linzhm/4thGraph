@@ -1,0 +1,37 @@
+{
+  "evidence_scope": "synthetic",
+  "ordered_utxos": [
+    {
+      "locking_script_hex": "2103fcfb38f3438e6965b7046d777f3b80a8c428ab969d4d38847e2820fdae2662b3ac",
+      "outpoint": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44:0",
+      "role": "deployment-funder",
+      "satoshis": 1030000
+    }
+  ],
+  "parent": {
+    "raw": "020000000114655cedca21658568a4d03b62aa22366d085c108b164e39136d7643ec6aff650000000000ffffffff0170b70f0000000000232103fcfb38f3438e6965b7046d777f3b80a8c428ab969d4d38847e2820fdae2662b3ac00000000",
+    "txid": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44"
+  },
+  "policy": {
+    "current_u32": 19,
+    "deployment_fee_satoshis": 10000,
+    "sighash": "41",
+    "stage_authorizers": {
+      "advance": "operator",
+      "decide": "bob"
+    },
+    "target": "both",
+    "workflow_fee_satoshis": {
+      "review": 20000,
+      "settle": 20000
+    }
+  },
+  "schema_version": 1,
+  "validation_context": {
+    "activation_height": 2,
+    "spend_height": 4,
+    "utxo_heights": [
+      3
+    ]
+  }
+}
