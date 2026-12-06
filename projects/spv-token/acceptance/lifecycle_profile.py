@@ -97,16 +97,20 @@ def selected_opening(tx, vout):
     return bytes.fromhex(tx.txid()) + vout.to_bytes(4, "big") + sha256(tx.outputs[vout].serialize()).digest()
 
 
-def assemble(profile, replay, evidence=None, regtest=None):
+def fixture_key(holder):
     from ecdsa import SECP256k1, SigningKey
+
+    secret = 1 + int(digest(["spv-token/demo-70/test-only", holder]), 16) % (SECP256k1.order - 1)
+    return SigningKey.from_secret_exponent(secret, curve=SECP256k1)
+
+
+def assemble(profile, replay, evidence=None, regtest=None):
     from ecdsa.util import sigencode_der_canonize
 
     policy, coins = profile["policy"], profile["coins"]
     policy_id = digest(policy)
     holders = sorted({coin["holder"] for coin in coins.values() if "holder" in coin})
-    keys = {holder: SigningKey.from_secret_exponent(
-        1 + int(digest(["spv-token/demo-70/test-only", holder]), 16) % (SECP256k1.order - 1), curve=SECP256k1,
-    ) for holder in holders}
+    keys = {holder: fixture_key(holder) for holder in holders}
     public = {holder: key.verifying_key.to_string("compressed") for holder, key in keys.items()}
     locks = {holder: p2pk_lock(key) for holder, key in public.items()}
 
