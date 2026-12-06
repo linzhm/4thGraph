@@ -68,12 +68,48 @@ class ForthWasmTests(unittest.TestCase):
             self.assertEqual(exports["verify"](store, base, 0), [0, base])
             self.assertEqual(invoke(["build", str(entry), "--kind", "wasm", "--output", str(destination)])[0], 2)
 
+    def test_stack_shuffles_copy_original_values_before_overwriting(self):
+        cases = (
+            ("dup", 1, [11, 11]),
+            ("swap", 2, [22, 11]),
+            ("nip", 2, [22]),
+            ("tuck", 2, [22, 11, 22]),
+            ("rot", 3, [22, 33, 11]),
+            ("-rot", 3, [33, 11, 22]),
+            ("2swap", 4, [33, 44, 11, 22]),
+            ("2over", 4, [11, 22, 33, 44, 11, 22]),
+        )
+        definitions = [": quotient ( divisor dividend -- value ) swap / ;\nexport quotient\n"]
+        for operation, count, expected in cases:
+            name = f"shuffle-{operation}"
+            inputs = " ".join(f"v{i}" for i in range(count))
+            outputs = " ".join(f"r{i}" for i in range(len(expected)))
+            definitions.append(f": {name} ( prefix {inputs} -- prefix {outputs} ) {operation} ;\nexport {name}\n")
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "shuffle.fth"
+            source.write_text("".join(definitions), encoding="utf-8")
+            destination = root / "build"
+            build_package(source, None, destination)
+            engine = wasmtime.Engine()
+            module = wasmtime.Module.from_file(engine, str(destination / "contract.wasm"))
+            store = wasmtime.Store(engine)
+            exports = wasmtime.Instance(store, module, []).exports(store)
+            for operation, count, expected in cases:
+                with self.subTest(operation=operation):
+                    values = (11, 22, 33, 44)[:count]
+                    self.assertEqual(exports[f"shuffle-{operation}"](store, -99, *values), [-99, *expected])
+            self.assertEqual(exports["quotient"](store, 6, 30), 5)
+            with self.assertRaises(wasmtime.Trap):
+                exports["quotient"](store, 0, 30)
+
     def test_invalid_control_flow_fails_without_publishing_output(self):
         cases = (
             (": f ( condition -- ) if 1 then ;", "IF branches"),
             (": f ( -- ) begin exit until ;", "unreachable Forth condition"),
             (": f ( -- ) 2 0 do 1 loop ;", "loop body must preserve"),
             (": f ( -- ) drop ;", "stack underflow"),
+            (": f ( a b c -- ) 2over ;", "stack underflow"),
         )
         for body, diagnostic in cases:
             with self.subTest(body=body), TemporaryDirectory() as directory:
