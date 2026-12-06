@@ -48,6 +48,22 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 
 ## Replay the evidence
 
+### Verify the Chronicle Testnet coinbase offline
+
+The original [checkpoint](fixtures/testnet-preflight/chronicle-checkpoint.json) and [coinbase probe](fixtures/testnet-preflight/chronicle-coinbase.json) from [#252](https://github.com/linzhm/4thGraph/pull/252) let you check one known Testnet output against the recorded Chronicle activation block. Run this from the repository root.
+
+```sh
+fixture=projects/spv-token/fixtures/testnet-preflight
+python3 projects/spv-token/spv-token testnet-preflight \
+  --checkpoint "$fixture/chronicle-checkpoint.json" \
+  --probe "$fixture/chronicle-coinbase.json" \
+  --outpoint 6982aca1a5eb4172b5a5b34e07c3a76500e333c103d9c1778a90ad072c5cfba5:0
+```
+
+The report verifies inclusion at height 1,713,168 and returns 19,531,250 satoshis and the selected output's SHA-256. Confirmation depth and current spend status remain unknown.
+
+### Replay the archived Two-Slot lifecycle
+
 From the Script Lab root, use a Python environment with the pinned chain-gang dependency. The replay consumes the existing test transactions and runs their input verification locally.
 
 ```sh

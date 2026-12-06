@@ -62,6 +62,24 @@ class TestnetProbeOutpointTests(TestCase):
             "outpoint": f"{TXID}:1", "satoshis": 2, "output_sha256": sha256(TX.outputs[1].serialize()).hexdigest(),
         })
 
+    def test_offline_cli_verifies_the_archived_chronicle_coinbase(self):
+        fixture = PROJECT / "fixtures/testnet-preflight"
+        checkpoint = json.loads((fixture / "chronicle-checkpoint.json").read_text(encoding="utf-8"))
+        probe = json.loads((fixture / "chronicle-coinbase.json").read_text(encoding="utf-8"))
+        txid = "6982aca1a5eb4172b5a5b34e07c3a76500e333c103d9c1778a90ad072c5cfba5"
+        outpoint = f"{txid}:0"
+        status, out, err = self.cli(["--outpoint", outpoint], pin=checkpoint, snapshot=probe)
+        self.assertEqual((status, err), (0, ""))
+        result = json.loads(out)
+        self.assertEqual(result["inclusion"], "verified")
+        self.assertIsNone(result["confirmations"])
+        self.assertEqual(result["current_spend"], "unknown")
+        self.assertEqual(result["probe"], {
+            "txid": txid, "height": 1713168, "index": 0, "outpoint": outpoint, "satoshis": 19531250,
+            "block_hash": "00000000046e321cb1aa6941a7cdc2a97ca65d0caa19e7302df68d1045bd5435",
+            "output_sha256": "368a6963006e01e3111f50b7b221d7fa9d86715c1b17e8e7a22869888b2587cd",
+        })
+
     def test_default_remains_a_transaction_only_result(self):
         status, out, err = self.cli([])
         self.assertEqual((status, err), (0, ""))
