@@ -164,6 +164,35 @@ satoshis gave `Match`. Omitting the amount gave `MissingContext`. Undeclared
 gave `UnapprovedManifest`. This exercised package loading and recognition.
 Charter and Coloroot WASM acceptance remains separate.
 
+### Run the PELS Counter consumer from an empty directory
+
+Use Python 3.11+, Node.js 24 with WASI preview1, an absolute
+`FOUNDRY_SDK_ROOT` containing the SDK and these example files, and a local
+checkout of the [tested public platform tree][pels-example-platform] as
+`PLATFORM_ROOT`.
+
+```sh
+work="$(mktemp -d)"
+bundle="$PLATFORM_ROOT/projects/pels-counter/versions/v0.1.0/contract"
+example="$FOUNDRY_SDK_ROOT/shared/sdk/examples/pels-counter"
+mkdir "$work/contract"
+cp "$bundle/manifest.json" "$bundle/advance.wasm" "$bundle/template.script" \
+  "$bundle/template.asm" "$bundle/cases.json" "$work/contract/"
+cp "$example/counter_spend.py" "$example/test_counter_spend.py" "$work/"
+cd "$work"
+export PYTHONPATH="$FOUNDRY_SDK_ROOT:$PLATFORM_ROOT/src"
+python3 -B counter_spend.py contract/manifest.json
+python3 -B -m unittest -v test_counter_spend
+```
+
+The host recognizes one synthetic Counter output, prepares an already fixed
+unsigned successor, then assembles its unlock with an empty authorization
+list. The test compares the native preimage push and the fixed candidate
+bytes. The report records `script_verification: not_run`. Multi-input
+assembly needs a shared unsigned snapshot and independent verification of
+the complete transaction after all input witnesses are installed.
+
+[pels-example-platform]: https://github.com/linzhm/4thGraph/tree/082977d312ab25fdd4c830d1c8d70ff29fb5973e
 [abi]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/docs/project-contracts.md
 [host]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/src/fourthgraph/workflow/project_contract.py
 [pels]: https://github.com/linzhm/4thGraph/blob/2c831ea869b9910e8e638273d45167a072554b15/projects/pels-counter/versions/v0.1.0/contract/manifest.json
