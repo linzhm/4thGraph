@@ -190,6 +190,61 @@ cp projects/spv-token/examples/{desktop_action,test_desktop_action}.mjs "$demo_d
 (cd "$demo_dir" && npm install --ignore-scripts @bsv/sdk@2.8.6 && node --test test_desktop_action.mjs)
 ```
 
+### Managed Demo-70 can use Desktop capital before the Charter spend
+
+The signed P2PKH profile in #260 is
+`demo-70-issued-proof-managed-p2pkh-v1`. Its published isolated-regtest run
+used actual P2PKH capital inputs. The current Charter CLI already contains
+#261's native `prepare fund` constructor for this profile. The Desktop
+preview reuses that constructor. Fees below describe the isolated examples,
+in satoshis. [Regtest profile #260][demo70-funded] · [Native preparation
+#261][demo70-native] · [Native constructor][native-fund].
+
+| Action | Inputs and ordered outputs | Fee and authority |
+| --- | --- | --- |
+| Archived Two-Slot `mint-300` | Guard and verifier at vin 0–1, issuance coin at vin 2, 35-byte P2PK fee parent at vin 3. Four committed outputs hold two state slots, a burn record and the deposit event. | Fixture allocates 120,000 + 120,000 + 10,000 + 10,000 to the inputs and 2,000 to the four outputs. The 258,000-satoshi difference, role authorizations and proof belong to that fixture. |
+| Managed `prepare fund` | One ordinary P2PKH capital coin at vin 0. One locally pinned anchor or verifier output at vout 0. Its amount and Script are checked before constructing the candidate. | Anchor funding used 11,000 → 10,000 and a 1,000 fee. Verifier funding used 3,000 → 1,000 and a 2,000 fee. The funder supplies a native ForkID ALL P2PKH witness. No proof is requested at this step. |
+| Managed rights and mint | The issuer spends the exact anchor to the 30-unit right, then that exact right to the pinned 30-unit mint output. | The isolated single-right path used 10,000 → 4,000 → 3,000. The fees are 6,000 and 1,000. Each step uses the issuer's authorization and the approved native Script. |
+| Managed first holder payment | Vin 0 spends the mint and vin 1 spends the **already signed** verifier funding transaction's vout 0. Vout 0 gives Carol 18 units at 1,700 satoshis and vout 1 returns Alice's 12 units at 1,200 satoshis. | With the 1,000-satoshi verifier output and 100-satoshi token deduction, the fee is 1,100. The holder signs vin 0. The sponsor authorizes vin 1 and the exact transaction needs a fresh same-spend proof. |
+
+The managed P2PKH opportunity is the first native funding transaction.
+Desktop does not own the issuance right or the verifier Script. The approved
+companion outpoint and complete signed parent bytes enter the later Charter
+witness. The original funding rule fixes version, input count and sequence,
+single output amount and lock time. A wallet-added change output would break
+that rule. Freeze the 1-input/1-output funding plan before any authorization.
+The current BRC-100 signing example remains a separate callback example for
+an action using app-managed inputs. The new managed path is a read-only
+preview. [Original capital allocations][capital-amounts] · [Funding
+wire rule][fund-wire] · [Settlement and witness][payment-wire] · [Two-Slot
+fixture funding][two-slot-funding].
+
+Run the preview with a locally selected policy and the original funding
+intent from the same deployment. The funding budget covers the entire
+no-change input, including fees.
+
+```sh
+/tmp/foundry-charter testnet-desktop managed-funding \
+  --policy "$MANAGED_POLICY" --intent "$FUND_INTENT" --max-budget-satoshis "$BUDGET_SATS"
+```
+
+Add `--check-wallet` only with an approved Testnet policy to match the exact
+P2PKH coin in local Desktop through the existing read path. The unsigned
+output reports the funder request, exact source outpoint, fee and no proving
+request. The isolated construction check uses inert parent and output Scripts
+with a 3,000-satoshi input, 1,000-satoshi output and 2,000-satoshi fee.
+It exercises the real constructor
+and does not qualify the old deployment or a live wallet.
+
+Public Testnet still needs the approved network checkpoint and deployment
+manifest, selected Desktop funding original and policy outputs, authorized
+issuer/sponsor keys, and raw signed anchor bytes for its real outpoint. A
+holder payment also needs the compiled verifier and matching proving
+artifacts for that same profile, raw signed companion funding and a proof
+bound to the new spend. The published regtest results supply historical
+evidence. Actual node acceptance, inclusion and independent receipt
+verification remain under #233. [Public Testnet qualification][testnet-gate].
+
 `charter_archive_activity.archived_transfer_activity` supplies native decoder
 observations to `transaction_activity`. The application passes the authorized
 wallet owner keys and visible previous outpoints. It need not supply token
@@ -211,6 +266,14 @@ Receipt provenance and inclusion remain unknown on this path.
 [wallet-pending]: https://github.com/bsv-blockchain/wallet-toolbox/blob/320a82b59e7cf0207698cb96b5bfe260a2f9e45a/src/signer/methods/createAction.ts#L93-L113
 [charter-commitment]: https://github.com/linzhm/4thGraph/blob/02126cf7af88a67dc28942623b8d6ec4ff19e257/projects/spv-token/recursion/prepared_lifecycle.py#L95-L107
 [charter-receipt]: https://github.com/linzhm/4thGraph/blob/02126cf7af88a67dc28942623b8d6ec4ff19e257/projects/spv-token/recursion/prepared_lifecycle.py#L277-L291
+[demo70-funded]: https://github.com/linzhm/4thGraph/pull/260
+[demo70-native]: https://github.com/linzhm/4thGraph/pull/261
+[native-fund]: https://github.com/linzhm/4thGraph/blob/40852e15d4375e6b2403cbd803e34ee6d6d03e8b/projects/spv-token/client/managed_issuance.py#L18-L39
+[capital-amounts]: https://github.com/linzhm/4thGraph/blob/efed93caa91b4fb3be4b49858ff1ae28e722ee1e/projects/spv-token/proofs/demo70_regtest.py#L16-L36
+[fund-wire]: https://github.com/linzhm/4thGraph/blob/efed93caa91b4fb3be4b49858ff1ae28e722ee1e/projects/spv-token/acceptance/token-proof-managed-funding.fth#L3-L20
+[payment-wire]: https://github.com/linzhm/4thGraph/blob/40852e15d4375e6b2403cbd803e34ee6d6d03e8b/projects/spv-token/client/managed_lifecycle.py#L147-L184
+[two-slot-funding]: https://github.com/linzhm/4thGraph/blob/40852e15d4375e6b2403cbd803e34ee6d6d03e8b/projects/spv-token/recursion/run_prepared_lifecycle_regtest.py#L55-L98
+[testnet-gate]: https://github.com/linzhm/4thGraph/issues/233
 
 [#304](https://github.com/linzhm/4thGraph/issues/304) ·
 [Desktop preflight #284](https://github.com/linzhm/4thGraph/pull/284) ·
