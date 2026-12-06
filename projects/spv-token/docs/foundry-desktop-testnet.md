@@ -157,6 +157,39 @@ with in-process wallet responses. They made no calls to Desktop or the network.
 Testnet compatibility for the public Charter profile and funding policy remains
 to be demonstrated.
 
+### First Desktop example uses no wallet-generated change
+
+The reviewed Toolbox can add commission and change after the requested
+outputs. `randomizeOutputs: false` preserves their order. In the pending
+result, `noSendChange` identifies the storage-generated change outputs by the
+returned transaction's txid and vout. This is a declaration from the selected
+Desktop client. The standard response does not include an independent
+key-control proof for those locks. [Toolbox outputs][wallet-outputs] ·
+[Change classification][wallet-change] · [Pending action result][wallet-pending].
+
+Charter Two-Slot reconstructs all four outputs and checks their hash. Its
+receipt also requires exactly four outputs. The pinned `mint-300` archive uses
+a 35-byte P2PK final parent lock. A real ordinary Desktop P2PKH fee input
+therefore still needs a separately qualified Testnet profile. [Two-Slot output
+commitment][charter-commitment] · [Two-Slot receipt path][charter-receipt].
+
+For the first offline BRC-100 action, the mock has 5,000 input satoshis and
+four fixed output slots totaling 4,900 satoshis. It reaches confirmation with
+the exact returned plan, a 100-satoshi fee, and zero wallet-generated change.
+A separate mock appends a 100-satoshi P2PKH output marked in `noSendChange`,
+with the same actual fee. That plan aborts before confirmation or witness
+preparation. Untagged additions also fail the exact output check. The mock
+uses inert locks, parents, and witnesses. A real Desktop qualification must
+select funding for the approved fixed outputs and wallet fee policy, then
+stop if the planner adds any output. The live funding and relay gate remains
+open.
+
+```sh
+demo_dir=$(mktemp -d)
+cp projects/spv-token/examples/{desktop_action,test_desktop_action}.mjs "$demo_dir"
+(cd "$demo_dir" && npm install --ignore-scripts @bsv/sdk@2.8.6 && node --test test_desktop_action.mjs)
+```
+
 `charter_archive_activity.archived_transfer_activity` supplies native decoder
 observations to `transaction_activity`. The application passes the authorized
 wallet owner keys and visible previous outpoints. It need not supply token
@@ -173,6 +206,11 @@ Receipt provenance and inclusion remain unknown on this path.
 [toolbox]: https://github.com/bsv-blockchain/wallet-toolbox/blob/320a82b59e7cf0207698cb96b5bfe260a2f9e45a/src/signer/methods/buildSignableTransaction.ts#L81-L145
 [complete]: https://github.com/bsv-blockchain/wallet-toolbox/blob/320a82b59e7cf0207698cb96b5bfe260a2f9e45a/src/signer/methods/signAction.ts#L15-L53
 [desktop]: https://bsvblockchain.com/docs/wallets/bsv-desktop/#approvals-and-permissions
+[wallet-outputs]: https://github.com/bsv-blockchain/wallet-toolbox/blob/320a82b59e7cf0207698cb96b5bfe260a2f9e45a/src/signer/methods/buildSignableTransaction.ts#L29-L63
+[wallet-change]: https://github.com/bsv-blockchain/wallet-toolbox/blob/320a82b59e7cf0207698cb96b5bfe260a2f9e45a/src/storage/methods/createAction.ts#L461-L465
+[wallet-pending]: https://github.com/bsv-blockchain/wallet-toolbox/blob/320a82b59e7cf0207698cb96b5bfe260a2f9e45a/src/signer/methods/createAction.ts#L93-L113
+[charter-commitment]: https://github.com/linzhm/4thGraph/blob/02126cf7af88a67dc28942623b8d6ec4ff19e257/projects/spv-token/recursion/prepared_lifecycle.py#L95-L107
+[charter-receipt]: https://github.com/linzhm/4thGraph/blob/02126cf7af88a67dc28942623b8d6ec4ff19e257/projects/spv-token/recursion/prepared_lifecycle.py#L277-L291
 
 [#304](https://github.com/linzhm/4thGraph/issues/304) ·
 [Desktop preflight #284](https://github.com/linzhm/4thGraph/pull/284) ·

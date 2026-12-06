@@ -52,8 +52,8 @@ function checkPlan (tx, candidate, parents) {
 
 /**
  * Return a verified, held transaction or a declined result. The wallet selects
- * its managed fee input; the app accepts only the exact expected one. This
- * function has no publisher or implicit retry.
+ * its managed fee input; the app accepts only the exact expected no-change plan.
+ * This function has no publisher or implicit retry.
  */
 export async function stageDesktopAction ({
   wallet, candidateHex, fundingParentHex, inputBEEF, maxFeeSatoshis, maxFundingSatoshis,
@@ -128,11 +128,20 @@ export async function stageDesktopAction ({
   let confirmed = false
   try {
     const proposed = Transaction.fromAtomicBEEF(pending.tx)
+    if (result.noSendChange !== undefined && !Array.isArray(result.noSendChange)) {
+      throw new Error('Desktop returned malformed noSendChange metadata')
+    }
+    if (result.noSendChange?.length) {
+      throw new Error('The fixed-output Charter example requires no wallet-generated change')
+    }
     checkPlan(proposed, candidate, parents)
     if (proposed.inputs.some((input, vin) => witness(input) !== witness(candidate.inputs[vin]))) {
       throw new Error('Desktop changed a selected witness before approval')
     }
-    confirmed = await confirmCandidate({ candidateHex, fundingOutpoint: outpoint(funding), fundingSatoshis: fundingOutput.satoshis, feeSatoshis: fee }) === true
+    confirmed = await confirmCandidate({
+      candidateHex, fundingOutpoint: outpoint(funding), fundingSatoshis: fundingOutput.satoshis,
+      feeSatoshis: fee, walletGeneratedChangeSatoshis: 0
+    }) === true
     if (confirmed) {
       const scripts = deferred.size ? await prepareWitnesses(candidateHex, [...deferred]) : {}
       if (scripts === null) {
@@ -179,5 +188,8 @@ export async function stageDesktopAction ({
   }
   const finalHex = final.toHex()
   if (await verifySigned(finalHex) !== true) throw new Error('Independent Charter verification rejected the signed transaction')
-  return { status: 'signed_nosend', txid: signed.txid, transactionHex: finalHex, publication: 'not_run' }
+  return {
+    status: 'signed_nosend', txid: signed.txid, transactionHex: finalHex, publication: 'not_run',
+    feeSatoshis: fee, walletGeneratedChangeSatoshis: 0
+  }
 }
