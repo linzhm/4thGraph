@@ -13,6 +13,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 TOOLCHAIN = "a83f59c8a2a5c23fd30b1bb9def1e87dd51d92b3"
+TESTNET_TOOLCHAIN = "2c831ea869b9910e8e638273d45167a072554b15"
 PATH_SPEC = "8cd36a1eeef97476ecb3c5fa46f1fa718a0a3f8d82f6557053c81b6bf4d16b16"
 ARCHIVE = ROOT.parent / "fixtures/two-slot-lifecycle-regtest/packets.json.xz"
 ARCHIVE_SHA256 = "23cc1864a2e46a2fcbe0729bccc235016e898c96596b4f83b4c39c39eca06c94"
@@ -45,6 +46,41 @@ def cli_report(toolchain, output, name, *arguments, exit_code=0):
     require(result.returncode == exit_code,
             f"{name}: expected 4thGraph exit {exit_code}, got {result.returncode}; see {path}")
     return json.loads(result.stdout)
+
+
+def run_testnet(toolchain, output):
+    head = subprocess.check_output(["git", "-C", str(toolchain), "rev-parse", "HEAD"], text=True)
+    changes = subprocess.check_output(["git", "-C", str(toolchain), "status", "--porcelain"], text=True)
+    require(head.strip() == TESTNET_TOOLCHAIN and not changes,
+            f"use a clean chain evidence checkout at {TESTNET_TOOLCHAIN}")
+
+    sys.path.insert(0, str(toolchain / "src"))
+    try:
+        from testnet_evidence import preflight
+
+        profile_path = ROOT / "testnet.json"
+        profile = json.loads(profile_path.read_bytes())
+        output.mkdir()
+        result = preflight(profile)
+        result["chain_toolchain_revision"] = TESTNET_TOOLCHAIN
+        result["profile_sha256"] = sha256(profile_path.read_bytes()).hexdigest()
+        write_json(output / "testnet-preflight.json", result)
+        lines = ["# BSV testnet read-only preflight", "", f"Status **{result['status']}**."]
+        if result["status"] == "passed":
+            payment = result["known_payment"]
+            tip = result["sampled_provider_tip"]
+            lines.extend([
+                f"Provider tip sampled at height {tip['height']} with hash `{tip['hash']}`.",
+                f"Merkle inclusion checked for `{payment['outpoint']}` at the pinned checkpoint.",
+                "Depth at the sampled tip and current outpoint status are unknown.",
+            ])
+        else:
+            lines.append(f"Diagnostic `{result['diagnostic']}`.")
+        lines.append("Testnet Token receipt and onward spend are pending.")
+        (output / "testnet-preflight.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return result
+    finally:
+        sys.path.pop(0)
 
 
 def check_model(toolchain, output):
@@ -161,18 +197,20 @@ def replay_archived_actions(toolchain, output, archive_bytes):
     return outcomes
 
 
-EVIDENCE_DRAFTS = {
-    "chain_evidence": ("73e58f6aaa9f1f614b933f72cca1a8ffc4db33de", "replay"),
-    "detached_receipt": ("b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119", "verification"),
+EVIDENCE_TOOLCHAIN = "2c831ea869b9910e8e638273d45167a072554b15"
+EVIDENCE_MODULES = {
+    "chain_evidence": "replay",
+    "detached_receipt": "verification",
 }
 
 
-def load_evidence_draft(checkout, module):
-    revision, package = EVIDENCE_DRAFTS[module]
+def load_evidence_adapter(checkout, module):
+    package = EVIDENCE_MODULES[module]
     cwd = str(checkout.resolve())
     head = subprocess.check_output(["git", "-C", cwd, "rev-parse", "HEAD"], text=True).strip()
     changes = subprocess.check_output(["git", "-C", cwd, "status", "--porcelain"], text=True)
-    require(head == revision and not changes, f"use a clean {module} checkout at {revision}")
+    require(head == EVIDENCE_TOOLCHAIN and not changes,
+            f"use a clean {module} checkout at {EVIDENCE_TOOLCHAIN}")
     name = f"fourthgraph.{package}.{module}"
     path = checkout / "src" / "fourthgraph" / package / f"{module}.py"
     spec = spec_from_file_location(name, path)
@@ -182,10 +220,19 @@ def load_evidence_draft(checkout, module):
     return result
 
 
-def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest, *, fixture_bootstrap_nonce=0):
+def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest, *,
+                        proof_view=None, fixture_bootstrap_nonce=0):
+    profile = json.loads((ROOT / "lifecycle-profile.json").read_bytes())
     sys.path.insert(0, str(toolchain / "src"))
     try:
         from lifecycle_profile import assemble, check_declarations
+
+        if proof_view:
+            from proof_view_fixture import check_proof_view
+
+            receipt = check_proof_view(*proof_view, policy=profile["policy"])
+            receipt["fixture_sha256"] = sha256((ROOT / "proof_view_fixture.py").read_bytes()).hexdigest()
+            write_json(output / "proof-view.json", receipt)
 
         evidence = regtest = None
         if isolated_regtest:
@@ -195,13 +242,12 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
         if chain_toolchain:
             from wallet_fixture import FixtureEvidence
 
-            chain = load_evidence_draft(chain_toolchain, "chain_evidence")
-            detached = load_evidence_draft(proof_toolchain, "detached_receipt")
+            chain = load_evidence_adapter(chain_toolchain, "chain_evidence")
+            detached = load_evidence_adapter(proof_toolchain, "detached_receipt")
             evidence = FixtureEvidence(output, chain, detached, regtest)
     finally:
         sys.path.pop(0)
 
-    profile = json.loads((ROOT / "lifecycle-profile.json").read_bytes())
     model = json.loads((ROOT / "lifecycle.cpn.json").read_bytes())
     cases = json.loads((ROOT / "cases.json").read_bytes())
     check_declarations(profile, model, cases)
@@ -227,11 +273,17 @@ def replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, iso
             "merge must consume both actual transfer results in order")
     result["scope"] = ("isolated regtest, input authorization Script and application accounting" if regtest else
                        "synthetic transactions, input authorization Script and application accounting")
+    if proof_view:
+        result["proof_view_experiment"] = {"report": "proof-view.json", "status": receipt["status"],
+                                           "scope": receipt["scope"]}
     write_json(output / "demo-profile.json", result)
     write_human_summary(output, result)
-    return {"policy_sha256": result["policy_sha256"], "scope": result["scope"],
-            "path": "demo-profile.json", "outstanding_units": result["outstanding_units"],
-            "proof": result["proof"]["status"], "node": result["node"]}
+    summary = {"policy_sha256": result["policy_sha256"], "scope": result["scope"],
+               "path": "demo-profile.json", "outstanding_units": result["outstanding_units"],
+               "proof": result["proof"]["status"], "node": result["node"]}
+    if proof_view:
+        summary["proof_view_experiment"] = result["proof_view_experiment"]
+    return summary
 
 
 def write_human_summary(output, profile):
@@ -251,10 +303,14 @@ def write_human_summary(output, profile):
         lines.append(f"R1 and R2 used separate fixture stores. Chain scope is {profile['chain_view']['scope']}.")
     if profile["bootstrap_admission"]:
         lines.append("The isolated BSV node admitted and mined every main fixture transaction.")
+    if "proof_view_experiment" in profile:
+        lines.extend(["", "The optional inert proof-view check passed. See `proof-view.json` for the unchanged "
+                      "ForkID ALL view, changed wire identities, and input and output controls. "
+                      "The evidence covers host ABI and serialization. Token Script authentication remains pending."])
     (output / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False):
+def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_regtest=False, *, proof_view=None):
     def git(*arguments):
         return subprocess.check_output(["git", "-C", str(toolchain), *arguments], text=True).strip()
 
@@ -273,13 +329,14 @@ def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_
         "schema": "4thgraph.spv-token.acceptance/1",
         "scope": "model, local Forth, synthetic authorization Script and archived Script",
         "toolchain_revision": TOOLCHAIN,
-        "fixture_evidence_revisions": {name: spec[0] for name, spec in EVIDENCE_DRAFTS.items()}
+        "fixture_evidence_revisions": dict.fromkeys(EVIDENCE_MODULES, EVIDENCE_TOOLCHAIN)
         if chain_toolchain else None,
         "archive_sha256": ARCHIVE_SHA256,
         "fixture_sha256": {name: sha256((ROOT / name).read_bytes()).hexdigest() for name in sources},
         "model": check_model(toolchain, output),
         "conservation": check_conservation(toolchain, output),
-        "demo_profile": replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest),
+        "demo_profile": replay_demo_profile(toolchain, output, chain_toolchain, proof_toolchain, isolated_regtest,
+                                            proof_view=proof_view),
         "archived_path": check_archived_path(toolchain, output),
         "archived_actions": replay_archived_actions(toolchain, output, archive_bytes),
         "application_release": "pending",
@@ -295,20 +352,42 @@ def run(toolchain, output, chain_toolchain=None, proof_toolchain=None, isolated_
     return result
 
 
+def testnet_main(arguments):
+    parser = argparse.ArgumentParser(description="Run the read-only BSV testnet preflight.",
+                                     prog="run.py --testnet-preflight")
+    parser.add_argument("--toolchain", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args(arguments)
+    try:
+        result = run_testnet(args.toolchain.resolve(), args.output.resolve())
+    except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
+        parser.exit(1, f"acceptance replay failed: {error}\n")
+    print(json.dumps(result, indent=2, sort_keys=True))
+    if result["status"] != "passed":
+        parser.exit(2, f"testnet preflight {result['status']}; see {args.output / 'testnet-preflight.json'}\n")
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] == ["--testnet-preflight"]:
+        return testnet_main(sys.argv[2:])
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use --testnet-preflight as the first argument for a read-only lookup.")
     parser.add_argument("--toolchain", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path, help="new directory for native 4thGraph receipts")
     parser.add_argument("--require-demo", action="store_true",
                         help="exit nonzero while mandatory fresh lifecycle gates remain open")
-    parser.add_argument("--chain-toolchain", type=Path, help="pinned #225 checkout")
-    parser.add_argument("--proof-toolchain", type=Path, help="pinned #226 checkout")
+    parser.add_argument("--chain-toolchain", type=Path, help=f"clean dev checkout at {EVIDENCE_TOOLCHAIN}")
+    parser.add_argument("--proof-toolchain", type=Path, help="same dev checkout as --chain-toolchain")
     parser.add_argument("--isolated-regtest", action="store_true",
                         help="admit the fixture through the existing peerless regtest launcher")
+    parser.add_argument("--proof-view-package", type=Path, help="four-input test-only ABI v1 manifest for the inert probe")
+    parser.add_argument("--proof-view-package-sha256", help="independently pinned digest of the test manifest")
     args = parser.parse_args()
+    if (args.proof_view_package is None) != (args.proof_view_package_sha256 is None):
+        parser.error("--proof-view-package and --proof-view-package-sha256 must be supplied together")
+    proof_view = (args.proof_view_package.resolve(), args.proof_view_package_sha256) if args.proof_view_package else None
     try:
         result = run(args.toolchain.resolve(), args.output.resolve(), args.chain_toolchain,
-                     args.proof_toolchain, args.isolated_regtest)
+                     args.proof_toolchain, args.isolated_regtest, proof_view=proof_view)
     except (ImportError, KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         parser.exit(1, f"acceptance replay failed: {error}\n")
     print(json.dumps(result, indent=2, sort_keys=True))
