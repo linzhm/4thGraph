@@ -14,6 +14,7 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 | Entry point | Purpose |
 | --- | --- |
+| `4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm` | Compile the pure Forth verifier for all three parameter sets into an executable WASM module and its ABI. [Build and call the verifier](docs/developer.en.md#forth-wasm) |
 | `fips204.verify(public_key, message, signature, context=...)` | Verify a byte message and optional context in Python. |
 | `script.verify_message_script(public_key, message_bytes, context=...)` | Compile the Script verifier. The public key, byte length and context are fixed at generation. The message and signature go on the stack. |
 | `payment_template.locking_script(public_key)` | Fill the public-key operands in the precompiled payment template. Both BIP143 and OTDA use this lock. |

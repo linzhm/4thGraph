@@ -14,9 +14,10 @@ from fourthgraph.stdlib import describe_export
 REQUEST_SCHEMA = "4thgraph.build-request/1"
 BUILD_SCHEMA = "4thgraph.build/1"
 INSPECT_SCHEMA = "4thgraph.inspect/1"
-KINDS = ("word", "script-builder")
+KINDS = ("word", "script-builder", "wasm")
 WORD_OPTIONS = {"optimize", "assume_input_ranges"}
 BUILDER_OPTIONS = {"optimize", "passes", "rules", "trace"}
+BUILD_OPTIONS = {"word": WORD_OPTIONS, "script-builder": BUILDER_OPTIONS, "wasm": set()}
 
 
 def decode_bindings(bindings):
@@ -47,7 +48,7 @@ class BuildRequest:
             raise ValueError(f"unknown build kind {self.kind!r}")
         if self.entry is not None and (not isinstance(self.entry, str) or not self.entry.strip()):
             raise ValueError("entry must be a nonempty Forth word name")
-        allowed = WORD_OPTIONS if self.kind == "word" else BUILDER_OPTIONS
+        allowed = BUILD_OPTIONS[self.kind]
         if not isinstance(self.options, dict) or self.options.keys() - allowed:
             raise ValueError(f"unknown options for {self.kind} builds")
         flags = ("assume_input_ranges",) if self.kind == "word" else ("optimize", "trace")
@@ -66,6 +67,8 @@ class BuildRequest:
         if not isinstance(self.bindings, dict) or any(
                 not isinstance(name, str) or not isinstance(value, bytes) for name, value in self.bindings.items()):
             raise ValueError("bindings must map names to bytes")
+        if self.kind == "wasm" and self.bindings:
+            raise ValueError("WASM builds take input buffers at runtime")
 
     @classmethod
     def read(cls, document, *, directory):
@@ -120,6 +123,12 @@ def artifact_result(script):
 
 
 def inspect(request):
+    if request.kind == "wasm":
+        from fourthgraph.compiler.wasm import WasmSource
+        frontend = WasmSource(request.source)
+        return {"schema": INSPECT_SCHEMA, "status": "passed", "kind": request.kind,
+                "compiler_version": PROJECT_VERSION, "source_sha256": frontend.files[frontend.root],
+                "entries": frontend.entries(request.entry)}
     source, frontend = _load(request)
     entries = []
     for name, at in sorted(frontend.definitions.items()):
@@ -140,9 +149,17 @@ def inspect(request):
             "entries": entries, "bindings": frontend.byte_parameters, "libraries": tuple(map(asdict, frontend.library_imports))}
 
 
-def build(request, *, linked_verifier=None):
+def build(request, *, linked_verifier=None, output=None):
     if linked_verifier is not None and request.kind != "script-builder":
         raise ValueError("linked verifier requires a script-builder build")
+    if request.kind == "wasm":
+        from fourthgraph.compiler.wasm import build_package
+        if output is None:
+            raise ValueError("WASM builds require an output directory")
+        return {"schema": BUILD_SCHEMA, "status": "passed", "kind": request.kind, "compiler_version": PROJECT_VERSION,
+                "package": build_package(request.source, request.entry, output)}
+    if output is not None:
+        raise ValueError("--output is for WASM builds")
     if request.entry is None:
         raise ValueError("build requires an entry")
     vocabulary = None

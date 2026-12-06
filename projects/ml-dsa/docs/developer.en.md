@@ -4,7 +4,7 @@
 
 FIPS 204 pure-mode signature verification, with a separate BSV payment wrapper that binds the authorization to a spending input.
 
-[Protocol specification](#protocol) · [Security analysis](#security) · [Validation and measurements](#validation) · [SDK and reference interfaces](#sdk)
+[Protocol specification](#protocol) · [Pure Forth WASM verifier](#forth-wasm) · [Security analysis](#security) · [Validation and measurements](#validation) · [SDK and reference interfaces](#sdk)
 
 <a name="protocol"></a>
 
@@ -66,6 +66,35 @@ In OTDA `ALL`, the signing preimage for each input contains the full serialized 
 Signing uses reconstruction by default when the resulting unlocking Script is smaller. A literal preimage push remains available for the current lock with `compress_otda=False`. Version 1 transactions, BIP143, and unpaired OTDA `SINGLE` use literal witnesses. With Chronicle active, the payment tests spend canonical locks created both before and after activation. [Wallet implementation](../reference/payment.py) · [Preimage encoder](../../../src/fourthgraph/bsv/otda_reconstruction.py) · [Payment tests](../reference/test_payment.py)
 
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [Verification and payment entry points](../README.md) · [Transaction authorization](../reference/payment.py)
+
+<a name="forth-wasm"></a>
+
+## Pure Forth WASM verifier
+
+The standalone FIPS 204 Pure verifier implements signature decoding, SHAKE, the polynomial equation, and challenge reconstruction in Forth. The public-key length selects ML-DSA-44, ML-DSA-65, or ML-DSA-87. The input is a raw public key, message, raw signature, and a context of up to 255 bytes. Wallet payment creation and BSV transaction binding use the [payment interfaces](#sdk). [Verifier source](../forth/wasm/verify.fth) · [Polynomial arithmetic](../forth/wasm/polynomial.fth) · [SHAKE source](../forth/wasm/shake.fth)
+
+Run from the repository root with the installed CLI and the pinned Wasmtime build dependency. Use a new or empty output directory. [CLI installation](../../../docs/install.md) · [WASM build dependency](../../../tools/requirements-linear-wasm.txt)
+
+```sh
+python -m pip install -r tools/requirements-linear-wasm.txt
+4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm
+```
+
+The build writes `contract.wasm`, `abi.json`, and `manifest.json`. The module exports memory and `ml-dsa-verify` and declares zero imports. `abi.json` gives the export names, `memory.input_base`, and `memory.initial_bytes`. The manifest records source and artifact hashes.
+
+Write the four byte strings into the exported memory at or above `input_base`. Each offset and byte count must fit in the current memory, including the offset for an empty message or context. Pass eight `i64` values in order as shown below. In JavaScript use `BigInt` for these arguments. The return is `-1` for a valid signature and `0` for an invalid signature or input.
+
+```text
+ml-dsa-verify(key_ptr, key_len, message_ptr, message_len,
+              signature_ptr, signature_len, context_ptr, context_len) → valid
+```
+
+Wasmtime and Node each matched all 45 pinned NIST ACVP Pure verification cases. To replay a parameter set in Wasmtime, pass the pinned prompt, expected results, and compiled package to the ACVP runner. [Pinned ACVP vectors](https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigVer-FIPS204)
+
+```sh
+python projects/ml-dsa/reference/check_acvp.py prompt.json expectedResults.json \
+  --parameter-set ML-DSA-44 --wasm workspace/ml-dsa-wasm
+```
 
 <a name="security"></a>
 

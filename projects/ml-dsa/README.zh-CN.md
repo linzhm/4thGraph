@@ -14,6 +14,7 @@
 
 | 入口 | 用途 |
 | --- | --- |
+| `4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm` | 将三套参数共用的纯 Forth 验签器编译为可执行 WASM 和 ABI。[构建和调用验签器](docs/developer.zh-CN.md#forth-wasm) |
 | `fips204.verify(public_key, message, signature, context=...)` | Python 纯模式消息验签 |
 | `script.verify_message_script(public_key, message_bytes, context=...)` | 生成固定公钥、消息长度和上下文的消息验签脚本 |
 | `payment_template.locking_script(public_key)` | 将公钥相关数据填入预编译模板，生成 BIP143 和 OTDA 共用的付款锁。 |

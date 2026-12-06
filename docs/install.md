@@ -20,6 +20,8 @@ tar -xzf 4thgraph-*.tar.gz
 
 Use `--kind script-builder` for a parameterless Script constructor. `build --request FILE` accepts JSON with schema `4thgraph.build-request/1`, `source`, `entry`, and optional `kind`, `bindings` (hex by name), and `options`. A filename resolves relative to the request file. Pass `-` to read from stdin and resolve filenames from the working directory. JSON requests, experiment reports, and fixed plans reject duplicate keys at any depth. New compiler entry points return one JSON document, with source positions when the frontend identifies them. Python callers can use `fourthgraph.compiler.api.BuildRequest` and `build`.
 
+Use `4thg build source.fth --kind wasm --output build` to generate an executable WebAssembly module, its ABI, and a hash manifest. Install the pinned Wasmtime build dependency in the same Python environment before running this target. [WASM Forth syntax](language/syntax.en.md#wasm-target) · [Build dependency](../tools/requirements-linear-wasm.txt)
+
 ```sh
 ./4thgraph/4thgraph experiment run tuning.json > report.json
 ./4thgraph/4thgraph experiment pin report.json --candidate "$CANDIDATE_ID" > selected.json

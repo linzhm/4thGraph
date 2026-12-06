@@ -143,6 +143,22 @@ TypeScript 的 JSDoc 类型是工具读取注解的例子。Rust 属性提供显
 
 如果唯一的解锁条件是两个见证值相等，就把 `OP_EQUAL` 的结果交给末尾的 `verify`。值不等时，结果为 `0`，解锁失败。这个锁只编译出一条 `OP_EQUAL`。
 
+<a name="wasm-target"></a>
+
+### WASM 目标
+
+用 `4thg build --kind wasm` 构建的源文件需要声明每个词的栈效果，并用 `export` 声明公开入口。`REQUIRE` 加载相对路径的 Forth 模块。编译器会检查词调用、条件分支及循环回边的栈深。
+
+```forth
+: sum-bytes ( address length -- sum ) { address length -- }
+    0 length 0 ?do address i + c@ + loop ;
+export sum-bytes
+```
+
+目标使用 64 位单元，支持局部变量和 `to`、`if ... else ... then`、`begin ... while ... repeat`、`begin ... until`，以及 `do` 或 `?do ... loop`。起点和上限相同时，`?do` 跳过循环。可用 `create name N allot` 分配静态内存，也可用 `create table 3 , 5 ,` 初始化单元。内存操作包括 `@`、`!`、`c@`、`c!`、`move`、`fill` 和 `erase`。
+
+执行 `4thg build example.fth --kind wasm --output build` 会生成 `contract.wasm`、`abi.json` 和 `manifest.json`。ABI 按顺序列出参数和结果，均为 i64 单元。`input-base` 是调用者可使用的首个字节地址，`memory-size` 是当前线性内存的字节数。更低的地址留给模块。各导出词分别定义并检查可接受的缓冲区范围。[可执行的 ML-DSA 示例](../../projects/ml-dsa/docs/developer.zh-CN.md#forth-wasm)
+
 ```forth
 REQUIRE BSV
 lock: values-match ( left:bytes right:bytes )

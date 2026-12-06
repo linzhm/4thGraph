@@ -147,6 +147,22 @@ Operations use postfix notation (RPN). `2 3 +` pushes both values, then `+` cons
 
 When equality of two witness values is the sole spending condition, pass the `OP_EQUAL` result to a terminal `verify`. If the values differ, the result is `0` and the spend fails. This lock compiles to a single `OP_EQUAL` instruction.
 
+<a name="wasm-target"></a>
+
+### WASM target
+
+A file for `4thg build --kind wasm` declares each word's stack effect and lists public words with `export`. `REQUIRE` loads relative Forth modules. The compiler checks stack depth across word calls, conditional branches, and loop back edges.
+
+```forth
+: sum-bytes ( address length -- sum ) { address length -- }
+    0 length 0 ?do address i + c@ + loop ;
+export sum-bytes
+```
+
+Cells are 64-bit. The target supports locals and `to`, `if ... else ... then`, `begin ... while ... repeat`, `begin ... until`, and `do` or `?do ... loop`. For an empty counted range use `?do`, which skips an equal start and limit. Static storage uses `create name N allot` or cell initializers such as `create table 3 , 5 ,`. Memory words include `@`, `!`, `c@`, `c!`, `move`, `fill`, and `erase`.
+
+Build with `4thg build example.fth --kind wasm --output build`. The compiler emits `contract.wasm`, `abi.json`, and `manifest.json`. The ABI lists the ordered parameters and results as i64 cells. `input-base` is the first byte available for caller data and `memory-size` is the current linear-memory size in bytes. Reserve lower addresses for the module. Each exported word defines and checks the buffer ranges it accepts. [Executable ML-DSA example](../../projects/ml-dsa/docs/developer.en.md#forth-wasm)
+
 ```forth
 REQUIRE BSV
 lock: values-match ( left:bytes right:bytes )

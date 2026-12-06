@@ -8,6 +8,11 @@ summary:
     empty context.
   zh-CN: 用原始 ML-DSA-44 公钥生成付款锁，再用纯模式和空上下文签署付款消息。
 entry_points:
+  - name: 4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm
+    description:
+      en: Compile the pure Forth verifier for all three parameter sets into an executable WASM module and its ABI.
+        [Build and call the verifier](docs/developer.en.md#forth-wasm)
+      zh-CN: 将三套参数共用的纯 Forth 验签器编译为可执行 WASM 和 ABI。[构建和调用验签器](docs/developer.zh-CN.md#forth-wasm)
   - name: fips204.verify(public_key, message, signature, context=...)
     description:
       en: Verify a byte message and optional context in Python.

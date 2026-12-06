@@ -4,7 +4,7 @@
 
 按 FIPS 204 校验纯模式签名，并通过独立的 BSV 付款封装绑定当前花费输入。
 
-[协议规范](#protocol) · [安全分析](#security) · [验证与测量](#validation) · [SDK 与参考接口](#sdk)
+[协议规范](#protocol) · [纯 Forth WASM 验签](#forth-wasm) · [安全分析](#security) · [验证与测量](#validation) · [SDK 与参考接口](#sdk)
 
 <a name="protocol"></a>
 
@@ -66,6 +66,35 @@ OTDA `ALL` 的每个输入签名原像都包含完整的输出序列化字节。
 钱包默认在重建能缩短解锁脚本时采用重建。当前模板可传入 `compress_otda=False`，直接推入原像。版本 1 交易、BIP143 和无配对的 OTDA `SINGLE` 使用直接推入方式。Chronicle 激活后，付款测试复放了激活前后创建的标准锁。[钱包实现](../reference/payment.py) · [原像编码器](../../../src/fourthgraph/bsv/otda_reconstruction.py) · [付款测试](../reference/test_payment.py)
 
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [验签与付款入口](../README.zh-CN.md) · [授权实现](../reference/payment.py)
+
+<a name="forth-wasm"></a>
+
+## 纯 Forth WASM 验签
+
+独立的 FIPS 204 纯模式验签器用 Forth 完成签名解码、SHAKE、多项式方程和挑战重建。公钥字节数决定采用 ML-DSA-44、ML-DSA-65 或 ML-DSA-87。输入为原始公钥、消息、原始签名和最多 255 字节的上下文。钱包创建付款及 BSV 交易绑定使用[付款接口](#sdk)。[验签源码](../forth/wasm/verify.fth) · [多项式运算](../forth/wasm/polynomial.fth) · [SHAKE 源码](../forth/wasm/shake.fth)
+
+在仓库根目录使用已安装的 CLI 和固定版本的 Wasmtime 构建依赖。输出目录应为新目录或空目录。[安装 CLI](../../../docs/install.zh-CN.md) · [WASM 构建依赖](../../../tools/requirements-linear-wasm.txt)
+
+```sh
+python -m pip install -r tools/requirements-linear-wasm.txt
+4thg build projects/ml-dsa/forth/wasm/verify.fth --kind wasm --output workspace/ml-dsa-wasm
+```
+
+构建生成 `contract.wasm`、`abi.json` 和 `manifest.json`。模块导出内存和 `ml-dsa-verify`，导入项为零。`abi.json` 给出导出名、`memory.input_base` 和 `memory.initial_bytes`，清单记录源码和产物哈希。
+
+将四段字节写入导出的内存，起始地址须大于或等于 `input_base`。每段的地址和字节数须落在当前内存范围内，空消息和空上下文同样需要有效地址。按下列顺序传入八个 `i64`，JavaScript 中使用 `BigInt`。有效签名返回 `-1`，签名或输入无效时返回 `0`。
+
+```text
+ml-dsa-verify(key_ptr, key_len, message_ptr, message_len,
+              signature_ptr, signature_len, context_ptr, context_len) → valid
+```
+
+Wasmtime 和 Node 均通过全部 45 条固定的 NIST ACVP 纯模式验签用例。用 Wasmtime 复跑时，向 ACVP 测试工具传入固定的向量、预期结果和编译产物目录。[固定的 ACVP 向量](https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigVer-FIPS204)
+
+```sh
+python projects/ml-dsa/reference/check_acvp.py prompt.json expectedResults.json \
+  --parameter-set ML-DSA-44 --wasm workspace/ml-dsa-wasm
+```
 
 <a name="security"></a>
 
