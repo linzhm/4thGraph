@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from foundry_readiness import ReadinessMismatch, timing_report, validate_missing_receipt, validate_traces
 from shared.token_foundry import CONTRACT_VERSION, UnsupportedCapability
 
 
@@ -23,17 +24,84 @@ def run_check(stage, phase, provider):
         return {"status": "infrastructure_error", "detail": f"{type(error).__name__}: {error}"}
 
 
-def run_fixture(fixture, providers):
+def run_readiness_check(receive, send, provider):
+    if provider is None:
+        return {"status": "adapter_not_provided"}
+    pin = {}
+    try:
+        adapter, traces = provider(receive, send)
+        pin = {"profile_sha256": adapter.pin.profile_sha256, "artifact_sha256": adapter.pin.artifact_sha256}
+        for capability in ((receive["operation"], "validate"), (send["operation"], "prepare")):
+            if capability not in adapter.capabilities:
+                raise UnsupportedCapability(f"missing readiness capability {capability}")
+        if any(trace.source != "measured" for trace in traces.values()):
+            raise ValueError("adapter readiness requires measured traces")
+        validate_traces(traces)
+        return {"status": "passed", "timings": {mode: timing_report(trace) for mode, trace in traces.items()}, **pin}
+    except UnsupportedCapability:
+        return {"status": "unsupported_capability", **pin}
+    except ReadinessMismatch as error:
+        return {"status": "adapter_failed", "detail": str(error), **pin}
+    except Exception as error:
+        return {"status": "infrastructure_error", "detail": f"{type(error).__name__}: {error}", **pin}
+
+
+def run_receipt_bootstrap_check(receive, _send, provider):
+    if provider is None:
+        return {"status": "adapter_not_provided"}
+    pin = {}
+    try:
+        adapter, trace = provider(receive)
+        pin = {"profile_sha256": adapter.pin.profile_sha256, "artifact_sha256": adapter.pin.artifact_sha256}
+        if (receive["operation"], "validate") not in adapter.capabilities:
+            raise UnsupportedCapability("missing receive validation for receipt bootstrap")
+        if trace.source != "measured":
+            raise ValueError("receipt bootstrap requires a measured trace")
+        preparation = validate_missing_receipt(trace)
+        return {"status": "passed", "preparation_starts": len(trace.preparations), "timings": {
+            "accepted_ns": trace.accepted_ns,
+            "queued_ns": preparation.queued_ns,
+            "started_ns": preparation.started_ns,
+            "send_requested_ns": trace.send_requested_ns,
+        }, **pin}
+    except UnsupportedCapability:
+        return {"status": "unsupported_capability", **pin}
+    except ReadinessMismatch as error:
+        return {"status": "adapter_failed", "detail": str(error), **pin}
+    except Exception as error:
+        return {"status": "infrastructure_error", "detail": f"{type(error).__name__}: {error}", **pin}
+
+
+def run_fixture(fixture, providers, readiness_providers=None, receipt_bootstrap_providers=None):
     if fixture["contract_version"] != CONTRACT_VERSION:
         raise ValueError("unsupported Foundry fixture version")
     stages = {stage["id"]: stage for stage in fixture["sequence"]}
-    return {"contract_version": CONTRACT_VERSION, "checks": [
+    trace_checks = {}
+    for name, registered, run in (
+        ("readiness_checks", readiness_providers, run_readiness_check),
+        ("receipt_bootstrap_checks", receipt_bootstrap_providers, run_receipt_bootstrap_check),
+    ):
+        registered = registered or {}
+        rows = []
+        for check in fixture.get(name, ()):
+            receive = stages[check["receive"]]
+            send = stages[check["send"]]
+            if (receive["operation"] != "receive" or send["operation"] != "transfer"
+                    or send["inputs"] != [receive["receipt_for"]]):
+                raise ValueError("readiness fixture must spend the exact received output")
+            rows.append({**check, "adapters": {
+                protocol: run(receive, send, registered.get(protocol)) for protocol in providers
+            }})
+        trace_checks[name] = rows
+
+    checks = [
         {**check, "adapters": {
             protocol: run_check(stages[check["stage"]], check["phase"], provider)
             for protocol, provider in providers.items()
         }}
         for check in fixture["checks"]
-    ]}
+    ]
+    return {"contract_version": CONTRACT_VERSION, "checks": checks, **trace_checks}
 
 
 def spv_provider(stage):
@@ -51,9 +119,15 @@ def main():
         print(json.dumps(report, indent=2, sort_keys=True))
         return 1
     print(json.dumps(report, indent=2, sort_keys=True))
-    return int(not report["checks"] or any(
+    smoke_failed = not report["checks"] or any(
         row["adapters"]["spv-token"]["status"] != "passed" for row in report["checks"]
-    ))
+    )
+    trace_failed = any(
+        result["status"] not in ("passed", "adapter_not_provided")
+        for name in ("readiness_checks", "receipt_bootstrap_checks")
+        for row in report[name] for result in row["adapters"].values()
+    )
+    return int(smoke_failed or trace_failed)
 
 
 if __name__ == "__main__":
