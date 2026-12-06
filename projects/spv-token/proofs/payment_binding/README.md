@@ -121,3 +121,28 @@ payment-binding prove-dual-merge "$DUAL_GUEST" "$FIXTURE/policy.json" "$LEFT" "$
 Run `verify_lineage.py --dual` with the verifier built using `--features host`, the approved image, the merged receipt and selected inclusion opening. Use `recipient-0.json` for the 40-unit output or `recipient-1.json` for the 5-unit change. An independent receiver needs neither branch receipt nor any signed ancestor bytes. [Proof acceptance #228](https://github.com/linzhm/4thGraph/issues/228)
 
 The standalone wallet accepts the same receipt through `wallet import-recursive` with `wallet-policy.json` and the selected `wallet-expect-0.json` or `wallet-expect-1.json`. Provision the approved verifier, image, deployment digest and dual-lineage policy digest as described in the [operator CLI guide](../../docs/operator-cli.md#receive-a-portable-receipt). Restore each outpoint with `wallet show` under the same local approval.
+
+### Measured merge run
+
+| Stage | Regtest height | Signed transaction bytes | Guest cycles | Segments | Receipt bytes | Proving seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 18-unit predecessor | 112 | 289,832 | 852,510 | 2 | 224,850 | 539.3 |
+| 27-unit predecessor | 114 | 289,833 | 860,029 | 2 | 224,850 | 526.2 |
+| 40-unit payout and 5-unit change | 116 | 1,157,815 | 1,637,686 | 3 | 225,938 | 1077.0 |
+
+The signed size column records the final transaction of each stage. Each predecessor proof also
+processed its approved issuance-right transaction, mint and split. The merge used the two receipts
+as verified assumptions. All proofs ran on four local CPU threads under the image
+`800ed6aaaacb4771308bf3cea5bdfba5528390c08f4dce6aa90030737a468c4f`.
+
+An extracted verification-only Linux bundle verified both exact outpoints and the selected
+block without ancestors. Two new CLI wallets imported and restored the 40- and 5-unit states.
+The guest rejected duplicate and reversed predecessor receipts and a valid receipt for a different
+outpoint. The receiver rejected the correct receipt under the wrong output expectation.
+
+A new peerless BSV Node 1.2.3 replay at the Demo's 1 satoshi/kB mining
+floor also re-admitted the exact merge at height 116. Separate CLI
+wallets restored both receipts with the freshly selected block opening.
+At height 117 the payout wallet observed its 40-unit input and the
+verifier funding outpoint unspent at the same tip. It prepared the exact
+signing and proving request for the existing payment mined at height 118.
