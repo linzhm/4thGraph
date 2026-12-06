@@ -20,11 +20,15 @@ def _unique_object(pairs):
     return result
 
 
+def parse_document(raw):
+    return json.loads(raw, object_pairs_hook=_unique_object)
+
+
 def read_document(name):
     if name == "-":
         return json.load(sys.stdin, object_pairs_hook=_unique_object), Path.cwd()
     path = Path(name)
-    return json.loads(path.read_bytes(), object_pairs_hook=_unique_object), path.parent
+    return parse_document(path.read_bytes()), path.parent
 
 
 def print_json(result):

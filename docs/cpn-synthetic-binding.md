@@ -44,3 +44,41 @@ PYTHONPATH=src:. python -m unittest tests.test_cpn_synthetic_safety -v
 ```
 
 A skipped test is not evidence that transaction Script executed. See the [implementation](../src/fourthgraph/workflow/joint_binding.py) and [linear replay](../src/fourthgraph/workflow/linear_transaction.py) for the actual supported profile.
+
+## Replay chain inclusion and spend observations
+
+Run this synthetic fixture from the repository root. It uses only local files.
+[Fixture files](../projects/workflow-examples/fixtures/chain-evidence)
+
+```sh
+fixture=projects/workflow-examples/fixtures/chain-evidence
+PYTHONPATH=src python -m fourthgraph.cli cpn verify-chain-evidence \
+  --policy "$fixture/policy.json" --snapshot "$fixture/snapshot.json" \
+  --proof "$fixture/proof.json" --observations "$fixture/observations.json" \
+  --transaction "$fixture/payment.hex" \
+  --outpoint e281b12c2756775b5d604a9c2270b50c302df5430be9a2774d1d13689e0cd14c:1
+```
+
+The command maps JSON to the [shared offline replay helper](../src/fourthgraph/replay/chain_evidence.py).
+The reviewer supplies the policy, which pins the network, checkpoint, its
+height, minimum confirmations, observation source and SHA-256 of the original
+snapshot bytes. That snapshot fixes the tip and the per-header transaction
+counts used to check the branch shape. The headers do not commit those counts.
+Use display-order hashes in JSON and provide one sibling for each level,
+including the duplicate at an unpaired final node.
+
+The report separates transaction inclusion, confirmation depth, output
+existence and the exact-tip spend observation. `--transaction` supplies the
+original transaction hex so the command can check its txid and determine
+whether the selected vout exists. Absent bytes or a different txid leave
+existence unknown. If matching bytes prove that the output is absent, a spent
+or unspent observation for it leaves status unknown. The observation document
+must come independently from the reviewer-selected source. Its file digest
+identifies the bytes supplied, and the observation applies only to the exact
+outpoint and tip.
+
+Exit 0 means the threshold is met and, when raw bytes were supplied, the
+selected output exists. Exit 1 means that gate was not met. Exit 2 indicates
+invalid input. The fixture shows two confirmations, a matching vout and an
+attributed unspent observation. The command does not select a chain, validate
+consensus, or query live spendability.
