@@ -33,6 +33,10 @@ def export_operator_operations(out, report):
     operations = {}
     if "lineages" in report:
         stages = [(name, "transfer", "holder") for name in ("split-a", "split-b", "transfer-a", "transfer-b")]
+        if "merge" in report["cases"]:
+            stages.append(("merge", "merge", None))
+        if "onward-payment" in report["cases"]:
+            stages.append(("onward-payment", "transfer", "holder"))
     else:
         stages = [("first-payment", "transfer", "holder"), ("freeze-carol", "freeze", "manager"),
                   ("unfreeze-carol", "unfreeze", "manager"), ("restored-holder-transfer", "transfer", "holder")]
@@ -41,21 +45,29 @@ def export_operator_operations(out, report):
     for name, action, role in stages:
         request = read(out / report["cases"][name]["spend_request"])
         signed = Transaction.parse(bytes.fromhex(request["transaction_hex"]))
-        token, verifier = signed.inputs
-        token_signature = next(script_operations(token.script))
+        *tokens, verifier = signed.inputs
         sponsor_signature, _, packet = script_operations(verifier.script)
         require(packet[0] == 0x4d and int.from_bytes(packet[1:3], "little") == len(packet) - 3,
                 "expected one canonical proof data push")
-        intent = {"token": {"transaction": request["parents"][0], "vout": token.vout},
-                  "verifier": request["parents"][1]}
-        if action == "transfer":
+        inputs = [{"transaction": parent, "vout": token.vout}
+                  for parent, token in zip(request["parents"][:-1], tokens, strict=True)]
+        intent = {"verifier": request["parents"][-1]}
+        if action == "merge":
+            intent["inputs"] = inputs
+            holders = ("holder-left", "holder-right")
+        else:
+            intent["token"], = inputs
+            holders = (role,)
+        signatures = {holder: der(next(script_operations(token.script)))
+                      for holder, token in zip(holders, tokens, strict=True)}
+        signatures["sponsor"] = der(sponsor_signature)
+        if action in {"transfer", "merge"}:
             state = signed.outputs[0].script[1:35]
             intent["recipient"] = {"owner": state[:33].hex(), "units": state[33]}
         elif action == "burn":
             burn_stage = "partial" if name == "partial-burn" else "full"
             intent["burn"] = {"units": report["burn"][burn_stage]["burned_units"]}
-        material = {"action": action, "intent": intent,
-                    "signatures": {role: der(token_signature), "sponsor": der(sponsor_signature)},
+        material = {"action": action, "intent": intent, "signatures": signatures,
                     "proof": {"packet": packet[3:].hex(), "public_signals": read(out / f"{name}.public.json")},
                     "context": {"spend_height": request["spend_height"], "input_heights": request["utxo_heights"]}}
         path = out / f"{name}.operator.json"
@@ -91,6 +103,11 @@ def run(args):
             profile.update(id="demo-70-dual-issued-merge-proof-v1", merge_circuit=MERGE_CIRCUIT,
                            merge_layout="two-token-inputs-and-proof-companion-v1",
                            merge_token_fee=MERGE_TOKEN_FEE)
+        if args.full_lifecycle:
+            profile["id"] = "demo-70-dual-issued-lifecycle-proof-v1"
+            # Leave enough satoshis in the 39-unit output for both burn deductions and the refund.
+            for right in profile["rights"]:
+                right["mint_sats"] += 500
     else:
         profile["id"] = "demo-70-issued-continuing-proof-v1"
     if args.burn_lifecycle:
@@ -103,7 +120,7 @@ def run(args):
     if args.regtest:
         from demo70_regtest import ManagedRegtest
 
-        verifier_outputs = 6 if args.include_burns else 5 if args.include_merge else 4
+        verifier_outputs = 8 if args.full_lifecycle else 6 if args.include_burns else 5 if args.include_merge else 4
         regtest = ManagedRegtest(profile["bootstrap_sats"], VERIFIER_SATS, verifier_outputs=verifier_outputs)
     identity = bytes.fromhex(digest(profile))
     sponsor = fixture_key(profile["proof_funding_role"])
@@ -260,7 +277,7 @@ def run(args):
             if expected == "accepted":
                 regtest.include(name, signed, parents, height=height)
             elif name in {"frozen-holder-transfer", "full-burn-wrong-record", "transfer-b-missing-proof",
-                          "transfer-b-management-disallowed"}:
+                          "transfer-b-management-disallowed", "onward-payment-missing-proof"}:
                 regtest.reject(name, signed)
         cases[name] = {"spend_request": f"{name}.input.json", "script": expected, "txid": signed.txid(),
                        "prevout": Outpoint(parent.txid_wire(), 0).text(),
@@ -367,9 +384,43 @@ def run(args):
             wallet_views["merge-change"] = regtest.wallet_view(merged, 1)
             for name, parent in zip(("a", "b"), received, strict=True):
                 wallet_views[f"merge-input-{name}-spent"] = regtest.wallet_view(parent, 0, spender=merged)
-        return {"inputs": terminal_inputs, "outputs": terminal, "height": height if regtest else None,
-                "verifier_script_field_sha256": pins["merge-verifier-script-field-sha256"].hex(),
-                "verifier_bytes": len(merge_verifier), "circuit": merge_dims, "parameters": merge_params}
+        return merged, {"inputs": terminal_inputs, "outputs": terminal, "height": height if regtest else None,
+                        "verifier_script_field_sha256": pins["merge-verifier-script-field-sha256"].hex(),
+                        "verifier_bytes": len(merge_verifier), "circuit": merge_dims, "parameters": merge_params}
+
+    def prove_burn_pair(parent, holder, height, seed, *, input_units=18, partial_units=9):
+        remaining = input_units - partial_units
+        partial_outputs = burn_outputs(parent, holder, input_units, partial_units, partial_units)
+        partial_material = build_spend(parent, holder, input_units, bytes([partial_units]), partial_outputs, seed)
+        partial, _ = prove_spend("partial-burn", parent, partial_material, height)
+        if regtest:
+            wallet_views["partial-burn"] = regtest.wallet_view(partial, 1)
+            wallet_views[f"{holder}-remainder"] = regtest.wallet_view(partial, 0)
+        action = bytes([remaining])
+        full_outputs = burn_outputs(partial, holder, remaining, remaining, remaining)
+        full_material = build_spend(partial, holder, remaining, action, full_outputs, seed + 1)
+        wrong_outputs = burn_outputs(partial, holder, remaining, remaining, remaining - 1)
+        wrong_record = build_spend(partial, holder, remaining, action, wrong_outputs, seed + 1)
+        prove_spend("full-burn-wrong-record", partial, wrong_record, height + 1, expected="rejected")
+        cases["full-burn-wrong-record"]["rejected_input_index"] = 0
+        full, _ = prove_spend("full-burn", partial, full_material, height + 1)
+        replay("full-burn-missing-proof", partial, full_material, height + 1, b"", expected="rejected")
+        require(partial.outputs == partial_outputs and full.outputs == full_outputs and full.outputs[0].value > 0,
+                "accepted burn spend outputs differ from fixture")
+        if regtest:
+            wallet_views["full-burn"] = regtest.wallet_view(full, 1)
+            wallet_views[f"{holder}-remainder-spent"] = regtest.wallet_view(partial, 0, spender=full)
+            if args.full_lifecycle:
+                wallet_views["r2-payment-spent"] = regtest.wallet_view(parent, 0, spender=partial)
+        issued = profile["issued_units"]
+        return {"issued_units": issued, "burned_units": input_units, "outstanding_units": issued - input_units,
+                "partial": {"input_units": input_units, "burned_units": partial_units, "continuing_units": remaining,
+                            "continuing_outpoint": Outpoint(partial.txid_wire(), 0).text(),
+                            "record_outpoint": Outpoint(partial.txid_wire(), 1).text()},
+                "full": {"input_units": remaining, "burned_units": remaining, "continuing_units": 0,
+                         "refund_outpoint": Outpoint(full.txid_wire(), 0).text(),
+                         "refund_satoshis": full.outputs[0].value,
+                         "record_outpoint": Outpoint(full.txid_wire(), 1).text()}}
 
     def finish():
         if regtest:
@@ -418,44 +469,45 @@ def run(args):
                       terminal=terminal, change=change, ordered_transactions=["genesis-right", "authorized-mint-a",
                           "authorized-mint-b", "split-a", "split-b", "transfer-a", "transfer-b"])
         if args.include_merge:
-            merge = prove_merge(received, merge_inputs)
+            merged, merge = prove_merge(received, merge_inputs)
             terminal = merge["outputs"] + change
             require(sum(row["units"] for row in terminal) == profile["issued_units"], "merge changed issued supply")
             report.update(scope="dual issued 70-unit proof-required merge fixture", merge=merge, terminal=terminal,
                           merge_status="isolated-regtest-confirmed" if regtest else "script-verified")
             report["ordered_transactions"].append("merge")
+        if args.full_lifecycle:
+            r1, r2, retained = (manifest["coins"][name] for name in ("r1", "r2", "r1-change"))
+            partial_units = manifest["coins"]["burn-9"]["units"]
+            require(r1["units"] == r2["units"] + retained["units"] and r1["holder"] == retained["holder"]
+                    and r2["units"] - partial_units == manifest["coins"]["burn-30"]["units"],
+                    "onward and burn amounts differ from the lifecycle fixture")
+            material = build_transfer(merged, r1["holder"], r2["holder"], r1["units"], r2["units"], 6)
+            replay("onward-payment-missing-proof", merged, material, 12, b"", expected="rejected")
+            onward, _ = prove_spend("onward-payment", merged, material, 12)
+
+            def payment_coin(vout, coin):
+                return {"outpoint": Outpoint(onward.txid_wire(), vout).text(), "units": coin["units"],
+                        "owner": state(coin["holder"], coin["units"])[:33].hex()}
+
+            payment = payment_coin(0, r2)
+            retained_coin = payment_coin(1, retained)
+            if regtest:
+                wallet_views["r1-payment-spent"] = regtest.wallet_view(merged, 0, spender=onward)
+                wallet_views["r2-payment"] = regtest.wallet_view(onward, 0)
+            burn = prove_burn_pair(onward, r2["holder"], 13, 7, input_units=r2["units"], partial_units=partial_units)
+            terminal = change + [merge["outputs"][1], retained_coin]
+            require(sum(row["units"] for row in terminal) == burn["outstanding_units"] == 31,
+                    "the four remaining Demo-70 outputs must total 31 units")
+            if regtest:
+                for name, parent in zip(("change-a", "change-b", "merge-change", "r1-change"),
+                                        (*splits, merged, onward), strict=True):
+                    wallet_views[f"final-{name}"] = regtest.wallet_view(parent, 1)
+            report.update(scope="dual issued 70-unit proof-required lifecycle", burn=burn, terminal=terminal,
+                          onward_payment={"input": merge["outputs"][0], "recipient": payment, "change": retained_coin})
+            report["ordered_transactions"] += ["onward-payment", "partial-burn", "full-burn"]
         report["operator_operations"] = export_operator_operations(out, report)
         finish()
         return
-
-    def prove_burn_pair(parent, holder, height, seed):
-        partial_outputs = burn_outputs(parent, holder, 18, 9, 9)
-        partial_material = build_spend(parent, holder, 18, b"\x09", partial_outputs, seed)
-        partial, _ = prove_spend("partial-burn", parent, partial_material, height)
-        if regtest:
-            wallet_views["partial-burn"] = regtest.wallet_view(partial, 1)
-            wallet_views["dave-remainder"] = regtest.wallet_view(partial, 0)
-        full_outputs = burn_outputs(partial, holder, 9, 9, 9)
-        full_material = build_spend(partial, holder, 9, b"\x09", full_outputs, seed + 1)
-        wrong_outputs = burn_outputs(partial, holder, 9, 9, 8)
-        wrong_record = build_spend(partial, holder, 9, b"\x09", wrong_outputs, seed + 1)
-        prove_spend("full-burn-wrong-record", partial, wrong_record, height + 1, expected="rejected")
-        cases["full-burn-wrong-record"]["rejected_input_index"] = 0
-        full, _ = prove_spend("full-burn", partial, full_material, height + 1)
-        replay("full-burn-missing-proof", partial, full_material, height + 1, b"", expected="rejected")
-        require(partial.outputs == partial_outputs and full.outputs == full_outputs,
-                "accepted burn spend outputs differ from fixture")
-        if regtest:
-            wallet_views["full-burn"] = regtest.wallet_view(full, 1)
-            wallet_views["dave-remainder-spent"] = regtest.wallet_view(partial, 0, spender=full)
-        return {"issued_units": 30, "burned_units": 18, "outstanding_units": 12,
-                "partial": {"input_units": 18, "burned_units": 9, "continuing_units": 9,
-                            "continuing_outpoint": Outpoint(partial.txid_wire(), 0).text(),
-                            "record_outpoint": Outpoint(partial.txid_wire(), 1).text()},
-                "full": {"input_units": 9, "burned_units": 9, "continuing_units": 0,
-                         "refund_outpoint": Outpoint(full.txid_wire(), 0).text(),
-                         "refund_satoshis": full.outputs[0].value,
-                         "record_outpoint": Outpoint(full.txid_wire(), 1).text()}}
 
     holder = profile["recipient"]
     first_material = build_transfer(mint, profile["mint_holder"], holder, 30, 18, 1)
@@ -548,6 +600,7 @@ def main():
     mode.add_argument("--management-lifecycle", action="store_true", help="exercise manager and holder transitions")
     mode.add_argument("--dual-issuance", action="store_true", help="exercise both issuance rights and transfer both merge parents")
     parser.add_argument("--include-merge", action="store_true", help="settle a merge of the two independently issued parents")
+    parser.add_argument("--full-lifecycle", action="store_true", help="continue the dual issuance merge through payment and both burns")
     parser.add_argument("--include-burns", action="store_true", help="burn the managed recipient's coin in two steps")
     parser.add_argument("--regtest", action="store_true", help="fund and mine the management fixture on an isolated regtest")
     args = parser.parse_args()
@@ -556,6 +609,7 @@ def main():
                 "regtest requires --management-lifecycle or --dual-issuance")
         require(not args.include_burns or args.management_lifecycle, "include-burns requires --management-lifecycle")
         require(not args.include_merge or args.dual_issuance, "include-merge requires --dual-issuance")
+        require(not args.full_lifecycle or args.include_merge, "full-lifecycle requires --include-merge")
         require(command("git", "rev-parse", "HEAD", cwd=args.toolchain).strip() == LINKER
                 and not command("git", "status", "--porcelain", cwd=args.toolchain).strip(),
                 "use the clean pinned #240 linker checkout")

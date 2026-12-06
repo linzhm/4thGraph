@@ -1,4 +1,4 @@
-"""Qualify mined dual-issuance and merge receipts through standalone wallets."""
+"""Qualify mined dual-issuance, merge and burn receipts through standalone wallets."""
 
 import argparse
 from hashlib import sha256
@@ -68,16 +68,39 @@ def run(cli, evidence, out):
         return save(out / f"{name}.expect.json", {"kind": "token", "outpoint": outpoint, "owner": OWNERS[owner],
                                                   "units": units})
 
-    def prepare_and_rebuild(name, holder):
+    def prepare_and_rebuild(name, owners, *, wallet=None):
         material = read(evidence / report["operator_operations"][name])
         intent = save(out / f"{name}.intent.json", material["intent"])
-        args = ("transfer", "--policy", policy, "--intent", intent)
-        prepared = call("prepare", *args)
-        require(prepared["signing"]["roles"][0]["key"] == OWNERS[holder], f"{name}: unexpected holder approval")
-        flags = [item for key in ("signatures", "proof", "context")
-                 for item in (f"--{key}", save(out / f"{name}.{key}.json", material[key]))]
-        signed = call("assemble", *args, *flags)
+        args = (material["action"], "--policy", policy, "--intent", intent)
+        if wallet:
+            coin, database, view = wallet
+            payment = {key: value for key, value in material["intent"].items() if key != "token"}
+            payment_path = save(out / f"{name}.wallet-intent.json", payment)
+            prepared = call("wallet", "prepare", "--db", database, "--outpoint", coin, "--chain-view", view,
+                            "--intent", payment_path)
+            require(prepared["intent"] == material["intent"], f"{name}: wallet selected a different input")
+        else:
+            prepared = call("prepare", *args)
+        roles = prepared["signing"]["roles"]
+        require([role["key"] for role in roles[:-1]] == owners and roles[-1]["role"] == "sponsor",
+                f"{name}: unexpected holder or sponsor approval")
+        require(prepared["proving"]["public_signals"] == material["proof"]["public_signals"],
+                f"{name}: proof request differs from the mined spend")
+        proof_path = save(out / f"{name}.proof.json", material["proof"])
+        context = save(out / f"{name}.context.json", material["context"])
+        approvals = save(out / f"{name}.signatures.json", material["signatures"])
+        common = (*args, "--proof", proof_path, "--context", context)
+        signed = call("assemble", *common, "--signatures", approvals)
         require(signed["signed_transaction"] == read(requests[name])["transaction_hex"], f"{name}: byte mismatch")
+        if material["action"] == "merge":
+            wrong_approvals = dict(material["signatures"], **{"holder-right": material["signatures"]["holder-left"]})
+            wrong = save(out / "merge.wrong-signatures.json", wrong_approvals)
+            call("assemble", *common, "--signatures", wrong, error="Error evaluating the script")
+            changed = {**material["intent"], "recipient": {**material["intent"]["recipient"], "units": 39}}
+            changed_intent = save(out / "merge.changed-intent.json", changed)
+            call("assemble", "merge", "--policy", policy, "--intent", changed_intent, "--proof", proof_path,
+                 "--context", context, "--signatures", approvals, error="proof public signals do not match")
+        return prepared
 
     receipts = {}
     changes = {}
@@ -85,8 +108,8 @@ def run(cli, evidence, out):
     for vout, (name, holder, receiver, incoming, change) in enumerate((
             ("a", "alice", "carol", 18, 12), ("b", "bob", "dave", 27, 13))):
         split_name, transfer_name = f"split-{name}", f"transfer-{name}"
-        prepare_and_rebuild(split_name, holder)
-        prepare_and_rebuild(transfer_name, holder)
+        prepare_and_rebuild(split_name, [OWNERS[holder]])
+        prepare_and_rebuild(transfer_name, [OWNERS[holder]])
         path = report["lineages"][name]
         outpoint = f'{report["cases"][transfer_name]["txid"]}:0'
         expected = expect(outpoint, receiver, incoming, transfer_name)
@@ -115,17 +138,40 @@ def run(cli, evidence, out):
     if "merge" not in report:
         return result
 
+    if "merge" in report["operator_operations"]:
+        assembled = prepare_and_rebuild("merge", [row["owner"] for row in report["merge"]["inputs"]])
+        roles = assembled["signing"]["roles"]
+        require([row["role"] for row in roles] == ["holder-left", "holder-right", "sponsor"]
+                and [row["outpoint"] for row in roles] == [*report["cases"]["merge"]["token_prevouts"],
+                                                           report["cases"]["merge"]["verifier_prevout"]]
+                and [row["units"] for row in assembled["signing"]["outputs"]] == [40, 5],
+                "merge signing request differs from the confirmed inputs or outputs")
+        result["merge_assembly"] = {"txid": report["cases"]["merge"]["txid"], "byte_exact": True,
+                                    "rejected": ["wrong-right-holder", "changed-payment-with-old-proof"]}
+
     ordered = report["ordered_transactions"]
+
+    def through(name):
+        return ordered[:ordered.index(name) + 1]
+
+    def verified_output(coin, label, view, path):
+        expect_path = save(out / f"{label}.expect.json", {"kind": "token", **coin})
+        return call("verify-lineage", "--policy", policy, "--expect", expect_path, "--chain-view", views[view],
+                    *request_flags(path))
+
+    def restore(wallet, name, outpoint):
+        return call("wallet", "show", "--db", wallet, "--outpoint", outpoint, "--chain-view", views[name])
+
     merged = {}
     for coin, name in zip(report["merge"]["outputs"], ("merge-recipient", "merge-change"), strict=True):
         expectation = save(out / f"{name}.expect.json", {"kind": "token", **coin})
         wallet = out / f"{name}.sqlite"
-        args = ("--db", wallet, "--policy", policy, "--expect", expectation, *request_flags(ordered))
+        args = ("--db", wallet, "--policy", policy, "--expect", expectation, *request_flags(through("merge")))
         first = call("wallet", "import", *args)
         second = call("wallet", "import", *args)
         require(first["wallet_import"] == "added" and second["wallet_import"] == "already_known",
                 "merged coin must be credited exactly once")
-        shown = call("wallet", "show", "--db", wallet, "--outpoint", coin["outpoint"], "--chain-view", views[name])
+        shown = restore(wallet, name, coin["outpoint"])
         require(shown["inclusion"] == "verified" and shown["current_spend"] == "unspent"
                 and shown["issuance_rights"] == [f"{rights_txid}:0", f"{rights_txid}:1"],
                 "merged coin lacks both issuance paths or an unspent observation")
@@ -135,15 +181,73 @@ def run(cli, evidence, out):
     for name, holder in (("a", "carol"), ("b", "dave")):
         call("verify-lineage", "--policy", policy, "--expect", expectation,
              *request_flags(report["lineages"][name] + ["merge"]), error="preceding transaction")
-        consumed = call("wallet", "show", "--db", out / f"{holder}.sqlite", "--outpoint", receipts[name]["outpoint"],
-                        "--chain-view", views[f"merge-input-{name}-spent"])
+        consumed = restore(out / f"{holder}.sqlite", f"merge-input-{name}-spent", receipts[name]["outpoint"])
         require(consumed["current_spend"] == "spent" and consumed["observed_tip"] == merged["merge-recipient"]["observed_tip"],
                 "merge must consume both inputs at the same adopted tip")
     wrong = save(out / "wrong-merge-verifier.json", {**pins, "merge_verifier_lock_sha256": pins["verifier_lock_sha256"]})
-    call("verify-lineage", "--policy", wrong, "--expect", expectation, *request_flags(ordered), error="pinned verifier")
+    call("verify-lineage", "--policy", wrong, "--expect", expectation, *request_flags(through("merge")), error="pinned verifier")
     require(sum(row["units"] for row in (*merged.values(), *changes.values())) == 70,
             "issued supply differs from the four remaining outputs")
-    return {**result, "merge_outputs": merged, "post_merge_supply": 70}
+    result.update(merge_outputs=merged, post_merge_supply=70)
+    if "onward_payment" not in report:
+        return result
+
+    payment = report["onward_payment"]
+    r1, r2, retained = (payment[key] for key in ("input", "recipient", "change"))
+    r1_wallet = out / "merge-recipient.sqlite"
+    r2_wallet = out / "r2.sqlite"
+    require((r1["units"], r2["units"], retained["units"]) == (40, 39, 1) and retained["owner"] == r1["owner"],
+            "R1 onward payment has the wrong balance or change owner")
+    prepare_and_rebuild("onward-payment", [r1["owner"]], wallet=(r1["outpoint"], r1_wallet, views["merge-recipient"]))
+    sent = restore(r1_wallet, "r1-payment-spent", r1["outpoint"])
+    r2_expectation = save(out / "r2.expect.json", {"kind": "token", **r2})
+    call("wallet", "import", "--db", r2_wallet, "--policy", policy, "--expect", r2_expectation,
+         *request_flags(through("onward-payment")))
+    r2_received = restore(r2_wallet, "r2-payment", r2["outpoint"])
+    require(sent["current_spend"] == "spent" and r2_received["inclusion"] == "verified"
+            and r2_received["current_spend"] == "unspent" and r2_received["observed_tip"] == sent["observed_tip"],
+            "R1 and R2 do not agree on the mined onward payment at the adopted tip")
+
+    burn = report["burn"]
+    records = []
+    for phase, units in (("partial", 9), ("full", 30)):
+        name = f"{phase}-burn"
+        prepare_and_rebuild(name, [r2["owner"]])
+        target = save(out / f"{name}.expect.json", {"kind": "burn", "units": units,
+                                                   "outpoint": burn[phase]["record_outpoint"]})
+        receipt = call("verify-lineage", "--policy", policy, "--expect", target, "--chain-view", views[name],
+                       *request_flags(through(name)))
+        require(receipt["inclusion"] == "verified", f"{name}: burn record was not confirmed")
+        records.append(receipt)
+
+    remainder = {"outpoint": burn["partial"]["continuing_outpoint"], "owner": r2["owner"], "units": 30}
+    target = save(out / "r2-remainder.expect.json", {"kind": "token", **remainder})
+    call("wallet", "import", "--db", r2_wallet, "--policy", policy, "--expect", target,
+         *request_flags(through("partial-burn")))
+    partial_remainder = restore(r2_wallet, "r2-remainder", remainder["outpoint"])
+    require(partial_remainder["current_spend"] == "unspent"
+            and restore(r2_wallet, "r2-payment-spent", r2["outpoint"])["current_spend"] == "spent"
+            and restore(r2_wallet, "r2-remainder-spent", remainder["outpoint"])["current_spend"] == "spent",
+            "R2 receipts must record both exact burn inputs as spent")
+    refund = save(out / "refund.expect.json", {"kind": "token", "outpoint": burn["full"]["refund_outpoint"],
+                                               "owner": r2["owner"], "units": 1})
+    call("verify-lineage", "--policy", policy, "--expect", refund, *request_flags(through("full-burn")),
+         error="output does not carry the pinned token Script")
+
+    terminal = []
+    final_views = ("change-a", "change-b", "merge-change", "r1-change")
+    paths = (report["lineages"]["a"][:-1], report["lineages"]["b"][:-1], through("merge"), through("onward-payment"))
+    for coin, name, path in zip(report["terminal"], final_views, paths, strict=True):
+        receipt = verified_output(coin, f"final-{name}", f"final-{name}", path)
+        require(receipt["current_spend"] == "unspent" and receipt["observed_tip"] == records[-1]["observed_tip"],
+                "remaining coin is not observed unspent at the final burn tip")
+        terminal.append(receipt)
+    require([row["units"] for row in terminal] == [12, 13, 5, 1] and sum(r["units"] for r in records) == 39,
+            "independent wallet reconciliation did not leave 31 outstanding units")
+    result["lifecycle"] = {"r1_before_payment": merged["merge-recipient"], "r1_after_payment": sent,
+                           "r2_received": r2_received, "r2_partial_remainder": partial_remainder,
+                           "burn_records": records, "terminal": terminal, "outstanding_units": 31}
+    return result
 
 
 def main():
