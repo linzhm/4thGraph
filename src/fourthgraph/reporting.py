@@ -37,13 +37,13 @@ def output_matches(output, expected):
     return output.value == expected["satoshis"] and output.script == bytes.fromhex(expected["script_hex"])
 
 
-def transaction_from_record(row):
+def transaction_from_record(row, *, node_observed=True):
     tx = Transaction.parse(bytes.fromhex(row["raw"]))
     previous = [f"{item.txid[::-1].hex()}:{item.vout}" for item in tx.inputs]
     if (row["txid"] != tx.txid() or row["bytes"] != len(tx.serialize()) or row["previous"] != previous
             or row["transaction_version"] != tx.version):
         raise ValueError("recorded transaction metadata does not match the raw transaction")
-    if len(row["bsv_node"]["input_scripts"]) != len(tx.inputs):
+    if node_observed and len(row["bsv_node"]["input_scripts"]) != len(tx.inputs):
         raise ValueError("recorded Node verdicts do not match the input count")
     return tx
 
