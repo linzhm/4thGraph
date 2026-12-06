@@ -72,7 +72,9 @@ def run(cli, evidence, out, renewal=None, recursive_wallet=None):
     order = sorted(report["node"]["transactions"].items(), key=lambda row: row[1]["height"])
     funds = sum(name.startswith("proof-funding-") for name, _ in order)
     node = ManagedRegtest(budget["issuance_anchor_satoshis"], budget["companion_satoshis"], verifier_outputs=funds,
-                          signed_funding=True, verifier_funding_fee=budget["companion_funding_fee_satoshis"])
+                          signed_funding=True, verifier_funding_fee=budget["companion_funding_fee_satoshis"],
+                          anchor_funding_fee=budget.get("issuance_anchor_funding_fee_satoshis", 1_000),
+                          setup_fee=budget.get("setup_fee_satoshis", 1_000))
     require(order[0][0] == "setup" and node.capital.txid() == order[0][1]["txid"],
             "replay capital differs from the exact funding fixture; generate a matching fixture first")
 
@@ -80,10 +82,11 @@ def run(cli, evidence, out, renewal=None, recursive_wallet=None):
     sys.path[:0] = [str(cli / "projects/spv-token/client"), str(cli / "projects/spv-token/reference"),
                    str(cli / "projects/spv-token/recursion"), str(cli)]
     from managed_testnet import live_receipt, submit_managed
-    from testnet_rpc import BsvRpc, export_probe, verify_probe
+    from testnet_rpc import BsvRpc, export_probe, fee_at_floor, node_amount, verify_probe
     from wallet_store import import_coin, prepare_payment, show_coin
 
     transport = BsvRpc(node.rpc.url, Path(os.environ["REGTEST_COOKIE"]))
+    mining_floor = node_amount(transport.rpc("getsettings")["minminingtxfee"])
     native = {operation["txid"]: operation for operation in deployment["operations"].values()}
     native_count = 0
     stages, received = {}, None
@@ -154,6 +157,9 @@ def run(cli, evidence, out, renewal=None, recursive_wallet=None):
 
         preflight = RegtestPreflight(transport)
         checked = submit_managed(preflight, bootstrap if name == "issuance-anchor" else policy, artifact, check_only=True)
+        mining_fee = fee_at_floor(checked["transaction_bytes"], mining_floor)
+        checked["fee_satoshis_at_observed_mining_floor"] = mining_fee
+        checked["meets_observed_mining_floor"] = checked["fee_satoshis"] >= mining_fee
         require(checked["node_script"] == "verified" and checked["meets_observed_fee_floor"] is True,
                 f"{name}: isolated node preflight is incomplete: {checked}")
         require(preflight.methods.count("gettxout") == len(parents) and "verifyscript" in preflight.methods,
@@ -228,6 +234,7 @@ def run(cli, evidence, out, renewal=None, recursive_wallet=None):
             "expected verified receipts for issuance, first payment, freeze and unfreeze")
     result = {"scope": "isolated-regtest-node-admission", "native_preflight_count": native_count,
               "proof_preflight_count": len(stages) - native_count, "stages": stages, "onward_wallet_views": received,
+              "mining_satoshis_per_kb": mining_floor, "mined_setup": node.fixture.evidence["transactions"]["setup"],
               "exported_receipts": receipts, "issuance_receipts": issuance_receipts,
               "first_payment_receipt": first_payment_receipt, "management_receipts": management_receipts,
               "wallet_evidence": "live-wallets.json"}

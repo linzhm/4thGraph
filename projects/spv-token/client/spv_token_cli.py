@@ -216,6 +216,13 @@ def main(project):
     preflight.add_argument("--node-policy", action="store_true", help="report the selected node's fee and validation settings")
     preflight.add_argument("--script-probe", type=Path, help="check archived Scripts and fees without live funding")
     preflight.add_argument("--output", type=Path)
+    budget = commands.add_parser("testnet-fee-budget", help="derive funding amounts for a fresh managed demo")
+    budget.add_argument("--evidence", type=Path, required=True, help="the mined managed continuation report")
+    fee_source = budget.add_mutually_exclusive_group(required=True)
+    fee_source.add_argument("--satoshis-per-kb", type=int, help="explicit target fee floor")
+    fee_source.add_argument("--preflight", type=Path, help="node preflight report with observed fees")
+    budget.add_argument("--size-margin-bytes", type=int, help="byte allowance per measured transaction")
+    budget.add_argument("--output", type=Path)
     receipt = commands.add_parser("testnet-receipt", help="export a mined transaction's Merkle receipt from the Testnet node")
     receipt.add_argument("--rpc-url", required=True)
     receipt.add_argument("--txid", required=True)
@@ -368,6 +375,12 @@ def main(project):
                 result = preflight_checkpoint(checkpoint, probe)
             else:
                 raise ValueError("provide both the RPC URL and cookie or a transaction probe at the checkpoint")
+        elif args.command == "testnet-fee-budget":
+            from testnet_fee_budget import DEFAULT_MARGIN_BYTES, build_budget, sampled_fee_floor
+
+            rate = sampled_fee_floor(read(args.preflight)) if args.preflight is not None else args.satoshis_per_kb
+            margin = args.size_margin_bytes if args.size_margin_bytes is not None else DEFAULT_MARGIN_BYTES
+            result = build_budget(read(args.evidence), rate, margin)
         elif args.command == "testnet-receipt":
             from testnet_rpc import TestnetNode, export_probe
 

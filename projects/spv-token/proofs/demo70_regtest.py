@@ -14,15 +14,15 @@ from spv_regtest import header_chain, included_packet
 
 
 class ManagedRegtest:
-    def __init__(self, anchor_sats, verifier_sats, *, verifier_outputs=4, signed_funding=False, verifier_funding_fee=2_000):
+    def __init__(self, anchor_sats, verifier_sats, *, verifier_outputs=4, signed_funding=False, verifier_funding_fee=2_000,
+                 anchor_funding_fee=1_000, setup_fee=1_000):
         self.fixture = Regtest(os.environ["REGTEST_URL"], Path(os.environ["REGTEST_COOKIE"]))
         self.rpc = self.fixture.node
         if self.rpc.call("getconnectioncount") or self.rpc.call("getblockcount"):
             raise ValueError("use a fresh peerless BSV regtest for the managed demo")
         coinbase = self.rpc.fund(self.fixture.address)
-        fee = 1_000
-        allocations = (anchor_sats + fee, *((verifier_sats + verifier_funding_fee,) * verifier_outputs))
-        reserve = coinbase.outputs[0].value - sum(allocations) - fee
+        allocations = (anchor_sats + anchor_funding_fee, *((verifier_sats + verifier_funding_fee,) * verifier_outputs))
+        reserve = coinbase.outputs[0].value - sum(allocations) - setup_fee
         if reserve <= 0:
             raise ValueError("regtest subsidy is insufficient for the demo")
         allocation_lock = coinbase.outputs[0].script if signed_funding else asm("OP_1")
@@ -33,7 +33,7 @@ class ManagedRegtest:
         key = SigningKey.from_secret_exponent(11, curve=SECP256k1)
         self.funding_key = key if signed_funding else None
         self.capital = self.fixture.include("setup", sign_p2pkh(funding, coinbase, 0, key), (coinbase,))
-        self.fixture.evidence["transactions"]["setup"]["fee_satoshis"] = fee
+        self.fixture.evidence["transactions"]["setup"]["fee_satoshis"] = setup_fee
         self.funding = {}
         self.labels = {self.capital.txid(): "setup"}
         self.rejections = {}

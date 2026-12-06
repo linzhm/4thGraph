@@ -24,9 +24,10 @@ ROOT = PROJECT.parents[1]
 
 def apply_fee_budget(profile, budget):
     fields = {"companion_satoshis", "companion_funding_fee_satoshis", "issuance_anchor_satoshis", "issuance_right_satoshis"}
-    require(isinstance(budget, dict) and budget.keys() == fields
+    optional = {"issuance_anchor_funding_fee_satoshis", "setup_fee_satoshis"}
+    require(isinstance(budget, dict) and fields <= budget.keys() <= fields | optional
             and all(type(value) is int and 0 < value <= MAX_SATOSHIS for value in budget.values()),
-            "the fee budget requires four positive satoshi amounts")
+            "the fee budget requires the four pinned amounts and supports optional anchor funding and setup fees")
     anchor, right = budget["issuance_anchor_satoshis"], budget["issuance_right_satoshis"]
     require(anchor > right > profile["previous_satoshis"], "the anchor and right must leave positive issuance fees")
     profile.update(id="demo-70-issued-proof-managed-p2pkh-budget-v1", bootstrap_sats=anchor, right_sats=right,
@@ -138,9 +139,12 @@ def run(args):
         from demo70_regtest import ManagedRegtest
 
         verifier_outputs = 8 if args.full_lifecycle else 6 if args.include_burns else 5 if args.include_merge else 4
-        funding_fee = budget["companion_funding_fee_satoshis"] if budget else 2_000
+        funding = budget or {}
         regtest = ManagedRegtest(profile["bootstrap_sats"], verifier_sats, verifier_outputs=verifier_outputs,
-                                 signed_funding=args.signed_funding, verifier_funding_fee=funding_fee)
+                                 signed_funding=args.signed_funding,
+                                 verifier_funding_fee=funding.get("companion_funding_fee_satoshis", 2_000),
+                                 anchor_funding_fee=funding.get("issuance_anchor_funding_fee_satoshis", 1_000),
+                                 setup_fee=funding.get("setup_fee_satoshis", 1_000))
     identity = bytes.fromhex(digest(profile))
     sponsor = fixture_key(profile["proof_funding_role"])
     sponsor_pubkey = sponsor.verifying_key.to_string("compressed")
