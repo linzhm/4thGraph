@@ -97,3 +97,25 @@ the correct freeze bit and inclusion without replaying any earlier token transac
 rejected the opposite expected freeze bit and a different block at the same height. The proving
 guest rejected a valid receipt for the wrong input, a repeated freeze, a reversed action, a
 modified holder or token amount, and an ordinary spend from a frozen predecessor.
+
+## Recursive dual-issuance merge
+
+`dual-guest` uses the active-only, dual-issuance Demo-70 profile. The approved policy commits to the exact issuance anchor, both serialized right outputs, both serialized mint outputs, token Script and the transfer and merge verifier identities. Each branch proves the corresponding 30- or 40-unit mint, its split and a separate no-change transfer. The proof commits the resulting exact outpoint and the selected issuance right under the same program image for both branches.
+
+The merge recursively verifies the two branch receipts. It checks that they come from different issuance rights and match the first two inputs in the exact signed transaction, in wire order. It verifies the two active output states, conservation of token units, the fixed fee deduction, and the change holder. The two output claims share a receipt. A receiver checks their own expected outpoint, owner, units and approved image against it and independently verifies the transaction's Merkle opening on a selected validating BSV chain. The chain enforces the holder and sponsor signatures, the actual companion proof and double-spend rules. A separate observation at the adopted tip establishes current spend availability.
+
+Prepare the fixture from the mined dual-issuance lifecycle, then build `dual-guest` with the pinned guest toolchain and native `payment-binding` with the `prove` feature:
+
+```sh
+python projects/spv-token/proofs/payment_binding/prepare_dual.py \
+  --evidence "$DUAL_RUN/evidence" --output "$FIXTURE"
+
+payment-binding prove-dual-branch "$DUAL_GUEST" "$FIXTURE/policy.json" 0 "$FIXTURE/right.wire" \
+  "$FIXTURE/a/mint.wire" "$FIXTURE/a/split.wire" "$FIXTURE/a/transaction.wire" "$FIXTURE/a/expect.json" "$LEFT"
+payment-binding prove-dual-branch "$DUAL_GUEST" "$FIXTURE/policy.json" 1 "$FIXTURE/right.wire" \
+  "$FIXTURE/b/mint.wire" "$FIXTURE/b/split.wire" "$FIXTURE/b/transaction.wire" "$FIXTURE/b/expect.json" "$RIGHT"
+payment-binding prove-dual-merge "$DUAL_GUEST" "$FIXTURE/policy.json" "$LEFT" "$RIGHT" \
+  "$FIXTURE/merge/transaction.wire" "$FIXTURE/merge/expect.json" "$MERGED"
+```
+
+Run `verify_lineage.py --dual` with the verifier built using `--features host`, the approved image, the merged receipt and selected inclusion opening. Use `recipient-0.json` for the 40-unit output or `recipient-1.json` for the 5-unit change. An independent receiver needs neither branch receipt nor any signed ancestor bytes. [Proof acceptance #228](https://github.com/linzhm/4thGraph/issues/228)

@@ -4,6 +4,7 @@ use std::io::Write;
 use std::time::Instant;
 
 use bincode::Options;
+use demo70_payment_binding::dual::{DualClaim, DualJournal, DualPolicy, DualStep};
 use demo70_payment_binding::lineage::{Journal, Lineage, Policy, Step};
 use demo70_payment_binding::{bind, Claim, Outpoint, Parameters};
 use hex::FromHex;
@@ -71,6 +72,41 @@ fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
         }
         [mode, image, expected, packet] if mode == "verify-received-lineage" => {
             verify_received_lineage(image, expected, packet)?;
+        }
+        [mode, elf, policy, side, right, mint, split, payment, expected, out] if mode == "prove-dual-branch" => {
+            let wire = [right, mint, split, payment].map(fs::read);
+            let [right, mint, split, payment] = wire;
+            let wire = [right?, mint?, split?, payment?];
+            let mut lengths = [0; 4];
+            for (length, part) in lengths.iter_mut().zip(&wire) {
+                *length = u32::try_from(part.len())?;
+            }
+            let step = DualStep::Branch { right: side.parse()?, lengths };
+            prove_dual(elf, policy, expected, out, &wire, |_id, _builder| Ok(step))?;
+        }
+        [mode, elf, policy, left, right, wire, expected, out] if mode == "prove-dual-merge" => {
+            let wire = [fs::read(wire)?];
+            let length = u32::try_from(wire[0].len())?;
+            prove_dual(elf, policy, expected, out, &wire, |image, builder| {
+                let left = dual_parent(left, image, builder)?;
+                let right = dual_parent(right, image, builder)?;
+                Ok(DualStep::Merge { parents: [left, right], length })
+            })?;
+        }
+        [mode, image, expected, packet] if mode == "verify-dual-coin" => {
+            let image = Digest::from_hex(image)?;
+            let expected: ReceivedCoin = serde_json::from_slice(&fs::read(expected)?)?;
+            let receipt: Receipt = codec().deserialize(&fs::read(packet)?)?;
+            receipt.verify(image)?;
+            let journal: DualJournal = receipt.journal.decode()?;
+            if journal.image_id != <[u8; 32]>::from(image) || journal.claim.policy_sha256 != expected.policy_sha256 {
+                return Err("dual receipt differs from the locally approved image or policy".into());
+            }
+            let coin = journal.claim.outputs.iter().find(|coin| coin.outpoint == expected.outpoint
+                && coin.owner == expected.owner && coin.units == expected.units && coin.frozen == expected.frozen)
+                .ok_or("dual receipt does not authenticate the selected token output and state")?;
+            println!("{}", json!({"verified": true, "coin": coin, "right_mask": journal.claim.right_mask,
+                "token_inputs": journal.claim.token_inputs, "scope": "consensus-anchored-demo70-dual-lineage"}));
         }
         _ => return Err("use verify-lineage IMAGE EXPECTED RECEIPT, issue-lineage GUEST POLICY MINT RIGHT EXPECTED RECEIPT, renew-lineage GUEST POLICY PAYMENT PRIOR EXPECTED RECEIPT, or the payment-binding execute, prove and verify commands".into()),
     }
@@ -255,4 +291,61 @@ fn main() {
         eprintln!("payment-binding: {error}");
         std::process::exit(1);
     }
+}
+
+fn dual_parent(
+    path: &str,
+    id: Digest,
+    builder: &mut risc0_zkvm::ExecutorEnvBuilder<'_>,
+) -> Result<DualJournal, Box<dyn Error>> {
+    let receipt: Receipt = codec().deserialize(&fs::read(path)?)?;
+    receipt.verify(id)?;
+    let journal: DualJournal = receipt.journal.decode()?;
+    builder.add_assumption(receipt);
+    Ok(journal)
+}
+
+fn prove_dual(
+    elf: &str,
+    policy: &str,
+    expected: &str,
+    out: &str,
+    wire: &[Vec<u8>],
+    step: impl FnOnce(
+        Digest,
+        &mut risc0_zkvm::ExecutorEnvBuilder<'_>,
+    ) -> Result<DualStep, Box<dyn Error>>,
+) -> Result<(), Box<dyn Error>> {
+    let policy: DualPolicy = serde_json::from_slice(&fs::read(policy)?)?;
+    let expected: DualClaim = serde_json::from_slice(&fs::read(expected)?)?;
+    let program = ProgramBinary::new(&fs::read(elf)?, V1COMPAT_ELF).encode();
+    let image = compute_image_id(&program)?;
+    let mut builder = ExecutorEnv::builder();
+    let step = step(image, &mut builder)?;
+    builder.write(&(<[u8; 32]>::from(image), policy, step))?;
+    for part in wire {
+        builder.write_slice(part);
+    }
+    let start = Instant::now();
+    let info =
+        default_prover().prove_with_opts(builder.build()?, &program, &ProverOpts::succinct())?;
+    let duration = start.elapsed().as_secs_f64();
+    info.receipt.verify(image)?;
+    let journal: DualJournal = info.receipt.journal.decode()?;
+    if journal.image_id != <[u8; 32]>::from(image) || journal.claim != expected {
+        return Err("dual proof journal differs from the independently expected claim".into());
+    }
+    let receipt = codec().serialize(&info.receipt)?;
+    OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(out)?
+        .write_all(&receipt)?;
+    println!(
+        "{}",
+        json!({"scope": "consensus-anchored-demo70-dual-lineage", "verified": true,
+        "guest_image_id": image.to_string(), "receipt_bytes": receipt.len(), "right_mask": expected.right_mask,
+        "user_cycles": info.stats.user_cycles, "segments": info.stats.segments, "prove_seconds": duration})
+    );
+    Ok(())
 }

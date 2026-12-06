@@ -33,3 +33,9 @@ bench = false
 name = "payment-binding"
 path = "src/bin/host.rs"
 required-features = ["host"]
+
+[[bin]]
+name = "dual-guest"
+path = "src/bin/dual_guest.rs"
+test = false
+bench = false
