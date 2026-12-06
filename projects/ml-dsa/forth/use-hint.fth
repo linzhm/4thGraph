@@ -1,4 +1,4 @@
-REQUIRE BSV
+REQUIRE stdlib/script-fragments.fth
 
 ( FIPS 204 UseHint and w1Encode for a vector of three-byte residues.
   The Script consumes the residues and sorted two-byte sparse indices. )
@@ -38,8 +38,8 @@ REQUIRE BSV
 : hint-patched-residues ( script cell cell -- script )
     hint-adjust-residues drop ;
 
-: hint-repeat-coefficient ( script cell cell -- script )
-    swap 3 cell>le-bytes rot swap bsv-push swap bsv-tile-top ;
+: hint-repeat-coefficient ( script cell cell -- script ) { prefix value count -- }
+    prefix value 3 cell>le-bytes count script-push-tiled ;
 
 : hint-fit-six-bit-rows ( script -- script )
     3072 bsv-num op-num2bin ;
@@ -97,10 +97,10 @@ REQUIRE BSV
 : hint-zero-bytes ( script cell -- script )
     swap op-0 swap bsv-num op-num2bin ;
 
-: hint-mask-with-padding ( script cell cell -- script )
-    2dup - 2swap hint-zero-bytes
-    bytes-hex ff bsv-push rot bsv-tile-top op-cat
-    swap hint-zero-bytes op-cat ;
+: hint-mask-with-padding ( script cell cell -- script ) { prefix width occupied -- }
+    prefix width hint-zero-bytes
+    bytes-hex ff occupied script-push-tiled op-cat
+    width occupied - hint-zero-bytes op-cat ;
 
 : hint-select-high-halves ( script cell -- script )
     bsv-tile-top op-and op-tuck op-xor op-swap ;

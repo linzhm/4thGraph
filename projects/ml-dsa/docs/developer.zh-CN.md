@@ -38,6 +38,8 @@ v0.19.0 在共用的挑战重建片段中显式调用 `bsv-compact-stack`，缩�
 
 v0.20.0 将正向 NTT 系数打包进 25 字节槽，逆向系数打包进 26 字节槽。根据中心化变换的上下界，各阶段加上 `q` 的整数倍，既保留模 `q` 余数，也使每个槽都是最短的正 `ScriptNum` 编码。脚本取出系数后可以直接做算术运算。[Forth NTT](../forth/ntt-bsv.fth)
 
+BSV Forth 源码使用共享的 ScriptBuilder 构建词生成旋转、常量掩码异或、字节交错和带范围检查的槽位偏置。源码声明 NTT 幅值上界、提供 SHAKE 的宽度和掩码，并负责检查 hint 的编码与顺序。共享构建词逐字节复现 v0.20.0 的 Script、链接偏移和压缩模板。[定宽 Script 构建词](../../../docs/language/syntax.md#byte-kernels)
+
 签名解码交错排列有效提示索引和行号，再用保护位隔开相邻索引的并行减法，检查严格递增。`SampleInBall` 在查找首个可接受的字节时保留零符号字节，同一位置的交换使用与其他位置相同的字节切分。`UseHint` 在循环中复用模调整常量，`bsv-compact-stack` 新增了几种等价的栈操作改写。[签名解码](../forth/signature.fth) · [挑战采样](../forth/sample-in-ball.fth) · [提示调整](../forth/use-hint.fth) · [编译器改写](../../../src/fourthgraph/compiler/script/peephole.py)
 
 SHAKE256 置换交替将每个 lane 的方向推进 4 位和 12 位，24 轮后恢复。Keccak 的 iota 步骤使用稀疏掩码，吸收和挤出边界也减少了栈操作。PUSHTX 绑定通过分组交换字节来反转摘要，供 DER 编码使用。[SHAKE256](../forth/shake-bsv.fth) · [付款绑定](../forth/payment-binding.fth)

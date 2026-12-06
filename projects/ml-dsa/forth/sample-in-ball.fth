@@ -1,22 +1,19 @@
-REQUIRE BSV
+REQUIRE stdlib/script-fragments.fth
 
 ( FIPS 204 SampleInBall with the 221-byte bound from Appendix C.
   The generated Script replaces that SHAKE stream with a 256-byte
   polynomial. Negative coefficients use one-byte ScriptNum notation. )
-
-: ml-dsa-sample-unsigned ( script -- script )
-    bytes-hex 00 bsv-push op-cat op-bin2num ;
 
 : ml-dsa-sample-start ( script cell -- script )
     ( Build cell: first selection index, 256 minus tau.
       Runtime stack on return: guard mask, byte multiplier, padding,
       signs, active polynomial prefix, unread draws. )
     swap op-size 221 bsv-num op-numequalverify op-toaltstack
-    bytes-hex 80 bsv-push 256 bsv-tile-top
+    bytes-hex 80 256 script-push-tiled
     bytes-hex 00 bsv-push op-cat
     op-1 256 bsv-tile-top
-    bytes-hex ff bsv-push 256 bsv-tile-top
-    op-fromaltstack op-8 op-split op-swap ml-dsa-sample-unsigned
+    bytes-hex ff 256 script-push-tiled
+    op-fromaltstack op-8 op-split op-swap script-le-unsigned
     op-0 swap bsv-num op-num2bin op-rot ;
 
 : ml-dsa-sample-first-match ( script cell -- script )
@@ -38,7 +35,7 @@ REQUIRE BSV
 
 : ml-dsa-sample-update ( script -- script )
     ( Consume all rejected draws and the accepted draw j. )
-    op-split op-nip op-1 op-split op-swap ml-dsa-sample-unsigned
+    op-split op-nip op-1 op-split op-swap script-le-unsigned
 
     ( Append the next sign at i, then move it to j. Rotate the intervening
       coefficients by one to copy the old j coefficient to i. When j = i,

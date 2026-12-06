@@ -6,6 +6,9 @@ from pathlib import Path
 from fourthgraph.bsv.script import OPS, number, push, script_operations, tile_top
 
 from fourthgraph.compiler.formula.lowering import compile_formula, validate_formula_passes
+from fourthgraph.compiler.script.byte_interleave import interleave_bytes
+from fourthgraph.compiler.script.fixed_bytes import rotate_left, xor_mask
+from fourthgraph.compiler.script.numeric_lanes import positive_lane_bias
 from fourthgraph.compiler.script.peephole import compact_stack_moves
 from fourthgraph.compiler.script.source import read_assertion_graph
 from fourthgraph.compiler.source import MAX_EXPANSION, CompileError, Located, SourceCompiler, Word, evaluate, named_token
@@ -126,6 +129,10 @@ SCRIPT_WORDS = {
     "bsv-compact-stack": build_word("script", "script", compact_fragment),
     "bsv-repeat-code": build_word("script cell", "script", repeat),
     "bsv-tile-top": build_word("script cell", "script", append_tile),
+    "bsv-interleave-bytes": build_word("script cell", "script", interleave_bytes),
+    "bsv-rotl-bits": build_word("script cell cell", "script", rotate_left),
+    "bsv-xor-mask": build_word("script bytes", "script", xor_mask),
+    "bsv-positive-lane-bias": build_word("bytes cell cell", "bytes", positive_lane_bias),
     "script>bytes": build_word("script", "bytes", bytes),
     "script-size": build_word("script", "cell", len),
     "cell>byte": build_word("cell", "bytes", lambda value: value.to_bytes(1, "big")),

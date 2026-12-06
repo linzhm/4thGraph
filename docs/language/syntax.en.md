@@ -149,6 +149,28 @@ Operations use postfix notation (RPN). `2 3 +` pushes both values, then `+` cons
 
 When equality of two witness values is the sole spending condition, pass the `OP_EQUAL` result to a terminal `verify`. If the values differ, the result is `0` and the spend fails. This lock compiles to a single `OP_EQUAL` instruction.
 
+<a name="byte-kernels"></a>
+
+### Fixed-width Script construction
+
+These `ScriptBuilder` words take layout parameters at build time. The calling Forth verifier establishes the runtime byte widths and numeric bounds.
+
+| Word and build stack effect | Lowering |
+| --- | --- |
+| `bsv-rotl-bits ( script cell cell -- script )` | Rotate the top byte string left. Supply its positive byte width and the bit count, which is reduced modulo the bit width. The compiler uses a split and concatenation for byte-aligned rotations and chooses the shorter shift encoding for other counts. |
+| `bsv-xor-mask ( script bytes -- script )` | XOR the top byte string with a constant mask of the same width. The compiler compares a literal, an eligible padded ScriptNum, and code limited to the nonzero span. A zero mask leaves the input in place. |
+| `bsv-interleave-bytes ( script cell -- script )` | Consume a high-byte column beneath a low-byte column on the main stack. Each column contains at most `N` bytes. The result has `N` little-endian byte pairs, with missing entries filled with zero. `N` must be a power of two from 1 through 262,144. The largest temporary item is `4N` bytes. |
+| `bsv-positive-lane-bias ( bytes cell cell -- bytes )` | Take an unsigned, nonempty big-endian magnitude bound `B`, a positive modulus `q`, and a lane width `w` from 1 through 750,000 bytes. Compute a multiple of `q` whose offset of the interval `[-B, B]` has a nonzero, sign-clear high byte throughout. Return that offset as `w` big-endian bytes, or fail the build if it cannot fit. The caller establishes the bound for each runtime lane. |
+
+```forth
+REQUIRE BSV
+: rotate-mask ( -- script )
+    bsv-empty 4 9 bsv-rotl-bits
+    bytes-hex 00008000 bsv-xor-mask ;
+```
+
+Build with `4thg build example.fth --kind script-builder --entry rotate-mask`. The resulting Script consumes and produces one four-byte value. The standard library also provides `script-push-tiled ( script bytes cell -- script )` in `stdlib/script-fragments.fth` to emit a constant byte string repeated a positive number of times.
+
 <a name="wasm-target"></a>
 
 ### WASM target

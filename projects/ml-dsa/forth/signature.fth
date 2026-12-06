@@ -85,33 +85,11 @@ REQUIRE stdlib/script-fragments.fth
     prefix op-swap op-2 op-pick op-sub row bsv-num weight bsv-tile-top
     op-swap op-split op-drop op-swap op-cat ;
 
-: ml-dsa-spread-hint-bytes ( script cell -- script ) { prefix half -- }
-    ( In each block the occupied bytes start at the left. Move the
-      second occupied half into the other half of the physical block. )
-    prefix op-dup
-    half 3 < if
-        bytes-hex 00 half bytes-repeat
-        bytes-hex ff half bytes-repeat bytes-cat
-        bytes-hex 00 half 2 * bytes-repeat bytes-cat bsv-push
-    else
-        op-0 half bsv-num op-num2bin
-        bytes-hex ff bsv-push half bsv-tile-top op-cat
-        op-0 half 2 * bsv-num op-num2bin op-cat
-    then
-    128 half / bsv-tile-top op-and op-dup
-    half 8 * bsv-num op-rshift op-or op-xor ;
-
-: ml-dsa-pad-hint-bytes ( script -- script )
-    script-le-unsigned 256 bsv-num op-num2bin ;
-
 : ml-dsa-interleave-hint-indices ( script -- script )
     ( The row bytes are on the main stack and their equally sized index
       bytes are on the altstack. Save the occupied length in bytes. )
     op-fromaltstack op-size op-2 op-mul op-toaltstack
-    ml-dsa-pad-hint-bytes op-swap ml-dsa-pad-hint-bytes op-cat
-    ( Spread both vectors together, leaving one zero after each byte. )
-    7 0 do 64 i rshift ml-dsa-spread-hint-bytes loop
-    256 bsv-num op-split op-8 op-rshift op-or ;
+    128 bsv-interleave-bytes ;
 
 : ml-dsa-check-hint-index-order ( script -- script )
     ( Add the guard bit to each 16-bit global index. Subtract its

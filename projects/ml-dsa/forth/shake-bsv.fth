@@ -7,24 +7,10 @@ REQUIRE BSV
 : shake-zero-bytes ( script cell -- script )
     swap op-0 swap bsv-num op-num2bin ;
 
-: shake-rotate-bytes ( script cell -- script )
-    bsv-num op-split op-swap op-cat ;
-
 : shake-roll-depth ( script cell -- script ) { code depth -- }
     depth 0= if code else
         depth 1 = if code op-swap else
             depth 2 = if code op-rot else code depth bsv-num op-roll then
-        then
-    then ;
-
-: shake-rotate-lane ( script cell -- script ) { code bits -- }
-    bits 0= if code else
-        bits 8 mod 0= if code bits 8 / shake-rotate-bytes else
-            bits 48 > if
-                code op-dup op-cat 64 bits - bsv-num op-rshift op-8 op-split op-nip
-            else
-                code op-dup op-cat bits bsv-num op-lshift op-8 op-split op-drop
-            then
         then
     then ;
 
@@ -37,18 +23,18 @@ REQUIRE BSV
 : shake-theta ( script -- script )
     ( Five column parities are computed as one row. )
     op-2dup op-xor op-3 op-pick op-xor op-4 op-pick op-xor op-5 op-pick op-xor
-    op-dup 8 shake-rotate-bytes
+    op-dup 40 64 bsv-rotl-bits
     ( Use the two resident masks to implement five independent one-bit rotates. )
     op-dup op-1 op-lshift op-8 op-pick op-and op-swap
     63 bsv-num op-rshift op-9 op-pick op-and op-or op-swap
-    32 shake-rotate-bytes op-xor
+    40 256 bsv-rotl-bits op-xor
     bsv-empty op-swap op-over op-xor op-toaltstack 4 bsv-repeat-code bsv-cat-code op-xor
     shake-row-split
     bsv-empty op-fromaltstack shake-row-split 4 bsv-repeat-code bsv-cat-code ;
 
 : shake-chi ( script -- script )
-    shake-row-pack op-dup 8 shake-rotate-bytes op-invert op-over
-    16 shake-rotate-bytes op-and op-xor ;
+    shake-row-pack op-dup 40 64 bsv-rotl-bits op-invert op-over
+    40 128 bsv-rotl-bits op-and op-xor ;
 
 ( FIPS 202 rho offsets, indexed by x and then y. )
 : shake-rho-offsets ( -- bytes )
@@ -82,7 +68,7 @@ REQUIRE BSV
         lanes source-y 5 * source-x + shake-lane-position to position
         code lanes OP_SIZE nip 1- position - i + shake-roll-depth
         shake-rho-offsets source-x 5 * source-y + bytes-index 64 advance - + 64 mod to bits
-        bits shake-rotate-lane to code
+        8 bits bsv-rotl-bits to code
         lanes position shake-remove-lane to lanes
     loop
     code shake-chi lanes ;
@@ -107,12 +93,6 @@ REQUIRE BSV
     bytes-hex 80000000000080028000000000000080000000000000800a800000008000000a8000000080008081800000000000808000000000800000018000000080008008
     bytes-cat round 8 * 8 bytes-slice ;
 
-: shake-iota-mask ( script bytes -- script ) { code mask | digit -- }
-    mask OP_SIZE nip 1 = if
-        mask 0 bytes-index to digit
-        digit 1 >= digit 16 <= and if code digit bsv-num else code mask bsv-push then
-    else code mask bsv-push then ;
-
 : shake-orient-constant ( bytes cell -- bytes )
     { lane right | oriented:bytes whole part -- }
     right 8 / to whole
@@ -125,27 +105,9 @@ REQUIRE BSV
     loop
     oriented ;
 
-: shake-row-mask ( script bytes -- script ) { code lane | reversed:bytes -- }
-    ( NUM2BIN zero-extends the little-endian lane mask across the row. )
-    8 0 do lane i 1 bytes-slice reversed bytes-cat to reversed loop
-    code reversed bsv-num-be 40 bsv-num op-num2bin op-xor ;
-
-: shake-iota ( script bytes cell -- script )
-    { code lane orientation | start end full:script narrow:script -- }
-    lane orientation shake-orient-constant to lane
-    bsv-empty lane shake-row-mask to full
-    8 to start
-    8 0 do
-        lane i bytes-index if
-            start 8 = if i to start then
-            i 1+ to end
-        then
-    loop
-    bsv-empty start if start bsv-num op-split then
-    end start - bsv-num op-split op-swap
-    lane start end start - bytes-slice shake-iota-mask op-xor op-swap op-cat
-    start if op-cat then to narrow
-    code narrow script-size full script-size < if narrow else full then bsv-cat-code ;
+: shake-iota ( script bytes cell -- script ) { code lane orientation -- }
+    code lane orientation shake-orient-constant bytes-hex 00 32 bytes-repeat bytes-cat
+    bsv-xor-mask ;
 
 : shake-round-parts ( cell -- script script ) { advance -- }
     bsv-empty advance shake-before-iota

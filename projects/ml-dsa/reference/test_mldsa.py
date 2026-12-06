@@ -168,10 +168,12 @@ class ArithmeticTests(unittest.TestCase):
         for inverse in (False, True):
             direction = "inverse" if inverse else "forward"
             with self.subTest(direction=direction):
+                bound_raw, = evaluate_forth(forth.words[f"ntt-{direction}-bound"])
                 raw, = evaluate_forth(forth.words[f"ntt-{direction}-bias-lane"])
                 width, = evaluate_forth(forth.words[f"ntt-{direction}-width"])
                 bias = int.from_bytes(raw, "big")
                 bound = _centered_transform_bound(inverse=inverse)
+                self.assertEqual(int.from_bytes(bound_raw, "big"), bound)
                 self.assertEqual(len(raw), width)
                 self.assertEqual(bias % MODULUS, 0)
                 self.assertGreaterEqual(bias - bound, 1 << (8 * (width - 1)))

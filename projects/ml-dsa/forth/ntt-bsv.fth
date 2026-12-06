@@ -3,13 +3,19 @@ REQUIRE ntt-bsv-packing.fth
 
 ( For each transform, add its magnitude bound to the smallest positive
   integer with a nonzero high byte, then round up to a multiple of q.
-  The offset preserves residues and all lanes have
-  a nonzero, sign-clear high byte, so each ScriptNum encoding is minimal. )
+  The compiler checks the offset for the declared bound. Every resulting
+  lane has a nonzero, sign-clear high byte and preserves the residue. )
+: ntt-forward-bound ( -- bytes )
+    bytes-hex 11362e4325b2c77f81b2f2c3e42bfa7bd13652481748000000 ;
+
+: ntt-inverse-bound ( -- bytes )
+    bytes-hex 025bbc3edc4c0cdc02541c5a4a4a9e0bd63fa637404ab5530000 ;
+
 : ntt-forward-bias-lane ( -- bytes )
-    bytes-hex 12362e4325b2c77f81b2f2c3e42bfa7bd136524817485a078d ;
+    ntt-forward-bound ntt-modulus ntt-forward-width bsv-positive-lane-bias ;
 
 : ntt-inverse-bias-lane ( -- bytes )
-    bytes-hex 035bbc3edc4c0cdc02541c5a4a4a9e0bd63fa637404ab5a447d9 ;
+    ntt-inverse-bound ntt-modulus ntt-inverse-width bsv-positive-lane-bias ;
 
 : ntt-read-lane ( script cell -- script )
     bsv-num op-split op-swap ;

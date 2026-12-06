@@ -145,6 +145,28 @@ ScriptBuilder 词可用 `{ 输入名 | 局部变量 -- }` 起头，按声明顺�
 
 如果唯一的解锁条件是两个见证值相等，就把 `OP_EQUAL` 的结果交给末尾的 `verify`。值不等时，结果为 `0`，解锁失败。这个锁只编译出一条 `OP_EQUAL`。
 
+<a name="byte-kernels"></a>
+
+### 定宽 Script 构建词
+
+这些 `ScriptBuilder` 词在构建时接收布局参数。调用它们的 Forth 验签器负责建立运行时字节宽度和数值范围。
+
+| 构建词及栈效果 | 生成的操作 |
+| --- | --- |
+| `bsv-rotl-bits ( script cell cell -- script )` | 循环左移栈顶字节串。参数是正字节宽度和位数，位数按总位宽取模。编译器用切分和拼接完成整字节旋转，其他位数按实际大小选择更短的移位编码。 |
+| `bsv-xor-mask ( script bytes -- script )` | 将栈顶字节串与等宽常量掩码异或。编译器比较直接推入、可用的 ScriptNum 填充和只处理非零区间三种编码。全零掩码保留原值。 |
+| `bsv-interleave-bytes ( script cell -- script )` | 消耗主栈上的高字节列和栈顶的低字节列，每列最多 `N` 字节。结果按低字节在前生成 `N` 对字节，缺位补零。容量 `N` 为 1 至 262,144 之间的二次幂，最大的临时栈项为 `4N` 字节。 |
+| `bsv-positive-lane-bias ( bytes cell cell -- bytes )` | 接收非空无符号大端幅值上界 `B`、正模数 `q` 和宽度 `w`，宽度为 1 至 750,000 字节。求出一个 `q` 的倍数，使偏移后的 `[-B, B]` 区间始终具有非零且符号位为零的最高字节。返回 `w` 个大端字节，放不下时构建失败。调用处负责证明运行时各槽的幅值上界。 |
+
+```forth
+REQUIRE BSV
+: rotate-mask ( -- script )
+    bsv-empty 4 9 bsv-rotl-bits
+    bytes-hex 00008000 bsv-xor-mask ;
+```
+
+用 `4thg build example.fth --kind script-builder --entry rotate-mask` 构建。生成的 Script 消耗并返回一个四字节值。标准库 `stdlib/script-fragments.fth` 中的 `script-push-tiled ( script bytes cell -- script )` 可生成正数份常量字节的拼接代码。
+
 <a name="wasm-target"></a>
 
 ### WASM 目标
