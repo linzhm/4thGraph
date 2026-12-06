@@ -10,7 +10,10 @@ from charter_two_slot_case import BUILD, RECOGNIZE, two_slot_template_probe
 from lifecycle import integer, public_key, wire
 from managed_issuance import DeploymentPrepared, p2pkh
 from proof_lineage import parse_outpoint
+from shared.script import asm, push
 from shared.transaction import Input, Output, Transaction
+from testnet_fee_budget import DEFAULT_MARGIN_BYTES, MAX_SATOSHIS, build_budget
+from testnet_rpc import fee_at_floor
 
 
 PORT = 3321
@@ -18,6 +21,8 @@ ORIGIN = "http://localhost"
 WALLET_READS = frozenset(("getNetwork", "isAuthenticated", "getVersion", "listOutputs", "getPublicKey"))
 PAGE_SIZE = 100
 MAX_RESPONSE = 1 << 20
+# Allow direct pushes of a DER signature with its sighash byte and an uncompressed key.
+MAX_P2PKH_UNLOCK_BYTES = 140
 CAPITAL_KEY = {"protocolID": [1, "spv token funding"], "keyID": "foundry charter preview v1",
                "counterparty": "self", "forSelf": True}
 
@@ -86,8 +91,7 @@ def require_wallet_network(read, network):
         raise ValueError(f"switch BSV Desktop to BSV {network.title()} before running the demo")
 
 
-def match_funding(read, outpoint, parent_raw):
-    """Select an ordinary funding coin that the Testnet wallet reports as spendable."""
+def _funding_parent(outpoint, parent_raw):
     txid, vout = parse_outpoint(outpoint)
     parent = Transaction.parse(parent_raw)
     if parent.txid_wire() != txid or vout >= len(parent.outputs):
@@ -95,16 +99,22 @@ def match_funding(read, outpoint, parent_raw):
     coin = parent.outputs[vout]
     if len(coin.script) != 25 or coin.script[:3] != b"\x76\xa9\x14" or coin.script[-2:] != b"\x88\xac":
         raise ValueError("Desktop staging requires an ordinary P2PKH output")
+    return Input(txid, vout), coin
+
+
+def match_funding(read, outpoint, parent_raw):
+    """Select an ordinary funding coin that the Testnet wallet reports as spendable."""
+    txin, coin = _funding_parent(outpoint, parent_raw)
     require_wallet_network(read, "testnet")
     if read("isAuthenticated").get("authenticated") is not True:
         raise ValueError("open and unlock BSV Desktop before running the demo")
     version = read("getVersion")["version"]
     if not isinstance(version, str) or not version:
         raise ValueError("BSV Desktop did not return a wallet version")
-    item = wallet_output(read, f"{parent.txid()}.{vout}")
+    item = wallet_output(read, f"{txin.txid[::-1].hex()}.{txin.vout}")
     if integer(item["satoshis"]) != coin.value or wire(item["lockingScript"]) != coin.script:
         raise ValueError("BSV Desktop's funding amount or lock differs from the exact parent output")
-    return Input(txid, vout), coin, version
+    return txin, coin, version
 
 
 def _funding_report(txin, coin, parent_raw):
@@ -183,6 +193,45 @@ def preview(read, outpoint, parent_raw, archive, *, capital, fee, max_budget, so
     }
 
 
+def preview_setup(outpoint, parent_raw, capital_public_key, measured, *, rate, margin, max_budget):
+    """Stage the historical Demo-70 capital split using caller-supplied local inputs."""
+    txin, coin = _funding_parent(outpoint, parent_raw)
+    available = integer(coin.value, minimum=1, maximum=MAX_SATOSHIS)
+    max_budget = integer(max_budget, minimum=1, maximum=MAX_SATOSHIS)
+    capital = p2pkh(public_key(capital_public_key))
+    budget = build_budget(measured, rate, margin)
+    count = len(measured["operator_operations"])
+    anchor = budget["issuance_anchor_satoshis"] + budget["issuance_anchor_funding_fee_satoshis"]
+    verifier = budget["companion_satoshis"] + budget["companion_funding_fee_satoshis"]
+    fee = budget["setup_fee_satoshis"]
+    debit = anchor + count * verifier + fee
+    if debit > max_budget:
+        raise ValueError("setup allocations plus fee exceed the explicit budget")
+    if debit >= available:
+        raise ValueError("selected funding cannot cover setup, fee and a positive reserve")
+
+    staged = [("anchor-capital", Output(anchor, capital))]
+    staged.extend((f"verifier-capital-{i + 1}", Output(verifier, capital)) for i in range(count))
+    staged.append(("wallet-reserve", Output(available - debit, coin.script)))
+    staged.append(("marker", Output(0, asm("OP_0 OP_RETURN") + push(b"SPV Token Demo-70 managed testnet"))))
+    candidate = Transaction((txin,), tuple(output for _, output in staged))
+    signed_size_bound = len(candidate.with_script(0, bytes(MAX_P2PKH_UNLOCK_BYTES)).serialize())
+    if fee < fee_at_floor(signed_size_bound, rate):
+        raise ValueError("setup fee is below the signed-size estimate; increase the byte margin")
+
+    return {
+        "schema": "foundry.charter-desktop-setup-preview/1",
+        "budget_basis": "saved-test-only-budget-input", "measurement_profile_sha256": measured["profile_sha256"],
+        "funding": _funding_report(txin, coin, parent_raw),
+        "chain_inclusion": "unchecked", "current_spend": "unknown",
+        "satoshis_per_kb": rate, "size_margin_bytes": margin, "budget": budget,
+        "max_budget_satoshis": max_budget, "debit_satoshis": debit, "fee_satoshis": fee,
+        "max_signed_bytes": signed_size_bound, "unsigned_transaction": candidate.serialize().hex(),
+        "outputs": [{"vout": vout, "role": role, "satoshis": output.value, "locking_script": output.script.hex()}
+                    for vout, (role, output) in enumerate(staged)],
+    }
+
+
 def preview_managed_funding(policy, intent, *, max_budget, read=None):
     """Preview the managed profile's native anchor or verifier funding action."""
     if read is not None and policy.get("network") != "testnet":
@@ -233,13 +282,20 @@ def add_arguments(parser):
     inspect.add_argument("--snapshot", type=Path, required=True, help="JSON with saved BRC-100 read results")
     inspect.add_argument("--output", type=Path)
     stage = commands.add_parser("preview", help="read the local Testnet wallet and preview unsigned staging")
+    setup = commands.add_parser("prepare-setup", help="preview the Demo-70 capital split using local inputs")
+    setup.add_argument("--capital-public-key", required=True, help="locally selected compressed public key in hex")
+    setup.add_argument("--measurements", type=Path, required=True, help="saved test-only Demo-70 budget report")
+    setup.add_argument("--satoshis-per-kb", type=int, required=True)
+    setup.add_argument("--size-margin-bytes", type=int, default=DEFAULT_MARGIN_BYTES)
+    setup.add_argument("--max-budget-satoshis", type=int, required=True)
+    setup.add_argument("--output", type=Path)
     managed = commands.add_parser("managed-funding", help="preview native funding for a selected managed policy")
     managed.add_argument("--policy", type=Path, required=True)
     managed.add_argument("--intent", type=Path, required=True)
     managed.add_argument("--max-budget-satoshis", type=int, required=True)
     managed.add_argument("--check-wallet", action="store_true", help="match the exact input in the local Testnet wallet")
     managed.add_argument("--output", type=Path)
-    for command in (inspect, stage):
+    for command in (inspect, stage, setup):
         command.add_argument("--outpoint", required=True, help="wallet funding outpoint as txid:vout")
         command.add_argument("--parent-hex", required=True, type=Path,
                              help="file with the original funding transaction hex")
@@ -255,6 +311,11 @@ def run_command(args, project):
         snapshot = json.loads(args.snapshot.read_text(encoding="utf-8"))
         raw = wire(args.parent_hex.read_text(encoding="ascii").strip())
         return inspect_snapshot(snapshot, args.outpoint, raw)
+    if args.desktop_command == "prepare-setup":
+        measured = json.loads(args.measurements.read_text(encoding="utf-8"))
+        raw = wire(args.parent_hex.read_text(encoding="ascii").strip())
+        return preview_setup(args.outpoint, raw, args.capital_public_key, measured, rate=args.satoshis_per_kb,
+                             margin=args.size_margin_bytes, max_budget=args.max_budget_satoshis)
     if args.desktop_command == "managed-funding":
         policy = json.loads(args.policy.read_text(encoding="utf-8"))
         intent = json.loads(args.intent.read_text(encoding="utf-8"))
