@@ -2,12 +2,15 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math/big"
 	"os"
+	"runtime"
+	"time"
 
 	"github.com/bsv-blockchain/go-sdk/script"
 	"github.com/bsv-blockchain/go-sdk/script/interpreter"
@@ -19,6 +22,7 @@ import (
 )
 
 const arity = 5
+const approvedScript = "e0a308e980392c1f63b1acd9dd1b35c435aa22f50f90c452cdea191f7db6aa5f"
 
 type proof struct {
 	A, B, C []string
@@ -31,8 +35,9 @@ type fixtureCase struct {
 }
 
 type request struct {
-	VK    string
-	Cases []fixtureCase
+	VK      string
+	Cases   []fixtureCase
+	Samples int
 }
 
 func fieldElements(raw []string, count int, modulus *big.Int) ([]*big.Int, error) {
@@ -129,7 +134,49 @@ func emitProgram(ops []codegen.StackOp) (*script.Script, error) {
 	return script.NewFromHex(result.ScriptHex)
 }
 
+type stageBoundary struct {
+	name      string
+	operation int
+}
+
+func compiledStageBytes(program *script.Script, ops []codegen.StackOp, stages []stageBoundary) (map[string]int, error) {
+	counts := make(map[string]int, len(stages))
+	previous := 0
+	for index, stage := range stages {
+		prefix := program
+		if index+1 < len(stages) {
+			var err error
+			prefix, err = emitProgram(ops[:stages[index+1].operation])
+			if err != nil {
+				return nil, err
+			}
+		}
+		if len(*prefix) < previous || !bytes.HasPrefix(*program, *prefix) {
+			return nil, fmt.Errorf("compiled stage %s is not an exact program prefix", stage.name)
+		}
+		counts[stage.name] = len(*prefix) - previous
+		previous = len(*prefix)
+	}
+	return counts, nil
+}
+
+func executeFixture(program, unlock *script.Script) (int64, error) {
+	engine := interpreter.NewEngine()
+	options := []interpreter.ExecutionOptionFunc{
+		interpreter.WithScripts(program, unlock),
+		interpreter.WithAfterGenesis(),
+		interpreter.WithAfterChronicle(),
+		interpreter.WithForkID(),
+	}
+	started := time.Now()
+	err := engine.Execute(options...)
+	return time.Since(started).Nanoseconds(), err
+}
+
 func verifyFixtures(input request) error {
+	if input.Samples < 0 || input.Samples > 50 {
+		return fmt.Errorf("expected at most 50 timed samples per fixture")
+	}
 	if len(input.Cases) != 2 || input.Cases[0].Name != "wrap" || input.Cases[1].Name != "other" {
 		return fmt.Errorf("expected the two published normal fixtures in order")
 	}
@@ -160,14 +207,24 @@ func verifyFixtures(input request) error {
 
 	var ops []codegen.StackOp
 	emit := func(op codegen.StackOp) { ops = append(ops, op) }
-	codegen.EmitGroth16VerifierWitnessAssistedWithMSM(emit, config)
+	stages := []stageBoundary{{"point_and_subgroup_checks", 0}}
+	mark := func(name string) { stages = append(stages, stageBoundary{name, len(ops)}) }
+	codegen.EmitColorootRuntimeProfile(emit, config, mark)
+	mark("fixture_context")
 	emitFixtureContextGate(emit, allowed)
 	program, err := emitProgram(ops)
 	if err != nil {
 		return err
 	}
 
+	digest := sha256.Sum256(*program)
+	scriptHash := hex.EncodeToString(digest[:])
+	if scriptHash != approvedScript {
+		return fmt.Errorf("fixture Script differs from the approved #355 program: %s", scriptHash)
+	}
+
 	cases := make(map[string]string)
+	var unlocks [2]*script.Script
 	for index, fixture := range input.Cases {
 		proof, err := decodedProof(fixture.Proof)
 		if err != nil {
@@ -181,29 +238,56 @@ func verifyFixtures(input request) error {
 		if err != nil {
 			return err
 		}
-		engine := interpreter.NewEngine()
-		if err := engine.Execute(
-			interpreter.WithScripts(program, unlock),
-			interpreter.WithAfterGenesis(),
-			interpreter.WithAfterChronicle(),
-			interpreter.WithForkID(),
-		); err != nil {
+		unlocks[index] = unlock
+		if _, err := executeFixture(program, unlock); err != nil {
 			return fmt.Errorf("%s proof rejected by the offline interpreter: %w", fixture.Name, err)
 		}
 		cases[fixture.Name] = "passed"
 	}
 
-	digest := sha256.Sum256(*program)
-	return json.NewEncoder(os.Stdout).Encode(map[string]any{
+	report := map[string]any{
 		"fixture_script_bytes":          len(*program),
-		"fixture_script_sha256":         hex.EncodeToString(digest[:]),
+		"fixture_script_sha256":         scriptHash,
 		"runtime_msm_and_pairing":       cases,
 		"single_offline_fixture_script": "passed",
 		"transaction_binding":           "not_run",
 		"chain_consensus":               "not_run",
 		"seal_only_continuation":        "not_run",
 		"performance":                   "not_measured",
-	})
+	}
+	if input.Samples > 0 {
+		counts, err := compiledStageBytes(program, ops, stages)
+		if err != nil {
+			return err
+		}
+		samples := make(map[string][]int64, len(input.Cases))
+		for round := 0; round < input.Samples; round++ {
+			for order := 0; order < len(input.Cases); order++ {
+				index := (round + order) % len(input.Cases)
+				name := input.Cases[index].Name
+				elapsed, err := executeFixture(program, unlocks[index])
+				if err != nil {
+					return fmt.Errorf("%s timed execution failed: %w", name, err)
+				}
+				samples[name] = append(samples[name], elapsed)
+			}
+		}
+		report["compiled_stage_bytes"] = counts
+		report["offline_timing"] = map[string]any{
+			"scope":                 "complete interpreter.Execute with the original fixture Script and witness",
+			"order":                 "alternate the first fixture per round",
+			"warmups_per_case":      1,
+			"samples_per_case":      input.Samples,
+			"execution_nanoseconds": samples,
+			"go_version":            runtime.Version(),
+			"go_os":                 runtime.GOOS,
+			"go_arch":               runtime.GOARCH,
+			"available_cpus":        runtime.NumCPU(),
+			"gomaxprocs":            runtime.GOMAXPROCS(0),
+		}
+		report["performance"] = "offline_interpreter_measured"
+	}
+	return json.NewEncoder(os.Stdout).Encode(report)
 }
 
 func main() {
