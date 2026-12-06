@@ -128,6 +128,9 @@ def evaluate(raw, stack=None, checksig=None, *, observe_stack=None):
             elif name in ('NUMNOTEQUAL', 'GREATERTHANOREQUAL'):
                 right, left = num(), num()
                 put(int(left != right if name == 'NUMNOTEQUAL' else left >= right))
+            elif name == 'LESSTHANOREQUAL':
+                right, left = num(), num()
+                put(int(left <= right))
             elif name == 'ABS': put(abs(num()))
             elif name in ('NEGATE','1ADD','1SUB','NOT','0NOTEQUAL'):
                 x=num(); put(-x if name=='NEGATE' else x+1 if name=='1ADD' else x-1 if name=='1SUB' else int(x==0) if name=='NOT' else int(x!=0))
