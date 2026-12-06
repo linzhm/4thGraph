@@ -61,7 +61,7 @@ class RegtestPreflight:
         return observe_outpoint(self, transaction, vout)
 
 
-def run(cli, evidence, out, renewal=None):
+def run(cli, evidence, out, renewal=None, recursive_wallet=None):
     report = read(evidence / "continuing-proof-report.json")
     budget = report["deployment_fee_budget"]
     deployment = read(evidence / "deployment.operator.json")
@@ -94,6 +94,12 @@ def run(cli, evidence, out, renewal=None):
     receipts, wallet_run = None, None
     restored = None
     carol_wallet, dave_wallet = out / "carol.sqlite", out / "dave.sqlite"
+    cold_wallet = None
+    if recursive_wallet is not None:
+        from replay_demo70_recursive_wallet import RecursiveWalletReplay
+
+        cold_wallet = RecursiveWalletReplay(cli, recursive_wallet, out / "recursive-wallet", deployment["policy"],
+                                            transport.url, Path(os.environ["REGTEST_COOKIE"]))
 
     def lineage_requests(last_stage):
         lineage = report["lineage_replay"]
@@ -125,6 +131,8 @@ def run(cli, evidence, out, renewal=None):
             imported = import_coin(carol_wallet, policy, source_expected, lineage_requests("unfreeze-carol"))
             require(imported["wallet_import"] == "added", "expected an independently imported source coin")
             next_payment = {key: value for key, value in wanted.items() if key != "token"}
+            if cold_wallet is not None:
+                cold_wallet.prepare_onward(restored, next_payment, operation)
             wallet_run = prepare_payment(carol_wallet, source_expected["outpoint"], next_payment,
                                          node=snapshot, receipt=source_before)
             require(wallet_run["intent"] == wanted and wallet_run["wallet"]["verifier_funding"]["current_spend"] == "unspent"
@@ -168,6 +176,8 @@ def run(cli, evidence, out, renewal=None):
                 first_payment_receipt = verified_block
             elif name in management_stages:
                 management_receipts[name] = verified_block
+                if cold_wallet is not None:
+                    cold_wallet.import_stage(name, tx, receipt, verified_block, CAROL, operation["intent"])
             else:
                 issuance_receipts[name] = verified_block
         if name == "unfreeze-carol":
@@ -208,6 +218,8 @@ def run(cli, evidence, out, renewal=None):
                 raise ValueError("spent wallet source produced a new signing request")
             save(out / "live-wallets.json", {"prepared_wallet": wallet_run["wallet"], "source_after": source_wallet,
                                               "recipient": recipient_wallet, "spent_source_prepare": "rejected"})
+            if cold_wallet is not None:
+                cold_wallet.check_consumed()
 
     require(native_count == 9 and len(stages) == 15 and received is not None, "expected the complete signed budget lifecycle")
     require(receipts is not None, "expected the receipt export and independent reuse")
@@ -219,6 +231,8 @@ def run(cli, evidence, out, renewal=None):
               "exported_receipts": receipts, "issuance_receipts": issuance_receipts,
               "first_payment_receipt": first_payment_receipt, "management_receipts": management_receipts,
               "wallet_evidence": "live-wallets.json"}
+    if cold_wallet is not None:
+        result["recursive_wallet"] = "recursive-wallet/summary.json"
     if renewal is not None:
         from demo70_renewal_metrics import measure
 
@@ -236,13 +250,14 @@ def main():
         parser.add_argument(f"--{flag}", type=lambda p: Path(p).resolve(), required=True)
     parser.add_argument("--renewal-toolchain", type=lambda p: Path(p).resolve(), help="pinned linker for five fresh renewal hops")
     parser.add_argument("--renewal-snarkjs", type=lambda p: Path(p).resolve(), help="snarkjs for five fresh renewal hops")
+    parser.add_argument("--recursive-wallet", type=lambda p: Path(p).resolve(), help="approved wallet verifier and receipts")
     args = parser.parse_args()
     if (args.renewal_toolchain is None) != (args.renewal_snarkjs is None):
         parser.error("provide --renewal-toolchain and --renewal-snarkjs together")
     renewal = (args.renewal_toolchain, args.renewal_snarkjs) if args.renewal_toolchain else None
     try:
         args.output.mkdir()
-        result = save(args.output / "summary.json", run(args.cli, args.evidence, args.output, renewal))
+        result = save(args.output / "summary.json", run(args.cli, args.evidence, args.output, renewal, args.recursive_wallet))
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"deployment CLI failed: {error.stderr}\n")
     except (KeyError, OSError, ValueError) as error:

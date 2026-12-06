@@ -36,7 +36,32 @@ def evidence_files(directory):
     return report, names
 
 
-def deliver(version, dual, managed, node, output):
+def recursive_files(directory, profile_sha256):
+    summary = read(directory / "summary.json")
+    policy = read(directory / "policy.json")
+    approval = read(directory / "approval.json")
+    verifier = (directory / "payment-binding").read_bytes()
+    deployment_sha256 = sha256(json.dumps(policy, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    if (policy["profile_sha256"] != profile_sha256 or approval["schema"] != "spv-token.demo70-recursive-approval/1"
+            or approval["deployment_sha256"] != deployment_sha256
+            or approval["verifier_sha256"] != sha256(verifier).hexdigest()):
+        raise ValueError("the recursive demo must use an approved verifier and the managed delivery policy")
+    for stage in ("freeze", "unfreeze"):
+        receipt = summary[stage]["restored"]
+        if (receipt["proof"] != "verified" or receipt["inclusion"] != "verified" or receipt["units"] != 18
+                or receipt["frozen"] != (stage == "freeze") or receipt["ancestor_transactions_replayed"] != 0):
+            raise ValueError("delivery requires both verified cold-wallet management receipts")
+    if (summary["consumed_prepare"] != "rejected" or summary["freeze"]["prepare"] != "rejected"
+            or summary["onward"]["verifier_funding"]["current_spend"] != "unspent"):
+        raise ValueError("delivery requires the mined cold-wallet preparation run")
+    names = ["policy.json", "approval.json", "summary.json", "active-parent.wire", "onward-intent.json"]
+    for stage in ("freeze", "unfreeze"):
+        names.extend(f"{stage}-{part}.json" for part in ("expect", "checkpoint", "inclusion"))
+        names.append(f"{stage}.receipt")
+    return verifier, {name: (directory / name).read_bytes() for name in names}
+
+
+def deliver(version, dual, managed, node, output, recursive=None):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
         raise ValueError("build the delivery from a clean checkout of the recorded source revision")
@@ -48,6 +73,7 @@ def deliver(version, dual, managed, node, output):
         raise ValueError("delivery requires the isolated deployment replay with five measured renewals")
     if renewal["issued_policy_sha256"] != managed_report["profile_sha256"]:
         raise ValueError("node replay and managed delivery evidence must use the same issued policy")
+    cold_wallet = recursive_files(recursive, managed_report["profile_sha256"]) if recursive is not None else None
 
     with TemporaryDirectory(prefix=".spv-token-delivery-", dir=output.parent) as scratch:
         cli = Path(scratch) / "spv-token"
@@ -79,7 +105,7 @@ def deliver(version, dual, managed, node, output):
                 "dual_issuance": dual_report["profile_sha256"], "managed": managed_report["profile_sha256"],
             }, "evidence": {"two_slot": "archived-regtest", "demo70": "isolated-regtest-confirmed",
                             "testnet": "preflight-and-node-adapter", "funded_public_testnet": "pending",
-                            "cold_wallet_portable_proof": "pending"}}
+                            "cold_wallet_portable_proof": "managed-regtest-wallet" if cold_wallet else "pending"}}
             add("manifest.json", (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
             copy(PROJECT / "proofs", "", ("replay_demo70_delivery.py", "replay_demo70_dual_wallet.py",
                                           "replay_demo70_regtest_wallet.py"))
@@ -88,6 +114,11 @@ def deliver(version, dual, managed, node, output):
             copy(dual / "evidence", "dual/evidence/", dual_files)
             copy(managed, "managed/", managed_files)
             copy(node, "node/", ("summary.json", "live-wallets.json", "onward.receipt.json", "source.receipt.json"))
+            if cold_wallet is not None:
+                verifier, files = cold_wallet
+                add("recursive/payment-binding", verifier, mode=0o755)
+                for name, data in sorted(files.items()):
+                    add(f"recursive/{name}", data)
             archive.writestr(ZipInfo("SHA256SUMS"), "".join(checksums))
         output.hardlink_to(candidate)
 
@@ -97,9 +128,10 @@ def main():
     parser.add_argument("--version", required=True)
     for flag in ("dual-run", "managed-evidence", "node-replay", "output"):
         parser.add_argument(f"--{flag}", type=lambda value: Path(value).resolve(), required=True)
+    parser.add_argument("--recursive-demo", type=lambda value: Path(value).resolve(), help="recursive wallet replay directory")
     args = parser.parse_args()
     try:
-        deliver(args.version, args.dual_run, args.managed_evidence, args.node_replay, args.output)
+        deliver(args.version, args.dual_run, args.managed_evidence, args.node_replay, args.output, args.recursive_demo)
     except (KeyError, OSError, ValueError) as error:
         parser.exit(1, f"delivery build failed: {error}\n")
 

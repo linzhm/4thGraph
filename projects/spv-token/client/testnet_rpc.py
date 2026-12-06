@@ -67,21 +67,23 @@ class BsvRpc:
         return raw
 
 
-class TestnetNode(BsvRpc):
-    def __init__(self, url, cookie, checkpoint):
-        pin = testnet_checkpoint(checkpoint)
+class SelectedNode(BsvRpc):
+    def __init__(self, url, cookie, checkpoint, *, network):
+        if network not in ("regtest", "testnet") or checkpoint["network"] != network:
+            raise ValueError("checkpoint and validating node must use the explicitly selected network")
+        self.network = network
         super().__init__(url, cookie)
         chain = self.rpc("getblockchaininfo")
-        if chain["chain"] != "test":
-            raise ValueError("RPC node is not on testnet")
+        if chain["chain"] != ("test" if network == "testnet" else "regtest"):
+            raise ValueError(f"RPC node is not on {network}")
         self.network_info = self.rpc("getnetworkinfo")
         self.version = self.network_info["subversion"]
         if "Bitcoin SV" not in self.version:
             raise ValueError("RPC node is not running Bitcoin SV")
         self.height = integer(chain["blocks"], maximum=MAX_HEIGHT)
         self.tip = wire(chain["bestblockhash"], 32).hex()
-        self.checkpoint_height = integer(pin["height"], maximum=self.height)
-        self.checkpoint = pin["block_hash"]
+        self.checkpoint_height = integer(checkpoint["height"], maximum=self.height)
+        self.checkpoint = wire(checkpoint["block_hash"], 32).hex()
         if self.block_at(self.checkpoint_height) != self.checkpoint:
             raise ValueError("the node chain does not contain the pinned checkpoint")
         if self.block_at(self.height) != self.tip:
@@ -91,15 +93,21 @@ class TestnetNode(BsvRpc):
 
     def ensure_tip(self):
         if wire(self.rpc("getbestblockhash"), 32).hex() != self.tip:
-            raise ValueError("the testnet node changed tips during verification")
+            raise ValueError(f"the {self.network} node changed tips during verification")
 
     def observe(self, transaction, vout):
         return observe_outpoint(self, transaction, vout)
 
     def report(self):
-        return {"network": "testnet", "node": self.version, "evidence": "local-node-rpc",
+        return {"network": self.network, "node": self.version, "evidence": "local-node-rpc",
                 "checkpoint": {"height": self.checkpoint_height, "block_hash": self.checkpoint},
                 "observed_tip": {"height": self.height, "block_hash": self.tip}}
+
+
+class TestnetNode(SelectedNode):
+    def __init__(self, url, cookie, checkpoint):
+        testnet_checkpoint(checkpoint)
+        super().__init__(url, cookie, checkpoint, network="testnet")
 
     def submit(self, policy, artifact):
         if (artifact["network"] != "testnet" or artifact["script"] != "verified"

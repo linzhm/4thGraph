@@ -153,6 +153,24 @@ Use `wallet checkpoint` after importing a receipt verified from the pinned issua
 
 The new receipt records the actual verifying Script and the exact selected output. `wallet show` can combine it with an independently selected chain view. Checkpoints rely on the integrity of that wallet database. A first receipt in a separate wallet still verifies its lineage from the approved issuance anchor. Portable recursive receipt renewal continues under [#228](https://github.com/linzhm/4thGraph/issues/228).
 
+### Receive a portable managed receipt
+
+The managed Demo-70 regtest profile can import a recursive receipt with no issuance or transfer history. The operator supplies the local deployment policy, expected outpoint and state, approved native verifier and program image, and a selected block checkpoint. The approval file pins the executable SHA-256, image ID, recursive policy digest, and SHA-256 of the canonical deployment JSON. Use the `recursive/` inputs in the Linux x86-64 release candidate to reproduce the demo.
+
+```sh
+./spv-token wallet import-recursive --db cold.sqlite --policy recursive/policy.json \
+  --expect recursive/unfreeze-expect.json --proof recursive/unfreeze.receipt \
+  --inclusion recursive/unfreeze-inclusion.json --checkpoint recursive/unfreeze-checkpoint.json \
+  --recursive-approval recursive/approval.json --recursive-verifier recursive/payment-binding
+
+./spv-token wallet show --db cold.sqlite --outpoint "$OUTPOINT" \
+  --recursive-approval recursive/approval.json --recursive-verifier recursive/payment-binding
+```
+
+Restoring a receipt rechecks the proof with the operator's selected approval and executable. The wallet records inclusion at the selected historical block. Add `--rpc-url`, `--cookie` and `--checkpoint` to `wallet show` for a fresh observation from a loopback BSV regtest node.
+
+For `wallet prepare`, provide those node options, the signed token transaction in binary via `--token-parent`, and the payment intent containing the separate signed verifier funding transaction. The wallet checks the parent against the exact verified output and observes both inputs at the same adopted tip before emitting signing and proving requests. Use `--offline-preview` for the same request without a live spend verdict. A frozen token remains ineligible for an ordinary transfer. [Wallet delivery #249](https://github.com/linzhm/4thGraph/issues/249)
+
 Choose `--chain-view` independently of the payment sender. The offline regtest view file carries `network`, `headers` (consecutive 80-byte headers from genesis), `tip_hash` in display order and optional `min_confirmations`. Add a `proof` with `block_hash`, `index`, `leaf_count` and `siblings` in wire order for inclusion. For spend observation, pin `observation_source` and provide `observation` with `network`, `source`, `evidence_id`, exact `outpoint`, `tip_hash` and `status` (`unspent` or `spent`). A view can also report inclusion with an unknown spend status. Wallet preparation against a view requires sufficient confirmations at the replay height and an unspent observation from the selected source at that tip. [Chain evidence #216](https://github.com/linzhm/4thGraph/issues/216) · [Wallet #229](https://github.com/linzhm/4thGraph/issues/229)
 
 ## Testnet connection
