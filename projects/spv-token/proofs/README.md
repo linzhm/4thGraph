@@ -60,3 +60,34 @@ python projects/spv-token/proofs/build_demo70_mint.py \
 ```
 
 Use the pinned Cardano phase-one file and the same snarkjs 0.7.6 environment. The build uses an initial test-only phase-two key. `mint-report.json` records both exact prevouts and receipt outpoints, the actual proving domain, independent verdicts, and the VK identity. The controls exchange the already signed instances’ public inputs and supply the other genuine parent as witness data. Both controls must reject. [Published phase-one files](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files)
+
+## Spend the received R1 output
+
+The transfer slice receives and verifies the exact 40-unit merge output from the original fixture, saves it in R1's local store, then reopens that record to build and sign the ordinary transfer. The primary payment has one token input and one ordinary BSV fee input, then pays 39 units to R2 and returns 1 to R1. The separate no-change control spends the same restored token coin with one total input and exercises native authorization offline.
+
+The transfer circuit checks the fixed signed wire shape and both serialized output roles. It recomputes the signed payment txid from the complete wire witness, including the exact token and fee prevouts, input order and unlocking scripts. The original four limbs still bind the policy and selected output. R2 separately resolves vin 0 against the actual received parent transaction, checks its R1 locking bytes and amount, and independently replays both native authorizations. Parent existence and confirmed unspent status are outside this offline test's scope.
+
+The existing #226 adapter verifies the new ordinary proof and the earlier merge credential as distinct handoffs using locally pinned test VKs for their respective actions. The prior proof is the fixed-fixture statement from the earlier build. R2 checks that credential against the same output actually spent by the transfer. Recursive verification of the predecessor within the transfer proof and an approved Script verifier package remain open. The missing-credential control requires the ordinary statement to verify while the overall test receive gate stays blocked.
+
+```sh
+python projects/spv-token/proofs/build_demo70_transfer.py \
+  --toolchain "$FOURTHGRAPH" --detached-toolchain "$DETACHED_RECEIPT_CHECKOUT" \
+  --circom "$TOOLS/node_modules/.bin/circom2" --snarkjs "$TOOLS/node_modules/.bin/snarkjs" \
+  --ptau "$PARAMETERS/pot23_final_19.ptau" \
+  --ptau-sha256 00265eab7bf0872de844e65199f985ce54caeebd292a7ac68d574264d08d12ad \
+  --predecessor-vk "$REPORT/demo70.TEST-ONLY.vk.json" \
+  --predecessor-vk-sha256 0193c9de38b6acc22b31cd934afe246633ff3938c04d2bb12c729549dedb6287 \
+  --predecessor-proof "$REPORT/statements/merge.0/proof.json" \
+  --output "$TRANSFER_REPORT"
+```
+
+Set `DETACHED_RECEIPT_CHECKOUT` to a clean checkout of merged `dev@2c831ea869b9910e8e638273d45167a072554b15` as pinned in the [acceptance instructions](../acceptance/README.md#isolated-recipients-and-regtest). The preceding statement build is `$REPORT` from the first recipe above. The transfer generates its own initial test-only key. The builder runs the cold verification below in separate processes for the complete and missing-predecessor inboxes.
+
+```sh
+python projects/spv-token/proofs/build_demo70_transfer.py receive \
+  --toolchain "$FOURTHGRAPH" --detached-toolchain "$DETACHED_RECEIPT_CHECKOUT" \
+  --inbox "$TRANSFER_REPORT/inbox" --local-config "$TRANSFER_REPORT/r2.local-test.json" \
+  --output "$TRANSFER_REPORT/r2-independent"
+```
+
+Select both test VK pins and the expected outpoints from local configuration independently of the inbox. When moving the report, update the local VK paths to where you installed the two keys. The cold verifier exits 2 on an unfulfilled receive gate and still writes the separate verdicts.
