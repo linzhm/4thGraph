@@ -6,6 +6,10 @@ const WITNESS_DOMAIN: &[u8] = b"ColorRoot/lineage-witness/v1\0";
 const CLAIM_DOMAIN: &[u8] = b"ColorRoot/confirmed-lineage/v1\0";
 const LEGACY_TAG: &[u8] = b"CR\x02";
 const BATCH_TAG: &[u8] = b"CR\x03";
+const MANAGED_TAG: &[u8] = b"CR\x04";
+const IDENTITY_SIZE: usize = 103;
+const MANAGED_IDENTITY_SIZE: usize = 136;
+const KEY_SIZE: usize = 33;
 const VERIFIER_SLOTS: u32 = 6;
 const SUPPLY: u64 = 10_000;
 const MAX_MONEY: u64 = 2_100_000_000_000_000;
@@ -79,6 +83,23 @@ struct Output<'a> {
     wire: &'a [u8],
 }
 
+#[derive(Clone, Copy)]
+struct Coin {
+    value: u64,
+    owner: [u8; KEY_SIZE],
+    frozen: bool,
+}
+
+impl Coin {
+    fn read_status(status: u8) -> Check<bool> {
+        match status {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err("wrong managed ColorRoot status"),
+        }
+    }
+}
+
 struct Tx<'a> {
     version: u32,
     inputs: Vec<Input>,
@@ -126,8 +147,54 @@ impl<'a> Tx<'a> {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Identity<'a>(&'a [u8]);
+
+impl<'a> Identity<'a> {
+    fn read(r: &mut Cursor<'a>) -> Check<Self> {
+        let start = r.0;
+        let tag = r.take(3)?;
+        let end = if tag == MANAGED_TAG {
+            MANAGED_IDENTITY_SIZE
+        } else if tag == LEGACY_TAG || tag == BATCH_TAG {
+            IDENTITY_SIZE
+        } else {
+            return Err("wrong ColorRoot covenant tag");
+        };
+        r.take(end - 3)?;
+        let identity = &start[..end];
+        if end == MANAGED_IDENTITY_SIZE && !matches!(identity[IDENTITY_SIZE], 2 | 3) {
+            return Err("wrong managed ColorRoot manager key encoding");
+        }
+        Ok(Self(identity))
+    }
+
+    fn managed(self) -> bool {
+        self.0.starts_with(MANAGED_TAG)
+    }
+
+    fn batched(self) -> bool {
+        !self.0.starts_with(LEGACY_TAG)
+    }
+
+    fn anchor(self) -> Point {
+        self.0[3..39].try_into().unwrap()
+    }
+
+    fn state_len(self) -> usize {
+        self.0.len() + KEY_SIZE + usize::from(self.managed())
+    }
+
+    fn check_managed_code_size(self, code: &[u8]) -> Check<()> {
+        if self.managed() && !(253..32_768 - self.state_len() - 3).contains(&code.len()) {
+            return Err("wrong compiled managed ColorRoot covenant size");
+        }
+        Ok(())
+    }
+}
+
 struct Graph<'a> {
-    identity: [u8; 103],
+    identity: Identity<'a>,
     anchor: Point,
     script_code: &'a [u8],
     txs: BTreeMap<Hash, Tx<'a>>,
@@ -149,14 +216,6 @@ fn p2pkh(script: &[u8]) -> bool {
     script.len() == 25 && script[..3] == [0x76, 0xa9, 0x14] && script[23..] == [0x88, 0xac]
 }
 
-fn check_identity_tag(identity: &[u8; 103]) -> Check<()> {
-    if identity.starts_with(LEGACY_TAG) || identity.starts_with(BATCH_TAG) {
-        Ok(())
-    } else {
-        Err("wrong ColorRoot covenant tag")
-    }
-}
-
 impl<'a> Graph<'a> {
     fn get(&self, point: &Point) -> Check<(&Tx<'a>, &Output<'a>)> {
         let tx = self.txs.get(&txid(point)).ok_or("missing ancestor transaction")?;
@@ -165,19 +224,40 @@ impl<'a> Graph<'a> {
         Ok((tx, output))
     }
 
-    fn holder(&self, output: &Output) -> Check<[u8; 33]> {
+    fn coin(&self, output: &Output) -> Check<Coin> {
         let script = output.script;
-        if script.len() != 139 + self.script_code.len()
-            || script[..2] != [0x4c, 136]
-            || script[2..105] != self.identity
-            || !matches!(script[105], 2 | 3)
-            || script[138] != 0xab
-            || script[139..] != *self.script_code
+        let state_len = self.identity.state_len();
+        let holder_start = 2 + self.identity.0.len();
+        let holder_end = holder_start + KEY_SIZE;
+        let code_start = state_len + 3;
+        if script.len() != code_start + self.script_code.len()
+            || script[..2] != [0x4c, state_len as u8]
+            || script[2..holder_start] != *self.identity.0
+            || !matches!(script[holder_start], 2 | 3)
+            || script[code_start - 1] != 0xab
+            || script[code_start..] != *self.script_code
             || !(1..=SUPPLY).contains(&output.value)
         {
             return Err("output is not a canonical ColorRoot coin");
         }
-        Ok(script[105..138].try_into().unwrap())
+        let frozen = self.identity.managed() && Coin::read_status(script[holder_end])?;
+        Ok(Coin {
+            value: output.value,
+            owner: script[holder_start..holder_end].try_into().unwrap(),
+            frozen,
+        })
+    }
+
+    fn colored_outputs(&self, outputs: &[Output]) -> Check<Vec<Coin>> {
+        let mut coins = Vec::new();
+        for output in outputs {
+            let Ok(coin) = self.coin(output) else { break };
+            if coins.len() == 2 {
+                return Err("extra colored output");
+            }
+            coins.push(coin);
+        }
+        Ok(coins)
     }
 
     fn ordinary(&self, point: &Point) -> Check<&Output<'a>> {
@@ -196,14 +276,19 @@ impl<'a> Graph<'a> {
         }
     }
 
-    fn issue(&self, tx: &Tx) -> Check<()> {
+    fn issue(&self, tx: &Tx, walk: &mut Traversal) -> Check<()> {
         let [issuer, sponsor] = tx.inputs.as_slice() else {
             return Err("wrong authorized issuance input count");
         };
+        if self.identity.managed() && !walk.consumed.insert(sponsor.point) {
+            return Err("an ordinary sponsor outpoint was consumed twice");
+        }
         let issuer = self.ordinary(&issuer.point)?;
         let sponsor = self.ordinary(&sponsor.point)?;
         let (coin, change) = tx.outputs.split_first().ok_or("missing issued output")?;
-        self.holder(coin)?;
+        if self.coin(coin)?.frozen {
+            return Err("managed issuance must produce an active coin");
+        }
         if coin.value != SUPPLY || issuer.value < SUPPLY {
             return Err("incorrect issued supply");
         }
@@ -220,8 +305,8 @@ impl<'a> Graph<'a> {
     }
 
     fn check_batch_companion(&self, point: &Point) -> Check<()> {
-        if self.identity.starts_with(BATCH_TAG)
-            && (point[..32] != self.identity[71..]
+        if self.identity.batched()
+            && (point[..32] != self.identity.0[71..103]
                 || u32::from_le_bytes(point[32..].try_into().unwrap()) >= VERIFIER_SLOTS)
         {
             return Err("incorrect proof companion batch slot");
@@ -234,9 +319,20 @@ impl<'a> Graph<'a> {
             return Err("no authorized issuance anchor and invalid transfer input shape");
         }
         let token_count = tx.inputs.len() - 2;
-        let sponsor = self.ordinary(&tx.inputs[token_count].point)?;
+        let sponsor_point = &tx.inputs[token_count].point;
+        if self.identity.managed() {
+            let (parent, _) = self.get(sponsor_point)?;
+            let vout = u32::from_le_bytes(sponsor_point[32..].try_into().unwrap());
+            if parent.version != 2 || !(1..=4).contains(&parent.inputs.len()) || vout >= 4 {
+                return Err("invalid managed sponsor parent shape");
+            }
+            if !walk.consumed.insert(*sponsor_point) {
+                return Err("an ordinary sponsor outpoint was consumed twice");
+            }
+        }
+        let sponsor = self.ordinary(sponsor_point)?;
         let companion_point = &tx.inputs[token_count + 1].point;
-        if self.identity.starts_with(BATCH_TAG) {
+        if self.identity.batched() {
             // The locally approved batch txid identifies the verifier outputs on the adopted chain.
             self.check_batch_companion(companion_point)?;
             if !walk.consumed.insert(*companion_point) {
@@ -244,38 +340,25 @@ impl<'a> Graph<'a> {
             }
         } else {
             let (_, companion) = self.get(companion_point)?;
-            if companion.value != 0 || (self.hash)(companion.script_field) != self.identity[71..] {
+            if companion.value != 0 || (self.hash)(companion.script_field) != self.identity.0[71..] {
                 return Err("incorrect proof companion prevout");
             }
         }
-        let mut colored_in = 0;
+        let mut inputs = Vec::with_capacity(token_count);
         for input in &tx.inputs[..token_count] {
             if !walk.consumed.insert(input.point) {
                 return Err("a colored outpoint was consumed twice");
             }
-            colored_in += self.visit(&input.point, walk)?.value;
+            inputs.push(self.coin(self.visit(&input.point, walk)?)?);
         }
-        let mut count = 0;
-        let mut colored_out = 0;
-        for output in &tx.outputs {
-            if self.holder(output).is_err() {
-                break;
-            }
-            colored_out += output.value;
-            count += 1;
-            if count > 2 {
-                return Err("extra colored output");
-            }
-        }
-        if !matches!((token_count, count), (1, 1 | 2) | (2, 1)) || colored_out != colored_in {
-            return Err("incorrect colored shape or satoshi conservation");
-        }
-        self.check_change(&tx.outputs[count..], sponsor)
+        let outputs = self.colored_outputs(&tx.outputs)?;
+        validate_transition(&inputs, &outputs)?;
+        self.check_change(&tx.outputs[outputs.len()..], sponsor)
     }
 
     fn visit(&self, point: &Point, walk: &mut Traversal) -> Check<&Output<'a>> {
         let (tx, output) = self.get(point)?;
-        self.holder(output)?;
+        self.coin(output)?;
         let id = txid(point);
         if walk.validated.contains(&id) {
             return Ok(output);
@@ -293,7 +376,7 @@ impl<'a> Graph<'a> {
             if !walk.consumed.insert(self.anchor) {
                 return Err("issuance anchor was consumed twice");
             }
-            self.issue(tx)?;
+            self.issue(tx, walk)?;
         } else {
             if inputs.contains(&self.anchor) {
                 return Err("issuance anchor is outside the designated input");
@@ -304,6 +387,26 @@ impl<'a> Graph<'a> {
         walk.validated.insert(id);
         Ok(output)
     }
+}
+
+fn validate_transition(inputs: &[Coin], outputs: &[Coin]) -> Check<()> {
+    if !matches!((inputs.len(), outputs.len()), (1, 1 | 2) | (2, 1))
+        || inputs.iter().map(|coin| coin.value).sum::<u64>()
+            != outputs.iter().map(|coin| coin.value).sum::<u64>()
+    {
+        return Err("incorrect colored shape or satoshi conservation");
+    }
+    // The adopted chain validates the actual signatures and witness action.
+    // A management transition is determined here by the authenticated coins.
+    if let ([input], [output]) = (inputs, outputs) {
+        if input.frozen != output.frozen && input.owner == output.owner {
+            return Ok(());
+        }
+    }
+    if inputs.iter().chain(outputs).any(|coin| coin.frozen) {
+        return Err("managed freeze or unfreeze must only change one coin's status");
+    }
+    Ok(())
 }
 
 fn sha256d(hash: Sha256, bytes: &[u8]) -> Hash {
@@ -320,14 +423,14 @@ pub fn prove_reachable(body: &[u8], hash: Sha256) -> Check<Hash> {
     if r.take(WITNESS_DOMAIN.len())? != WITNESS_DOMAIN {
         return Err("wrong lineage witness domain");
     }
-    let identity: [u8; 103] = r.array()?;
-    check_identity_tag(&identity)?;
-    let anchor = identity[3..39].try_into().unwrap();
+    let identity = Identity::read(&mut r)?;
+    let anchor = identity.anchor();
     let point = r.array()?;
     let script_code = r.cut(32_768)?;
     if script_code.is_empty() {
         return Err("empty compiled ColorRoot covenant");
     }
+    identity.check_managed_code_size(script_code)?;
     let count = r.u32()? as usize;
     if !(1..=MAX_WITNESS_TXS).contains(&count) {
         return Err("transaction count exceeds the ColorRoot proof profile");
@@ -359,11 +462,11 @@ pub fn prove_frame(frame: &[u8], hash: Sha256) -> Check<Hash> {
 impl Graph<'_> {
     fn claim(&self, point: &Point, output: &Output) -> Check<Hash> {
         let mut claim = CLAIM_DOMAIN.to_vec();
-        claim.extend_from_slice(&self.identity);
+        claim.extend_from_slice(self.identity.0);
         claim.extend_from_slice(&(self.hash)(self.script_code));
         claim.extend_from_slice(point);
         claim.extend_from_slice(&output.value.to_le_bytes());
-        claim.extend_from_slice(&self.holder(output)?);
+        claim.extend_from_slice(&self.coin(output)?.owner);
         claim.extend_from_slice(&sha256d(self.hash, output.wire));
         Ok(sha256d(self.hash, &claim))
     }
@@ -371,3 +474,6 @@ impl Graph<'_> {
 
 mod renewal;
 pub use renewal::prove_renewal;
+
+#[cfg(all(test, feature = "native"))]
+mod tests;

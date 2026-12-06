@@ -25,6 +25,8 @@ CR04 原生适配器在本地批准的配置和 Script 摘要匹配后注册 `fr
 
 `recognize/validate` 使用原始交易字节和显示格式 `txid:vout`，返回批准锁中的冻结位、持有人和聪数。管理入口采用原生编译与装配。CR03 编译包继续通过 Foundry 提供 WASM 构锁与识别。销毁和强制划转作为独立能力跟踪。 [原生适配器](../contract/foundry_management.py) · [管理议题 #302](https://github.com/linzhm/4thGraph/issues/302)
 
+同一批准的 CR04 配置也提供 `issue` 和 `transfer` 的准备及组装。发行签名角色为 `issuer` 和 `sponsor`。普通花费按实际输入顺序返回 `holder-0`、可选的 `holder-1`、`sponsor` 和 `verifier`。这两种路径返回有序的全部代币后继出点。收款使用独立批准的递归 guest 和链尖，验真后可通过 Foundry 收据规划立即复用该精确出点的已验证收据。 [同配置复验](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts)
+
 ## SDK 模型对照
 
 | 参考 | 可借鉴的接口 | Coloroot 应用 |

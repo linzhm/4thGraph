@@ -1,8 +1,8 @@
 //! Recursively verify predecessor receipts while binding a new receipt to real transaction bytes.
 
 use super::{
-    check_identity_tag, p2pkh, sha256d, txid, Check, Cursor, Graph, Hash, Output, Point, Sha256,
-    Tx, MAX_TX_BYTES, MAX_WITNESS_BYTES,
+    p2pkh, sha256d, txid, validate_transition, Check, Coin, Cursor, Graph, Hash, Identity, Output,
+    Point, Sha256, Tx, MAX_TX_BYTES, MAX_WITNESS_BYTES,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,19 +17,23 @@ fn renewed_claim(hash: Sha256, renewal_id: &Hash, base_id: &Hash, claim: Hash) -
     sha256d(hash, &statement)
 }
 
-fn opened_parent_claim(graph: &Graph, parent: &Point, value: u64, owner: &[u8; 33]) -> Check<Hash> {
-    let script_len = u16::try_from(139 + graph.script_code.len()).unwrap();
+fn opened_parent_claim(graph: &Graph, parent: &Point, coin: &Coin) -> Check<Hash> {
+    let state_len = graph.identity.state_len();
+    let script_len = u16::try_from(state_len + 3 + graph.script_code.len()).unwrap();
     let mut wire = Vec::with_capacity(11 + usize::from(script_len));
-    wire.extend_from_slice(&value.to_le_bytes());
+    wire.extend_from_slice(&coin.value.to_le_bytes());
     wire.push(253);
     wire.extend_from_slice(&script_len.to_le_bytes());
-    wire.extend_from_slice(&[0x4c, 136]);
-    wire.extend_from_slice(&graph.identity);
-    wire.extend_from_slice(owner);
+    wire.extend_from_slice(&[0x4c, state_len as u8]);
+    wire.extend_from_slice(graph.identity.0);
+    wire.extend_from_slice(&coin.owner);
+    if graph.identity.managed() {
+        wire.push(u8::from(coin.frozen));
+    }
     wire.push(0xab);
     wire.extend_from_slice(graph.script_code);
     let output = Output {
-        value,
+        value: coin.value,
         script: &wire[11..],
         script_field: &wire[8..],
         wire: &wire,
@@ -56,14 +60,14 @@ pub fn prove_renewal(
     if renewal_id == base_id {
         return Err("renewal and base image IDs must differ");
     }
-    let identity: [u8; 103] = r.array()?;
-    check_identity_tag(&identity)?;
-    let anchor: Point = identity[3..39].try_into().unwrap();
+    let identity = Identity::read(&mut r)?;
+    let anchor = identity.anchor();
     let target: Point = r.array()?;
     let script_code = r.cut(32_768)?;
     if script_code.len() < 253 {
         return Err("wrong compiled ColorRoot covenant size");
     }
+    identity.check_managed_code_size(script_code)?;
     let raw = r.cut(MAX_TX_BYTES)?;
     let mut txs = BTreeMap::new();
     let id = sha256d(hash, raw);
@@ -93,45 +97,37 @@ pub fn prove_renewal(
     let current_claim = graph.claim(&target, chosen)?;
     let colored_in_count = tx.inputs.len() - 2;
     graph.check_batch_companion(&tx.inputs[colored_in_count + 1].point)?;
-    let mut colored_out_count = 0;
-    let mut colored_out = 0;
-    for output in &tx.outputs {
-        if graph.holder(output).is_err() {
-            break;
-        }
-        colored_out += output.value;
-        colored_out_count += 1;
-        if colored_out_count > 2 {
-            return Err("renewal contains an extra ColorRoot output");
-        }
-    }
-    if !matches!((colored_in_count, colored_out_count), (1, 1 | 2) | (2, 1)) {
+    let outputs = graph.colored_outputs(&tx.outputs)?;
+    if !matches!((colored_in_count, outputs.len()), (1, 1 | 2) | (2, 1)) {
         return Err("unsupported renewed ColorRoot shape");
     }
-    match &tx.outputs[colored_out_count..] {
+    match &tx.outputs[outputs.len()..] {
         [] => (),
         [change] if change.value > 0 && p2pkh(change.script) => (),
         _ => return Err("invalid ordinary change output"),
     }
 
-    // The existing token covenant enforces holder authorization and the sponsor
-    // and companion roles, using the actual previous outputs. Renewal verifies
-    // every colored slot in that Covenant's input vector.
-    let mut colored_in = 0;
+    // The current covenant enforces holder or manager authorization and the
+    // sponsor and companion roles. Open each actual colored parent under its
+    // previously proved claim before checking the state transition.
+    let mut coins = Vec::with_capacity(colored_in_count);
     for input in &tx.inputs[..colored_in_count] {
         let [kind] = r.array()?;
         let value = u64::from_le_bytes(r.array()?);
         let owner = r.array()?;
-        let claim = opened_parent_claim(&graph, &input.point, value, &owner)?;
+        let frozen = identity.managed() && Coin::read_status(r.array::<1>()?[0])?;
+        let coin = Coin { value, owner, frozen };
+        let claim = opened_parent_claim(&graph, &input.point, &coin)?;
         match kind {
             0 => verify_predecessor(&base_id, &claim)?,
             1 => verify_predecessor(&renewal_id, &renewed_claim(hash, &renewal_id, &base_id, claim))?,
             _ => return Err("unsupported predecessor receipt type"),
         }
-        colored_in += value;
+        coins.push(coin);
     }
-    if !r.0.is_empty() || colored_in != colored_out {
-        return Err("renewal does not conserve colored satoshis or has trailing data");
+    if !r.0.is_empty() {
+        return Err("renewal has trailing data");
     }
+    validate_transition(&coins, &outputs)?;
     Ok(renewed_claim(hash, &renewal_id, &base_id, current_claim))
 }

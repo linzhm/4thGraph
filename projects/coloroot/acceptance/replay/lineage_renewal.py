@@ -11,12 +11,13 @@ from tempfile import TemporaryDirectory
 from fourthgraph.bsv.native_payments import p2pkh_lock
 from fourthgraph.bsv.transaction import Outpoint, Output, Transaction, amount, hash256
 
-from contract import open_token_lock, token_output
+from contract import token_output
 from lineage import (
     MAX_TX_BYTES, MAX_WITNESS_BYTES, LineagePolicy, _field, _outpoint_wire, check_batch_companion,
-    load_policy, policy_script_code, receipt_claim,
+    load_policy, open_lineage_token, policy_script_code, receipt_claim,
 )
-from settlement_receipt import parse_outpoint
+from projects.coloroot.protocol.managed import ManagedSettlementPolicy, managed_token_output
+from projects.coloroot.protocol.profile import parse_outpoint
 
 
 WITNESS_DOMAIN = b"ColorRoot/renewal-witness/v1\0"
@@ -73,7 +74,7 @@ def _parent_openings(policy, parents):
         if point in seen or parent.outpoint == policy.anchor:
             raise ValueError("predecessor must identify a distinct colored outpoint")
         seen.add(point)
-        token = open_token_lock(policy, parent.output)
+        token = open_lineage_token(policy, parent.output)
         if token is None:
             raise ValueError("predecessor output is not a canonical ColorRoot coin")
         opened.append(token)
@@ -98,7 +99,7 @@ def predecessor_claims(*, policy: LineagePolicy, parents: tuple[ParentReceiptCla
 def _colored_outputs(policy, transaction):
     colored = []
     for output in transaction.outputs:
-        token = open_token_lock(policy, output)
+        token = open_lineage_token(policy, output)
         if token is None:
             break
         colored.append(token)
@@ -144,7 +145,15 @@ def encode_renewal_witness(*, policy: LineagePolicy, target: Outpoint, transacti
     if sum(token.sats for token in colored_in) != sum(token.sats for token in colored_out):
         raise ValueError("renewal does not conserve colored satoshis")
 
+    managed = isinstance(policy, ManagedSettlementPolicy)
+    if managed and any(token.frozen for token in (*colored_in, *colored_out)):
+        before, after = colored_in[0], colored_out[0]
+        if (len(colored_in) != 1 or len(colored_out) != 1 or before.frozen == after.frozen
+                or before.owner_key != after.owner_key):
+            raise ValueError("CR04 management must toggle one output without changing its holder or amount")
+
     openings = b"".join(bytes([parent.kind]) + amount(token.sats) + token.owner_key
+                        + (bytes([token.frozen]) if managed else b"")
                         for parent, token in zip(parents, colored_in, strict=True))
     body = WITNESS_DOMAIN + images + identity + target_wire + _field(policy_script_code(policy)) + _field(raw) + openings
     if len(body) > MAX_WITNESS_BYTES:
@@ -215,9 +224,14 @@ def main() -> None:
         policy = load_policy(args.profile)
         tx = Transaction.parse(args.transaction.read_bytes())
         entries = json.loads(args.parents.read_bytes())
+        def output(item):
+            owner, value = bytes.fromhex(item["owner_key"]), item["colored_sats"]
+            if isinstance(policy, ManagedSettlementPolicy):
+                return managed_token_output(policy, owner, value, frozen=item["frozen"])
+            return token_output(policy, owner, value)
+
         parents = tuple(ParentReceipt(
-            ParentReceiptClaim(item["kind"], parse_outpoint(item["outpoint"]),
-                               token_output(policy, bytes.fromhex(item["owner_key"]), item["colored_sats"])),
+            ParentReceiptClaim(item["kind"], parse_outpoint(item["outpoint"]), output(item)),
             args.parents.parent / item["receipt"],
         ) for item in entries)
         witness, journal, assumptions = _renewal_material(

@@ -122,6 +122,67 @@ input verdicts. The raw graph includes the direct parents. The setup and fixture
 keys are for offline replay. The run leaves block inclusion and CR04 recursive
 provenance pending and current spendability unknown. [Acceptance gate](../docs/acceptance.zh-CN.md#cr04-管理关口)
 
+## CR04 lifecycle and recursive receipts
+
+Use a peerless regtest node to fund and mine all stages under one issuer,
+manager and approved verifier batch. The runner uses six verifier slots for
+the split, two independent payments, distinct-parent merge, freeze and
+unfreeze. The report separates full-input replay, block inclusion and exact
+tip-scoped UTXO observations. Import the archived regtest view through a local
+approval for the offline receipt check.
+
+```sh
+export PYTHONPATH=src:.:projects/coloroot/acceptance/replay:$FOUNDRY_CHECKOUT
+bash tools/verify_node.sh --profile long-script -- \
+  python projects/coloroot/acceptance/replay/foundry_cr04_regtest.py \
+  --output "$CR04_REGTEST" --proof-tools "$CR04_PROOF_TOOLS"
+```
+
+The proof-tools JSON takes `spv_checkout`, `linker_checkout`, `circom`,
+`snarkjs` and `ptau` as absolute paths. An earlier test setup can be used with
+`--setup` and `--approved-setup-sha256` for the independently approved
+`build.json`. The default run generates a fresh test setup.
+
+Build the current base and renewal guests and select their approved IDs and
+the approved native checkpoint verifier. Use the pinned RISC Zero tools and
+the [renewal host build command](replay/lineage.md#递归续证试验). The default
+`merge` checkpoint proves its bounded graph once, then uses the frozen
+predecessor and the actual next transaction to renew the receipt. Use
+`--checkpoint issue` to renew from issuance through both branches.
+
+```sh
+python projects/coloroot/acceptance/replay/foundry_cr04_receipts.py \
+  --regtest "$CR04_REGTEST" --output "$CR04_RECEIPTS" --toolchain "$CR_RISC0_TOOLS" \
+  --base-image "$CR04_BASE_IMAGE" --approved-base-id "$CR04_APPROVED_BASE_ID" \
+  --renewal-image "$CR04_RENEWAL_IMAGE" --approved-renewal-id "$CR04_APPROVED_RENEWAL_ID" \
+  --renewal-host "$CR_RENEWAL_HOST" --approved-verifier-sha256 "$CR_CHECKPOINT_VERIFY_SHA256" \
+  --approved-view-sha256 "$CR04_APPROVED_VIEW_SHA256"
+```
+
+The receiver consumes only the target transaction, Merkle branch and receipt.
+It can reuse each verified receipt for the exact output as soon as it accepts
+it, before choosing a new transaction. The regtest view and verifier are local
+approvals that stay outside the incoming packet.
+
+## CR05 fresh verifier control
+
+The successor Forth locks authenticate the full zero-satoshi verifier output
+from the actual final input's raw parent transaction, using a fixed hash of the
+serialized lock field. Replay the eight signed settlements and their role
+substitution controls with independent Script engines.
+
+```sh
+export PYTHONPATH=src:.:projects/coloroot/acceptance/replay
+bash tools/verify_node.sh --profile long-script -- \
+  python projects/coloroot/acceptance/replay/managed_fresh_controls.py --node
+```
+
+Pass `--proof-setup`, `--proof-tools` and `--proof-output` together to build
+seven independently signed verifier preparations and replay one CR05 payment
+with a genuine Groth16 proof using the seventh output. This option uses a
+synthetic starting token and produces the signed transaction and its raw
+parents for independent Script replay.
+
 ## Archived evidence
 
 The route in each release manifest points to the relocated checks. The original

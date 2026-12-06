@@ -1,4 +1,4 @@
-"""Prepare native CR04 management spends and assemble external authorization."""
+"""Prepare native CR04 lifecycle transactions and assemble external authorization."""
 
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -12,7 +12,7 @@ from fourthgraph.bsv.transaction import Input, Outpoint, Output, Transaction, am
 from fourthgraph.compiler.api import BuildRequest, build
 from fourthgraph.compiler.source import evaluate
 
-from .token import BATCH_SLOTS, FORTH, SIGHASH, Token, _check_token_amount, _constructor, proof_field_hash
+from .token import BATCH_SLOTS, FORTH, SIGHASH, SUPPLY, Token, _check_token_amount, _constructor, proof_field_hash
 
 
 TAG = b"CR\x04"
@@ -151,6 +151,63 @@ def _companion_script_code(lock: bytes, public_key: bytes) -> bytes:
     raise ValueError("companion public key differs from the approved verifier signing path")
 
 
+def _check_inputs(previous: tuple[UTXO, ...]) -> None:
+    if any(type(coin.vout) is not int or not 0 <= coin.vout < len(coin.parent.outputs) for coin in previous):
+        raise ValueError("previous output index is out of range")
+    if len({coin.outpoint for coin in previous}) != len(previous):
+        raise ValueError("transaction roles must consume distinct outpoints")
+    amount(sum(coin.output.value for coin in previous))
+
+
+def _openable_parent(coin: UTXO, role: str) -> None:
+    if coin.parent.version != 2 or not 1 <= len(coin.parent.inputs) <= 4 or coin.vout >= 4:
+        raise ValueError(f"{role} parent exceeds the approved covenant opening profile")
+
+
+def _ordinary_script(coin: UTXO, key: bytes, role: str) -> bytes:
+    if not is_compressed_public_key(key):
+        raise ValueError(f"expected a compressed {role} public key")
+    script = p2pkh_lock(new("ripemd160", sha256(key).digest()).digest())
+    if coin.output.script != script:
+        raise ValueError(f"{role} must spend an ordinary P2PKH output of the supplied key")
+    return script
+
+
+def _sponsor_change(sponsor: UTXO, sponsor_key: bytes, fee_sats: int) -> tuple[Output, ...]:
+    script = _ordinary_script(sponsor, sponsor_key, "sponsor")
+    if type(fee_sats) is not int or not 0 < fee_sats <= sponsor.output.value:
+        raise ValueError("ordinary sponsor must cover the positive miner fee")
+    change = sponsor.output.value - fee_sats
+    return (Output(change, script),) if change else ()
+
+
+def _p2pkh_witness(request: SignRequest, signature: bytes) -> bytes:
+    return push(_checked_der(request, signature) + bytes((SIGHASH,))) + push(request.public_key)
+
+
+def _public_signals(rule_id: bytes, request: SignRequest) -> tuple[str, ...]:
+    statement = rule_id + request.digest
+    return tuple(str(int.from_bytes(statement[i:i + 16], "big")) for i in range(0, 64, 16))
+
+
+def _assemble_settlement(tx, rule_id, token_signatures, sponsor, companion, proof_packet, proof_public_signals):
+    verifier, verifier_signature = companion
+    if not isinstance(proof_public_signals, (tuple, list)) or tuple(proof_public_signals) != _public_signals(rule_id, verifier):
+        raise ValueError("proof material uses a different companion signing view or policy")
+    _check_proof_packet(proof_packet)
+    for vin, (request, _) in enumerate((*token_signatures, sponsor, companion)):
+        if request.transaction != tx or request.input_index != vin:
+            raise ValueError("the settlement body differs from its signing requests")
+    signed = tx
+    for request, signature in token_signatures:
+        unlock = _constructor(CONSTRUCTOR).emit("cr04-holder-unlock", *request.witness_data,
+                                                _checked_der(request, signature))
+        signed = signed.with_script(request.input_index, unlock)
+    signed = signed.with_script(sponsor[0].input_index, _p2pkh_witness(*sponsor))
+    witness = push(_checked_der(verifier, verifier_signature) + bytes((SIGHASH,)))
+    return signed.with_script(verifier.input_index, witness + push(verifier.witness_data[0]) + proof_packet)
+
+
 @dataclass(frozen=True)
 class PreparedManagement:
     """One frozen transaction body and its detached authorizations."""
@@ -170,26 +227,42 @@ class PreparedManagement:
 
     @property
     def public_signals(self) -> tuple[str, ...]:
-        statement = self.state_before.rule_id + self.companion_request.digest
-        return tuple(str(int.from_bytes(statement[i:i + 16], "big")) for i in range(0, 64, 16))
+        return _public_signals(self.state_before.rule_id, self.companion_request)
 
     def assemble(self, *, manager_signature: bytes, sponsor_signature: bytes, companion_signature: bytes,
                  proof_packet: bytes, proof_public_signals: tuple[str, ...] | list[str]) -> Transaction:
         """Check detached signatures and proof statement before assembling its witness."""
-        if not isinstance(proof_public_signals, (tuple, list)) or tuple(proof_public_signals) != self.public_signals:
-            raise ValueError("proof material uses a different companion signing view or policy")
-        _check_proof_packet(proof_packet)
-        manager, sponsor, companion = self.manager_request, self.sponsor_request, self.companion_request
-        if any(request.transaction != self.tx for request in (manager, sponsor, companion)):
-            raise ValueError("the management body differs from its signing requests")
-        manager_der = _checked_der(manager, manager_signature)
-        sponsor_der = _checked_der(sponsor, sponsor_signature)
-        companion_der = _checked_der(companion, companion_signature)
-        token_witness = _constructor(CONSTRUCTOR).emit("cr04-holder-unlock", *manager.witness_data, manager_der)
-        flag = bytes((SIGHASH,))
-        sponsor_witness = push(sponsor_der + flag) + push(sponsor.public_key)
-        companion_witness = push(companion_der + flag) + push(self.companion_preimage) + proof_packet
-        return self.tx.with_script(0, token_witness).with_script(1, sponsor_witness).with_script(2, companion_witness)
+        return _assemble_settlement(self.tx, self.state_before.rule_id, ((self.manager_request, manager_signature),),
+                                    (self.sponsor_request, sponsor_signature),
+                                    (self.companion_request, companion_signature), proof_packet, proof_public_signals)
+
+
+def _prepare_settlement(*, policy, operation, action, token_inputs, token_signers, token_outputs,
+                        sponsor, companion, fee_sats, sponsor_key, companion_key):
+    _openable_parent(sponsor, "sponsor")
+    change = _sponsor_change(sponsor, sponsor_key, fee_sats)
+    if (not policy.approves_verifier(companion.outpoint) or type(companion.output.value) is not int
+            or companion.output.value != 0 or proof_field_hash(companion.output.script) != policy.proof_lock_hash):
+        raise ValueError("final vin must spend an approved zero-satoshi verifier slot")
+    proof_code = _companion_script_code(companion.output.script, companion_key)
+    tx = build_spend((*token_inputs, sponsor, companion), (*token_outputs, *change))
+    token_code = managed_script_code()
+    points = b"".join(txin.outpoint() for txin in tx.inputs)
+    ordered = b"".join(output.serialize() for output in tx.outputs)
+    sponsor_parent = sponsor.parent.serialize()
+    step = f"coloroot-cr04-{operation}"
+    count = len(token_inputs)
+    token_requests = []
+    for vin, (token, (role, key)) in enumerate(zip(token_inputs, token_signers, strict=True)):
+        partner = token_inputs[1 - vin].parent.serialize() if count == 2 else b""
+        preimage = signing_preimage(tx, vin, token, token_code, SIGHASH)
+        witness = (points, partner, sponsor_parent, ordered, action, preimage)
+        token_requests.append(signing_request(step, tx, vin, token, role, key, SIGHASH, token_code, witness))
+    sponsor_request = signing_request(step, tx, count, sponsor, "sponsor", sponsor_key, SIGHASH, sponsor.output.script)
+    proof_preimage = signing_preimage(tx, count + 1, companion, proof_code, SIGHASH)
+    proof_request = signing_request(step, tx, count + 1, companion, "verifier", companion_key, SIGHASH, proof_code,
+                                    (proof_preimage,))
+    return tx, tuple(token_requests), sponsor_request, proof_request
 
 
 def prepare_management(*, policy: ManagedSettlementPolicy, action: ManagementAction | str, token: UTXO,
@@ -197,51 +270,115 @@ def prepare_management(*, policy: ManagedSettlementPolicy, action: ManagementAct
                        companion_key: bytes) -> PreparedManagement:
     """Construct freeze or unfreeze from the caller's exact resolved prevouts."""
     action = ManagementAction(action)
-    previous = (token, sponsor, companion)
-    for coin in previous:
-        if type(coin.vout) is not int or not 0 <= coin.vout < len(coin.parent.outputs):
-            raise ValueError("management previous output index is out of range")
-    if len({coin.outpoint for coin in previous}) != 3:
-        raise ValueError("management roles must consume distinct outpoints")
-
+    _check_inputs((token, sponsor, companion))
     state = open_managed_token(token.output, policy)
     if state is None:
         raise ValueError("vin 0 must spend a token under the approved CR04 policy")
     frozen = action is ManagementAction.FREEZE
     if state.frozen == frozen:
         raise ValueError(f"cannot {action} a {'frozen' if state.frozen else 'active'} token")
-    if not is_compressed_public_key(sponsor_key):
-        raise ValueError("expected a compressed sponsor public key")
-    sponsor_script = p2pkh_lock(new("ripemd160", sha256(sponsor_key).digest()).digest())
-    if sponsor.output.script != sponsor_script:
-        raise ValueError("vin 1 must spend the ordinary P2PKH output of the supplied sponsor key")
-    if sponsor.parent.version != 2 or not 1 <= len(sponsor.parent.inputs) <= 4 or sponsor.vout >= 4:
-        raise ValueError("sponsor parent exceeds the approved covenant opening profile")
-    amount(sponsor.output.value + state.sats)
-    if type(fee_sats) is not int or not 0 < fee_sats <= sponsor.output.value:
-        raise ValueError("ordinary sponsor must cover the positive miner fee")
-
-    if (not policy.approves_verifier(companion.outpoint) or type(companion.output.value) is not int
-            or companion.output.value != 0 or proof_field_hash(companion.output.script) != policy.proof_lock_hash):
-        raise ValueError("vin 2 must spend an approved zero-satoshi verifier slot")
-    proof_code = _companion_script_code(companion.output.script, companion_key)
     successor = managed_token_output(policy, state.owner_key, state.sats, frozen=frozen)
     next_state = replace(state, status=frozen)
     if open_managed_token(successor, policy) != next_state:
         raise ValueError("constructed CR04 successor differs from the requested state transition")
-    change = sponsor.output.value - fee_sats
-    outputs = (successor, Output(change, sponsor_script)) if change else (successor,)
-    tx = build_spend(previous, outputs)
-    token_code = managed_script_code()
-    points = b"".join(txin.outpoint() for txin in tx.inputs)
-    ordered = b"".join(output.serialize() for output in tx.outputs)
-    manager_preimage = signing_preimage(tx, 0, token, token_code, SIGHASH)
-    manager_witness = (points, b"", sponsor.parent.serialize(), ordered, action.wire, manager_preimage)
-    step = f"coloroot-cr04-{action.value}"
-    manager_request = signing_request(step, tx, 0, token, "manager", policy.manager_key, SIGHASH, token_code, manager_witness)
-    sponsor_request = signing_request(step, tx, 1, sponsor, "sponsor", sponsor_key, SIGHASH, sponsor_script)
-    companion_preimage = signing_preimage(tx, 2, companion, proof_code, SIGHASH)
-    companion_request = signing_request(step, tx, 2, companion, "verifier", companion_key, SIGHASH, proof_code,
-                                        (companion_preimage,))
-    return PreparedManagement(action, tx, state, next_state, fee_sats,
-                              manager_request, sponsor_request, companion_request)
+    tx, (manager,), fee, proof = _prepare_settlement(
+        policy=policy, operation=action.value, action=action.wire, token_inputs=(token,),
+        token_signers=(("manager", policy.manager_key),), token_outputs=(successor,), sponsor=sponsor,
+        companion=companion, fee_sats=fee_sats, sponsor_key=sponsor_key, companion_key=companion_key,
+    )
+    return PreparedManagement(action, tx, state, next_state, fee_sats, manager, fee, proof)
+
+
+@dataclass(frozen=True)
+class PreparedIssuance:
+    tx: Transaction
+    token_outputs: tuple[ManagedToken, ...]
+    fee_sats: int
+    issuer_request: SignRequest
+    sponsor_request: SignRequest
+
+    def assemble(self, *, issuer_signature: bytes, sponsor_signature: bytes) -> Transaction:
+        ordered = ((self.issuer_request, issuer_signature), (self.sponsor_request, sponsor_signature))
+        signed = self.tx
+        for vin, (request, signature) in enumerate(ordered):
+            if request.transaction != self.tx or request.input_index != vin:
+                raise ValueError("the issuance body differs from its signing requests")
+            signed = signed.with_script(vin, _p2pkh_witness(request, signature))
+        return signed
+
+
+def prepare_issuance(*, policy: ManagedSettlementPolicy, anchor: UTXO, sponsor: UTXO,
+                     holder_key: bytes, fee_sats: int, issuer_key: bytes, sponsor_key: bytes) -> PreparedIssuance:
+    """Dye the fixed supply from the approved anchor and charge fees to ordinary BSV."""
+    _check_inputs((anchor, sponsor))
+    if anchor.outpoint != policy.anchor:
+        raise ValueError("issuance must spend the locally approved anchor at vin 0")
+    issuer_script = _ordinary_script(anchor, issuer_key, "issuer")
+    remainder = anchor.output.value - SUPPLY
+    if remainder < 0:
+        raise ValueError("issuer anchor cannot fund the fixed colored satoshi supply")
+    token = managed_token_output(policy, holder_key, SUPPLY)
+    issuer_change = (Output(remainder, issuer_script),) if remainder else ()
+    sponsor_change = _sponsor_change(sponsor, sponsor_key, fee_sats)
+    tx = build_spend((anchor, sponsor), (token, *issuer_change, *sponsor_change))
+    step = "coloroot-cr04-issue"
+    issuer = signing_request(step, tx, 0, anchor, "issuer", issuer_key, SIGHASH, issuer_script)
+    fee = signing_request(step, tx, 1, sponsor, "sponsor", sponsor_key, SIGHASH, sponsor.output.script)
+    return PreparedIssuance(tx, (_active_token(token, policy, "issuance output"),), fee_sats, issuer, fee)
+
+
+@dataclass(frozen=True)
+class PreparedTransfer:
+    tx: Transaction
+    token_outputs: tuple[ManagedToken, ...]
+    fee_sats: int
+    holder_requests: tuple[SignRequest, ...]
+    sponsor_request: SignRequest
+    companion_request: SignRequest
+
+    @property
+    def companion_preimage(self) -> bytes:
+        return self.companion_request.witness_data[0]
+
+    @property
+    def public_signals(self) -> tuple[str, ...]:
+        return _public_signals(self.token_outputs[0].rule_id, self.companion_request)
+
+    def assemble(self, *, holder_signatures: tuple[bytes, ...], sponsor_signature: bytes, companion_signature: bytes,
+                 proof_packet: bytes, proof_public_signals: tuple[str, ...] | list[str]) -> Transaction:
+        if len(holder_signatures) != len(self.holder_requests):
+            raise ValueError("expected one detached signature per holder input in vin order")
+        holders = tuple(zip(self.holder_requests, holder_signatures, strict=True))
+        return _assemble_settlement(self.tx, self.token_outputs[0].rule_id, holders,
+                                    (self.sponsor_request, sponsor_signature),
+                                    (self.companion_request, companion_signature), proof_packet, proof_public_signals)
+
+
+def _active_token(output: Output, policy: ManagedSettlementPolicy, role: str) -> ManagedToken:
+    token = open_managed_token(output, policy)
+    if token is None or token.frozen:
+        raise ValueError(f"{role} must be an active token under the approved CR04 policy")
+    return token
+
+
+def prepare_transfer(*, policy: ManagedSettlementPolicy, token_inputs: tuple[UTXO, ...],
+                     token_outputs: tuple[Output, ...], sponsor: UTXO, companion: UTXO,
+                     fee_sats: int, sponsor_key: bytes, companion_key: bytes) -> PreparedTransfer:
+    """Prepare 1→1, 1→2, or 2→1 and bind all holder and verifier authorizations."""
+    if (len(token_inputs), len(token_outputs)) not in ((1, 1), (1, 2), (2, 1)):
+        raise ValueError("expected a CR04 1→1 transfer, 1→2 split, or 2→1 merge")
+    _check_inputs((*token_inputs, sponsor, companion))
+    if len(token_inputs) == 2:
+        for coin in token_inputs:
+            _openable_parent(coin, "partner token")
+    inputs = tuple(_active_token(coin.output, policy, f"vin {vin}") for vin, coin in enumerate(token_inputs))
+    outputs = tuple(_active_token(output, policy, f"vout {vout}") for vout, output in enumerate(token_outputs))
+    if sum(token.sats for token in inputs) != sum(token.sats for token in outputs):
+        raise ValueError("CR04 transfer must conserve colored satoshis")
+    signers = tuple((f"holder-{vin}", token.owner_key) for vin, token in enumerate(inputs))
+    tx, holders, fee, proof = _prepare_settlement(
+        policy=policy, operation="transfer", action=b"\0", token_inputs=token_inputs, token_signers=signers,
+        token_outputs=token_outputs, sponsor=sponsor, companion=companion, fee_sats=fee_sats,
+        sponsor_key=sponsor_key, companion_key=companion_key,
+    )
+    return PreparedTransfer(tx, outputs, fee_sats, holders, fee, proof)

@@ -29,6 +29,8 @@ The CR04 native adapter registers `prepare` and `assemble` for `freeze` and `unf
 
 `recognize/validate` takes transaction bytes and a display `txid:vout` and returns the approved lock's frozen state, holder and value. The management path uses the native compiler and assembly. The CR03 compiled bundle supplies WASM lock construction and recognition in Foundry. Burn and seizure are tracked as separate capabilities. [Native adapter](../contract/foundry_management.py) · [Issue #302](https://github.com/linzhm/4thGraph/issues/302)
 
+The same approved CR04 configuration provides `issue` and `transfer` through those phases. Issuance requests the `issuer` and `sponsor` signatures. Transfer requests `holder-0`, optional `holder-1`, `sponsor` and `verifier` in actual input order. These operations return all token successor outpoints in order. Receipt validation uses independently approved guests and an adopted chain tip. The Foundry receipt planner can immediately reuse the verified receipt for the exact accepted output. [Lifecycle replay](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts)
+
 ## v0.1.4 reference and archive interfaces
 
 | Operation | Current behavior |
