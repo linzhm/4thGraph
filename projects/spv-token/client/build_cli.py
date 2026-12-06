@@ -1,6 +1,7 @@
 """Build a deterministic executable archive from the checked-out project sources."""
 
 import argparse
+from hashlib import sha256
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -51,5 +52,8 @@ def build(root, target):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--sha256", action="store_true", help="print the SHA-256 of the built executable")
     args = parser.parse_args()
     build(Path(__file__).resolve().parents[3], args.output)
+    if args.sha256:
+        print(sha256(args.output.read_bytes()).hexdigest())

@@ -46,6 +46,14 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 3. **Reduce complete payment cost and measure width.** Reduce repeated verifier funding and reconstruction bytes. Measure baseline and marginal input/output cost for small shapes, then test wider distinct-parent batches with both node and wallet acceptance. [Replay #206](https://github.com/linzhm/4thGraph/issues/206) · [Comparison #208](https://github.com/linzhm/4thGraph/issues/208)
 4. **Exercise the bridge on public testnets.** After local two-ledger acceptance, deploy a test reserve and verify deposit, mint, burn, release, replay protection and reconciliation under the available node policy. [Bridge #227](https://github.com/linzhm/4thGraph/issues/227)
 
+## Build the standalone executable
+
+From the repository root, pass `--sha256` to print the SHA-256 of the executable after it is built.
+
+```sh
+python3 projects/spv-token/client/build_cli.py --output /tmp/spv-token --sha256
+```
+
 ## Replay the evidence
 
 From the Script Lab root, use a Python environment with the pinned chain-gang dependency. The replay consumes the existing test transactions and runs their input verification locally.
