@@ -24,7 +24,7 @@
 
 ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
 
-v0.21.0 候选版采用最短的响应槽编码，压缩提示和采样代码，并缩短 SHAKE256 置换。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
+v0.22.0 候选版用字节转置、公钥列打包和延后取模缩短 NTT 验签器。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
 
 Python 钱包运行时负责公钥模板链接和外部签名验签。`reference/` 存放合规检查、夹具和实验代码。[钱包运行时](docs/developer.zh-CN.md#sdk)
 
@@ -125,6 +125,8 @@ v0.11.0 将非零接受掩码减一后与原掩码异或，利用结果的最短
 [付款接口](../../src/fourthgraph/wallet/ml_dsa/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)
 
 ## 完整交易与栈测量
+
+v0.22.0 候选版对照 NTT 分组操作数、付款锁和两进两出交易的尺寸。[打包列测量](docs/developer.zh-CN.md#packed-column-measurements)
 
 v0.21.0 候选版对照 Forth 组件、付款锁和两进两出交易的尺寸。[打包验签器测量](docs/developer.zh-CN.md#packed-verifier-measurements)
 

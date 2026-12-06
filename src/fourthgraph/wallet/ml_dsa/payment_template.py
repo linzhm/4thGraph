@@ -5,14 +5,14 @@ from itertools import chain
 
 from fourthgraph._paths import CHECKOUT
 from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.bsv.script_template import reserved_slot_offsets
 
 from .fips204 import parameters_for_key, pure_message_prefix, scaled_verification_key_rows
 from .polynomial import DEGREE
 from .template_artifact import load_artifact
 
 
-TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.21.0/templates"
-SLOT = asm("OP_RESERVED")
+TEMPLATE_DIR = CHECKOUT / "projects/ml-dsa/versions/v0.22.0/templates"
 _KEY_TAG = b"4thGraph/ML-DSA/payment\x01"
 _DROP = asm("OP_DROP")
 _SCRIPT_CODE_TAG = asm("OP_2 OP_DROP OP_NOP")
@@ -27,10 +27,8 @@ def artifact_path(parameters):
 @lru_cache(maxsize=3)
 def _template(parameters):
     artifact = load_artifact(artifact_path(parameters))
-    pointwise_count = DEGREE * parameters.rows * (parameters.columns + 1)
-    if len(artifact.offsets) != pointwise_count + 1 or any(
-        artifact.script[offset:offset + 1] != SLOT for offset in artifact.offsets
-    ):
+    pointwise_count = DEGREE * (parameters.columns + 1)
+    if len(artifact.offsets) != pointwise_count + 1 or artifact.offsets != reserved_slot_offsets(artifact.script):
         raise ValueError(f"invalid {parameters.name} payment template slots")
     return artifact
 
@@ -40,19 +38,19 @@ def key_header(public_key):
     return push(_KEY_TAG + bytes.fromhex(template.template_hash) + public_key) + _DROP
 
 
-def pointwise_values(public_key):
-    """Yield reduced coefficients in payment-template order."""
+def pointwise_columns(public_key):
+    """Pack one column at each frequency with row zero in the lowest 24 bits."""
     rows = scaled_verification_key_rows(public_key)
+    columns = tuple(zip(*rows, strict=True))
     for coefficient in range(DEGREE):
-        for row in reversed(rows):
-            for column in row:
-                yield column[coefficient]
+        for column in columns:
+            yield sum(row[coefficient] << (24 * index) for index, row in enumerate(column))
 
 
 @lru_cache(maxsize=16)
 def _link(parameters, public_key):
     artifact = _template(parameters)
-    operands = chain(map(number, pointwise_values(public_key)), (push(pure_message_prefix(public_key, b"")),))
+    operands = chain(map(number, pointwise_columns(public_key)), (push(pure_message_prefix(public_key, b"")),))
     lock = bytearray(key_header(public_key))
     start = 0
     for offset, operand in zip(artifact.offsets, operands, strict=True):

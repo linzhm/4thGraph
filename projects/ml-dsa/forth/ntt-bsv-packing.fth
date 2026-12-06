@@ -38,31 +38,30 @@ REQUIRE BSV
         ntt-packing-shorter
     then ;
 
-: ntt-packing-factor ( cell -- script ) { shift -- }
-    ( The factor 2^shift - 1 replaces the selected bits with shifted ones. )
-    bsv-empty
-    1 shift 8 mod lshift 1- cell>byte
-    bytes-hex ff shift 8 / bytes-repeat bytes-cat bsv-num-be
-    shift 8 mod 0= if
-        bsv-empty shift 8 / ntt-packing-ones
-        bytes-hex 00 bsv-push op-cat op-bin2num
-        ntt-packing-shorter
-    then ;
-
-: ntt-packing-spread-stage ( script cell cell cell -- script ) { code columns bits half -- }
-    ( The high half of every padded block moves past the lower half's gap. )
+: ntt-packing-spread-stage ( script cell cell cell cell -- script )
+    { code columns bits half width | shift tail -- }
+    ( Move the selected upper half later in the little-endian vector. )
     code op-dup
-    bits half * half 6 * ntt-packing-mask
+    bits half * half width 2 * * ntt-packing-mask
     256 columns * half 2 * / bsv-tile-top
-    bsv-cat-code op-and op-bin2num
-    24 bits - half * ntt-packing-factor bsv-cat-code
-    op-mul op-swap op-bin2num op-add
-    768 columns * bsv-num op-num2bin ;
+    bsv-cat-code op-and op-tuck op-xor op-swap
+    width 8 * bits - half * to shift
+    shift 8 mod to tail
+    tail if
+        ( Script shifts bytes in big-endian order. For a residual LE left
+          shift, take the high bits from the left shift and the low bits
+          from the preceding byte using a right shift of 16 minus tail.
+          The vector stays bytes through every spread pass. )
+        op-dup tail bsv-num op-lshift op-swap 16 tail - bsv-num op-rshift
+        op-over op-xor 1 tail lshift 1- bsv-num width 256 * columns * bsv-tile-top
+        op-and op-xor
+    then
+    shift 8 / 8 * bsv-num op-rshift op-xor ;
 
-: ntt-expand-wire-response ( script cell cell -- script ) { code columns bits | wire padding -- }
-    ( Complement the dense wire digits and spread them into three-byte slots. )
+: ntt-expand-wire-response ( script cell cell cell -- script ) { code columns bits width | wire padding -- }
+    ( Complement the dense wire digits and spread them into fixed-width lanes. )
     32 bits * to wire
-    768 wire - to padding
+    width 256 * wire - to padding
     code op-invert
     bsv-empty wire bsv-num op-split op-swap
     padding ntt-packing-zeroes op-cat op-toaltstack
@@ -70,7 +69,7 @@ REQUIRE BSV
     padding ntt-packing-zeroes op-cat
     bsv-empty op-fromaltstack op-swap op-cat columns 1- ntt-packing-repeat
     8 0 do
-        columns bits 128 i rshift ntt-packing-spread-stage
+        columns bits 128 i rshift width ntt-packing-spread-stage
     loop ;
 
 : ntt-packing-response-bias ( cell cell -- bytes ) { value width -- }
@@ -78,29 +77,68 @@ REQUIRE BSV
     value 65536 / cell>byte bytes-cat
     value 256 / 256 mod cell>byte bytes-cat
     value 256 mod cell>byte bytes-cat ;
+( Exchange two bits of the lane index. The mask selects the lanes that
+  have the lower bit set and the upper bit clear. )
+: ntt-transpose-mask ( script cell cell cell -- script )
+    { code low high width | half -- }
+    1 low lshift width * to half
+    code half ntt-packing-zeroes half ntt-packing-ones op-cat
+    1 high low - 1- lshift bsv-tile-top
+    1 high lshift width * ntt-packing-zeroes op-cat
+    1 10 high - lshift bsv-tile-top ;
 
-: ntt-packing-coefficient ( script cell -- script ) { code inputs -- }
-    ( Read the challenge byte and one expanded coefficient per response. )
-    code inputs 1- bsv-num op-roll op-1 op-split op-swap op-bin2num
-    bsv-empty inputs bsv-num op-roll op-3 op-split op-swap op-rot
-    inputs 4 + bsv-num op-pick op-mul op-add
-    inputs 1- ntt-packing-repeat
-    inputs 1+ bsv-num op-pick op-sub op-toaltstack ;
+: ntt-transpose-step ( script cell cell cell -- script )
+    { code low high width | distance -- }
+    1 high lshift 1 low lshift - width * 8 * to distance
+    code op-dup op-dup distance bsv-num op-lshift op-xor
+    low high width ntt-transpose-mask op-and
+    op-dup distance bsv-num op-rshift op-or op-xor ;
 
-: ntt-packing-drop-tails ( script cell -- script ) { code count -- }
-    code bsv-empty op-2drop count 2 / ntt-packing-repeat
-    bsv-empty op-drop count 2 mod ntt-packing-repeat ;
+: ntt-transpose-response ( script cell -- script ) { code width -- }
+    ( Swap the eight coefficient-index bits with the three column-index
+      bits to group all eight input lanes of a coefficient together. )
+    code
+    0 8 width ntt-transpose-step
+    1 9 width ntt-transpose-step
+    2 10 width ntt-transpose-step
+    3 8 width ntt-transpose-step
+    4 9 width ntt-transpose-step
+    5 10 width ntt-transpose-step
+    6 8 width ntt-transpose-step
+    7 9 width ntt-transpose-step
+    8 10 width ntt-transpose-step
+    9 10 width ntt-transpose-step ;
+
+: ntt-widen-challenge ( script cell -- script ) { code width -- }
+    ( Add one to each signed challenge digit with no carry or borrow. )
+    code op-dup
+    bytes-hex 80 bsv-push 256 bsv-tile-top op-and
+    op-6 op-rshift op-bin2num op-toaltstack
+    op-1 256 bsv-tile-top op-tuck op-and
+    op-bin2num op-swap op-bin2num op-add op-fromaltstack op-sub
+    256 bsv-num op-num2bin
+    width 1- 256 * ntt-packing-zeroes op-cat
+    8 0 do
+        1 8 128 i rshift width ntt-packing-spread-stage
+    loop ;
 
 : ntt-pack-expanded-response ( script cell cell cell cell -- script )
-    { code columns bits gamma1 width | marker -- }
-    ( For the 18-bit and 20-bit wire digits, the marker above the digit
-      sets a nonzero, sign-clear high byte. The resulting three bytes
-      are a minimal positive ScriptNum. Subtract gamma1 - 1 plus the
-      marker from each packed response lane to recover z. )
-    1 bits 16 max lshift to marker
-    code op-toaltstack gamma1 1- marker + width ntt-packing-response-bias columns ntt-emit-packed-bias
-    op-fromaltstack 256 bsv-num op-split columns bits ntt-expand-wire-response
-    marker 3 cell>le-bytes bsv-push 256 columns * bsv-tile-top op-or
-    bsv-empty 768 bsv-num op-split columns 1- ntt-packing-repeat
-    bsv-empty columns 1+ ntt-packing-coefficient 256 ntt-packing-repeat
-    columns 2 + ntt-packing-drop-tails ;
+    { code columns bits gamma1 width -- }
+    ( The subtractions recover signed z and c from complemented wire
+      digits and from c+1. Padding brings every profile to eight lanes
+      for transposition. The extracted padding remains zero. )
+    code op-toaltstack
+    bytes-hex 01 gamma1 1- width ntt-packing-response-bias columns bytes-repeat bytes-cat
+    bsv-num-be
+    op-fromaltstack 256 bsv-num op-split op-swap op-toaltstack
+    columns bits width ntt-expand-wire-response
+    ( Reverse the response columns and place the challenge last. )
+    bsv-empty width 256 * bsv-num op-split op-swap op-toaltstack
+    columns 1- ntt-packing-repeat
+    bsv-empty op-fromaltstack op-cat columns 1- ntt-packing-repeat
+    op-fromaltstack width ntt-widen-challenge op-cat
+    columns 7 < if 7 columns - width 256 * * ntt-packing-zeroes op-cat then
+    width ntt-transpose-response
+    bsv-empty width 8 * bsv-num op-split op-swap op-bin2num
+    op-2 op-pick op-sub op-toaltstack 256 ntt-packing-repeat
+    op-2drop ;

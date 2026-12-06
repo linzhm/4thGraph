@@ -21,6 +21,7 @@ from ntt_script import (
 )
 from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS, ROOT_OF_UNITY, inverse_ntt, ntt
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
+from fourthgraph.bsv.script import asm, encode_num, push
 from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.compiler.source import evaluate as evaluate_forth
 
@@ -30,6 +31,15 @@ _FORTH_NTT = Path(__file__).resolve().parents[1] / "forth/ntt-bsv.fth"
 
 def pack(coefficients):
     return b"".join(coefficient.to_bytes(3, "little") for coefficient in coefficients)
+
+
+def pack_pointwise_columns(rows, degree=DEGREE):
+    return b"".join(
+        row[column][index].to_bytes(3, "big")
+        for index in range(degree)
+        for column in range(len(rows[0]))
+        for row in reversed(rows)
+    )
 
 
 def synthetic_polynomials():
@@ -147,13 +157,7 @@ class ArithmeticTests(unittest.TestCase):
             with self.subTest(parameters=parameters.name, encoding="packed coefficients"):
                 self.assertEqual(evaluate(kernel, [kept, signed_challenge + packed]), ([kept, expected], []))
             with self.subTest(parameters=parameters.name, compiler="Forth"):
-                rows = scaled_verification_key_rows(public_key)
-                coefficients = pack(
-                    column[coefficient]
-                    for coefficient in range(DEGREE)
-                    for row in reversed(rows)
-                    for column in row
-                )
+                coefficients = pack_pointwise_columns(scaled_verification_key_rows(public_key))
                 kernel = forth.emit(
                     "ml-dsa-verify-equation", b"", coefficients, parameters.rows, parameters.columns,
                     parameters.response_bits, parameters.gamma1,
@@ -168,8 +172,44 @@ class ArithmeticTests(unittest.TestCase):
                 zeros = bytes(parameters.rows * DEGREE * 3)
                 self.assertEqual(evaluate(kernel, [kept, bytes(DEGREE) + zero_response]), ([kept, zeros], []))
 
+    def test_forth_pointwise_columns_preserve_rows_at_lane_bounds(self):
+        forth = ScriptBuilder.from_file(_FORTH_NTT)
+        forward_width, = evaluate_forth(forth.words["ntt-forward-width"])
+        inverse_width, = evaluate_forth(forth.words["ntt-inverse-width"])
+        minimum = 1 << (8 * (forward_width - 1))
+        maximum = (1 << (8 * forward_width - 1)) - 1
+        residues = (0, MODULUS - 1, MODULUS - 2, 1)
+        kept = b"caller stack item"
+        for parameters in PARAMETER_SETS:
+            count = parameters.columns + 1
+            inputs = [minimum if column % 2 else maximum for column in range(count)]
+            matrix = [
+                [(MODULUS - 1 if row == 0 else residues[(row + column) % len(residues)],)
+                 for column in range(count)]
+                for row in range(parameters.rows)
+            ]
+            coefficients = pack_pointwise_columns(matrix, degree=1)
+            # Pointwise processing consumes the high forward lane first.
+            runtime_input = b"".join(value.to_bytes(forward_width, "little") for value in reversed(inputs))
+            kernel = forth.emit("ntt-packed-column-constants", b"", parameters.rows)
+            kernel += push(runtime_input)
+            kernel = forth.emit("ntt-pointwise", kernel, coefficients, 0, parameters.rows, count)
+            kernel += asm("OP_2DROP OP_FROMALTSTACK")
+            expected = sum(
+                sum(value[0] * x for value, x in zip(row, inputs, strict=True)) << (8 * inverse_width * index)
+                for index, row in enumerate(matrix)
+            )
+            with self.subTest(parameters=parameters.name):
+                self.assertEqual(evaluate(kernel, [kept]), ([kept, encode_num(expected)], []))
+
     def test_forth_packed_lanes_are_minimal_positive_script_numbers(self):
         forth = ScriptBuilder.from_file(_FORTH_NTT)
+        forward_bound = _centered_transform_bound(inverse=False)
+        forward_width, = evaluate_forth(forth.words["ntt-forward-width"])
+        forward_minimum = 1 << (8 * (forward_width - 1))
+        forward_bias = (forward_minimum + forward_bound + MODULUS - 1) // MODULUS * MODULUS
+        forward_maximum = forward_bound + forward_bias
+        maximum_inputs = max(parameters.columns + 1 for parameters in PARAMETER_SETS)
         for inverse in (False, True):
             direction = "inverse" if inverse else "forward"
             with self.subTest(direction=direction):
@@ -177,7 +217,7 @@ class ArithmeticTests(unittest.TestCase):
                 raw, = evaluate_forth(forth.words[f"ntt-{direction}-bias-lane"])
                 width, = evaluate_forth(forth.words[f"ntt-{direction}-width"])
                 bias = int.from_bytes(raw, "big")
-                bound = _centered_transform_bound(inverse=inverse)
+                bound = maximum_inputs * forward_maximum * (MODULUS - 1) ** 9 if inverse else forward_bound
                 self.assertEqual(int.from_bytes(bound_raw, "big"), bound)
                 self.assertEqual(len(raw), width)
                 self.assertEqual(bias % MODULUS, 0)

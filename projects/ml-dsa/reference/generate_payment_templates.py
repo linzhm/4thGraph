@@ -13,7 +13,7 @@ from script import compile_payment_template
 
 def build_artifact(parameters):
     compiled = compile_payment_template(parameters)
-    pointwise_count = parameters.rows * (parameters.columns + 1) * DEGREE
+    pointwise_count = (parameters.columns + 1) * DEGREE
     offsets = reserved_slot_offsets(compiled)
     if len(offsets) != pointwise_count + 1:
         raise ValueError("unexpected number of payment template slots")

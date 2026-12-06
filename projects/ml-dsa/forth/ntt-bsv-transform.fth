@@ -4,7 +4,7 @@ REQUIRE BSV
 : ntt-degree ( -- cell ) 256 ;
 : ntt-modulus ( -- cell ) 8380417 ;
 : ntt-forward-width ( -- cell ) 25 ;
-: ntt-inverse-width ( -- cell ) 26 ;
+: ntt-inverse-width ( -- cell ) 52 ;
 
 ( 1753 to the power of the eight-bit reversal of index, modulo q.
   The centered factors minimize the size of the emitted ScriptNums. )

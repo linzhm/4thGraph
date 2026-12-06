@@ -97,8 +97,9 @@ class PaymentTests(unittest.TestCase):
             funding = Transaction((Input(b'\x61' * 32, 0),), (Output(10_000, script),))
             parents = (other, funding)
             inputs = tuple(Input(parent.txid_wire(), 0) for parent in parents)
-            for flag, version, height, creation in ((0x41, 1, 2, 1), (0x61, 2, 4, 3), (0x63, 2, 4, 3)):
-                with self.subTest(parameters=parameters.name, sighash=flag):
+            modes = ((0x41, 1, 2, 1), (0x41, 2, 4, 3), (0x61, 2, 4, 3), (0x63, 2, 4, 3))
+            for flag, version, height, creation in modes:
+                with self.subTest(parameters=parameters.name, sighash=flag, version=version):
                     # Input 1 has no same-index output in the SINGLE case.
                     tx = Transaction(inputs, (Output(10_900, b'\x51'),), version=version)
                     spend = sign_spend(tx, 1, funding.serialize(), key, lambda digest: vector(digest)[1], sighash=flag)
@@ -139,7 +140,8 @@ class PaymentTests(unittest.TestCase):
         index = len(parents) - 1
         prevout = parents[index].outputs[spend.inputs[index].vout]
         creation = creation_heights[index]
-        flags = sum(1 << bit for bit in (1, 2, 3, 16, 18, 19))
+        # Include the relay policy's MINIMALDATA flag for version-one spends.
+        flags = sum(1 << bit for bit in (1, 2, 3, 6, 16, 18, 19))
         flags |= (1 << 20) if height >= 3 else 0
         flags |= (1 << 21) if creation >= 3 else 0
         request = dict(tx=spend.serialize().hex(), n=index, flags=flags, reportflags=True,
@@ -205,16 +207,18 @@ class PaymentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid ML-DSA-44 signature'):
             sign_spend(unsigned, 1, self.funding_raw, self.public_key, lambda digest: b'')
 
-    def test_large_otda_preimage_uses_functional_unlock_after_chronicle(self):
+    def test_same_lock_accepts_bip143_and_both_otda_witnesses(self):
         inputs = tuple(Input(parent.txid_wire(), 0) for parent in self.parents)
         outputs = (Output(10_900, locking_script(self.public_key)),)
         for version in TRANSACTION_VERSIONS:
             with self.subTest(version=version):
                 tx = Transaction(inputs, outputs, version=version)
+                bip143 = sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer, sighash=0x41)
                 signed = sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer, sighash=0x61)
                 literal = sign_spend(
                     tx, 1, self.funding_raw, self.public_key, self.signer, sighash=0x61, compress_otda=False,
                 )
+                self.assertNotEqual(bip143.inputs[1].script, literal.inputs[1].script)
                 if version == 1:
                     self.assertEqual(signed, literal)
                 else:
@@ -223,7 +227,8 @@ class PaymentTests(unittest.TestCase):
                 rejection = "Unlock script must be push-only" if version == 2 else "Error evaluating the script"
                 self.check_spend(signed, False, 2, (1, 1), rejection=rejection)
                 self.check_spend(signed, True, 3, (1, 1))
-                self.check_spend(signed, True, 4, (1, 3))
+                for spend in (bip143, signed, literal):
+                    self.check_spend(spend, True, 4, (1, 3))
 
     def test_signature_boundaries_in_complete_payments(self):
         response_end = CHALLENGE_BYTES + RESPONSE_PACKED_BYTES

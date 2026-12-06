@@ -4,7 +4,7 @@ from functools import cache
 from pathlib import Path
 
 from fourthgraph.wallet.ml_dsa.fips204 import parameters_for_key, pure_message_prefix
-from fourthgraph.wallet.ml_dsa.payment_template import locking_script, matches_lock, pointwise_values
+from fourthgraph.wallet.ml_dsa.payment_template import locking_script, matches_lock, pointwise_columns
 from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.compiler.source import evaluate
 
@@ -23,9 +23,9 @@ def _profile_id(parameters):
 def _verifier_inputs(public_key, context):
     if not isinstance(context, bytes) or len(context) > 255:
         raise ValueError("ML-DSA context must be at most 255 bytes")
-    profile = _profile_id(parameters_for_key(public_key))
-    operands = b"".join(value.to_bytes(3, "little") for value in pointwise_values(public_key))
-    return operands, pure_message_prefix(public_key, context), profile
+    parameters = parameters_for_key(public_key)
+    operands = b"".join(value.to_bytes(3 * parameters.rows, "big") for value in pointwise_columns(public_key))
+    return operands, pure_message_prefix(public_key, context), _profile_id(parameters)
 
 
 def verify_message_script(public_key, message_bytes, *, context=b""):

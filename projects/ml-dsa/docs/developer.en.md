@@ -52,6 +52,8 @@ The response bounds use one repeated unit mask scaled to each constant. The hint
 
 SHAKE256 advances the internal lane layout by 12 bits every round, so each full permutation alternates the layout between rotations of 16 and 48 bits. Absorption and squeezing convert between that layout and the wire bytes. Keccak's theta step uses one mask to XOR the wrap bits into place. [Forth SHAKE256](../forth/shake-bsv.fth)
 
+v0.22.0 expands the response directly into 25-byte lanes, then transposes from polynomial order to coefficient order with byte-vector shifts and masks. The script converts each extracted coefficient group to a `ScriptNum` only after the transpose. Pointwise multiplication shares each transformed coefficient across the output rows in one packed product. The inverse transform uses 52-byte lanes and reduces each row modulo `q` when serializing the result. [Response transpose](../forth/ntt-bsv-packing.fth) · [Packed multiplication and reduction](../forth/ntt-bsv.fth)
+
 `verify_message_script(public_key, message_bytes, context=...)` compiles for a fixed key, a byte length, and a context of up to 255 bytes. The caller places the message and signature on the stack. BIP143 and OTDA prepare their respective transaction authorizations. OTDA can supply its preimage as bytes or reconstruct it in the unlock. The payment wrapper hashes the preimage, uses the 32-byte digest as the Pure ML-DSA message with an empty context, and checks the input binding. [Payment wrapper](../forth/payment-lock.fth) · [Authorization](../../../src/fourthgraph/wallet/ml_dsa/payment.py)
 
 The v0.15.0 payment compiler uses the shared compact PUSHTX fragments for its sighash type, preimage shape, and companion checks. The payment matrix exercises all twelve BIP143 and OTDA sighash combinations. [Forth input binding](../forth/payment-binding.fth) · [Payment tests](../reference/test_payment.py)
@@ -60,7 +62,9 @@ The v0.15.0 payment compiler uses the shared compact PUSHTX fragments for its si
 
 ### Precompiled payment templates
 
-Each parameter set ships one compressed Script template. The Forth payment source emits the verifier and transaction-binding instructions, including placeholders for the public-key operands. At runtime, `fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` fills those slots with the scaled public-key equation coefficients and the Pure ML-DSA message prefix. BIP143 and OTDA use the same linked lock. [Forth payment source](../forth/payment-lock.fth) · [Payment linker](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py) · [v0.21.0 artifacts](../versions/v0.21.0/templates)
+Each parameter set ships one compressed Script template. The Forth payment source emits the verifier and transaction-binding instructions, including placeholders for the public-key operands. At runtime, `fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` fills those slots with the scaled public-key equation coefficients and the Pure ML-DSA message prefix. The same funding outpoint can be validated with either authorization mode. BIP143 and OTDA each build their own unlocking Script, and OTDA can use a literal preimage or reconstruct it. [Forth payment source](../forth/payment-lock.fth) · [Payment linker](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py) · [v0.22.0 artifacts](../versions/v0.22.0/templates)
+
+Each v0.22.0 template reserves one slot for each packed key column at each NTT position, then one for the message prefix. The columns are ordered by coefficient index, then by column index. Within a column each row occupies 24 bits, starting with row zero in the least significant bits. ML-DSA-44, ML-DSA-65, and ML-DSA-87 have 1,281, 1,537, and 2,049 slots respectively. [Payment linker](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
 The lock starts with a `PUSHDATA2` containing `4thGraph/ML-DSA/payment`, version byte `0x01`, the 32-byte template SHA256, and the raw public key, followed by `OP_DROP`. The template hash covers the uncompressed canonical artifact, including the instructions and ordered slot offsets. `recognize_lock(script, expected_key=None)` reads the header and checks the complete lock against the linked bytes before returning `template`, `publicKey`, and `templateSha256`. An expected key, when supplied, must also match. The wallet uses its authenticated key for the same byte-for-byte check before signing. [Recognition and linking](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
 
@@ -71,7 +75,7 @@ PYTHONPATH=src:projects/ml-dsa/reference \
   python projects/ml-dsa/reference/generate_payment_templates.py --check
 ```
 
-v0.21.0 emits new lock bytes with corresponding template hashes. Spend outputs created by v0.20.0 with its wallet from a separate checkout at `6d81447`. For v0.19.0, v0.18.0, v0.17.0, v0.16.0, v0.15.0, v0.14.0, and v0.13.0, use `1508368`, `5044cd0`, `9d93096`, `0782ace`, `9f75cf4`, `dfb209c`, and `54787c7` respectively. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+v0.22.0 emits new lock bytes with corresponding template hashes. Spend outputs created by v0.21.0 with its wallet from a separate checkout at `8345dfc`. For v0.20.0, v0.19.0, v0.18.0, v0.17.0, v0.16.0, v0.15.0, v0.14.0, and v0.13.0, use `6d81447`, `1508368`, `5044cd0`, `9d93096`, `0782ace`, `9f75cf4`, `dfb209c`, and `54787c7` respectively. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 
@@ -79,7 +83,7 @@ v0.21.0 emits new lock bytes with corresponding template hashes. Spend outputs c
 
 In OTDA `ALL`, the signing preimage for each input contains the full serialized outputs. For transactions with version greater than 1 under active Chronicle, the wallet can encode recurring byte spans as references to the prefix it has already reconstructed. The unlocking Script uses `OP_SPLIT` to slice each referenced span and `OP_CAT` to append it. The locking Script receives the full original preimage, hashes it with SHA256d, and verifies the Pure ML-DSA signature and native input binding. Output coverage follows the selected sighash.
 
-Signing uses reconstruction by default when the resulting unlocking Script is smaller. A literal preimage push remains available for the current lock with `compress_otda=False`. Version 1 transactions, BIP143, and unpaired OTDA `SINGLE` use literal witnesses. With Chronicle active, the payment tests spend canonical locks created both before and after activation. [Wallet implementation](../../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Preimage encoder](../../../src/fourthgraph/bsv/otda_reconstruction.py) · [Payment tests](../reference/test_payment.py)
+Signing uses reconstruction by default when the resulting unlocking Script is smaller. A literal preimage push remains available for the current lock with `compress_otda=False`. Version 1 transactions, BIP143, and unpaired OTDA `SINGLE` use literal witnesses. With Chronicle active, the payment tests verify separate BIP143, literal OTDA, and reconstructed OTDA spends against the same funding outpoint. They also check canonical locks created both before and after activation. [Wallet implementation](../../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Preimage encoder](../../../src/fourthgraph/bsv/otda_reconstruction.py) · [Payment tests](../reference/test_payment.py)
 
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [Verification and payment entry points](../README.md) · [Transaction authorization](../../../src/fourthgraph/wallet/ml_dsa/payment.py)
 
@@ -94,7 +98,7 @@ python -m pip install -r tools/requirements-linear-wasm.txt
 4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle
 ```
 
-The directory contains `contract.wasm`, `abi.json`, `manifest.json`, and `.script`, `.slots.json`, and `.zlib` files for each of `ml-dsa-44`, `ml-dsa-65`, and `ml-dsa-87`. Each `.script` is an unlinked binary Script with `OP_RESERVED` placeholders. Its `.slots.json` gives the raw Script's SHA256 and the ordered byte offsets of those placeholders. The `.zlib` file packs the instructions and offsets in the `MLDSATP1` format used by the wallet. The package manifest records source and artifact hashes.
+The directory contains `contract.wasm`, `abi.json`, `manifest.json`, and `.script`, `.slots.json`, and `.zlib` files for each of `ml-dsa-44`, `ml-dsa-65`, and `ml-dsa-87`. Each `.script` is an unlinked binary Script with `OP_RESERVED` placeholders. Its `.slots.json` gives the raw Script's SHA256 and the ordered byte offsets of those placeholders. The `.zlib` file packs the instructions and offsets under the `MLDSATP2` storage tag for the grouped operands. The package manifest records source and artifact hashes.
 
 The WASM ABI calls the standalone message verifier. The Python wallet links the compiled payment templates to public keys at runtime. [WASM ABI](#forth-wasm) · [Wallet runtime](#sdk)
 
@@ -145,6 +149,24 @@ The reconstruction must yield the native preimage byte for byte, including the s
 ## Validation and measurements
 
 The ML-DSA-44 payment acceptance domain has 640 rows. Its baseline includes 80 Wycheproof cases. The development evaluator lacks the comparison opcodes needed for ML-DSA stack measurements. [Script and transaction sizes](../README.md#script-sizes)
+
+<a name="packed-column-measurements"></a>
+
+### v0.22.0 packed NTT columns and payment sizes
+
+The comparison holds the public-key fixtures and parameter sets fixed between v0.21.0 and v0.22.0. The synthetic payments spend two inputs and create two outputs. The template column measures each compressed file on disk. [Measurements](../versions/v0.22.0/measurements.json)
+
+| Parameter set | Payment lock (B) | BIP143 ALL 2×2 (B) | OTDA ALL 2×2 (B) | Template file (B) |
+| --- | ---: | ---: | ---: | ---: |
+| ML-DSA-44 | 214,717 → 196,037 | 434,726 → 397,363 | 664,236 → 583,714 | 11,081 |
+| ML-DSA-65 | 260,919 → 220,654 | 528,937 → 448,380 | 902,130 → 699,111 | 11,253 |
+| ML-DSA-87 | 356,074 → 280,739 | 721,824 → 571,193 | 1,332,790 → 935,657 | 11,624 |
+
+The NTT equation saves 18,668, 40,253, and 75,324 bytes across the three profiles. The three compressed templates together shrink by 667 bytes. [Component measurements](../versions/v0.22.0/measurements.json)
+
+BSV Node and chain-gang verified the synthetic payments. The project suite passed 55 tests, and four independent arithmetic tests covered 18 NTT combinations across parameter sets, output eras, and transaction versions. Script and WASM each matched 45 pinned NIST ACVP cases, and the build reproduced the v0.21.0 WASM and ABI byte for byte. Each of the four wallet SDKs passed six replays. [Validation results](../versions/v0.22.0/measurements.json)
+
+The default-policy BSV Node 1.2.3 regtest mined funding, turnover, and exit to native P2PKH for all three profiles in both `ALL` modes at 1,500,000 sat per spend. For ML-DSA-44, ML-DSA-65, and ML-DSA-87 respectively, the funded turnovers measured 397,362, 448,382, and 571,194 bytes for BIP143 and 582,655, 698,351, and 935,611 bytes for OTDA. [Funded regtest](../versions/v0.22.0/funded.json)
 
 <a name="packed-verifier-measurements"></a>
 
@@ -328,6 +350,6 @@ Use Python 3.12 and OpenSSL 3.5 or later. See the [project replay commands](../R
 
 Follow the [unified ML-DSA wallet guide](sdk.en.md) to create outputs and sign a payment or a prepared input. The wallet request identifies the parameter set from the expected key. The external signer signs the requested 32-byte message in Pure mode with empty context and returns a raw signature of the indicated size.
 
-The wallet runtime lives in `fourthgraph.wallet.ml_dsa` and uses the Python standard library. It reads the v0.21.0 templates from the source checkout, prepares and links the public-key operands, and validates the external signature before assembling the unlocking Script. The SDKs use this runtime through the local wallet bridge. [Payment source](../../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Python verifier](../../../src/fourthgraph/wallet/ml_dsa/fips204.py) · [SDK bridge](../../../sdk/python/bridge.py)
+The wallet runtime lives in `fourthgraph.wallet.ml_dsa` and uses the Python standard library. It reads the v0.22.0 templates from the source checkout, prepares and links the public-key operands, and validates the external signature before assembling the unlocking Script. The SDKs use this runtime through the local wallet bridge. [Payment source](../../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Python verifier](../../../src/fourthgraph/wallet/ml_dsa/fips204.py) · [SDK bridge](../../../sdk/python/bridge.py)
 
 `reference/` contains conformance checks, fixture signers, benchmarks, and experimental Script emitters. Its detached Script helper compiles test verifiers for a fixed key, message length, and context. [Reference tools](../reference) · [OpenSSL fixtures](../reference/mldsa.py) · [Detached Script helper](../reference/script.py)

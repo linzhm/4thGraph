@@ -8,7 +8,7 @@ from fourthgraph.bsv.script_template import TemplateArtifact as _TemplateArtifac
 from fourthgraph.bsv.script_template import decode_artifact as _decode_artifact, dump_artifact as _dump_artifact
 
 
-_STORAGE_TAG = b"MLDSATP1"
+_STORAGE_TAG = b"MLDSATP2"
 
 
 @dataclass(frozen=True)

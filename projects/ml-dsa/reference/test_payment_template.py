@@ -8,10 +8,14 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import zlib
 
-from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS
+from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.wallet.ml_dsa import payment_template
+from fourthgraph.wallet.ml_dsa.fips204 import PARAMETER_SETS, scaled_verification_key_rows
 from fourthgraph.wallet.ml_dsa.payment_template import artifact_path, key_header, locking_script, recognize_lock
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE
 from fourthgraph.wallet.ml_dsa.template_artifact import decode_artifact, dump_artifact
 
 from generate_payment_templates import build_artifact
@@ -93,6 +97,50 @@ class PaymentTemplateTests(unittest.TestCase):
                 with self.subTest(parameters=parameters.name, key=index):
                     self.assertEqual(locking_script(key), key_header(key) + compile_payment_body(key))
 
+    def test_linked_slots_pack_each_column_with_row_zero_first(self):
+        for parameters in PARAMETER_SETS:
+            with self.subTest(parameters=parameters.name):
+                key = shake_256(b"grouped ML-DSA template slots").digest(parameters.public_key_bytes)
+                template = decode_artifact(artifact_path(parameters).read_bytes())
+                rows = scaled_verification_key_rows(key)
+                columns = parameters.columns + 1
+                operands = []
+                for index in range(DEGREE):
+                    for column in range(columns):
+                        block = b"".join(row[column][index].to_bytes(3, "little") for row in rows)
+                        operands.append(number(int.from_bytes(block, "little")))
+                operands.append(push(shake_256(key).digest(64) + b"\x00\x00"))
+                self.assertEqual(len(template.offsets), DEGREE * columns + 1)
+                expected = bytearray(key_header(key))
+                start = 0
+                for offset, operand in zip(template.offsets, operands, strict=True):
+                    expected.extend(template.script[start:offset])
+                    expected.extend(operand)
+                    start = offset + 1
+                expected.extend(template.script[start:])
+                self.assertEqual(locking_script(key), bytes(expected))
+
+    def test_current_marker_rejects_invalid_slot_layouts(self):
+        parameters = PARAMETER_SETS[0]
+        columns = parameters.columns + 1
+        grouped_count = DEGREE * columns + 1
+        scalar_count = DEGREE * parameters.rows * columns + 1
+        marker = asm("OP_RESERVED")
+        layouts = {
+            "scalar": (marker * scalar_count, range(scalar_count)),
+            "push-data": (marker * (grouped_count - 1) + push(marker), (*range(grouped_count - 1), grouped_count)),
+        }
+        self.addCleanup(payment_template._template.cache_clear)
+        with TemporaryDirectory() as directory:
+            for name, (script, offsets) in layouts.items():
+                location = Path(directory) / name
+                location.mkdir()
+                with self.subTest(layout=name), patch.object(payment_template, "TEMPLATE_DIR", location):
+                    artifact_path(parameters).write_bytes(dump_artifact(script, offsets))
+                    payment_template._template.cache_clear()
+                    with self.assertRaisesRegex(ValueError, "invalid .* payment template slots"):
+                        key_header(bytes(parameters.public_key_bytes))
+
     def test_committed_artifacts_reproduce(self):
         for parameters in PARAMETER_SETS:
             with self.subTest(parameters=parameters.name):
@@ -128,8 +176,11 @@ class PaymentTemplateTests(unittest.TestCase):
     def test_artifact_identity_and_corrupt_data(self):
         blob = dump_artifact(bytes(range(4)), (0, 2))
         raw = zlib.decompress(blob)
+        self.assertEqual(raw[:8], b"MLDSATP2")
         artifact = decode_artifact(blob)
         self.assertEqual(artifact.template_hash, decode_artifact(zlib.compress(raw, level=1)).template_hash)
+        with self.assertRaisesRegex(ValueError, "unknown Script template artifact tag"):
+            decode_artifact(zlib.compress(b"MLDSATP1" + raw[8:]))
         for malformed in (blob[:-1], blob + b"\x00", zlib.compress(raw[:-4] + bytes(4))):
             with self.assertRaises(ValueError):
                 decode_artifact(malformed)
