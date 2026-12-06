@@ -81,7 +81,7 @@ python projects/spv-token/proofs/build_demo70_transfer.py \
   --output "$TRANSFER_REPORT"
 ```
 
-Use the clean #226 checkout pinned in the [acceptance instructions](../acceptance/README.md#isolated-recipients-and-regtest). The preceding statement build is `$REPORT` from the first recipe above. The transfer generates its own initial test-only key. The builder runs the cold verification below in separate processes for the complete and missing-predecessor inboxes.
+Set `DETACHED_RECEIPT_CHECKOUT` to a clean checkout of merged `dev@2c831ea869b9910e8e638273d45167a072554b15` as pinned in the [acceptance instructions](../acceptance/README.md#isolated-recipients-and-regtest). The preceding statement build is `$REPORT` from the first recipe above. The transfer generates its own initial test-only key. The builder runs the cold verification below in separate processes for the complete and missing-predecessor inboxes.
 
 ```sh
 python projects/spv-token/proofs/build_demo70_transfer.py receive \

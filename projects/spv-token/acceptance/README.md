@@ -37,13 +37,51 @@ The fixture locks commit to the declared states and execute the issuer, holder o
 
 The selected demo receipt profile specifies detached BLS12-381 Groth16 receipts. Create the receipt after the payment bytes are finalized. The policy digest and receipt digest each occupy two unsigned 128-bit big-endian limbs. Compute the receipt digest over the UTF-8 domain, one zero byte, the 32-byte display-order payment txid, the four-byte big-endian output index and the SHA-256 of the serialized BSV output. The report gives the four slots as decimal strings. The circuit, proving parameters and verifier/VK are pending under #228, so the result remains `blocked`. The recipient's approved verifier must check actual parent claims, the complete transaction and the selected output under the pinned policy. [#228](https://github.com/linzhm/4thGraph/issues/228)
 
-## Isolated recipients and regtest
+## In-lock proof view and detached receipt
 
-Add both adapter checkouts to the same command to record the recipient and chain evidence. Pin [#225](https://github.com/linzhm/4thGraph/pull/225) at `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` and [#226](https://github.com/linzhm/4thGraph/pull/226) at `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119`.
+Two-Slot used two digests. `Policy.verifier_digest` signed an ordinary ForkID ALL preimage for `vin 1`, using its actual previous amount and the compact `scriptCode` after the executed `OP_CODESEPARATOR`. Its inputs include the digests of the ordered prevouts, sequences and serialized outputs. The verifier checks the witnessed prevouts and rebuilt four outputs against that preimage and authenticates it with an executing-input signature check. Companion and holder paths require the approved verifier to be spent. The Groth16 public limbs instead come from `HASH256(Policy.statement(...))`, which commits to the domain, issuance anchor, companion policy, authority keys, the selected business outpoints, their reconstructed parent metadata and the action body. Two-Slot binds the settlement view and the proof statement through those Script comparisons and the role signatures. [Two-Slot wiring](../recursion/prepared_lifecycle.py) · [Historical acceptance](../docs/two-slot-lifecycle.md)
+
+In the nine archived actions, the reconstructed `vin 1` preimage matched the last witness push. The archived business statement hashes matched the two exported Groth16 limbs. For Alice-to-Bob, the 195-byte signing preimage hashes to `c768c4d14b09af74d7cba4e323c6236826ec077e15ed68510f1aaa2f4561ac41` and the 619-byte business statement hashes to `0fa202c685bdcd56e2330ee7e1d6247ca825a7d8318477807790a31f00bfa036`. [Archived proof metadata](../fixtures/two-slot-lifecycle-regtest/alice-to-bob-proof.json)
+
+For a separate Demo-70 spend-proof statement, the candidate view is the existing `0x41` ForkID ALL preimage for a designated enforcing vin. The experiment uses its SHA256d digest as the second pair of unsigned 128-bit limbs, alongside the local policy digest. The exact preimage is:
+
+```text
+version || HASH256(ordered wire outpoints) || HASH256(ordered sequences)
+|| executing wire outpoint || CompactSize(scriptCode length) || scriptCode
+|| executing previous amount || executing sequence
+|| HASH256(ordered serialized outputs) || locktime || LE32(0x41)
+```
+
+Integer transaction fields follow the existing little-endian codec. This preimage excludes every input's unlocking Script, including the proof packet and native signatures. The selected path fixes its `scriptCode` and previous amount. Other inputs' previous amounts, locks and token roles still need authentication from their exact outpoints and parent openings. The policy must identify the enforcing vin and the meaning of each output slot. The complete output vector is committed, including ordinary change and any burn record. The selected output's index in a receiver receipt is a separate claim.
+
+| Layer | Evidence and enforcement |
+| --- | --- |
+| Demo-70 fixture locks | Existing Script checks holder, issuer or fee authorization and the ForkID ALL signature. The acceptance launcher checks roles, amounts and provenance against the fixture. |
+| ABI v1 experiment | `prepare_spend` and the host agree on the candidate outpoint, `0x41` preimage and digest. `assemble_unlock` frames a zero-filled proof field and the four scalars. Its `candidate` commits to the exact draft bytes for host-side assembly. The filled draft is synthetic serialization evidence. |
+| Proposed enforcing lock | Script must authenticate the actual preimage and required verifier vin, and derive the proof's view limbs from that context with the pinned policy and VK. The circuit and Script must together enforce exact business prevouts and parent roles, the complete successor and burn rules, and existing issuer/holder authorization. Pending. |
+| Detached recipient receipt | The existing receipt profile commits to the final signed txid, selected vout and exact serialized output. The receiver recomputes those fields and selects the locally approved verifier. Inclusion, depth, current-spend observations and recursive renewal have their own evidence. |
+
+Keep the current detached receipt profile for previously issued receipts and add a separately versioned spend-proof statement if the enforcing path is approved. The two four-limb vectors have different meanings. An upgraded wallet must select the schema and VK locally by statement type. Existing outputs remain subject to their actual locks. A transition to an enforcing output requires an authorized spend of the old output and an explicit successor policy. Replacing the detached profile instead would require a new wallet/receipt version and a compatibility decision. This experiment selects neither a production statement identity nor a new Script path. [Application-key replay and byte identities](https://github.com/linzhm/4thGraph/issues/228#issuecomment-7442793191)
+
+### Replay the optional experiment
+
+Use Node.js with WASI and the neutral test package built with the [#240 reproduction command](https://github.com/linzhm/4thGraph/blob/51645882ee4af490c303a714197d1181af29165b/projects/groth16-bls12-381/docs/four-input-v1.md#build-and-replay). Set `NEUTRAL_PACKAGE` to its `package` directory. With the existing launcher and a fresh output directory:
 
 ```sh
 python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
-  --chain-toolchain "$CHAIN_EVIDENCE_CHECKOUT" --proof-toolchain "$DETACHED_RECEIPT_CHECKOUT" \
+  --output "$reports/view" --proof-view-package "$NEUTRAL_PACKAGE/manifest.json" \
+  --proof-view-package-sha256 3516b317840fe8aed8620f6dd4a20b485f24bdafc49be4f2da5f87cc36524e6f
+```
+
+The same run records `proof-view.json` and links it from both summaries. Filling the verifier witness and then the other witness preserves the preimage. The wire txid and prospective detached receipt digest change, while the selected output stays byte-identical. Changing the other input's outpoint or sequence, or the unselected output's script or amount, changes the proof view. The inert example is neither signed nor executed as Script. Its result leaves the Demo-70 proof, Token Script and chain gates pending.
+
+## Isolated recipients and regtest
+
+Set `EVIDENCE_CHECKOUT` to a clean checkout of the merged dev commit `2c831ea869b9910e8e638273d45167a072554b15` and pass it for both evidence adapters. Keep `FOURTHGRAPH` at the CLI revision pinned above. Historical reports used the draft revisions `73e58f6aaa9f1f614b933f72cca1a8ffc4db33de` for chain evidence and `b091dbe4bcd8fc006ce59dd3bcb42e68a25d8119` for detached receipts. [#225](https://github.com/linzhm/4thGraph/pull/225) · [#226](https://github.com/linzhm/4thGraph/pull/226)
+
+```sh
+python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
+  --chain-toolchain "$EVIDENCE_CHECKOUT" --proof-toolchain "$EVIDENCE_CHECKOUT" \
   --output "$reports/local" --require-demo
 ```
 
@@ -54,7 +92,7 @@ For independent node admission on Linux, use the toolchain’s peerless BSV Node
 ```sh
 bash "$FOURTHGRAPH/tools/verify_node.sh" --profile default -- \
   python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" \
-  --chain-toolchain "$CHAIN_EVIDENCE_CHECKOUT" --proof-toolchain "$DETACHED_RECEIPT_CHECKOUT" \
+  --chain-toolchain "$EVIDENCE_CHECKOUT" --proof-toolchain "$EVIDENCE_CHECKOUT" \
   --isolated-regtest --output "$reports/regtest"
 ```
 
@@ -73,6 +111,18 @@ The regtest bootstrap, signed spends, blocks and txids are specific to each fres
 
 An independent reviewer should rerun from separate checkouts with the pinned revisions and use the native reports to compare verdicts. An unexpected CLI exit or verdict stops the run. The application release status stays `pending` until the open gates have matching evidence.
 
+## BSV testnet read-only preflight
+
+The local launcher remains the default. To opt in, set `CHAIN_EVIDENCE_CHECKOUT` to a clean checkout of the merged [dev commit `2c831ea869b9910e8e638273d45167a072554b15`](https://github.com/linzhm/4thGraph/commit/2c831ea869b9910e8e638273d45167a072554b15), which includes the chain evidence adapter from [#225](https://github.com/linzhm/4thGraph/pull/225).
+
+```sh
+python projects/spv-token/acceptance/run.py --testnet-preflight --toolchain "$CHAIN_EVIDENCE_CHECKOUT" --output "$reports/testnet"
+```
+
+The [testnet profile](testnet.json) pins the network, genesis, source, checkpoint and a [published testnet BSV payment](https://bsvblockchain.com/docs/get-started/try-it/). The preflight checks the sampled provider tip header, hashes the known raw transaction and checks its Merkle proof against the pinned checkpoint. It writes the provider inputs and verdict to `testnet-preflight.json` and a brief to `testnet-preflight.md`. Confirmation is scoped to the pinned checkpoint. The preflight leaves depth at the sampled tip and current outpoint status unknown. The optional observation interface requires a reviewer-configured source, exact outpoint and matching tip.
+
+The adapter only makes GET requests to the configured testnet endpoint and rejects redirects. The preflight covers a public BSV payment. Testnet Token receipt and onward spend are tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
+
 ## 简体中文
 
 SPV Token 作为 4thGraph 的验收应用。按上面的命令，用独立干净的固定版本工具链运行。应用负责夹具、归档格式转换和预期结果，CPN、Forth、出点绑定和 Script 判定由 4thGraph 执行。输出目录保留原生回执和 `summary.json`，可供独立复核。
@@ -81,4 +131,5 @@ SPV Token 作为 4thGraph 的验收应用。按上面的命令，用独立干净
 - **Forth 数量规则**验过 11 个平衡输入和 2 个不平衡对照。清单的真实槽位角色和夹具数量一致，`chain` 目标返回 `unsupported`。
 - **Demo-70 授权回放**从同一清单组装 11 笔主线交易及一笔独立的单输入无找零转移。合并实际消费两次转移各自的 `vout 0`，分别要求 Carol 与 Dave 的签名，错签名对照被拒。回执给出资产、策略摘要、精确出点和公共输入。当前链上脚本验的是授权，数量规则由应用与本地 Forth 核对。正式出证和同策略链上约束仍待接入。 [策略清单](lifecycle-profile.json) · [#230](https://github.com/linzhm/4thGraph/issues/230)
 - **历史证据**包括两笔交易各四个输入的路径回放、两个仅改证据引用的拒绝用例，以及历史双槽九个动作的 Script 执行。历史归档与新逻辑夹具各自使用不同策略，历史路径的总判定为 `partial`。
+- **同笔证明与收款回执**。历史双槽在 `vin 1` 验证 ForkID ALL 签名原像，另从业务字段重建 Groth16 声明。可选 ABI 实验验证填入惰性见证后原像保持不变，其他输入或未选输出变化则改变原像。分离式回执继续绑定最终签名后的实际 txid、vout 和输出字节。实际 Token 锁认证、正式证明和链状态仍待接入。 [实验命令](#replay-the-optional-experiment)
 - **独立红队关卡**优先复核两名冷收款人的验真和续证。分离式证明交接与链状态回放分别见 [#215](https://github.com/linzhm/4thGraph/issues/215) 和 [#216](https://github.com/linzhm/4thGraph/issues/216)。统一编译回放、WASM 组装和测量沿用 [#206](https://github.com/linzhm/4thGraph/issues/206)、[#205](https://github.com/linzhm/4thGraph/issues/205) 和 [#208](https://github.com/linzhm/4thGraph/issues/208)。应用发布仍为 `pending`。

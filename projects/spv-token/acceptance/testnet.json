@@ -1,0 +1,16 @@
+{
+  "network": "bsv-testnet",
+  "header_source": "https://api.whatsonchain.com/v1/bsv/test",
+  "transaction_source": "https://api.whatsonchain.com/v1/bsv/test",
+  "observation_source": null,
+  "genesis": "000000000933ea01ad0ee984209779baaec3ced90fa3f408719526f8d77f4943",
+  "checkpoint": {
+    "height": 1764521,
+    "hash": "0000000000f6df41535e968d3ce00851aa3e21d74596f996a68af7aa1d7e4af4"
+  },
+  "known_payment": {
+    "txid": "ec987d5123479405a00ff0e0c0583d2ae8339c62871dc6ca5a467cd234ae7716",
+    "vout": 0
+  },
+  "min_confirmations": 1
+}

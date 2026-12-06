@@ -21,7 +21,7 @@ def construct_from_receive(args, out, policy):
     from demo70_transfer_context import output_for, parse_transaction, prevouts, sign_from_received
     from demo70_transfer_receipt import authorize_native, handoff, make_receipt
     from fourthgraph.bsv.transaction import Outpoint
-    from run import EVIDENCE_DRAFTS, load_evidence_draft, replay_demo_profile
+    from run import EVIDENCE_TOOLCHAIN, load_evidence_adapter, replay_demo_profile
 
     replay, wallet, inbox = (out / name for name in ("replay", "r1", "inbox"))
     for directory in (replay, wallet, inbox):
@@ -32,7 +32,7 @@ def construct_from_receive(args, out, policy):
     merge, _ = authorize_native(args.toolchain, wallet, "receive-script", prior_request)
     r1 = Outpoint(merge.txid_wire(), 0)
     check(merge.outputs[0] == output_for(policy, "r1"), "expected the 40-unit R1 output")
-    adapter = load_evidence_draft(args.detached_toolchain, "detached_receipt")
+    adapter = load_evidence_adapter(args.detached_toolchain, "detached_receipt")
     predecessor_key = {"path": str(args.predecessor_vk), "sha256": args.predecessor_vk_sha256}
     packet = make_receipt(merge, r1, policy, args.predecessor_proof)
     prior = handoff(adapter, policy, "r1-receive", merge, r1, predecessor_key, packet)
@@ -61,7 +61,7 @@ def construct_from_receive(args, out, policy):
                         "transaction_bytes": len(tx.serialize()), "native_authorization": "accepted"}
 
     return {
-        "handoff_revision": EVIDENCE_DRAFTS["detached_receipt"][0],
+        "handoff_revision": EVIDENCE_TOOLCHAIN,
         "r1_stored_receipt": "r1/received.json", "r1_predecessor_credential": prior,
         "cases": cases,
     }

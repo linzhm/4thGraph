@@ -8,7 +8,7 @@ from demo70_context import public_signals, read
 from demo70_transfer_context import authorize_roles, output_for, parse_transaction, prevouts, transfer_policy
 from fourthgraph.bsv.transaction import Outpoint
 from lifecycle_profile import require, selected_opening
-from run import cli_report, load_evidence_draft
+from run import cli_report, load_evidence_adapter
 from snarkjs_adapter import load_artifacts
 from verifier import verify_host
 from wallet_fixture import report_dict
@@ -74,7 +74,7 @@ def handoff(adapter, policy, name, tx, point, key_config, packet):
 
 
 def receive(toolchain, detached_toolchain, inbox, local, output):
-    adapter = load_evidence_draft(detached_toolchain, "detached_receipt")
+    adapter = load_evidence_adapter(detached_toolchain, "detached_receipt")
     policy = transfer_policy()
     output.mkdir()
     tx, parents = authorize_native(toolchain, output, "transfer-script", inbox / "payment.request.json")
