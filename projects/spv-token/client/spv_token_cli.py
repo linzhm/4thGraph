@@ -208,6 +208,7 @@ def main(project):
     preflight.add_argument("--cookie", type=Path)
     preflight.add_argument("--checkpoint", type=Path, required=True)
     preflight.add_argument("--probe", type=Path, help="verify a known transaction in the selected block")
+    preflight.add_argument("--outpoint", help="require this exact txid:vout in the local checkpoint probe")
     preflight.add_argument("--node-policy", action="store_true", help="report the selected node's fee and validation settings")
     preflight.add_argument("--script-probe", type=Path, help="check archived Scripts and fees without live funding")
     preflight.add_argument("--output", type=Path)
@@ -359,6 +360,8 @@ def main(project):
         elif args.command == "testnet-preflight":
             from testnet_rpc import preflight_checkpoint, preflight_report
 
+            if args.outpoint is not None and (args.probe is None or args.rpc_url is not None or args.cookie is not None):
+                raise ValueError("--outpoint requires a local checkpoint and probe without RPC options")
             checkpoint = read(args.checkpoint)
             probe = read(args.probe) if args.probe else None
             if args.rpc_url is not None and args.cookie is not None:
@@ -371,7 +374,7 @@ def main(project):
             elif args.node_policy or args.script_probe:
                 raise ValueError("node policy and Script probes require both the Testnet RPC URL and cookie")
             elif args.rpc_url is None and args.cookie is None and probe is not None:
-                result = preflight_checkpoint(checkpoint, probe)
+                result = preflight_checkpoint(checkpoint, probe, outpoint=args.outpoint)
             else:
                 raise ValueError("provide both the RPC URL and cookie or a transaction probe at the checkpoint")
         elif args.command == "testnet-fee-budget":
