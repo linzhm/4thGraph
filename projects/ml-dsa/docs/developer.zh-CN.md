@@ -184,6 +184,59 @@ v0.23.0 和 v0.24.0 使用相同的公钥夹具。合成付款使用两进两出
 
 v0.24.0 通过了 61 项原生参考测试和 4 项原生算术测试。Script 和 WASM 各匹配 45 条固定的 NIST ACVP 向量。每种钱包 SDK 各复放了覆盖三档参数集的六个用例。[验证结果](../versions/v0.24.0/measurements.json)
 
+<a name="polynomial-t1-measurements"></a>
+
+### TP4 实验直接使用付款公钥中的 `t1`
+
+TP4 是未发布的实验版本。当前发布版与默认钱包使用 v0.24.0 模板。TP3 在系数域方程中链接公开矩阵 `A` 和展开后的 `t1` 操作数。TP4 链接 `A`，并从锁头的原始公钥读取 10 位 `t1` 系数。脚本将挑战因子一次乘以 `2^13`，供各行复用，保持 FIPS 204 验证方程。BIP143 和 Chronicle OTDA 共用同一 TP4 锁。识别候选锁时，将可信的编译模板通过 `template` 传给 `recognize_lock`，该函数重新链接公钥并核对完整锁脚本。[议题 #333](https://github.com/linzhm/4thGraph/issues/333) · [Forth 验证方程](../forth/polynomial-bsv.fth) · [付款链接器](../../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
+
+下表用相同的公钥夹具对照 TP3 → TP4。交易列统计两进两出合成付款的完整序列化大小，槽位数包含共用的消息前缀。
+
+| 参数集 | 链接后的锁（B） | BIP143 ALL 2×2（B） | OTDA ALL 2×2（B） | 链接槽位数 |
+| --- | ---: | ---: | ---: | ---: |
+| ML-DSA-44 | 93,532 → 90,679 | 192,362 → 186,656 | 280,212 → 262,744 | 21 → 17 |
+| ML-DSA-65 | 108,577 → 104,118 | 224,230 → 215,312 | 366,082 → 339,154 | 37 → 31 |
+| ML-DSA-87 | 148,373 → 142,268 | 306,458 → 294,248 | 538,842 → 502,378 | 65 → 57 |
+
+固定版本的 chain-gang 和 BSV Node 均通过两种模式的已签名付款验证，并拒绝保留原见证但改动锁定时间的对照交易。独立的 TP4 Script 验签器匹配全部 45 条固定的纯模式 ML-DSA ACVP 用例。在仓库根目录运行下列命令前，将 `ML_DSA_ACVP_PROMPT` 和 `ML_DSA_ACVP_EXPECTED` 分别设为固定语料的 `prompt.json` 和 `expectedResults.json` 路径。[固定 ACVP 语料](https://github.com/usnistgov/ACVP-Server/tree/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-DSA-sigVer-FIPS204) · [chain-gang 依赖](../../../tools/requirements-chronicle.txt)
+
+```sh
+4thg build --request projects/ml-dsa/build-request-polynomial-t1.json \
+  --output workspace/ml-dsa-tp4
+
+for profile in ML-DSA-44 ML-DSA-65 ML-DSA-87; do
+  PYTHONPATH=src:. python projects/ml-dsa/reference/check_acvp.py \
+    "$ML_DSA_ACVP_PROMPT" "$ML_DSA_ACVP_EXPECTED" --script-layout tp4 --parameter-set "$profile"
+done
+```
+
+在仓库根目录执行配对交易对照。报告记录完整交易大小及各引擎的判断。[对比报告格式](../../../docs/benchmark.zh-CN.md#compare-builds-and-spends)
+
+```sh
+bash tools/verify_node.sh --profile raised -- 4thg compare - \
+  > workspace/ml-dsa-tp3-tp4.json <<'JSON'
+{
+  "schema": "4thgraph.compare-request/1",
+  "baseline": "tp3",
+  "variants": {
+    "tp3": {"build": "projects/ml-dsa/build-request-polynomial.json"},
+    "tp4": {"build": "projects/ml-dsa/build-request-polynomial-t1.json"}
+  },
+  "spend": {"project": "ml-dsa", "shapes": [[2, 2]], "engines": ["chain_gang", "bsv_node"]}
+}
+JSON
+```
+
+更大的合成交易对照还通过了三进两出和两进三出共 12 组配对用例。两个引擎均通过 ML-DSA-44 的同锁测试和付款矩阵的全部 640 项预期。按 BSV Node 默认策略，在隔离 regtest 中三档参数、两种 `ALL` 模式的入金、周转和退出交易共 18 笔，均已出块。用构建好的 TP4 包复放同锁和付款矩阵检查。[付款矩阵夹具](../reference/payment-acceptance.md)
+
+```sh
+ML_DSA_TEST_PAYMENT_BUNDLE=workspace/ml-dsa-tp4 \
+REGTEST_CHRONICLE_HEIGHT=3 PYTHONPATH=src:projects/ml-dsa/reference:. \
+  bash tools/verify_node.sh --profile raised -- python -m unittest \
+    test_payment.PaymentTests.test_same_lock_accepts_bip143_and_both_otda_witnesses \
+    test_payment.PaymentTests.test_sighash_activation_and_output_eras
+```
+
 <a name="packed-shake-measurements"></a>
 
 ### v0.23.0 打包 SHAKE256 和付款尺寸

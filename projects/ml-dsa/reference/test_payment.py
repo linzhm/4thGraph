@@ -10,12 +10,13 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from fourthgraph.wallet.ml_dsa.fips204 import (
-    CHALLENGE_BYTES, GAMMA1, ML_DSA_65, ML_DSA_87, PARAMETER_SETS, RESPONSE_BITS, RESPONSE_NORM_LIMIT, SIGNATURE_BYTES,
+    CHALLENGE_BYTES, GAMMA1, ML_DSA_44, ML_DSA_65, ML_DSA_87, PARAMETER_SETS, RESPONSE_BITS, RESPONSE_NORM_LIMIT,
+    SIGNATURE_BYTES,
     _pack, _unpack,
 )
 from mldsa import test_only_vector as make_test_vector
 from fourthgraph.wallet.ml_dsa.payment import authorization, sign_spend
-from fourthgraph.wallet.ml_dsa.payment_template import key_header, locking_script
+from fourthgraph.wallet.ml_dsa.payment_template import key_header, locking_script, read_payment_template
 from fourthgraph.wallet.ml_dsa.adapter import lock, recognize
 from signature_script import HINT_ROWS, HINT_WEIGHT_LIMIT, RESPONSE_COUNT, RESPONSE_PACKED_BYTES
 from fourthgraph.wallet.ml_dsa.polynomial import DEGREE
@@ -50,7 +51,10 @@ class PaymentTests(unittest.TestCase):
     def setUpClass(cls):
         cls.openssl = os.environ.get('ML_DSA_OPENSSL', 'openssl')
         cls.public_key, _ = make_test_vector(TEST_SEED, bytes(32), openssl=cls.openssl)
-        funding = Transaction((Input(b'\x61' * 32, 0),), (Output(10_000, locking_script(cls.public_key)),))
+        bundle = os.environ.get('ML_DSA_TEST_PAYMENT_BUNDLE')
+        cls.template = read_payment_template(ML_DSA_44, Path(bundle) / 'ml-dsa-44.zlib') if bundle else None
+        cls.script = locking_script(cls.public_key, template=cls.template)
+        funding = Transaction((Input(b'\x61' * 32, 0),), (Output(10_000, cls.script),))
         other = Transaction((Input(b'\x42' * 32, 0),), (Output(1_000, b'\x51'),))
         cls.parents = other, funding
         cls.funding_raw = funding.serialize()
@@ -64,7 +68,11 @@ class PaymentTests(unittest.TestCase):
         inputs = tuple(Input(parent.txid_wire(), 0) for parent in self.parents)
         outputs = (Output(500, b'\x51'), Output(10_400, b'\x51')) if paired else (Output(10_900, b'\x51'),)
         tx = Transaction(inputs, outputs, version=version)
-        return sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer, sighash=flag)
+        return self.sign_fixture(tx, flag)
+
+    def sign_fixture(self, tx, flag, *, compress_otda=True):
+        return sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer,
+                          sighash=flag, compress_otda=compress_otda, template=self.template)
 
     def check_spend(self, spend, expected, height, creation_heights, *, parents=None,
                     rejection="Error evaluating the script"):
@@ -205,19 +213,17 @@ class PaymentTests(unittest.TestCase):
         signed = self.payment(0x41, 2, True)
         unsigned = signed.with_script(1, b'')
         with self.assertRaisesRegex(ValueError, 'invalid ML-DSA-44 signature'):
-            sign_spend(unsigned, 1, self.funding_raw, self.public_key, lambda digest: b'')
+            sign_spend(unsigned, 1, self.funding_raw, self.public_key, lambda digest: b'', template=self.template)
 
     def test_same_lock_accepts_bip143_and_both_otda_witnesses(self):
         inputs = tuple(Input(parent.txid_wire(), 0) for parent in self.parents)
-        outputs = (Output(10_900, locking_script(self.public_key)),)
+        outputs = (Output(10_900, self.script),)
         for version in TRANSACTION_VERSIONS:
             with self.subTest(version=version):
                 tx = Transaction(inputs, outputs, version=version)
-                bip143 = sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer, sighash=0x41)
-                signed = sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer, sighash=0x61)
-                literal = sign_spend(
-                    tx, 1, self.funding_raw, self.public_key, self.signer, sighash=0x61, compress_otda=False,
-                )
+                bip143 = self.sign_fixture(tx, 0x41)
+                signed = self.sign_fixture(tx, 0x61)
+                literal = self.sign_fixture(tx, 0x61, compress_otda=False)
                 self.assertNotEqual(bip143.inputs[1].script, literal.inputs[1].script)
                 if version == 1:
                     self.assertEqual(signed, literal)

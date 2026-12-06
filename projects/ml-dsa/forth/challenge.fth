@@ -21,10 +21,14 @@ REQUIRE shake-bsv.fth
     -1 ml-dsa-sample-challenge-with-bank ;
 
 : ml-dsa-equation-for-layout ( script bytes bytes cell -- script )
-    { code operands parameters polynomial -- }
+    { code operands parameters layout -- }
     code operands parameters 0 bytes-index parameters 1 bytes-index
     parameters 4 bytes-index dup 1- 1 swap lshift
-    polynomial if ml-dsa-verify-polynomial-equation else ml-dsa-verify-equation then ;
+    layout 2 = if
+        ml-dsa-verify-polynomial-t1-equation
+    else
+        layout if ml-dsa-verify-polynomial-equation else ml-dsa-verify-equation then
+    then ;
 
 : ml-dsa-reconstruct-equation ( script bytes bytes -- script )
     0 ml-dsa-equation-for-layout ;
@@ -58,11 +62,13 @@ REQUIRE shake-bsv.fth
     -1 ml-dsa-hash-challenge-with-bank ;
 
 ( Equation operands use the selected layout. The prefix is tr || context encoding.
-  Empty values emit link slots for a key-independent empty-context payment. )
+  Empty values emit link slots for a key-independent empty-context payment.
+  The t1 layout also receives the raw t1 bytes above the signature. )
 : ml-dsa-reconstruct-challenge-for-layout ( script bytes bytes cell cell cell -- script )
-    { code operands prefix message-size profile polynomial | parameters:bytes -- }
+    { code operands prefix message-size profile layout | parameters:bytes -- }
     profile ml-dsa-bsv-profile to parameters
-    code op-over op-size message-size bsv-num op-numequalverify op-drop
+    code layout 2 = if op-toaltstack then
+    op-over op-size message-size bsv-num op-numequalverify op-drop
 
     ( Keep one mask bank below both inputs through all three hashes. )
     op-toaltstack shake-packed-mask-bank op-fromaltstack
@@ -71,7 +77,12 @@ REQUIRE shake-bsv.fth
     ( message, c_tilde, z, hints -> message, c_tilde, c || z )
     ( With hints on altstack, message, c_tilde and z remain below the copy being hashed. )
     op-toaltstack op-over parameters 3 ml-dsa-sample-challenge-with-bank
-    op-swap op-cat operands parameters polynomial ml-dsa-equation-for-layout
+    op-swap op-cat
+    layout 2 = if
+        ( Take t1 from beneath hints, and keep hints available for UseHint. )
+        op-fromaltstack op-fromaltstack op-swap op-toaltstack
+    then
+    operands parameters layout ml-dsa-equation-for-layout
     op-fromaltstack parameters ml-dsa-use-hints
 
     ( Hash the approval message, then recompute the signature challenge. )
@@ -87,8 +98,8 @@ REQUIRE shake-bsv.fth
     0 ml-dsa-reconstruct-challenge-for-layout ;
 
 : ml-dsa-challenge-for-layout ( script bytes bytes cell cell cell -- script )
-    { code operands prefix message-size profile polynomial -- }
-    code bsv-empty operands prefix message-size profile polynomial ml-dsa-reconstruct-challenge-for-layout
+    { code operands prefix message-size profile layout -- }
+    code bsv-empty operands prefix message-size profile layout ml-dsa-reconstruct-challenge-for-layout
     bsv-compact-stack bsv-cat-code ;
 
 : ml-dsa-challenge ( script bytes bytes cell cell -- script )
@@ -96,3 +107,8 @@ REQUIRE shake-bsv.fth
 
 : ml-dsa-verify-message ( script bytes bytes cell cell -- script )
     ml-dsa-challenge op-equal ;
+
+: ml-dsa-verify-message-t1 ( script bytes bytes bytes cell cell -- script )
+    { code operands t1 prefix message-size profile -- }
+    t1 OP_SIZE nip profile ml-dsa-bsv-profile 0 bytes-index polynomial-bsv-t1-size * = OP_VERIFY
+    code t1 bsv-push operands prefix message-size profile 2 ml-dsa-challenge-for-layout op-equal ;

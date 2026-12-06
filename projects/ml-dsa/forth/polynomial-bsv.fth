@@ -9,6 +9,7 @@ REQUIRE ntt-bsv-output.fth
 : polynomial-bsv-lane-width ( -- cell ) 8 ;
 : polynomial-bsv-polynomial-size ( -- cell ) ntt-degree polynomial-bsv-lane-width * ;
 : polynomial-bsv-key-size ( -- cell ) ntt-degree 3 * ;
+: polynomial-bsv-t1-size ( -- cell ) ntt-degree 10 * 8 / ;
 
 : polynomial-bsv-lane-number ( script cell -- script ) { code value -- }
     code value polynomial-bsv-lane-width cell>le-bytes bsv-push
@@ -19,8 +20,8 @@ REQUIRE ntt-bsv-output.fth
   Split the wide byte vector before parsing any of its polynomials as
   numbers. The challenge decoder produces c + 1. The challenge is on top
   at exit, followed by the responses in column order below it. )
-: polynomial-bsv-inputs ( script cell cell cell -- script )
-    { code columns bits gamma1 | width -- }
+: polynomial-bsv-inputs-with-sign ( script cell cell cell cell -- script )
+    { code columns bits gamma1 negate-challenge | width -- }
     polynomial-bsv-lane-width to width
     code op-size ntt-degree columns ntt-degree * bits * 8 / + bsv-num op-numequalverify
     ntt-degree bsv-num op-split op-swap op-toaltstack
@@ -31,7 +32,14 @@ REQUIRE ntt-bsv-output.fth
     op-bin2num op-add op-toaltstack
     bsv-empty op-fromaltstack columns 1+ ntt-packing-repeat
     width ntt-widen-challenge op-bin2num
-    ntt-modulus 1- polynomial-bsv-lane-number op-add ;
+    negate-challenge if
+        ntt-modulus 1+ polynomial-bsv-lane-number op-swap op-sub
+    else
+        ntt-modulus 1- polynomial-bsv-lane-number op-add
+    then ;
+
+: polynomial-bsv-inputs ( script cell cell cell -- script )
+    0 polynomial-bsv-inputs-with-sign ;
 
 ( Keep one mask per split level below the input polynomials. The topmost
   mask is for half-size 128 and the bottom one is for half-size 1. )
@@ -129,15 +137,27 @@ REQUIRE ntt-bsv-output.fth
     loop
     finish bsv-cat-code op-toaltstack ;
 
+: polynomial-bsv-collect-rows ( script cell cell -- script )
+    { code inputs rows -- }
+    code bsv-empty op-2drop inputs 2 / ntt-packing-repeat
+    bsv-empty op-drop inputs 2 mod ntt-packing-repeat
+    bsv-empty op-2drop 4 ntt-packing-repeat
+    op-fromaltstack
+    bsv-empty op-fromaltstack op-swap op-cat rows 1- ntt-packing-repeat ;
+
+: polynomial-bsv-check-shape ( cell cell cell cell -- )
+    { rows columns bits gamma1 -- }
+    rows 0> rows 8 <= and columns 0> columns 7 <= and and OP_VERIFY
+    bits 18 = bits 20 = or OP_VERIFY
+    gamma1 1 bits 1- lshift = OP_VERIFY ;
+
 ( Compile-time operands are canonical residues, three little-endian
   bytes each, ordered by row then polynomial. The challenge polynomial
   comes first in each row. Empty data emits one relocation per polynomial.
   The Script consumes c || z and returns the rows in coefficient order. )
 : ml-dsa-verify-polynomial-equation ( script bytes cell cell cell cell -- script )
     { code coefficients rows columns bits gamma1 | inputs key-size expand-key:script finish:script -- }
-    rows 0> rows 8 <= and columns 0> columns 7 <= and and OP_VERIFY
-    bits 18 = bits 20 = or OP_VERIFY
-    gamma1 1 bits 1- lshift = OP_VERIFY
+    rows columns bits gamma1 polynomial-bsv-check-shape
     columns 1+ to inputs
     coefficients OP_SIZE nip to key-size
     key-size 0= key-size rows inputs * polynomial-bsv-key-size * = or OP_VERIFY
@@ -148,8 +168,46 @@ REQUIRE ntt-bsv-output.fth
     rows 0 do
         coefficients i inputs expand-key finish polynomial-bsv-row
     loop
-    bsv-empty op-2drop inputs 2 / ntt-packing-repeat
-    bsv-empty op-drop inputs 2 mod ntt-packing-repeat
-    bsv-empty op-2drop 4 ntt-packing-repeat
-    op-fromaltstack
-    bsv-empty op-fromaltstack op-swap op-cat rows 1- ntt-packing-repeat ;
+    inputs rows polynomial-bsv-collect-rows ;
+
+( Spread raw public-key t1 rows as bytes before reading any ScriptNum.
+  At most eight 2048-byte rows are live in this vector. )
+: polynomial-bsv-spread-t1 ( script cell -- script ) { code rows -- }
+    code op-size rows polynomial-bsv-t1-size * bsv-num op-numequalverify
+    rows 10 polynomial-bsv-lane-width ntt-spread-wire-polynomials ;
+
+( The remaining t1 rows sit above the response and challenge factors.
+  Take the next row and start the accumulator with its challenge product.
+  Response column zero is three items below the top during each pick. )
+: polynomial-bsv-t1-row ( script bytes cell cell script script -- script )
+    { code coefficients row columns expand-key finish -- }
+    code polynomial-bsv-polynomial-size bsv-num op-split op-swap op-bin2num
+    op-2 op-pick op-mul
+    columns 0 do
+        i 3 + bsv-num op-pick
+        coefficients row columns * i + polynomial-bsv-key-operand
+        expand-key bsv-cat-code op-mul op-add
+    loop
+    finish bsv-cat-code op-toaltstack ;
+
+( Only the A polynomials are linked in this layout. t1 contains 10-bit
+  public-key digits. Scale the packed q-c factor by 8192 once and reuse
+  it across rows. Its digits remain below 2^36, so multiplying by t1
+  adds less than 2^46 per coefficient product. The existing convolution
+  and residue bounds still apply. Runtime stack: c || z, t1 -> rows. )
+: ml-dsa-verify-polynomial-t1-equation ( script bytes cell cell cell cell -- script )
+    { code coefficients rows columns bits gamma1 | inputs key-size expand-key:script finish:script -- }
+    rows columns bits gamma1 polynomial-bsv-check-shape
+    columns 1+ to inputs
+    coefficients OP_SIZE nip to key-size
+    key-size 0= key-size rows columns * polynomial-bsv-key-size * = or OP_VERIFY
+    bsv-empty inputs 1+ polynomial-bsv-expand-key to expand-key
+    bsv-empty polynomial-bsv-fold polynomial-bsv-reduce polynomial-bsv-collapse to finish
+    code rows polynomial-bsv-spread-t1 op-toaltstack
+    op-toaltstack polynomial-bsv-key-bank op-fromaltstack
+    columns bits gamma1 -1 polynomial-bsv-inputs-with-sign
+    8192 bsv-num op-mul op-fromaltstack
+    rows 0 do
+        coefficients i columns expand-key finish polynomial-bsv-t1-row
+    loop
+    op-drop inputs rows polynomial-bsv-collect-rows ;

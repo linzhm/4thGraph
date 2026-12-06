@@ -1,19 +1,22 @@
 """Replay NIST ACVP external Pure ML-DSA sigVer vectors."""
 
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 
 from fourthgraph.wallet.ml_dsa.fips204 import ML_DSA_44, PARAMETER_SETS, verify
 
 
-def script_verdict(key, message, context, signature):
+def script_verdict(key, message, context, signature, *, script_layout="tp2"):
     from script import verify_message_script
     from fourthgraph.bsv.chain_gang import validate_at_heights
     from fourthgraph.bsv.script import asm, push
     from fourthgraph.bsv.transaction import Input, Output, Transaction
 
-    lock = asm('OP_DEPTH OP_2 OP_NUMEQUALVERIFY') + verify_message_script(key, len(message), context=context)
+    lock = asm('OP_DEPTH OP_2 OP_NUMEQUALVERIFY') + verify_message_script(
+        key, len(message), context=context, script_layout=script_layout,
+    )
     funding = Transaction((Input(b'\x31' * 32, 0),), (Output(1000, lock),))
     spend = Transaction((Input(funding.txid_wire(), 0, push(message) + push(signature)),), (Output(900, b'\x51'),))
     try:
@@ -69,7 +72,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('prompt', type=Path)
     parser.add_argument('expected', type=Path)
-    parser.add_argument('--wasm', type=Path, help='replay the compiled Forth WASM package instead of Bitcoin Script')
+    target_options = parser.add_mutually_exclusive_group()
+    target_options.add_argument('--wasm', type=Path, help='replay the compiled Forth WASM package')
+    target_options.add_argument('--script-layout', choices=('tp2', 'tp4'), default='tp2',
+                                help='replay the TP2 pointwise or TP4 raw-t1 Script layout (default: tp2)')
     parser.add_argument('--parameter-set', choices=tuple(parameters.name for parameters in PARAMETER_SETS),
                         default=ML_DSA_44.name)
     args = parser.parse_args()
@@ -87,7 +93,12 @@ def main():
         raise ValueError('ACVP prompt and expected group IDs differ')
     count = 0
     mismatches = []
-    actual_verdict = script_verdict if args.wasm is None else wasm_verifier(args.wasm)
+    if args.wasm is None:
+        actual_verdict = partial(script_verdict, script_layout=args.script_layout)
+        target = 'Script (TP4)' if args.script_layout == 'tp4' else 'Script'
+    else:
+        actual_verdict = wasm_verifier(args.wasm)
+        target = 'Forth WASM'
     for group_id, group in prompt_groups.items():
         if (group['parameterSet'], group['signatureInterface'], group.get('preHash')) != (
                 args.parameter_set, 'external', 'pure'):
@@ -106,7 +117,6 @@ def main():
             count += 1
     if not count:
         raise ValueError(f'no external Pure {args.parameter_set} vectors')
-    target = 'Script' if args.wasm is None else 'Forth WASM'
     print(f'{args.parameter_set}: {count - len(mismatches)}/{count} ACVP results matched in Python and {target}')
     if mismatches:
         print(f'Mismatched (group ID, case ID) pairs: {mismatches}')

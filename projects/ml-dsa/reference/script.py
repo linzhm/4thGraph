@@ -4,7 +4,7 @@ from functools import cache
 from pathlib import Path
 
 from fourthgraph.wallet.ml_dsa.fips204 import parameters_for_key, pure_message_prefix
-from fourthgraph.wallet.ml_dsa.payment_template import locking_script, matches_lock, pointwise_columns
+from fourthgraph.wallet.ml_dsa.payment_template import key_polynomials, locking_script, matches_lock, pointwise_columns
 from fourthgraph.compiler.script_builder import ScriptBuilder
 from fourthgraph.compiler.source import evaluate
 
@@ -20,19 +20,27 @@ def _profile_id(parameters):
     return int(parameters.name.removeprefix("ML-DSA-"))
 
 
-def _verifier_inputs(public_key, context):
+def _verifier_inputs(public_key, context, *, script_layout="tp2"):
     if not isinstance(context, bytes) or len(context) > 255:
         raise ValueError("ML-DSA context must be at most 255 bytes")
     parameters = parameters_for_key(public_key)
-    operands = b"".join(value.to_bytes(3 * parameters.rows, "big") for value in pointwise_columns(public_key))
+    if script_layout == "tp2":
+        operands = b"".join(value.to_bytes(3 * parameters.rows, "big") for value in pointwise_columns(public_key))
+    elif script_layout == "tp4":
+        operands = b"".join(key_polynomials(public_key, include_t1=False))
+    else:
+        raise ValueError(f"unknown ML-DSA Script layout {script_layout!r}")
     return operands, pure_message_prefix(public_key, context), _profile_id(parameters)
 
 
-def verify_message_script(public_key, message_bytes, *, context=b""):
+def verify_message_script(public_key, message_bytes, *, context=b"", script_layout="tp2"):
     """Compile a verifier that consumes a message and signature from the stack."""
     if type(message_bytes) is not int or message_bytes < 0:
         raise ValueError("ML-DSA message length must be a nonnegative integer")
-    operands, prefix, profile = _verifier_inputs(public_key, context)
+    operands, prefix, profile = _verifier_inputs(public_key, context, script_layout=script_layout)
+    if script_layout == "tp4":
+        return _compiler().emit("ml-dsa-verify-message-t1", b"", operands, public_key[32:], prefix,
+                                message_bytes, profile)
     return _compiler().emit("ml-dsa-verify-message", b"", operands, prefix, message_bytes, profile)
 
 
