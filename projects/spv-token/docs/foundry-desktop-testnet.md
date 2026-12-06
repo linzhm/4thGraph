@@ -50,6 +50,18 @@ projects/spv-token/spv-token testnet-preflight \
 
 The checkpoint pins the header and the probe checks inclusion of the serialized transaction. The optional `--outpoint` then requires that transaction and an existing output index. The report includes the selected output value and serialized TxOut SHA-256. With only a pinned checkpoint, confirmation depth remains unknown and the current spend status remains unknown. These fields carry no token policy or receipt verdict.
 
+## Inspect saved Testnet Arcade responses
+
+The `testnet-arcade` command reads a local JSON snapshot with `network: "testnet"`, an integer `http_status`, and an `arcade_response` object. The snapshot records caller-supplied broadcaster evidence. A status such as `MINED` does not establish adopted-chain inclusion, depth, or current outpoint status.
+
+```sh
+projects/spv-token/spv-token testnet-arcade policy --snapshot "$ARCADE_POLICY_JSON"
+projects/spv-token/spv-token testnet-arcade status --snapshot "$ARCADE_STATUS_JSON" --txid "$TXID"
+projects/spv-token/spv-token testnet-arcade fixture
+```
+
+The fixture constructs the 77-byte BRC-30 Extended Format example in memory from an unsigned zero-value transaction and its false-locked source. The report shows the standard txid, format size and digest, with `public_post: not_run`. Both the fixture and the snapshot readers use only local data.
+
 ## In your application
 
 Use [`foundry_desktop.py`](../examples/foundry_desktop.py) for the callback

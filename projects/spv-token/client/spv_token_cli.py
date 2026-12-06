@@ -219,6 +219,16 @@ def main(project):
     fee_source.add_argument("--preflight", type=Path, help="node preflight report with observed fees")
     budget.add_argument("--size-margin-bytes", type=int, help="byte allowance per measured transaction")
     budget.add_argument("--output", type=Path)
+    arcade = commands.add_parser("testnet-arcade", help="inspect saved Testnet Arcade responses or a local EF fixture")
+    arcade_commands = arcade.add_subparsers(dest="arcade_command", required=True)
+    arcade_policy = arcade_commands.add_parser("policy", help="read a saved Testnet Arcade policy")
+    arcade_status = arcade_commands.add_parser("status", help="read a saved Testnet Arcade transaction status")
+    arcade_status.add_argument("--txid", required=True)
+    arcade_fixture = arcade_commands.add_parser("fixture", help="describe an inert Extended Format transaction")
+    for command in (arcade_policy, arcade_status):
+        command.add_argument("--snapshot", type=Path, required=True, help="local recorded Arcade response")
+    for command in (arcade_policy, arcade_status, arcade_fixture):
+        command.add_argument("--output", type=Path)
     receipt = commands.add_parser("testnet-receipt", help="export a mined transaction's Merkle receipt from the Testnet node")
     receipt.add_argument("--rpc-url", required=True)
     receipt.add_argument("--txid", required=True)
@@ -383,6 +393,16 @@ def main(project):
             rate = sampled_fee_floor(read(args.preflight)) if args.preflight is not None else args.satoshis_per_kb
             margin = args.size_margin_bytes if args.size_margin_bytes is not None else DEFAULT_MARGIN_BYTES
             result = build_budget(read(args.evidence), rate, margin)
+        elif args.command == "testnet-arcade":
+            import testnet_arcade
+
+            if args.arcade_command == "fixture":
+                result = testnet_arcade.describe_fixture()
+            else:
+                snapshot = read(args.snapshot)
+                result = (testnet_arcade.policy(snapshot) if args.arcade_command == "policy"
+                          else testnet_arcade.status(args.txid, snapshot))
+                status = int(result["outcome"] != "reported")
         elif args.command == "testnet-receipt":
             from testnet_rpc import TestnetNode, export_probe
 
