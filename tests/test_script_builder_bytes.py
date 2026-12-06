@@ -1,7 +1,8 @@
 """Generic build-time integer serialization and existing native byte words."""
 import unittest
 
-from fourthgraph.compiler.script_builder import ScriptBuilder
+from fourthgraph.compiler.kernels.call_sites import emit_bound_calls
+from fourthgraph.compiler.script_builder import ScriptBuilder, build_word
 
 
 class ScriptBuilderBytesTests(unittest.TestCase):
@@ -26,6 +27,20 @@ class ScriptBuilderBytesTests(unittest.TestCase):
         self.assertEqual(ScriptBuilder(source).emit('build'), b'\x03\x02\0\0')
         with self.assertRaisesRegex(ValueError, 'out of bounds'):
             ScriptBuilder(source.replace(' 2 OP_SPLIT', ' 5 OP_SPLIT')).emit('build')
+
+    def test_stack_compaction_rejects_invalid_or_already_linked_fragments(self):
+        call = build_word("script", "script", lambda code: code)
+        source = '''
+: compact ( script -- script ) bsv-compact-stack ;
+: linked ( script -- script ) kernel compact ;
+'''
+        builder = ScriptBuilder(source, vocabulary={"kernel": call})
+        with self.assertRaisesRegex(ValueError, "truncated Script push"):
+            builder.emit("compact", b"\x4c")
+        with self.assertRaisesRegex(ValueError, "without signature or code separator"):
+            builder.emit("compact", b"\xae")
+        with self.assertRaisesRegex(ValueError, "requires an unlinked Script fragment"):
+            emit_bound_calls(builder, "linked", [], ((call, lambda *_: (b"\x75\x75", {})),))
 
 
 if __name__ == '__main__':

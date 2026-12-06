@@ -130,6 +130,19 @@ Use `over` and `2dup` to copy existing stack items and `swap`, `rot`, and `nip` 
 
 `bsv-tile-top ( script cell -- script )` appends code that replaces the runtime top byte item with a positive build-time number of copies concatenated together. The emitted code constructs the copies by doubling and appending.
 
+<a name="stack-compaction"></a>
+
+`bsv-compact-stack ( script -- script )` is an opt-in `ScriptBuilder` word. At build time it rewrites supported stack operations in the Script accumulator into shorter sequences with the same stack effect and minimum input depth.
+
+Start the fragment with `bsv-empty`, compact it, and then append it with `bsv-cat-code`. This example appends one `OP_2DROP`.
+
+```forth
+: append-drop-pair ( script -- script )
+    bsv-empty op-drop op-drop bsv-compact-stack bsv-cat-code ;
+```
+
+The compiler rejects linked fragments and fragments containing signature-sensitive opcodes such as `OP_CHECKSIG` and `OP_CODESEPARATOR`. A plain fragment can include opaque placeholder opcodes. Record link spans after compaction so they refer to the final byte offsets. Derive sighash inputs and signing metadata from the final assembled Script.
+
 Operations use postfix notation (RPN). `2 3 +` pushes both values, then `+` consumes them and leaves `5`. `+`, `-`, and `*` use wrapping 64-bit `cell` arithmetic. `=`, `<`, and `>` produce Forth flags. Use `u32+` for unsigned 32-bit addition and `int+`, `int-`, and `int*` for ScriptNum arithmetic. For byte strings, `bytes-cat` concatenates and `bytes=` compares. `OP_SIZE` preserves the input and leaves its length. `OP_SPLIT` consumes the input and offset and leaves two pieces. [Language semantics (Chinese)](specification.md)
 
 When equality of two witness values is the sole spending condition, pass the `OP_EQUAL` result to a terminal `verify`. If the values differ, the result is `0` and the spend fails. This lock compiles to a single `OP_EQUAL` instruction.

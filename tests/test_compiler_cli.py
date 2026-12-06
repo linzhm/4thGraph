@@ -99,6 +99,21 @@ class CompilerCliTests(unittest.TestCase):
             result = build(BuildRequest(source, entry="item", kind="script-builder"))
             self.assertEqual(result["artifact"]["script_hex"], "52")
 
+    def test_script_builder_compacts_only_the_selected_forth_fragment(self):
+        with TemporaryDirectory() as temporary:
+            source = Path(temporary) / "fragments.fth"
+            source.write_text('''
+: fragment ( -- script ) bsv-empty bytes-hex abac7575 bsv-push op-drop op-drop bsv-compact-stack ;
+: lock ( -- script ) bsv-empty op-codeseparator fragment bsv-cat-code op-checksig ;
+: invalid ( -- script ) lock bsv-compact-stack ;
+''')
+            status, result = invoke(["build", str(source), "--kind", "script-builder", "--entry", "lock"])
+            self.assertEqual(status, 0)
+            self.assertEqual(result["artifact"]["script_hex"], "ab04abac75756dac")
+            status, result = invoke(["build", str(source), "--kind", "script-builder", "--entry", "invalid"])
+            self.assertEqual(status, 2)
+            self.assertIn("signature or code separator", result["diagnostic"]["message"])
+
     def test_pin_rechecks_receipts_and_fixed_build_checks_the_artifact(self):
         report = run({"fixture": "square", "plans": [{"passes": ["stack"]}], "trace": True})
         candidate = report["ranking"][0]

@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
-from fourthgraph.bsv.script import OPS, number, push, tile_top
+from fourthgraph.bsv.script import OPS, number, push, script_operations, tile_top
 
 from fourthgraph.compiler.formula.lowering import compile_formula, validate_formula_passes
+from fourthgraph.compiler.script.peephole import compact_stack_moves
 from fourthgraph.compiler.script.source import read_assertion_graph
 from fourthgraph.compiler.source import CompileError, Located, SourceCompiler, Word, evaluate, named_token
 from fourthgraph.compiler.formula.source import read_formula
@@ -41,6 +42,23 @@ def concatenate_scripts(left, right):
     return bytes.__add__(left, right)
 
 
+_SIGNATURE_OPS = frozenset(bytes([OPS[name]]) for name in (
+    "OP_CODESEPARATOR", "OP_CHECKSIG", "OP_CHECKSIGVERIFY", "OP_CHECKMULTISIG", "OP_CHECKMULTISIGVERIFY",
+))
+
+
+def compact_fragment(code):
+    if type(code) is not bytes:
+        raise CompileError("stack compaction requires an unlinked Script fragment")
+    try:
+        signature_op = any(operation in _SIGNATURE_OPS for operation in script_operations(code))
+    except ValueError as error:
+        raise CompileError(str(error)) from error
+    if signature_op:
+        raise CompileError("stack compaction requires a fragment without signature or code separator opcodes")
+    return compact_stack_moves(code, conservative=True)
+
+
 def build_word(takes, gives, run):
     return script_word(takes, gives, None, run, build_only=True)
 
@@ -59,6 +77,7 @@ SCRIPT_WORDS = {
     "bsv-num-be": build_word("script bytes", "script",
                              lambda code, data: code + number(int.from_bytes(data, "big"))),
     "bsv-cat-code": build_word("script script", "script", concatenate_scripts),
+    "bsv-compact-stack": build_word("script", "script", compact_fragment),
     "bsv-repeat-code": build_word("script cell", "script", repeat),
     "bsv-tile-top": build_word("script cell", "script", append_tile),
     "script>bytes": build_word("script", "bytes", bytes),

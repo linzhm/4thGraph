@@ -5,9 +5,9 @@ from functools import lru_cache
 from fourthgraph.bsv.script import asm, decode_num, number, script_operations
 
 
-DROP, DROP2, OVER, DUP2, DUP3, PICK, ROLL, ROT, ROT2, SWAP, SWAP2, TUCK = map(
-    asm, ("OP_DROP", "OP_2DROP", "OP_OVER", "OP_2DUP", "OP_3DUP", "OP_PICK",
-          "OP_ROLL", "OP_ROT", "OP_2ROT", "OP_SWAP", "OP_2SWAP", "OP_TUCK"),
+DROP, DROP2, DUP, DUP2, DUP3, NIP, OVER, PICK, ROLL, ROT, ROT2, SWAP, SWAP2, TUCK = map(
+    asm, ("OP_DROP", "OP_2DROP", "OP_DUP", "OP_2DUP", "OP_3DUP", "OP_NIP", "OP_OVER",
+          "OP_PICK", "OP_ROLL", "OP_ROT", "OP_2ROT", "OP_SWAP", "OP_2SWAP", "OP_TUCK"),
 )
 
 STATIC_REWRITES = {
@@ -15,7 +15,16 @@ STATIC_REWRITES = {
     (OVER, OVER): DUP2,
     (SWAP, OVER): TUCK,
     (SWAP, ROT, SWAP): ROT + ROT,
-    (number(2) + PICK, number(2) + PICK): DUP3 + DROP,
+}
+
+CONSERVATIVE_REWRITES = {
+    (number(0) + PICK,): DUP,
+    (number(1) + PICK,): OVER,
+    (number(1) + ROLL,): SWAP,
+    (number(2) + ROLL,): ROT,
+    (DUP, SWAP): DUP,
+    (DUP2, DROP): OVER,
+    (SWAP, DROP): NIP,
 }
 
 
@@ -82,14 +91,20 @@ def _roll(depth):
     return (b"", SWAP, ROT)[depth] if depth < 3 else number(depth) + ROLL
 
 
-def _rewrite(window):
+def _rewrite(window, *, conservative):
     if window in STATIC_REWRITES:
         return STATIC_REWRITES[window]
+    if conservative and window in CONSERVATIVE_REWRITES:
+        return CONSERVATIVE_REWRITES[window]
+    if not conservative and window == (number(2) + PICK,) * 2:
+        return DUP3 + DROP
     if len(window) == 3:
         first, middle, last = window
         if first == last == DROP and (depth := _roll_depth(middle)) is not None:
             # Delay the first drop and reach one slot deeper for the second.
-            return _roll(depth + 1) + DROP2
+            # A native roll avoids pushing a literal while that item is live.
+            if not conservative or depth + 1 < 3:
+                return _roll(depth + 1) + DROP2
         if (middle, last) == (ROT, SWAP) and (depth := _roll_depth(first)) is not None and depth >= 2:
             # Swap the original top two items before pulling the deeper one up.
             return SWAP + _roll(depth)
@@ -102,7 +117,8 @@ def _rewrite(window):
                     return SWAP2 + DROP2
                 if (left, right) == (5, 4):
                     return ROT2 + DROP2
-                return _roll(left) + _roll(right + 1) + DROP2
+                if not conservative or right + 1 < 3:
+                    return _roll(left) + _roll(right + 1) + DROP2
         # Three pair rotations restore the stack if six items are available.
         # An adjacent literal PICK can establish that minimum depth.
         if window[1:] == (ROT2,) * 3 and first.endswith(PICK):
@@ -116,22 +132,28 @@ def _rewrite(window):
     return None
 
 
-def compact_stack_moves(script):
+def compact_stack_moves(script, *, conservative=False):
     """Select shorter equivalent stack windows in unsigned compiler output.
 
     Each replacement has the same final stack and minimum input depth.
-    Callers must account for temporary stack growth, including one extra copy
-    when a pair of picks becomes OP_3DUP OP_DROP.
+    Conservative mode also avoids increasing peak Script stack bytes. The
+    default permits temporary stack growth, including an extra copy when a
+    pair of picks becomes OP_3DUP OP_DROP.
     """
     instructions = tuple(_instructions(compact_pair_moves(script)))
-    rewrite = lru_cache(maxsize=4096)(_rewrite)
+
+    @lru_cache(maxsize=4096)
+    def rewrite(window):
+        return _rewrite(window, conservative=conservative)
+
     sizes = [0] * (len(instructions) + 1)
     choices = [None] * len(instructions)
+    first_width = 1 if conservative else 2
     # Evaluate overlapping windows against the shortest remaining suffix.
     for index in range(len(instructions) - 1, -1, -1):
         operation = instructions[index]
         best = len(operation) + sizes[index + 1]
-        for width in range(2, min(4, len(instructions) - index) + 1):
+        for width in range(first_width, min(4, len(instructions) - index) + 1):
             replacement = rewrite(instructions[index:index + width])
             if replacement is not None and len(replacement) + sizes[index + width] < best:
                 best = len(replacement) + sizes[index + width]
