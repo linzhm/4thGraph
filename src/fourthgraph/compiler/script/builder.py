@@ -7,6 +7,7 @@ from fourthgraph.bsv.script import OPS, number, push, script_operations, tile_to
 
 from fourthgraph.compiler.formula.lowering import compile_formula, validate_formula_passes
 from fourthgraph.compiler.script.byte_interleave import interleave_bytes
+from fourthgraph.compiler.script.constants import compact_push
 from fourthgraph.compiler.script.fixed_bytes import push_constant, rotate_left, xor_mask
 from fourthgraph.compiler.script.numeric_lanes import positive_lane_bias
 from fourthgraph.compiler.script.peephole import compact_stack_moves
@@ -122,6 +123,7 @@ SCRIPT_WORDS = {
 } | {
     "bsv-empty": build_word("", "script", bytes),
     "bsv-push": build_word("script bytes", "script", lambda code, data: code + push(data)),
+    "bsv-push-compact": build_word("script bytes", "script", lambda code, data: code + compact_push(data)),
     "bsv-push-constant": build_word("script bytes", "script", push_constant),
     "bsv-num": build_word("script cell", "script", lambda code, value: code + number(value)),
     "bsv-num-be": build_word("script bytes", "script",

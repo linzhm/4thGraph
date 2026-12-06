@@ -81,7 +81,7 @@ PYTHONPATH=src:projects/ml-dsa/reference \
   python projects/ml-dsa/reference/generate_payment_templates.py --check
 ```
 
-v0.24.0 emits new lock bytes with corresponding template hashes. Spend outputs created by v0.23.0 with its wallet from a separate checkout at `2858006`. For v0.22.0 through v0.13.0 respectively, use `c56e4f2`, `8345dfc`, `6d81447`, `1508368`, `5044cd0`, `9d93096`, `0782ace`, `9f75cf4`, `dfb209c`, and `54787c7`. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
+v0.24.0 emits new lock bytes with corresponding template hashes. Spend outputs created by v0.23.0 with its wallet from a separate checkout at `a4d307d602ba`. For v0.22.0 through v0.13.0 respectively, use `5b815f9cfde0`, `19ef1ce6a114`, `5a4536d3b34b`, `4cbd026405a0`, `3980ec67676f`, `b14fa5a588a5`, `e3257cfc2996`, `ebfbff3552c7`, `7f7718fd8178`, and `7a2558347d49`. [Version archives](../versions/index.json) · [v0.11.0 source](https://github.com/linzhm/4thGraph/tree/f2ef60418a95383e7ce4200373fce05f5d56e636/projects/ml-dsa) · [v0.12.0 candidate source](https://github.com/linzhm/4thGraph/tree/8405c9b75cf7c7993e7938edbe02d6d22bc249ad/projects/ml-dsa)
 
 <a name="otda-reconstruction"></a>
 

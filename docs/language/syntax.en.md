@@ -130,6 +130,22 @@ Use `over` and `2dup` to copy existing stack items and `swap`, `rot`, and `nip` 
 
 `bsv-tile-top ( script cell -- script )` appends code that replaces the runtime top byte item with a positive build-time number of copies concatenated together. The emitted code constructs the copies by doubling and appending.
 
+`bsv-push-compact ( script bytes -- script )` appends code that leaves one item containing the exact build-time bytes. For data up to 4,096 bytes, it compares the emitted lengths of a literal push, exact repetitions of a shorter seed, and construction with `OP_NUM2BIN` for zero runs at the edges or the longest interior zero run. It picks the smallest emitted candidate and breaks ties by instruction count, favoring a literal push when it ties. Larger inputs use a literal push. Synthesized fragments use only intermediate items no wider than the output. Use `bsv-push` in push-only contexts.
+
+This applies the ML-DSA lessons of storing a seed for repetitive packed data and generating SHAKE padding in Script. For an 8-byte seed repeated 17 times, the emitted fragment shrinks from 138 to 19 bytes. For a 120-byte padding string with marker bytes `1f` and `80` around 118 zero bytes, it shrinks from 122 to 10 bytes. [ML-DSA size measurements](../../projects/ml-dsa/README.md#script-sizes)
+
+Save this constructor as `padding.fth` to compile the marker-padding example.
+
+```forth
+bytes-param: padding 120 ;
+: emit-padding ( -- script ) bsv-empty padding bsv-push-compact ;
+```
+
+```sh
+4thgraph build padding.fth --kind script-builder --entry emit-padding \
+  --bind-bytes padding="$(python3 -c 'print("1f" + "00" * 118 + "80")')"
+```
+
 <a name="stack-compaction"></a>
 
 `bsv-compact-stack ( script -- script )` is an opt-in `ScriptBuilder` word. At build time it rewrites supported stack operations in the Script accumulator into shorter sequences with the same stack effect and minimum input depth.
