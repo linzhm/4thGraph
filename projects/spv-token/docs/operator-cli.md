@@ -240,6 +240,18 @@ Use `--check-only` for a managed transaction before submission. The CLI checks b
 
 Use `testnet-submit` for an explicitly assembled, funded transaction. It supports both the Two-Slot layout and the managed profile. The returned txid records node acceptance. Use the applicable receipt verification command for confirmation. Funded public lifecycle acceptance is tracked in [#233](https://github.com/linzhm/4thGraph/issues/233).
 
+### Inspect the official Testnet Arcade broadcaster
+
+The separate `testnet-arcade` command uses the BSV Association Testnet endpoint at `https://arcade-v2-testnet-us-1.bsvblockchain.tech`. Use `policy` for `GET /policy` and `status` for `GET /tx/{txid}`. An instance with no verdict returns `not_found`. A reported state, including `MINED`, is attributed to Arcade. Adopted headers, confirmations and current outpoint status still come from the independently selected chain verifier. [Broadcast guide](https://bsvblockchain.com/docs/guides/services/broadcasting/) · [OpenAPI](https://github.com/bsv-blockchain/broadcaster/blob/main/openapi/bsv-broadcaster.openapi.yaml)
+
+```sh
+"$working/spv-token" testnet-arcade policy --output arcade-policy.json
+"$working/spv-token" testnet-arcade status --txid "$TXID" --output arcade-status.json
+"$working/spv-token" testnet-arcade submit-fixture --output arcade-fixture.json
+```
+
+`submit-fixture` runs entirely offline against in-process responses. It makes a BRC-30 Extended Format request from an unsigned, zero-value fixture with a false source lock. The envelope is `POST /tx` with `application/octet-stream`. Each input carries the value and lock of its exact source output. The adapter checks the txid in the acknowledgment and status against the standard transaction serialization. The fixture records each request and marks `public_post` as `not_run`. Public transport supports only the two read operations. [BRC-30](https://github.com/bsv-blockchain/BRCs/blob/master/transactions/0030.md)
+
 ## 简体中文
 
 `spv-token` 可从仓库直接运行，也可打成独立可执行包。上面的 `demo --export` 复放 9 个归档动作，按原字节重新组装，并导出每个动作的策略、意图、签名、证明和收款凭证。新交易用 `prepare` 生成给签名器和出证器的请求，再用 `assemble` 检查全部输入和输出。测试网模式通过本机验证节点核对采用链和精确出点，公共链联测结果由 #233 单独验收。
