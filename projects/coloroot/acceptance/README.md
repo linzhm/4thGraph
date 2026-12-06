@@ -183,6 +183,10 @@ with a genuine Groth16 proof using the seventh output. This option uses a
 synthetic starting token and produces the signed transaction and its raw
 parents for independent Script replay.
 
+The [CR05 opening benchmark](../experiments/cr05-performance/README.md)
+reuses that signed fixture to compare reconstruction costs and also mines a
+separately funded optimized payment with a fresh Groth16 proof.
+
 ## Archived evidence
 
 The route in each release manifest points to the relocated checks. The original
