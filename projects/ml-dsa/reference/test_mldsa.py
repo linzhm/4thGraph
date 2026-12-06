@@ -162,6 +162,11 @@ class ArithmeticTests(unittest.TestCase):
                 lane_count = parameters.rows + parameters.columns + 1
                 self.assertGreaterEqual(len(baseline) - len(kernel), DEGREE * lane_count)
                 self.assertEqual(evaluate(kernel, [kept, signed_challenge + packed]), ([kept, expected], []))
+            with self.subTest(parameters=parameters.name, case="zero pointwise lanes"):
+                zero_response = _pack([parameters.gamma1] * (parameters.columns * DEGREE),
+                                      parameters.response_bits)
+                zeros = bytes(parameters.rows * DEGREE * 3)
+                self.assertEqual(evaluate(kernel, [kept, bytes(DEGREE) + zero_response]), ([kept, zeros], []))
 
     def test_forth_packed_lanes_are_minimal_positive_script_numbers(self):
         forth = ScriptBuilder.from_file(_FORTH_NTT)

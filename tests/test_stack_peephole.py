@@ -3,7 +3,7 @@
 import unittest
 
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
-from fourthgraph.bsv.script import asm, push
+from fourthgraph.bsv.script import asm, encode_num, push
 from fourthgraph.compiler.stack_peephole import compact_stack_moves
 
 
@@ -47,6 +47,28 @@ class StackPeepholeTests(unittest.TestCase):
         branch = asm("OP_IF OP_DROP OP_ELSE OP_DROP OP_ENDIF")
         nonminimal = asm("OP_DROP 0x0200 OP_ROLL OP_DROP")
         self.assertEqual(compact_stack_moves(data + branch + nonminimal), data + branch + nonminimal)
+
+    def test_split_peephole_keeps_pieces_and_checks_bounds(self):
+        raw = asm("OP_SPLIT OP_SWAP OP_SWAP")
+        compact = compact_stack_moves(raw, conservative=True)
+        self.assertEqual(compact, asm("OP_SPLIT"))
+        for position in (0, 1, 3):
+            values = [b"kept", b"abc", encode_num(position)]
+            self.assertEqual(evaluate(compact, values), evaluate(raw, values))
+        for script in (raw, compact):
+            for values in ([], [b"abc"], [b"abc", encode_num(-1)], [b"abc", encode_num(4)]):
+                with self.assertRaises(ScriptError):
+                    evaluate(script, values)
+
+    def test_empty_vector_peephole_compares_bytes(self):
+        raw = asm("OP_SIZE OP_0 OP_NUMEQUALVERIFY OP_DROP")
+        compact = compact_stack_moves(raw, conservative=True)
+        self.assertEqual(compact, asm("OP_0 OP_EQUALVERIFY"))
+        self.assertEqual(evaluate(raw, [b"kept", b""]), evaluate(compact, [b"kept", b""]))
+        for script in (raw, compact):
+            for values in ([], [b"\x00"], [b"\x80"], [b"x"]):
+                with self.assertRaises(ScriptError):
+                    evaluate(script, values)
 
     def test_conservative_peepholes_preserve_depth_and_stack_memory(self):
         rules = (

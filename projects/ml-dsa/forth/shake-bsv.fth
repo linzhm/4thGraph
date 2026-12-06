@@ -2,7 +2,8 @@ REQUIRE BSV
 
 ( SHAKE256 with a 136-byte rate and a 200-byte Keccak state.
   Bytes crossing the sponge boundary are little-endian within each lane.
-  The internal Script state uses big-endian lanes for vector shifts. )
+  Internal lanes are big-endian and rotate right by 16 or 48 bits.
+  Each permutation toggles this lane orientation. )
 
 : shake-zero-bytes ( script cell -- script )
     swap op-0 swap bsv-num op-num2bin ;
@@ -24,9 +25,9 @@ REQUIRE BSV
     ( Five column parities are computed as one row. )
     op-2dup op-xor op-3 op-pick op-xor op-4 op-pick op-xor op-5 op-pick op-xor
     op-dup 40 64 bsv-rotl-bits
-    ( Use the two resident masks to implement five independent one-bit rotates. )
-    op-dup op-1 op-lshift op-8 op-pick op-and op-swap
-    63 bsv-num op-rshift op-9 op-pick op-and op-or op-swap
+    ( Replace the low bits of the left shift with the lane wrap bits. )
+    op-dup op-1 op-lshift op-swap 63 bsv-num op-rshift op-over op-xor
+    op-8 op-pick op-and op-xor op-swap
     40 256 bsv-rotl-bits op-xor
     bsv-empty op-swap op-over op-xor op-toaltstack 4 bsv-repeat-code bsv-cat-code op-xor
     shake-row-split
@@ -113,30 +114,29 @@ REQUIRE BSV
     bsv-empty advance shake-before-iota
     bsv-empty swap advance shake-after-iota ;
 
-: shake-rounds ( script -- script )
-    { code | before4:script after4:script before12:script after12:script before:script after:script orientation -- }
-    4 shake-round-parts to after4 to before4
-    12 shake-round-parts to after12 to before12
+: shake-rounds ( script cell -- script )
+    { code phase | before:script after:script orientation -- }
+    12 shake-round-parts to after to before
+    phase 32 * 16 + to orientation
     24 0 do
         ( Theta and chi commute with rotating all lanes by the same amount.
-          Each pair of rounds advances by 16 bits, so the last round restores orientation. )
-        i 2 mod if 12 before12 after12 else 4 before4 after4 then
-        to after to before orientation + 64 mod to orientation
+          Twenty-four 12-bit advances exchange the two halves of each lane. )
+        orientation 12 + 64 mod to orientation
         code before bsv-cat-code i shake-round-constant orientation shake-iota
         after bsv-cat-code to code
     loop
     code ;
 
-: shake-permutation ( script -- script )
-    ( Low-bit mask and its complement sit below the five rows. )
-    op-0 op-7 op-num2bin op-1 op-cat 5 bsv-tile-top op-dup op-invert op-rot
+: shake-permutation ( script cell -- script ) { code phase -- }
+    ( One mask selects the low bit of each lane. )
+    code op-0 op-7 op-num2bin op-1 op-cat 5 bsv-tile-top op-swap
     bsv-empty 40 bsv-num op-split 4 bsv-repeat-code bsv-cat-code
     ( Reorder rows from 0 1 2 3 4 to 2 4 3 1 0. )
     op-rot op-swap op-rot op-3 op-roll op-4 op-roll
-    shake-rounds
+    phase shake-rounds
     ( Restore the canonical row order after 24 rounds. )
     op-swap op-4 op-roll op-3 op-roll op-4 op-roll
-    shake-row-pack op-nip op-nip ;
+    shake-row-pack op-nip ;
 
 : shake-add-byte-mask ( script bytes -- script ) { code pattern -- }
     code pattern bsv-push 136 pattern OP_SIZE nip / bsv-tile-top ;
@@ -144,18 +144,20 @@ REQUIRE BSV
 : shake-byte-masks ( script -- script )
     op-toaltstack
     bytes-hex 00ff shake-add-byte-mask
-    bytes-hex 0000ffff shake-add-byte-mask
-    bytes-hex 00000000ffffffff shake-add-byte-mask
+    bytes-hex 000000000000ffff shake-add-byte-mask
+    bytes-hex 00000000ffff0000 shake-add-byte-mask
     op-fromaltstack ;
 
 : shake-byte-swap-step ( script cell cell -- script ) { code shift depth -- }
     code op-dup op-dup shift bsv-num op-rshift op-xor
     depth bsv-num op-pick op-and op-dup shift bsv-num op-lshift op-xor op-xor ;
 
-: shake-reverse-rate ( script cell -- script ) { code above -- }
+: shake-rate-layout ( script cell cell -- script ) { code above phase -- }
+    ( Reverse bytes inside each pair, then exchange two 2-byte groups.
+      Lanes rotated 16 bits exchange groups 1 and 3. The 48-bit phase
+      exchanges groups 0 and 2. Each conversion is its own inverse. )
     code 8 above 4 + shake-byte-swap-step
-    16 above 3 + shake-byte-swap-step
-    32 above 2 + shake-byte-swap-step ;
+    32 above phase if 2 else 3 then + shake-byte-swap-step ;
 
 : shake-pad ( script cell -- script ) { code size -- }
     code size 9 >= if
@@ -167,45 +169,51 @@ REQUIRE BSV
         bsv-push
     then op-cat ;
 
-: shake-rate-with-capacity ( script cell -- script )
-    shake-reverse-rate 64 shake-zero-bytes op-cat ;
+: shake-rate-with-capacity ( script cell cell -- script )
+    shake-rate-layout 64 shake-zero-bytes op-cat ;
 
 : shake-absorb-first ( script script -- script ) { code permutation -- }
-    code 136 bsv-num op-split op-toaltstack 0 shake-rate-with-capacity
+    code 136 bsv-num op-split op-toaltstack 0 0 shake-rate-with-capacity
     permutation bsv-cat-code op-fromaltstack op-swap ;
 
-: shake-absorb-next ( script script -- script ) { code permutation -- }
-    code op-swap 136 bsv-num op-split op-toaltstack 1 shake-rate-with-capacity
+: shake-absorb-next ( script script cell -- script ) { code permutation phase -- }
+    code op-swap 136 bsv-num op-split op-toaltstack 1 phase shake-rate-with-capacity
     op-xor permutation bsv-cat-code op-fromaltstack op-swap ;
 
-: shake-squeeze-next ( script script -- script ) { code permutation -- }
-    code op-dup 136 bsv-num op-split op-drop 2 shake-reverse-rate
+: shake-squeeze-next ( script script cell -- script ) { code permutation phase -- }
+    code op-dup 136 bsv-num op-split op-drop 2 phase shake-rate-layout
     op-rot op-swap op-cat op-swap permutation bsv-cat-code ;
 
 ( At execution, replace the exact-size message with the requested digest. )
 : ml-dsa-shake256 ( script cell cell -- script )
-    { code message-bytes output-bytes | final-size extra-squeeze permutation:script
-      absorb:script squeeze:script -- }
+    { code message-bytes output-bytes | final-size extra-squeeze phase
+      phase16:script phase48:script -- }
     message-bytes 0 >= OP_VERIFY output-bytes 1 >= OP_VERIFY
-    bsv-empty shake-permutation to permutation
-    bsv-empty permutation shake-absorb-next to absorb
-    bsv-empty permutation shake-squeeze-next to squeeze
+    bsv-empty 0 shake-permutation to phase16
+    bsv-empty 1 shake-permutation to phase48
+    1 to phase
     code op-size message-bytes bsv-num op-numequalverify shake-byte-masks
     136 message-bytes 136 mod - shake-pad
     message-bytes 136 < if
-        0 shake-rate-with-capacity permutation bsv-cat-code
+        0 0 shake-rate-with-capacity phase16 bsv-cat-code
     else
-        permutation shake-absorb-first to code
-        message-bytes 136 / 0 do code absorb bsv-cat-code to code loop
+        phase16 shake-absorb-first to code
+        message-bytes 136 / 0 do
+            code phase if phase48 else phase16 then phase shake-absorb-next to code
+            phase 1 xor to phase
+        loop
         code op-nip
     then to code
     output-bytes 1- 136 / to extra-squeeze
     extra-squeeze if
         code op-0 op-swap to code
-        extra-squeeze 0 do code squeeze bsv-cat-code to code loop
+        extra-squeeze 0 do
+            code phase if phase48 else phase16 then phase shake-squeeze-next to code
+            phase 1 xor to phase
+        loop
     then
     output-bytes 1- 136 mod 1+ to final-size
-    code 136 bsv-num op-split op-drop extra-squeeze if 1 else 0 then shake-reverse-rate
+    code 136 bsv-num op-split op-drop extra-squeeze if 1 else 0 then phase shake-rate-layout
     final-size 136 <> if final-size bsv-num op-split op-drop then
     extra-squeeze if op-cat then
     op-nip op-nip op-nip ;

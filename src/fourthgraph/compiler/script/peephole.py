@@ -15,6 +15,10 @@ STATIC_REWRITES = {
     (OVER, OVER): DUP2,
     (SWAP, OVER): TUCK,
     (SWAP, ROT, SWAP): ROT + ROT,
+    # A successful split leaves two items, so neither swap can underflow.
+    (asm("OP_SPLIT"), SWAP, SWAP): asm("OP_SPLIT"),
+    # A zero length is equivalent to an empty byte vector.
+    (asm("OP_SIZE"), number(0), asm("OP_NUMEQUALVERIFY"), DROP): asm("OP_0 OP_EQUALVERIFY"),
 }
 
 CONSERVATIVE_REWRITES = {

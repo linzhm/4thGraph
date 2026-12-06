@@ -6,6 +6,14 @@ REQUIRE stdlib/script-fragments.fth
 : hint-check-residue-width ( script cell -- script )
     768 * swap op-over op-size swap bsv-num op-numequalverify op-drop ;
 
+: hint-scale-indices ( script -- script )
+    ( Global indices fit 11 bits. Validate every two-byte lane, then
+      multiply the packed vector by three without carrying across lanes.
+      Keep its byte length so a partial index still fails its split. )
+    op-size bytes-hex 00f8 128 script-push-tiled
+    op-over op-split op-drop op-2 op-pick op-and op-bin2num op-not op-verify
+    op-swap op-bin2num op-3 op-mul op-swap op-num2bin ;
+
 : hint-keep-patch-constants ( script cell -- script )
     ( Keep twice gamma2, the exclusive positive cutoff, the equivalent
       downward step and q-1 below the residues and sparse indices. )
@@ -18,7 +26,7 @@ REQUIRE stdlib/script-fragments.fth
     ( Runtime: patch one occupied index. At q-1 the remainder is zero
       and the special negative low digit selects the downward step. )
     op-size op-0notequal op-if op-2 op-split op-swap op-bin2num
-    op-3 op-mul op-rot op-swap op-split op-3 op-split op-swap op-bin2num op-dup
+    op-rot op-swap op-split op-3 op-split op-swap op-bin2num op-dup
     op-8 op-pick op-mod op-1 op-8 op-pick op-within op-if
         op-7 op-pick
     op-else
@@ -30,7 +38,7 @@ REQUIRE stdlib/script-fragments.fth
     ( Build stack: script, row count, maximum hint count. )
     rot rot tuck hint-check-residue-width
     over 4 = if 95232 else 261888 then
-    hint-keep-patch-constants bsv-empty hint-adjust-one
+    swap hint-scale-indices swap hint-keep-patch-constants bsv-empty hint-adjust-one
     2swap rot rot bsv-repeat-code rot swap bsv-cat-code
     op-size op-0 op-numequalverify op-drop
     op-toaltstack op-2drop op-2drop op-fromaltstack swap ;
@@ -106,7 +114,7 @@ REQUIRE stdlib/script-fragments.fth
     bsv-tile-top op-and op-tuck op-xor op-swap ;
 
 : hint-move-bytes ( script cell -- script )
-    tuck bsv-num op-split op-nip swap hint-zero-bytes op-cat op-xor ;
+    8 * bsv-num op-lshift op-xor ;
 
 : hint-move-bits ( script cell cell cell -- script )
     ( Build stack: whole-byte shift, remaining bit divisor, vector width. )
@@ -133,8 +141,9 @@ REQUIRE stdlib/script-fragments.fth
     over hint-select-high-halves 288 hint-move-bytes ;
 
 : hint-pack-four-bit-rows ( cell script -- cell script )
+    ( Move each upper nibble three bytes earlier and into the high bits. )
     op-dup bytes-hex 0000000f0000 bsv-push
-    over 128 * hint-select-high-halves 2 16 2over drop 768 * hint-move-bits
+    over 128 * hint-select-high-halves 28 bsv-num op-lshift op-xor
     op-dup 6 1 hint-mask-with-padding
     over 64 * hint-select-high-halves 5 hint-move-bytes
     op-dup 12 2 hint-mask-with-padding

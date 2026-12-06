@@ -24,13 +24,13 @@
 
 ML-DSA-44、ML-DSA-65 和 ML-DSA-87 共用纯模式验签器，可验证独立消息及 BIP143、OTDA 付款。参数集由经过认证的原始公钥确定。[验签范围](docs/developer.zh-CN.md#verification-kernel)
 
-v0.20.0 候选版通过收窄 NTT 打包、并行检查提示和缩短 SHAKE256 置换来压缩共用验签器。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
+v0.21.0 候选版采用最短的响应槽编码，压缩提示和采样代码，并缩短 SHAKE256 置换。钱包从预编译模板为每个公钥生成唯一的标准锁，供 BIP143 和 OTDA 共用。[付款模板](docs/developer.zh-CN.md#payment-templates)
 
 Python 钱包运行时负责公钥模板链接和外部签名验签。`reference/` 存放合规检查、夹具和实验代码。[钱包运行时](docs/developer.zh-CN.md#sdk)
 
 验证 FIPS 204 签名器互操作，或测量大脚本资源限制时，可以评估纯模式 ML‑DSA‑44。实验可先跑独立的算法合规向量，再用相同类型的公钥及专用付款签名器验证付款封装。付款封装把 32 字节的付款消息交给纯模式 ML‑DSA‑44，使用空上下文。公钥和签名校验、交易绑定，以及节点接收策略应各自核验。[复现与验证](#复现方法)
 
-实测夹具的固定公钥付款锁约为 252 kB。如果计划对这种输出实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
+已发布的 v0.11.0 夹具使用约 252 kB 的固定公钥付款锁。如果计划实际入金，应先在目标节点或矿工环境验证脚本大小、整笔交易上限及验证策略。[出块测量方法](../../docs/benchmark.zh-CN.md)
 
 ## 算法与执行
 
@@ -125,6 +125,8 @@ v0.11.0 将非零接受掩码减一后与原掩码异或，利用结果的最短
 [付款接口](../../src/fourthgraph/wallet/ml_dsa/payment.py) · [钱包 SDK 参数](docs/sdk.zh-CN.md#otda) · [版本归档](versions/index.json)
 
 ## 完整交易与栈测量
+
+v0.21.0 候选版对照 Forth 组件、付款锁和两进两出交易的尺寸。[打包验签器测量](docs/developer.zh-CN.md#packed-verifier-measurements)
 
 v0.20.0 候选版测量 Forth 组件、付款锁和两进两出交易的尺寸。[Forth 尺寸测量](docs/developer.zh-CN.md#forth-size-measurements)
 

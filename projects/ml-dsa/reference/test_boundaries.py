@@ -10,7 +10,7 @@ import unittest
 from challenge_script import sample_from_stream_script
 from check_chain_gang import _case
 from fourthgraph.wallet.ml_dsa.fips204 import (
-    CHALLENGE_SIGN_BYTES, CHALLENGE_WEIGHT, ML_DSA_44, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, _pack, _use_hint,
+    CHALLENGE_SIGN_BYTES, ML_DSA_44, PARAMETER_SETS, SAMPLE_IN_BALL_BYTES, _pack, _use_hint,
 )
 from hint_script import _pack_high_digits, apply_hints_with_packed_nibbles_script, apply_hints_with_packed_rounding_script
 from ntt_script import COEFFICIENT_BYTES, POLYNOMIAL_BYTES, _expand_wire_response, _LANE_BYTES, transform_script
@@ -130,6 +130,7 @@ class BoundaryTests(unittest.TestCase):
             rows, weight = parameters.rows, parameters.hint_weight
             empty = bytes(weight + rows)
             max_indices = range(DEGREE - weight, DEGREE)
+            first_row_max = bytes(max_indices) + bytes((weight,)) * rows
             valid_max = bytes(max_indices) + bytes(rows - 1) + bytes((weight,))
             across_rows = b'\xff\xff' + bytes(weight - 2) + bytes((1,)) * (rows - 1) + b'\x02'
             zero_first = bytes(weight) + b'\x01' * rows
@@ -138,6 +139,7 @@ class BoundaryTests(unittest.TestCase):
             cases = [
                 ('empty hints', (empty,), b''),
                 ('single zero index', (zero_first,), _indices((0,))),
+                ('highest weight in the first row', (first_row_max,), _indices(max_indices)),
                 ('highest weight and last index', (valid_max,), _indices((rows - 1) * DEGREE + i for i in max_indices)),
                 ('same byte index in different rows', (across_rows,), _indices((DEGREE - 1, rows * DEGREE - 1))),
                 ('odd index count across empty rows', (odd_count,), _indices((0, DEGREE - 1, (rows - 1) * DEGREE))),
@@ -187,10 +189,12 @@ class BoundaryTests(unittest.TestCase):
                  ('long residue vector', (residues + b'\x00', last_hint), None)]
         kernel = apply_hints_with_packed_rounding_script()
         self.check_cases(kernel, cases)
-        for indices, reason in (((-count, -1), 'n negative'), ((count, (1 << 15) - 1), 'n out of range')):
-            cases = [(f'sparse index {index} out of bounds', (residues, _indices((index,))), None)
-                     for index in indices]
-            self.check_cases(kernel, cases, rejection=f'OP_SPLIT failed, {reason}')
+        cases = [(f'sparse index {index} does not fit a global index', (residues, _indices((index,))), None)
+                 for index in (-count, -1, 2048, (1 << 15) - 1)]
+        self.check_cases(kernel, cases)
+        cases = [(f'sparse index {index} exceeds the residue vector', (residues, _indices((index,))), None)
+                 for index in (count, 2047)]
+        self.check_cases(kernel, cases, rejection='OP_SPLIT failed, n out of range')
 
     def test_packed_high_parts_at_rounding_and_row_boundaries(self):
         for parameters in PARAMETER_SETS:
@@ -233,15 +237,22 @@ class BoundaryTests(unittest.TestCase):
     def test_sampler_exhaustion_and_length(self):
         signs = b'\xff' * CHALLENGE_SIGN_BYTES
         candidate_count = SAMPLE_IN_BALL_BYTES - CHALLENGE_SIGN_BYTES
-        draws = b'\xff' * (candidate_count - CHALLENGE_WEIGHT) + bytes(range(CHALLENGE_WEIGHT))
-        valid = signs + draws
-        expected = b'\x81' * CHALLENGE_WEIGHT + bytes(DEGREE - CHALLENGE_WEIGHT)
-        cases = [('last available draw is accepted', (valid,), expected),
-                 ('missing final selection', (signs + b'\xff' + draws[:-1],), None),
-                 ('no acceptable draw', (signs + b'\xff' * candidate_count,), None),
-                 ('truncated SHAKE prefix', (valid[:-1],), None),
-                 ('oversized SHAKE prefix', (valid + b'\x00',), None)]
-        self.check_cases(sample_from_stream_script(signed=True, search=True, find_by_borrow=True), cases)
+        for parameters in PARAMETER_SETS:
+            weight = parameters.challenge_weight
+            draws = b'\xff' * (candidate_count - weight) + bytes(range(weight))
+            valid = signs + draws
+            expected = b'\x81' * weight + bytes(DEGREE - weight)
+            expected_max = b'\x81' * (weight - 1) + bytes(DEGREE - weight) + b'\x81'
+            cases = [('last available draw is accepted', (valid,), expected),
+                     ('last selection accepts 255', (valid[:-1] + b'\xff',), expected_max),
+                     ('missing final selection', (signs + b'\xff' + draws[:-1],), None),
+                     ('stream exhausted after first selection', (signs + b'\x00' + b'\xff' * (candidate_count - 1),), None),
+                     ('no acceptable draw', (signs + b'\xff' * candidate_count,), None),
+                     ('truncated SHAKE prefix', (valid[:-1],), None),
+                     ('oversized SHAKE prefix', (valid + b'\x00',), None)]
+            with self.subTest(parameters=parameters.name):
+                self.check_cases(sample_from_stream_script(signed=True, search=True, find_by_borrow=True,
+                                                          parameters=parameters), cases)
 
     def test_shake_checks_rate_boundary_length(self):
         message = bytes(range(136))

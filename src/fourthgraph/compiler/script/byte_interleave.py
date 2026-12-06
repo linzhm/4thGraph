@@ -23,16 +23,15 @@ def interleave_bytes(code, lanes):
 
     half = lanes // 2
     while half:
-        # Occupied bytes start at the left of each block. Move the second
-        # occupied half right by `half` bytes, freeing that half for the next pass.
+        # For each block [first, second, 0, 0], shifting right by `half`
+        # bytes and combining gives [first, first | second, second, 0].
+        # The mask clears the second and fourth parts for the next pass.
         if half < 3:
-            mask = push(bytes(half) + b"\xff" * half + bytes(2 * half))
+            mask = push(b"\xff" * half + bytes(half))
         else:
-            mask = asm("OP_0") + number(half) + asm("OP_NUM2BIN")
-            mask += push(b"\xff") + tile_top(half) + asm("OP_CAT OP_0")
-            mask += number(2 * half) + asm("OP_NUM2BIN OP_CAT")
-        fragment += asm("OP_DUP") + mask + tile_top(lanes // half) + asm("OP_AND OP_DUP")
-        fragment += number(8 * half) + asm("OP_RSHIFT OP_OR OP_XOR")
+            mask = asm("OP_0") + number(half) + asm("OP_NUM2BIN OP_DUP OP_INVERT OP_SWAP OP_CAT")
+        fragment += asm("OP_DUP") + number(8 * half) + asm("OP_RSHIFT OP_OR")
+        fragment += mask + tile_top(2 * lanes // half) + asm("OP_AND")
         half //= 2
 
     # Both columns now have a zero after each byte. Shift the high column

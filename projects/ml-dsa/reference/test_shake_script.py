@@ -30,8 +30,8 @@ def _engine_script(raw):
 
 class ShakeScriptTests(unittest.TestCase):
     def test_forth_lowering_shortens_production_shake(self):
-        workloads = ((32, 221, 335), (48, 221, 335), (64, 221, 335), (98, 64, 184),
-                     (832, 32, 1100), (832, 48, 1100), (1088, 64, 1408))
+        workloads = ((32, 221, 423), (48, 221, 423), (64, 221, 423), (98, 64, 232),
+                     (832, 32, 1379), (832, 48, 1379), (1088, 64, 1764))
         for message_bytes, output_bytes, savings in workloads:
             with self.subTest(message_bytes=message_bytes, output_bytes=output_bytes):
                 message = bytes((index * 129 + 7) % 256 for index in range(message_bytes))
@@ -49,12 +49,19 @@ class ShakeScriptTests(unittest.TestCase):
         05E5635A21D9AE61 64BEFEF28CC970F2 613670957BC46611 B87C5A554FD00ECB 8C3EE88A1CCF32C8
         940C7922AE3A2614 1841F924A2C509E4 16F53526E70465C2 75F644E97F30A13B EAF1FF7B5CECA249
         '''
-        expected = b''.join(bytes.fromhex(lane)[::-1] for lane in zero_state_lanes.split())
-        # Leave a sentinel on each stack before executing the reusable fragment.
-        code = push(b'main') + push(b'alt') + asm('OP_TOALTSTACK') + push(bytes(200))
-        code += keccak_f1600_script() + push(expected) + asm('OP_EQUALVERIFY')
-        code += push(b'main') + asm('OP_EQUALVERIFY OP_FROMALTSTACK') + push(b'alt') + asm('OP_EQUAL')
-        self.assertTrue(Context(script=_engine_script(code), tx_version=1).evaluate())
+        lanes = [bytes.fromhex(lane) for lane in zero_state_lanes.split()]
+        cases = [("little-endian", keccak_f1600_script(), b"".join(lane[::-1] for lane in lanes))]
+        for input_phase, output_rotation in ((0, 6), (1, 2)):
+            script = _forth_builder().emit("shake-permutation", b"", input_phase)
+            expected = b"".join(lane[-output_rotation:] + lane[:-output_rotation] for lane in lanes)
+            cases.append((f"phase {input_phase}", script, expected))
+        for layout, script, expected in cases:
+            with self.subTest(layout=layout):
+                # Leave a sentinel on each stack before executing the reusable fragment.
+                code = push(b'main') + push(b'alt') + asm('OP_TOALTSTACK') + push(bytes(200))
+                code += script + push(expected) + asm('OP_EQUALVERIFY')
+                code += push(b'main') + asm('OP_EQUALVERIFY OP_FROMALTSTACK') + push(b'alt') + asm('OP_EQUAL')
+                self.assertTrue(Context(script=_engine_script(code), tx_version=1).evaluate())
 
     def test_packed_rows_match_lane_permutation_across_lane_boundaries(self):
         edge_bits = b''.join((1 << (63 if lane % 2 else 0)).to_bytes(8, 'little') for lane in range(25))

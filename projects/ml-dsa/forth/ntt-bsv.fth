@@ -37,17 +37,20 @@ REQUIRE ntt-bsv-packing.fth
 
 ( q sits below the input lanes throughout the dot products. The last row
   consumes those inputs. Store one packed coefficient for the inverse
-  transform with row zero in the low lane. )
+  transform with row zero in the low lane. The first result is the high
+  lane and can keep its minimal encoding. Normalize the joined lanes
+  because a zero high lane exposes the padding of the next lane. )
 : ntt-pointwise ( script bytes cell cell cell -- script )
     { code coefficients index rows inputs | offset last-row -- }
     code
-    bsv-empty ntt-forward-width ntt-read-lane op-swap inputs 1- bsv-repeat-code bsv-cat-code
+    bsv-empty ntt-forward-width bsv-num op-split inputs 1- bsv-repeat-code bsv-cat-code
     rows 0 do
         i rows 1- = to last-row
         index rows * i + inputs * to offset
         coefficients offset inputs last-row ntt-dot-product
         last-row if op-over else inputs 1+ bsv-num op-pick then
-        op-mod ntt-inverse-width bsv-num op-num2bin op-toaltstack
+        op-mod i if ntt-inverse-width bsv-num op-num2bin then
+        op-toaltstack
     loop
     op-fromaltstack
     bsv-empty op-fromaltstack op-cat rows 1- bsv-repeat-code bsv-cat-code
@@ -56,14 +59,15 @@ REQUIRE ntt-bsv-packing.fth
 : ntt-write-rows ( script bytes cell -- script )
     { code order rows | tail:script last:script -- }
     bsv-empty ntt-inverse-width ntt-read-lane rows 2 + bsv-num op-pick op-mod op-3 op-num2bin
-    rows 1+ bsv-num op-roll op-swap op-cat op-swap
+    rows 1+ bsv-num op-roll op-cat op-swap
     rows 1- bsv-repeat-code to tail
     bsv-empty rows 1+ bsv-num op-pick op-mod op-3 op-num2bin
-    rows bsv-num op-roll op-swap op-cat to last
+    rows bsv-num op-roll op-cat to last
     code ntt-degree bsv-num op-roll ntt-modulus bsv-num
     bsv-empty op-0 rows bsv-repeat-code bsv-cat-code
+    ( Start at the last coefficient and prepend each digit in wire order. )
     order ntt-degree 0 do
-        i rows 2 + ntt-take
+        ntt-degree 1- i - rows 2 + ntt-take
         swap rows 2 + bsv-num op-pick op-add
         ntt-inverse-width rows * bsv-num op-num2bin tail bsv-cat-code last bsv-cat-code
         swap

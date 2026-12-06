@@ -24,13 +24,13 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages, BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set. [Verifier scope](docs/developer.en.md#verification-kernel)
 
-The v0.20.0 candidate shortens the shared verifier with narrower NTT packing, parallel hint validation, and a smaller SHAKE256 permutation. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
+The v0.21.0 candidate shortens the shared verifier with minimal response-lane encodings, compact hint and sampling code, and a smaller SHAKE256 permutation. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
 
 The Python wallet runtime handles key-dependent template linking and external signature verification. The `reference/` directory contains conformance checks, fixtures, and experiments. [Wallet runtime](docs/developer.en.md#sdk)
 
 Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits. A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44 with an empty context. Key and signature validation, transaction binding, and node admission each have their own evidence. [Reproduction steps](#reproduce-the-checks)
 
-The fixed-key payment lock is about 252 kB in the measured fixtures. Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
+The released v0.11.0 fixture uses a fixed-key payment lock of about 252 kB. Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
 
 ## Algorithm and execution
 
@@ -171,6 +171,8 @@ Use the matching archived release to spend outputs created with earlier template
 OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions with version greater than 1 can use lossless reconstruction to reduce the repeated witness data. [Wallet SDK options](docs/sdk.en.md#otda)
 
 ## Complete transactions and stack measurements
+
+The v0.21.0 candidate compares Forth components, linked locks, and two-input, two-output payments. [Packed verifier measurements](docs/developer.en.md#packed-verifier-measurements)
 
 The v0.20.0 candidate measures the Forth components, linked locks, and two-input, two-output payments. [Forth size measurements](docs/developer.en.md#forth-size-measurements)
 

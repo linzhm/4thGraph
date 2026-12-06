@@ -82,7 +82,7 @@ REQUIRE BSV
 : ntt-packing-coefficient ( script cell -- script ) { code inputs -- }
     ( Read the challenge byte and one expanded coefficient per response. )
     code inputs 1- bsv-num op-roll op-1 op-split op-swap op-bin2num
-    bsv-empty inputs bsv-num op-roll op-3 op-split op-swap op-bin2num op-rot
+    bsv-empty inputs bsv-num op-roll op-3 op-split op-swap op-rot
     inputs 4 + bsv-num op-pick op-mul op-add
     inputs 1- ntt-packing-repeat
     inputs 1+ bsv-num op-pick op-sub op-toaltstack ;
@@ -91,10 +91,16 @@ REQUIRE BSV
     code bsv-empty op-2drop count 2 / ntt-packing-repeat
     bsv-empty op-drop count 2 mod ntt-packing-repeat ;
 
-: ntt-pack-expanded-response ( script cell cell cell cell -- script ) { code columns bits gamma1 width -- }
-    ( Complementing u adds gamma1 - 1 to z. Subtract the packed bias once. )
-    code op-toaltstack gamma1 1- width ntt-packing-response-bias columns ntt-emit-packed-bias
+: ntt-pack-expanded-response ( script cell cell cell cell -- script )
+    { code columns bits gamma1 width | marker -- }
+    ( For the 18-bit and 20-bit wire digits, the marker above the digit
+      sets a nonzero, sign-clear high byte. The resulting three bytes
+      are a minimal positive ScriptNum. Subtract gamma1 - 1 plus the
+      marker from each packed response lane to recover z. )
+    1 bits 16 max lshift to marker
+    code op-toaltstack gamma1 1- marker + width ntt-packing-response-bias columns ntt-emit-packed-bias
     op-fromaltstack 256 bsv-num op-split columns bits ntt-expand-wire-response
+    marker 3 cell>le-bytes bsv-push 256 columns * bsv-tile-top op-or
     bsv-empty 768 bsv-num op-split columns 1- ntt-packing-repeat
     bsv-empty columns 1+ ntt-packing-coefficient 256 ntt-packing-repeat
     columns 2 + ntt-packing-drop-tails ;

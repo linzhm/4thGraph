@@ -37,9 +37,9 @@ class ChallengeScriptTests(unittest.TestCase):
     def test_standalone_forth_build_matches_sampler(self):
         source = Path(__file__).resolve().parents[1] / "forth" / "sample-in-ball.fth"
         measured = (
-            (3506, "f8b5b0cd05f1899bd5afc8c51f63441c7a72cca3f3104bda83cfee3e500015e2"),
-            (4396, "1a689a64af8fa9cb7611cc1d0bd834ac71a0447d15426b47cdd96d216ff5a6ec"),
-            (5375, "1d08378167c508d07a8748d837f6ff2ccde6e3b548408ad9652a1bf4ac503a64"),
+            (3260, "a73c0d348861c77307b7957ecf8089c2545f42d3192c9ca6bec8e7c01cc35062"),
+            (4090, "1b543436d0934eb93608f23c4274198d54fde8b5e4620b948a65ebbf85b2374b"),
+            (5003, "d6d19d5ef2aaf8df917f8e8567abcad0c8cabc49a16671aa4d16b40213e530b3"),
         )
         for profile, (size, digest) in zip(PARAMETER_SETS, measured, strict=True):
             with self.subTest(profile=profile.name):

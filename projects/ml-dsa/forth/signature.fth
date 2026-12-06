@@ -44,9 +44,12 @@ REQUIRE stdlib/script-fragments.fth
     { prefix width bits gamma1 norm-limit | periods -- }
     width bits 18 = if 9 else 5 then / to periods
     prefix width ml-dsa-check-wire-size op-dup op-toaltstack
-    gamma1 bits ml-dsa-response-mask periods ml-dsa-append-response-mask
-    gamma1 norm-limit - 1+ bits ml-dsa-response-mask periods ml-dsa-append-response-mask op-bin2num
-    norm-limit bits ml-dsa-response-mask periods ml-dsa-append-response-mask op-bin2num
+    ( Scale a shared packed unit to fill each lane independently. The
+      guard sets the sign bit of the final byte, so trim its extra byte. )
+    1 bits ml-dsa-response-mask periods ml-dsa-append-response-mask op-bin2num
+    op-dup gamma1 bsv-num op-mul width ml-dsa-trim-response-number
+    op-over gamma1 norm-limit - 1+ bsv-num op-mul
+    op-rot norm-limit bsv-num op-mul
     width ml-dsa-check-response-bounds ;
 
 : ml-dsa-check-response-44 ( script -- script )
@@ -79,15 +82,9 @@ REQUIRE stdlib/script-fragments.fth
     op-size op-0 op-swap op-num2bin op-equalverify
     op-size op-swap op-toaltstack ;
 
-: ml-dsa-append-hint-row ( script cell cell -- script )
-    { prefix weight row -- }
-    ( Equal endpoints generate an empty run. )
-    prefix op-swap op-2 op-pick op-sub row bsv-num weight bsv-tile-top
-    op-swap op-split op-drop op-swap op-cat ;
-
 : ml-dsa-interleave-hint-indices ( script -- script )
-    ( The row bytes are on the main stack and their equally sized index
-      bytes are on the altstack. Save the occupied length in bytes. )
+    ( The row bytes are on the main stack and the occupied index bytes
+      are on the altstack. Save the occupied length in bytes. )
     op-fromaltstack op-size op-2 op-mul op-toaltstack
     128 bsv-interleave-bytes ;
 
@@ -109,13 +106,15 @@ REQUIRE stdlib/script-fragments.fth
 
 : ml-dsa-build-sparse-indices ( script cell cell -- script )
     { prefix rows weight -- }
-    ( Start with the highest row. )
-    prefix op-0 rows 1 ?do
-        weight rows i - ml-dsa-append-hint-row
+    ( Keep a vector of ones and a sum above the intermediate endpoints.
+      Each endpoint increments all subsequent row tags by one. At most
+      seven endpoints contribute, so no addition carries to another byte.
+      The interleave pads the sum if all tags are zero. )
+    prefix op-drop op-1 weight bsv-tile-top op-0
+    rows 1 ?do
+        op-rot op-8 op-mul op-2 op-pick op-swap op-rshift op-bin2num op-add
     loop
-    ( The remaining endpoint is the count for row zero. )
-    op-swap op-0 op-swap op-num2bin op-swap op-cat
-    ml-dsa-interleave-hint-indices ml-dsa-check-hint-index-order ;
+    op-nip ml-dsa-interleave-hint-indices ml-dsa-check-hint-index-order ;
 
 : ml-dsa-decode-hints ( script cell cell -- script )
     { prefix rows weight -- }
