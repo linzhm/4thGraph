@@ -1,4 +1,4 @@
-"""JSON transport for comparing 4thGraph builds and signed fixtures."""
+"""JSON transport for comparing 4thGraph builds and replaying fixtures."""
 
 from pathlib import Path
 
@@ -21,4 +21,4 @@ def main(argv=None):
         print_json({"schema": SCHEMA, "status": "failed", "diagnostic": {"code": code, "message": str(error)}})
         return 2
     print_json(result)
-    return 0
+    return 0 if result["status"] == "passed" else 2

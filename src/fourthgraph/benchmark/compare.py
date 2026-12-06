@@ -1,4 +1,4 @@
-"""Compare 4thGraph builds and optional signed transaction fixtures."""
+"""Compare 4thGraph builds and optional Script or signed spend fixtures."""
 
 from pathlib import Path
 import re
@@ -14,7 +14,7 @@ SCHEMA = "4thgraph.comparison/1"
 
 
 def _read_request(document, directory):
-    fields = {"schema", "baseline", "variants", "spend"}
+    fields = {"schema", "baseline", "variants", "spend", "script_test"}
     if not isinstance(document, dict) or document.keys() - fields or document.get("schema") != REQUEST_SCHEMA:
         raise ValueError(f"expected a {REQUEST_SCHEMA} request")
     baseline, variants = document.get("baseline"), document.get("variants")
@@ -24,6 +24,10 @@ def _read_request(document, directory):
     if "spend" in document:
         from fourthgraph.benchmark.compare_spends import validate_spend_spec
         spend = validate_spend_spec(document["spend"])
+    script_test = None
+    if "script_test" in document:
+        from fourthgraph.benchmark.compare_scripts import validate_script_test_spec
+        script_test = validate_script_test_spec(document["script_test"])
     names = set()
     parsed = {}
     for name, spec in variants.items():
@@ -39,8 +43,11 @@ def _read_request(document, directory):
         if options and spend is None:
             raise ValueError(f"variant {name!r} options require a spend comparison")
         request_doc, source_dir = read_document(directory / path)
-        parsed[name] = path, BuildRequest.read(request_doc, directory=source_dir), options
-    return baseline, parsed, spend
+        request = BuildRequest.read(request_doc, directory=source_dir)
+        if script_test is not None and request.kind not in {"word", "script-builder"}:
+            raise ValueError(f"script_test requires word or script-builder builds, got {request.kind!r} for {name!r}")
+        parsed[name] = path, request, options
+    return baseline, parsed, spend, script_test
 
 
 def _metric(before, after):
@@ -86,12 +93,15 @@ def compare(document, *, directory=None, output=None):
     each WASM bundle in its own named subdirectory. Measurements are standalone
     and contain no temporary bundle path.
     """
-    baseline, variants, spend = _read_request(document, Path.cwd() if directory is None else Path(directory))
+    baseline, variants, spend, script_test = _read_request(
+        document, Path.cwd() if directory is None else Path(directory),
+    )
     with TemporaryDirectory(prefix="4thgraph-compare-") as temp:
         scratch = Path(temp)
         destination = Path(output).resolve() if output is not None else scratch / "bundles"
         observations = {}
         spend_variants = {}
+        scripts = {}
         for name, (path, request, options) in variants.items():
             bundle = destination / name if request.kind == "wasm" else None
             receipt = build(request, output=bundle)
@@ -105,6 +115,9 @@ def compare(document, *, directory=None, output=None):
                 observation["bundle"] = str(bundle)
             if spend is not None:
                 observation["spend_options"] = options
+            if script_test is not None:
+                scripts[name] = bytes.fromhex(receipt["artifact"]["script_hex"])
+                observation.update(libraries=receipt["libraries"], build_options=request.options)
             observations[name] = observation
             spend_variants[name] = {"bundle": bundle, "options": options}
 
@@ -115,6 +128,14 @@ def compare(document, *, directory=None, output=None):
             report["spend"] = context
             for name, results in cases.items():
                 observations[name]["spends"] = results
+        if script_test is not None:
+            from fourthgraph.benchmark.compare_scripts import compare_scripts
+            context, results = compare_scripts(script_test, scripts)
+            report["script_test"] = context
+            for name, result in results.items():
+                observations[name]["script_test"] = result
+                if result["status"] == "failed":
+                    report["status"] = "failed"
 
         report["comparisons"] = {}
         reference = observations[baseline]
