@@ -134,9 +134,9 @@ def run_interface_fixture(fixture, charter_provider, *, charter_archive=None, co
         expected = {"signing": json.loads(vector.read_text(encoding="utf-8"))["signing"]}
         charter = run_interfaces(adapter, {PREPARE: (request, expected)}, "native")
     else:
-        from charter_two_slot import TWO_SLOT_PIN, two_slot_template_probe
-
         try:
+            from charter_two_slot import TWO_SLOT_PIN, two_slot_template_probe
+
             adapter, cases, evidence = two_slot_template_probe(charter_archive)
             if adapter.pin != TWO_SLOT_PIN:
                 raise ValueError("Charter adapter does not match the approved Two-Slot profile")
