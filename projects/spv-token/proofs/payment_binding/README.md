@@ -79,3 +79,21 @@ payment-binding renew-lineage "$LINEAGE_GUEST" "$FIXTURE/policy.json" \
 ```
 
 Each receipt can be verified independently using its own output expectation and selected block. The proof contains the historical freeze state at that output and the recipient can check chain availability at its separately selected tip.
+
+#### Measured managed run
+
+The four proofs used one segment each on four local CPU threads. The pinned image ID for this run was
+`cc086f4f3431894320352f8bdf26a51cd8d01a18b26b7c7270a885d5de722c14`.
+
+| Stage | Regtest height | Signed transaction bytes | Guest cycles | Receipt bytes | Proving seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mint, 30 units | 105 | 2,299 | 105,883 | 224,586 | 107.1 |
+| Payment to Carol, 18 units | 107 | 289,310 | 521,072 | 225,106 | 359.9 |
+| Freeze, 18 units | 109 | 287,876 | 522,745 | 225,106 | 351.8 |
+| Unfreeze, 18 units | 111 | 287,875 | 526,919 | 225,106 | 356.3 |
+
+The extracted Linux verifier checked both 18-unit receipts, preserving the same holder and reporting
+the correct freeze bit and inclusion without replaying any earlier token transactions. The receiver
+rejected the opposite expected freeze bit and a different block at the same height. The proving
+guest rejected a valid receipt for the wrong input, a repeated freeze, a reversed action, a
+modified holder or token amount, and an ordinary spend from a frozen predecessor.
