@@ -13,6 +13,12 @@ from shared.transaction import Transaction, hash256, preimage_all
 from wallet_store import canonical, stored_receipt
 
 
+class MissingManagedPredecessor(ValueError):
+    def __init__(self, outpoint):
+        self.outpoint = outpoint
+        super().__init__(f"missing managed predecessor receipt for {outpoint}")
+
+
 @dataclass(frozen=True)
 class ManagedRenewal:
     """Prepared files for payment-binding renew-lineage, pending proof and verification."""
@@ -100,7 +106,7 @@ def managed_receipt_preparation(executor, *, approval, guest_policy, predecessor
         parent_outpoint = f"{parent.txid[::-1].hex()}:{parent.vout}"
         assumption = predecessor(parent_outpoint)
         if assumption is None:
-            raise ValueError(f"missing managed predecessor receipt for {parent_outpoint}")
+            raise MissingManagedPredecessor(parent_outpoint)
         proof, previous_count = assumption
         if not isinstance(proof, bytes) or not 0 < len(proof) <= MAX_PROOF_BYTES:
             raise ValueError("invalid managed predecessor receipt bytes")
