@@ -7,6 +7,14 @@ summary:
   en: A satoshi-denominated BSV fungible-asset experiment using the SPV Token zk proof path.
   zh-CN: 以染色 satoshi 计量、对接 SPV Token zk 证明路径的 BSV 同质化资产实验。
 entry_points:
+  - name: forth/token-constructor.fth
+    description:
+      en: Construct the pinned ColorRoot asset identity, holder lock and serialized token output.
+      zh-CN: 构造 ColorRoot 资产身份、固定版本的持有人锁和序列化代币输出。
+  - name: forth/holder-constructor.fth
+    description:
+      en: Construct the exact holder unlock Script from the ordered wire fields and external signature.
+      zh-CN: 从实际有序交易字段和外部签名构造持有人解锁脚本。
   - name: protocol/token.py
     description:
       en: Open a token output under the approved local policy and read its asset, units, carrier and holder.

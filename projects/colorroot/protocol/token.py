@@ -10,11 +10,13 @@ from fourthgraph.bsv.script import asm, is_compressed_public_key, push
 from fourthgraph.bsv.spend import SignRequest, UTXO, signing_preimage, signing_request
 from fourthgraph.bsv.transaction import FORKID, SIGHASH_ALL, Outpoint, Output, Transaction, blob
 from fourthgraph.compiler.lowering import compile_word
-from fourthgraph.compiler.source import SourceCompiler
+from fourthgraph.compiler.script.builder import ScriptBuilder
+from fourthgraph.compiler.source import SourceCompiler, evaluate
 from fourthgraph.compiler.wordsets import script_word
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "forth" / "settlement.fth"
+FORTH = Path(__file__).resolve().parents[1] / "forth"
+SOURCE = FORTH / "settlement.fth"
 BATCH_SOURCE = SOURCE.with_name("settlement-batch.fth")
 SIGHASH = FORKID | SIGHASH_ALL
 TAG = b"CR\x02"
@@ -22,7 +24,11 @@ BATCH_TAG = b"CR\x03"
 BATCH_SLOTS = 6
 MAX_UNITS = SUPPLY = 10_000
 STATE_SIZE = 136
-SEPARATOR = asm("OP_CODESEPARATOR")
+
+
+@cache
+def _constructor(filename: str) -> ScriptBuilder:
+    return ScriptBuilder.from_file(FORTH / filename)
 
 
 @dataclass(frozen=True)
@@ -57,7 +63,9 @@ def _identity(tag, anchor, rule_id, commitment):
             or not 0 <= anchor.vout < 2**32
             or any(type(digest) is not bytes or len(digest) != 32 for digest in (anchor.txid, rule_id, commitment))):
         raise ValueError("invalid ColorRoot settlement policy identity")
-    return tag + anchor.txid + anchor.vout.to_bytes(4, "little") + rule_id + commitment
+    word = _constructor("token-constructor.fth").words["cr-token-identity"]
+    identity, = evaluate(word, tag, anchor.txid, anchor.vout, rule_id, commitment)
+    return identity
 
 
 def make_batch_policy(anchor: Outpoint, rule_id: bytes, batch: Transaction, verifier_lock: bytes) -> BatchSettlementPolicy:
@@ -141,7 +149,8 @@ def token_output(policy: SettlementPolicy | BatchSettlementPolicy, owner_key: by
 
 
 def _token_script(policy, owner_key):
-    return push(policy.identity() + owner_key) + SEPARATOR + script_code(batched=isinstance(policy, BatchSettlementPolicy))
+    code = script_code(batched=isinstance(policy, BatchSettlementPolicy))
+    return _constructor("token-constructor.fth").emit("cr-token-lock", policy.identity(), owner_key, code)
 
 
 def decode_token_script(policy: SettlementPolicy | BatchSettlementPolicy, script: bytes) -> bytes | None:
@@ -201,9 +210,11 @@ def token_signing_request(tx: Transaction, vin: int, previous: tuple[UTXO, ...],
 
 def token_unlock(request: SignRequest, der_signature: bytes) -> bytes:
     """Insert the external holder signature before the ForkID preimage."""
-    sizes = {"colorroot-sat-settlement": 6, "colorroot-sat-batch-settlement": 5}
+    layouts = {"colorroot-sat-settlement": ("cr02-holder-unlock", 6),
+               "colorroot-sat-batch-settlement": ("cr03-holder-unlock", 5)}
+    layout = layouts.get(request.step)
     if (request.sighash != SIGHASH or request.authorizer != "holder"
-            or len(request.witness_data) != sizes.get(request.step)):
+            or layout is None or len(request.witness_data) != layout[1]):
         raise ValueError("expected the token's ALL/ForkID holder request")
-    *fields, preimage = request.witness_data
-    return b"".join(push(field) for field in (*fields, der_signature + bytes([SIGHASH]), preimage))
+    entry, _ = layout
+    return _constructor("holder-constructor.fth").emit(entry, *request.witness_data, der_signature)

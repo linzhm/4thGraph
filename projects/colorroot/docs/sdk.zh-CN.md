@@ -6,6 +6,19 @@ ColorRoot 与 SPV Token 使用相同的目录和产品接口。`forth/` 放合�
 
 共同核心功能包括发行、全额转账、拆分找零、异父合并、空缓存收款验真和再花。钱包收到并验证本笔材料后即可准备前序证明。待用户选择花费时，再构造和签署绑定有序输入输出的交易，并生成绑定该笔交易的证明。 [归档收据验收](../acceptance/run.py)
 
+## Forth 构造入口
+
+| 构造词 | 参数与产物 |
+| --- | --- |
+| `cr-token-identity` | 按顺序接收版本标签、线序发行 txid、发行 vout、规则摘要和承诺，输出 103 字节资产身份。CR02 的承诺是验证器锁字段摘要，CR03 的承诺是线序批次付款 txid。 |
+| `cr-token-lock` | 接收资产身份、33 字节持有人公钥和 `scriptCode`，输出完整持有人锁。构造词按版本核对编译产物摘要，再拼出 `PUSHDATA1` 状态和 `OP_CODESEPARATOR`。 |
+| `cr-token-output`、`cr-issuance-output` | 构造完整 `TxOut` 字节。金额为 8 字节小端聪数，接规范 CompactSize 与完整锁。转账金额范围为 1 至 10,000 聪，发行入口固定为 10,000 聪。 |
+| `cr02-holder-unlock`、`cr03-holder-unlock` | 按合约消费的顺序推入有序出点、另一枚代币的原始父交易或空值、赞助父交易、CR02 的验证器父交易、有序 `TxOut` 拼接、外部 DER 签名加 `0x41`、实际 `vin` 的 ForkID 原像。 |
+
+调用方用 `ScriptBuilder.emit` 取得锁和解锁 Script，用 `evaluate(builder.words[entry], ...)` 取得原始身份和 `TxOut` 字节。ColorRoot 的参考入口使用这些构造词。Forth 核对公钥编码形状，宿主检查完整曲线点，花费时由合约检查持有人签名、实际输入和完整有序输出。 [锁与输出构造](../forth/token-constructor.fth) · [解锁构造](../forth/holder-constructor.fth) · [参考调用](../protocol/token.py)
+
+Token Foundry 负责按批准配置选择 `scriptCode`，解析真实父交易，构造并冻结整笔候选交易，计算费用和普通找零，以及调度签名、出证、钱包和演示。它向构造词传入选定的原始字段和分离式 DER 签名。有序 `TxOut` 参数不含输出计数。现有项目 WASM ABI 的单输入请求只附一个前序输出，ColorRoot 组装需要的真实兄弟币与赞助父交易由 Foundry 提供。 [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
+
 ## SDK 模型对照
 
 | 参考 | 可借鉴的接口 | ColorRoot 应用 |

@@ -6,6 +6,19 @@ ColorRoot and SPV Token use the same project layout and product contract. The `f
 
 The shared core covers issue, full transfer, payment with change, distinct-parent merge, cold receipt verification and onward spend. The wallet can prepare the accepted predecessor as soon as it verifies the payment. The chosen spend determines its transaction body, ordered input and output commitments, signatures and spend proof. [Archived receipt acceptance](../acceptance/run.py)
 
+## Forth construction interface
+
+| Word | Inputs and result |
+| --- | --- |
+| `cr-token-identity` | Takes the version tag, wire-order issuance txid, issuance vout, rule digest and commitment in that order. Returns the 103-byte asset identity. CR02 commits to the verifier lock-field digest. CR03 commits to the wire-order batch funding txid. |
+| `cr-token-lock` | Takes the identity, 33-byte holder key and `scriptCode`. Checks the compiled artifact digest for the edition and emits the holder lock with the state push and `OP_CODESEPARATOR`. |
+| `cr-token-output`, `cr-issuance-output` | Encode the full `TxOut` as an 8-byte little-endian amount, canonical CompactSize and full lock. A transfer output can carry 1 to 10,000 colored satoshis. The issuance word fixes the amount at 10,000. |
+| `cr02-holder-unlock`, `cr03-holder-unlock` | Emit pushes for the ordered outpoints, raw sibling parent or empty field, sponsor parent, CR02 verifier parent, concatenated ordered `TxOut` records, external DER with `0x41` appended, and the actual input's ForkID preimage. |
+
+Use `ScriptBuilder.emit` for lock and unlock Script. Use `evaluate(builder.words[entry], ...)` for the raw identity and output bytes. The reference paths call these constructors. Forth checks the public key encoding shape, the host validates the full curve point, and the covenant checks the signature, actual inputs and entire ordered output vector when spent. [Lock and output construction](../forth/token-constructor.fth) · [Unlock construction](../forth/holder-constructor.fth) · [Reference calls](../protocol/token.py)
+
+Token Foundry selects the approved `scriptCode`, resolves real parent transactions, freezes the complete spend candidate, calculates miner fees and ordinary change, and coordinates signing, proving, wallet and demo flows. It passes exact selected wire fields and external DER to the constructors. The ordered `TxOut` field omits the output count. The current single-input project WASM request carries one prevout, so Foundry supplies the actual sibling and sponsor parent data for ColorRoot assembly. [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
+
 - STAS 3.0 provides shape-specific issuance, transfer, split and merge builders. Its separate fee input, destinations and change provide the payment construction model. [Pinned Rust SDK](https://github.com/Bittoku/bsv-sdk-rust/tree/825a8240063724deb2d2255bb979a5a553db490f)
 - The 1Sat Ordinals token builder takes explicit token and payment inputs, separate change destinations and an option to leave inputs unsigned. Expose those controls in a frozen payment intent. [Pinned 1Sat SDK](https://github.com/BitcoinSchema/js-1sat-ord/blob/7256c14d400cb2a9b432a33bd6e33eb83059f522/src/transferOrdinals.ts)
 - ColorRoot supplies the issuance anchor, fungible quantity rules and holder policy. The shared receipt interface uses the locally selected SPV Token proof provider and profile. [Shared receipt interface](https://github.com/linzhm/4thGraph/pull/226) · [SPV Token wallet acceptance](https://github.com/linzhm/4thGraph/issues/229)

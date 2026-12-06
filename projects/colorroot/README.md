@@ -14,6 +14,8 @@ A satoshi-denominated BSV fungible-asset experiment using the SPV Token zk proof
 
 | Entry point | Purpose |
 | --- | --- |
+| `forth/token-constructor.fth` | Construct the pinned ColorRoot asset identity, holder lock and serialized token output. |
+| `forth/holder-constructor.fth` | Construct the exact holder unlock Script from the ordered wire fields and external signature. |
 | `protocol/token.py` | Open a token output under the approved local policy and read its asset, units, carrier and holder. |
 | `forth/policy.fth` | Bounded quantity predicates for issuance, transfer, split and merge. |
 | `forth/settlement-batch.fth` | Bind the actual verifier input to a preapproved batch slot. |

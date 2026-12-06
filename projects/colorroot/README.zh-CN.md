@@ -14,6 +14,8 @@
 
 | 入口 | 用途 |
 | --- | --- |
+| `forth/token-constructor.fth` | 构造 ColorRoot 资产身份、固定版本的持有人锁和序列化代币输出。 |
+| `forth/holder-constructor.fth` | 从实际有序交易字段和外部签名构造持有人解锁脚本。 |
 | `protocol/token.py` | 按本机批准策略读取代币输出的资产、数量、载体聪数和持有人。 |
 | `forth/policy.fth` | 发行、转移、拆分和合并的有界数量规则。 |
 | `forth/settlement-batch.fth` | 将实际验证器输入绑定到已批准的批次出点。 |
