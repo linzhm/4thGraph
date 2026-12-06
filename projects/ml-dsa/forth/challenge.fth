@@ -2,7 +2,7 @@ REQUIRE BSV
 
 ( Reconstruct c_tilde. The backend lowers decompression, sampling,
   polynomial arithmetic, hint application and SHAKE256 as separate words. )
-: ml-dsa-challenge ( script -- script )
+: ml-dsa-reconstruct-challenge ( script -- script )
     op-over op-size ml-dsa-message-bytes bsv-num op-numequalverify op-drop
     ml-dsa-decode-signature
 
@@ -16,6 +16,10 @@ REQUIRE BSV
     ml-dsa-hash-mu
     op-fromaltstack op-swap op-fromaltstack op-cat
     ml-dsa-hash-challenge
+;
+
+: ml-dsa-challenge ( script -- script )
+    bsv-empty ml-dsa-reconstruct-challenge bsv-compact-stack bsv-cat-code
 ;
 
 : ml-dsa-verify-message ( script -- script )

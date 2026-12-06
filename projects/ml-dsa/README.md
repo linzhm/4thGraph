@@ -23,7 +23,7 @@ Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pu
 
 ML-DSA-44, ML-DSA-65, and ML-DSA-87 share the Pure ML-DSA verifier used by detached messages, BIP143 payments, and OTDA payments. The authenticated raw key selects the parameter set. [Verifier scope](docs/developer.en.md#verification-kernel)
 
-The v0.18.0 candidate shortens high-bit rounding and encoding, and reuses twiddle factors in the NTT. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
+The v0.19.0 candidate uses compile-time stack compaction to shorten the shared verifier. The wallet fills precompiled templates to generate one canonical lock per public key for BIP143 and OTDA. [Payment templates](docs/developer.en.md#payment-templates)
 
 Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits. A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44 with an empty context. Key and signature validation, transaction binding, and node admission each have their own evidence. [Reproduction steps](#reproduce-the-checks)
 
@@ -167,6 +167,8 @@ Use the matching archived release to spend outputs created with earlier template
 OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions with version greater than 1 can use lossless reconstruction to reduce the repeated witness data. [Wallet SDK options](docs/sdk.en.md#otda)
 
 ## Complete transactions and stack measurements
+
+The v0.19.0 candidate compares the compacted verifier, linked locks, and two-input, two-output payments. [Stack compaction measurements](docs/developer.en.md#compaction-measurements)
 
 The v0.18.0 candidate compares the high-bit encoder, linked locks, and two-input, two-output payments. [High-bit measurements](docs/developer.en.md#high-bits-measurements)
 
