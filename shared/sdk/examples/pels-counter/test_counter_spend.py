@@ -1,16 +1,22 @@
 """Consumer conformance tests for the external PELS Counter fixture."""
 
+from contextlib import redirect_stdout
 from dataclasses import replace
 from hashlib import sha256
+from importlib.metadata import PackageNotFoundError
+from io import StringIO
+import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
+from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Input
 from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 from shared.token_foundry import UnsupportedCapability
 
-from counter_spend import advance_candidate, fixture_parent, load_counter
+from counter_spend import advance_candidate, fixture_parent, load_counter, main
 
 
 class CounterSpendTests(unittest.TestCase):
@@ -57,6 +63,25 @@ class CounterSpendTests(unittest.TestCase):
         with self.assertRaises(ContractError) as error:
             self.adapter.dispatch("transfer", "assemble", {**self.request, "candidate": changed, "prepared": prepared})
         self.assertEqual(error.exception.status, "CandidateMismatch")
+
+
+class CounterScriptVerificationTests(unittest.TestCase):
+    def test_cli_verifies_the_assembled_counter_spend(self):
+        try:
+            engine = chain_metadata()
+        except PackageNotFoundError:
+            self.skipTest(f"chain-gang {CONTEXT_PIN} is unavailable")
+        if engine["commit"] != CONTEXT_PIN:
+            self.skipTest(f"requires chain-gang {CONTEXT_PIN}")
+
+        stdout = StringIO()
+        args = ["counter_spend.py", "contract/manifest.json", "--verify-script"]
+        with patch("sys.argv", args), redirect_stdout(stdout):
+            main()
+        report = json.loads(stdout.getvalue())
+        self.assertEqual((report["recognize"], report["prepare"], report["assemble"]),
+                         ("Match", "Prepared", "Assembled"))
+        self.assertEqual(report["script_verification"], "verified")
 
 
 if __name__ == "__main__":

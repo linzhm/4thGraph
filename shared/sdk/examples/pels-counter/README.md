@@ -4,7 +4,7 @@ This consumer runs the approved PELS Counter v0.1.0 package through
 `4thgraph.project-contract/1` and the Foundry SDK. It recognizes a synthetic
 output, prepares a fixed unsigned one-input successor, and assembles the
 unlock with an empty authorization list. The result includes
-`script_verification: not_run`.
+`script_verification: not_run` by default.
 
 ## Run from an empty directory
 
@@ -32,6 +32,21 @@ Look for `Match`, `Prepared` and `Assembled`. The conformance test checks
 the candidate digest, native sighash mode, and exact preimage push. It also
 covers a changed candidate, an unapproved manifest, missing prevout context
 and unsupported capabilities.
+
+## Verify the complete synthetic spend
+
+With the exact chain-gang dependency from
+[the platform requirements](../../../../tools/requirements-chronicle.txt)
+already installed, add `--verify-script`.
+
+```sh
+python3 -B counter_spend.py contract/manifest.json --verify-script
+```
+
+The example installs the original WASM unlock on the unsigned candidate and
+calls the production validator with the synthetic parent and the platform's
+fixed fixture heights. A successful run reports `script_verification: verified`.
+The optional conformance test requires the same engine commit.
 
 ## Implement a consumer
 
