@@ -33,20 +33,31 @@
 | [WOTS+](wots-plus/README.zh-CN.md) | [v0.12.0](wots-plus/versions/v0.12.0/manifest.json) | 构建紧凑 Winternitz 付款锁并复放 OTDA 原像重建 | [一次性签名器](wots-plus/docs/sdk.zh-CN.md#quickstart) |
 | [纯模式 ML-DSA](ml-dsa/README.zh-CN.md) | [v0.24.0](ml-dsa/versions/v0.24.0/manifest.json) | 一次 Forth 构建生成付款模板、WASM 验签器和 ABI。支持 ML-DSA-44、65 和 87 的 BIP143 与 Chronicle OTDA 付款复放。[测量结果](ml-dsa/docs/developer.zh-CN.md#batched-ntt-shake-measurements) · [`4thg compare`](../docs/benchmark.zh-CN.md#compare-builds-and-spends) | [FIPS 204 签名器](ml-dsa/docs/sdk.zh-CN.md#quickstart) |
 
-当前版本链接指向各项目的发布清单，包含固定构建、夹具和回放命令。[BLS12-381](groth16-bls12-381/versions/index.json)、[Lamport OTS](lamport-ots/versions/index.json) 和 [P2PKH-SM2](p2pkh-sm2/versions/index.json) 的索引还列出下一轮候选版。[ML-DSA 版本索引](ml-dsa/versions/index.json)保留完整版本历史。[P2PKH-R1](p2pkh-r1/versions/index.json) 和 [P2PKH-SM2](p2pkh-sm2/versions/index.json) 的索引另行记录钱包 SDK 默认版。
+版本列取自各项目 `versions/index.json` 的 `current`。点击版本号可查看该发布版固定的构建与回放命令。接入钱包时，请查 SDK 指南与索引中的 `sdk_default`（如有）。例如，P2PKH-R1 当前版为 v0.8.0，SDK 默认版为 v0.2.0。P2PKH-SM2 分别为 v1.11.0 和 v1.0.0。ML-DSA 当前发布版及钱包默认版均为 v0.24.0，开发指南还记录了尚未发布的 TP4 实验。[P2PKH-R1 索引](p2pkh-r1/versions/index.json) · [P2PKH-SM2 索引](p2pkh-sm2/versions/index.json) · [ML-DSA 索引](ml-dsa/versions/index.json) · [ML-DSA 实验](ml-dsa/docs/developer.zh-CN.md#验证与测量)
 
 ## 交易测试
 
-交易测试入口构造并验证付款及工作流的完整交易。付款例子覆盖入金、周转和退出，Deferred R1 另含带赞助输入的激活。PELS 计数器连续递增两次，串行工作流分别走 BIP143 ALL 与 OTDA ALL，证明计数器走直接 Script 后端。各 Groth16 项目提供各自的交易复验。[交易测试入口](../tests/project_transactions.py) · [BLS12-377 回放](groth16-bls12-377/docs/verification.zh-CN.md) · [BLS12-381 回放](groth16-bls12-381/docs/verification.zh-CN.md) · [BN254 回放](groth16-bn254/docs/verification.zh-CN.md) · [BW6-761 复验](groth16-bw6-761/docs/verification.zh-CN.md)
+通用脚本覆盖 8 个付款项目和 3 个工作流或计数器项目。不带参数会运行全部 11 个项目。用 `--help` 查看支持的目录名，或传入一个目录名运行单项回放。固定版本的 chain-gang Python 绑定与签名依赖需安装到同一个 Python 环境。ML-DSA 用例需要 OpenSSL 3.5 或以上。[交易脚本与夹具选择](../tests/project_transactions.py)
 
-在仓库根目录运行。Python 环境需装有 chain-gang、`ecdsa`、`coincurve` 和 `cryptography`。ML-DSA 测试签名器需要 OpenSSL 3.5 或以上。命令末尾可加项目目录名，只执行该项目。
+从仓库根目录运行。
 
 ```sh
+python -m pip install ecdsa coincurve cryptography -r tools/requirements-chronicle.txt
+PYTHONPATH=src:. python tests/project_transactions.py --help
 PYTHONPATH=src:. python tests/project_transactions.py
-bash tools/verify_node.sh -- python tests/project_transactions.py
+bash tools/verify_node.sh -- python tests/project_transactions.py workflow-examples
 ```
 
-第一条命令使用 chain-gang，第二条还会向 BSV Node 提供明确的上一输出并逐输入验证。每笔成功交易都会保留原见证、改动锁定时间并验证拒绝。两个计数器项目还会对错误后继或终端输出重新构造见证并验证拒绝。输出包含交易 ID 和序列化大小。P2PKH-P384 提供独立的项目包验收和 SDK 复放命令。 [P-384 复现方法](p2pkh-p384/README.zh-CN.md#复现方法)
+付款夹具覆盖 BIP143 ALL 入金、周转和退出。Deferred R1 还用赞助输入将紧凑承诺激活为完整锁。串行工作流同时覆盖 BIP143 ALL 和 Chronicle OTDA ALL。PELS 连续递增两次，证明计数器走直接 Script 后端。脚本输出交易 ID 和序列化字节数，验证保留原见证并改动锁定时间的交易会被拒绝，也验证为错误后继或终端输出重建见证后仍无法通过对应的计数器规则。
+
+节点启动脚本额外调用 BSV Node 1.2.3 的 `verifyscript` RPC，传入合成入金夹具的明确前序输出，逐输入验证 Script。需要 regtest 入块证据或指定发布版的验证覆盖时，请运行各项目的独立复验入口。[节点与回放环境](../docs/infrastructure.md)
+
+| 项目 | 独立复验 |
+| --- | --- |
+| P2PK-R1 和 P2PKH-P384 | [P2PK-R1 发布版回放](p2pk-r1/README.zh-CN.md#复现方法) · [P-384 项目包与 SDK 检查](p2pkh-p384/README.zh-CN.md#复现方法) |
+| Groth16 | [BLS12-377](groth16-bls12-377/docs/verification.zh-CN.md) · [BLS12-381](groth16-bls12-381/docs/verification.zh-CN.md) · [BN254](groth16-bn254/docs/verification.zh-CN.md) · [BW6-761](groth16-bw6-761/docs/verification.zh-CN.md) |
+| STARK | [Winterfell BLAKE3](stark-counter/docs/verification.zh-CN.md) · [Winterfell SHA-256](stark-winterfell-sha256/docs/verification.zh-CN.md) · [Plonky3](plonky3-stark-verifier/README.zh-CN.md#复现方法) · [Goldilocks](goldilocks-stark-verifier/README.zh-CN.md#复现方法) |
+| 证明计数器的 Groth16 路径 | [电路构建与带资金的证明回放](proof-counter/README.zh-CN.md#复现方法) |
 
 ## 项目工作区
 
