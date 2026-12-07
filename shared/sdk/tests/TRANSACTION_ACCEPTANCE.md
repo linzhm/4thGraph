@@ -17,7 +17,7 @@ Use equivalent business payloads and the same stated funding and fee assumptions
 | m → n | Use the same construction contract and report the actual adapter's supported limits. |
 | Burn | Check the direct parent, authorization, burned units and any token change output. |
 
-The metadata-only negative test rejects a missing predecessor output commitment before calling the adapter. It records fixture eligibility; it does not establish a Script result.
+The synthetic freeze step checks fixture metadata for predecessor output coverage before constructing its candidate. On the protocol path, the adapter checks actual predecessor evidence under its own rules. Script verification is a separate acceptance result.
 
 ## Recursive acceptance
 
@@ -43,4 +43,6 @@ Coloroot's original CR03 artifact is not available in the published source. Its 
 
 From the repository root run `PYTHONPATH=src:. python3 -B shared/sdk/tests/foundry_transactions.py` and `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:. python3 -m unittest discover -s shared/sdk/tests -v`. Token quantities and output coverage are fixture metadata, and inert placeholder locks do not encode protocol amounts. Parent raw transactions reused across shapes may have different fixture quantities.
 
-The optional `run_protocol_case` hand-off passes only the abstract operation and unit shape to the protocol-owned request builder. It never substitutes the synthetic parents or output scripts. It returns `result_returned` with the original native result, leaving protocol-specific assertions to the caller. A returned result is not an acceptance pass. A local cross-check using the current Charter Two-Slot adapter produced `unsupported` for transfer/prepare before invoking the request builder; an absent adapter produced `adapter_not_provided`.
+Both entry points check that participants have unique identifiers, token slot indexes are contiguous, and integer token units balance. With an adapter supplied, `run_protocol_case` reports `invalid_scenario` before building a request when a case fails those checks. It passes the operation, amounts in slot order, and each participant's input and output slots to the protocol-owned builder. That builder supplies the actual transactions and protocol evidence. The runner returns `result_returned` with the original native result for the caller to check against its acceptance criteria. The Charter Two-Slot cross-check reported `unsupported` for transfer/prepare. An absent adapter reports `adapter_not_provided`.
+
+For larger synthetic shapes, pass a budget in satoshis with `freeze(scenario, sponsor_sats=...)`. The candidate and its measurements record that amount. The default uses 1,000,000 satoshis and a fixed fee of 500 satoshis. Compare synthetic sizes using the same budget and fee.

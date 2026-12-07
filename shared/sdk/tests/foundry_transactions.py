@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 
-from fourthgraph.bsv.transaction import Input, Output, Transaction
+from fourthgraph.bsv.transaction import MAX_MONEY, Input, Output, Transaction
 from shared.token_foundry import Operation, Phase, UnsupportedCapability
 
 
@@ -60,6 +60,7 @@ class FrozenCandidate:
     sources: tuple[Source, ...]
     destinations: tuple[Destination, ...]
     fee_sats: int
+    sponsor_sats: int
 
 
 def _split(total, n):
@@ -101,32 +102,60 @@ def burn_scenario():
     return Scenario("burn", Operation.BURN, (Contribution("owner", (source,)),), burned=TOTAL_UNITS)
 
 
-def freeze(scenario):
-    """Freeze a candidate after ordering contributed positions and checking metadata."""
+def _ordered_slots(scenario: Scenario) -> tuple[tuple[Source, ...], tuple[Destination, ...]]:
+    """Validate the shared case without consulting transaction bytes or commitments."""
+    if scenario.operation not in (Operation.ISSUE, Operation.TRANSFER, Operation.BURN):
+        raise FixtureError("expected an issue, transfer or burn scenario")
     names = [part.participant for part in scenario.contributions]
-    if any(not name for name in names) or len(set(names)) != len(names):
-        raise FixtureError("participants must have unique names")
-    sources = tuple(sorted((source for part in scenario.contributions for source in part.sources), key=lambda x: x.index))
-    destinations = tuple(sorted((dest for part in scenario.contributions for dest in part.destinations), key=lambda x: x.index))
-    if [x.index for x in sources] != list(range(len(sources))) or [x.index for x in destinations] != list(range(len(destinations))):
-        raise FixtureError("positions must be unique and contiguous")
+    if any(not isinstance(name, str) or not name for name in names) or len(set(names)) != len(names):
+        raise FixtureError("participants must have nonempty, unique names")
+    source_slots = tuple(source for part in scenario.contributions for source in part.sources)
+    destination_slots = tuple(dest for part in scenario.contributions for dest in part.destinations)
+    for slots in (source_slots, destination_slots):
+        positions = [slot.index for slot in slots]
+        if any(type(index) is not int for index in positions) or set(positions) != set(range(len(slots))):
+            raise FixtureError("positions must be unique and contiguous")
+        if any(type(slot.units) is not int or slot.units <= 0 for slot in slots):
+            raise FixtureError("token units must be positive integers")
+
+    minted, burned = scenario.minted, scenario.burned
+    if any(type(units) is not int or units < 0 for units in (minted, burned)):
+        raise FixtureError("minted and burned units must be nonnegative integers")
+    if sum(slot.units for slot in source_slots) + minted != sum(slot.units for slot in destination_slots) + burned:
+        raise FixtureError("token units must balance")
+    return (
+        tuple(sorted(source_slots, key=lambda slot: slot.index)),
+        tuple(sorted(destination_slots, key=lambda slot: slot.index)),
+    )
+
+
+def freeze(scenario: Scenario, *, sponsor_sats: int = SPONSOR_SATS) -> FrozenCandidate:
+    """Build an unsigned synthetic candidate using the declared sponsor budget."""
+    sources, destinations = _ordered_slots(scenario)
     if any(source.output_coverage != "all_outputs" for source in sources):
         raise FixtureError("missing output commitment in fixture metadata")
     if any(source.vout < 0 or source.vout >= len(source.parent.outputs) for source in sources):
         raise FixtureError("parent output does not exist")
-    if any(x.units <= 0 for x in sources) or any(x.units <= 0 for x in destinations):
-        raise FixtureError("token units must be positive")
-    if scenario.minted < 0 or scenario.burned < 0 or sum(x.units for x in sources) + scenario.minted != sum(x.units for x in destinations) + scenario.burned:
-        raise FixtureError("token units must balance")
     inputs = tuple(Input(source.parent.txid_wire(), source.vout) for source in sources)
     if len({item.outpoint() for item in inputs}) != len(inputs):
         raise FixtureError("duplicate source outpoint")
-    sponsor = Input(sha256(b'foundry-sponsor').digest(), 0)
-    change = SPONSOR_SATS + sum(source.parent.outputs[source.vout].value for source in sources) - sum(dest.output.value for dest in destinations) - FEE_SATS
+
+    if type(sponsor_sats) is not int or not 0 <= sponsor_sats <= MAX_MONEY:
+        raise FixtureError("invalid synthetic sponsor budget")
+    source_sats = sum(source.parent.outputs[source.vout].value for source in sources)
+    output_sats = sum(dest.output.value for dest in destinations)
+    change = sponsor_sats + source_sats - output_sats - FEE_SATS
     if change < 0:
         raise FixtureError("insufficient synthetic sponsor")
-    candidate = Transaction(inputs + (sponsor,), tuple(x.output for x in destinations) + (Output(change, _placeholder('change', 0)),))
-    return FrozenCandidate(scenario, candidate, sources, destinations, FEE_SATS)
+    if change > MAX_MONEY:
+        raise FixtureError("synthetic change exceeds the amount limit")
+    sponsor_tag = b"foundry-sponsor"
+    if sponsor_sats != SPONSOR_SATS:
+        sponsor_tag += sponsor_sats.to_bytes(8, "little")
+    sponsor = Input(sha256(sponsor_tag).digest(), 0)
+    outputs = tuple(dest.output for dest in destinations) + (Output(change, _placeholder("change", 0)),)
+    candidate = Transaction(inputs + (sponsor,), outputs)
+    return FrozenCandidate(scenario, candidate, sources, destinations, FEE_SATS, sponsor_sats)
 
 
 def prepare_adapter(candidate, adapter, request_for):
@@ -136,6 +165,14 @@ def prepare_adapter(candidate, adapter, request_for):
         raise UnsupportedCapability(f"unsupported token capability: {key[0]}/{key[1]}")
     return adapter.dispatch(*key, request_for(candidate))
 
+
+@dataclass(frozen=True)
+class ParticipantSlots:
+    """The abstract token slots contributed by one participant."""
+
+    participant: str
+    input_slots: tuple[int, ...]
+    output_slots: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -148,26 +185,38 @@ class ProtocolCase:
     output_units: tuple[int, ...]
     minted: int
     burned: int
+    participants: tuple[ParticipantSlots, ...]
 
 
 def run_protocol_case(adapter, scenario, request_for):
     """Dispatch an adapter request built from a shape, retaining the native result.
 
     The callback supplies the protocol's own transaction and evidence. It receives
-    quantities only, with no synthetic parents, outpoints, scripts or candidate.
+    amounts and participant slots with no synthetic parents, scripts or candidate.
     """
     if adapter is None:
         return {"status": "adapter_not_provided"}
     try:
-        if scenario.operation not in (Operation.ISSUE, Operation.TRANSFER, Operation.BURN):
-            raise ValueError("expected an issue, transfer or burn scenario")
-        key = (scenario.operation, Phase.PREPARE)
+        sources, destinations = _ordered_slots(scenario)
+    except FixtureError as error:
+        return {"status": "invalid_scenario", "detail": str(error)}
+
+    key = (scenario.operation, Phase.PREPARE)
+    try:
         if key not in adapter.capabilities:
             return {"status": "unsupported"}
-        sources = sorted((s for part in scenario.contributions for s in part.sources), key=lambda s: s.index)
-        destinations = sorted((d for part in scenario.contributions for d in part.destinations), key=lambda d: d.index)
-        shape = ProtocolCase(scenario.name, scenario.operation, tuple(s.units for s in sources),
-                             tuple(d.units for d in destinations), scenario.minted, scenario.burned)
+        participants = tuple(
+            ParticipantSlots(
+                part.participant,
+                tuple(sorted(source.index for source in part.sources)),
+                tuple(sorted(dest.index for dest in part.destinations)),
+            )
+            for part in sorted(scenario.contributions, key=lambda part: part.participant)
+        )
+        shape = ProtocolCase(
+            scenario.name, scenario.operation, tuple(source.units for source in sources),
+            tuple(dest.units for dest in destinations), scenario.minted, scenario.burned, participants,
+        )
         request = request_for(shape)
     except Exception as error:
         return {"status": "infrastructure_error", "error_type": type(error).__name__, "detail": str(error)}
@@ -195,6 +244,7 @@ def measure(candidate):
         "minted_units": candidate.scenario.minted,
         "burned_units": candidate.scenario.burned,
         "fee_sats": candidate.fee_sats,
+        "sponsor_sats": candidate.sponsor_sats,
         "unsigned_candidate_bytes": len(raw),
         "input_bytes": sum(len(x.serialize()) for x in tx.inputs),
         "output_bytes": sum(len(x.serialize()) for x in tx.outputs),

@@ -119,3 +119,68 @@ class FoundryProtocolCaseTests(TestCase):
             self.assertEqual(result["status"], "infrastructure_error")
             self.assertEqual(result["error_type"], "ValueError")
             self.assertEqual(result["detail"], "sample failure")
+
+
+class FoundryScenarioRegressionTests(TestCase):
+    def test_large_shape_uses_explicit_sponsor_budget(self):
+        scenario = transfer_scenario(1, 101)
+        with self.assertRaisesRegex(FixtureError, "sponsor"):
+            freeze(scenario)
+        candidate = freeze(scenario, sponsor_sats=2_000_000)
+        self.assertEqual(len(candidate.sources), 1)
+        self.assertEqual(len(candidate.destinations), 101)
+        self.assertEqual(candidate.sponsor_sats, 2_000_000)
+        self.assertEqual(measure(candidate)["sponsor_sats"], 2_000_000)
+        source_sats = sum(source.parent.outputs[source.vout].value for source in candidate.sources)
+        spent_sats = sum(output.value for output in candidate.transaction.outputs)
+        self.assertEqual(candidate.sponsor_sats + source_sats - spent_sats, FEE_SATS)
+
+    def test_participant_slots_stay_bound_and_are_order_independent(self):
+        scenario = transfer_scenario(2, 2)
+        first_input, second_input, first_output, second_output = scenario.contributions
+        alice = Contribution("alice", first_input.sources, second_output.destinations)
+        bob = Contribution("bob", second_input.sources, first_output.destinations)
+        scenario = replace(scenario, contributions=(bob, alice))
+        received = []
+        adapter = Adapter(PIN, PIN, {(Operation.TRANSFER, Phase.PREPARE):
+                                    lambda request: received.append(request) or {"status": "recorded"}})
+        def project(shape):
+            return {"shape": shape}
+        result = run_protocol_case(adapter, scenario, project)
+        self.assertEqual(result["status"], "result_returned")
+        shape = received[-1]["shape"]
+        self.assertEqual(shape.input_units, (6000, 6000))
+        self.assertEqual(shape.output_units, (6000, 6000))
+        self.assertEqual([(p.participant, p.input_slots, p.output_slots) for p in shape.participants],
+                         [("alice", (0,), (1,)), ("bob", (1,), (0,))])
+        self.assertFalse(hasattr(shape.participants[0], "parent"))
+        reversed_scenario = replace(scenario, contributions=tuple(reversed(scenario.contributions)))
+        self.assertEqual(run_protocol_case(adapter, reversed_scenario, project)["status"], "result_returned")
+        self.assertEqual(received[-1]["shape"], shape)
+
+    def test_invalid_shape_never_calls_request_builder_or_adapter(self):
+        scenario = transfer_scenario(2, 1)
+        first, second, output = scenario.contributions
+        inputs = first.sources[0], second.sources[0]
+        output_item = output.destinations[0]
+        invalid_scenarios = {
+            "empty participant": replace(scenario, contributions=(replace(first, participant=""), second, output)),
+            "duplicate participant": replace(scenario, contributions=(first, replace(second, participant=first.participant), output)),
+            "duplicate input slot": replace(scenario, contributions=(first, replace(second, sources=(replace(inputs[1], index=0),)), output)),
+            "missing input slot": replace(scenario, contributions=(first, replace(second, sources=(replace(inputs[1], index=2),)), output)),
+            "missing output slot": replace(scenario, contributions=(first, second, replace(output, destinations=(replace(output_item, index=1),)))),
+            "zero units": replace(scenario, contributions=(replace(first, sources=(replace(inputs[0], units=0),)), second, output)),
+            "fractional units": replace(scenario, contributions=(replace(first, sources=(replace(inputs[0], units=1.5),)), second, output)),
+            "boolean units": replace(scenario, contributions=(replace(first, sources=(replace(inputs[0], units=True),)), second, output)),
+            "unbalanced": replace(scenario, contributions=(first, second, replace(output, destinations=(replace(output_item, units=1),)))),
+            "negative minted": replace(scenario, minted=-1),
+        }
+        def forbidden(_):
+            self.fail("invalid shape must stop before callback or handler")
+        adapter = Adapter(PIN, PIN, {(Operation.TRANSFER, Phase.PREPARE): forbidden})
+        for label, invalid in invalid_scenarios.items():
+            with self.subTest(label=label):
+                with self.assertRaises(FixtureError):
+                    freeze(invalid)
+                result = run_protocol_case(adapter, invalid, forbidden)
+                self.assertEqual(result["status"], "invalid_scenario")
