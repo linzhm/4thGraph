@@ -33,20 +33,31 @@
 | [WOTS+](wots-plus/README.md) | [v0.12.0](wots-plus/versions/v0.12.0/manifest.json) | Build the compact Winternitz lock and replay its OTDA reconstruction | [One-time signer](wots-plus/docs/sdk.en.md#quickstart) |
 | [Pure ML-DSA](ml-dsa/README.md) | [v0.24.0](ml-dsa/versions/v0.24.0/manifest.json) | Build BSV payment templates, a WASM verifier and its ABI from Forth in one command. Replay ML-DSA-44, 65, and 87 with BIP143 and Chronicle OTDA. [Measurements](ml-dsa/docs/developer.en.md#batched-ntt-shake-measurements) · [`4thg compare`](../docs/benchmark.md#compare-builds-and-spends) | [FIPS 204 signer](ml-dsa/docs/sdk.en.md#quickstart) |
 
-The current-version links open each project's release manifest with the pinned build, fixtures and replay commands. The version indexes for [BLS12-381](groth16-bls12-381/versions/index.json), [Lamport OTS](lamport-ots/versions/index.json) and [P2PKH-SM2](p2pkh-sm2/versions/index.json) also list their next candidates. The [ML-DSA index](ml-dsa/versions/index.json) retains the full version history. [P2PKH-R1](p2pkh-r1/versions/index.json) and [P2PKH-SM2](p2pkh-sm2/versions/index.json) record their separate wallet SDK defaults.
+The version column follows `current` in each project's `versions/index.json`. Open the linked release manifest for its pinned build and replay commands. When integrating a wallet, check the SDK guide and `sdk_default` where present. For example, P2PKH-R1 lists v0.8.0 as current and v0.2.0 as the SDK default, while P2PKH-SM2 lists v1.11.0 and v1.0.0 respectively. The ML-DSA release and wallet default are v0.24.0. The developer guide also records the unreleased TP4 experiment. [P2PKH-R1 index](p2pkh-r1/versions/index.json) · [P2PKH-SM2 index](p2pkh-sm2/versions/index.json) · [ML-DSA index](ml-dsa/versions/index.json) · [ML-DSA experiments](ml-dsa/docs/developer.en.md#validation-and-measurements)
 
 ## Transaction tests
 
-The transaction runner builds and validates complete payment and workflow transactions. Payment examples cover funding, turnover, and exit. Deferred R1 also covers activation with a sponsor input. The PELS counter advances twice, the serial workflow runs in both BIP143 ALL and OTDA ALL, and the proof counter spends through its direct Script backend. The Groth16 projects provide their own transaction replays. [Transaction runner](../tests/project_transactions.py) · [BLS12-377 replay](groth16-bls12-377/docs/verification.en.md) · [BLS12-381 replay](groth16-bls12-381/docs/verification.en.md) · [BN254 replay](groth16-bn254/docs/verification.en.md) · [BW6-761 replay](groth16-bw6-761/docs/verification.en.md)
+The shared runner covers eight payment projects and three workflow or counter projects. With no argument it runs all 11. Use `--help` for the supported project names or pass one name to replay a single project. Install the pinned chain-gang Python binding and the signing dependencies in the same Python environment. The ML-DSA examples require OpenSSL 3.5 or later. [Runner and fixture selection](../tests/project_transactions.py)
 
-From the repository root, use a Python environment with chain-gang, `ecdsa`, `coincurve` and `cryptography`. The ML-DSA fixture signer requires OpenSSL 3.5 or later. Pass a project directory name to run just that project.
+From the repository root:
 
 ```sh
+python -m pip install ecdsa coincurve cryptography -r tools/requirements-chronicle.txt
+PYTHONPATH=src:. python tests/project_transactions.py --help
 PYTHONPATH=src:. python tests/project_transactions.py
-bash tools/verify_node.sh -- python tests/project_transactions.py
+bash tools/verify_node.sh -- python tests/project_transactions.py workflow-examples
 ```
 
-The first command uses chain-gang. The second also checks each input with BSV Node using explicit previous outputs. Each successful transaction has a corresponding rejection test that changes locktime while retaining the original witness. The counter tests also construct incorrect successor or terminal outputs and rebuild the witness. The runner prints each transaction ID and serialized size. P2PKH-P384 has its own project-contract and SDK replay commands. [P-384 verification](p2pkh-p384/README.md#reproduce-the-checks)
+The payment fixtures cover BIP143 ALL funding, turnover and exit. Deferred R1 also activates its compact commitments into full locks with a sponsor input. The serial workflow exercises both BIP143 ALL and Chronicle OTDA ALL. PELS advances twice, and the proof counter uses the direct Script backend. The runner reports transaction IDs and serialized byte counts. It checks that changing locktime with the original witness causes rejection and that rebuilding the witness for an incorrect successor or terminal output still fails the applicable counter rule.
+
+The launcher adds BSV Node 1.2.3 Script verification with explicit previous outputs. It runs the example against synthetic funding fixtures using the node's `verifyscript` RPC. For mined regtest evidence or release-specific coverage, follow the project's own verification instructions. [Node and replay infrastructure](../docs/infrastructure.md)
+
+| Projects | Dedicated checks |
+| --- | --- |
+| P2PK-R1 and P2PKH-P384 | [P2PK-R1 release replay](p2pk-r1/README.md#reproduce-the-checks) · [P-384 project and SDK checks](p2pkh-p384/README.md#reproduce-the-checks) |
+| Groth16 | [BLS12-377](groth16-bls12-377/docs/verification.en.md) · [BLS12-381](groth16-bls12-381/docs/verification.en.md) · [BN254](groth16-bn254/docs/verification.en.md) · [BW6-761](groth16-bw6-761/docs/verification.en.md) |
+| STARK | [Winterfell BLAKE3](stark-counter/docs/verification.en.md) · [Winterfell SHA-256](stark-winterfell-sha256/docs/verification.en.md) · [Plonky3](plonky3-stark-verifier/README.md#reproduce-the-checks) · [Goldilocks](goldilocks-stark-verifier/README.md#reproduce-the-checks) |
+| Proof counter with Groth16 | [Circuit build and funded proof replay](proof-counter/README.md#reproduce-the-checks) |
 
 ## Project workspaces
 
