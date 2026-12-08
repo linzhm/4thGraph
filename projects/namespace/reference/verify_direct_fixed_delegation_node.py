@@ -15,6 +15,8 @@ from verify_direct_fixed_delivery_node import allocate_path, confirm, deliver_mo
 from verify_direct_fixed_lifecycle_node import RENEW_PAYMENT, TRANSITION_FEE, confirm_transition
 from verify_node import node
 
+MAX_CHILD_RECORDS_BYTES = 64 * 1024
+
 
 def _record(relative, kind, value):
     return {"key": {"relative": relative, "kind": kind}, "value": value}
@@ -34,10 +36,27 @@ def _zone(command, records):
     return zone_root(json.loads(result.stdout)["zone"])
 
 
-def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out):
+def _read_child_records(path):
+    with path.open("rb") as source:
+        raw = source.read(MAX_CHILD_RECORDS_BYTES + 1)
+    if len(raw) > MAX_CHILD_RECORDS_BYTES:
+        raise ValueError("child records exceed the fixture input limit")
+    records = json.loads(raw.decode("utf-8"))
+    if (type(records) is not list or not any(
+            type(record) is dict and record.get("key") == {"relative": "@", "kind": "YNSOFFLINE"}
+            and type(record.get("value")) is str for record in records
+    )):
+        raise ValueError("expected a JSON record array with the child's apex YNSOFFLINE policy")
+    return records
+
+
+def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
+             signed_records=None, transfer_child=False):
+    if transfer_child and signed_records is None:
+        raise ValueError("the optional child transfer requires signed child records")
     events = {}
     parent_initial = [_record("www", "A", "192.0.2.45")]
-    child_records = [_record("api", "A", "192.0.2.47")]
+    child_records = [_record("api", "A", "192.0.2.47")] if signed_records is None else signed_records
     parent = deliver_mo(rpc, version, winner_zone_root=_zone(zone_command, parent_initial), events=events)
     rows = parent.report["confirmed"].copy()
     settled_parent = rows[-1]
@@ -45,9 +64,11 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out):
 
     # The child root is an ordinary Path root. Its authority comes from the
     # authenticated parent Zone cut, not from this transaction's funding edge.
+    transition_funding = (TRANSITION_FEE, TRANSITION_FEE, TRANSITION_FEE + RENEW_PAYMENT, TRANSITION_FEE)
+    if transfer_child:
+        transition_funding += (TRANSITION_FEE,)
     child_root = fund_path(parent.policy, parent.path, parent.root, len(parent.root.outputs) - 1, "pay",
-                           extra_funding=(TRANSITION_FEE, TRANSITION_FEE, TRANSITION_FEE + RENEW_PAYMENT,
-                                          TRANSITION_FEE))
+                           extra_funding=transition_funding)
     rows.append(confirm(rpc, parent.address, "child_root", child_root, (parent.root,), events=events))
     child_free, child_path_rows = allocate_path(rpc, parent.address, parent.policy, parent.path, child_root, "pay",
                                                events=events, prefix="child_")
@@ -99,18 +120,27 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out):
         prefix="parent_post_", zone=_zone(zone_command, parent_current),
     )
     rows.append(post_update)
+    views = {"settlement": _view(settled_parent), "delegated": _view(settled_child),
+             "renewed": _view(renewal), "current": _view(post_update)}
+    if transfer_child:
+        child_endpoint, child_transfer = confirm_transition(
+            rpc, parent.address, parent.policy, child_endpoint, child_root, 11,
+            action="transfer", signer=child_winner, settlement_height=settled_child["height"],
+            events=events, prefix="child_", owner=_key(13)[2],
+        )
+        rows.append(child_transfer)
+        views["child_transfer"] = _view(child_transfer)
     parent_expiry = post_update["lease_expiry_height"]
-    if not post_update["height"] < parent_expiry < renewal["lease_expiry_height"]:
+    last_height = rows[-1]["height"]
+    if not last_height < parent_expiry < renewal["lease_expiry_height"]:
         raise ValueError("fixture must reach parent expiry while the renewed child is live")
-    expiry_tip = mine(rpc, parent.address, parent_expiry - post_update["height"])
+    expiry_tip = mine(rpc, parent.address, parent_expiry - last_height)
     for endpoint in (parent_endpoint, child_endpoint):
         coin = json.loads(rpc("gettxout", endpoint.txid(), 0, "false") or "null")
         if coin is None or coin["bestblock"] != expiry_tip:
             raise ValueError("both final outpoints must remain unspent at parent expiry")
 
-    views = {"settlement": _view(settled_parent), "delegated": _view(settled_child),
-             "renewed": _view(renewal), "current": _view(post_update),
-             "expiry": {"target": expiry_tip, "height": parent_expiry}}
+    views["expiry"] = {"target": expiry_tip, "height": parent_expiry}
     routes = {
         "parent": {"label": "mo", "root_outpoint": _outpoint(parent.root),
                    "settlement_outpoint": _outpoint(parent.settled), "lease_outpoint": _outpoint(parent_endpoint),
@@ -123,7 +153,7 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out):
              "parent_current": parent_current, "child": child_records}
     archived = export_delegation(rpc, evidence, view_out, genesis=parent.report["chain"],
                                  checkpoint=parent.checkpoint, rows=rows, events=events,
-                                 views=views, routes=routes, zones=zones)
+                                 views=views, routes=routes, zones=zones, signed=signed_records is not None)
     return {**parent.report, "confirmed": rows, "routes": routes, "zones": zones, "evidence": archived}
 
 
@@ -131,12 +161,20 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--zone-command", required=True, help="argv string for the fixture Zone root builder")
     parser.add_argument("--child-rules", type=zone_root, required=True, help="approved child rule digest")
+    parser.add_argument("--child-records", type=Path, help="JSON record array with the child's apex YNSOFFLINE policy")
+    parser.add_argument("--transfer-child", action="store_true", help="transfer the signed child Lease at H126")
     parser.add_argument("--export-evidence", type=Path, required=True, help="new delegated evidence file")
     parser.add_argument("--export-view", type=Path, required=True, help="new independent view file")
     args = parser.parse_args()
     command = shlex.split(args.zone_command)
     if not command:
         parser.error("provide a Zone root command")
+    if args.transfer_child and args.child_records is None:
+        parser.error("--transfer-child requires --child-records")
+    try:
+        signed_records = None if args.child_records is None else _read_child_records(args.child_records)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     if args.export_evidence.resolve() == args.export_view.resolve():
         parser.error("evidence and view must use separate files")
     for output in (args.export_evidence, args.export_view):
@@ -145,7 +183,8 @@ def main():
     with TemporaryDirectory(prefix="namespace-delegation-node-") as directory:
         with node(Path(directory).resolve()) as (rpc, version):
             report = exercise(rpc, version, zone_command=command, child_rules=args.child_rules,
-                              evidence=args.export_evidence, view_out=args.export_view)
+                              evidence=args.export_evidence, view_out=args.export_view,
+                              signed_records=signed_records, transfer_child=args.transfer_child)
             print(json.dumps(report, indent=2))
 
 
