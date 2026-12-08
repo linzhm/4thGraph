@@ -4,10 +4,14 @@ title:
   en: Namespace
   zh-CN: 命名空间
 summary:
-  en: The 4thGraph home for YNS transaction contracts and project WASM adapters. It provides experimental character Path
-    allocation and direct-pay BID alongside a fixed-slot auction and Lease reference.
-  zh-CN: YNS 的交易合约和项目 WASM 适配器在此维护。本项目包含字符 Path 分配和逐轮直付 BID 实验，以及固定槽位竞价与 Lease 参考夹具。
+  en: Namespace maintains the YNS transaction contracts and WASM adapters in 4thGraph. The direct-pay regtest follows a
+    character Path from the approved root through OPEN, BID and Lease delivery.
+  zh-CN: Namespace 在 4thGraph 中维护 YNS 的交易合约和 WASM 适配器。直付竞价 regtest 从经批准的根沿字符 Path 分配名称，经过开拍、加价和结算交付 Lease。
 entry_points:
+- name: reference/verify_direct_fixed_delivery_node.py
+  description:
+    en: Mine the Path, OPEN, minimum 1/16 BID and Lease delivery. Export replay evidence and a separate node view.
+    zh-CN: 挖出字符 Path、OPEN、最低 1/16 BID 和 Lease 交付，并分别导出回放证据和节点视图。
 - name: reference/build_character_path.py
   description:
     en: Build the character Path WASM bundle with the fixture's exact Free output.
@@ -16,10 +20,6 @@ entry_points:
   description:
     en: Build the fixed-gate direct-pay BID WASM bundle.
     zh-CN: 构建固定结算门槛的逐轮直付 BID WASM 包。
-- name: reference/build.py
-  description:
-    en: Build the fixed-slot paired-auction and persistent Lease WASM bundles.
-    zh-CN: 构建固定槽位竞价和持久 Lease 的 WASM 包。
 - name: reference/verify_character_path_wasm_node.py
   description:
     en: Check Path WASM witnesses on an isolated BSV node with explicit previous outputs.
@@ -28,22 +28,6 @@ entry_points:
   description:
     en: Check direct-pay BID WASM witnesses against archived inputs on an isolated BSV node.
     zh-CN: 在隔离 BSV 节点上用归档输入检查直付 BID WASM 见证。
-- name: reference/verify_direct_fixed_delivery_node.py
-  description:
-    en: Mine the same-policy character Path, OPEN, minimum 1/16 BID and Lease delivery.
-    zh-CN: 挖出同一规则下的字符 Path、OPEN、最低 1/16 BID 及 Lease 交付。
-- name: reference/regtest.py
-  description:
-    en: Broadcast and mine the fixed-slot Root, OPEN, BID, SETTLE and Lease transitions.
-    zh-CN: 实际广播并挖出固定槽位 Root、OPEN、BID、SETTLE 及 Lease 后继。
-- name: reference/replay_auction.py
-  description:
-    en: Reconstruct archived BID and SETTLE transactions.
-    zh-CN: 重建归档 BID 和 SETTLE 交易。
-- name: reference/replay_lease.py
-  description:
-    en: Reconstruct synthetic Lease transitions.
-    zh-CN: 重建合成 Lease 转换。
 - name: reference/namespace_project/direct_fixed_bid.py
   description:
     en: Prepare a frozen direct-pay BID candidate and its funding digest in Python.
@@ -55,37 +39,37 @@ sections:
       creates the exact Free output approved by the policy. Branch flags let each character be allocated once per parent
       Path while leaving sibling branches open. [Character Path and WASM](docs/character-path-experiment.md).
     - A direct-pay BID requires at least `ceil(Q/16)` satoshis over the previous quote `Q`. It reimburses the preceding
-      bidder, distributes the increment, and creates the successor pair from the actual inputs. The experiment uses an
-      absolute earliest settlement height and has a mined regtest flow from Path to Lease. A public window measured
-      from confirmation remains open. [Direct-pay experiment](docs/direct-fixed-experiment.md).
-    - The fixed-slot fixture starts from Root and Free, forms a paired credential and bid state, and settles to a persistent
-      Lease. It uses a 10% minimum raise. Lease update, transfer and renewal use its fixed policy and test heights.
-      [Fixture scope](docs/migration.md) · [YNS product lifecycle](https://github.com/linzhm/YNS/issues/21).
+      bidder, distributes the increment and creates the successor pair from the actual inputs. SETTLE delivers a Lease
+      whose Zone root comes from the winning bid in the regtest. The fixture uses an absolute earliest settlement height.
+      The confirmation-relative bidding window is tracked separately. [Direct-pay experiment](docs/direct-fixed-experiment.md)
+      · [Public bidding window](https://github.com/linzhm/YNS/issues/26).
     zh-CN:
     - 字符 Path 消费一个 Path 输出，创建更新后的父路径和子路径。可注册的子路径同时创建规则批准的完整 Free 输出。分支标记让同一父路径的每个字符只分配一次，其他分支仍可继续分配。[字符 Path 和 WASM](docs/character-path-experiment.md)。
-    - 直付 BID 至少比前一报价 `Q` 增加 `ceil(Q/16)` 聪。它补偿上一位竞价者、分配新增价差，并根据实际输入创建后继配对。实验采用固定的绝对最早结算高度，字符分配到 Lease 交付已在 regtest 入块。按实际报价确认位置计算的公开窗口仍待完成。[直付实验](docs/direct-fixed-experiment.md)。
-    - 固定槽位夹具从 Root、Free 创建成对凭证与报价状态，最终交付持久 Lease。该夹具最低加价为 10%，Lease 更新、转让和续期沿用其固定策略及测试高度。[夹具范围](docs/migration.md) · [YNS 产品生命周期](https://github.com/linzhm/YNS/issues/21)。
+    - 直付 BID 至少比前一报价 `Q` 增加 `ceil(Q/16)` 聪。它补偿上一位竞价者、分配新增价差，并根据实际输入创建后继配对。regtest 中，SETTLE 交付的 Lease 绑定中标报价的 Zone 根。夹具采用固定的绝对最早结算高度。按实际确认位置计算的公开加价窗口由独立任务跟进。[直付实验](docs/direct-fixed-experiment.md) · [公开加价窗口](https://github.com/linzhm/YNS/issues/26)。
   reproduction:
     en:
-    - The [build and replay guide](docs/reproduction.md) covers the archived transactions and fresh fixed-slot regtest
-      lifecycle. The [Path guide](docs/character-path-experiment.md#path-wasm-experiment) and
-      [BID guide](docs/direct-fixed-experiment.md#project-wasm-bid-adapter) give WASM build and BSV script-check commands
-      with explicit previous outputs. No release has been selected.
-    - A separate [YNS regtest replay](https://github.com/linzhm/YNS/blob/cf5f8ef7283b49832a0a7e78ca85b796990237b1/docs/confirmed-character-path-open.md)
-      mined `Path root → m → mo → Free → OPEN` from a locally pinned test root. It checked that the confirmed OPEN
-      consumed the Free established by the Path proof, using the older 10% fixed-slot OPEN. Its scope ends at OPEN.
+    - Give the node runner the winning Zone root. The exporter writes confirmed transactions, inclusion proofs and
+      complete block coverage through the lease expiry, with headers and targets in a separate node-view file.
+      [Export replay inputs](docs/direct-fixed-experiment.md#export-replay-inputs-for-a-real-zone-commitment).
+    - The YNS regtest reuses the export through the shared Overlay resolver with the fixed direct-pay profile. It verifies
+      the `www.mo` record at delivery, reuses a same-view cache and switches from a stale provider to a mirror to verify expiry.
+      [YNS online replay and measurements](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay).
+    - The [Path guide](docs/character-path-experiment.md#path-wasm-experiment) and
+      [BID guide](docs/direct-fixed-experiment.md#project-wasm-bid-adapter) give WASM build and node script-check commands.
+      The [fixed-slot reference guide](docs/reproduction.md) covers separate archived auction and Lease fixtures.
     zh-CN:
-    - '[构建与回放指南](docs/reproduction.md)覆盖归档交易和本地固定槽位完整流程。[Path 指南](docs/character-path-experiment.md#path-wasm-experiment)与[BID 指南](docs/direct-fixed-experiment.md#project-wasm-bid-adapter)列出 WASM 构建和 BSV 脚本校验命令，脚本校验使用明确给定的前序输出。尚未选择发布版本。'
-    - '[YNS 的独立 regtest 回放](https://github.com/linzhm/YNS/blob/cf5f8ef7283b49832a0a7e78ca85b796990237b1/docs/confirmed-character-path-open.md)从本地固定的测试根挖出 `Path 根 → m → mo → Free → OPEN`，并验证已确认的 OPEN 消费了 Path 证明所绑定的 Free。该回放采用旧的 10% 固定槽位 OPEN，验证范围止于 OPEN。'
+    - 向节点运行器提供中标 Zone 根。导出材料包含已确认交易、入块证明和截至 Lease 到期的完整区块覆盖。区块头和目标区块也会写入独立的节点视图文件。[导出回放材料](docs/direct-fixed-experiment.md#export-replay-inputs-for-a-real-zone-commitment)。
+    - YNS 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规则，使用这份导出。它在交付视图验证 `www.mo` 的记录，复用同视图缓存，并从滞后的服务切换到镜像验证到期。[YNS 在线回放和实测](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay)。
+    - '[Path 指南](docs/character-path-experiment.md#path-wasm-experiment)和 [BID 指南](docs/direct-fixed-experiment.md#project-wasm-bid-adapter)列出 WASM 构建和节点脚本校验命令。[固定槽位参考指南](docs/reproduction.md)覆盖独立的归档竞价及 Lease 夹具。'
   integration:
     en:
     - The host approves the manifest and policy, freezes the candidate, and independently checks signing material.
-      The project WASM constructs policy witnesses through the 4thGraph project-contract ABI. The Path and BID adapters
-      use the low-level call with policy-specific context. The Path adapter also handles variable-length ScriptCode
-      offsets. [Common host support for dynamic state](https://github.com/linzhm/4thGraph/issues/386).
-    - The external wallet signs the approved funding digest and any required owner authorization. The included wallet
-      keys are public test fixtures. Name verification separately requires an approved namespace root, actual output
-      lineage and an independently selected chain view. [Parent delegation and resolution](https://github.com/linzhm/YNS/issues/75).
+      The project WASM constructs policy witnesses through the 4thGraph project-contract ABI. The external wallet signs
+      the approved funding digest and any owner authorization. The included wallet keys are public test fixtures.
+      [Common host support for dynamic state](https://github.com/linzhm/4thGraph/issues/386).
+    - YNS Overlay providers deliver evidence. The resolver approves the namespace root and chain view independently
+      of the provider, verifies the delivered Lease outpoint and checks the record against its Zone root.
+      [Parent delegation and resolution](https://github.com/linzhm/YNS/issues/75).
     zh-CN:
-    - 宿主批准清单和规则，冻结候选交易，并独立核对签名材料。项目 WASM 通过 4thGraph 项目合约 ABI 生成策略见证。Path 和 BID 适配器通过底层调用传入各自的规则上下文，Path 适配器另外处理随状态长度变化的 ScriptCode 偏移。[通用宿主的动态状态支持](https://github.com/linzhm/4thGraph/issues/386)。
-    - 外部钱包签署经批准的资金摘要及所需的持有人授权。项目附带的密钥公开且只用于测试。名称验证还需要经批准的命名空间根、实际输出来源链和独立选定的链视图。[父域委派和解析](https://github.com/linzhm/YNS/issues/75)。
+    - 宿主批准清单和规则，冻结候选交易并独立核对签名材料。项目 WASM 通过 4thGraph 项目合约 ABI 生成见证。外部钱包签署经批准的资金摘要及所需的持有人授权。项目附带的密钥公开且只用于测试。[通用宿主的动态状态支持](https://github.com/linzhm/4thGraph/issues/386)。
+    - YNS Overlay 服务交付证据。解析器独立于服务商批准命名空间根和链视图，核验实际交付的 Lease 出点，再依据该 Lease 承诺的 Zone 根核验记录。[父域委派和解析](https://github.com/linzhm/YNS/issues/75)。
