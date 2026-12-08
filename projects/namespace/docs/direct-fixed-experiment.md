@@ -93,6 +93,49 @@ uv run --no-project --python 3.12 --with cryptography==50.0.0 \
   python projects/namespace/reference/verify_direct_fixed_delivery_node.py
 ```
 
+### Export replay inputs for a real Zone commitment
+
+Build a Zone root with the consuming application, then give the runner its
+32-byte lowercase hex value as `ZONE_ROOT_HEX`. The fixture uses that root in
+the winning BID and the delivered Lease. Both output paths must be new files.
+
+```sh
+replay_dir=$(mktemp -d)
+uv run --no-project --python 3.12 --with cryptography==50.0.0 \
+  python projects/namespace/reference/verify_direct_fixed_delivery_node.py \
+  --winner-zone-root "$ZONE_ROOT_HEX" \
+  --evidence "$replay_dir/evidence.json" --view-out "$replay_dir/view.json" \
+  > "$replay_dir/receipt.json"
+```
+
+The `fourthgraph.namespace.direct-fixed-evidence/1` archive contains:
+
+- The regtest genesis, H101 checkpoint, root and Lease outpoints, linked
+  80-byte headers in height order, and transaction counts keyed by block hash.
+  `views.settlement` and `views.expiry` identify the H112 and H132 targets.
+- The six confirmed events, keyed by `root`, `path_m`, `path_mo`, `open`,
+  `bid` and `settle`. Each contains canonical transaction hex, the block hash,
+  zero-based position and display-order Merkle siblings. Duplicate-last
+  padding is implied by the corresponding transaction count.
+- Complete block transaction vectors from H112 through H132, including the
+  Lease creation block. Each contains the header hex and canonical transaction
+  hex in block order. For H112, use the first vector and the headers through
+  that target. For H132, use the full exported range.
+
+`--view-out` writes a separate `fourthgraph.namespace.direct-fixed-view/1`
+record with the node's genesis, checkpoint, root, headers, counts and named
+targets. A trusted fixture controller can keep it separately from the
+distributable evidence and decide what to approve. Agreement between the two
+files proves nothing about view selection by itself. An application must
+choose the root, policy and node view independently of the evidence provider,
+verify inclusions and complete coverage, and open the supplied Zone.
+
+The archive is a bounded local replay input. The runner limits it to 2 MiB,
+64 headers and 32 transactions per block. The receipt records its byte size
+and SHA-256. H132 tests the application boundary for the credited 20 blocks
+since actual settlement on the same branch. The fixture keeps the Lease
+unspent and still uses an absolute payment gate.
+
 ## Project WASM BID adapter
 
 `contract/direct-fixed` compiles this same Forth into an approved 4thGraph

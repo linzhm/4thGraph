@@ -1,5 +1,6 @@
 """Mine a same-policy Path, OPEN, minimum BID and SETTLE on isolated regtest."""
 
+from argparse import ArgumentParser, ArgumentTypeError
 from decimal import Decimal
 from hashlib import sha256
 import json
@@ -10,6 +11,7 @@ from tempfile import TemporaryDirectory
 from namespace_project._fixture import _key, sign_digest
 from namespace_project.direct_fixed_bid import SIGHASH, payments, prepare_bid, script, tx
 from namespace_project.direct_fixed_delivery import free_output, prepare_open, prepare_settle
+from namespace_project.direct_fixed_evidence import confirmed_event, export
 from namespace_project.direct_fixed_source import RESERVE, TERM_FIXTURE, compile_source
 from namespace_project.path import PathState, compile_path
 from verify_node import IMAGE, NODE_ARGS, node
@@ -35,7 +37,7 @@ def mine(rpc, address, count=1):
     return blocks[-1]
 
 
-def confirm(rpc, address, name, candidate, parents):
+def confirm(rpc, address, name, candidate, parents, *, events):
     previous_total = 0
     for item, parent in zip(candidate.inputs, parents, strict=True):
         if item.txid != parent.txid_wire() or not 0 <= item.vout < len(parent.outputs):
@@ -55,6 +57,8 @@ def confirm(rpc, address, name, candidate, parents):
     block = json.loads(rpc("getblock", block_hash, 1))
     if candidate.txid() not in block["tx"]:
         raise ValueError(f"{name} was not confirmed in the generated block")
+    if events is not None:
+        events[name] = confirmed_event(rpc, raw, block_hash, block["tx"], candidate.txid())
     return {
         "operation": name,
         "height": block["height"],
@@ -68,7 +72,7 @@ def confirm(rpc, address, name, candidate, parents):
     }
 
 
-def exercise(rpc, version):
+def exercise(rpc, version, *, winner_zone_root=None, evidence=None, view_out=None):
     genesis = rpc("getblockhash", 0)
     profile = json.loads(PROFILE.read_bytes())
     if genesis != profile["chain_id"]:
@@ -81,13 +85,15 @@ def exercise(rpc, version):
     _, _, opener = _key(5)
     _, _, winner = _key(6)
     initial_zone = sha256(b"fixed-delivery-opening-zone").digest()
-    final_zone = sha256(b"fixed-delivery-winning-zone").digest()
+    final_zone = sha256(b"fixed-delivery-winning-zone").digest() if winner_zone_root is None else winner_zone_root
     address = regtest_address(miner_hash)
 
     def sign_sponsor(_parent, _candidate, _index, digest):
         return script.push(sign_digest(sponsor, digest))
 
-    mine(rpc, address, 101)
+    initial_height = 101
+    checkpoint = {"block_hash": mine(rpc, address, initial_height), "height": initial_height}
+    events = {} if evidence is not None else None
     raw_block = bytes.fromhex(rpc("getblock", rpc("getblockhash", 1), 0))
     if raw_block[80:81] != b"\x01":
         raise ValueError("expected a single coinbase transaction at height one")
@@ -106,14 +112,14 @@ def exercise(rpc, version):
                           outputs + (tx.Output(change, payments.p2pkh_lock(miner_hash)),))
     digest = tx.hash256(tx.preimage_forkid(root, 0, coinbase.outputs[0].value, coinbase.outputs[0].script, SIGHASH))
     root = root.with_script(0, script.push(sign_digest(miner, digest)) + script.push(miner_public))
-    receipt = [confirm(rpc, address, "root", root, (coinbase,))]
+    receipt = [confirm(rpc, address, "root", root, (coinbase,), events=events)]
 
     parent, path_index = root, 0
     for sponsor_index, char in enumerate("mo", 1):
         unsigned = path.candidate(parent, path_index, root, sponsor_index, char)
         signed = path.sign(unsigned, parent, root, char, sign_sponsor, min_fee=path_fee, max_fee=path_fee)
         receipt.append(confirm(rpc, address, "path_" + ("m" if sponsor_index == 1 else "mo"),
-                               signed, (parent, root)))
+                               signed, (parent, root), events=events))
         parent, path_index = signed, 2
     allocated = parent
     state = path.state(allocated.outputs[2])
@@ -126,7 +132,7 @@ def exercise(rpc, version):
         gate_height=gate_height, min_fee_sats=open_fee, max_fee_sats=open_fee,
     )
     opened = opening.assemble(sign_sponsor)
-    receipt.append(confirm(rpc, address, "open", opened, (allocated, root)))
+    receipt.append(confirm(rpc, address, "open", opened, (allocated, root), events=events))
     bid = prepare_bid(
         policy, opened.serialize(), root.serialize(), 4, opening.opening_table,
         bidder=winner, zone=final_zone, quote=quote, prefix_payees=payees,
@@ -138,7 +144,7 @@ def exercise(rpc, version):
     bid_tx = bid_tx.with_script(2, sign_sponsor(root, bid.transaction, 2, bid.funding_digest))
     if bid_tx.outputs[2] != tx.Output(old_quote, payments.p2pkh_lock(opener)):
         raise ValueError("BID did not compensate the actual opener")
-    receipt.append(confirm(rpc, address, "bid", bid_tx, (opened, opened, root)))
+    receipt.append(confirm(rpc, address, "bid", bid_tx, (opened, opened, root), events=events))
 
     settlement = prepare_settle(
         policy, bid_tx.serialize(), root.serialize(), 5,
@@ -148,7 +154,7 @@ def exercise(rpc, version):
     if remaining > 0:
         mine(rpc, address, remaining)
     settled = settlement.assemble(sign_sponsor)
-    receipt.append(confirm(rpc, address, "settle", settled, (bid_tx, bid_tx, root)))
+    receipt.append(confirm(rpc, address, "settle", settled, (bid_tx, bid_tx, root), events=events))
     if receipt[-1]["height"] != gate_height:
         raise ValueError("Lease was not delivered at the selected absolute gate")
     if [entry["fee_sats"] for entry in receipt[-3:]] != [open_fee, bid_fee, settle_fee]:
@@ -162,7 +168,7 @@ def exercise(rpc, version):
     round_id = sha256(policy.domain + opened.inputs[0].outpoint() + gate_height.to_bytes(4, "little")).digest()
     if lease_state[:85] != b"\x03" + round_id + winner + final_zone:
         raise ValueError("delivered Lease does not bind the intended round, owner and Zone")
-    return {
+    report = {
         "status": "pass", "scope": "isolated BSV regtest confirmation with raised node limits and an absolute gate",
         "node": version, "image": IMAGE, "node_arguments": list(NODE_ARGS), "chain": genesis,
         "label": "mo", "opening_quote_sats": old_quote, "winning_quote_sats": quote,
@@ -175,12 +181,44 @@ def exercise(rpc, version):
         "free_output_sha256d": tx.hash256(free_output(policy).serialize()).hex(),
         "confirmed": receipt,
     }
+    if evidence is not None:
+        expiry = {"target": mine(rpc, address, TERM_FIXTURE), "height": receipt[-1]["height"] + TERM_FIXTURE}
+        report["evidence"] = export(rpc, evidence, genesis=genesis, checkpoint=checkpoint, rows=receipt,
+                                    events=events, expiry=expiry, view_out=view_out)
+    return report
+
+
+def zone_root(value):
+    try:
+        raw = bytes.fromhex(value)
+    except ValueError as exc:
+        raise ArgumentTypeError("Zone root must be 32 bytes of lowercase hexadecimal") from exc
+    if len(raw) != 32 or raw.hex() != value:
+        raise ArgumentTypeError("Zone root must be 32 bytes of lowercase hexadecimal")
+    return raw
 
 
 def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--winner-zone-root", type=zone_root, help="commit the winner's supplied Zone root")
+    parser.add_argument("--evidence", type=Path, help="write confirmed transactions, proofs and views to a new file")
+    parser.add_argument("--view-out", type=Path, help="write the node view alone for a trusted fixture controller")
+    args = parser.parse_args()
+    if args.view_out is not None:
+        if args.evidence is None or args.view_out.resolve() == args.evidence.resolve():
+            parser.error("--view-out requires a separate --evidence path")
+        if args.view_out.exists() or not args.view_out.parent.is_dir():
+            parser.error("--view-out must name a new file in an existing directory")
+    if args.evidence is not None:
+        if args.winner_zone_root is None:
+            parser.error("--evidence requires a --winner-zone-root")
+        if args.evidence.exists() or not args.evidence.parent.is_dir():
+            parser.error("--evidence must name a new file in an existing directory")
     with TemporaryDirectory(prefix="namespace-delivery-node-") as directory:
         with node(Path(directory).resolve()) as (rpc, version):
-            print(json.dumps(exercise(rpc, version), indent=2))
+            report = exercise(rpc, version, winner_zone_root=args.winner_zone_root, evidence=args.evidence,
+                              view_out=args.view_out)
+            print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
