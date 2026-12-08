@@ -166,12 +166,14 @@ receipt expresses expiry as the original SETTLE height plus cumulative credits.
 These measurements use the two application Zone roots recorded in the
 [regtest receipt](measurements/direct-fixed-lifecycle-regtest.json).
 
-The optional archive records H112 SETTLE, H114 UPDATE, H115 TRANSFER, and
-H116 RENEW, with complete block vectors from H112 through H142. In this
-archive, `views.settlement` identifies the first lookup view of the endpoint at
-H116. The `settle` event identifies the actual H112 SETTLE. The separate view
-file carries the linked headers and transaction counts. The archive is
-input for an application to verify independently.
+The optional `fourthgraph.namespace.direct-fixed-lifecycle-evidence/1`
+archive records H112 SETTLE, H114 UPDATE, H115 TRANSFER, and H116 RENEW.
+Its complete block vectors cover H112 through H142. Its
+`views.settlement`, `views.renewed`, and `views.expiry` identify H112, H116,
+and H142 respectively. The `lease_outpoint` identifies the RENEW output.
+The separate `fourthgraph.namespace.direct-fixed-lifecycle-view/1` file
+carries the linked headers, transaction counts, and the same three named
+views for independent approval and replay.
 
 ## Project WASM BID adapter
 

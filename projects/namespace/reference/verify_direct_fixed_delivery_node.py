@@ -192,8 +192,7 @@ def exercise(rpc, version, *, winner_zone_root=None, evidence=None, view_out=Non
     if evidence is not None:
         expiry = {"target": mine(rpc, address, expiry_height - rows[-1]["height"]), "height": expiry_height}
         report["evidence"] = export(rpc, evidence, genesis=genesis, checkpoint=checkpoint, rows=rows,
-                                    events=events, expiry=expiry, view_out=view_out,
-                                    coverage_start=settlement_height)
+                                    events=events, expiry=expiry, view_out=view_out)
     return report
 
 

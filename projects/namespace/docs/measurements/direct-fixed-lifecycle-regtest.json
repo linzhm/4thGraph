@@ -52,7 +52,7 @@
     {
       "operation": "root",
       "height": 102,
-      "block": "4587d671f73a733ad078e4664fb7f24725f24f88115c51bdbaeff64321b3b5f4",
+      "block": "15fcbfa0ee4750cccd046550addb488321bcbe9d6abac96b73abba8e9f7bff1f",
       "txid": "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8",
       "inputs": [
         "1e2ddabe09abcd5367016c6cc16033c0e707d8da20bf9d15a7bb9b1b29918bbe:0"
@@ -67,7 +67,7 @@
     {
       "operation": "path_m",
       "height": 103,
-      "block": "14f947be130ccfbfd8f6ce9205f808196f73857241244d23e04f24b61c5210ec",
+      "block": "46da8c9db986ce587afaf5afa6f064e70c71ce8d516a89bac70f232ab66d41db",
       "txid": "d8ba293b02147ab746647b93531c94fe3a55714c6907dc52f683b5325cde62de",
       "inputs": [
         "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:0",
@@ -84,7 +84,7 @@
     {
       "operation": "path_mo",
       "height": 104,
-      "block": "7344b5d491131b0d7d977723b5b41417dd51bdc8ddef47223ebc0734a0ab3809",
+      "block": "08d967ecc3a238bfdd7662eff3c0198351cd3edc06fce77717cbe3bafb04019f",
       "txid": "236c02eebbafe3b49a51d43e181ea9fba94a3bd8fe94d8b6f42de00faded997a",
       "inputs": [
         "d8ba293b02147ab746647b93531c94fe3a55714c6907dc52f683b5325cde62de:2",
@@ -101,7 +101,7 @@
     {
       "operation": "open",
       "height": 105,
-      "block": "7d6babbb748127ea7916eec5e05e6adbd9ef79f450b2c8d6fde1ebeaac13c8aa",
+      "block": "3238c020a16c8a8cb2570aea64261053724c954860db5d773ea45751614e29d4",
       "txid": "6ef59b28015788089e35ae342bed1e37edd2831addfc7e8ebed1aed68d32c24d",
       "inputs": [
         "236c02eebbafe3b49a51d43e181ea9fba94a3bd8fe94d8b6f42de00faded997a:0",
@@ -118,7 +118,7 @@
     {
       "operation": "bid",
       "height": 106,
-      "block": "1b741f87843b6c959b15bf03e14535076d85678e5b792cf8408090597c3fc7d6",
+      "block": "7298e6106f97f6e49a9790a47bdb0188422b1d4b8ec64c9fe86b77e16427644d",
       "txid": "0222e07cc6ca05dc55bf62cc4b67627ffa8c030ec84cdc0419d7b45f96ff57d4",
       "inputs": [
         "6ef59b28015788089e35ae342bed1e37edd2831addfc7e8ebed1aed68d32c24d:0",
@@ -137,7 +137,7 @@
     {
       "operation": "settle",
       "height": 112,
-      "block": "5ffd9936b3557b1282a4ddc802a874921cd5d48c0f3175f0e7baa306946691aa",
+      "block": "1ad01b2fb2e7a8eb29000330567dddbc3152fa7563292faed70d562e3d0fabc1",
       "txid": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676",
       "inputs": [
         "0222e07cc6ca05dc55bf62cc4b67627ffa8c030ec84cdc0419d7b45f96ff57d4:0",
@@ -158,7 +158,7 @@
     "funding": {
       "operation": "fund_lifecycle",
       "height": 113,
-      "block": "44791126093442907c02e5f53efe66fb59d3d506e6957c82c9a7b67b9fec84df",
+      "block": "2b47a7160ff64b184dca57098dbb967f1376451a3a50d12d73f1a9e826a03a13",
       "txid": "83c122e742f1e135293cbd4eda7c41793cd69fdb06ea4465fcf03b52d8ccb96b",
       "inputs": [
         "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:6"
@@ -175,7 +175,7 @@
       {
         "operation": "update",
         "height": 114,
-        "block": "48608904248564c6dfc43ca4d001d99e925d12e25ae364e709fd88ebdcc9f288",
+        "block": "4e85d06786496bacd654f9a11c9060878dd7b1615d9ca15466282e93e09b8abf",
         "txid": "0835d89db9fa079db51d82497fe9dcb459e9af7ddb3e9e40e605ff2241d78b72",
         "inputs": [
           "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676:0",
@@ -199,7 +199,7 @@
       {
         "operation": "transfer",
         "height": 115,
-        "block": "42b42f3c00d2a5a27a14e729ce715dca1000e4176d11d589b7556f0b8a69f308",
+        "block": "28dd713d53b2f5f35be9661b211cc085dafdd3df00b6c538294e0f75234e66bd",
         "txid": "d7beb774897de99573044049d8e46c0a7371adb054e6038a7f48769f637deb6c",
         "inputs": [
           "0835d89db9fa079db51d82497fe9dcb459e9af7ddb3e9e40e605ff2241d78b72:0",
@@ -223,7 +223,7 @@
       {
         "operation": "renew",
         "height": 116,
-        "block": "62d4bde4791cacf5d4a1f41a4c5437f31d116b685bd14deb4b5d130230090c22",
+        "block": "3a44c4a6653283bd6ee5f550ab4efea297760b2f4a55985072fd80b11020b957",
         "txid": "89cc331f5578a101ade7373c23d4b7418827b29bea34b20a03a05ff78c57ea63",
         "inputs": [
           "d7beb774897de99573044049d8e46c0a7371adb054e6038a7f48769f637deb6c:0",
@@ -246,20 +246,24 @@
       }
     ],
     "selected_tip": {
-      "target": "62d4bde4791cacf5d4a1f41a4c5437f31d116b685bd14deb4b5d130230090c22",
+      "target": "3a44c4a6653283bd6ee5f550ab4efea297760b2f4a55985072fd80b11020b957",
       "height": 116
     }
   },
   "evidence": {
-    "bytes": 1254770,
-    "sha256": "d21630858d6b36aeeac3b71681fcd825d743975735568c943d78c4dce434b3f8",
+    "bytes": 1254881,
+    "sha256": "8a308d21b0b86b7b6a71e129f0cffbdefb206e048b45c1587e5b4e1da9b4e5ad",
     "views": {
       "settlement": {
-        "target": "62d4bde4791cacf5d4a1f41a4c5437f31d116b685bd14deb4b5d130230090c22",
+        "target": "1ad01b2fb2e7a8eb29000330567dddbc3152fa7563292faed70d562e3d0fabc1",
+        "height": 112
+      },
+      "renewed": {
+        "target": "3a44c4a6653283bd6ee5f550ab4efea297760b2f4a55985072fd80b11020b957",
         "height": 116
       },
       "expiry": {
-        "target": "7ad791e9fc1f7df0ecc7df95522e8cc5e6fcadb6e21e4cf7e254905736c586ae",
+        "target": "5b5c2f0b5520a8aad55e9146e2fe5d14a80b7f8136407f41e946cb3f1333545b",
         "height": 142
       }
     }
