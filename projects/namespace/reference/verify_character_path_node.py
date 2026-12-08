@@ -41,6 +41,27 @@ def mutated(path, candidate, parent, funding, signer, *, ordinal, free):
     return blank.with_script(0, witness).with_script(1, signer(funding, blank, 1, digest))
 
 
+def hypothetical(path, parent, vout, funding, signer, char):
+    """Forge the complete would-be transition, including invalid next states.
+
+    This deliberately bypasses the Python constructor's guard to exercise the
+    Forth lock itself. The parent is synthetic and need not have valid ancestry.
+    """
+    state = path.state(parent.outputs[vout])
+    ordinal = ALPHABET.index(ord(char))
+    mask = state.mask[:ordinal] + b"\x01" + state.mask[ordinal + 1:]
+
+    def raw_path(mask, prefix):
+        return tx.Output(path.path_amount, script.push(mask + prefix) + b"\xab" + path.code)
+
+    successor = raw_path(mask, state.prefix)
+    child = raw_path(bytes(len(ALPHABET)), state.prefix + char.encode("ascii"))
+    outputs = (successor, child) if char == "-" else (path.free_output, successor, child)
+    candidate = tx.Transaction((tx.Input(parent.txid_wire(), vout), tx.Input(funding.txid_wire(), 0)), outputs)
+    free = b"" if char == "-" else path.free_output.serialize()
+    return mutated(path, candidate, parent, funding, signer, ordinal=ordinal, free=free)
+
+
 def main():
     root, path = sample()
     start = tx.Transaction((tx.Input(bytes([1]) * 32, 0),), (path.path(PathState()),))
@@ -50,7 +71,13 @@ def main():
     hyphen, fund_h, _ = make(path, m, 2, 13, "-")
     changed = replace(m, outputs=(tx.Output(m.outputs[0].value - 1, m.outputs[0].script),) + m.outputs[1:])
     changed = mutated(path, changed, start, fund_m, sign_m, ordinal=ALPHABET.index(ord("m")), free=changed.outputs[0].serialize())
-    duplicate = mutated(path, b, m, fund_b, sign_b, ordinal=ALPHABET.index(ord("m")), free=path.free_output.serialize())
+    duplicate = hypothetical(path, m, 1, fund_b, sign_b, "m")
+    leading_hyphen = hypothetical(path, start, 0, fund_m, sign_m, "-")
+    parent_62 = tx.Transaction((tx.Input(bytes([50]) * 32, 0),), (path.path(PathState(b"a" * 62)),))
+    last_char, fund_long, sign_long = make(path, parent_62, 0, 51, "b")
+    ending_hyphen = hypothetical(path, parent_62, 0, fund_long, sign_long, "-")
+    parent_63 = tx.Transaction((tx.Input(bytes([52]) * 32, 0),), (path.path(PathState(b"a" * 63)),))
+    overlong = hypothetical(path, parent_63, 0, fund_long, sign_long, "b")
     unsigned = m.with_script(1, b"")
     # An actual Path-created Free can construct an OPEN with this same compiled
     # Free policy. A same-script fake can also pass Script: authenticated Path
@@ -70,6 +97,10 @@ def main():
                 ("intermediate_hyphen", hyphen, m, fund_h, ("ok", "ok")),
                 ("changed_free_rebound", changed, start, fund_m, ("error", "ok")),
                 ("duplicate_branch_rebound", duplicate, m, fund_b, ("error", "ok")),
+                ("leading_hyphen", leading_hyphen, start, fund_m, ("error", "ok")),
+                ("length_62_to_63", last_char, parent_62, fund_long, ("ok", "ok")),
+                ("terminal_hyphen", ending_hyphen, parent_62, fund_long, ("error", "ok")),
+                ("length_63_to_64", overlong, parent_63, fund_long, ("error", "ok")),
                 ("missing_sponsor_signature", unsigned, start, fund_m, ("ok", "error")),
                 ("open_real_path_free", opened, m, fund_open, ("ok", "ok")),
                 ("open_fake_same_script_needs_source_proof", fake_opened, fake_free, fund_fake, ("ok", "ok")))
@@ -92,6 +123,10 @@ def main():
                 got = tuple(row.get("result") for row in outcome)
                 if got != expected or any(row.get("flags") != FLAGS for row in outcome):
                     raise ValueError(f"{name}: expected {expected}, got {outcome}")
+                reason = {"duplicate_branch_rebound": "OP_EQUALVERIFY", "leading_hyphen": "OP_VERIFY",
+                          "terminal_hyphen": "OP_VERIFY", "length_63_to_64": "OP_VERIFY"}.get(name)
+                if reason and reason not in outcome[0].get("description", ""):
+                    raise ValueError(f"{name}: unexpected Path rejection reason: {outcome}")
                 results.append({"case": name, "bytes": len(candidate.serialize()), "inputs": outcome})
     print(json.dumps({"status": "pass", "node": version, "image": IMAGE, "node_arguments": NODE_ARGS,
                       "scope": "synthetic explicit-prevout Script checks; no broadcast, mining or currentness",

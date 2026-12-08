@@ -115,6 +115,65 @@
       ]
     },
     {
+      "case": "leading_hyphen",
+      "bytes": 4165,
+      "inputs": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_VERIFY operation",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "length_62_to_63",
+      "bytes": 6025,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "terminal_hyphen",
+      "bytes": 4291,
+      "inputs": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_VERIFY operation",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "length_63_to_64",
+      "bytes": 6027,
+      "inputs": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_VERIFY operation",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
       "case": "missing_sponsor_signature",
       "bytes": 5826,
       "inputs": [

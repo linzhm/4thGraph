@@ -46,7 +46,14 @@ In the [recorded run](measurements/character-path-explicit-prevouts.json),
 `m`, `mo`, sibling `b`, and intermediate `m-` passed both input scripts.
 Changing the Free amount or repeating the `m` branch failed the Path input even
 when signing material for both inputs was recomputed; a missing funding
-signature failed the funding input. Both inputs of an OPEN consuming the Path's
+signature failed the funding input. The repeated-branch case reconstructs the
+complete Free, parent, and child outputs that a repeated `m` would require,
+including the already-set branch flag, so output mismatch alone does not
+explain the rejection. Separate synthetic Path prevouts test that adding a
+non-hyphen character to a 62-character prefix succeeds, while a leading hyphen,
+a terminal hyphen, and expansion of a 63-character prefix fail. These boundary
+prevouts do not establish a complete 62/63-step namespace ancestry.
+Both inputs of an OPEN consuming the Path's
 actual Free passed. An OPEN consuming a fabricated same-script Free also
 passed: **the node checks the script, not its namespace ancestry**. This last
 counterexample makes the separate source proof mandatory. The OPEN uses the
