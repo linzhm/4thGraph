@@ -227,6 +227,45 @@ size includes two auction lineages and complete block bodies and is
 measured before any resolver proof packing or HTTP coding.
 [Delegated fixture receipt](measurements/direct-fixed-delegation-regtest.json)
 
+### Mine a delegated child with a signed Zone policy
+
+The signed fixture uses the same two auctions and commits the supplied
+[child records](../reference/fixtures/direct-fixed-experiment/signed-child-records.json)
+in the winning Lease. That array contains the apex `YNSOFFLINE` policy and
+the static `api A 192.0.2.47` record. The fixture publisher key is derived
+from public test scalar 14. The signed policy validity interval is 1000–1050,
+with a 30-second snapshot lifetime limit and a 20-second TTL limit.
+
+```sh
+signed_dir=$(mktemp -d)
+uv run --no-project --python 3.12 --with cryptography==50.0.0 \
+  python projects/namespace/reference/verify_direct_fixed_delegation_node.py \
+  --zone-command "$YNS_ZONE_COMMAND" --child-rules "$YNS_CHILD_RULES" \
+  --child-records projects/namespace/reference/fixtures/direct-fixed-experiment/signed-child-records.json \
+  --transfer-child --export-evidence "$signed_dir/evidence.json" \
+  --export-view "$signed_dir/view.json" > "$signed_dir/receipt.json"
+```
+
+The optional H126 `child_transfer` confirms a new owner for the existing
+child round, Zone and 30 credits. The winning holder uses public fixture
+scalar 12 and the new holder uses scalar 13. The H117 and H125 parent cut
+commitments still bind the same child round. H132 remains the parent
+term boundary.
+
+Supplying child records selects the
+`fourthgraph.namespace.direct-fixed-signed-delegation-evidence/1` and
+`fourthgraph.namespace.direct-fixed-signed-delegation-view/1` formats.
+With transfer enabled, both files include `views.child_transfer` and the
+evidence includes the corresponding event and final child outpoint. The
+original named views remain defined at their original heights. A resolver
+can independently verify the holder and policy in each approved view before
+checking signatures on that holder's published Zone.
+
+In the BSV v1.2.3 replay, the confirmed child transfer was 4,097 B with a
+25,000 sat fee. The raw archive was 3,653,623 B including both auction
+lineages and all covered block bodies.
+[Signed delegated fixture receipt](measurements/direct-fixed-signed-delegation-regtest.json)
+
 ## Project WASM BID adapter
 
 `contract/direct-fixed` compiles this same Forth into an approved 4thGraph
