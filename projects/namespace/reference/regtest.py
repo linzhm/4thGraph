@@ -11,11 +11,10 @@ reference=repo/'projects/namespace/reference'
 sys.path[:0]=[str(repo/'src'),str(reference/'fourthgraph/paired_auction'),str(reference/'fourthgraph'),str(reference)]
 from fourthgraph.bsv import transaction as tx
 from fourthgraph.bsv.script import push
-from fourthgraph.workflow.project_contract import ProjectContract
-from root import compile_root
-from replay import _key
-from lease.contract import LeaseState, compile_lease
-from replay_lease import sign
+from namespace_project.root import compile_root
+from namespace_project._fixture import _key, funding_witness, sign_digest as sign
+from namespace_project.lease import LeaseState, compile_lease
+from namespace_project.contracts import NamespaceContracts
 import verify_node
 verify_node.NODE_ARGS += ('-txindex=1',)
 
@@ -27,8 +26,6 @@ parser.add_argument('--lease-sha256',required=True)
 args=parser.parse_args()
 pair_digest=args.pair_sha256
 lease_digest=args.lease_sha256
-pc=ProjectContract(args.pair_manifest,pair_digest)
-lc=ProjectContract(args.lease_manifest,lease_digest)
 miner=_key(1); payout=_key(17)[2]; bidders=tuple(_key(i) for i in (19,20,21)); buyer=_key(22); sponsor=_key(23)
 prices=(100001,110002,121003)
 
@@ -50,22 +47,15 @@ def check_lock(contract,output):
     params={s['name']:output.script[s['offset']:s['offset']+s['length']].hex() for s in contract.package['parameters']}
     return contract.build_script_pubkey(contract.package['profile']+'@'+contract.package['template_version'],params)==output.script
 
-def pair_assemble(parent,unsigned,path,fund=None,key=None):
-    result=unsigned
-    for i in (0,1):
-        require(pc.recognize(parent,i)['status']=='Match','paired parent mismatch')
-        require(check_lock(pc,parent.outputs[i]),'paired lock mismatch')
-        pc.prepare(parent,unsigned,i,path)
-        result=result.with_script(i,pc.build_script_sig(parent,unsigned,i,path))
-    if fund: result=result.with_script(2,wallet_unlock(unsigned,2,fund,key))
-    return result
+def pair_assemble(contracts,parent,unsigned,path,fund=None,key=None):
+    signer = None if fund is None else lambda parent, candidate, index, digest: push(sign(key[0],digest))
+    return contracts.pair_spend(parent,unsigned,path,funding_parent=fund,funding_signer=signer)
 
-def lease_assemble(prev,unsigned,action,owner,fund):
-    require(lc.recognize(prev,0)['status']=='Match' and check_lock(lc,prev.outputs[0]),'lease parent mismatch')
-    prepared=lc.prepare(prev,unsigned,0,action,owner[1])
-    auth=sign(owner[0],bytes.fromhex(prepared['digest']))
-    witness=lc.build_script_sig(prev,unsigned,0,action,owner[1],authorizations=(auth,))
-    return unsigned.with_script(0,witness).with_script(1,wallet_unlock(unsigned,1,fund,sponsor))
+def lease_assemble(contracts,prev,unsigned,action,owner,fund):
+    owner_signer = lambda parent,candidate,index,digest: sign(owner[0],digest)
+    funding_signer = lambda parent,candidate,index,digest: push(sign(sponsor[0],digest))
+    return contracts.lease_spend(prev,unsigned,action,owner[1],owner_signer=owner_signer,
+                                 funding_parent=fund,funding_signer=funding_signer)
 
 def run(data_dir):
     (data_dir/'bitcoin.conf').write_text('checknonfinalfreq=200\n')
@@ -75,6 +65,8 @@ def run(data_dir):
         chain=rpc('getblockhash',0)
         program=compile_root(chain_id=bytes.fromhex(chain),payout_hash=payout,lease_code=lease.code,credential_amount=22000)
         pair=program.pair
+        contracts=NamespaceContracts(args.pair_manifest,pair_digest,args.lease_manifest,lease_digest,program=program,lease=lease)
+        lc=contracts.lease_contract
         address=addr(miner[2])
         def mine(count=1):
             hashes=json.loads(rpc('generatetoaddress',count,address)); require(len(hashes)==count,'block count'); return hashes[-1]
@@ -102,11 +94,11 @@ def run(data_dir):
         free=program.allocation_witness(program.allocate(root),root); publish('allocation',free)
         cursor=program.first_state(free,bidders[0][2],sha256(b'rooted opening zone').digest(),prices[0])
         opening=program.opening(free,root,cursor,funding_vout=1)
-        previous=program.opening_witness(opening,free,root,bidders[0][0],cursor); publish('open',previous)
+        previous=program.opening_witness(opening,free,root,lambda parent,candidate,index,digest: funding_witness(bidders[0][0],digest,0x41,pair.script.push),cursor); publish('open',previous)
         for index,label in enumerate(('bid_one','bid_two'),start=1):
             state=replace(cursor,leader=bidders[index][2],zone=sha256(label.encode()).digest(),price=prices[index])
             unsigned=pair.bid(previous,root,cursor,state,funding_vout=index+1)
-            bid=pair_assemble(previous,unsigned,'bid',root,bidders[index])
+            bid=pair_assemble(contracts,previous,unsigned,'bid',root,bidders[index])
             if index==1:
                 altered=replace(bid,outputs=bid.outputs[:-1]+(replace(bid.outputs[-1],value=bid.outputs[-1].value-1),))
                 reject('mutated_bid_output',altered)
@@ -116,7 +108,7 @@ def run(data_dir):
             publish(label,bid)
             require(bid.outputs[2]==tx.Output(cursor.price,pair.payments.p2pkh_lock(cursor.leader)),'wrong refund')
             previous,cursor=bid,state
-        settled=pair_assemble(previous,pair.settlement(previous,cursor),'settle')
+        settled=pair_assemble(contracts,previous,pair.settlement(previous,cursor),'settle')
         mine(pair.close_height+1-int(rpc('getblockcount')))
         wrong=replace(settled,outputs=(replace(settled.outputs[0],script=settled.outputs[0].script+b'\x61'),)+settled.outputs[1:])
         reject('mutated_settle_output',wrong); publish('settle',settled)
@@ -128,7 +120,7 @@ def run(data_dir):
         change=(9000,sponsor[2]); previous=settled; old=issued
         for i,(action,state,owner) in enumerate((('update',updated,bidders[2]),('transfer',transferred,bidders[2]),('renew',renewed,buyer)),start=4):
             unsigned=lease.candidate(action,previous,root,i,state,change=change)
-            signed=lease_assemble(previous,unsigned,action,owner,root)
+            signed=lease_assemble(contracts,previous,unsigned,action,owner,root)
             if action=='renew':
                 prepared=lc.prepare(previous,unsigned,0,action,owner[1])
                 wrong_auth=sign(bidders[2][0],bytes.fromhex(prepared['digest']))
@@ -145,7 +137,7 @@ def run(data_dir):
         # at expiry and check that the application rejects its confirmed height.
         late_state=replace(renewed,expiry=renewed.expiry+lease.renewal_period)
         late_unsigned=lease.candidate('renew',previous,root,7,late_state,change=change)
-        late=lease_assemble(previous,late_unsigned,'renew',buyer,root)
+        late=lease_assemble(contracts,previous,late_unsigned,'renew',buyer,root)
         mine(renewed.expiry-1-int(rpc('getblockcount')))
         publish('late_renew_native',late)
         require(accepted['late_renew_native']['height']==renewed.expiry,'late control height mismatch')

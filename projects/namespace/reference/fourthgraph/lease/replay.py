@@ -10,9 +10,11 @@ import sys
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lease.contract import LeaseState, SIGHASH_ALL, compile_lease
-from paired_auction.replay import SECP256K1_ORDER, _key
+REFERENCE = Path(__file__).resolve().parents[2]
+REPOSITORY = Path(__file__).resolve().parents[5]
+sys.path[:0] = [str(REFERENCE), str(REPOSITORY / "src")]
+from namespace_project.lease import LeaseState, SIGHASH_ALL, compile_lease
+from namespace_project._fixture import SECP256K1_ORDER, _key, lease_witness
 
 
 def sign_digest(key, digest, *, sighash=SIGHASH_ALL):
@@ -30,7 +32,7 @@ def sign_transition(template, action, candidate, prior, fund, owner, payer, stat
     funding_output = fund.outputs[actual.vout]
     image0 = tx.preimage_forkid(candidate, 0, template.amount, template.code, SIGHASH_ALL)
     image1 = tx.preimage_forkid(candidate, 1, funding_output.value, funding_output.script, SIGHASH_ALL)
-    witness = template.witness(candidate, prior, action, state, sign_digest(owner_key, tx.hash256(image0)),
+    witness = lease_witness(template, candidate, prior, action, state, sign_digest(owner_key, tx.hash256(image0)),
                                owner_pub, change=change)
     pay_witness = template.script.push(sign_digest(payer[0], tx.hash256(image1)))
     return candidate.with_script(0, witness).with_script(1, pay_witness)

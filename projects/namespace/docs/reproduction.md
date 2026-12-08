@@ -97,3 +97,11 @@ uv run --no-project --python 3.12 \
 ```
 
 The fixture checks Root, allocation, OPEN, two BID transactions, SETTLE, update, transfer, renew, plus mutated-output and signature rejection cases. A late renewal is deliberately mined at expiry: the node accepts it and the reference application rejects it based on confirmation height. This shows the current Script does not enforce a strict renewal deadline. The run is bounded to this fixed regtest policy; it does not establish production wallet integration or full YNS acceptance.
+
+## Python integration
+
+Add this checkout's `src` and `projects/namespace/reference` to the Python module search path, then import `compile_root`, `compile_pair` and `compile_lease` from `namespace_project.root`, `namespace_project.auction` and `namespace_project.lease`. These modules contain construction and state rules; the command-line fixture runners are not imported by the library. The caller must pin and authenticate the checkout before executing its code.
+
+`namespace_project.contracts.NamespaceContracts` accepts independently approved pair and Lease manifest paths and SHA-256 digests, plus the chosen Root program and Lease template. It validates that both packages agree with those templates and their fixed policy. Use its lock, recognize, prepare and spend methods on the same unsigned transaction candidate. Its funding signer receives `(parent, candidate, input_index, digest)` and returns a complete scriptSig; the Lease owner signer receives the same arguments and returns DER signature plus `0x41`. Root OPEN similarly receives a funding callback. Callers inspect the candidate and approve signing; private keys are not supplied to the namespace library.
+
+These APIs construct transactions; Script execution and chain inclusion are separate checks. Supply an independent verification callback where available, and verify inclusion and currentness against the selected chain view. The fixture signers under `namespace_project._fixture` use public test keys only.

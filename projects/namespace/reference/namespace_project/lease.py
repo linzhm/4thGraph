@@ -1,21 +1,10 @@
-"""Compile and use the PELS Lease template for a bounded lifecycle fixture."""
-
+"""Namespace Lease construction and host-side lifecycle rules."""
 from dataclasses import dataclass
 from pathlib import Path
-import sys
-
-
-REPOSITORY = Path(__file__).resolve().parents[5]
-SOURCE_ROOT = REPOSITORY / "src"
-sys.path.insert(0, str(SOURCE_ROOT))
-import fourthgraph
-if not Path(fourthgraph.__file__).resolve().is_relative_to(SOURCE_ROOT):
-    raise ImportError("fourthgraph was loaded from outside this checkout")
 from fourthgraph.bsv import transaction as tx, native_payments as payments, script
 from fourthgraph.compiler.script.builder import ScriptBuilder
 
-ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT.parent / "forth" / "lease.fth"
+SOURCE = Path(__file__).resolve().parents[2] / "forth" / "lease.fth"
 MAX_EXPIRY = 499_999_999
 OPERATIONS = {"update": 0, "transfer": 1, "renew": 2}
 SIGHASH_ALL = 0x41
@@ -102,19 +91,6 @@ class LeaseTemplate:
             tuple(outputs),
         )
 
-    def witness(self, candidate, previous, action, new, signature, public_key, *, change=None):
-        actual = candidate.inputs[0]
-        if actual.txid != previous.txid_wire() or actual.vout != 0:
-            raise ValueError("candidate does not spend the actual Lease")
-        old = self.state(previous.outputs[0])
-        self.check_transition(action, old, new)
-        if not signature.endswith(b"\x41") or len(public_key) != 33:
-            raise ValueError("expected an ALL|FORKID signature and compressed controller key")
-        payload = b"" if change is None else change[0].to_bytes(8, "little") + change[1]
-        image = self.tx.preimage_forkid(candidate, 0, self.amount, self.code, SIGHASH_ALL)
-        fields = (candidate.inputs[1].outpoint(), bytes([OPERATIONS[action]]) + new.encode()[32:],
-                  payload, signature, public_key, image)
-        return b"".join(self.script.push(value) for value in fields)
 
 
 def compile_lease(*, amount=17_000, renewal_price=5_000, renewal_period=20,
