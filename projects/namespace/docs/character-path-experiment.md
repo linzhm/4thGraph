@@ -62,10 +62,15 @@ older fixed 10% fixture, not the current experimental 1/16 BID profile.
 In this single fixture the Path code was 1,232 bytes, the fixed Free lock 855
 bytes, and `m`/`mo` allocation transactions roughly 5.9 KB; hyphen allocation
 was roughly 4.2 KB. Values are not a full lifecycle, verification cost, or
-production fee benchmark. The ordinary path, all auction rules, fresh-node
-chain inclusion, parent delegation, general dynamic-state host support, and currentness remain
-open under [4thGraph #384](https://github.com/linzhm/4thGraph/issues/384) and
-[YNS #75](https://github.com/linzhm/YNS/issues/75).
+production fee benchmark. [4thGraph #384](https://github.com/linzhm/4thGraph/issues/384)
+tracks Path construction and input Script evaluation. A separate
+[YNS regtest replay](https://github.com/linzhm/YNS/blob/cf5f8ef7283b49832a0a7e78ca85b796990237b1/docs/confirmed-character-path-open.md)
+mined the Path to `mo` and its legacy fixed-slot OPEN from a pinned test root.
+It checked that the confirmed OPEN consumed the exact Free produced by that
+Path. Work on the [common host](https://github.com/linzhm/4thGraph/issues/386),
+[direct-pay auction flow](https://github.com/linzhm/4thGraph/issues/378), and
+[ordinary delegation and current control](https://github.com/linzhm/YNS/issues/75)
+has separate acceptance criteria.
 
 ## Path WASM experiment
 
