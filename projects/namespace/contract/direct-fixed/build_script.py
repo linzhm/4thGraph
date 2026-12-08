@@ -1,0 +1,29 @@
+"""Compile the direct fixed-gate experiment using the checked-in Forth."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+
+CONTRACT = Path(__file__).resolve().parent
+PROJECT = CONTRACT.parent
+sys.path.insert(0, str(PROJECT / "reference"))
+from namespace_project.direct_fixed_source import compile_source
+
+
+def build():
+    profile = json.loads((CONTRACT / "cases.json").read_bytes())
+    spec = json.loads((CONTRACT / "project.json").read_bytes())
+    payees = [bytes.fromhex(x) for x in profile["prefix_payees"]]
+    policy = compile_source(bytes.fromhex(profile["chain_id"]), payees,
+                            price_floor=profile["price_floor"])
+    script = b"\x4c\x89" + bytes(137) + b"\xab" + policy.auction_code
+    return script, {
+        "template_parameters": spec["parameters"],
+        "source_files": {str(path.relative_to(PROJECT / "forth")): sha256(path.read_bytes()).hexdigest()
+                         for path in sorted((PROJECT / "forth").rglob("*.fth"))},
+        "settlement_policy": {
+            "paths": {"bid": {"mode": 65, "signatures": 0, "script_code_offset": 140}},
+            "price_floor": policy.price_floor, "max_rows": policy.max_rows,
+            "prefix_payees": [p.hex() for p in payees],
+        },
+    }

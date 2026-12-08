@@ -71,7 +71,10 @@ def main():
         replacement = tx.preimage_forkid(mutant, index, previous.outputs[index].value, policy.auction_code, 0x41)
         mutant = mutant.with_script(index, pushes[0] + pushes[1] + script.push(replacement))
     mutant = mutant.with_script(2, actual.inputs[2].script)
+    signature = bytearray(actual.inputs[2].script)
+    signature[len(signature) // 2] ^= 1
     variants = (("archived", reconstructed, ("ok", "ok", "ok")),
+                ("altered_wallet_signature", reconstructed.with_script(2, bytes(signature)), ("ok", "ok", "error")),
                 ("missing_wallet_signature", reconstructed.with_script(2, b""), ("ok", "ok", "error")),
                 ("altered_ordered_payments", mutant, ("error", "error", "error")))
     results = []

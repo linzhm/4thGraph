@@ -2,9 +2,9 @@
 
 This is an isolated research profile, **not a production or released namespace
 policy**. It ports a locally uncommitted YNS Forth snapshot into 4thGraph and
-provides source compilation and a Python BID construction seam. It does not
-yet provide a project WASM ABI, independent OPEN/SETTLE constructors, wallet
-integration, a complete source proof or expiry recovery.
+provides source compilation, a Python BID construction seam and a project
+WASM BID adapter. It does not provide independent OPEN/SETTLE constructors,
+wallet integration, a complete source proof or expiry recovery.
 
 The experiment fixes an absolute earliest-delivery height at OPEN. A subsequent
 BID keeps that height. It does **not** enforce 1,008 blocks after the actual
@@ -44,6 +44,50 @@ Funding Scripts containing an `OP_CODESEPARATOR` opcode are rejected, even in
 an unexecuted branch: the constructor cannot infer the execution-selected
 signing script. A `0xab` byte inside pushed data is not an opcode and does not
 trigger this restriction.
+
+## Project WASM BID adapter
+
+`contract/direct-fixed` compiles this same Forth into an approved 4thGraph
+project package. The project-specific request adds full predecessor and funding
+transaction bytes, a canonical weight table and approved fee bounds. Each
+`prepare_spend` verifies their transaction IDs against the candidate's actual
+inputs, checks both predecessor outputs, regenerates the ordered payout table,
+and returns standard 4thGraph ForkID ALL signing material, the funding digest,
+the next table and an auxiliary context commitment. `build_script_sig` repeats
+the checks and requires both the prepared material and the context to match.
+The project helper independently checks both covenant preimages and the funding
+preimage. The wallet signs the returned digest outside this module; the module
+does not verify a wallet signature. Callers must pin and approve the manifest,
+compiled policy and module and must separately authenticate namespace lineage,
+chain inclusion, the current chain view, unspentness and payee eligibility.
+A same-script forgery is not excluded by this adapter.
+
+The generic 4thGraph host's high-level `prepare` helper cannot currently pass
+project-specific auxiliary data. `DirectBidWasm` uses the existing low-level
+`ProjectContract.call` API; no shared SDK Request or other project's ABI was
+changed. Both transaction bodies are limited to 2,000,000 bytes each; the
+weight table has at most the compiled profile's 545 rows of 28 bytes. The SDK's
+8 MiB JSON request limit applies to their *combined hex encoding*, transaction,
+and other fields, so two inputs at the separate maxima may not fit. A missing
+or mismatched table fails; the chain's commitment does not ensure that the
+participant table can be obtained. Computing and storing it remains a separate
+availability requirement. These are implementation limits, not consensus limits.
+BID transaction data and participant distribution grow with participation; this
+adapter does not provide a ZK proof or compress that growth.
+
+Build and test from a checkout containing the packager revision named in
+`reference/build.py` (the build runs in a temporary clone and pins that revision):
+
+```sh
+python projects/namespace/reference/build_direct_fixed.py --fourthgraph . /tmp/yns-direct-fixed-package
+PYTHONPATH=projects/namespace/reference:src python -m unittest discover -s projects/namespace/reference -p 'test_direct_fixed_wasm.py' -v
+python projects/namespace/reference/verify_direct_fixed_wasm_node.py /tmp/yns-direct-fixed-package/manifest.json --manifest-sha256 MANIFEST_SHA256
+```
+
+The final command requires Apple Container and independently approved manifest
+hash. It feeds WASM-produced witnesses to the existing explicit-prevout BSV
+`verifyscript` replay. This is a script evaluation only, not transaction
+broadcast, new mining or confirmation, and it uses raised node policy limits.
 
 ## Source and boundaries
 
@@ -120,8 +164,8 @@ the fixed-gate profile and show that participant outputs and table material
 grow with participants. The independent system costs of proof production,
 archival, first resolution and latest-chain selection are not measured here.
 
-Before treating this profile as a candidate for deployment, the 4thGraph
-project ABI and end-to-end reproducible node tests, actual namespace source,
+Before treating this profile as a candidate for deployment, independently
+reviewed full lifecycle tests, actual namespace source,
 dynamic payee policy, strict window/funds-recovery decision, currentness and
 expiry recovery still require separate validation. See
 [YNS #26](https://github.com/linzhm/YNS/issues/26),
