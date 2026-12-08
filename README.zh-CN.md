@@ -50,10 +50,6 @@ flowchart LR
 
 两笔付款各用一对新的伴随输出和验证器输出，图中在第一笔展开这对锁。代币锁要求本次花费同时消费规定的伴随输出。伴随锁核对实际花费的验证器，验证器用 `vin[1]` 提供的证明和签名检查这笔转账，把数量守恒和授权绑定到实际输入、输出。
 
-**已验证的范围。** Two-Slot 归档在隔离 BSV regtest 上覆盖发行、连续转账、冻结、解冻、部分销毁和全部销毁。另有独立的 Demo-70 配置验证了冷钱包用可移植的递归凭证，按固定发行规则核对准确出点，不必重放更早的祖先交易。节点检查本笔结算条件，钱包验证递归溯源；区块包含和当前是否未花费也要分别确认。
-
-[Two-Slot 复放](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/docs/two-slot-lifecycle.md) · [可移植溯源凭证](https://github.com/linzhm/4thGraph/issues/228) · [公开 Testnet 验收](https://github.com/linzhm/4thGraph/issues/233)（尚未验证用真实测试资金收款并再花）
-
 ---
 
 <a name="start-with-agent"></a><a name="start-with-ai"></a><a name="pels-counter"></a>
@@ -149,7 +145,7 @@ PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol experiment capabilitie
 | **编译与规划** | 编译器生成 BSV Script，规划器比较满足约束的交易布局及成本。证明后端为支持的关系生成电路和验证器。[工具链手册](docs/toolchain.md) |
 | **运行与验证** | 运行器绑定实际父输出、请求签名并组装见证。复放报告把构建产物与实际交易、BSV Node 和 chain-gang 的判定对应起来。[仓库目录](docs/repository-layout.md) · [复放流程](docs/toolchain.md#复放与编译) |
 
-**递归溯源与本笔结算是两回事。** Charter 已在隔离测试中验证冷钱包可使用可移植的递归凭证。用单份证明让 BSV Script 强制验证递归溯源，仍是独立的研究目标。[当前工具链支持的验证路径](docs/language/stdlib.zh-CN.md#验证路径)
+**本笔结算与溯源是两回事。** 上图展示如何验证一笔花费。溯源回答的是另一个问题：收到的代币是否来自获准发行。[当前工具链支持的验证路径](docs/language/stdlib.zh-CN.md#验证路径)
 
 ---
 

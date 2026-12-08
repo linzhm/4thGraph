@@ -50,10 +50,6 @@ flowchart LR
 
 Each payment uses fresh companion and verifier outputs. The diagram expands that pair for the first payment. The token locks require the settlement to spend a designated companion output. The companion lock checks which verifier the settlement actually spends. That verifier checks the proof and signatures supplied at `vin[1]`, binding conservation and authorization to the actual inputs and outputs.
 
-**What has been verified.** The Two-Slot archive covers issuance, successive transfers, freeze and unfreeze, and partial and full burns on isolated BSV regtest. In separate Demo-70 profiles, cold wallets also verified portable recursive receipts for an exact outpoint under a pinned issuance policy, without replaying earlier ancestors. Nodes verify the settlement conditions; the wallet verifies the recursive provenance receipt. These are separate checks from block inclusion and current unspent status.
-
-[Two-Slot replay](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/docs/two-slot-lifecycle.md) · [Portable provenance](https://github.com/linzhm/4thGraph/issues/228) · [Public Testnet acceptance](https://github.com/linzhm/4thGraph/issues/233) (funded receipt and onward spend not yet verified)
-
 ---
 
 <a name="start-with-agent"></a><a name="start-with-ai"></a><a name="pels-counter"></a>
@@ -149,7 +145,7 @@ For Groth16, a released verifier fixes the circuit, verification key, and public
 | **Compiler and planner** | The compiler emits BSV Script. The planner compares eligible transaction layouts and their costs. For supported relations, the proof backend builds circuits and verifiers. [Toolchain guide](docs/toolchain.md) |
 | **Runtime and verification** | The runtime binds real parent outputs, requests signatures, and assembles witnesses. Replay reports connect a build to the actual transactions and the verdicts from BSV Node and chain-gang. [Repository layout](docs/repository-layout.md) · [Replay workflow](docs/toolchain.md#复放与编译) |
 
-**Recursive provenance and settlement are separate.** Charter has demonstrated portable recursive receipts for cold-wallet verification on regtest. Enforcing recursive provenance with a single proof in BSV Script remains a separate research goal. [Verification paths available today](docs/language/stdlib.md#verification-paths)
+**Settlement and provenance are separate.** The diagram shows how a spend is validated. A provenance proof addresses a different question: whether the received coin traces back to an authorized issuance. [Verification paths available today](docs/language/stdlib.md#verification-paths)
 
 ---
 
