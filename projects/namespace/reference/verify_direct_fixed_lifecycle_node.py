@@ -39,7 +39,8 @@ def _fund_lifecycle(root, sponsor_public):
 
 
 def confirm_transition(rpc, address, policy, previous, funding, funding_vout, *,
-                       action, signer, settlement_height, events, prefix="", owner=None, zone=None):
+                       action, signer, settlement_height, events, prefix="", owner=None, zone=None,
+                       owner_signer=None):
     """Sign and mine one fixture owner transition, then check both node UTXO states."""
     old = lease_state(policy, previous.outputs[0])
     owner = old.owner if owner is None else owner
@@ -51,9 +52,11 @@ def confirm_transition(rpc, address, policy, previous, funding, funding_vout, *,
         action=action, owner=owner, zone=zone, credits=credits,
         owner_public_key=public, min_fee_sats=TRANSITION_FEE, max_fee_sats=TRANSITION_FEE,
     )
-    successor = prepared.assemble(
-        lambda _parent, _candidate, _index, digest: sign_digest(key, digest), sign_sponsor,
-    )
+    if owner_signer is None:
+        def owner_signer(_parent, _candidate, _index, digest):
+            return sign_digest(key, digest)
+
+    successor = prepared.assemble(owner_signer, sign_sponsor)
     row = confirm(rpc, address, prefix + action, successor, (previous, funding), events=events)
     if rpc("gettxout", previous.txid(), 0, "false") not in ("", "null"):
         raise ValueError(f"{action} did not consume the previous Lease outpoint")

@@ -51,7 +51,14 @@ def _read_child_records(path):
 
 
 def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
-             signed_records=None, transfer_child=False):
+             signed_records=None, transfer_child=False, on_view=None, authorize_child_transfer=None):
+    """Run the fixture and optionally present verified exports at each live tip.
+
+    Call ``on_view(phase, export)`` synchronously at ``current`` and at the
+    optional ``child_transfer`` phase. ``export(evidence_path, view_path)``
+    writes that prefix while its tip is still selected by the node. The owner
+    callback uses the PreparedLease contract only for the child transfer.
+    """
     if transfer_child and signed_records is None:
         raise ValueError("the optional child transfer requires signed child records")
     events = {}
@@ -122,14 +129,41 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
     rows.append(post_update)
     views = {"settlement": _view(settled_parent), "delegated": _view(settled_child),
              "renewed": _view(renewal), "current": _view(post_update)}
+    zones = {"parent_initial": parent_initial, "parent_active": parent_active,
+             "parent_current": parent_current, "child": child_records}
+
+    def routes_at_tip():
+        return {
+            "parent": {"label": "mo", "root_outpoint": _outpoint(parent.root),
+                       "settlement_outpoint": _outpoint(parent.settled), "lease_outpoint": _outpoint(parent_endpoint),
+                       "path_events": ["path_m", "path_mo"]},
+            "child": {"label": "pay", "root_outpoint": _outpoint(child_root),
+                      "settlement_outpoint": _outpoint(child_settled), "lease_outpoint": _outpoint(child_endpoint),
+                      "path_events": [event["operation"] for event in child_path_rows]},
+        }
+
+    def export_at_tip(routes):
+        view_rows, view_events, view_targets = tuple(rows), events.copy(), views.copy()
+
+        def export_prefix(evidence_path, view_path):
+            return export_delegation(rpc, evidence_path, view_path, genesis=parent.report["chain"],
+                                     checkpoint=parent.checkpoint, rows=view_rows, events=view_events,
+                                     views=view_targets, routes=routes, zones=zones, signed=signed_records is not None)
+
+        return export_prefix
+
+    if on_view is not None:
+        on_view("current", export_at_tip(routes_at_tip()))
     if transfer_child:
         child_endpoint, child_transfer = confirm_transition(
             rpc, parent.address, parent.policy, child_endpoint, child_root, 11,
             action="transfer", signer=child_winner, settlement_height=settled_child["height"],
-            events=events, prefix="child_", owner=_key(13)[2],
+            events=events, prefix="child_", owner=_key(13)[2], owner_signer=authorize_child_transfer,
         )
         rows.append(child_transfer)
         views["child_transfer"] = _view(child_transfer)
+        if on_view is not None:
+            on_view("child_transfer", export_at_tip(routes_at_tip()))
     parent_expiry = post_update["lease_expiry_height"]
     last_height = rows[-1]["height"]
     if not last_height < parent_expiry < renewal["lease_expiry_height"]:
@@ -141,19 +175,8 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
             raise ValueError("both final outpoints must remain unspent at parent expiry")
 
     views["expiry"] = {"target": expiry_tip, "height": parent_expiry}
-    routes = {
-        "parent": {"label": "mo", "root_outpoint": _outpoint(parent.root),
-                   "settlement_outpoint": _outpoint(parent.settled), "lease_outpoint": _outpoint(parent_endpoint),
-                   "path_events": ["path_m", "path_mo"]},
-        "child": {"label": "pay", "root_outpoint": _outpoint(child_root),
-                  "settlement_outpoint": _outpoint(child_settled), "lease_outpoint": _outpoint(child_endpoint),
-                  "path_events": [event["operation"] for event in child_path_rows]},
-    }
-    zones = {"parent_initial": parent_initial, "parent_active": parent_active,
-             "parent_current": parent_current, "child": child_records}
-    archived = export_delegation(rpc, evidence, view_out, genesis=parent.report["chain"],
-                                 checkpoint=parent.checkpoint, rows=rows, events=events,
-                                 views=views, routes=routes, zones=zones, signed=signed_records is not None)
+    routes = routes_at_tip()
+    archived = export_at_tip(routes)(evidence, view_out)
     return {**parent.report, "confirmed": rows, "routes": routes, "zones": zones, "evidence": archived}
 
 
