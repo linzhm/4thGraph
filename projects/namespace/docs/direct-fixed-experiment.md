@@ -175,6 +175,58 @@ The separate `fourthgraph.namespace.direct-fixed-lifecycle-view/1` file
 carries the linked headers, transaction counts, and the same three named
 views for independent approval and replay.
 
+### Mine an ordinary delegated child
+
+The delegated runner confirms two character Paths and direct-pay auctions on
+one BSV regtest branch. The parent starts with `www.mo A 192.0.2.45`. After
+the separate `p → pa → pay` Path creates its Free output, the runner builds
+the exact child OPEN candidate. The parent holder confirms a `pay
+YNSDELEGATION` cut for that candidate's round before the runner broadcasts
+it. The winning child Zone commits `api.pay.mo A 192.0.2.47`.
+
+| Height | Confirmed fixture transition |
+| --- | --- |
+| 112 | Parent `mo` SETTLE |
+| 113–116 | Separate child Path root and `p → pa → pay` |
+| 117 | Parent UPDATE installs the child cut |
+| 118–119 | Child OPEN and minimum 1/16 BID |
+| 122 | Child SETTLE |
+| 123–124 | Parent TRANSFER preserves the cut, then child RENEW adds 10 credits |
+| 125 | New parent holder changes `www.mo` to `192.0.2.48`, preserving the child cut verbatim |
+| 132 | Parent term ends with both control outputs still unspent and the child's credited term ending at H152 |
+
+Supply the approved child rule digest as `YNS_CHILD_RULES` and an approved
+application Zone command as `YNS_ZONE_COMMAND`. The command receives the
+JSON `zone_root` request with the fixture's records on standard input and
+returns an object with a lowercase 32-byte hexadecimal `zone` field. The
+runner splits the command into arguments and starts it directly.
+
+```sh
+delegation_dir=$(mktemp -d)
+uv run --no-project --python 3.12 --with cryptography==50.0.0 \
+  python projects/namespace/reference/verify_direct_fixed_delegation_node.py \
+  --zone-command "$YNS_ZONE_COMMAND" --child-rules "$YNS_CHILD_RULES" \
+  --export-evidence "$delegation_dir/evidence.json" --export-view "$delegation_dir/view.json" \
+  > "$delegation_dir/receipt.json"
+```
+
+The `fourthgraph.namespace.direct-fixed-delegation-evidence/1` archive
+contains both routes, the exact transaction inclusions and complete block
+vectors from H112 through H132. Its record arrays are the input to Zone
+proof construction. The separate
+`fourthgraph.namespace.direct-fixed-delegation-view/1` file carries the
+namespace root, headers, transaction counts and the H112, H122, H124,
+H125 and H132 views. A resolver derives the child root and round from the
+authenticated parent cut and verifies both lineages in one approved view.
+Here the runner orders the parent UPDATE before the child OPEN. The
+fixed-gate child Script consumes its own Free and funding inputs.
+
+One BSV v1.2.3 run produced 3,636,420 B of raw archive JSON. The receipt
+records the 17 confirmed transitions, witness sizes and fees. The archive
+size includes two auction lineages and complete block bodies and is
+measured before any resolver proof packing or HTTP coding.
+[Delegated fixture receipt](measurements/direct-fixed-delegation-regtest.json)
+
 ## Project WASM BID adapter
 
 `contract/direct-fixed` compiles this same Forth into an approved 4thGraph

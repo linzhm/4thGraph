@@ -11,7 +11,7 @@ from namespace_project._fixture import _key, sign_digest
 from namespace_project.direct_fixed_bid import SIGHASH, payments, script, tx
 from namespace_project.direct_fixed_lease import lease_state, prepare_lease
 from namespace_project.direct_fixed_source import RESERVE, TERM_FIXTURE
-from verify_direct_fixed_delivery_node import confirm, exercise, zone_root
+from verify_direct_fixed_delivery_node import confirm, exercise, sign_sponsor, zone_root
 from verify_node import node
 
 
@@ -38,62 +38,68 @@ def _fund_lifecycle(root, sponsor_public):
     return unsigned.with_script(0, script.push(sign_digest(miner, digest)) + script.push(miner_public))
 
 
+def confirm_transition(rpc, address, policy, previous, funding, funding_vout, *,
+                       action, signer, settlement_height, events, prefix="", owner=None, zone=None):
+    """Sign and mine one fixture owner transition, then check both node UTXO states."""
+    old = lease_state(policy, previous.outputs[0])
+    owner = old.owner if owner is None else owner
+    zone = old.zone if zone is None else zone
+    credits = old.credits + (RENEW_CREDITS if action == "renew" else 0)
+    key, public, _ = signer
+    prepared = prepare_lease(
+        policy, previous.serialize(), funding.serialize(), funding_vout,
+        action=action, owner=owner, zone=zone, credits=credits,
+        owner_public_key=public, min_fee_sats=TRANSITION_FEE, max_fee_sats=TRANSITION_FEE,
+    )
+    successor = prepared.assemble(
+        lambda _parent, _candidate, _index, digest: sign_digest(key, digest), sign_sponsor,
+    )
+    row = confirm(rpc, address, prefix + action, successor, (previous, funding), events=events)
+    if rpc("gettxout", previous.txid(), 0, "false") not in ("", "null"):
+        raise ValueError(f"{action} did not consume the previous Lease outpoint")
+    coin = json.loads(rpc("gettxout", successor.txid(), 0, "false"), parse_float=Decimal)
+    if (coin["scriptPubKey"]["hex"] != successor.outputs[0].script.hex()
+            or coin["value"] * 100_000_000 != RESERVE or coin["confirmations"] != 1
+            or coin["bestblock"] != row["block"]):
+        raise ValueError(f"{action} successor differs from the node's confirmed output")
+    state = lease_state(policy, successor.outputs[0])
+    if ((state.round_id, state.owner, state.zone, state.credits) != (old.round_id, owner, zone, credits)
+            or row["fee_sats"] != TRANSITION_FEE or row["height"] >= settlement_height + old.credits):
+        raise ValueError(f"{action} did not produce the expected Lease transition")
+    if action == "renew":
+        payment = tx.Output(RENEW_PAYMENT, payments.p2pkh_lock(policy.prefix_payees[0]))
+        if len(successor.outputs) != 2 or successor.outputs[1] != payment:
+            raise ValueError("renewal differs from the approved credit payment")
+    elif len(successor.outputs) != 1:
+        raise ValueError(f"{action} produced an additional output")
+    return successor, {
+        **row, "outpoint": successor.txid() + ":0", "round_id": state.round_id.hex(),
+        "owner": state.owner.hex(), "zone": state.zone.hex(), "credits": state.credits,
+        "lease_expiry_height": settlement_height + state.credits,
+        "renewal_payment_sats": RENEW_PAYMENT if action == "renew" else 0,
+    }
+
+
 def exercise_lifecycle(rpc, address, policy, root, settled, settled_height, *, updated_zone, events):
     """Extend the delivery fixture using its public test holder and funding keys."""
-    owner, owner_public, owner_hash = _key(6)
-    buyer, buyer_public, buyer_hash = _key(8)
-    sponsor, sponsor_public, _ = _key(7)
-    funding = _fund_lifecycle(root, sponsor_public)
+    owner, buyer = _key(6), _key(8)
+    funding = _fund_lifecycle(root, _key(7)[1])
     funding_row = confirm(rpc, address, "fund_lifecycle", funding, (root,), events=events)
     if funding_row["fee_sats"] != FUNDING_FEE:
         raise ValueError("lifecycle funding fee differs from the approved amount")
 
     initial = lease_state(policy, settled.outputs[0])
-    if initial.owner != owner_hash or initial.credits != TERM_FIXTURE or initial.zone == updated_zone:
+    if initial.owner != owner[2] or initial.credits != TERM_FIXTURE or initial.zone == updated_zone:
         raise ValueError("delivery must bind the fixture owner, initial credits and prior Zone")
-    stages = (
-        ("update", owner, owner_public, owner_hash, initial.credits),
-        ("transfer", owner, owner_public, buyer_hash, initial.credits),
-        ("renew", buyer, buyer_public, buyer_hash, initial.credits + RENEW_CREDITS),
-    )
     current = settled
     confirmed = []
-    for funding_vout, (action, signer, signer_public, successor_owner, credits) in enumerate(stages):
-        prepared = prepare_lease(
-            policy, current.serialize(), funding.serialize(), funding_vout,
-            action=action, owner=successor_owner, zone=updated_zone, credits=credits,
-            owner_public_key=signer_public, min_fee_sats=TRANSITION_FEE, max_fee_sats=TRANSITION_FEE,
+    for funding_vout, (action, signer) in enumerate((("update", owner), ("transfer", owner), ("renew", buyer))):
+        current, row = confirm_transition(
+            rpc, address, policy, current, funding, funding_vout, action=action, signer=signer,
+            settlement_height=settled_height, events=events,
+            owner=buyer[2] if action == "transfer" else None, zone=updated_zone if action == "update" else None,
         )
-        successor = prepared.assemble(
-            lambda _parent, _candidate, _index, digest: sign_digest(signer, digest),
-            lambda _parent, _candidate, _index, digest: script.push(sign_digest(sponsor, digest)),
-        )
-        row = confirm(rpc, address, action, successor, (current, funding), events=events)
-        if rpc("gettxout", current.txid(), 0, "false") not in ("", "null"):
-            raise ValueError(f"{action} did not consume the previous Lease outpoint")
-        coin = json.loads(rpc("gettxout", successor.txid(), 0, "false"), parse_float=Decimal)
-        if (coin["scriptPubKey"]["hex"] != successor.outputs[0].script.hex()
-                or coin["value"] * 100_000_000 != RESERVE or coin["confirmations"] != 1
-                or coin["bestblock"] != row["block"]):
-            raise ValueError(f"{action} successor differs from the node's confirmed output")
-        state = lease_state(policy, successor.outputs[0])
-        if ((state.round_id, state.owner, state.zone, state.credits)
-                != (initial.round_id, successor_owner, updated_zone, credits)
-                or row["fee_sats"] != TRANSITION_FEE or row["height"] >= settled_height + initial.credits):
-            raise ValueError(f"{action} did not produce the expected Lease transition")
-        if action == "renew":
-            payment = tx.Output(RENEW_PAYMENT, payments.p2pkh_lock(policy.prefix_payees[0]))
-            if len(successor.outputs) != 2 or successor.outputs[1] != payment:
-                raise ValueError("renewal differs from the approved credit payment")
-        elif len(successor.outputs) != 1:
-            raise ValueError(f"{action} produced an additional output")
-        confirmed.append({
-            **row, "outpoint": successor.txid() + ":0", "round_id": state.round_id.hex(),
-            "owner": state.owner.hex(), "zone": state.zone.hex(), "credits": state.credits,
-            "lease_expiry_height": settled_height + state.credits,
-            "renewal_payment_sats": RENEW_PAYMENT if action == "renew" else 0,
-        })
-        current = successor
+        confirmed.append(row)
     return {"funding": funding_row, "settlement_height": settled_height, "confirmed": confirmed,
             "selected_tip": {"target": confirmed[-1]["block"], "height": confirmed[-1]["height"]}}
 

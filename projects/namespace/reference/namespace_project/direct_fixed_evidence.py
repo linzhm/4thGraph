@@ -9,7 +9,10 @@ SCHEMA = "fourthgraph.namespace.direct-fixed-evidence/1"
 VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-view/1"
 LIFECYCLE_SCHEMA = "fourthgraph.namespace.direct-fixed-lifecycle-evidence/1"
 LIFECYCLE_VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-lifecycle-view/1"
+DELEGATION_SCHEMA = "fourthgraph.namespace.direct-fixed-delegation-evidence/1"
+DELEGATION_VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-delegation-view/1"
 MAX_BYTES = 2 * 1024 * 1024
+MAX_DELEGATION_BYTES = 4 * 1024 * 1024
 MAX_BLOCKS = 64
 MAX_BLOCK_TRANSACTIONS = 32
 
@@ -52,26 +55,14 @@ def _write_new(path, raw):
         output.write(raw)
 
 
-def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=None):
+def _evidence_blocks(rpc, *, checkpoint, rows, events, views, first_covered_height):
     if not rows or len(rows) != len(events) or set(events) != {row["operation"] for row in rows}:
         raise ValueError("incomplete fixture event evidence")
-    settled = next((row for row in rows if row["operation"] == "settle"), None)
-    endpoint = rows[-1]
-    if settled is None or endpoint["operation"] not in ("settle", "renew"):
-        raise ValueError("fixture requires a settlement and a supported Lease endpoint")
-    if not (checkpoint["height"] < settled["height"] <= endpoint["height"]
-            < expiry["height"] <= checkpoint["height"] + MAX_BLOCKS):
-        raise ValueError("fixture branch exceeds the evidence height range")
-
-    views = {"settlement": {"target": settled["block"], "height": settled["height"]}}
-    schema, view_schema = SCHEMA, VIEW_SCHEMA
-    if endpoint["operation"] == "renew":
-        if endpoint["height"] <= settled["height"]:
-            raise ValueError("renewed view must follow the settlement")
-        schema, view_schema = LIFECYCLE_SCHEMA, LIFECYCLE_VIEW_SCHEMA
-        views["renewed"] = {"target": endpoint["block"], "height": endpoint["height"]}
-    views["expiry"] = expiry
+    expiry = views["expiry"]
     targets = {view["height"]: view["target"] for view in views.values()}
+    if (len(targets) != len(views) or not checkpoint["height"] < first_covered_height <= min(targets)
+            or not max(targets) == expiry["height"] <= checkpoint["height"] + MAX_BLOCKS):
+        raise ValueError("fixture branch exceeds the evidence height range")
     known = {row["txid"]: events[row["operation"]]["transaction_hex"] for row in rows}
     headers, counts, blocks = [], {}, []
     previous = checkpoint["block_hash"]
@@ -89,13 +80,41 @@ def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=Non
         counts[block] = len(txids)
         if height in targets and block != targets[height]:
             raise ValueError("node branch changed at an exported view")
-        if height >= settled["height"]:
+        if height >= first_covered_height:
             blocks.append({"header_hex": header_hex, "transactions": _block_transactions(rpc, txids, known)})
         previous = block
     if previous != expiry["target"] or previous != rpc("getbestblockhash"):
         raise ValueError("node branch changed during fixture export")
     if any(event["block_hash"] not in counts for event in events.values()):
         raise ValueError("fixture event does not belong to the exported branch")
+    return headers, counts, blocks
+
+
+def _write_archive(path, view_out, archive, view, view_schema, max_bytes):
+    raw = _encode(archive)
+    if len(raw) > max_bytes:
+        raise ValueError("fixture exceeds the evidence byte limit")
+    _write_new(path, raw)
+    if view_out is not None:
+        _write_new(view_out, _encode({"schema": view_schema, **view}))
+    return {"bytes": len(raw), "sha256": sha256(raw).hexdigest(), "views": view["views"]}
+
+
+def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=None):
+    settled = next((row for row in rows if row["operation"] == "settle"), None)
+    if settled is None or rows[-1]["operation"] not in ("settle", "renew"):
+        raise ValueError("fixture requires a settlement and a supported Lease endpoint")
+    endpoint = rows[-1]
+    views = {"settlement": {"target": settled["block"], "height": settled["height"]}}
+    schema, view_schema = SCHEMA, VIEW_SCHEMA
+    if endpoint["operation"] == "renew":
+        if endpoint["height"] <= settled["height"]:
+            raise ValueError("renewed view must follow the settlement")
+        schema, view_schema = LIFECYCLE_SCHEMA, LIFECYCLE_VIEW_SCHEMA
+        views["renewed"] = {"target": endpoint["block"], "height": endpoint["height"]}
+    views["expiry"] = expiry
+    headers, counts, blocks = _evidence_blocks(rpc, checkpoint=checkpoint, rows=rows, events=events,
+                                               views=views, first_covered_height=settled["height"])
     view = {
         "genesis": genesis,
         "checkpoint": checkpoint,
@@ -111,10 +130,16 @@ def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=Non
         "events": events,
         "blocks": blocks,
     }
-    raw = _encode(archive)
-    if len(raw) > MAX_BYTES:
-        raise ValueError("fixture exceeds the evidence byte limit")
-    _write_new(path, raw)
-    if view_out is not None:
-        _write_new(view_out, _encode({"schema": view_schema, **view}))
-    return {"bytes": len(raw), "sha256": sha256(raw).hexdigest(), "views": view["views"]}
+    return _write_archive(path, view_out, archive, view, view_schema, MAX_BYTES)
+
+
+def export_delegation(rpc, path, view_out, *, genesis, checkpoint, rows, events, views, routes, zones):
+    headers, counts, blocks = _evidence_blocks(rpc, checkpoint=checkpoint, rows=rows, events=events,
+                                               views=views, first_covered_height=views["settlement"]["height"])
+    view = {
+        "genesis": genesis, "checkpoint": checkpoint, "root_outpoint": routes["parent"]["root_outpoint"],
+        "headers": headers, "transaction_counts": counts, "views": views,
+    }
+    archive = {"schema": DELEGATION_SCHEMA, **view, "routes": routes, "events": events,
+               "blocks": blocks, "zones": zones}
+    return _write_archive(path, view_out, archive, view, DELEGATION_VIEW_SCHEMA, MAX_DELEGATION_BYTES)
