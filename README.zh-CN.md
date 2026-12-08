@@ -6,7 +6,7 @@
 
 4thGraph 是面向 BSV 的合约描述语言（SDL）和工具链。你可以在同一个项目里定义花费条件、管理 UTXO 状态、构建相互依赖的交易，并为适合在链下完成的计算生成零知识证明，在链上验证结果。
 
-**[用 Agent 开始](#start-with-agent)** · [开发与调优](#develop-and-tune) · [可运行项目](#project-index) · [WASM ABI](#wasm-abi) · [钱包 SDK](sdk/README.zh-CN.md) · [文档](docs/README.zh-CN.md) · [实测结果](#results)
+**[用 Agent 开始](#start-with-agent)** · [开发与调优](#develop-and-tune) · [可运行项目](#project-index) · [WASM ABI](#wasm-abi) · [钱包 SDK](sdk/README.zh-CN.md) · [Foundry](#foundry) · [文档](docs/README.zh-CN.md) · [实测结果](#results)
 
 ---
 
@@ -49,6 +49,14 @@ flowchart LR
 > **跟着 Bob 的 275 枚代币。** 第一笔把 300 和 200 分成 Bob 的 275 和 Alice 的找零 225。第二笔通过 `TX₂.vin[2]` 花费 `TX₁.vout[0]`，把这 275 和另一枚 150 分成 Carol 的 350 和 Bob 的找零 75。
 
 两笔付款各用一对新的伴随输出和验证器输出，图中在第一笔展开这对锁。代币锁要求本次花费同时消费规定的伴随输出。伴随锁核对实际花费的验证器，验证器用 `vin[1]` 提供的证明和签名检查这笔转账，把数量守恒和授权绑定到实际输入、输出。
+
+<a name="foundry"></a>
+
+### Foundry：代币应用的共用 SDK
+
+Foundry 为应用提供统一的代币适配器接口，用于构建和识别锁、准备交易以及验证收款凭证。Charter 与 Coloroot 各自保留发行规则、授权条件和证明格式。应用调用共用接口，不必把任一代币协议的规则写进业务代码。
+
+[Foundry 设计](https://github.com/linzhm/4thGraph/issues/283)
 
 ---
 

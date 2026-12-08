@@ -6,7 +6,7 @@
 
 4thGraph is a contract description language (SDL) and toolchain for BSV. Use it to define spending conditions, carry state in UTXOs, build transactions that depend on one another, and verify an off-chain computation with a zero-knowledge proof.
 
-**[Start with an Agent](#start-with-agent)** · [Develop and tune](#develop-and-tune) · [Runnable projects](#project-index) · [WASM ABI](#wasm-abi) · [Wallet SDK](sdk/README.md) · [Docs](docs/README.md) · [Results](#results)
+**[Start with an Agent](#start-with-agent)** · [Develop and tune](#develop-and-tune) · [Runnable projects](#project-index) · [WASM ABI](#wasm-abi) · [Wallet SDK](sdk/README.md) · [Foundry](#foundry) · [Docs](docs/README.md) · [Results](#results)
 
 ---
 
@@ -49,6 +49,14 @@ flowchart LR
 > **Follow Bob’s 275 tokens.** Alice spends 300 and 200 to pay Bob 275 and take 225 in change. Bob spends `TX₁.vout[0]` at `TX₂.vin[2]` and adds another 150 to pay Carol 350 and take 75 in change.
 
 Each payment uses fresh companion and verifier outputs. The diagram expands that pair for the first payment. The token locks require the settlement to spend a designated companion output. The companion lock checks which verifier the settlement actually spends. That verifier checks the proof and signatures supplied at `vin[1]`, binding conservation and authorization to the actual inputs and outputs.
+
+<a name="foundry"></a>
+
+### Foundry: a shared SDK for token applications
+
+Foundry gives applications one SDK for calling token adapters, from constructing and recognizing locks to preparing transactions and checking receipts. Charter and Coloroot keep their own issuance rules, authorization and proof formats. Applications use the shared interface without embedding either protocol’s rules.
+
+[Foundry design](https://github.com/linzhm/4thGraph/issues/283)
 
 ---
 
