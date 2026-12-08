@@ -266,6 +266,36 @@ In the BSV v1.2.3 replay, the confirmed child transfer was 4,097 B with a
 lineages and all covered block bodies.
 [Signed delegated fixture receipt](measurements/direct-fixed-signed-delegation-regtest.json)
 
+### Use the delegated fixture against a live regtest tip
+
+Import `exercise` from
+[`verify_direct_fixed_delegation_node.py`](../reference/verify_direct_fixed_delegation_node.py)
+and call it inside the existing `verify_node.node` context. Pass `signed_records`
+and `transfer_child=True` to exercise a signed child transfer. The optional
+callbacks connect the fixture to a wallet and resolver.
+
+- `on_view(phase, export)` runs synchronously at `current` (H125) and again at
+  `child_transfer` (H126) after the node confirms the transfer. Call
+  `export(evidence_path, view_path)` with two new file paths before returning.
+  The same signed archive schema carries the prefix through the highest named
+  view, which must still be the node's selected tip. `current` includes the
+  settlement, delegated, renewed, and current views. The second prefix adds
+  the child transfer and the new child Lease outpoint. The separately
+  requested final archive includes the expiry view at H132.
+- `authorize_child_transfer(previous, candidate, index, digest)` is the owner
+  callback accepted by `PreparedLease.assemble`. The callback receives the
+  actual preceding Lease transaction, the immutable unsigned candidate, input
+  index `0`, and the ForkID ALL digest. A wallet can verify the inputs and
+  outputs and recompute the digest before returning a DER signature followed
+  by `0x41`. The exact sponsor prevout is output 11 of the fixture's
+  `child_root` transaction. The fixture separately signs that input and
+  submits the complete transaction. If the callback is omitted, the fixture
+  uses its public test key for the child transfer.
+
+The node must accept the transaction and confirm the expected successor before
+the fixture publishes `child_transfer`. A refused signature stops the fixture
+at `current` with the old Lease still unspent.
+
 ## Project WASM BID adapter
 
 `contract/direct-fixed` compiles this same Forth into an approved 4thGraph

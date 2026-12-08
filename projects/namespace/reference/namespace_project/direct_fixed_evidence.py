@@ -60,15 +60,19 @@ def _write_new(path, raw):
 def _evidence_blocks(rpc, *, checkpoint, rows, events, views, first_covered_height):
     if not rows or len(rows) != len(events) or set(events) != {row["operation"] for row in rows}:
         raise ValueError("incomplete fixture event evidence")
-    expiry = views["expiry"]
     targets = {view["height"]: view["target"] for view in views.values()}
-    if (len(targets) != len(views) or not checkpoint["height"] < first_covered_height <= min(targets)
-            or not max(targets) == expiry["height"] <= checkpoint["height"] + MAX_BLOCKS):
+    tip_height = max(targets, default=checkpoint["height"])
+    if (not targets or len(targets) != len(views)
+            or not checkpoint["height"] < first_covered_height <= min(targets)
+            or tip_height > checkpoint["height"] + MAX_BLOCKS):
         raise ValueError("fixture branch exceeds the evidence height range")
+    tip = targets[tip_height]
+    if tip != rpc("getbestblockhash"):
+        raise ValueError("node branch changed before fixture export")
     known = {row["txid"]: events[row["operation"]]["transaction_hex"] for row in rows}
     headers, counts, blocks = [], {}, []
     previous = checkpoint["block_hash"]
-    for height in range(checkpoint["height"] + 1, expiry["height"] + 1):
+    for height in range(checkpoint["height"] + 1, tip_height + 1):
         block = rpc("getblockhash", height)
         header_hex = rpc("getblockheader", block, "false")
         header = bytes.fromhex(header_hex)
@@ -85,7 +89,7 @@ def _evidence_blocks(rpc, *, checkpoint, rows, events, views, first_covered_heig
         if height >= first_covered_height:
             blocks.append({"header_hex": header_hex, "transactions": _block_transactions(rpc, txids, known)})
         previous = block
-    if previous != expiry["target"] or previous != rpc("getbestblockhash"):
+    if tip != rpc("getbestblockhash"):
         raise ValueError("node branch changed during fixture export")
     if any(event["block_hash"] not in counts for event in events.values()):
         raise ValueError("fixture event does not belong to the exported branch")
