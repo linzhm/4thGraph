@@ -95,17 +95,20 @@ The public transactions below use the original examples' keys and statements. Th
 
 Run from the repository root with the pinned chain-gang Python environment. The separate Python 3.12 environment installs the nChain generator dependencies. The final command downloads or reads cached raw transactions and checks both their IDs and the measured script sizes.
 
+Use a freshly provisioned virtual environment you trust. The generator uses Python's isolated mode and imports the nChain sources from the pinned Git commit, not from the checkout's working tree.
+
 ```sh
 checkout="$PWD"
 ref="$checkout/projects/groth16-bls12-381/reference"
 out="$checkout/projects/groth16-bls12-381/workspace/build/comparison"
-git clone https://github.com/nchain-innovation/zkscript_package "$out/nchain"
-git -C "$out/nchain" checkout --detach fc20fb743edbc5bc5aba9d16625d50d1f50a3ef4
 (
+  set -e
+  git clone https://github.com/nchain-innovation/zkscript_package "$out/nchain"
+  git -C "$out/nchain" checkout --detach fc20fb743edbc5bc5aba9d16625d50d1f50a3ef4
+  python3.12 -I -m venv "$out/nchain/.venv"
+  "$out/nchain/.venv/bin/python" -I -m pip install -r "$out/nchain/requirements.txt"
   cd "$out/nchain"
-  python3.12 -m venv .venv
-  .venv/bin/python -m pip install -r requirements.txt
-  PYTHONPATH=src:. .venv/bin/python "$ref/prepare_nchain.py" "$out/nchain-scripts.json"
+  .venv/bin/python -I "$ref/prepare_nchain.py" "$out/nchain-scripts.json"
 )
 REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile raised -- \
   python3 "$ref/replay_nchain.py" "$out/nchain-scripts.json" "$out/nchain-replay.json"

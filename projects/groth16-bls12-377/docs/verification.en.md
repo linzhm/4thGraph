@@ -169,7 +169,7 @@ jq '.bls12_381_comparison | {verification_key:.vk,wrap:{public,proof},other:.oth
   "$fixture" > "$out/five-nchain.json"
 (
   cd workspace/nchain-baseline
-  PYTHONPATH=src:. .venv/bin/python "$root/projects/groth16-bls12-377/reference/prepare_nchain_baseline.py" \
+  .venv/bin/python -I "$root/projects/groth16-bls12-377/reference/prepare_nchain_baseline.py" \
     "$out/nchain-scripts.json" --fixture "$out/five-nchain.json"
 )
 REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile long-script -- \
@@ -191,7 +191,7 @@ jq --slurpfile checks "$project/versions/v0.5.0/arity-evidence/five-input-regtes
   "$fixture" > "$out/five-nchain-controls.json"
 (
   cd workspace/nchain-baseline
-  PYTHONPATH=src:. .venv/bin/python "$root/projects/groth16-bls12-377/reference/prepare_nchain_baseline.py" \
+  .venv/bin/python -I "$root/projects/groth16-bls12-377/reference/prepare_nchain_baseline.py" \
     "$out/nchain-scripts-controls.json" --fixture "$out/five-nchain-controls.json"
 )
 REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile long-script -- \
