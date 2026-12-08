@@ -11,9 +11,9 @@ Separately created sibling Paths can advance independently after the first
 shared parent transition. Constructing the candidate and signing its funding
 input are separate; the helper calls a supplied external signing callback.
 
-The implementation is adapted from the historical YNS Path Forth. It is a
-Python construction and Forth compilation seam; **there is no Path WASM ABI
-in this slice**. `compile_path` takes a serialized BSV output, including both
+The implementation is adapted from the historical YNS Path Forth. It provides
+a Python construction seam and an experimental project-specific WASM ABI
+described below. `compile_path` takes a serialized BSV output, including both
 amount and locking Script. The Python helper checks actual full parent
 transaction IDs, selected outputs, canonical state and bounded fee before
 calling the signer. It cannot establish the Free policy's suitability, the
@@ -63,7 +63,7 @@ In this single fixture the Path code was 1,232 bytes, the fixed Free lock 855
 bytes, and `m`/`mo` allocation transactions roughly 5.9 KB; hyphen allocation
 was roughly 4.2 KB. Values are not a full lifecycle, verification cost, or
 production fee benchmark. The ordinary path, all auction rules, fresh-node
-chain inclusion, parent delegation, WASM interfaces, and currentness remain
+chain inclusion, parent delegation, general dynamic-state host support, and currentness remain
 open under [4thGraph #384](https://github.com/linzhm/4thGraph/issues/384) and
 [YNS #75](https://github.com/linzhm/YNS/issues/75).
 
