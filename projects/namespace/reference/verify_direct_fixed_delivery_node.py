@@ -1,0 +1,187 @@
+"""Mine a same-policy Path, OPEN, minimum BID and SETTLE on isolated regtest."""
+
+from decimal import Decimal
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from namespace_project._fixture import _key, sign_digest
+from namespace_project.direct_fixed_bid import SIGHASH, payments, prepare_bid, script, tx
+from namespace_project.direct_fixed_delivery import free_output, prepare_open, prepare_settle
+from namespace_project.direct_fixed_source import RESERVE, TERM_FIXTURE, compile_source
+from namespace_project.path import PathState, compile_path
+from verify_node import IMAGE, NODE_ARGS, node
+
+PROFILE = Path(__file__).parent / "fixtures/direct-fixed-experiment/public-profile.json"
+BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def regtest_address(keyhash):
+    payload = b"\x6f" + keyhash
+    number = int.from_bytes(payload + tx.hash256(payload)[:4], "big")
+    digits = []
+    while number:
+        number, digit = divmod(number, 58)
+        digits.append(BASE58[digit])
+    return "".join(reversed(digits))
+
+
+def mine(rpc, address, count=1):
+    blocks = json.loads(rpc("generatetoaddress", count, address))
+    if len(blocks) != count or blocks[-1] != rpc("getbestblockhash"):
+        raise ValueError("node did not select the generated block")
+    return blocks[-1]
+
+
+def confirm(rpc, address, name, candidate, parents):
+    previous_total = 0
+    for item, parent in zip(candidate.inputs, parents, strict=True):
+        if item.txid != parent.txid_wire() or not 0 <= item.vout < len(parent.outputs):
+            raise ValueError(f"{name} did not spend its supplied previous output")
+        previous_total += parent.outputs[item.vout].value
+    raw = candidate.serialize()
+    result = subprocess.run(
+        ["container", "exec", "--interactive", rpc.container_id, "bitcoin-cli", "-regtest",
+         "-datadir=/data", "-stdin", "sendrawtransaction"],
+        input=raw.hex() + "\n", text=True, capture_output=True, timeout=90,
+    )
+    if result.returncode:
+        raise ValueError(f"{name} broadcast rejected: {result.stderr.strip()}")
+    if result.stdout.strip() != candidate.txid():
+        raise ValueError(f"{name} node transaction ID differs")
+    block_hash = mine(rpc, address)
+    block = json.loads(rpc("getblock", block_hash, 1))
+    if candidate.txid() not in block["tx"]:
+        raise ValueError(f"{name} was not confirmed in the generated block")
+    return {
+        "operation": name,
+        "height": block["height"],
+        "block": block_hash,
+        "txid": candidate.txid(),
+        "inputs": [f"{item.txid[::-1].hex()}:{item.vout}" for item in candidate.inputs],
+        "transaction_bytes": len(raw),
+        "output_count": len(candidate.outputs),
+        "script_sig_bytes": [len(item.script) for item in candidate.inputs],
+        "fee_sats": previous_total - sum(out.value for out in candidate.outputs),
+    }
+
+
+def exercise(rpc, version):
+    genesis = rpc("getblockhash", 0)
+    profile = json.loads(PROFILE.read_bytes())
+    if genesis != profile["chain_id"]:
+        raise ValueError("fixture chain ID differs from the isolated node")
+    payees = tuple(bytes.fromhex(item) for item in profile["prefix_payees"])
+    policy = compile_source(bytes.fromhex(genesis), payees, price_floor=profile["price_floor"])
+    path = compile_path(free_output(policy))
+    miner, miner_public, miner_hash = _key(1)
+    sponsor, sponsor_public, _ = _key(7)
+    _, _, opener = _key(5)
+    _, _, winner = _key(6)
+    initial_zone = sha256(b"fixed-delivery-opening-zone").digest()
+    final_zone = sha256(b"fixed-delivery-winning-zone").digest()
+    address = regtest_address(miner_hash)
+
+    def sign_sponsor(_parent, _candidate, _index, digest):
+        return script.push(sign_digest(sponsor, digest))
+
+    mine(rpc, address, 101)
+    raw_block = bytes.fromhex(rpc("getblock", rpc("getblockhash", 1), 0))
+    if raw_block[80:81] != b"\x01":
+        raise ValueError("expected a single coinbase transaction at height one")
+    coinbase = tx.Transaction.parse(raw_block[81:])
+    old_quote = policy.price_floor
+    quote = old_quote + (old_quote + 15) // 16
+    open_fee, bid_fee, settle_fee = 120_000, 180_000, 100_000
+    path_fee = 50_000
+    script_pubkey = payments.p2pk_lock(sponsor_public)
+    funding_values = (RESERVE + path.path_amount + path_fee,) * 2 + (
+        old_quote + open_fee, quote + bid_fee, settle_fee,
+    )
+    outputs = (path.path(PathState()),) + tuple(tx.Output(value, script_pubkey) for value in funding_values)
+    change = coinbase.outputs[0].value - sum(output.value for output in outputs) - 1_000
+    root = tx.Transaction((tx.Input(coinbase.txid_wire(), 0),),
+                          outputs + (tx.Output(change, payments.p2pkh_lock(miner_hash)),))
+    digest = tx.hash256(tx.preimage_forkid(root, 0, coinbase.outputs[0].value, coinbase.outputs[0].script, SIGHASH))
+    root = root.with_script(0, script.push(sign_digest(miner, digest)) + script.push(miner_public))
+    receipt = [confirm(rpc, address, "root", root, (coinbase,))]
+
+    parent, path_index = root, 0
+    for sponsor_index, char in enumerate("mo", 1):
+        unsigned = path.candidate(parent, path_index, root, sponsor_index, char)
+        signed = path.sign(unsigned, parent, root, char, sign_sponsor, min_fee=path_fee, max_fee=path_fee)
+        receipt.append(confirm(rpc, address, "path_" + ("m" if sponsor_index == 1 else "mo"),
+                               signed, (parent, root)))
+        parent, path_index = signed, 2
+    allocated = parent
+    state = path.state(allocated.outputs[2])
+    if state.prefix != b"mo" or allocated.outputs[0] != free_output(policy):
+        raise ValueError("Path did not create the expected mo allocation")
+
+    gate_height = receipt[-1]["height"] + 8
+    opening = prepare_open(
+        policy, allocated.serialize(), 0, root.serialize(), 3, bidder=opener, zone=initial_zone,
+        gate_height=gate_height, min_fee_sats=open_fee, max_fee_sats=open_fee,
+    )
+    opened = opening.assemble(sign_sponsor)
+    receipt.append(confirm(rpc, address, "open", opened, (allocated, root)))
+    bid = prepare_bid(
+        policy, opened.serialize(), root.serialize(), 4, opening.opening_table,
+        bidder=winner, zone=final_zone, quote=quote, prefix_payees=payees,
+        min_fee_sats=bid_fee, max_fee_sats=bid_fee,
+    )
+    bid_tx = bid.transaction
+    for index, witness in enumerate(bid.covenant_script_sigs):
+        bid_tx = bid_tx.with_script(index, witness)
+    bid_tx = bid_tx.with_script(2, sign_sponsor(root, bid.transaction, 2, bid.funding_digest))
+    if bid_tx.outputs[2] != tx.Output(old_quote, payments.p2pkh_lock(opener)):
+        raise ValueError("BID did not compensate the actual opener")
+    receipt.append(confirm(rpc, address, "bid", bid_tx, (opened, opened, root)))
+
+    settlement = prepare_settle(
+        policy, bid_tx.serialize(), root.serialize(), 5,
+        min_fee_sats=settle_fee, max_fee_sats=settle_fee,
+    )
+    remaining = gate_height - 1 - receipt[-1]["height"]
+    if remaining > 0:
+        mine(rpc, address, remaining)
+    settled = settlement.assemble(sign_sponsor)
+    receipt.append(confirm(rpc, address, "settle", settled, (bid_tx, bid_tx, root)))
+    if receipt[-1]["height"] != gate_height:
+        raise ValueError("Lease was not delivered at the selected absolute gate")
+    if [entry["fee_sats"] for entry in receipt[-3:]] != [open_fee, bid_fee, settle_fee]:
+        raise ValueError("mined auction input and output values differ from approved fees")
+    lease = json.loads(rpc("gettxout", settled.txid(), 0, "false"), parse_float=Decimal)
+    if (lease["scriptPubKey"]["hex"] != settled.outputs[0].script.hex()
+            or lease["value"] * 100_000_000 != RESERVE
+            or lease["confirmations"] != 1):
+        raise ValueError("node's confirmed Lease output differs from delivery")
+    lease_state = settled.outputs[0].script[2:131]
+    round_id = sha256(policy.domain + opened.inputs[0].outpoint() + gate_height.to_bytes(4, "little")).digest()
+    if lease_state[:85] != b"\x03" + round_id + winner + final_zone:
+        raise ValueError("delivered Lease does not bind the intended round, owner and Zone")
+    return {
+        "status": "pass", "scope": "isolated BSV regtest confirmation with raised node limits and an absolute gate",
+        "node": version, "image": IMAGE, "node_arguments": list(NODE_ARGS), "chain": genesis,
+        "label": "mo", "opening_quote_sats": old_quote, "winning_quote_sats": quote,
+        "gate_height": gate_height, "lease_term_blocks": TERM_FIXTURE,
+        "bid_payment_sats": [output.value for output in bid_tx.outputs[2:]],
+        "auction_script_sha256": sha256(policy.auction_code).hexdigest(),
+        "lease_script_sha256": sha256(policy.lease_code).hexdigest(),
+        "lease_outpoint": settled.txid() + ":0", "lease_round": round_id.hex(),
+        "lease_owner_hash": winner.hex(), "lease_zone": final_zone.hex(),
+        "free_output_sha256d": tx.hash256(free_output(policy).serialize()).hex(),
+        "confirmed": receipt,
+    }
+
+
+def main():
+    with TemporaryDirectory(prefix="namespace-delivery-node-") as directory:
+        with node(Path(directory).resolve()) as (rpc, version):
+            print(json.dumps(exercise(rpc, version), indent=2))
+
+
+if __name__ == "__main__":
+    main()

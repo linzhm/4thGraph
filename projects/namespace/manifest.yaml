@@ -28,6 +28,10 @@ entry_points:
   description:
     en: Check direct-pay BID WASM witnesses against archived inputs on an isolated BSV node.
     zh-CN: 在隔离 BSV 节点上用归档输入检查直付 BID WASM 见证。
+- name: reference/verify_direct_fixed_delivery_node.py
+  description:
+    en: Mine the same-policy character Path, OPEN, minimum 1/16 BID and Lease delivery.
+    zh-CN: 挖出同一规则下的字符 Path、OPEN、最低 1/16 BID 及 Lease 交付。
 - name: reference/regtest.py
   description:
     en: Broadcast and mine the fixed-slot Root, OPEN, BID, SETTLE and Lease transitions.
@@ -52,14 +56,14 @@ sections:
       Path while leaving sibling branches open. [Character Path and WASM](docs/character-path-experiment.md).
     - A direct-pay BID requires at least `ceil(Q/16)` satoshis over the previous quote `Q`. It reimburses the preceding
       bidder, distributes the increment, and creates the successor pair from the actual inputs. The experiment uses an
-      absolute earliest settlement height. A public window measured from confirmation and the full 1/16 flow from OPEN
-      to Lease remain open. [Direct-pay experiment](docs/direct-fixed-experiment.md).
+      absolute earliest settlement height and has a mined regtest flow from Path to Lease. A public window measured
+      from confirmation remains open. [Direct-pay experiment](docs/direct-fixed-experiment.md).
     - The fixed-slot fixture starts from Root and Free, forms a paired credential and bid state, and settles to a persistent
       Lease. It uses a 10% minimum raise. Lease update, transfer and renewal use its fixed policy and test heights.
       [Fixture scope](docs/migration.md) · [YNS product lifecycle](https://github.com/linzhm/YNS/issues/21).
     zh-CN:
     - 字符 Path 消费一个 Path 输出，创建更新后的父路径和子路径。可注册的子路径同时创建规则批准的完整 Free 输出。分支标记让同一父路径的每个字符只分配一次，其他分支仍可继续分配。[字符 Path 和 WASM](docs/character-path-experiment.md)。
-    - 直付 BID 至少比前一报价 `Q` 增加 `ceil(Q/16)` 聪。它补偿上一位竞价者、分配新增价差，并根据实际输入创建后继配对。实验采用固定的绝对最早结算高度。按实际报价确认位置计算的公开窗口，以及完整的 1/16 开拍至 Lease 流程仍待完成。[直付实验](docs/direct-fixed-experiment.md)。
+    - 直付 BID 至少比前一报价 `Q` 增加 `ceil(Q/16)` 聪。它补偿上一位竞价者、分配新增价差，并根据实际输入创建后继配对。实验采用固定的绝对最早结算高度，字符分配到 Lease 交付已在 regtest 入块。按实际报价确认位置计算的公开窗口仍待完成。[直付实验](docs/direct-fixed-experiment.md)。
     - 固定槽位夹具从 Root、Free 创建成对凭证与报价状态，最终交付持久 Lease。该夹具最低加价为 10%，Lease 更新、转让和续期沿用其固定策略及测试高度。[夹具范围](docs/migration.md) · [YNS 产品生命周期](https://github.com/linzhm/YNS/issues/21)。
   reproduction:
     en:
