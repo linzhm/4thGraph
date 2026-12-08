@@ -66,3 +66,51 @@ production fee benchmark. The ordinary path, all auction rules, fresh-node
 chain inclusion, parent delegation, WASM interfaces, and currentness remain
 open under [4thGraph #384](https://github.com/linzhm/4thGraph/issues/384) and
 [YNS #75](https://github.com/linzhm/YNS/issues/75).
+
+## Path WASM experiment
+
+`contract/character-path` builds a project-specific WASM from the same Forth
+with the exact Free output fixed by its fixture policy. The host must approve
+the manifest and independently chosen Path/Free policy. For `expand`, the
+module verifies both complete bounded parent transactions against the actual
+input outpoints, canonical Path state, branch availability, the complete ordered
+outputs, funding value and host-approved fee bounds. It returns the Path
+preimage, funding digest and a context commitment; `build_script_sig` repeats
+the checks and rejects changed candidate or auxiliary context. The separate
+wallet callback signs the funding input; the module does not validate or hold
+that signature. This establishes neither Path ancestry nor current unspentness,
+chain selection, parent authorization, or Free-to-Lease provenance.
+
+Path states have variable-length prefixes. The manifest's `script_code_offset`
+of 39 describes **only its empty-root template**; the generic high-level
+`ProjectContract.prepare` assumes a fixed offset and cannot prepare arbitrary
+Path states. `CharacterPathWasm` calls the existing low-level ABI and checks
+the returned preimages independently against the approved Path code and actual
+funding lock. Its root-only `build_script_pubkey` export does not create or
+approve arbitrary state locks. The funding script must contain no executable
+`OP_CODESEPARATOR`; a more general signer needs an explicit execution path.
+
+Both raw previous transactions are individually capped at 2,000,000 bytes;
+the host also imposes the 8 MiB combined JSON message limit and a runtime
+limit. The Go module's bounded parser reconstructs actual outputs; this is an
+experimental project adapter, not a claim of a generalized SDK parser. A
+caller must separately enforce its own acceptable fee, request and transport
+limits. Approving a project bundle is not a proof of policy suitability.
+
+Reproduce from this checkout, with `uv`, Node, Go and Apple Container:
+
+```sh
+PYTHONPATH=projects/namespace/reference:src uv run --no-project --python 3.12 \
+  --with cryptography==50.0.0 python -m unittest discover \
+  -s projects/namespace/reference -p test_character_path_wasm.py -v
+PYTHONPATH=projects/namespace/reference:src uv run --no-project --python 3.12 \
+  --with cryptography==50.0.0 python projects/namespace/reference/verify_character_path_wasm_node.py
+```
+
+The [receipt](measurements/character-path-wasm-explicit-prevouts.json) covers
+WASM-built `m` and `mo` inputs and a missing funding signature on BSV v1.2.3.
+It uses synthetic explicit prevouts and raised node limits, without broadcasting
+or mining. The byte sizes (5,899 and 5,900 bytes in this fixture) are transaction
+sizes, not first-lookup bandwidth or a production cost estimate. Test vectors
+also compare Python and WASM witnesses at both sides of the variable push-data
+boundary and reject altered inputs, outputs, fee policy and prepared context.

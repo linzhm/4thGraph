@@ -1,0 +1,8 @@
+{
+  "profile": "yns-character-path-experiment",
+  "template_version": "1",
+  "role": "character_path",
+  "module": "character-path.wasm",
+  "optional_exports": ["build_script_pubkey"],
+  "parameters": []
+}
