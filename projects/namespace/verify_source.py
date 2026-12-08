@@ -12,4 +12,4 @@ for name, expected in snapshot['files'].items():
     actual = sha256(location.read_bytes()).hexdigest()
     if actual != expected:
         raise SystemExit(f'{name}: expected {expected}, got {actual}')
-print(f"verified {len(snapshot['files']) - len(snapshot.get('adapted_hosts', []))} unchanged files from {snapshot['source_commit']}; {len(snapshot.get('adapted_hosts', []))} host files adapted for paths")
+print(f"verified {len(snapshot['files']) - len(snapshot.get('adapted_sha256', {}))} unchanged files from {snapshot['source_commit']}; {len(snapshot.get('adapted_sha256', {}))} adapted files")

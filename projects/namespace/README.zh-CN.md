@@ -12,8 +12,9 @@
 
 | 入口 | 用途 |
 | --- | --- |
-| `reference/fourthgraph/yns/build_paired_lease.py` | 构建成对竞价与 Lease 夹具包。 |
-| `reference/fourthgraph/yns/replay_auction.py` | 重建归档 BID 和 SETTLE 交易见证。 |
+| `reference/build.py` | 构建 Lease 与成对竞价项目包。 |
+| `reference/replay_auction.py` | 重建归档 BID 和 SETTLE 交易。 |
+| `reference/replay_lease.py` | 重建合成 Lease 转换。 |
 
 ## 算法与执行
 
@@ -23,7 +24,7 @@
 
 ## 复现方法
 
-按[复跑指南](docs/migration.md)核对迁入字节、使用固定的历史 4thGraph 工具链构建并复放归档交易。尚未选择发布版本。
+按[构建与回放指南](docs/reproduction.md)核对源码字节，构建并复放归档与合成夹具。尚未选择发布版本。
 
 ## 开发和钱包接入
 

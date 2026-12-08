@@ -17,6 +17,9 @@ var compiledPolicy string
 //go:embed lock-template.json
 var templateJSON []byte
 
+//go:embed template.script
+var templateScript abi.Bytes
+
 const (
 	stateSize  = 88
 	prefixSize = 91
@@ -34,7 +37,7 @@ type project struct {
 
 func load() project {
 	var p project
-	var template abi.TemplateConfig
+	template := abi.TemplateConfig{Script: templateScript}
 	raw, err := hex.DecodeString(compiledPolicy)
 	if err != nil || json.Unmarshal(raw, &p) != nil ||
 		json.Unmarshal(templateJSON, &template) != nil || len(template.Script) <= prefixSize {
@@ -177,7 +180,7 @@ func isForkIDSignature(signature []byte) bool {
 	return positiveDER(r) && positiveDER(s)
 }
 
-func (p project) Assemble(r abi.Request, prepared *abi.Prepared) abi.Result {
+func (p project) BuildScriptSig(r abi.Request, prepared *abi.Prepared) abi.Result {
 	if len(r.Authorizations) != 1 || !isForkIDSignature(r.Authorizations[0]) {
 		return abi.Fail("InvalidAuthorization", "expected one DER signature with SIGHASH_ALL|FORKID")
 	}
@@ -197,7 +200,7 @@ func (p project) Assemble(r abi.Request, prepared *abi.Prepared) abi.Result {
 	for _, item := range [][]byte{intent, change, r.Authorizations[0], r.Pubkey, prepared.Preimage} {
 		witness = append(witness, abi.Push(item)...)
 	}
-	return abi.Result{Status: "Assembled", Unlock: &witness}
+	return abi.Result{Status: "Built", ScriptSig: &witness}
 }
 
 //go:wasmexport recognize
@@ -206,11 +209,11 @@ func recognize(length uint32) uint64 { return abi.Run(load(), "recognize", lengt
 //go:wasmexport prepare_spend
 func prepare(length uint32) uint64 { return abi.Run(load(), "prepare_spend", length) }
 
-//go:wasmexport assemble_unlock
-func assemble(length uint32) uint64 { return abi.Run(load(), "assemble_unlock", length) }
+//go:wasmexport build_script_sig
+func buildScriptSig(length uint32) uint64 { return abi.BuildScriptSig(load(), length) }
 
-//go:wasmexport build_lock
-func buildLock(length uint32) uint64 {
+//go:wasmexport build_script_pubkey
+func buildScriptPubkey(length uint32) uint64 {
 	var request struct {
 		Template string               `json:"template"`
 		Params   map[string]abi.Bytes `json:"params"`
@@ -222,7 +225,11 @@ func buildLock(length uint32) uint64 {
 	if len(expiry) == 4 && !validExpiry(binary.LittleEndian.Uint32(expiry)) {
 		return abi.EncodeResult(abi.Fail("InvalidParameters", "expiry must be a positive block height"))
 	}
-	return abi.BuildLock(templateJSON, length)
+	template := abi.TemplateConfig{Script: templateScript}
+	if json.Unmarshal(templateJSON, &template) != nil {
+		return abi.EncodeResult(abi.Fail("InvalidTemplate", "invalid template metadata"))
+	}
+	return abi.BuildScriptPubkey(template, length)
 }
 
 func main() {}

@@ -70,10 +70,10 @@ class RootTemplate:
         return candidate.with_script(0, witness).with_script(1, self.pair.script.push(der + bytes([SIGHASH])))
 
 
-def compile_root(checkout, *, chain_id, payout_hash, minimum_price=10_000, allocation_fee=1_000,
+def compile_root(*, chain_id, payout_hash, minimum_price=10_000, allocation_fee=1_000,
                  close_height=110, expiry_height=210, lease_amount=17_000, lease_code=None,
                  credential_amount=20_000):
-    pair = compile_pair(checkout, payout_hash=payout_hash, close_height=close_height,
+    pair = compile_pair(payout_hash=payout_hash, close_height=close_height,
                         expiry_height=expiry_height, lease_amount=lease_amount, lease_code=lease_code,
                         credential_amount=credential_amount)
     from fourthgraph.compiler.script.builder import ScriptBuilder
@@ -100,10 +100,10 @@ def compile_root(checkout, *, chain_id, payout_hash, minimum_price=10_000, alloc
     return RootTemplate(pair, root_lock, free_lock, root_amount, round_domain, minimum_price)
 
 
-def replay(checkout):
+def replay():
     bidder, bidder_pub, bidder_hash = _key(42)
     _, _, payout = _key(43)
-    program = compile_root(checkout, chain_id=sha256(b"YNS synthetic chain").digest(), payout_hash=payout)
+    program = compile_root(chain_id=sha256(b"YNS synthetic chain").digest(), payout_hash=payout)
     from fourthgraph.bsv.spend_validation import validate_spend
 
     pair = program.pair
@@ -152,8 +152,8 @@ def replay(checkout):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fourthgraph", type=Path, required=True)
-    report = replay(parser.parse_args().fourthgraph)
+    parser.parse_args()
+    report = replay()
     print(json.dumps(report, indent=2))
     return int(not report["passed"])
 

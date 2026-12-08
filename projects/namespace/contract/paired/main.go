@@ -17,6 +17,9 @@ var compiledPolicy string
 //go:embed lock-template.json
 var templateJSON []byte
 
+//go:embed template.script
+var templateScript abi.Bytes
+
 const prefixSize = 96
 const maxMoney = 2_100_000_000_000_000
 
@@ -32,7 +35,7 @@ type project struct {
 
 func load() project {
 	var p project
-	var template abi.TemplateConfig
+	template := abi.TemplateConfig{Script: templateScript}
 	raw, err := hex.DecodeString(compiledPolicy)
 	if err != nil || json.Unmarshal(raw, &p) != nil ||
 		json.Unmarshal(templateJSON, &template) != nil || len(template.Script) <= prefixSize {
@@ -150,7 +153,7 @@ func (p project) Prepare(r abi.Request) abi.Result {
 	return abi.Result{Status: "Prepared", Prepared: prepared}
 }
 
-func (p project) Assemble(r abi.Request, prepared *abi.Prepared) abi.Result {
+func (p project) BuildScriptSig(r abi.Request, prepared *abi.Prepared) abi.Result {
 	if len(r.Authorizations) != 0 {
 		return abi.Fail("InvalidAuthorization", "paired covenant inputs take no wallet signatures")
 	}
@@ -163,7 +166,7 @@ func (p project) Assemble(r abi.Request, prepared *abi.Prepared) abi.Result {
 	}
 	witness := append(abi.Push(funding), abi.Push(next)...)
 	witness = append(witness, abi.Push(prepared.Preimage)...)
-	return abi.Result{Status: "Assembled", Unlock: &witness}
+	return abi.Result{Status: "Built", ScriptSig: &witness}
 }
 
 //go:wasmexport recognize
@@ -172,10 +175,16 @@ func recognize(length uint32) uint64 { return abi.Run(load(), "recognize", lengt
 //go:wasmexport prepare_spend
 func prepare(length uint32) uint64 { return abi.Run(load(), "prepare_spend", length) }
 
-//go:wasmexport assemble_unlock
-func assemble(length uint32) uint64 { return abi.Run(load(), "assemble_unlock", length) }
+//go:wasmexport build_script_sig
+func buildScriptSig(length uint32) uint64 { return abi.BuildScriptSig(load(), length) }
 
-//go:wasmexport build_lock
-func buildLock(length uint32) uint64 { return abi.BuildLock(templateJSON, length) }
+//go:wasmexport build_script_pubkey
+func buildScriptPubkey(length uint32) uint64 {
+	template := abi.TemplateConfig{Script: templateScript}
+	if json.Unmarshal(templateJSON, &template) != nil {
+		return abi.EncodeResult(abi.Fail("InvalidTemplate", "invalid template metadata"))
+	}
+	return abi.BuildScriptPubkey(template, length)
+}
 
 func main() {}

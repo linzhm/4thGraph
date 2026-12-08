@@ -11,6 +11,15 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
 
+REPOSITORY = Path(__file__).resolve().parents[5]
+SOURCE_ROOT = REPOSITORY / "src"
+sys.path.insert(0, str(SOURCE_ROOT))
+import fourthgraph
+if not Path(fourthgraph.__file__).resolve().is_relative_to(SOURCE_ROOT):
+    raise ImportError("fourthgraph was loaded from outside this checkout")
+from fourthgraph.bsv import transaction as tx, native_payments as payments, script
+from fourthgraph.compiler.script.builder import ScriptBuilder
+
 YNS_ROOT = Path(__file__).resolve().parents[2]
 SOURCE = YNS_ROOT.parent / "forth" / "paired.fth"
 LEASE_SOURCE = SOURCE.with_name("paired-lease.fth")
@@ -127,14 +136,8 @@ class PairTemplate:
         return signed, tuple(preimages)
 
 
-def compile_pair(checkout, *, payout_hash, close_height=110, expiry_height=210,
+def compile_pair(*, payout_hash, close_height=110, expiry_height=210,
                  credential_amount=20_000, lease_amount=19_000, lease_code=None):
-    sys.path.insert(0, str(YNS_ROOT / "python"))
-    from yns_fourthgraph import _backend
-
-    tx, payments, script = _backend(checkout, ("transaction", "native_payments", "script"))
-    from fourthgraph.compiler.script.builder import ScriptBuilder
-
     if len(payout_hash) != 20 or not 0 < close_height < expiry_height < 500_000_000:
         raise ValueError("expected payout HASH160 and increasing fixture heights")
     if not 0 < lease_amount < credential_amount <= tx.MAX_MONEY:
@@ -165,15 +168,14 @@ def _key(scalar):
     return signer, public, new("ripemd160", sha256(public).digest()).digest()
 
 
-def replay(checkout):
+def replay():
     # These known fixture keys must never receive live funds.
     _, _, payout = _key(1)
     bidder_one, public_one, leader_one = _key(2)
     bidder_two, public_two, leader_two = _key(3)
     _, _, original = _key(4)
-    template = compile_pair(checkout, payout_hash=payout)
+    template = compile_pair(payout_hash=payout)
     from fourthgraph.bsv.spend_validation import validate_spend
-    from yns_fourthgraph import FOURTHGRAPH_REVISION
 
     tx = template.tx
     round_id = sha256(b"YNS synthetic paired auction fixture").digest()
@@ -254,7 +256,7 @@ def replay(checkout):
     return {
         "schema": "yns.paired-auction-replay/1",
         "scope": "synthetic paired anchor; offline BID and settlement Script evaluation",
-        "fourthgraph_revision": FOURTHGRAPH_REVISION,
+        "fourthgraph_source": str(SOURCE_ROOT),
         "paired_source_sha256": sha256(SOURCE.read_bytes()).hexdigest(),
         "settlement_source_sha256": sha256(SOURCE.with_name("settlement.fth").read_bytes()).hexdigest(),
         "code_sha256": sha256(template.code).hexdigest(),
@@ -267,10 +269,9 @@ def replay(checkout):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fourthgraph", required=True, type=Path, help="clean pinned 4thGraph checkout")
-    args = parser.parse_args()
+    parser.parse_args()
     try:
-        result = replay(args.fourthgraph)
+        result = replay()
     except (ImportError, OSError, ValueError) as error:
         parser.exit(2, f"{parser.prog}: {error}\n")
     print(json.dumps(result, indent=2))

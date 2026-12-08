@@ -1,4 +1,7 @@
-"""Rebuild both policy witnesses for confirmed BID and SETTLE transactions."""
+"""Rebuild archived BID and SETTLE transactions with the current project ABI.
+
+This offline replay does not independently authenticate historic chain confirmation.
+"""
 
 import argparse
 from dataclasses import replace
@@ -8,9 +11,13 @@ from pathlib import Path
 import sys
 
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "python"), str(ROOT / "fourthgraph")]
-from yns_fourthgraph import _backend, build
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "src"))
+from fourthgraph.bsv import transaction as tx
+from fourthgraph.bsv.native_payments import p2pk_lock
+from fourthgraph.bsv.script import push
+
+ORDER = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
 
 
 def read_approved(path, digest):
@@ -20,43 +27,41 @@ def read_approved(path, digest):
     return json.loads(raw)
 
 
-def fixture_wallet(checkout):
-    """Return a signer using only the public deterministic regtest key material."""
-    from paired_auction.replay import _key, funding_witness
-
-    payments, script = _backend(checkout, ("native_payments", "script"))
-    keys = {payments.p2pk_lock(public).hex(): key for key, public, _ in (_key(20), _key(21))}
-
+def fixture_wallet():
+    """Sign only with the public deterministic fixture funding keys."""
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, utils
+    keys = {}
+    for scalar in (20, 21):
+        key = ec.derive_private_key(scalar, ec.SECP256K1())
+        public = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.CompressedPoint)
+        keys[p2pk_lock(public).hex()] = key
     def sign(request):
         signer = keys.get(request["previous_output_script_hex"])
         if signer is None or request["sighash"] != 0x41:
             raise ValueError("fixture wallet does not control this funding output or signing mode")
-        return funding_witness(signer, bytes.fromhex(request["digest_hex"]), request["sighash"], script.push)
-
+        sig = signer.sign(bytes.fromhex(request["digest_hex"]), ec.ECDSA(utils.Prehashed(hashes.SHA256()), deterministic_signing=True))
+        r, s = utils.decode_dss_signature(sig)
+        return push(utils.encode_dss_signature(r, min(s, ORDER - s)) + b"\x41")
     return sign
 
 
-def replay(checkout, manifest, digest, receipt_path, receipt_digest, *, funding_signer=None):
-    (tx,) = _backend(checkout, ("transaction",))
+def replay(manifest, digest, receipt_path, receipt_digest, *, funding_signer=None):
     from fourthgraph.bsv.spend_validation import validate_spend
-    from fourthgraph.workflow.project_contract import ContractError, ProjectContract, checked_file
+    from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 
     manifest = Path(manifest).resolve()
     project = read_approved(manifest, digest)
     receipt = read_approved(receipt_path, receipt_digest)
-    profiles = {"yns.lease-lifecycle-regtest/1": "auction_lease", "yns.paired-root-regtest/1": "auction_pair"}
-    profile = profiles.get(receipt.get("schema"))
-    if profile is None:
-        raise ValueError("expected a recognized auction node receipt")
-    if project.get("abi") == "4thgraph.project-contract/1":
-        expected = "yns-paired-lease-fixture" if profile == "auction_lease" else "yns-paired-auction-fixture"
-        if project.get("profile") != expected:
-            raise ValueError("contract package and node receipt use different auction profiles")
-        contract = ProjectContract(manifest, digest)
-    else:
-        component = project["components"][profile]
-        contract_path = checked_file(manifest.parent, component["contract"])
-        contract = ProjectContract(contract_path, component["contract"]["sha256"])
+    if receipt.get("schema") != "yns.lease-lifecycle-regtest/1":
+        raise ValueError("expected the paired Lease node receipt")
+    if (project.get("abi") != "4thgraph.project-contract"
+            or project.get("profile") != "yns-paired-lease-fixture"):
+        raise ValueError("expected the namespace paired-Lease project package")
+    contract = ProjectContract(manifest, digest)
+    expected_sha = "d7bd1e9406dc974f8dff765a4796cbb84810f35003e658a7cb8874b926163d17"
+    if sha256(contract.template).hexdigest() != expected_sha:
+        raise ValueError("paired template differs from the historical fixture")
     artifacts = receipt["accepted"]
     transactions = {name: tx.Transaction.parse(bytes.fromhex(row["transaction_hex"]))
                     for name, row in artifacts.items()}
@@ -71,8 +76,8 @@ def replay(checkout, manifest, digest, receipt_path, receipt_digest, *, funding_
             parameters = {slot["name"]: out.script[slot["offset"]:slot["offset"] + slot["length"]].hex()
                           for slot in contract.package["parameters"]}
             template = contract.package["profile"] + "@" + contract.package["template_version"]
-            if contract.build_lock(template, parameters) != out.script:
-                raise ValueError("build_lock differs from the confirmed paired output")
+            if contract.build_script_pubkey(template, parameters) != out.script:
+                raise ValueError("build_script_pubkey differs from the archived paired output")
 
     checked = []
     for label, previous, path in (("bid_one", "open", "bid"), ("bid_two", "bid_one", "bid"),
@@ -86,12 +91,33 @@ def replay(checkout, manifest, digest, receipt_path, receipt_digest, *, funding_
             if contract.recognize(parent, i)["status"] != "Match":
                 raise ValueError("recognize rejected a confirmed paired output")
             prepared = contract.prepare(parent, unsigned, i, path)
-            result = contract.call("assemble_unlock", {
-                **contract.request(parent, unsigned, i, path), "prepared": prepared, "authorizations": [],
-            })
-            if result["status"] != "Assembled":
-                raise ValueError(f"assembly rejected {label} input {i}: {result}")
-            assembled = assembled.with_script(i, bytes.fromhex(result["unlock"]))
+            # An otherwise identical parent with a different txid cannot fund this candidate.
+            wrong_parent = replace(parent, locktime=parent.locktime ^ 1)
+            try:
+                contract.prepare(wrong_parent, unsigned, i, path)
+            except ContractError as error:
+                if error.status != "CandidateMismatch":
+                    raise
+            else:
+                raise ValueError(f"{label} accepted a different previous transaction")
+            request = contract.request(parent, unsigned, i, path)
+            stale = {**prepared, "candidate": "00" * 32}
+            result = contract.call("build_script_sig", {**request, "prepared": stale, "authorizations": []})
+            if result.get("status") != "CandidateMismatch":
+                raise ValueError(f"stale prepared accepted: {result}")
+            if path == "bid":
+                changed_input = replace(unsigned.inputs[2], sequence=0xFFFFFFFE)
+                changed_tx = replace(unsigned, inputs=(*unsigned.inputs[:2], changed_input))
+                contract.prepare(parent, changed_tx, i, path)
+                changed_request = contract.request(parent, changed_tx, i, path)
+                result = contract.call("build_script_sig", {**changed_request, "prepared": prepared, "authorizations": []})
+                if result.get("status") != "CandidateMismatch":
+                    raise ValueError(f"prepared data from an earlier candidate was accepted: {result}")
+            witness = contract.build_script_sig(parent, unsigned, i, path)
+            if witness != actual.inputs[i].script:
+                raise ValueError(f"{label} witness differs from archive")
+            assembled = assembled.with_script(i, witness)
+
 
         parents = [parent.serialize().hex()]
         parent_heights = [artifacts[previous]["height"]] * 2
@@ -104,20 +130,10 @@ def replay(checkout, manifest, digest, receipt_path, receipt_digest, *, funding_
             funding_parent, funding_height = funded
             parents.append(funding_parent.serialize().hex())
             parent_heights.append(funding_height)
-            spend_parents = (parents[0], parents[0], parents[1])
-            offset = contract.package["paths"][path]["script_code_offset"]
-            spec = {
-                "version": unsigned.version, "locktime": unsigned.locktime,
-                "inputs": [{"previous_transaction_hex": raw, "vout": txin.vout, "sequence": txin.sequence,
-                            **({"script_code_offset": offset} if i < 2 else {})}
-                           for i, (txin, raw) in enumerate(zip(unsigned.inputs, spend_parents, strict=True))],
-                "outputs": [{"satoshis": output.value, "script_hex": output.script.hex()}
-                            for output in unsigned.outputs],
-            }
-            wallet_candidate = build(spec, checkout)
-            if wallet_candidate["unsigned_transaction_hex"] != unsigned.serialize().hex():
-                raise ValueError("wallet and WASM inputs do not use the same frozen candidate")
-            funding_request = wallet_candidate["signing_requests"][2]
+            funding_prev = funding_parent.outputs[funding_input.vout]
+            preimage = tx.preimage_forkid(unsigned, 2, funding_prev.value, funding_prev.script, 0x41)
+            funding_request = {"previous_output_script_hex": funding_prev.script.hex(), "sighash": 0x41,
+                               "digest_hex": tx.hash256(preimage).hex()}
             funding_unlock = actual.inputs[2].script if funding_signer is None else funding_signer(funding_request)
             assembled = assembled.with_script(2, funding_unlock)
         if assembled.serialize() != actual.serialize():
@@ -146,16 +162,17 @@ def replay(checkout, manifest, digest, receipt_path, receipt_digest, *, funding_
             raise ValueError(f"WASM accepted an altered {label} output")
         checked.append({"operation": path, "txid": actual.txid(), "bytes": len(actual.serialize()),
                         "witness_bytes": [len(txin.script) for txin in actual.inputs],
-                        "witnesses_match": True, "altered_output_rejected": True,
+                        "transaction_hex": assembled.serialize().hex(), "parents": parents, "utxo_heights": parent_heights,
+                        "spend_height": artifacts[label]["height"], "witnesses_match": True,
+                        "stale_prepared_rejected": True, "wrong_parent_rejected": True, "altered_output_rejected": True,
                         **({"funding_request": funding_request, "fresh_funding_signature": funding_signer is not None,
                             "unsigned_funding_rejected": True} if path == "bid" else {})})
-    return {"status": "pass", "scope": "WASM-created policy witnesses reproduce three confirmed transactions",
-            "checked": checked}
+    return {"status": "pass", "scope": "offline current ABI and input-Script replay of archived transaction bytes",
+            "template_sha256": expected_sha, "checked": checked}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fourthgraph", required=True, type=Path)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--manifest-sha256", required=True)
     parser.add_argument("--receipt", required=True, type=Path)
@@ -163,8 +180,8 @@ def main():
     parser.add_argument("--fixture-wallet", action="store_true", help="re-create BID signatures with public regtest keys")
     args = parser.parse_args()
     try:
-        signer = fixture_wallet(args.fourthgraph) if args.fixture_wallet else None
-        result = replay(args.fourthgraph, args.manifest, args.manifest_sha256, args.receipt, args.receipt_sha256,
+        signer = fixture_wallet() if args.fixture_wallet else None
+        result = replay(args.manifest, args.manifest_sha256, args.receipt, args.receipt_sha256,
                         funding_signer=signer)
     except (OSError, ValueError) as error:
         parser.exit(1, f"auction ABI replay: {error}\n")
