@@ -27,8 +27,14 @@ def main():
         next_funding, next_signer = sponsor(11)
         next_candidate = path.candidate(signed, 2, next_funding, 0, "o")
         child = wasm.sign(next_candidate, signed, next_funding, "o", next_signer, min_fee=1, max_fee=30000)
+        # This long state is deliberately synthetic; its full ancestry is not proved.
+        long_parent = tx.Transaction((tx.Input(bytes([2]) * 32, 0),), (path.path(PathState(b"a" * 39)),))
+        long_funding, long_signer = sponsor(12)
+        long_candidate = path.candidate(long_parent, 0, long_funding, 0, "b")
+        long_signed = wasm.sign(long_candidate, long_parent, long_funding, "b", long_signer, min_fee=1, max_fee=30000)
         variants = (("wasm_m", signed, parent, funding, ("ok", "ok")),
                     ("wasm_mo", child, signed, next_funding, ("ok", "ok")),
+                    ("wasm_pushdata1_synthetic", long_signed, long_parent, long_funding, ("ok", "ok")),
                     ("missing_funding_signature", signed.with_script(1, b""), parent, funding, ("ok", "error")))
         results = []
         with node(Path(folder).resolve()) as (rpc, version):

@@ -108,9 +108,12 @@ PYTHONPATH=projects/namespace/reference:src uv run --no-project --python 3.12 \
 ```
 
 The [receipt](measurements/character-path-wasm-explicit-prevouts.json) covers
-WASM-built `m` and `mo` inputs and a missing funding signature on BSV v1.2.3.
-It uses synthetic explicit prevouts and raised node limits, without broadcasting
-or mining. The byte sizes (5,899 and 5,900 bytes in this fixture) are transaction
-sizes, not first-lookup bandwidth or a production cost estimate. Test vectors
-also compare Python and WASM witnesses at both sides of the variable push-data
-boundary and reject altered inputs, outputs, fee policy and prepared context.
+WASM-built `m` and `mo` inputs, an expansion from a synthetic 39-byte prefix
+using `PUSHDATA1`, and a missing funding signature on BSV v1.2.3. All cases use
+explicit prevouts and raised node limits, without broadcasting or mining; in
+particular, the synthetic long prefix has no proven ancestry. The byte sizes
+(5,899, 5,900 and 5,978 bytes in this fixture) are transaction sizes, not
+first-lookup bandwidth or a production cost estimate. Test vectors also compare
+Python and WASM witnesses for 75- and 76-byte state pushes on each side of the
+encoding boundary and reject altered inputs, outputs, fee policy and prepared
+context.

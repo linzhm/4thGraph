@@ -27,10 +27,14 @@ class PathWasmTests(unittest.TestCase):
         cls.tmp.cleanup()
 
     def test_witness_matches_python_at_variable_script_offsets(self):
-        for prefix, branch in ((b"", "m"), (b"a" * 37, "b"), (b"a" * 38, "b"), (b"ab", "-")):
+        for prefix, branch in ((b"", "m"), (b"a" * 38, "b"), (b"a" * 39, "b"), (b"ab", "-")):
             with self.subTest(prefix_length=len(prefix), branch=branch):
                 parent, funding, signer = inputs(self.path, 1)
                 parent = replace(parent, outputs=(self.path.path(PathState(prefix)),))
+                if len(prefix) == 38:
+                    self.assertEqual(parent.outputs[0].script[:1], b"\x4b")  # 75-byte direct push
+                if len(prefix) == 39:
+                    self.assertEqual(parent.outputs[0].script[:2], b"\x4c\x4c")  # 76-byte PUSHDATA1
                 candidate = self.path.candidate(parent, 0, funding, 0, branch)
                 p = self.path.sign(candidate, parent, funding, branch, signer, min_fee=1, max_fee=30000)
                 w = self.wasm.sign(candidate, parent, funding, branch, signer, min_fee=1, max_fee=30000)
