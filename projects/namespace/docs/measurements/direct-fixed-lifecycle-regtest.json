@@ -1,0 +1,271 @@
+{
+  "status": "pass",
+  "scope": "isolated BSV regtest confirmation with raised node limits and an absolute gate",
+  "node": "Bitcoin SV version v1.2.3",
+  "image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+  "node_arguments": [
+    "-regtest",
+    "-server",
+    "-datadir=/data",
+    "-rpcbind=127.0.0.1",
+    "-disablewallet",
+    "-dbcache=64",
+    "-minminingtxfee=0.000005",
+    "-listen=0",
+    "-connect=0",
+    "-dnsseed=0",
+    "-discover=0",
+    "-genesisactivationheight=1",
+    "-chronicleactivationheight=2",
+    "-excessiveblocksize=1000000000",
+    "-maxstackmemoryusageconsensus=100000000",
+    "-maxtxsizepolicy=100000000",
+    "-maxscriptsizepolicy=100000000",
+    "-maxstdtxvalidationduration=1000",
+    "-maxnonstdtxvalidationduration=2000",
+    "-printtoconsole"
+  ],
+  "chain": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+  "label": "mo",
+  "opening_quote_sats": 67200,
+  "winning_quote_sats": 71400,
+  "gate_height": 112,
+  "lease_term_blocks": 20,
+  "bid_payment_sats": [
+    67200,
+    66,
+    66,
+    66,
+    66,
+    66,
+    66,
+    3804
+  ],
+  "auction_script_sha256": "197c2bdefaad5a468d9c451757a46041367e145ea539f4bdba993ce2d2a54f74",
+  "lease_script_sha256": "c933d6654ea9aad4094d047691290dc8d4ff9c1f27b70b7c40e2a1886320f461",
+  "lease_outpoint": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676:0",
+  "lease_round": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+  "lease_owner_hash": "7fda9cf020c16cacf529c87d8de89bfc70b8c9cb",
+  "lease_zone": "a5a085f2d51e6f9cd77ca0538303732a6cf0cc846f0a06d3ce4ade2d0e562e70",
+  "free_output_sha256d": "5538674c0e304295124239b42457dbee53563d557195f05fa4da5b56a12d8bcb",
+  "confirmed": [
+    {
+      "operation": "root",
+      "height": 102,
+      "block": "15fcbfa0ee4750cccd046550addb488321bcbe9d6abac96b73abba8e9f7bff1f",
+      "txid": "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8",
+      "inputs": [
+        "1e2ddabe09abcd5367016c6cc16033c0e707d8da20bf9d15a7bb9b1b29918bbe:0"
+      ],
+      "transaction_bytes": 1693,
+      "output_count": 7,
+      "script_sig_bytes": [
+        106
+      ],
+      "fee_sats": 1000
+    },
+    {
+      "operation": "path_m",
+      "height": 103,
+      "block": "46da8c9db986ce587afaf5afa6f064e70c71ce8d516a89bac70f232ab66d41db",
+      "txid": "d8ba293b02147ab746647b93531c94fe3a55714c6907dc52f683b5325cde62de",
+      "inputs": [
+        "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:0",
+        "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:1"
+      ],
+      "transaction_bytes": 80686,
+      "output_count": 3,
+      "script_sig_bytes": [
+        39695,
+        72
+      ],
+      "fee_sats": 50000
+    },
+    {
+      "operation": "path_mo",
+      "height": 104,
+      "block": "08d967ecc3a238bfdd7662eff3c0198351cd3edc06fce77717cbe3bafb04019f",
+      "txid": "236c02eebbafe3b49a51d43e181ea9fba94a3bd8fe94d8b6f42de00faded997a",
+      "inputs": [
+        "d8ba293b02147ab746647b93531c94fe3a55714c6907dc52f683b5325cde62de:2",
+        "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:2"
+      ],
+      "transaction_bytes": 80688,
+      "output_count": 3,
+      "script_sig_bytes": [
+        39695,
+        72
+      ],
+      "fee_sats": 50000
+    },
+    {
+      "operation": "open",
+      "height": 105,
+      "block": "3238c020a16c8a8cb2570aea64261053724c954860db5d773ea45751614e29d4",
+      "txid": "6ef59b28015788089e35ae342bed1e37edd2831addfc7e8ebed1aed68d32c24d",
+      "inputs": [
+        "236c02eebbafe3b49a51d43e181ea9fba94a3bd8fe94d8b6f42de00faded997a:0",
+        "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:3"
+      ],
+      "transaction_bytes": 115459,
+      "output_count": 9,
+      "script_sig_bytes": [
+        38454,
+        73
+      ],
+      "fee_sats": 120000
+    },
+    {
+      "operation": "bid",
+      "height": 106,
+      "block": "7298e6106f97f6e49a9790a47bdb0188422b1d4b8ec64c9fe86b77e16427644d",
+      "txid": "0222e07cc6ca05dc55bf62cc4b67627ffa8c030ec84cdc0419d7b45f96ff57d4",
+      "inputs": [
+        "6ef59b28015788089e35ae342bed1e37edd2831addfc7e8ebed1aed68d32c24d:0",
+        "6ef59b28015788089e35ae342bed1e37edd2831addfc7e8ebed1aed68d32c24d:1",
+        "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:4"
+      ],
+      "transaction_bytes": 154045,
+      "output_count": 10,
+      "script_sig_bytes": [
+        38480,
+        38484,
+        72
+      ],
+      "fee_sats": 180000
+    },
+    {
+      "operation": "settle",
+      "height": 112,
+      "block": "1ad01b2fb2e7a8eb29000330567dddbc3152fa7563292faed70d562e3d0fabc1",
+      "txid": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676",
+      "inputs": [
+        "0222e07cc6ca05dc55bf62cc4b67627ffa8c030ec84cdc0419d7b45f96ff57d4:0",
+        "0222e07cc6ca05dc55bf62cc4b67627ffa8c030ec84cdc0419d7b45f96ff57d4:1",
+        "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:5"
+      ],
+      "transaction_bytes": 78763,
+      "output_count": 1,
+      "script_sig_bytes": [
+        38349,
+        38349,
+        73
+      ],
+      "fee_sats": 100000
+    }
+  ],
+  "lifecycle": {
+    "funding": {
+      "operation": "fund_lifecycle",
+      "height": 113,
+      "block": "2b47a7160ff64b184dca57098dbb967f1376451a3a50d12d73f1a9e826a03a13",
+      "txid": "83c122e742f1e135293cbd4eda7c41793cd69fdb06ea4465fcf03b52d8ccb96b",
+      "inputs": [
+        "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:6"
+      ],
+      "transaction_bytes": 324,
+      "output_count": 4,
+      "script_sig_bytes": [
+        107
+      ],
+      "fee_sats": 1000
+    },
+    "settlement_height": 112,
+    "confirmed": [
+      {
+        "operation": "update",
+        "height": 114,
+        "block": "4e85d06786496bacd654f9a11c9060878dd7b1615d9ca15466282e93e09b8abf",
+        "txid": "0835d89db9fa079db51d82497fe9dcb459e9af7ddb3e9e40e605ff2241d78b72",
+        "inputs": [
+          "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676:0",
+          "83c122e742f1e135293cbd4eda7c41793cd69fdb06ea4465fcf03b52d8ccb96b:0"
+        ],
+        "transaction_bytes": 4097,
+        "output_count": 1,
+        "script_sig_bytes": [
+          2075,
+          73
+        ],
+        "fee_sats": 25000,
+        "outpoint": "0835d89db9fa079db51d82497fe9dcb459e9af7ddb3e9e40e605ff2241d78b72:0",
+        "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+        "owner": "7fda9cf020c16cacf529c87d8de89bfc70b8c9cb",
+        "zone": "4f454b2508a504e711396b0fc96aa712d986d62cb8aeacc4d6f37713f6bbed06",
+        "credits": 20,
+        "lease_expiry_height": 132,
+        "renewal_payment_sats": 0
+      },
+      {
+        "operation": "transfer",
+        "height": 115,
+        "block": "28dd713d53b2f5f35be9661b211cc085dafdd3df00b6c538294e0f75234e66bd",
+        "txid": "d7beb774897de99573044049d8e46c0a7371adb054e6038a7f48769f637deb6c",
+        "inputs": [
+          "0835d89db9fa079db51d82497fe9dcb459e9af7ddb3e9e40e605ff2241d78b72:0",
+          "83c122e742f1e135293cbd4eda7c41793cd69fdb06ea4465fcf03b52d8ccb96b:1"
+        ],
+        "transaction_bytes": 4097,
+        "output_count": 1,
+        "script_sig_bytes": [
+          2075,
+          73
+        ],
+        "fee_sats": 25000,
+        "outpoint": "d7beb774897de99573044049d8e46c0a7371adb054e6038a7f48769f637deb6c:0",
+        "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+        "owner": "9652d86bedf43ad264362e6e6eba6eb764508127",
+        "zone": "4f454b2508a504e711396b0fc96aa712d986d62cb8aeacc4d6f37713f6bbed06",
+        "credits": 20,
+        "lease_expiry_height": 132,
+        "renewal_payment_sats": 0
+      },
+      {
+        "operation": "renew",
+        "height": 116,
+        "block": "3a44c4a6653283bd6ee5f550ab4efea297760b2f4a55985072fd80b11020b957",
+        "txid": "89cc331f5578a101ade7373c23d4b7418827b29bea34b20a03a05ff78c57ea63",
+        "inputs": [
+          "d7beb774897de99573044049d8e46c0a7371adb054e6038a7f48769f637deb6c:0",
+          "83c122e742f1e135293cbd4eda7c41793cd69fdb06ea4465fcf03b52d8ccb96b:2"
+        ],
+        "transaction_bytes": 4130,
+        "output_count": 2,
+        "script_sig_bytes": [
+          2075,
+          72
+        ],
+        "fee_sats": 25000,
+        "outpoint": "89cc331f5578a101ade7373c23d4b7418827b29bea34b20a03a05ff78c57ea63:0",
+        "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+        "owner": "9652d86bedf43ad264362e6e6eba6eb764508127",
+        "zone": "4f454b2508a504e711396b0fc96aa712d986d62cb8aeacc4d6f37713f6bbed06",
+        "credits": 30,
+        "lease_expiry_height": 142,
+        "renewal_payment_sats": 2000
+      }
+    ],
+    "selected_tip": {
+      "target": "3a44c4a6653283bd6ee5f550ab4efea297760b2f4a55985072fd80b11020b957",
+      "height": 116
+    }
+  },
+  "evidence": {
+    "bytes": 1254881,
+    "sha256": "8a308d21b0b86b7b6a71e129f0cffbdefb206e048b45c1587e5b4e1da9b4e5ad",
+    "views": {
+      "settlement": {
+        "target": "1ad01b2fb2e7a8eb29000330567dddbc3152fa7563292faed70d562e3d0fabc1",
+        "height": 112
+      },
+      "renewed": {
+        "target": "3a44c4a6653283bd6ee5f550ab4efea297760b2f4a55985072fd80b11020b957",
+        "height": 116
+      },
+      "expiry": {
+        "target": "5b5c2f0b5520a8aad55e9146e2fe5d14a80b7f8136407f41e946cb3f1333545b",
+        "height": 142
+      }
+    }
+  }
+}

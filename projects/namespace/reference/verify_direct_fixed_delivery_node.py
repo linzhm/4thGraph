@@ -72,7 +72,7 @@ def confirm(rpc, address, name, candidate, parents, *, events):
     }
 
 
-def exercise(rpc, version, *, winner_zone_root=None, evidence=None, view_out=None):
+def exercise(rpc, version, *, winner_zone_root=None, evidence=None, view_out=None, on_delivery=None):
     genesis = rpc("getblockhash", 0)
     profile = json.loads(PROFILE.read_bytes())
     if genesis != profile["chain_id"]:
@@ -181,9 +181,17 @@ def exercise(rpc, version, *, winner_zone_root=None, evidence=None, view_out=Non
         "free_output_sha256d": tx.hash256(free_output(policy).serialize()).hex(),
         "confirmed": receipt,
     }
+    settlement_height = receipt[-1]["height"]
+    rows = receipt
+    expiry_height = settlement_height + TERM_FIXTURE
+    if on_delivery is not None:
+        lifecycle = on_delivery(rpc, address, policy, root, settled, settlement_height, events=events)
+        report["lifecycle"] = lifecycle
+        rows = [*receipt, lifecycle["funding"], *lifecycle["confirmed"]]
+        expiry_height = rows[-1]["lease_expiry_height"]
     if evidence is not None:
-        expiry = {"target": mine(rpc, address, TERM_FIXTURE), "height": receipt[-1]["height"] + TERM_FIXTURE}
-        report["evidence"] = export(rpc, evidence, genesis=genesis, checkpoint=checkpoint, rows=receipt,
+        expiry = {"target": mine(rpc, address, expiry_height - rows[-1]["height"]), "height": expiry_height}
+        report["evidence"] = export(rpc, evidence, genesis=genesis, checkpoint=checkpoint, rows=rows,
                                     events=events, expiry=expiry, view_out=view_out)
     return report
 

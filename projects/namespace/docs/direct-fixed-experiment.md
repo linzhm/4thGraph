@@ -84,9 +84,9 @@ This runner broadcasts and mines the normal transaction sequence with public
 test keys on a network-isolated BSV Node v1.2.3 under raised node limits. The
 fees are explicit fixture inputs. The 20-block Lease term, six static payees
 and absolute gate are part of the fixture. The receipt establishes delivery
-in that selected run. A public window relative to actual confirmation,
-subsequent Lease maintenance and third-party source verification remain
-separate acceptance work. See [YNS #26](https://github.com/linzhm/YNS/issues/26).
+in that selected run. The [Lease maintenance replay](#mine-lease-successors)
+continues from this output. The public window relative to actual
+confirmation is tracked in [YNS #26](https://github.com/linzhm/YNS/issues/26).
 
 ```sh
 uv run --no-project --python 3.12 --with cryptography==50.0.0 \
@@ -135,6 +135,45 @@ The archive is a bounded local replay input. The runner limits it to 2 MiB,
 and SHA-256. H132 tests the application boundary for the credited 20 blocks
 since actual settlement on the same branch. The fixture keeps the Lease
 unspent and still uses an absolute payment gate.
+
+### Mine Lease successors
+
+The lifecycle runner extends the same regtest delivery with a holder-signed
+Zone UPDATE, a TRANSFER to a new fixture holder, and a RENEW signed by the new
+holder. Supply Zone roots produced by the consuming application, or omit
+them to use the runner's deterministic test commitments.
+
+```sh
+lifecycle_dir=$(mktemp -d)
+uv run --no-project --python 3.12 --with cryptography==50.0.0 \
+  python projects/namespace/reference/verify_direct_fixed_lifecycle_node.py \
+  --export-evidence "$lifecycle_dir/evidence.json" --export-view "$lifecycle_dir/view.json" \
+  > "$lifecycle_dir/receipt.json"
+```
+
+The runner checks each predecessor has been spent and checks the confirmed
+successor's script and amount. UPDATE changes the Zone. TRANSFER preserves the
+Zone and credits while changing the owner. RENEW preserves the owner and
+Zone, pays 2,000 sat to the first fixture payee, and adds 10 credits. The
+receipt expresses expiry as the original SETTLE height plus cumulative credits.
+
+| Transition | Confirmation height | Transaction bytes | Fee (sat) | Credits |
+| --- | ---: | ---: | ---: | ---: |
+| UPDATE | 114 | 4,097 | 25,000 | 20 |
+| TRANSFER | 115 | 4,097 | 25,000 | 20 |
+| RENEW | 116 | 4,130 | 25,000 | 30 |
+
+These measurements use the two application Zone roots recorded in the
+[regtest receipt](measurements/direct-fixed-lifecycle-regtest.json).
+
+The optional `fourthgraph.namespace.direct-fixed-lifecycle-evidence/1`
+archive records H112 SETTLE, H114 UPDATE, H115 TRANSFER, and H116 RENEW.
+Its complete block vectors cover H112 through H142. Its
+`views.settlement`, `views.renewed`, and `views.expiry` identify H112, H116,
+and H142 respectively. The `lease_outpoint` identifies the RENEW output.
+The separate `fourthgraph.namespace.direct-fixed-lifecycle-view/1` file
+carries the linked headers, transaction counts, and the same three named
+views for independent approval and replay.
 
 ## Project WASM BID adapter
 

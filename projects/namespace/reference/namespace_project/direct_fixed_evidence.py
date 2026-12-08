@@ -7,6 +7,8 @@ from .direct_fixed_bid import tx
 
 SCHEMA = "fourthgraph.namespace.direct-fixed-evidence/1"
 VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-view/1"
+LIFECYCLE_SCHEMA = "fourthgraph.namespace.direct-fixed-lifecycle-evidence/1"
+LIFECYCLE_VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-lifecycle-view/1"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_BLOCKS = 64
 MAX_BLOCK_TRANSACTIONS = 32
@@ -51,11 +53,25 @@ def _write_new(path, raw):
 
 
 def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=None):
-    settlement = {"target": rows[-1]["block"], "height": rows[-1]["height"]}
-    if not checkpoint["height"] < settlement["height"] < expiry["height"] <= checkpoint["height"] + MAX_BLOCKS:
-        raise ValueError("fixture branch exceeds the evidence height range")
-    if set(events) != {row["operation"] for row in rows}:
+    if not rows or len(rows) != len(events) or set(events) != {row["operation"] for row in rows}:
         raise ValueError("incomplete fixture event evidence")
+    settled = next((row for row in rows if row["operation"] == "settle"), None)
+    endpoint = rows[-1]
+    if settled is None or endpoint["operation"] not in ("settle", "renew"):
+        raise ValueError("fixture requires a settlement and a supported Lease endpoint")
+    if not (checkpoint["height"] < settled["height"] <= endpoint["height"]
+            < expiry["height"] <= checkpoint["height"] + MAX_BLOCKS):
+        raise ValueError("fixture branch exceeds the evidence height range")
+
+    views = {"settlement": {"target": settled["block"], "height": settled["height"]}}
+    schema, view_schema = SCHEMA, VIEW_SCHEMA
+    if endpoint["operation"] == "renew":
+        if endpoint["height"] <= settled["height"]:
+            raise ValueError("renewed view must follow the settlement")
+        schema, view_schema = LIFECYCLE_SCHEMA, LIFECYCLE_VIEW_SCHEMA
+        views["renewed"] = {"target": endpoint["block"], "height": endpoint["height"]}
+    views["expiry"] = expiry
+    targets = {view["height"]: view["target"] for view in views.values()}
     known = {row["txid"]: events[row["operation"]]["transaction_hex"] for row in rows}
     headers, counts, blocks = [], {}, []
     previous = checkpoint["block_hash"]
@@ -71,9 +87,9 @@ def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=Non
             raise ValueError("unexpected fixture block height or transaction count")
         headers.append(header_hex)
         counts[block] = len(txids)
-        if height >= settlement["height"]:
-            if height == settlement["height"] and block != settlement["target"]:
-                raise ValueError("node branch changed at settlement")
+        if height in targets and block != targets[height]:
+            raise ValueError("node branch changed at an exported view")
+        if height >= settled["height"]:
             blocks.append({"header_hex": header_hex, "transactions": _block_transactions(rpc, txids, known)})
         previous = block
     if previous != expiry["target"] or previous != rpc("getbestblockhash"):
@@ -86,12 +102,12 @@ def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=Non
         "root_outpoint": {"txid": rows[0]["txid"], "vout": 0},
         "headers": headers,
         "transaction_counts": counts,
-        "views": {"settlement": settlement, "expiry": expiry},
+        "views": views,
     }
     archive = {
-        "schema": SCHEMA,
+        "schema": schema,
         **view,
-        "lease_outpoint": {"txid": rows[-1]["txid"], "vout": 0},
+        "lease_outpoint": {"txid": endpoint["txid"], "vout": 0},
         "events": events,
         "blocks": blocks,
     }
@@ -100,5 +116,5 @@ def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=Non
         raise ValueError("fixture exceeds the evidence byte limit")
     _write_new(path, raw)
     if view_out is not None:
-        _write_new(view_out, _encode({"schema": VIEW_SCHEMA, **view}))
+        _write_new(view_out, _encode({"schema": view_schema, **view}))
     return {"bytes": len(raw), "sha256": sha256(raw).hexdigest(), "views": view["views"]}
