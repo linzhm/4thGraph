@@ -1,0 +1,15 @@
+{
+  "profile": "yns-paired-auction-fixture",
+  "template_version": "1",
+  "role": "auction_pair",
+  "module": "paired.wasm",
+  "optional_exports": ["build_lock"],
+  "parameters": [
+    {"name": "role", "offset": 2, "length": 1},
+    {"name": "round", "offset": 3, "length": 32},
+    {"name": "leader", "offset": 35, "length": 20},
+    {"name": "zone", "offset": 55, "length": 32},
+    {"name": "price", "offset": 87, "length": 8}
+  ],
+  "fixture": "yns-root-regtest"
+}
