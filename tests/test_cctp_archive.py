@@ -2,10 +2,17 @@
 
 from dataclasses import replace
 from hashlib import sha256
+import json
+import lzma
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fourthgraph.bsv.transaction import Input, Output, Transaction
-from fourthgraph.workflow.cctp_archive import OWNER_PREFIX, TOKEN_PREFIX, flow_report, inspect_archive, logical_model
+from fourthgraph.workflow.cctp_archive import (
+    OWNER_PREFIX, TOKEN_PREFIX, flow_report, inspect_archive, logical_model, read_archive,
+)
 from fourthgraph.workflow.logical_cpn import analyze, parse_net, validate_document
 
 
@@ -37,6 +44,57 @@ def fixture():
                                   "verifying_key_sha256": "fixture"},
             "summary": {"transactions": records, "payments": payments},
             "transactions": {item.txid(): item.serialize().hex() for item in named.values()}}
+
+
+class ArchiveInputTests(unittest.TestCase):
+    def test_plain_and_xz_keep_the_original_file_digest(self):
+        archive = fixture()
+        payload = json.dumps(archive).encode()
+        middle = len(payload) // 2
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "archive"
+            for raw in (payload, lzma.compress(payload),
+                        lzma.compress(payload[:middle]) + bytes(4) + lzma.compress(payload[middle:]) + bytes(8)):
+                with self.subTest(size=len(raw)), patch("fourthgraph.workflow.cctp_archive.XZ_INPUT_CHUNK", 7):
+                    path.write_bytes(raw)
+                    self.assertEqual(read_archive(path), (archive, sha256(raw).hexdigest()))
+
+    def test_plain_json_exact_limit_and_one_byte_over(self):
+        payload = b'{"note": "archive"}'
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "archive.json"
+            path.write_bytes(payload)
+            with patch("fourthgraph.workflow.cctp_archive.MAX_ARCHIVE_BYTES", len(payload)):
+                self.assertEqual(read_archive(path)[0], {"note": "archive"})
+            with patch("fourthgraph.workflow.cctp_archive.MAX_ARCHIVE_BYTES", len(payload) - 1):
+                with self.assertRaisesRegex(ValueError, "file size limit"):
+                    read_archive(path)
+
+    def test_xz_exact_decoded_limit_and_one_byte_over(self):
+        payload = json.dumps({"notes": ["entry"] * 32}).encode()
+        middle = len(payload) // 2
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "archive.json.xz"
+            for raw in (lzma.compress(payload),
+                        lzma.compress(payload[:middle]) + lzma.compress(payload[middle:])):
+                self.assertLess(len(raw), len(payload))
+                path.write_bytes(raw)
+                with patch("fourthgraph.workflow.cctp_archive.MAX_ARCHIVE_BYTES", len(payload)):
+                    self.assertEqual(read_archive(path), (json.loads(payload), sha256(raw).hexdigest()))
+                with (patch("fourthgraph.workflow.cctp_archive.MAX_ARCHIVE_BYTES", len(payload) - 1),
+                      patch("fourthgraph.workflow.cctp_archive.json.loads") as loads):
+                    with self.assertRaisesRegex(ValueError, "decoded size limit"):
+                        read_archive(path)
+                    loads.assert_not_called()
+
+    def test_ordinary_xz_respects_the_decoder_memory_limit(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "archive.json.xz"
+            path.write_bytes(lzma.compress(b'{"note":"archive"}'))
+            with patch("fourthgraph.workflow.cctp_archive.MAX_XZ_DECODER_BYTES", 1024):
+                with self.assertRaisesRegex(ValueError, "invalid compressed CCTP archive") as failure:
+                    read_archive(path)
+                self.assertIsInstance(failure.exception.__cause__, lzma.LZMAError)
 
 
 class ArchiveGraphTests(unittest.TestCase):
