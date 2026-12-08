@@ -5,8 +5,8 @@ from pathlib import Path
 import sys
 
 
-SOURCE = Path(__file__).with_name("lease.fth")
-ROOT = SOURCE.resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT.parent / "forth" / "lease.fth"
 MAX_EXPIRY = 499_999_999
 OPERATIONS = {"update": 0, "transfer": 1, "renew": 2}
 SIGHASH_ALL = 0x41

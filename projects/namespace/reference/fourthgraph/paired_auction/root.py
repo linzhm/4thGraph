@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, utils
 from replay import PairState, SECP256K1_ORDER, SIGHASH, _key, compile_pair
 
 
-SOURCE = Path(__file__).with_name("root.fth")
+SOURCE = Path(__file__).resolve().parents[3] / "forth" / "root.fth"
 
 
 @dataclass(frozen=True)

@@ -84,6 +84,11 @@ class LayoutTests(unittest.TestCase):
                 index = json.loads((versions / "index.json").read_text())
                 self.assertEqual(index["schema_version"], 1)
                 ordered = index["versions"]
+                if not ordered:
+                    self.assertIs(type(index["schema_version"]), int)
+                    self.assertEqual(index, {"schema_version": 1, "current": None, "versions": []})
+                    self.assertFalse(any(path.is_dir() for path in versions.iterdir()))
+                    continue
                 self.assertTrue(all(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) for version in ordered))
                 self.assertEqual(ordered, sorted(set(ordered), key=lambda version: tuple(map(int, version.split(".")))))
                 current = index["current"]

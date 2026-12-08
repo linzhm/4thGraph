@@ -42,6 +42,8 @@ projects/my-project/
 
 [项目清单 Schema](manifest.schema.json) · [起始清单](manifest.example.yaml) · [Schnorr 示例](../p2pkh-schnorr/manifest.yaml)
 
+尚未选定版本的已跟踪项目可以使用 `{"schema_version": 1, "current": null, "versions": []}` 作为 `versions/index.json`，且不能存在版本目录。README 生成器不会显示发布版标签。
+
 ## 归档首个版本
 
 构建并复放实现。选定首个基线后，参考示例填写 `versions/index.json` 和 `versions/v0.1.0/manifest.json`。实际选定的版本须在目录名、索引和清单中一致。[版本索引示例](versions/index.example.json) · [版本清单示例](versions/manifest.example.json)

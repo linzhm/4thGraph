@@ -27,5 +27,24 @@
     "python/yns_fourthgraph.py": "910ead0b468ab349b1a8fc9843a9e176b43f4d93f0edfd22a93c14e20da0bd5f",
     "tests/fixtures/paired-lease-regtest.json": "815b2247b042081edf98e18096da6e9e7bae8136cf59e06320807f5474f6c70b",
     "tests/test_fourthgraph.py": "5d2698eb7e506221f01f8d87fde47ace85d3df8423a128a5923ddbe61e903521"
+  },
+  "relocations": {
+    "fourthgraph/lease/lease.fth": "forth/lease.fth",
+    "fourthgraph/paired_auction/root.fth": "forth/root.fth",
+    "fourthgraph/paired_auction/paired.fth": "forth/paired.fth",
+    "fourthgraph/paired_auction/paired-lease.fth": "forth/paired-lease.fth",
+    "fourthgraph/paired_auction/settlement.fth": "forth/settlement.fth"
+  },
+  "adapted_hosts": [
+    "fourthgraph/lease/contract.py",
+    "fourthgraph/paired_auction/replay.py",
+    "fourthgraph/paired_auction/root.py",
+    "fourthgraph/yns/build_paired_lease.py"
+  ],
+  "adapted_sha256": {
+    "fourthgraph/lease/contract.py": "1a170e867b5a7577b73b8ee62803b5d834fe9a217ba02c437b05abd468e1516f",
+    "fourthgraph/paired_auction/replay.py": "9037c4e8ca3ed32230b68cffede7b09759171039bbfe1a0219bfe0f464a7ac98",
+    "fourthgraph/paired_auction/root.py": "c936a3d06af9754c555a2c8e63455fc704bcde181938b480a6facad84ad20382",
+    "fourthgraph/yns/build_paired_lease.py": "a43a73dd24819ef42c8ff27730d2eae7e5e15c16982a2970c36c650157630304"
   }
 }

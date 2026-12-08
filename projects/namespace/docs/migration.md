@@ -1,10 +1,12 @@
 # Namespace migration: fixed-slot reference
 
-This is the first, bounded migration for [YNS #42](https://github.com/linzhm/YNS/issues/42) and [4thGraph #363](https://github.com/linzhm/4thGraph/issues/363). The copied files in `reference/` are byte-for-byte from YNS commit `3ae68a1cf77530f5b390e14b75e71d191c714d40`; their paths inside `reference/` preserve the original relative layout. `source-sha256.json` records each imported file, including the archived node fixture. Run `python3 projects/namespace/verify_source.py` from the repository root to check these bytes. For provenance, compare this file to the cited Git tree; the recorded hashes alone do not establish authorship or license.
+This is the first, bounded migration for [YNS #42](https://github.com/linzhm/YNS/issues/42) and [4thGraph #363](https://github.com/linzhm/4thGraph/issues/363). The source baseline is YNS commit `3ae68a1cf77530f5b390e14b75e71d191c714d40`. Five original Forth files are moved without byte changes to `forth/`; four host files are adapted solely to locate them. Other imported files retain their original bytes and relative paths under `reference/`. `source-sha256.json` records original digests, the relocations and the adapted host digests, including the archived node fixture. Run `python3 projects/namespace/verify_source.py` from the repository root to check the local files. For provenance, compare original digests to the cited Git tree; hashes alone do not establish authorship or license.
 
-The YNS source tree at that commit has no LICENSE, COPYING, or NOTICE file and GitHub did not report a repository license at migration time. No upstream license text has been removed; this record does not itself grant or determine redistribution rights. Establish the applicable license before publication of these imported files.
+The source tree at that commit did not contain a LICENSE, COPYING, or NOTICE file.
 
 ## Scope and boundaries
+
+The imported `reference/fourthgraph/project/build.py` supplies the `build_contract` helper to the paired-Lease builder; its standalone CLI needs the separate fixed-settlement project files, which are not included in this slice.
 
 The source includes the fixed-slot Root/Free construction, paired auction BID/SETTLE, persistent Lease lock and update/transfer/renew reference code; its ABI package and archived BID/SETTLE replay include full transactions and funding witnesses. The archive contains a prior node receipt, not a fresh node run. Historical confirmation and chain currentness need separate evidence. The script checks use supplied UTXO heights and a chain-gang engine; they do not prove a transaction was mined or is currently unspent.
 

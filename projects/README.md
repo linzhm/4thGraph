@@ -6,6 +6,7 @@
 
 | Project | Current version | Build and verify |
 | --- | --- | --- |
+| [Namespace](namespace/README.md) | Unreleased | Build and replay the fixed-slot Root, auction and Lease reference fixture |
 | [PELS Counter](pels-counter/README.md) | [v0.1.0](pels-counter/versions/v0.1.0/manifest.json) | Compile an incrementing covenant and replay funded counter steps through the WASM ABI |
 | [CPN workflow examples](workflow-examples/README.md) | [v0.1.0](workflow-examples/versions/v0.1.0/manifest.json) | Compare Forth-to-CPN transaction plans and replay funded workflows |
 | [Proof counter](proof-counter/README.md) | [v0.1.0](proof-counter/versions/v0.1.0/manifest.json) | Compile a public counter transition to Script or Circom and replay a proof-backed spend |
@@ -33,7 +34,7 @@
 | [WOTS+](wots-plus/README.md) | [v0.12.0](wots-plus/versions/v0.12.0/manifest.json) | Build the compact Winternitz lock and replay its OTDA reconstruction | [One-time signer](wots-plus/docs/sdk.en.md#quickstart) |
 | [Pure ML-DSA](ml-dsa/README.md) | [v0.24.0](ml-dsa/versions/v0.24.0/manifest.json) | Build BSV payment templates, a WASM verifier and its ABI from Forth in one command. Replay ML-DSA-44, 65, and 87 with BIP143 and Chronicle OTDA. [Measurements](ml-dsa/docs/developer.en.md#batched-ntt-shake-measurements) · [`4thg compare`](../docs/benchmark.md#compare-builds-and-spends) | [FIPS 204 signer](ml-dsa/docs/sdk.en.md#quickstart) |
 
-The version column follows `current` in each project's `versions/index.json`. Open the linked release manifest for its pinned build and replay commands. When integrating a wallet, check the SDK guide and `sdk_default` where present. For example, P2PKH-R1 lists v0.8.0 as current and v0.2.0 as the SDK default, while P2PKH-SM2 lists v1.11.0 and v1.0.0 respectively. The ML-DSA release and wallet default are v0.24.0. The developer guide also records the unreleased TP4 experiment. [P2PKH-R1 index](p2pkh-r1/versions/index.json) · [P2PKH-SM2 index](p2pkh-sm2/versions/index.json) · [ML-DSA index](ml-dsa/versions/index.json) · [ML-DSA experiments](ml-dsa/docs/developer.en.md#validation-and-measurements)
+For released projects the version column follows `current` in each project's `versions/index.json`; an unreleased project has a null current version and an empty list. Open the linked release manifest for its pinned build and replay commands. When integrating a wallet, check the SDK guide and `sdk_default` where present. For example, P2PKH-R1 lists v0.8.0 as current and v0.2.0 as the SDK default, while P2PKH-SM2 lists v1.11.0 and v1.0.0 respectively. The ML-DSA release and wallet default are v0.24.0. The developer guide also records the unreleased TP4 experiment. [P2PKH-R1 index](p2pkh-r1/versions/index.json) · [P2PKH-SM2 index](p2pkh-sm2/versions/index.json) · [ML-DSA index](ml-dsa/versions/index.json) · [ML-DSA experiments](ml-dsa/docs/developer.en.md#validation-and-measurements)
 
 ## Transaction tests
 

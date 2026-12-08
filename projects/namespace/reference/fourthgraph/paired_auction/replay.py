@@ -11,9 +11,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
 
-SOURCE = Path(__file__).with_name("paired.fth")
+YNS_ROOT = Path(__file__).resolve().parents[2]
+SOURCE = YNS_ROOT.parent / "forth" / "paired.fth"
 LEASE_SOURCE = SOURCE.with_name("paired-lease.fth")
-YNS_ROOT = SOURCE.resolve().parents[2]
 SIGHASH = 0x41
 NONFINAL = 0xFFFFFFFE
 SECP256K1_ORDER = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
