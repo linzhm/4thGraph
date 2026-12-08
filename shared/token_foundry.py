@@ -8,7 +8,9 @@ from typing import Callable, Iterable, Literal, Mapping
 
 
 CONTRACT_VERSION = 1
-PROJECT_ABI = "4thgraph.project-contract/1"
+# Match the current platform project-contract host. CONTRACT_VERSION is the
+# separate Foundry dispatch contract, not the guest ABI version.
+PROJECT_ABI = "4thgraph.project-contract"
 
 
 class Operation(StrEnum):
