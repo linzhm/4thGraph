@@ -5,40 +5,12 @@ currentness, or the identities of signers. Callers choose and approve both
 manifests independently and verify the completed transaction before use.
 """
 from hashlib import sha256
-from pathlib import Path
 import re
-import sys
+from ._origin import load_fourthgraph
 
-ROOT = Path(__file__).resolve().parents[4]
-SOURCE = (ROOT / "src").resolve()
-PROJECT_SOURCE = Path(__file__).resolve().parent
-
-
-def _check_loaded_origins():
-    for name, module in tuple(sys.modules.items()):
-        if module is None:
-            continue
-        if name == "fourthgraph" or name.startswith("fourthgraph."):
-            approved = SOURCE
-        elif name == "namespace_project" or name.startswith("namespace_project."):
-            approved = PROJECT_SOURCE
-        else:
-            continue
-        file = getattr(module, "__file__", None)
-        if not file or not Path(file).resolve().is_relative_to(approved):
-            raise ImportError(f"{name} was loaded outside the namespace checkout")
-        for directory in getattr(module, "__path__", ()):
-            if not Path(directory).resolve().is_relative_to(approved):
-                raise ImportError(f"{name} has a package path outside the namespace checkout")
-
-
-_check_loaded_origins()
-if str(SOURCE) not in sys.path:
-    sys.path.insert(0, str(SOURCE))
-import fourthgraph
-from fourthgraph.bsv import artifacts, transaction
-from fourthgraph.workflow import project_contract
-_check_loaded_origins()
+artifacts = load_fourthgraph("fourthgraph.bsv.artifacts")
+transaction = load_fourthgraph("fourthgraph.bsv.transaction")
+project_contract = load_fourthgraph("fourthgraph.workflow.project_contract")
 
 ProjectContract = project_contract.ProjectContract
 ContractError = project_contract.ContractError

@@ -1,8 +1,12 @@
 """Namespace Lease construction and host-side lifecycle rules."""
 from dataclasses import dataclass
 from pathlib import Path
-from fourthgraph.bsv import transaction as tx, native_payments as payments, script
-from fourthgraph.compiler.script.builder import ScriptBuilder
+from ._origin import load_fourthgraph
+
+tx = load_fourthgraph("fourthgraph.bsv.transaction")
+payments = load_fourthgraph("fourthgraph.bsv.native_payments")
+script = load_fourthgraph("fourthgraph.bsv.script")
+ScriptBuilder = load_fourthgraph("fourthgraph.compiler.script.builder").ScriptBuilder
 
 SOURCE = Path(__file__).resolve().parents[2] / "forth" / "lease.fth"
 MAX_EXPIRY = 499_999_999

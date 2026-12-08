@@ -2,8 +2,10 @@
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
-from fourthgraph.bsv.artifacts import script_listing
-from .auction import PairState, SIGHASH, compile_pair
+from ._origin import load_fourthgraph
+from .auction import PairState, SIGHASH, compile_pair, ScriptBuilder
+
+script_listing = load_fourthgraph("fourthgraph.bsv.artifacts").script_listing
 
 SOURCE = Path(__file__).resolve().parents[2] / "forth" / "root.fth"
 
@@ -82,7 +84,6 @@ def compile_root(*, chain_id, payout_hash, minimum_price=10_000, allocation_fee=
     pair = compile_pair(payout_hash=payout_hash, close_height=close_height,
                         expiry_height=expiry_height, lease_amount=lease_amount, lease_code=lease_code,
                         credential_amount=credential_amount)
-    from fourthgraph.compiler.script.builder import ScriptBuilder
 
     root_amount = pair.credential_amount + allocation_fee
     if len(chain_id) != 32 or not 0 < root_amount <= pair.tx.MAX_MONEY or allocation_fee <= 0:

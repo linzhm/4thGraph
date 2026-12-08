@@ -42,7 +42,7 @@
     "tests/fixtures/paired-lease-regtest.json": "reference/fixtures/paired-lease-regtest.json"
   },
   "adapted_sha256": {
-    "fourthgraph/lease/contract.py": "705496500ee4f76445eaf3d174fa508d077b7151f73614f326c9636cfe04ff76",
+    "fourthgraph/lease/contract.py": "f98cacb6d1bf462ef9993601047547e5feb01df24164784e55505381c1c28a03",
     "fourthgraph/lease/replay.py": "5f3110b08ff43f8b72d551a5bfca554e11daf51d2fac64152cd8a13661fa563a",
     "fourthgraph/paired_auction/replay.py": "b926c5bba409aec2aa4b42243e3cc650d66b3627b7588228aa176c428edd70fd",
     "fourthgraph/paired_auction/root.py": "608aa5d6ded97f86a976da52f53f238e859c1b2d6256749b7b6e268095ec5aee",
