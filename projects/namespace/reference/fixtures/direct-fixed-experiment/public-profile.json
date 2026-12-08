@@ -1,0 +1,17 @@
+{
+  "chain_id": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
+  "prefix_payees": [
+    "4f99bbf75707e44bc2afa65337dece914e817aac",
+    "dd6cb9e9c300ddfe8e9e8b2c54ef6fbacbf2f901",
+    "b870d097ab2c45fe9f81aa013a93e0e2eb7fc274",
+    "f1860ee6416bedb085060cfd8204fb5f26e732e2",
+    "6f536e0fac87fd5e77b88bb9c7f1461953cd81fc",
+    "cb00b69f837b312b980d9c25ddb5dad3088b2f91"
+  ],
+  "price_floor": 67200,
+  "term_blocks": 20,
+  "grace_blocks": 0,
+  "auction_lock_sha256": "197c2bdefaad5a468d9c451757a46041367e145ea539f4bdba993ce2d2a54f74",
+  "lease_lock_sha256": "c933d6654ea9aad4094d047691290dc8d4ff9c1f27b70b7c40e2a1886320f461",
+  "free_output_sha256d": "5538674c0e304295124239b42457dbee53563d557195f05fa4da5b56a12d8bcb"
+}

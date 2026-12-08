@@ -46,6 +46,8 @@ def node(data):
             return run("container", "exec", name, "bitcoin-cli", "-regtest", "-datadir=/data",
                        method, *(str(x) for x in args))
 
+        # The explicit ID permits bounded stdin RPCs for large witness tests.
+        rpc.container_id = name
         deadline = time.monotonic() + 60
         while True:
             try:

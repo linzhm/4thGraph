@@ -15,12 +15,15 @@
 | `reference/build.py` | 构建 Lease 与成对竞价项目包。 |
 | `reference/replay_auction.py` | 重建归档 BID 和 SETTLE 交易。 |
 | `reference/replay_lease.py` | 重建合成 Lease 转换。 |
+| `reference/namespace_project/direct_fixed_bid.py` | 为固定门槛实验方案准备直付 BID；并非生产拍卖。 |
 
 ## 算法与执行
 
 夹具从 Root、Free 创建成对凭证及报价状态，并成交为持久 Lease。两个策略输入绑定实际前驱和有序后继输出，独立资金输入需要钱包单独签名。固定槽位、10% 加价和高度假设不代表产品验收。
 
 [来源、信任边界与后续工作](docs/migration.md)。
+
+[直付实验与固定门槛的限制](docs/direct-fixed-experiment.md)。
 
 ## 复现方法
 
