@@ -50,9 +50,10 @@ def _write_new(path, raw):
         output.write(raw)
 
 
-def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=None):
+def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=None, coverage_start=None):
     settlement = {"target": rows[-1]["block"], "height": rows[-1]["height"]}
-    if not checkpoint["height"] < settlement["height"] < expiry["height"] <= checkpoint["height"] + MAX_BLOCKS:
+    first = settlement["height"] if coverage_start is None else coverage_start
+    if not checkpoint["height"] < first <= settlement["height"] < expiry["height"] <= checkpoint["height"] + MAX_BLOCKS:
         raise ValueError("fixture branch exceeds the evidence height range")
     if set(events) != {row["operation"] for row in rows}:
         raise ValueError("incomplete fixture event evidence")
@@ -71,7 +72,7 @@ def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=Non
             raise ValueError("unexpected fixture block height or transaction count")
         headers.append(header_hex)
         counts[block] = len(txids)
-        if height >= settlement["height"]:
+        if height >= first:
             if height == settlement["height"] and block != settlement["target"]:
                 raise ValueError("node branch changed at settlement")
             blocks.append({"header_hex": header_hex, "transactions": _block_transactions(rpc, txids, known)})
