@@ -6,6 +6,7 @@
 
 | 项目 | 当前版本 | 构建与验证 |
 | --- | --- | --- |
+| [命名空间](namespace/README.zh-CN.md) | 未发布 | 构建并复放固定槽位 Root、竞价及 Lease 参考夹具 |
 | [PELS 计数器](pels-counter/README.zh-CN.md) | [v0.1.0](pels-counter/versions/v0.1.0/manifest.json) | 编译递增计数合约，并通过 WASM ABI 回放带资金的计数步骤 |
 | [CPN 工作流示例](workflow-examples/README.zh-CN.md) | [v0.1.0](workflow-examples/versions/v0.1.0/manifest.json) | 对照 Forth 生成的 CPN 交易计划并复放带资金的工作流 |
 | [证明计数器](proof-counter/README.zh-CN.md) | [v0.1.0](proof-counter/versions/v0.1.0/manifest.json) | 把公开计数状态转换编译为 Script 或 Circom，并复放使用证明后端的花费 |
@@ -33,7 +34,7 @@
 | [WOTS+](wots-plus/README.zh-CN.md) | [v0.12.0](wots-plus/versions/v0.12.0/manifest.json) | 构建紧凑 Winternitz 付款锁并复放 OTDA 原像重建 | [一次性签名器](wots-plus/docs/sdk.zh-CN.md#quickstart) |
 | [纯模式 ML-DSA](ml-dsa/README.zh-CN.md) | [v0.24.0](ml-dsa/versions/v0.24.0/manifest.json) | 一次 Forth 构建生成付款模板、WASM 验签器和 ABI。支持 ML-DSA-44、65 和 87 的 BIP143 与 Chronicle OTDA 付款复放。[测量结果](ml-dsa/docs/developer.zh-CN.md#batched-ntt-shake-measurements) · [`4thg compare`](../docs/benchmark.zh-CN.md#compare-builds-and-spends) | [FIPS 204 签名器](ml-dsa/docs/sdk.zh-CN.md#quickstart) |
 
-版本列取自各项目 `versions/index.json` 的 `current`。点击版本号可查看该发布版固定的构建与回放命令。接入钱包时，请查 SDK 指南与索引中的 `sdk_default`（如有）。例如，P2PKH-R1 当前版为 v0.8.0，SDK 默认版为 v0.2.0。P2PKH-SM2 分别为 v1.11.0 和 v1.0.0。ML-DSA 当前发布版及钱包默认版均为 v0.24.0，开发指南还记录了尚未发布的 TP4 实验。[P2PKH-R1 索引](p2pkh-r1/versions/index.json) · [P2PKH-SM2 索引](p2pkh-sm2/versions/index.json) · [ML-DSA 索引](ml-dsa/versions/index.json) · [ML-DSA 实验](ml-dsa/docs/developer.zh-CN.md#验证与测量)
+已发布项目的版本列取自 `versions/index.json` 的 `current`；未发布项目的当前版本为 null、版本列表为空。点击版本号可查看该发布版固定的构建与回放命令。接入钱包时，请查 SDK 指南与索引中的 `sdk_default`（如有）。例如，P2PKH-R1 当前版为 v0.8.0，SDK 默认版为 v0.2.0。P2PKH-SM2 分别为 v1.11.0 和 v1.0.0。ML-DSA 当前发布版及钱包默认版均为 v0.24.0，开发指南还记录了尚未发布的 TP4 实验。[P2PKH-R1 索引](p2pkh-r1/versions/index.json) · [P2PKH-SM2 索引](p2pkh-sm2/versions/index.json) · [ML-DSA 索引](ml-dsa/versions/index.json) · [ML-DSA 实验](ml-dsa/docs/developer.zh-CN.md#验证与测量)
 
 ## 交易测试
 

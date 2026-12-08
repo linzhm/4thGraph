@@ -1,0 +1,43 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: Namespace
+  zh-CN: 命名空间
+summary:
+  en: A migrated YNS fixed-slot reference for Root, Free, paired BID and SETTLE, and persistent Lease. This is an
+    experimental fixture, not a complete namespace protocol or a released contract.
+  zh-CN: 迁入的 YNS 固定槽位参考夹具，包含 Root、Free、成对 BID 与 SETTLE 及持久 Lease。它是实验夹具，尚非完整命名空间协议或已发布合约。
+entry_points:
+- name: reference/fourthgraph/yns/build_paired_lease.py
+  description:
+    en: Build the paired-auction and Lease fixture package.
+    zh-CN: 构建成对竞价与 Lease 夹具包。
+- name: reference/fourthgraph/yns/replay_auction.py
+  description:
+    en: Reconstruct archived BID and SETTLE transaction witnesses.
+    zh-CN: 重建归档 BID 和 SETTLE 交易见证。
+sections:
+  algorithm:
+    en:
+    - The fixture starts from Root and Free, forms a paired credential and bid state, and settles to a persistent
+      Lease. Both policy inputs bind the actual predecessor and ordered successor outputs; the independent funding
+      input needs its own wallet signature. The fixture uses fixed slots and a 10% raise; its rules and height assumptions
+      are not product acceptance.
+    - '[Source provenance, trust boundaries and remaining work](docs/migration.md).'
+    zh-CN:
+    - 夹具从 Root、Free 创建成对凭证及报价状态，并成交为持久 Lease。两个策略输入绑定实际前驱和有序后继输出，独立资金输入需要钱包单独签名。固定槽位、10% 加价和高度假设不代表产品验收。
+    - '[来源、信任边界与后续工作](docs/migration.md)。'
+  reproduction:
+    en:
+    - Follow the [reproduction guide](docs/migration.md) to verify imported bytes, build with the pinned historical
+      4thGraph toolchain, and replay the archived transactions. No release has been selected.
+    zh-CN:
+    - 按[复跑指南](docs/migration.md)核对迁入字节、使用固定的历史 4thGraph 工具链构建并复放归档交易。尚未选择发布版本。
+  integration:
+    en:
+    - The host creates a frozen transaction candidate; the project WASM constructs policy witnesses and the wallet
+      signs funding inputs. The included private keys are public deterministic fixture keys. Production signing
+      must use an external signer. Archived confirmation claims and current chain state require independent chain
+      evidence.
+    zh-CN:
+    - 宿主冻结交易候选，项目 WASM 生成策略见证，钱包签署资金输入。包含的私钥是公开确定性的测试密钥；生产签名必须由外部签名器承担。归档确认与当前链状态需要独立链证据。
