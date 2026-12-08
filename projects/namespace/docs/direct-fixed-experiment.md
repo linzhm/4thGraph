@@ -2,9 +2,9 @@
 
 This is an isolated research profile, **not a production or released namespace
 policy**. It ports a locally uncommitted YNS Forth snapshot into 4thGraph and
-provides source compilation, a Python BID construction seam and a project
-WASM BID adapter. It does not provide independent OPEN/SETTLE constructors,
-wallet integration, a complete source proof or expiry recovery.
+provides source compilation, Python OPEN/BID/SETTLE constructors and a project
+WASM BID adapter. Wallet integration, a complete source proof and expiry
+recovery remain open.
 
 The experiment fixes an absolute earliest-delivery height at OPEN. A subsequent
 BID keeps that height. It does **not** enforce 1,008 blocks after the actual
@@ -44,6 +44,54 @@ Funding Scripts containing an `OP_CODESEPARATOR` opcode are rejected, even in
 an unexecuted branch: the constructor cannot infer the execution-selected
 signing script. A `0xab` byte inside pushed data is not an opcode and does not
 trigger this restriction.
+
+## Allocate, open and deliver
+
+`namespace_project.direct_fixed_delivery.free_output(policy)` returns the full
+serialized output shape expected by `compile_path`. Pass the confirmed Path
+transaction and its actual Free output index (zero) to `prepare_open`, together
+with the raw sponsoring transaction and its output index. OPEN pays the policy
+floor to the ordered prefix destinations and the remainder to the first payee.
+It creates the pair at indices 0 and 1 and returns the initial table for BID.
+The round commits to the actual Free outpoint, the policy domain and the gate.
+
+`prepare_settle` consumes indices 0 and 1 of the current pair and a specific
+sponsor output. It reads the pair's round, winner and Zone, constructs a single
+Lease with the fixture term and a commitment to the exact Free output, and
+returns the no-change fee, paid entirely by the sponsor. Settlement does not
+take the weight table or a winner signature. Both protocol inputs use sequence
+`0xfffffffe` with `nLockTime = gate - 1` to activate the fixed-height lock.
+OPEN and SETTLE return unsigned transactions and a funding digest. The caller
+may obtain the funding scriptSig through `assemble(signer)`, with signing
+bound to the exact candidate. The callers authorize ancestry, current
+spendability, fees and height policy independently.
+
+The [same-policy regtest receipt](measurements/direct-fixed-delivery-regtest.json)
+records the funding root at H102, the `m` and `mo` allocations at H103/H104,
+OPEN at H105, a BID of 71,400 sat after a 67,200 sat opening at H106, and the
+confirmed 22,000 sat Lease at H112. The BID paid 67,200 sat to the prior
+bidder in its actual outputs. The node reported the delivered Lease's exact
+script and value. Transaction sizes and fees come from that run.
+
+| Transition | Transaction bytes | Fee (sat) |
+| --- | ---: | ---: |
+| Path `mo` | 80,688 | 50,000 |
+| OPEN | 115,459 | 120,000 |
+| BID | 154,045 | 180,000 |
+| SETTLE | 78,763 | 100,000 |
+
+This runner broadcasts and mines the normal transaction sequence with public
+test keys on a network-isolated BSV Node v1.2.3 under raised node limits. The
+fees are explicit fixture inputs. The 20-block Lease term, six static payees
+and absolute gate are part of the fixture. The receipt establishes delivery
+in that selected run. A public window relative to actual confirmation,
+subsequent Lease maintenance and third-party source verification remain
+separate acceptance work. See [YNS #26](https://github.com/linzhm/YNS/issues/26).
+
+```sh
+uv run --no-project --python 3.12 --with cryptography==50.0.0 \
+  python projects/namespace/reference/verify_direct_fixed_delivery_node.py
+```
 
 ## Project WASM BID adapter
 

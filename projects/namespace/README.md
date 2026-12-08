@@ -17,6 +17,7 @@ The 4thGraph home for YNS transaction contracts and project WASM adapters. It pr
 | `reference/build.py` | Build the fixed-slot paired-auction and persistent Lease WASM bundles. |
 | `reference/verify_character_path_wasm_node.py` | Check Path WASM witnesses on an isolated BSV node with explicit previous outputs. |
 | `reference/verify_direct_fixed_wasm_node.py` | Check direct-pay BID WASM witnesses against archived inputs on an isolated BSV node. |
+| `reference/verify_direct_fixed_delivery_node.py` | Mine the same-policy character Path, OPEN, minimum 1/16 BID and Lease delivery. |
 | `reference/regtest.py` | Broadcast and mine the fixed-slot Root, OPEN, BID, SETTLE and Lease transitions. |
 | `reference/replay_auction.py` | Reconstruct archived BID and SETTLE transactions. |
 | `reference/replay_lease.py` | Reconstruct synthetic Lease transitions. |
@@ -26,7 +27,7 @@ The 4thGraph home for YNS transaction contracts and project WASM adapters. It pr
 
 Character Path consumes a Path output and creates updated parent and child outputs. A registrable child also creates the exact Free output approved by the policy. Branch flags let each character be allocated once per parent Path while leaving sibling branches open. [Character Path and WASM](docs/character-path-experiment.md).
 
-A direct-pay BID requires at least `ceil(Q/16)` satoshis over the previous quote `Q`. It reimburses the preceding bidder, distributes the increment, and creates the successor pair from the actual inputs. The experiment uses an absolute earliest settlement height. A public window measured from confirmation and the full 1/16 flow from OPEN to Lease remain open. [Direct-pay experiment](docs/direct-fixed-experiment.md).
+A direct-pay BID requires at least `ceil(Q/16)` satoshis over the previous quote `Q`. It reimburses the preceding bidder, distributes the increment, and creates the successor pair from the actual inputs. The experiment uses an absolute earliest settlement height and has a mined regtest flow from Path to Lease. A public window measured from confirmation remains open. [Direct-pay experiment](docs/direct-fixed-experiment.md).
 
 The fixed-slot fixture starts from Root and Free, forms a paired credential and bid state, and settles to a persistent Lease. It uses a 10% minimum raise. Lease update, transfer and renewal use its fixed policy and test heights. [Fixture scope](docs/migration.md) · [YNS product lifecycle](https://github.com/linzhm/YNS/issues/21).
 

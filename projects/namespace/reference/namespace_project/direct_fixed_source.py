@@ -19,6 +19,8 @@ MAX_QUOTE = MAX_MONEY - RESERVE
 MAX_ROWS = 545
 WINDOW_DOMAIN = 1_008
 TERM_FIXTURE = 20
+FREE_STATE = b"\x02" + bytes(96)
+SETTLEMENT_SEQUENCE = 0xFFFFFFFE
 GENERATOR = bytes.fromhex("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798")
 EMPTY_ROOT = bytes.fromhex("2bb46da656b68273a091a7e54743280d92ddd31e268479022a136689f816832d") + bytes(8)
 
@@ -60,7 +62,7 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200):
                     + pack("<IQII", WINDOW_DOMAIN, price_floor, TERM_FIXTURE, 0)
                     + b"".join(prefix_payees)).digest()
     bindings = {
-        "exit-free-state": b"\x02" + bytes(96), "exit-domain": domain,
+        "exit-free-state": FREE_STATE, "exit-domain": domain,
         "exit-price-floor": pack("<Q", price_floor), "credential-amount": pack("<Q", RESERVE),
         "payout-hash": prefix_payees[0], "close-height": bytes(4), "expiry-height": bytes(4),
         "lease-amount": bytes(8), "paid-transfer-height-slot": pack("<I", 6),
@@ -81,7 +83,8 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200):
     lease_code = lease.emit("direct-split-credit-lease", b"")
     vocabulary["direct-split-lease-code"] = builder.build_word("", "bytes", lambda: lease_code)
     auction = builder.ScriptBuilder.from_file(
-        SOURCE / "direct_fixed_delivery.fth", bindings=bindings | {"fixed-delivery-sequence": pack("<I", 0xFFFFFFFE)},
+        SOURCE / "direct_fixed_delivery.fth",
+        bindings=bindings | {"fixed-delivery-sequence": pack("<I", SETTLEMENT_SEQUENCE)},
         vocabulary=vocabulary,
     )
     return DirectFixedSource(domain, lease_code, auction.emit("direct-fixed-delivery", b""),

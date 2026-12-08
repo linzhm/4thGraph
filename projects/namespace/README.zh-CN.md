@@ -17,6 +17,7 @@ YNS 的交易合约和项目 WASM 适配器在此维护。本项目包含字符 
 | `reference/build.py` | 构建固定槽位竞价和持久 Lease 的 WASM 包。 |
 | `reference/verify_character_path_wasm_node.py` | 在隔离 BSV 节点上用明确给定的前序输出检查 Path WASM 见证。 |
 | `reference/verify_direct_fixed_wasm_node.py` | 在隔离 BSV 节点上用归档输入检查直付 BID WASM 见证。 |
+| `reference/verify_direct_fixed_delivery_node.py` | 挖出同一规则下的字符 Path、OPEN、最低 1/16 BID 及 Lease 交付。 |
 | `reference/regtest.py` | 实际广播并挖出固定槽位 Root、OPEN、BID、SETTLE 及 Lease 后继。 |
 | `reference/replay_auction.py` | 重建归档 BID 和 SETTLE 交易。 |
 | `reference/replay_lease.py` | 重建合成 Lease 转换。 |
@@ -26,7 +27,7 @@ YNS 的交易合约和项目 WASM 适配器在此维护。本项目包含字符 
 
 字符 Path 消费一个 Path 输出，创建更新后的父路径和子路径。可注册的子路径同时创建规则批准的完整 Free 输出。分支标记让同一父路径的每个字符只分配一次，其他分支仍可继续分配。[字符 Path 和 WASM](docs/character-path-experiment.md)。
 
-直付 BID 至少比前一报价 `Q` 增加 `ceil(Q/16)` 聪。它补偿上一位竞价者、分配新增价差，并根据实际输入创建后继配对。实验采用固定的绝对最早结算高度。按实际报价确认位置计算的公开窗口，以及完整的 1/16 开拍至 Lease 流程仍待完成。[直付实验](docs/direct-fixed-experiment.md)。
+直付 BID 至少比前一报价 `Q` 增加 `ceil(Q/16)` 聪。它补偿上一位竞价者、分配新增价差，并根据实际输入创建后继配对。实验采用固定的绝对最早结算高度，字符分配到 Lease 交付已在 regtest 入块。按实际报价确认位置计算的公开窗口仍待完成。[直付实验](docs/direct-fixed-experiment.md)。
 
 固定槽位夹具从 Root、Free 创建成对凭证与报价状态，最终交付持久 Lease。该夹具最低加价为 10%，Lease 更新、转让和续期沿用其固定策略及测试高度。[夹具范围](docs/migration.md) · [YNS 产品生命周期](https://github.com/linzhm/YNS/issues/21)。
 

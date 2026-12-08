@@ -44,7 +44,7 @@ def _encode_table(rows):
     return b"".join(key + weight.to_bytes(8, "little") for key, weight in rows)
 
 
-def _read_pair(parent, policy, table):
+def _pair_state(parent, policy):
     if type(policy) is not DirectFixedSource or len(parent.outputs) < 2:
         raise ValueError("expected a compiled policy and actual pair transaction")
     states = []
@@ -60,10 +60,16 @@ def _read_pair(parent, policy, table):
         raise ValueError("actual predecessor pair has different states")
     state = states[0]
     quote = int.from_bytes(state[85:93], "little")
-    rows, total = _decode_table(table)
     gate = int.from_bytes(state[93:97], "little")
-    if (not policy.price_floor <= quote <= MAX_QUOTE or not 1 < gate < 500_000_000
-            or len(rows) > policy.max_rows or (state[33:53], quote) not in rows
+    if not policy.price_floor <= quote <= MAX_QUOTE or not 1 < gate < 500_000_000:
+        raise ValueError("predecessor quote or gate does not match policy")
+    return state, quote, gate
+
+
+def _read_pair(parent, policy, table):
+    state, quote, _ = _pair_state(parent, policy)
+    rows, total = _decode_table(table)
+    if (len(rows) > policy.max_rows or (state[33:53], quote) not in rows
             or state[97:137] != sha256(table).digest() + total.to_bytes(8, "little")):
         raise ValueError("predecessor quote or participant commitment does not match")
     return state, quote, rows, total
