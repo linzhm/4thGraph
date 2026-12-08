@@ -20,6 +20,10 @@ entry_points:
   description:
     en: Reconstruct synthetic Lease transitions.
     zh-CN: 重建合成 Lease 转换。
+- name: reference/namespace_project/direct_fixed_bid.py
+  description:
+    en: Prepare a direct-pay BID for an experimental fixed-gate profile; not a production auction.
+    zh-CN: 为固定门槛实验方案准备直付 BID；并非生产拍卖。
 sections:
   algorithm:
     en:
@@ -28,9 +32,11 @@ sections:
       input needs its own wallet signature. The fixture uses fixed slots and a 10% raise; its rules and height assumptions
       are not product acceptance.
     - '[Source provenance, trust boundaries and remaining work](docs/migration.md).'
+    - '[Direct-pay experiment and its fixed-gate limitation](docs/direct-fixed-experiment.md).'
     zh-CN:
     - 夹具从 Root、Free 创建成对凭证及报价状态，并成交为持久 Lease。两个策略输入绑定实际前驱和有序后继输出，独立资金输入需要钱包单独签名。固定槽位、10% 加价和高度假设不代表产品验收。
     - '[来源、信任边界与后续工作](docs/migration.md)。'
+    - '[直付实验与固定门槛的限制](docs/direct-fixed-experiment.md)。'
   reproduction:
     en:
     - Follow the [build and replay guide](docs/reproduction.md) to verify source bytes, build and replay the archived
