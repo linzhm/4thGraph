@@ -26,21 +26,26 @@
 Charter is a token protocol built with 4thGraph. Alice combines 300 and 200 tokens to pay Bob 275 and keeps 225 in change. Bob adds 150 tokens he already holds, pays Carol 350, and keeps 75 in change. The 275 Bob receives go straight into his next payment.
 
 ```mermaid
-flowchart LR
-    accTitle: Two connected Charter payments
-    accDescr: Alice pays Bob 275 and keeps 225. Bob combines the 275 with another 150, pays Carol 350, and keeps 75.
-    a1["Alice · 300"] --> t1(["Alice pays Bob"])
-    a2["Alice · 200"] --> t1
-    t1 --> b1["Bob receives 275"]
-    t1 --> a3["Alice keeps 225"]
-    b1 --> t2(["Bob pays Carol"])
+flowchart TB
+    accTitle: Two payments with Charter
+    accDescr: Alice combines 300 and 200 tokens, sends Bob 275, and keeps 225 in change. Bob combines those same 275 tokens with 150 more, pays Carol 350, and keeps 75 in change.
+    a1["Alice’s 300"] --> t1(["1 · Alice pays Bob"])
+    a2["Alice’s 200"] --> t1
+    t1 ==> b1["Bob receives 275"]
+    t1 -.-> a3["Alice’s change · 225"]
+    b1 ==>|"Same 275 tokens"| t2(["2 · Bob pays Carol"])
     b2["Bob adds 150"] --> t2
-    t2 --> c1["Carol receives 350"]
-    t2 --> b3["Bob keeps 75"]
-    classDef payment fill:#ffdfb5,stroke:#946835,color:#3c2d22
-    classDef tokens fill:#ddf4e9,stroke:#34735d,color:#153b30
+    t2 ==> c1["Carol receives 350"]
+    t2 -.-> b3["Bob’s change · 75"]
+    classDef payment fill:#163a64,stroke:#163a64,color:#fff
+    classDef received fill:#d6f6e8,stroke:#167357,stroke-width:2px,color:#0b3f32
+    classDef source fill:#eaf1fb,stroke:#6686a8,color:#193a5d
+    classDef change fill:#f2f4f7,stroke:#7b8797,color:#26384e
     class t1,t2 payment
-    class a1,a2,b1,a3,b2,c1,b3 tokens
+    class b1,c1 received
+    class a1,a2,b2 source
+    class a3,b3 change
+    linkStyle 2,4,6 stroke:#23886b,stroke-width:3px
 ```
 
 <a name="foundry"></a>

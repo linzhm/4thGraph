@@ -26,21 +26,26 @@
 Charter 是用 4thGraph 构建的代币协议。Alice 合并手上的 300 和 200 枚代币，付给 Bob 275 枚，自己留下 225 枚找零。Bob 再加上原有的 150 枚，付给 Carol 350 枚，留下 75 枚找零。Bob 刚收到的 275 枚，直接用在了下一笔付款里。
 
 ```mermaid
-flowchart LR
-    accTitle: Charter 的两笔连续付款
-    accDescr: Alice 付给 Bob 275 枚，留下 225 枚。Bob 用收到的 275 枚加上原有的 150 枚，付给 Carol 350 枚，留下 75 枚。
-    a1["Alice · 300"] --> t1(["Alice 付给 Bob"])
-    a2["Alice · 200"] --> t1
-    t1 --> b1["Bob 收到 275"]
-    t1 --> a3["Alice 留下 225"]
-    b1 --> t2(["Bob 付给 Carol"])
-    b2["Bob 加入 150"] --> t2
-    t2 --> c1["Carol 收到 350"]
-    t2 --> b3["Bob 留下 75"]
-    classDef payment fill:#ffdfb5,stroke:#946835,color:#3c2d22
-    classDef tokens fill:#ddf4e9,stroke:#34735d,color:#153b30
+flowchart TB
+    accTitle: 用 Charter 连续完成两笔付款
+    accDescr: Alice 合并 300 和 200 枚代币，付给 Bob 275 枚，找零 225 枚。Bob 把刚收到的 275 枚与原有的 150 枚合用，付给 Carol 350 枚，找零 75 枚。
+    a1["Alice 的 300 枚"] --> t1(["第一笔：Alice 付给 Bob"])
+    a2["Alice 的 200 枚"] --> t1
+    t1 ==> b1["Bob 收到 275 枚"]
+    t1 -.-> a3["Alice 找零 225 枚"]
+    b1 ==>|"刚收到的 275 枚"| t2(["第二笔：Bob 付给 Carol"])
+    b2["Bob 加入 150 枚"] --> t2
+    t2 ==> c1["Carol 收到 350 枚"]
+    t2 -.-> b3["Bob 找零 75 枚"]
+    classDef payment fill:#163a64,stroke:#163a64,color:#fff
+    classDef received fill:#d6f6e8,stroke:#167357,stroke-width:2px,color:#0b3f32
+    classDef source fill:#eaf1fb,stroke:#6686a8,color:#193a5d
+    classDef change fill:#f2f4f7,stroke:#7b8797,color:#26384e
     class t1,t2 payment
-    class a1,a2,b1,a3,b2,c1,b3 tokens
+    class b1,c1 received
+    class a1,a2,b2 source
+    class a3,b3 change
+    linkStyle 2,4,6 stroke:#23886b,stroke-width:3px
 ```
 
 <a name="foundry"></a>
