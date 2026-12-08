@@ -27,7 +27,7 @@
     "fourthgraph/paired_auction/paired.fth": "forth/paired.fth",
     "fourthgraph/paired_auction/paired-lease.fth": "forth/paired-lease.fth",
     "fourthgraph/paired_auction/settlement.fth": "forth/settlement.fth",
-    "fourthgraph/lease/contract.py": "reference/fourthgraph/lease/contract.py",
+    "fourthgraph/lease/contract.py": "reference/namespace_project/lease.py",
     "fourthgraph/lease/replay.py": "reference/fourthgraph/lease/replay.py",
     "fourthgraph/paired_auction/replay.py": "reference/fourthgraph/paired_auction/replay.py",
     "fourthgraph/paired_auction/root.py": "reference/fourthgraph/paired_auction/root.py",
@@ -42,10 +42,10 @@
     "tests/fixtures/paired-lease-regtest.json": "reference/fixtures/paired-lease-regtest.json"
   },
   "adapted_sha256": {
-    "fourthgraph/lease/contract.py": "9b2d46ae0c620268a80d6c26ddffd181ebde4b3cb1505639332412a717353ae3",
-    "fourthgraph/lease/replay.py": "75726e5c8821a6554d209bb8a0508f2ed032d89ff02b561ce439ccf41fad4648",
-    "fourthgraph/paired_auction/replay.py": "571cdd6e98f894b1415ff78dcd2d41aa4dab168e2b4bc4f6ab45668baaa45ec4",
-    "fourthgraph/paired_auction/root.py": "7c736106d51251fc09d81d41f5c5b99466c3122ccab7a3dea6465293a57a396d",
+    "fourthgraph/lease/contract.py": "f98cacb6d1bf462ef9993601047547e5feb01df24164784e55505381c1c28a03",
+    "fourthgraph/lease/replay.py": "5f3110b08ff43f8b72d551a5bfca554e11daf51d2fac64152cd8a13661fa563a",
+    "fourthgraph/paired_auction/replay.py": "b926c5bba409aec2aa4b42243e3cc650d66b3627b7588228aa176c428edd70fd",
+    "fourthgraph/paired_auction/root.py": "608aa5d6ded97f86a976da52f53f238e859c1b2d6256749b7b6e268095ec5aee",
     "fourthgraph/yns/lease/project.json": "0a63ac7f4321354246bfcf572b40b73010b186eb504bebf90ff750179707624d",
     "fourthgraph/yns/lease/main.go": "5b87640cae0bef3d2baebe6606f633f7f94659750f074b8594f809cb962b5347",
     "fourthgraph/yns/paired-lease/project.json": "a3126b0adc08d82fb22217b1c4f68282891a77e8650a361ae6f1e026e3ad1018",

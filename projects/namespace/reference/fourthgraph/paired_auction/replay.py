@@ -1,172 +1,17 @@
-"""Build and evaluate paired auction transactions from a synthetic funded anchor."""
-
+"""Evaluate paired auction fixture transactions with public test keys."""
 import argparse
-from dataclasses import dataclass, replace
-from hashlib import new, sha256
+from dataclasses import replace
+from hashlib import sha256
 import json
 from pathlib import Path
 import sys
 
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, utils
-
-
+REFERENCE = Path(__file__).resolve().parents[2]
 REPOSITORY = Path(__file__).resolve().parents[5]
+sys.path[:0] = [str(REFERENCE), str(REPOSITORY / "src")]
+from namespace_project.auction import PairState, compile_pair, SOURCE
+from namespace_project._fixture import _key, sign_pair_fixture
 SOURCE_ROOT = REPOSITORY / "src"
-sys.path.insert(0, str(SOURCE_ROOT))
-import fourthgraph
-if not Path(fourthgraph.__file__).resolve().is_relative_to(SOURCE_ROOT):
-    raise ImportError("fourthgraph was loaded from outside this checkout")
-from fourthgraph.bsv import transaction as tx, native_payments as payments, script
-from fourthgraph.compiler.script.builder import ScriptBuilder
-
-YNS_ROOT = Path(__file__).resolve().parents[2]
-SOURCE = YNS_ROOT.parent / "forth" / "paired.fth"
-LEASE_SOURCE = SOURCE.with_name("paired-lease.fth")
-SIGHASH = 0x41
-NONFINAL = 0xFFFFFFFE
-SECP256K1_ORDER = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
-
-
-def funding_witness(signer, digest, sighash, push):
-    signature = signer.sign(digest, ec.ECDSA(utils.Prehashed(hashes.SHA256()), deterministic_signing=True))
-    r, s = utils.decode_dss_signature(signature)
-    der = utils.encode_dss_signature(r, min(s, SECP256K1_ORDER - s))
-    return push(der + bytes([sighash]))
-
-
-@dataclass(frozen=True)
-class PairState:
-    round_id: bytes
-    leader: bytes
-    zone: bytes
-    price: int
-
-    def __post_init__(self):
-        if len(self.round_id) != 32 or len(self.leader) != 20 or len(self.zone) != 32:
-            raise ValueError("expected round and Zone digests and 20-byte leader hash")
-        if type(self.price) is not int or not 0 < self.price <= 2_100_000_000_000_000:
-            raise ValueError("invalid auction price")
-
-    def next_fields(self):
-        return self.leader + self.zone + self.price.to_bytes(8, "little")
-
-    def locking_fields(self, role):
-        return bytes([role]) + self.round_id + self.next_fields()
-
-
-@dataclass(frozen=True)
-class PairTemplate:
-    tx: object
-    payments: object
-    script: object
-    code: bytes
-    close_height: int
-    expiry_height: int
-    credential_amount: int
-    lease_amount: int
-    payout_hash: bytes
-    lease_code: bytes | None = None
-
-    def pair_outputs(self, state):
-        def lock(role):
-            return self.script.push(state.locking_fields(role)) + b"\xab" + self.code
-
-        return self.tx.Output(self.credential_amount, lock(0)), self.tx.Output(state.price, lock(1))
-
-    def bid(self, previous, funding, old_state, next_state, *, funding_vout=0):
-        if next_state.round_id != old_state.round_id:
-            raise ValueError("BID must remain in the same round")
-        return self.tx.Transaction(
-            (self.tx.Input(previous.txid_wire(), 0), self.tx.Input(previous.txid_wire(), 1),
-             self.tx.Input(funding.txid_wire(), funding_vout)),
-            self.pair_outputs(next_state) + (
-                self.tx.Output(old_state.price, self.payments.p2pkh_lock(old_state.leader)),
-            ),
-        )
-
-    def settlement(self, previous, state):
-        expiry = self.expiry_height.to_bytes(4, "little")
-        payout = self.tx.Output(state.price, self.payments.p2pkh_lock(self.payout_hash))
-        if self.lease_code is None:
-            metadata = b"YNSP\x01" + state.round_id + state.zone + expiry
-            delivered = self.tx.Output(self.lease_amount, self.payments.p2pkh_lock(state.leader))
-            outputs = (delivered, payout, self.tx.Output(0, b"\x00\x6a" + self.script.push(metadata)))
-        else:
-            lock = self.script.push(state.round_id + state.leader + state.zone + expiry) + b"\xab" + self.lease_code
-            outputs = (self.tx.Output(self.lease_amount, lock), payout)
-        return self.tx.Transaction(
-            tuple(self.tx.Input(previous.txid_wire(), role, sequence=NONFINAL) for role in (0, 1)),
-            outputs,
-            locktime=self.close_height,
-        )
-
-    def sign(self, candidate, covenant_parents, *, next_state=None, funding=None, signer=None):
-        """Build contract witnesses and, only on BID, sign the external funding input."""
-        count = len(covenant_parents)
-        if funding is None:
-            if signer is not None or next_state is not None or len(candidate.inputs) != count:
-                raise ValueError("settlement witnesses require covenant inputs only")
-            funding_outpoint = b""
-            next_fields = self.lease_code or b""
-        else:
-            if signer is None or next_state is None or len(candidate.inputs) != count + 1:
-                raise ValueError("BID witnesses require a candidate state and funding signer")
-            funding_outpoint = candidate.inputs[count].outpoint()
-            next_fields = next_state.next_fields()
-        signed = candidate
-        preimages = []
-        for index, parent in enumerate(covenant_parents):
-            actual = candidate.inputs[index]
-            if actual.txid != parent.txid_wire():
-                raise ValueError("covenant input does not match supplied parent")
-            amount = parent.outputs[actual.vout].value
-            preimage = self.tx.preimage_forkid(candidate, index, amount, self.code, SIGHASH)
-            witness = b"".join(self.script.push(value) for value in (funding_outpoint, next_fields, preimage))
-            signed = signed.with_script(index, witness)
-            preimages.append(preimage)
-        if funding is not None:
-            actual = candidate.inputs[count]
-            if actual.txid != funding.txid_wire():
-                raise ValueError("funding input does not match supplied parent")
-            output = funding.outputs[actual.vout]
-            preimage = self.tx.preimage_forkid(candidate, count, output.value, output.script, SIGHASH)
-            witness = funding_witness(signer, self.tx.hash256(preimage), SIGHASH, self.script.push)
-            signed = signed.with_script(count, witness)
-        return signed, tuple(preimages)
-
-
-def compile_pair(*, payout_hash, close_height=110, expiry_height=210,
-                 credential_amount=20_000, lease_amount=19_000, lease_code=None):
-    if len(payout_hash) != 20 or not 0 < close_height < expiry_height < 500_000_000:
-        raise ValueError("expected payout HASH160 and increasing fixture heights")
-    if not 0 < lease_amount < credential_amount <= tx.MAX_MONEY:
-        raise ValueError("credential must cover the lease output and settlement fee")
-    bindings = {
-        "close-height": close_height.to_bytes(4, "little"),
-        "expiry-height": expiry_height.to_bytes(4, "little"),
-        "credential-amount": credential_amount.to_bytes(8, "little"),
-        "lease-amount": lease_amount.to_bytes(8, "little"),
-        "payout-hash": payout_hash,
-    }
-    source, entry = SOURCE, "paired"
-    if lease_code is not None:
-        if not isinstance(lease_code, bytes) or not lease_code:
-            raise ValueError("invalid Lease code")
-        bindings["lease-code-hash"] = sha256(lease_code).digest()
-        source, entry = LEASE_SOURCE, "paired-lease"
-    code = ScriptBuilder.from_file(source, bindings=bindings).emit(entry, b"")
-    return PairTemplate(tx, payments, script, code, close_height, expiry_height,
-                        credential_amount, lease_amount, payout_hash, lease_code)
-
-
-def _key(scalar):
-    signer = ec.derive_private_key(scalar, ec.SECP256K1())
-    public = signer.public_key().public_bytes(
-        serialization.Encoding.X962, serialization.PublicFormat.CompressedPoint,
-    )
-    return signer, public, new("ripemd160", sha256(public).digest()).digest()
-
 
 def replay():
     # These known fixture keys must never receive live funds.
@@ -194,7 +39,7 @@ def replay():
     results = []
 
     def run(name, candidate, parents, expected, *, height=112, next_state=None, funding=None, signer=None):
-        signed, preimages = template.sign(candidate, parents, next_state=next_state, funding=funding, signer=signer)
+        signed, preimages = sign_pair_fixture(template, candidate, parents, next_state=next_state, funding=funding, signer=signer)
         actual_parents = parents if funding is None else (*parents, funding)
         raw = signed.serialize()
         request = {
