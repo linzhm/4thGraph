@@ -14,12 +14,13 @@
 | --- | --- |
 | `reference/fourthgraph/yns/build_paired_lease.py` | 构建成对竞价与 Lease 夹具包。 |
 | `reference/fourthgraph/yns/replay_auction.py` | 重建归档 BID 和 SETTLE 交易见证。 |
+| `current/build.py` | 构建独立的新 ABI Lease 与成对竞价项目包。 |
 
 ## 算法与执行
 
 夹具从 Root、Free 创建成对凭证及报价状态，并成交为持久 Lease。两个策略输入绑定实际前驱和有序后继输出，独立资金输入需要钱包单独签名。固定槽位、10% 加价和高度假设不代表产品验收。
 
-[来源、信任边界与后续工作](docs/migration.md)。
+[来源、信任边界与后续工作](docs/migration.md)。[新版 ABI 适配](docs/current-abi.md)保留历史 ABI 路径。
 
 ## 复现方法
 

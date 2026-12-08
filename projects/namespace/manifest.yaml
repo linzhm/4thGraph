@@ -16,6 +16,10 @@ entry_points:
   description:
     en: Reconstruct archived BID and SETTLE transaction witnesses.
     zh-CN: 重建归档 BID 和 SETTLE 交易见证。
+- name: current/build.py
+  description:
+    en: Build the separate current-ABI Lease and paired auction packages.
+    zh-CN: 构建独立的新 ABI Lease 与成对竞价项目包。
 sections:
   algorithm:
     en:
@@ -23,10 +27,10 @@ sections:
       Lease. Both policy inputs bind the actual predecessor and ordered successor outputs; the independent funding
       input needs its own wallet signature. The fixture uses fixed slots and a 10% raise; its rules and height assumptions
       are not product acceptance.
-    - '[Source provenance, trust boundaries and remaining work](docs/migration.md).'
+    - '[Source provenance, trust boundaries and remaining work](docs/migration.md). The [current ABI adapter](docs/current-abi.md) preserves the historical ABI path.'
     zh-CN:
     - 夹具从 Root、Free 创建成对凭证及报价状态，并成交为持久 Lease。两个策略输入绑定实际前驱和有序后继输出，独立资金输入需要钱包单独签名。固定槽位、10% 加价和高度假设不代表产品验收。
-    - '[来源、信任边界与后续工作](docs/migration.md)。'
+    - '[来源、信任边界与后续工作](docs/migration.md)。[新版 ABI 适配](docs/current-abi.md)保留历史 ABI 路径。'
   reproduction:
     en:
     - Follow the [reproduction guide](docs/migration.md) to verify imported bytes, build with the pinned historical
