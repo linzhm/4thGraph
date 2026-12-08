@@ -2,151 +2,82 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-> **Write Bitcoin contracts in Forth, from the first locked output to the final spend.**
+> **Build Bitcoin apps whose state carries forward with every transaction.**
 
-4thGraph is a contract description language (SDL) and toolchain for BSV. Use it to define spending conditions, carry state in UTXOs, build transactions that depend on one another, and verify an off-chain computation with a zero-knowledge proof.
+4thGraph is an open-source Forth language and toolchain for BSV. Build token payments, on-chain names, and multi-party workflows. Define what each transaction does and what the next one can do with its outputs.
 
-**[Start with an Agent](#start-with-agent)** · [Develop and tune](#develop-and-tune) · [Runnable projects](#project-index) · [WASM ABI](#wasm-abi) · [Wallet SDK](sdk/README.md) · [Docs](docs/README.md) · [Results](#results)
-
----
+**[Build your first contract](#start-with-agent)** · [Explore projects](#project-index) · [Foundry](#foundry) · [Developer docs](docs/README.md)
 
 <a name="why-4thgraph"></a>
 
-## Why develop across the whole transaction chain?
+## Turn transactions into applications
 
-Script builders usually tell you whether a given witness satisfies a lock. A token wallet also has to follow the money across spends. How can the 275 tokens Alice pays Bob become a valid input to his next payment, while both transfers preserve the total supply?
+| What you want to build | Where to start |
+| --- | --- |
+| **Payments and wallet integrations** | Create a payment and connect your own signer. [Payment examples](projects/p2pk-p2pkh-baseline/forth/README.md) · [Wallet SDK quickstart](sdk/README.md#quickstart) |
+| **Tokens that move between wallets** | Send tokens, make change, and spend received tokens in the next payment. [See Charter in action](#two-connected-token-payments) |
+| **Names with an owner and a lifecycle** | Build names whose owners can update records, transfer ownership, and renew leases. [Namespace](projects/namespace/README.md) |
+| **Workflows across multiple parties** | Let participants contribute independently and bring their transactions together at settlement. [Workflow examples](projects/workflow-examples/README.md) |
 
-### Two connected token payments
+<a name="two-connected-token-payments"></a>
 
-Follow the **solid arrows** from the output (`vout`) that creates a coin to the input (`vin`) that spends it. **Dashed arrows** show where the Groth16 proof and holder signatures enter each verifier input.
+## Charter: from one payment to the next
+
+Charter is a token protocol built with 4thGraph. Alice combines 300 and 200 tokens to pay Bob 275 and keeps 225 in change. Bob adds 150 tokens he already holds, pays Carol 350, and keeps 75 in change. The 275 Bob receives go straight into his next payment.
 
 ```mermaid
-flowchart LR
-    accTitle: Token outputs and the inputs that spend them
-    accDescr: Alice pays Bob 275. Bob spends that exact output at input 2 of the next payment. A Groth16 proof and holder signatures unlock the verifier at input 1 of each settlement.
-    companion["Companion lock · vout[0]"] -->|"vin[0]"| tx1(["TX₁<br/>Alice → Bob"])
-    verifier["Verifier lock · vout[0]"] -->|"vin[1]"| tx1
-    proof1(["π₁ · Groth16<br/>+ holder signatures"]) -.->|"vin[1]"| tx1
-    mintA["Mint A · vout[1]<br/>Token lock · Alice 300"] -->|"vin[2]"| tx1
-    mintB["Mint B · vout[1]<br/>Token lock · Alice 200"] -->|"vin[3]"| tx1
-    tx1 --> bob["vout[0] · Token lock<br/>Bob 275"]
-    tx1 --> alice["vout[1] · Token lock<br/>Alice 225"]
-    bob -->|"vin[2]"| tx2(["TX₂<br/>Bob → Carol"])
-    mintC["Mint C · vout[1]<br/>Token lock · Bob 150"] -->|"vin[3]"| tx2
-    proof2(["π₂ · Groth16<br/>+ holder signatures"]) -.->|"vin[1]"| tx2
-    tx2 --> carol["vout[0] · Token lock<br/>Carol 350"]
-    tx2 --> change["vout[1] · Token lock<br/>Bob 75"]
-    classDef lock fill:#ddf4e9,stroke:#34735d,color:#153b30
-    classDef tx fill:#ffdfb5,stroke:#946835,color:#3c2d22
-    classDef proof fill:#eee8fb,stroke:#8263a8,color:#402a61
-    class companion,verifier,mintA,mintB,mintC,bob,alice,carol,change lock
-    class tx1,tx2 tx
-    class proof1,proof2 proof
+flowchart TB
+    accTitle: Two payments with Charter
+    accDescr: Alice combines 300 and 200 tokens, sends Bob 275, and keeps 225 in change. Bob combines those same 275 tokens with 150 more, pays Carol 350, and keeps 75 in change.
+    a1["Alice’s 300"] --> t1(["1 · Alice pays Bob"])
+    a2["Alice’s 200"] --> t1
+    t1 ==> b1["Bob receives 275"]
+    t1 -.-> a3["Alice’s change · 225"]
+    b1 ==>|"Same 275 tokens"| t2(["2 · Bob pays Carol"])
+    b2["Bob adds 150"] --> t2
+    t2 ==> c1["Carol receives 350"]
+    t2 -.-> b3["Bob’s change · 75"]
+    classDef payment fill:#163a64,stroke:#163a64,color:#fff
+    classDef received fill:#d6f6e8,stroke:#167357,stroke-width:2px,color:#0b3f32
+    classDef source fill:#eaf1fb,stroke:#6686a8,color:#193a5d
+    classDef change fill:#f2f4f7,stroke:#7b8797,color:#26384e
+    class t1,t2 payment
+    class b1,c1 received
+    class a1,a2,b2 source
+    class a3,b3 change
+    linkStyle 2,4,6 stroke:#23886b,stroke-width:3px
 ```
 
-> **Follow Bob’s 275 tokens.** Alice spends 300 and 200 to pay Bob 275 and take 225 in change. Bob spends `TX₁.vout[0]` at `TX₂.vin[2]` and adds another 150 to pay Carol 350 and take 75 in change.
+<a name="foundry"></a>
 
-Each payment uses fresh companion and verifier outputs. The diagram expands that pair for the first payment. The token locks require the settlement to spend a designated companion output. The companion lock checks which verifier the settlement actually spends. That verifier checks the proof and signatures supplied at `vin[1]`, binding conservation and authorization to the actual inputs and outputs.
+## Foundry: one SDK for token apps
 
----
+Foundry is the shared SDK for apps that work with token protocols such as Charter and Coloroot. The idea is to give wallets and apps one interface to prepare token transactions, while each protocol keeps its own rules. Your app can focus on who gets paid, how much, and what happens next.
 
-<a name="start-with-agent"></a><a name="start-with-ai"></a><a name="pels-counter"></a>
+[Explore the Foundry design](https://github.com/linzhm/4thGraph/issues/283)
 
-## Start with an Agent
+<a name="start-with-agent"></a><a name="start-with-ai"></a><a name="pels-counter"></a><a name="4thg-quickstart"></a>
 
-Open this checkout in Codex or another coding agent that can edit files and run commands. Give it this prompt.
+## Build your first contract
+
+Open this repository in Codex or another coding agent and give it this prompt:
 
 ```text
-Read skills/4thgraph/SKILL.md. Use PELS Counter to build a counter starting at 0.
-Each spend must add one and keep the same rule in exactly one successor output.
-Save the source in the project workspace, build the full lock, and give me a command to rerun.
-If regtest is available, demonstrate 0 → 1 → 2, then try jumping directly from 0 to 2.
+Read skills/4thgraph/SKILL.md. Use PELS Counter to build a counter that starts at 0.
+Each transaction adds one and passes the new count to the next transaction.
+Show me the Forth source and how to build it.
 ```
 
-> [!TIP]
-> **Check the result**
->
-> Inspect the Forth rule and the full lock. On regtest, both increments should be mined. BSV Node and chain-gang should both reject a spend that jumps directly from 0 to 2. [Counter source and replay](projects/pels-counter/README.md)
+[Set up 4thGraph](docs/install.md) · [Open the Counter project](projects/pels-counter/README.md)
 
-<a name="4thg-quickstart"></a>
+<a name="develop-and-tune"></a><a name="capabilities"></a><a name="project-index"></a><a name="p2pkh-example"></a><a name="p2pk-example"></a>
+<a name="results"></a><a name="4thg-comparisons"></a><a name="transaction-costs"></a><a name="wasm-abi"></a><a name="architecture"></a><a name="toolchain"></a>
 
-[Manual setup for the CLI and Agent skill](docs/install.md)
+## Explore the toolkit
 
-<a name="develop-and-tune"></a>
+- **[Project catalog](projects/README.md):** Start from an existing payment, contract, or workflow.
+- **[Forth language and toolchain](docs/README.md):** Go from contract source to Bitcoin Script.
+- **[WASM integration](docs/project-contracts.md):** Let wallet apps work with contract packages through a shared interface.
+- **[Project showcase](showcase/README.md):** Browse more of what people can build with 4thGraph.
 
-## Develop and tune with an Agent
-
-Start with high-level Forth that describes the contract's spending rules and state transitions. Freeze the reference build and its acceptance fixtures. The Agent can then choose which of the available, reproducible paths to explore.
-
-```mermaid
-flowchart TD
-    forth["High-level Forth · outputs, state and authorization"] --> baseline["Freeze the baseline, fixtures and target"]
-    baseline --> source["Forth implementations · fixed compiler plan"]
-    baseline --> passes["Compiler passes and pass orders · fixed source"]
-    baseline --> layout["Eligible transaction and witness layouts · fixed contract"]
-    source --> agent["Agent selects a bounded batch"]
-    passes --> agent
-    layout --> agent
-    agent --> evaluate["Build candidates and run fixed evaluators"]
-    evaluate --> report["Report verdicts, costs and artifact hashes"]
-    report --> agent
-    report --> selected["Record the selected plan and replay its result"]
-```
-
-List the registered choices that an Agent can select and run.
-
-```sh
-PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol experiment capabilities
-```
-
-Follow the guide to submit a batch, check the fixed verdicts, and replay the selected result. [Development and tuning guide](docs/README.md#agent-tuning-loop) · [Agent skill](skills/4thgraph/SKILL.md)
-
-<a name="capabilities"></a><a name="project-index"></a><a name="p2pkh-example"></a><a name="p2pk-example"></a>
-
-## Choose a project to build on
-
-| Development goal | Where to start |
-| --- | --- |
-| Make a payment and connect a signer | Build a native P2PK or P2PKH lock and a signed transaction. Use the same wallet interface from TypeScript, Rust, Go, or Python. [Payment scripts](projects/p2pk-p2pkh-baseline/forth/README.md) · [Wallet SDK](sdk/README.md#quickstart) |
-| Carry state across spends | Change the counter’s transition and see how a wrong count, amount, or successor script causes a spend to fail. [PELS Counter](projects/pels-counter/README.md) |
-| Let participants submit independently and settle together | Declare branches and a join in Forth. Compare the transactions, signatures, and bytes required for joint and independent submission. [Workflow examples](projects/workflow-examples/README.md) |
-| Prove a computation off-chain | Generate Script or Circom from a supported state relation. With matching setup artifacts and a witness, generate a Groth16 proof and check its binding to the spend. [Proof counter](projects/proof-counter/README.md) · [Groth16 verifier](docs/groth16-bls12-381.md) |
-
-[Browse all projects](projects/README.md)
-
-<a name="results"></a><a name="4thg-comparisons"></a><a name="transaction-costs"></a>
-
-## Measured on real transactions
-
-- **What does optimizing a lock save on a payment?** From v0.7.0 to v0.8.0, the P2PKH-R1 compiler reduced a two-input, two-output BIP143 ALL payment from 83,294 B to **82,998 B** and an OTDA ALL payment from 94,632 B to **93,612 B**. [P2PKH-R1 results](projects/p2pkh-r1/README.md#measured-results)
-- **What does it cost to verify a proof on-chain?** For the same BLS12-381 Groth16 proof and fixed public inputs, deployment plus one spend totaled **280,731 bytes** with 4thGraph and **393,553 bytes** with the tested nChain configuration. Both spends were mined on BSV regtest. [Experiment, raw results, and transaction IDs](projects/proof-counter/reference/fixed-statement/README.md)
-
-[All project results](showcase/README.md) · [Detailed wallet transaction costs](docs/benchmark.md#transaction-costs)
-
-In these comparisons, **BIP143 / OTDA** names the two BSV signature digest formats. Both set `SIGHASH_FORKID` (`0x40`). The BSV BIP143 format uses hashed transaction components, while Chronicle OTDA adds the `0x20` bit and uses the original transaction digest algorithm. [BIP143](https://github.com/bitcoin/bips/blob/master/bip-0143.mediawiki) · [Chronicle](https://docs.bsvblockchain.org/network-topology/nodes/sv-node/chronicle-release)
-
-<a name="wasm-abi"></a>
-
-## Assemble spends with the WASM ABI
-
-WASM gives a wallet one interface for working with approved contract packages. `recognize` identifies the lock, `prepare_spend` binds an actual previous output to a candidate transaction, and `build_script_sig` encodes the Script for one input. Packages can expose `build_script_pubkey` to fill an output template from declared parameters. Independent Script validation uses the assembled transaction and actual parents. [Project WASM ABI and replay guide](docs/project-contracts.md)
-
-For Groth16, a released verifier fixes the circuit, verification key, and public input order. New proofs and public values reuse the same lock. [Common verifier specification](https://github.com/linzhm/4thGraph/issues/164) · [BLS12-381 development](https://github.com/linzhm/4thGraph/issues/166) · [BLS12-377 development](https://github.com/linzhm/4thGraph/issues/167) · [BW6-761 development](https://github.com/linzhm/4thGraph/issues/165). The curve issues track delivery; they do not imply that every package is released or supports recursive provenance.
-
-<a name="architecture"></a><a name="toolchain"></a>
-
-## Toolchain architecture
-
-| Layer | What you write and what you get |
-| --- | --- |
-| **Language and standard library** | Typed Forth words express computations. Contract declarations describe roles, transaction dependencies, and state transitions. The compiler checks stack effects and numeric ranges. [SDL specification](docs/language/specification.md) · [Syntax in English](docs/language/syntax.en.md) · [中文语法](docs/language/syntax.md) · [Standard library](docs/language/stdlib.md) |
-| **Compiler and planner** | The compiler emits BSV Script. The planner compares eligible transaction layouts and their costs. For supported relations, the proof backend builds circuits and verifiers. [Toolchain guide](docs/toolchain.md) |
-| **Runtime and verification** | The runtime binds real parent outputs, requests signatures, and assembles witnesses. Replay reports connect a build to the actual transactions and the verdicts from BSV Node and chain-gang. [Repository layout](docs/repository-layout.md) · [Replay workflow](docs/toolchain.md#复放与编译) |
-
-**Recursive proofs are a research direction.** The token transfers above check direct parent outputs and the current transition at each spend. A recursive construction would also verify a predecessor proof inside the next proof and bind its authenticated state to the output being spent. [Verification paths available today](docs/language/stdlib.md#verification-paths)
-
----
-
-## License
-
-4thGraph is available under the [MIT License](LICENSE).
+[MIT License](LICENSE)
