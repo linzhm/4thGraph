@@ -1,4 +1,4 @@
-"""Rebuild synthetic legacy Lease transactions with the current project ABI.
+"""Rebuild fixed synthetic Lease transactions with the current project ABI.
 
 Only public fixture keys are used. No chain confirmation is established.
 """
@@ -20,6 +20,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
 ORDER = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+FIXTURE = Path(__file__).with_name("fixtures") / "lease-transactions.json"
+FIXTURE_SHA256 = "8f786453899db35adb07e36c4757be564fed69accbbae14f5307c80119a0a6cd"
 
 
 def key(scalar):
@@ -37,7 +39,7 @@ def sign(private, digest):
 def checked_json(path, digest):
     raw = Path(path).read_bytes()
     if sha256(raw).hexdigest() != digest:
-        raise ValueError('legacy report differs from approved digest')
+        raise ValueError('synthetic transaction fixture differs from its pinned digest')
     return json.loads(raw)
 
 
@@ -51,17 +53,19 @@ def reject(operation, statuses):
         raise ValueError(f'expected one of {statuses}')
 
 
-def replay(manifest, digest, legacy, legacy_digest):
+def replay(manifest, digest):
     contract = ProjectContract(manifest, digest)
     if contract.package.get('profile') != 'yns-lease-fixture':
         raise ValueError('expected the Lease fixture package')
     expected_sha = '9bd85ad928c0468a4569afc0afe50a847f415decad1e722e24d9cdd67facf606'
     if sha256(contract.template).hexdigest() != expected_sha:
         raise ValueError('Lease template differs from the historical fixture')
-    report = checked_json(legacy, legacy_digest)
-    if report.get('status') != 'pass':
-        raise ValueError('legacy Lease fixture did not pass')
-    old = {c['case']: tx.Transaction.parse(bytes.fromhex(c['transaction_hex'])) for c in report['cases']}
+    fixture = checked_json(FIXTURE, FIXTURE_SHA256)
+    transactions = fixture.get('transactions')
+    if (fixture.get('schema') != '4thgraph.namespace-lease-synthetic-transactions/1'
+            or not isinstance(transactions, dict) or set(transactions) != {'update', 'transfer', 'renew'}):
+        raise ValueError('invalid synthetic Lease transaction fixture')
+    expected = {name: tx.Transaction.parse(bytes.fromhex(raw)) for name, raw in transactions.items()}
     owner, buyer, payer = (key(i) for i in (21, 22, 23))
     round_id = sha256(b'YNS isolated control fixture').digest()
     initial_zone = sha256(b'initial Zone').digest()
@@ -79,9 +83,9 @@ def replay(manifest, digest, legacy, legacy_digest):
                           tuple(tx.Output(20_000, p2pk_lock(payer[1])) for _ in range(3)))
     cases = []
     for action, prev, signer, height in (('update', start, owner, 112),
-                                         ('transfer', old['update'], owner, 113),
-                                         ('renew', old['transfer'], buyer, 114)):
-        actual = old[action]
+                                         ('transfer', expected['update'], owner, 113),
+                                         ('renew', expected['transfer'], buyer, 114)):
+        actual = expected[action]
         unsigned = replace(actual, inputs=tuple(replace(i, script=b'') for i in actual.inputs))
         if contract.recognize(prev, 0)['status'] != 'Match':
             raise ValueError(f'{action}: Lease parent did not match')
@@ -96,13 +100,13 @@ def replay(manifest, digest, legacy, legacy_digest):
         auth = sign(signer[0], bytes.fromhex(prepared['digest']))
         witness = contract.build_script_sig(prev, unsigned, 0, action, signer[1], authorizations=(auth,))
         if witness != actual.inputs[0].script:
-            raise ValueError(f'{action}: Lease witness differs from legacy fixture')
+            raise ValueError(f'{action}: Lease witness differs from synthetic fixture')
         parent = fund.outputs[unsigned.inputs[1].vout]
         preimage = tx.preimage_forkid(unsigned, 1, parent.value, parent.script, 0x41)
         funding = push(sign(payer[0], tx.hash256(preimage)))
         assembled = unsigned.with_script(0, witness).with_script(1, funding)
         if assembled.serialize() != actual.serialize():
-            raise ValueError(f'{action}: transaction differs from legacy fixture')
+            raise ValueError(f'{action}: transaction differs from synthetic fixture')
         spend = {'schema': '4thgraph.spend-request/1', 'transaction_hex': assembled.serialize().hex(),
                  'parents': [prev.serialize().hex(), fund.serialize().hex()], 'utxo_heights': [height - 1, 100],
                  'spend_height': height, 'activation_height': 2}
@@ -125,10 +129,10 @@ def replay(manifest, digest, legacy, legacy_digest):
         reject(lambda: contract.prepare(prev, changed, 0, action, signer[1]), {'InvalidSuccessor'})
         cases.append({'name': action, 'txid': assembled.txid(), 'transaction_hex': assembled.serialize().hex(),
                       'parents': spend['parents'], 'utxo_heights': spend['utxo_heights'], 'spend_height': height,
-                      'legacy_bytes_match': True, 'chain_gang': outcome['status'],
+                      'fixture_bytes_match': True, 'chain_gang': outcome['status'],
                       'negative': ['stale_prepared', 'invalid_der', 'wrong_signature', 'unsigned_funding', 'wrong_owner', 'changed_successor']})
     return {'status': 'pass', 'scope': 'synthetic fixture; offline ABI and complete input-Script replay',
-            'template_sha256': expected_sha,
+            'fixture_sha256': FIXTURE_SHA256, 'template_sha256': expected_sha,
             'signature_boundary': 'ABI checks DER encoding; chain-gang verifies the completed input Script',
             'template_negative': ['zero_expiry', 'timestamp_expiry', 'short_zone', 'extra_parameter'], 'cases': cases}
 
@@ -137,11 +141,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--manifest', required=True, type=Path)
     p.add_argument('--manifest-sha256', required=True)
-    p.add_argument('--legacy-report', required=True, type=Path)
-    p.add_argument('--legacy-sha256', required=True)
     a = p.parse_args()
     try:
-        result = replay(a.manifest, a.manifest_sha256, a.legacy_report, a.legacy_sha256)
+        result = replay(a.manifest, a.manifest_sha256)
     except (OSError, ValueError, KeyError) as error:
         p.exit(1, f'Lease replay: {error}\n')
     print(json.dumps(result, indent=2))

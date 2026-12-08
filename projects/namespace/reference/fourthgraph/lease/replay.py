@@ -36,8 +36,8 @@ def sign_transition(template, action, candidate, prior, fund, owner, payer, stat
     return candidate.with_script(0, witness).with_script(1, pay_witness)
 
 
-def replay(checkout):
-    p = compile_lease(checkout)
+def replay():
+    p = compile_lease()
     from fourthgraph.bsv.spend_validation import validate_spend
 
     tx = p.tx
@@ -101,10 +101,9 @@ def replay(checkout):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fourthgraph", required=True, type=Path)
-    args = parser.parse_args()
+    parser.parse_args()
     try:
-        print(json.dumps(replay(args.fourthgraph), indent=2))
+        print(json.dumps(replay(), indent=2))
     except (ValueError, OSError) as error:
         parser.exit(1, f"Lease replay: {error}\n")
 

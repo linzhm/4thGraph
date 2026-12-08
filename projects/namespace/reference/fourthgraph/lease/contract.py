@@ -5,6 +5,15 @@ from pathlib import Path
 import sys
 
 
+REPOSITORY = Path(__file__).resolve().parents[5]
+SOURCE_ROOT = REPOSITORY / "src"
+sys.path.insert(0, str(SOURCE_ROOT))
+import fourthgraph
+if not Path(fourthgraph.__file__).resolve().is_relative_to(SOURCE_ROOT):
+    raise ImportError("fourthgraph was loaded from outside this checkout")
+from fourthgraph.bsv import transaction as tx, native_payments as payments, script
+from fourthgraph.compiler.script.builder import ScriptBuilder
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT.parent / "forth" / "lease.fth"
 MAX_EXPIRY = 499_999_999
@@ -108,14 +117,8 @@ class LeaseTemplate:
         return b"".join(self.script.push(value) for value in fields)
 
 
-def compile_lease(checkout, *, amount=17_000, renewal_price=5_000, renewal_period=20,
+def compile_lease(*, amount=17_000, renewal_price=5_000, renewal_period=20,
                   renewal_recipient=bytes.fromhex("4f99bbf75707e44bc2afa65337dece914e817aac")):
-    sys.path.insert(0, str(ROOT / "python"))
-    from yns_fourthgraph import _backend
-
-    tx, payments, script = _backend(checkout, ("transaction", "native_payments", "script"))
-    from fourthgraph.compiler.script.builder import ScriptBuilder
-
     if (type(amount) is not int or type(renewal_price) is not int or type(renewal_period) is not int
             or not 0 < amount <= tx.MAX_MONEY or not 0 < renewal_price <= tx.MAX_MONEY - amount
             or not 1 <= renewal_period <= MAX_EXPIRY or len(renewal_recipient) != 20):

@@ -12,19 +12,19 @@ A migrated YNS fixed-slot reference for Root, Free, paired BID and SETTLE, and p
 
 | Entry point | Purpose |
 | --- | --- |
-| `reference/fourthgraph/yns/build_paired_lease.py` | Build the paired-auction and Lease fixture package. |
-| `reference/fourthgraph/yns/replay_auction.py` | Reconstruct archived BID and SETTLE transaction witnesses. |
-| `current/build.py` | Build the separate current-ABI Lease and paired auction packages. |
+| `reference/build.py` | Build the Lease and paired-auction project packages. |
+| `reference/replay_auction.py` | Reconstruct archived BID and SETTLE transactions. |
+| `reference/replay_lease.py` | Reconstruct synthetic Lease transitions. |
 
 ## Algorithm and execution
 
 The fixture starts from Root and Free, forms a paired credential and bid state, and settles to a persistent Lease. Both policy inputs bind the actual predecessor and ordered successor outputs; the independent funding input needs its own wallet signature. The fixture uses fixed slots and a 10% raise; its rules and height assumptions are not product acceptance.
 
-[Source provenance, trust boundaries and remaining work](docs/migration.md). The [current ABI adapter](docs/current-abi.md) preserves the historical ABI path.
+[Source provenance, trust boundaries and remaining work](docs/migration.md).
 
 ## Reproduce the checks
 
-Follow the [reproduction guide](docs/migration.md) to verify imported bytes, build with the pinned historical 4thGraph toolchain, and replay the archived transactions. No release has been selected.
+Follow the [build and replay guide](docs/reproduction.md) to verify source bytes, build and replay the archived and synthetic fixtures. No release has been selected.
 
 ## Developer and wallet integration
 

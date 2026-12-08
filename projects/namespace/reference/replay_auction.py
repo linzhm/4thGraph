@@ -48,24 +48,17 @@ def fixture_wallet():
 
 def replay(manifest, digest, receipt_path, receipt_digest, *, funding_signer=None):
     from fourthgraph.bsv.spend_validation import validate_spend
-    from fourthgraph.workflow.project_contract import ContractError, ProjectContract, checked_file
+    from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 
     manifest = Path(manifest).resolve()
     project = read_approved(manifest, digest)
     receipt = read_approved(receipt_path, receipt_digest)
-    profiles = {"yns.lease-lifecycle-regtest/1": "auction_lease", "yns.paired-root-regtest/1": "auction_pair"}
-    profile = profiles.get(receipt.get("schema"))
-    if profile is None:
-        raise ValueError("expected a recognized auction node receipt")
-    if project.get("abi") == "4thgraph.project-contract":
-        expected = "yns-paired-lease-fixture" if profile == "auction_lease" else "yns-paired-auction-fixture"
-        if project.get("profile") != expected:
-            raise ValueError("contract package and node receipt use different auction profiles")
-        contract = ProjectContract(manifest, digest)
-    else:
-        component = project["components"][profile]
-        contract_path = checked_file(manifest.parent, component["contract"])
-        contract = ProjectContract(contract_path, component["contract"]["sha256"])
+    if receipt.get("schema") != "yns.lease-lifecycle-regtest/1":
+        raise ValueError("expected the paired Lease node receipt")
+    if (project.get("abi") != "4thgraph.project-contract"
+            or project.get("profile") != "yns-paired-lease-fixture"):
+        raise ValueError("expected the namespace paired-Lease project package")
+    contract = ProjectContract(manifest, digest)
     expected_sha = "d7bd1e9406dc974f8dff765a4796cbb84810f35003e658a7cb8874b926163d17"
     if sha256(contract.template).hexdigest() != expected_sha:
         raise ValueError("paired template differs from the historical fixture")
@@ -98,6 +91,15 @@ def replay(manifest, digest, receipt_path, receipt_digest, *, funding_signer=Non
             if contract.recognize(parent, i)["status"] != "Match":
                 raise ValueError("recognize rejected a confirmed paired output")
             prepared = contract.prepare(parent, unsigned, i, path)
+            # An otherwise identical parent with a different txid cannot fund this candidate.
+            wrong_parent = replace(parent, locktime=parent.locktime ^ 1)
+            try:
+                contract.prepare(wrong_parent, unsigned, i, path)
+            except ContractError as error:
+                if error.status != "CandidateMismatch":
+                    raise
+            else:
+                raise ValueError(f"{label} accepted a different previous transaction")
             request = contract.request(parent, unsigned, i, path)
             stale = {**prepared, "candidate": "00" * 32}
             result = contract.call("build_script_sig", {**request, "prepared": stale, "authorizations": []})
@@ -162,7 +164,7 @@ def replay(manifest, digest, receipt_path, receipt_digest, *, funding_signer=Non
                         "witness_bytes": [len(txin.script) for txin in actual.inputs],
                         "transaction_hex": assembled.serialize().hex(), "parents": parents, "utxo_heights": parent_heights,
                         "spend_height": artifacts[label]["height"], "witnesses_match": True,
-                        "stale_prepared_rejected": True, "altered_output_rejected": True,
+                        "stale_prepared_rejected": True, "wrong_parent_rejected": True, "altered_output_rejected": True,
                         **({"funding_request": funding_request, "fresh_funding_signature": funding_signer is not None,
                             "unsigned_funding_rejected": True} if path == "bid" else {})})
     return {"status": "pass", "scope": "offline current ABI and input-Script replay of archived transaction bytes",

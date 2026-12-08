@@ -12,9 +12,8 @@ from tempfile import TemporaryDirectory
 
 REVISION = "5ab83547dbf0ff930943b916a921c0287ef5837a"
 PROJECT = Path(__file__).resolve().parents[1]
-LEGACY = PROJECT / "reference" / "fourthgraph" / "yns"
 FORTH = PROJECT / "forth"
-CURRENT = PROJECT / "current"
+CONTRACT = PROJECT / "contract"
 
 
 def package(checkout, output, name, adapter, config, inputs):
@@ -30,9 +29,8 @@ def package(checkout, output, name, adapter, config, inputs):
         for source in inputs:
             target = "lease-template.script" if source.name == "template.script" else source.name
             shutil.copyfile(source, contract / target)
-        shutil.copyfile(CURRENT / adapter / "main.go", contract / "main.go")
+        shutil.copyfile(CONTRACT / adapter / "main.go", contract / "main.go")
         spec = json.loads(config.read_bytes())
-        spec["optional_exports"] = ["build_script_pubkey"]
         (contract / "project.json").write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
         env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(clone / "src"), str(clone))))
         command = ("import json,runpy,sys; "
@@ -44,10 +42,10 @@ def package(checkout, output, name, adapter, config, inputs):
 
 
 def build(checkout, output, lease_output):
-    lease = package(checkout, lease_output, "namespace-lease", "lease", LEGACY / "lease" / "project.json",
-                    [LEGACY / "lease" / "build_script.py", LEGACY / "lease" / "cases.json", FORTH / "lease.fth"])
-    paired = package(checkout, output, "namespace-paired-lease", "paired", LEGACY / "paired-lease" / "project.json",
-                     [LEGACY / "paired" / "build_script.py", LEGACY / "paired" / "cases.json",
+    lease = package(checkout, lease_output, "namespace-lease", "lease", CONTRACT / "lease" / "project.json",
+                    [CONTRACT / "lease" / "build_script.py", CONTRACT / "lease" / "cases.json", FORTH / "lease.fth"])
+    paired = package(checkout, output, "namespace-paired-lease", "paired", CONTRACT / "paired" / "project.json",
+                     [CONTRACT / "paired" / "build_script.py", CONTRACT / "paired" / "cases.json",
                       FORTH / "paired.fth", FORTH / "paired-lease.fth", FORTH / "settlement.fth",
                       Path(lease_output) / "template.script"])
     return {"fourthgraph_revision": REVISION, "lease": lease, "paired_lease": paired}
