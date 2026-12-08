@@ -16,25 +16,27 @@
 
 Script builders usually tell you whether a given witness satisfies a lock. A token wallet also has to follow the money across spends. How can the 275 tokens Alice pays Bob become a valid input to his next payment, while both transfers preserve the total supply?
 
-### Two connected token payments
+<a name="two-connected-token-payments"></a>
 
-Follow the **solid arrows** from the output (`vout`) that creates a coin to the input (`vin`) that spends it. **Dashed arrows** show where the Groth16 proof and holder signatures enter each verifier input.
+### Charter: two connected token payments
+
+Charter is a BSV UTXO token protocol built with 4thGraph. This diagram follows two payments from its archived Two-Slot lifecycle. Follow the **solid arrows** from the output (`vout`) that creates a coin to the input (`vin`) that spends it. **Dashed arrows** show where the Groth16 proof and holder signatures enter each verifier input.
 
 ```mermaid
 flowchart LR
-    accTitle: Token outputs and the inputs that spend them
+    accTitle: Charter token outputs and the inputs that spend them
     accDescr: Alice pays Bob 275. Bob spends that exact output at input 2 of the next payment. A Groth16 proof and holder signatures unlock the verifier at input 1 of each settlement.
     companion["Companion lock · vout[0]"] -->|"vin[0]"| tx1(["TX₁<br/>Alice → Bob"])
     verifier["Verifier lock · vout[0]"] -->|"vin[1]"| tx1
     proof1(["π₁ · Groth16<br/>+ holder signatures"]) -.->|"vin[1]"| tx1
     mintA["Mint A · vout[1]<br/>Token lock · Alice 300"] -->|"vin[2]"| tx1
     mintB["Mint B · vout[1]<br/>Token lock · Alice 200"] -->|"vin[3]"| tx1
-    tx1 --> bob["vout[0] · Token lock<br/>Bob 275"]
+    tx1 --> bob["vout[0] · Charter lock<br/>Bob 275"]
     tx1 --> alice["vout[1] · Token lock<br/>Alice 225"]
     bob -->|"vin[2]"| tx2(["TX₂<br/>Bob → Carol"])
     mintC["Mint C · vout[1]<br/>Token lock · Bob 150"] -->|"vin[3]"| tx2
     proof2(["π₂ · Groth16<br/>+ holder signatures"]) -.->|"vin[1]"| tx2
-    tx2 --> carol["vout[0] · Token lock<br/>Carol 350"]
+    tx2 --> carol["vout[0] · Charter lock<br/>Carol 350"]
     tx2 --> change["vout[1] · Token lock<br/>Bob 75"]
     classDef lock fill:#ddf4e9,stroke:#34735d,color:#153b30
     classDef tx fill:#ffdfb5,stroke:#946835,color:#3c2d22
@@ -47,6 +49,10 @@ flowchart LR
 > **Follow Bob’s 275 tokens.** Alice spends 300 and 200 to pay Bob 275 and take 225 in change. Bob spends `TX₁.vout[0]` at `TX₂.vin[2]` and adds another 150 to pay Carol 350 and take 75 in change.
 
 Each payment uses fresh companion and verifier outputs. The diagram expands that pair for the first payment. The token locks require the settlement to spend a designated companion output. The companion lock checks which verifier the settlement actually spends. That verifier checks the proof and signatures supplied at `vin[1]`, binding conservation and authorization to the actual inputs and outputs.
+
+**What has been verified.** The Two-Slot archive covers issuance, successive transfers, freeze and unfreeze, and partial and full burns on isolated BSV regtest. In separate Demo-70 profiles, cold wallets also verified portable recursive receipts for an exact outpoint under a pinned issuance policy, without replaying earlier ancestors. Nodes verify the settlement conditions; the wallet verifies the recursive provenance receipt. These are separate checks from block inclusion and current unspent status.
+
+[Two-Slot replay](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/docs/two-slot-lifecycle.md) · [Portable provenance](https://github.com/linzhm/4thGraph/issues/228) · [Public Testnet acceptance](https://github.com/linzhm/4thGraph/issues/233) (funded receipt and onward spend not yet verified)
 
 ---
 
@@ -143,7 +149,7 @@ For Groth16, a released verifier fixes the circuit, verification key, and public
 | **Compiler and planner** | The compiler emits BSV Script. The planner compares eligible transaction layouts and their costs. For supported relations, the proof backend builds circuits and verifiers. [Toolchain guide](docs/toolchain.md) |
 | **Runtime and verification** | The runtime binds real parent outputs, requests signatures, and assembles witnesses. Replay reports connect a build to the actual transactions and the verdicts from BSV Node and chain-gang. [Repository layout](docs/repository-layout.md) · [Replay workflow](docs/toolchain.md#复放与编译) |
 
-**Recursive proofs are a research direction.** The token transfers above check direct parent outputs and the current transition at each spend. A recursive construction would also verify a predecessor proof inside the next proof and bind its authenticated state to the output being spent. [Verification paths available today](docs/language/stdlib.md#verification-paths)
+**Recursive provenance and settlement are separate.** Charter has demonstrated portable recursive receipts for cold-wallet verification on regtest. Enforcing recursive provenance with a single proof in BSV Script remains a separate research goal. [Verification paths available today](docs/language/stdlib.md#verification-paths)
 
 ---
 

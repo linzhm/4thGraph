@@ -16,25 +16,27 @@
 
 脚本构建工具通常关注一笔花费，检查解锁数据能否满足这把锁。开发代币钱包还得追踪一连串花费。Alice 付给 Bob 的 275 枚代币，怎样才能成为 Bob 下一笔付款的有效输入，同时保证两次转账都没有凭空增加代币？
 
-### 两笔相连的 Token 付款
+<a name="两笔相连的-token-付款"></a>
 
-沿**实线**追踪代币从哪个输出（`vout`）产生，又被哪个输入（`vin`）花费。**虚线**标出 Groth16 证明和持有人签名进入验证器输入的位置。
+### Charter：两笔相连的代币付款
+
+Charter 是用 4thGraph 构建的 BSV UTXO 代币协议。下图取自 Two-Slot 生命周期归档。沿**实线**追踪代币从哪个输出（`vout`）产生，又被哪个输入（`vin`）花费。**虚线**标出 Groth16 证明和持有人签名进入验证器输入的位置。
 
 ```mermaid
 flowchart LR
-    accTitle: 代币输出及实际花费它们的输入
+    accTitle: Charter 代币输出及实际花费它们的输入
     accDescr: Alice 付给 Bob 275，Bob 的下一笔付款用输入 2 花费这个输出。每笔结算的输入 1 用 Groth16 证明和持有人签名解锁验证器。
     companion["伴随锁 · vout[0]"] -->|"vin[0]"| tx1(["TX₁<br/>Alice → Bob"])
     verifier["验证器锁 · vout[0]"] -->|"vin[1]"| tx1
     proof1(["π₁ · Groth16<br/>+ 持有人签名"]) -.->|"vin[1]"| tx1
     mintA["铸造 A · vout[1]<br/>代币锁 · Alice 300"] -->|"vin[2]"| tx1
     mintB["铸造 B · vout[1]<br/>代币锁 · Alice 200"] -->|"vin[3]"| tx1
-    tx1 --> bob["vout[0] · 代币锁<br/>Bob 275"]
+    tx1 --> bob["vout[0] · Charter 锁<br/>Bob 275"]
     tx1 --> alice["vout[1] · 代币锁<br/>Alice 225"]
     bob -->|"vin[2]"| tx2(["TX₂<br/>Bob → Carol"])
     mintC["铸造 C · vout[1]<br/>代币锁 · Bob 150"] -->|"vin[3]"| tx2
     proof2(["π₂ · Groth16<br/>+ 持有人签名"]) -.->|"vin[1]"| tx2
-    tx2 --> carol["vout[0] · 代币锁<br/>Carol 350"]
+    tx2 --> carol["vout[0] · Charter 锁<br/>Carol 350"]
     tx2 --> change["vout[1] · 代币锁<br/>Bob 75"]
     classDef lock fill:#ddf4e9,stroke:#34735d,color:#153b30
     classDef tx fill:#ffdfb5,stroke:#946835,color:#3c2d22
@@ -47,6 +49,10 @@ flowchart LR
 > **跟着 Bob 的 275 枚代币。** 第一笔把 300 和 200 分成 Bob 的 275 和 Alice 的找零 225。第二笔通过 `TX₂.vin[2]` 花费 `TX₁.vout[0]`，把这 275 和另一枚 150 分成 Carol 的 350 和 Bob 的找零 75。
 
 两笔付款各用一对新的伴随输出和验证器输出，图中在第一笔展开这对锁。代币锁要求本次花费同时消费规定的伴随输出。伴随锁核对实际花费的验证器，验证器用 `vin[1]` 提供的证明和签名检查这笔转账，把数量守恒和授权绑定到实际输入、输出。
+
+**已验证的范围。** Two-Slot 归档在隔离 BSV regtest 上覆盖发行、连续转账、冻结、解冻、部分销毁和全部销毁。另有独立的 Demo-70 配置验证了冷钱包用可移植的递归凭证，按固定发行规则核对准确出点，不必重放更早的祖先交易。节点检查本笔结算条件，钱包验证递归溯源；区块包含和当前是否未花费也要分别确认。
+
+[Two-Slot 复放](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/docs/two-slot-lifecycle.md) · [可移植溯源凭证](https://github.com/linzhm/4thGraph/issues/228) · [公开 Testnet 验收](https://github.com/linzhm/4thGraph/issues/233)（尚未验证用真实测试资金收款并再花）
 
 ---
 
@@ -143,7 +149,7 @@ PYTHONPATH=src:. python3 -m fourthgraph.workflow.protocol experiment capabilitie
 | **编译与规划** | 编译器生成 BSV Script，规划器比较满足约束的交易布局及成本。证明后端为支持的关系生成电路和验证器。[工具链手册](docs/toolchain.md) |
 | **运行与验证** | 运行器绑定实际父输出、请求签名并组装见证。复放报告把构建产物与实际交易、BSV Node 和 chain-gang 的判定对应起来。[仓库目录](docs/repository-layout.md) · [复放流程](docs/toolchain.md#复放与编译) |
 
-**递归证明是研究方向。** 上图的 Token 转账逐笔验证直接父输出与本次状态转换。递归方案还要在新证明中核验前序证明，并把前序证明认证的状态绑定到本次实际花费的输出。[当前工具链支持的验证路径](docs/language/stdlib.zh-CN.md#验证路径)
+**递归溯源与本笔结算是两回事。** Charter 已在隔离测试中验证冷钱包可使用可移植的递归凭证。用单份证明让 BSV Script 强制验证递归溯源，仍是独立的研究目标。[当前工具链支持的验证路径](docs/language/stdlib.zh-CN.md#验证路径)
 
 ---
 
