@@ -1,0 +1,31 @@
+# Poker client product requirements
+
+[简体中文](product.zh-CN.md) · [Poker](../README.md) · [Contract scope](spec.en.md)
+
+Poker is a complete multiplayer mental poker client. Every movement of game funds settles in BSV under the contract's spending rules. Players fund their own seats and post collateral before the hand can expose private information. A player can take a valid exit, and the contract can distribute funds for a provable default, without an operator's approval or a new signature from the player in default.
+
+## First playable profile
+
+Use a six-seat no-limit Hold'em cash table for the first full acceptance run. The familiar product flow is lobby, seat and buy-in, table play, hand history, then cash-out. PokerStars provides references for lobby filters, automatic seating at some stakes, buy-in, and hand history. GGPoker provides a reference for session history, export, and replay. [PokerStars lobby and seating](https://www.pokerstars.com/help/articles/cash-games-lobby-com/) · [PokerStars table and buy-in features](https://www.pokerstars.com/poker/room/features/software-news/) · [GGPoker PokerCraft](https://legal.ggpoker.com/poker-games/pokercraft/)
+
+| Step | Acceptance |
+| --- | --- |
+| Find or create a table | Browse or filter by game, blind level and seat availability. An invitation leads to the same table terms as the lobby. |
+| Take a seat and buy in | Choose a permitted stack. The wallet shows the buy-in, collateral and fee allowance independently, approves the exact terms, and displays funding and confirmation status. |
+| Play a hand | The dealer button, blinds, private hole cards, community cards, action order and available actions follow Hold'em. Check, call, bet, raise, fold and all-in produce consistent state across clients. |
+| Finish the hand | Showdown handles main and side pots, ties and permitted mucking. A legal fold or departure preserves other players' ability to proceed or recover. Players can see the confirmed settlement and verify their payouts. |
+| Continue, sit out or leave | Allow the next hand, sitting out, topping up between hands, and leaving with a verifiable payout. A reconnect restores the same hand and outstanding actions without authorizing funds again. |
+| Review a hand | Show action history, board cards, results and payment evidence. Support local replay and an export that preserves the confidentiality of undisclosed cards and proof witnesses. |
+
+Beyond the first table, measure parity separately for multi-tabling, table and action preferences, time banks, and more formats such as tournaments, Sit & Go, and Omaha. Each new format or variant with a different payout, timing, or disclosure rule needs its own contract acceptance. The first set of tests uses a single board and a six-seat cash game.
+
+## Settlement and proof design
+
+- **BSV contract settlement.** Fund, activation, legally authorized state updates, normal settlement, refund, and default consume actual outpoints and bind the game state to the exact successors and payout scripts. Keep the sponsor or miner fee allowance independent of protected game balances. Signed play messages and proof generation can run off-chain once the required protections are in place.
+- **Collateral for cooperation.** Lock a separate bond before activation. Enforce the agreed rules for withholding required authorization or a decryption share. Use a legitimate public obligation with an authenticated start and an effective response window before authorizing a deduction. The inherited six-seat `25C` bond is a conservative experiment parameter. Capital requirements and confirmation delay remain product trade-offs.
+- **Private play and ZKPs.** Retain per-hand joint encryption, private dealing, verifiable shuffling and legal share release. Direct Script is one candidate for public constraints. A ZKP can prove a private relation or compress verification if the on-chain verifier binds the statement to the actual outpoint, hand, rules, new state and payouts. Measure the locking script, witness, proving time, validation time and fees for each candidate.
+- **Client and infrastructure.** Poker owns the player experience. The contract build, proof verification, and transaction replay live under this 4thGraph project. Wallet and peer transport adapters can use MOSAIC where it fits. Those adapters relay or assemble evidence while each client and the chain verify their respective rules.
+
+## Delivery order
+
+First replay the existing E02 contract trace through 4thGraph and preserve the timing counterexamples. Then validate normal play, recovery, exit and default with six independent clients on regtest. Run the complete lobby-to-cash-out flow through a functional test interface before designing the original polished UX. The final interface needs clear turn cues, action and stake controls, and distinct states for playable balance, locked collateral, and unconfirmed settlement.

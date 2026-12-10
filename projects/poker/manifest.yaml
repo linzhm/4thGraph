@@ -1,0 +1,42 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: Poker
+  zh-CN: Poker
+summary:
+  en: Poker is an unreleased multiplayer mental poker client with BSV contract settlement backed by upfront collateral.
+  zh-CN: Poker 是一个尚未发布的多人 mental poker 客户端，以预锁担保支持纯 BSV 合约结算。
+entry_points:
+  - name: forth/default-deduction.fth
+    description:
+      en: Calculate the bond deduction from the active player count, unresolved game funds, and the defaulter's uncommitted balance.
+      zh-CN: 根据活跃玩家人数、未决游戏资金和违约者尚未下注的余额，计算违约担保扣款。
+sections:
+  algorithm:
+    en:
+      - The first playable profile is a six-seat no-limit Hold'em cash table. The client covers lobby, seating, buy-in, private play, verified settlement, hand history, and cash-out. [Product requirements](docs/product.en.md)
+      - 4thGraph implements and replays the spending constraints and proof verification. [Contract scope and reference baseline](docs/spec.en.md)
+    zh-CN:
+      - 首个可玩范围为六人无上限德州扑克常规桌，覆盖大厅、入座买入、私密对局、可核验结算、手牌记录和离桌。[产品需求](docs/product.zh-CN.md)
+      - 4thGraph 实现和回放花费约束及证明验证。[合约范围与参考基线](docs/spec.zh-CN.md)
+  reproduction:
+    en:
+      - |-
+        Install the repository's [documentation dependencies](../template/README.md#create-a-project) and run from the repository root.
+
+        ```sh
+        python3 tools/project_readme.py poker --check
+        PYTHONPATH=src:. python3 projects/poker/reference/check_default_deduction.py
+        ```
+
+        The second command compiles and evaluates the deduction fragment on the host, including the E01 and E02 amounts. The first funded 4thGraph replay remains open. [Version catalog](versions/index.json)
+    zh-CN:
+      - |-
+        安装仓库的[文档依赖](../template/README.zh-CN.md)后，从仓库根目录运行。
+
+        ```sh
+        python3 tools/project_readme.py poker --check
+        PYTHONPATH=src:. python3 projects/poker/reference/check_default_deduction.py
+        ```
+
+        第二条命令编译扣款片段，并在宿主 Script 模拟器中检查 E01、E02 等用例。首轮 4thGraph 带资金回放仍待完成。[版本目录](versions/index.json)
