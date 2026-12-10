@@ -1,0 +1,84 @@
+{
+  "hand": {
+    "profile": "signed-rules-v1",
+    "network": "testnet",
+    "table_id": "1111111111111111111111111111111111111111111111111111111111111111",
+    "hand_nonce": "8e8578abe44c09f0dfcbada54c60d9ed3f83b6afd10d4b7f6fb97fd0a0a87ea7",
+    "funding": {
+      "txid": "2222222222222222222222222222222222222222222222222222222222222222",
+      "vout": 0
+    },
+    "proof_profile": "test-public-card-assertions",
+    "settlement_policy": "test-timeout-assertions",
+    "roster": [
+      {
+        "identity_key": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+        "payout_script": "210279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798ac"
+      },
+      {
+        "identity_key": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+        "payout_script": "2102c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5ac"
+      },
+      {
+        "identity_key": "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9",
+        "payout_script": "2102f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9ac"
+      }
+    ],
+    "terms": {
+      "button": 0,
+      "small_blind": 1000,
+      "big_blind": 2000,
+      "buy_ins": [
+        10000,
+        10000,
+        10000
+      ],
+      "bonds": [
+        40000,
+        40000,
+        40000
+      ],
+      "fee_reserves": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "events": [
+    {
+      "hand_id": "a5c4f953732de8f00f1e85500c4c4c56b84163a0165e09b37ca1042708cff892",
+      "previous": "2b5f89de6fe479355c129abcaab1afb1d5d037b420358319e75a964238ac96dc",
+      "seq": 1,
+      "seat": 0,
+      "move": {
+        "action": "call"
+      },
+      "evidence_id": null,
+      "signature": "49aacd0783b46f3088470bd5f35a857d4fbf8edb0d0fda0baefcab1fcdfd9c164d1221b0319b581807e7ed56367415fe4ce38be7351e1db1d1ea1cd5d5fc96d8"
+    },
+    {
+      "hand_id": "a5c4f953732de8f00f1e85500c4c4c56b84163a0165e09b37ca1042708cff892",
+      "previous": "f6258ab6732d5c0badd3b42a89ccef18c02a06717cd69c6475340e13c9edf03b",
+      "seq": 2,
+      "seat": 1,
+      "move": {
+        "action": "raise_to",
+        "total": 4000
+      },
+      "evidence_id": null,
+      "signature": "ad677780bf824b187cef214a857cc1d7cfce716f6df5a778477140a1f06d136e27fc1d28bc2315a09c059418c0b57915515dfa684e8cb7d1fe293aca59924aa3"
+    },
+    {
+      "hand_id": "a5c4f953732de8f00f1e85500c4c4c56b84163a0165e09b37ca1042708cff892",
+      "previous": "d59831295e5f3c9b369974a2f7d3ba7721d24cb90919f623c6c304d01d462145",
+      "seq": 3,
+      "seat": 2,
+      "move": {
+        "action": "call"
+      },
+      "evidence_id": null,
+      "signature": "c7a1492dbd444950ec1a108bc7f40d86d581f34f98995f74b20792d73e7517f67c730bbbfaf22e44c538f930e670e5ee7b83c41bb6d229ad2ee015bf54ef3f30"
+    }
+  ]
+}
