@@ -2,8 +2,8 @@
 
 from dataclasses import asdict, replace
 
-from fourthgraph.compiler.ranges import Slot, primitive_outputs, remainder_is_identity
-from fourthgraph.compiler.formula.ir import ARITHMETIC, GENESIS_NUM_BYTES, Formula, Step, cross_products, magnitude_bits
+from fourthgraph.compiler.ranges import IntervalLimitError, Slot, remainder_is_identity
+from fourthgraph.compiler.formula.ir import ARITHMETIC, Formula, Step, cross_products, formula_output
 from fourthgraph.compiler.wordsets import PRIMITIVES
 
 RULES = ("double-as-add", "common-values", "expand-cross-products", "fold-literals", "factor-products",
@@ -43,15 +43,14 @@ def factored_product(step, steps):
         for shared, b in (right.args, right.args[::-1]):
             if factor != shared:
                 continue
-            combined_bounds, = primitive_outputs(PRIMITIVES[step.operation], (steps[a].bounds, steps[b].bounds))
-            combined = Step(step.operation, combined_bounds, (a, b))
-            if magnitude_bits((combined,)) >= GENESIS_NUM_BYTES * 8:
+            try:
+                combined_bounds = formula_output(step.operation, (steps[a].bounds, steps[b].bounds))
+                formula_output("int*", (steps[factor].bounds, combined_bounds))
+            except IntervalLimitError:
                 continue
-            product_bounds, = primitive_outputs(PRIMITIVES["int*"], (steps[factor].bounds, combined_bounds))
-            product = Step("int*", product_bounds, (factor, len(steps)))
-            if magnitude_bits((product,)) < GENESIS_NUM_BYTES * 8:
-                # The original result interval also holds for the equivalent product.
-                return combined, replace(product, bounds=step.bounds)
+            combined = Step(step.operation, combined_bounds, (a, b))
+            # The original result interval also holds for the equivalent product.
+            return combined, Step("int*", step.bounds, (factor, len(steps)))
     return None
 
 
@@ -105,7 +104,7 @@ def transform(formula, rule, *, diagnostics=None):
                 origin = tuple(dict.fromkeys((*origin, *(loc for arg in args for loc in origins[arg]))))
                 first = len(steps)
                 for pair in pairs:
-                    bounds, = primitive_outputs(PRIMITIVES["int*"], tuple(steps[arg].bounds for arg in pair))
+                    bounds = formula_output("int*", tuple(steps[arg].bounds for arg in pair))
                     steps.append(Step("int*", bounds, pair))
                     origins.append(origin)
                 step = replace(step, operation="int+", args=(first, first + 1))
