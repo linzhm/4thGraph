@@ -31,4 +31,4 @@ python3 tools/project_readme.py poker --check
 PYTHONPATH=src:. python3 projects/poker/reference/check_default_deduction.py
 ```
 
-第二条命令编译扣款片段，并在宿主 Script 模拟器中检查 E01、E02 等用例。首轮 4thGraph 带资金回放仍待完成。[版本目录](versions/index.json)
+第二条命令编译扣款片段，并在宿主 Script 模拟器中检查 E01、E02 等用例。固定 E02 的带资金验证见 [chain-gang 离线回放](reference/e02-forth-chain-gang/README.md)和[归档节点证据](versions/e02-forth-regtest/README.md)。
