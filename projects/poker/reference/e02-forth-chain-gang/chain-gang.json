@@ -1,0 +1,549 @@
+{
+  "4thgraph": {
+    "version": "0.2.7",
+    "forth_sha256": "3edbf21119a8bee26f28da7f665404b208053e1a476832e1fed6b44b31c699f7"
+  },
+  "chain_gang": {
+    "version": "0.13.2",
+    "revision": "275182ce01a39bcfe905ecf199a0905d16c7f896",
+    "consensus_only": true,
+    "chronicle_activation_height": 1000000
+  },
+  "fixture_sha256": {
+    "e02-forth.json": "d415d56f3cea26c680106e93e51e11f80c64a44e3d3441adf6d318d5288365d0",
+    "e02-forth-fees.json": "0a0e56de68b22614e0201e98710873c2bf5d78afdf4516d583b47af8ec161e72"
+  },
+  "e02": {
+    "cases": {
+      "fund": {
+        "txid": "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+        "inputs": [
+          [
+            "4a0fd573648b6c725f0193917ba8e262c85a28bbbb1fb0290f12fcc970a6d170",
+            0
+          ]
+        ],
+        "input_sats": [
+          5000000000
+        ],
+        "outputs_sats": [
+          150000,
+          4999650000
+        ],
+        "fee_sats": 200000,
+        "tx_bytes": 496283,
+        "height_context": 102,
+        "locktime": 0,
+        "sequences": [
+          4294967295
+        ],
+        "result": "ACCEPT"
+      },
+      "fold_with_wrong_slot_7": {
+        "txid": "9a9cc5094a57e932b021b9278ae871f58cdfc3391dd3c7b1b4e71ec5184a5f42",
+        "inputs": [
+          [
+            "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+            0
+          ]
+        ],
+        "input_sats": [
+          150000
+        ],
+        "outputs_sats": [
+          48000,
+          102000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 8994,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `Numbers are not equal`"
+      },
+      "fold_with_wrong_slot_8": {
+        "txid": "d74088e1c94c7b39efdc0635b0a69266bde512d9f6904aef49cadd1e8319777c",
+        "inputs": [
+          [
+            "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+            0
+          ]
+        ],
+        "input_sats": [
+          150000
+        ],
+        "outputs_sats": [
+          48000,
+          102000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 8994,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `Numbers are not equal`"
+      },
+      "fold_with_wrong_slot_9": {
+        "txid": "fbed0d94c3e3a42cad6c42c259fc28d6b8074fa0bb4017fa7250cedf957ae81c",
+        "inputs": [
+          [
+            "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+            0
+          ]
+        ],
+        "input_sats": [
+          150000
+        ],
+        "outputs_sats": [
+          48000,
+          102000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 8994,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `Numbers are not equal`"
+      },
+      "fold_with_wrong_slot_11": {
+        "txid": "d9a67f605a9f8a34f1b8cfa231cae47a6ca34d7d6267b1f570038767867c1ce8",
+        "inputs": [
+          [
+            "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+            0
+          ]
+        ],
+        "input_sats": [
+          150000
+        ],
+        "outputs_sats": [
+          48000,
+          102000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 8994,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `Numbers are not equal`"
+      },
+      "fold_with_wrong_slot_13": {
+        "txid": "797aebfc29f874ff41d4ce9a0b855c1201e759bc996e47c33dcdda8af522588e",
+        "inputs": [
+          [
+            "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+            0
+          ]
+        ],
+        "input_sats": [
+          150000
+        ],
+        "outputs_sats": [
+          48000,
+          102000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 8994,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `Numbers are not equal`"
+      },
+      "fold_with_changed_successor": {
+        "txid": "99c1fe7ec9882430054c22674d46fd55f6acd5ac1154adaf6ec1b3e53c16c375",
+        "inputs": [
+          [
+            "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+            0
+          ]
+        ],
+        "input_sats": [
+          150000
+        ],
+        "outputs_sats": [
+          48000,
+          102000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 7966,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
+      },
+      "fold_with_forged_preimage": {
+        "txid": "a08a73c10cd08e13c51d9f8e8324acab764e25640e02997c2234fd9540efa04e",
+        "inputs": [
+          [
+            "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+            0
+          ]
+        ],
+        "input_sats": [
+          150000
+        ],
+        "outputs_sats": [
+          48000,
+          102000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 7966,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_CHECKSIG NULLFAIL`"
+      },
+      "fold": {
+        "txid": "17804ff1fedfea650df4e688814066dca249f34d7041e007d59acc71a56706b8",
+        "inputs": [
+          [
+            "9e64552293e0513e0596eee1780bebbff863d6f7cba02c296e4e935285f6086f",
+            0
+          ]
+        ],
+        "input_sats": [
+          150000
+        ],
+        "outputs_sats": [
+          48000,
+          102000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 8994,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294
+        ],
+        "result": "ACCEPT"
+      },
+      "changed_payee": {
+        "txid": "0fa74d9e135691cb20f7d693131a3934dfac4c7b162b82ea4b7d1b27484c3c03",
+        "inputs": [
+          [
+            "17804ff1fedfea650df4e688814066dca249f34d7041e007d59acc71a56706b8",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000
+        ],
+        "outputs_sats": [
+          40000,
+          62000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 1460,
+        "height_context": 106,
+        "locktime": 105,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
+      },
+      "wrong_locktime": {
+        "txid": "cc5db6dc54f66c7b91e0721ab2374af8165b7ff5d482d01c6607be6741281a74",
+        "inputs": [
+          [
+            "17804ff1fedfea650df4e688814066dca249f34d7041e007d59acc71a56706b8",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000
+        ],
+        "outputs_sats": [
+          40000,
+          62000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 1460,
+        "height_context": 106,
+        "locktime": 104,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
+      },
+      "final_sequence": {
+        "txid": "70056f85273972e41595933c6b2dcade28e45a3efa42d0bbd4504768ed5010c8",
+        "inputs": [
+          [
+            "17804ff1fedfea650df4e688814066dca249f34d7041e007d59acc71a56706b8",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000
+        ],
+        "outputs_sats": [
+          40000,
+          62000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 1460,
+        "height_context": 106,
+        "locktime": 105,
+        "sequences": [
+          4294967295
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
+      },
+      "default_with_forged_preimage": {
+        "txid": "0954dbfcf6e71802b0b6787401d893917ef3327c18aa05cbd9552f6c65ab156a",
+        "inputs": [
+          [
+            "17804ff1fedfea650df4e688814066dca249f34d7041e007d59acc71a56706b8",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000
+        ],
+        "outputs_sats": [
+          40000,
+          62000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 1460,
+        "height_context": 106,
+        "locktime": 105,
+        "sequences": [
+          4294967294
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_CHECKSIG NULLFAIL`"
+      },
+      "default": {
+        "txid": "7f1dfe917a4d2ed653ea1c683ff52ecdddc7d832f1b902d19c72994637b13b3c",
+        "inputs": [
+          [
+            "17804ff1fedfea650df4e688814066dca249f34d7041e007d59acc71a56706b8",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000
+        ],
+        "outputs_sats": [
+          40000,
+          62000
+        ],
+        "fee_sats": 0,
+        "tx_bytes": 1460,
+        "height_context": 106,
+        "locktime": 105,
+        "sequences": [
+          4294967294
+        ],
+        "result": "ACCEPT"
+      }
+    },
+    "fold_lock_bytes": 496078,
+    "fold_lock_sha256": "0c4dd08725af0bc112716fea12ecfe10a0e07e32c1eb2b38b6ee1a33baf4ffab",
+    "default_lock_bytes": 1051,
+    "default_lock_sha256": "163638f479d604227b5f1f03c2d45c245492723dfa794d8d02ce4d19226fb4bf",
+    "dleq_slots": [
+      7,
+      8,
+      9,
+      11,
+      13
+    ],
+    "dleq_witness_bytes": 6475
+  },
+  "sponsored_control": {
+    "cases": {
+      "fund": {
+        "txid": "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+        "inputs": [
+          [
+            "c83d81d8c010cb98b7c251c796fc4579d4b343b6620b42c0866570870a99fb36",
+            0
+          ]
+        ],
+        "input_sats": [
+          5000000000
+        ],
+        "outputs_sats": [
+          102000,
+          4000,
+          21000,
+          4999871000
+        ],
+        "fee_sats": 2000,
+        "tx_bytes": 1322,
+        "height_context": 102,
+        "locktime": 0,
+        "sequences": [
+          4294967295
+        ],
+        "result": "ACCEPT"
+      },
+      "sponsor_signed_changed_payee": {
+        "txid": "37523c0f1cf7cb93cab4e9f6ae6b71138bc8f7d7df9f110a631f5bd2e7af3287",
+        "inputs": [
+          [
+            "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+            0
+          ],
+          [
+            "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000,
+          4000
+        ],
+        "outputs_sats": [
+          40000,
+          62000
+        ],
+        "fee_sats": 4000,
+        "tx_bytes": 1488,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294,
+          4294967295
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
+      },
+      "sponsor_signed_with_forged_preimage": {
+        "txid": "99043fb235e701e08341b43a8a5fba9bfe90ba66b492f2a9ed8742a2ab27ebec",
+        "inputs": [
+          [
+            "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+            0
+          ],
+          [
+            "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000,
+          4000
+        ],
+        "outputs_sats": [
+          40000,
+          62000
+        ],
+        "fee_sats": 4000,
+        "tx_bytes": 1489,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294,
+          4294967295
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_CHECKSIG NULLFAIL`"
+      },
+      "sponsor_signed_extra_change": {
+        "txid": "988c8bfdebac52128af44dc5606b5f6accb278ff678c19e75e9d02a6b33b8ad8",
+        "inputs": [
+          [
+            "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+            0
+          ],
+          [
+            "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000,
+          4000
+        ],
+        "outputs_sats": [
+          40000,
+          62000,
+          1000
+        ],
+        "fee_sats": 3000,
+        "tx_bytes": 1522,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294,
+          4294967295
+        ],
+        "result": "REJECT",
+        "stage": "script",
+        "reason": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
+      },
+      "sponsored": {
+        "txid": "47c8918b524e1cd3fff9dd6b4607798eb49800d1ddd8cbd25afa8c6b22d2f4d5",
+        "inputs": [
+          [
+            "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+            0
+          ],
+          [
+            "80bb086f6a5b95d7ed7703d763f437369527fe19cbc4e020a25d8cd614265647",
+            1
+          ]
+        ],
+        "input_sats": [
+          102000,
+          4000
+        ],
+        "outputs_sats": [
+          40000,
+          62000
+        ],
+        "fee_sats": 4000,
+        "tx_bytes": 1488,
+        "height_context": 103,
+        "locktime": 0,
+        "sequences": [
+          4294967294,
+          4294967295
+        ],
+        "result": "ACCEPT"
+      }
+    },
+    "lock_bytes": 1051,
+    "lock_sha256": "515c0ca8095078414e2002d4e41bd7db2f7c8ecd675875106fe02a8735234285"
+  }
+}

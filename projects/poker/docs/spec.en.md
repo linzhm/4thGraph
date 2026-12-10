@@ -6,11 +6,9 @@
 
 ## First contract candidate
 
-Reproduce the existing three-seat E02 trace on BSV regtest. A valid `FoldAndRelease` returns 48,000 satoshis to the folding player and carries 102,000 satoshis to the exact successor. The fixed `Default` spend pays 40,000 and 62,000 satoshis. The five required public-card shares are absent from the funding script and disclosed with the fold. A player transaction signature is unnecessary after the corresponding spend conditions are satisfied. Replay wrong-slot proofs, changed outputs, an invalid transaction preimage, and a fee input separate from the game balance.
+Reproduce the existing three-seat E02 trace with chain-gang offline. A valid `FoldAndRelease` returns 48,000 satoshis to the folding player and carries 102,000 satoshis to the exact successor. The fixed `Default` spend pays 40,000 and 62,000 satoshis. The five required public-card shares are absent from the funding script and disclosed with the fold. A player transaction signature is unnecessary after the corresponding spend conditions are satisfied. Replay wrong-slot proofs, changed outputs, an invalid transaction preimage, and a fee input separate from the game balance.
 
-[The archived reference baseline](baseline.md) preserves the handoff and the Python-generated node experiments. It includes the original E02 covenant, fee sponsorship, and late-parent receipts and their SHA-256 manifest. Archive the selected 4thGraph source, compiler version, Script bytes and new comparison results alongside the first funded 4thGraph replay.
-
-The [Forth E02 regtest receipt](../versions/e02-forth-regtest/README.md) records the fixed funded replay, proof failures, and separate fee control. The timing gate below remains independent.
+[The archived reference baseline](baseline.md) preserves the handoff, Python experiments and their checksums. The [Forth E02 chain-gang replay](../reference/e02-forth-chain-gang/README.md) records the compiled locks, fixed transaction graph, proof failures and separate fee control. Its fixed inputs come from the [archived node receipts](../versions/e02-forth-regtest/README.md).
 
 ## Timeout acceptance
 
