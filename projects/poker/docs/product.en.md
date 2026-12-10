@@ -26,6 +26,22 @@ Beyond the first table, measure parity separately for multi-tabling, table and a
 - **Private play and ZKPs.** Retain per-hand joint encryption, private dealing, verifiable shuffling and legal share release. Direct Script is one candidate for public constraints. A ZKP can prove a private relation or compress verification if the on-chain verifier binds the statement to the actual outpoint, hand, rules, new state and payouts. Measure the locking script, witness, proving time, validation time and fees for each candidate.
 - **Client and infrastructure.** Poker owns the player experience. The contract build, proof verification, and transaction replay live under this 4thGraph project. Wallet and peer transport adapters can use MOSAIC where it fits. Those adapters relay or assemble evidence while each client and the chain verify their respective rules.
 
+<a name="hand-completion"></a>
+
+## Collateral and hand completion
+
+The current protocol uses per-hand `n-of-n` decryption. The client distinguishes a normally completed hand from a hand terminated by default with its funds settled. The contract determines the available funding path under the assumption that valid transactions can be submitted and confirmed.
+
+| Case | Acceptance |
+| --- | --- |
+| Voluntary fold | Confirming `FoldAndRelease` verifies and discloses the exact later card shares the other players need. The other players can continue the same hand after the folded player goes offline. |
+| Brief disconnection | Reconnect within the effective response window to the same hand and outstanding duty. Recovery and duplicate messages do not reauthorize funds or reset the deadline. |
+| Share still missing after expiry | Settle normally if the available data establishes the result. If a required share is unavailable, any party with the public evidence can execute the unique default settlement. The contract verifies the start of the duty, an effective response window, and the exact payouts. A client reporting a player offline provides no basis for a deduction. |
+
+Collateral can change the payoff for aborting. The protocol still needs a source for an unavailable decryption share. For example, two active players all-in have `m=2` and an uncommitted balance of zero, so the current additional bond deduction `R=(m−2)W+bᵢ` is zero. If the player withholding the reveal would lose, the protocol can return the same bond as an ordinary reveal. A larger locked bond does not change that deduction. A new penalty floor would need separate acceptance for collusive transfers, erroneous penalties, and capital requirements. [Deduction vectors](../reference/check_default_deduction.py)
+
+Finishing the same hand with its **original deck order** after a player disappears requires a recovery mechanism. One candidate commits verifiable per-card recovery material before play. Release would depend on a valid public timeout and expose only the shares for that stage. The shares for unrelated hole cards and later positions stay private. A simple `5-of-6` decrypting threshold tolerates one absent player while also giving five colluding players the ability to decrypt early. A recovery profile must define its disclosure, activation, availability, and collusion guarantees and pass adversarial timeout and reorganization tests. [Research on dropout and collusion tolerance](https://crises-deim.urv.cat/web/docs/publications/lncs/435.pdf#page=2)
+
 ## Delivery order
 
 First replay the existing E02 contract trace through 4thGraph and preserve the timing counterexamples. Then validate normal play, recovery, exit and default with six independent clients on regtest. Run the complete lobby-to-cash-out flow through a functional test interface before designing the original polished UX. The final interface needs clear turn cues, action and stake controls, and distinct states for playable balance, locked collateral, and unconfirmed settlement.
