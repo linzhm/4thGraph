@@ -1,0 +1,121 @@
+{
+  "issue": 418,
+  "compiler_version": "0.2.7",
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "scope": "offline input Scripts at supplied heights",
+  "sequence_operand": 7,
+  "chain_gang_replay": {
+    "duty_outpoint": "5af5687a0b7c98aa317e3fa1a23ebb2e392c2e4fc2f40f4d2932dd050ad6e991:0",
+    "lock_hex": "57b27551",
+    "raw_by_txid": {
+      "5af5687a0b7c98aa317e3fa1a23ebb2e392c2e4fc2f40f4d2932dd050ad6e991": "02000000019d4606a5bd8c6c3f9763905e9ab513c83576cf4f5f4f96d07dd1eafd811b0ec10000000000ffffffff01905f0100000000000457b2755100000000",
+      "663424c46927c72827c9900207f0cb8e21bfe2c38f94788167509bfaa8fcbcaf": "020000000191e9d60a05dd32294d0ff4c24f2e2c392ebb3ea2a13f7e31aa987c0b7a68f55a00000000000600000001a85b010000000000015100000000",
+      "d775102549618efd49b4ae4cf517d8a8b2dd00b2c519286d7302a8cac6bf1336": "020000000191e9d60a05dd32294d0ff4c24f2e2c392ebb3ea2a13f7e31aa987c0b7a68f55a00000000000700000001a85b010000000000015100000000"
+    },
+    "checks": {
+      "legacy_short_sequence": {
+        "status": "rejected",
+        "diagnostic": "Error evaluating the script `sequence greater than tx`",
+        "spend_txid": "663424c46927c72827c9900207f0cb8e21bfe2c38f94788167509bfaa8fcbcaf",
+        "parent_height": 1100,
+        "spend_height": 1107,
+        "activation_height": 1000000,
+        "pre_genesis_utxo": true,
+        "sequence": 6
+      },
+      "legacy_threshold_same_block": {
+        "status": "accepted",
+        "diagnostic": null,
+        "spend_txid": "d775102549618efd49b4ae4cf517d8a8b2dd00b2c519286d7302a8cac6bf1336",
+        "parent_height": 1100,
+        "spend_height": 1100,
+        "activation_height": 1000000,
+        "pre_genesis_utxo": true,
+        "sequence": 7
+      },
+      "post_genesis_short_sequence": {
+        "status": "accepted",
+        "diagnostic": null,
+        "spend_txid": "663424c46927c72827c9900207f0cb8e21bfe2c38f94788167509bfaa8fcbcaf",
+        "parent_height": 1100,
+        "spend_height": 1107,
+        "activation_height": 1000000,
+        "pre_genesis_utxo": false,
+        "sequence": 6
+      },
+      "post_chronicle_short_sequence": {
+        "status": "accepted",
+        "diagnostic": null,
+        "spend_txid": "663424c46927c72827c9900207f0cb8e21bfe2c38f94788167509bfaa8fcbcaf",
+        "parent_height": 1100,
+        "spend_height": 1107,
+        "activation_height": 2,
+        "pre_genesis_utxo": false,
+        "sequence": 6
+      },
+      "threshold_same_block": {
+        "status": "accepted",
+        "diagnostic": null,
+        "spend_txid": "d775102549618efd49b4ae4cf517d8a8b2dd00b2c519286d7302a8cac6bf1336",
+        "parent_height": 1100,
+        "spend_height": 1100,
+        "activation_height": 1000000,
+        "pre_genesis_utxo": false,
+        "sequence": 7
+      },
+      "threshold_original_height": {
+        "status": "accepted",
+        "diagnostic": null,
+        "spend_txid": "d775102549618efd49b4ae4cf517d8a8b2dd00b2c519286d7302a8cac6bf1336",
+        "parent_height": 1100,
+        "spend_height": 1107,
+        "activation_height": 1000000,
+        "pre_genesis_utxo": false,
+        "sequence": 7
+      },
+      "threshold_reincluded_parent": {
+        "status": "accepted",
+        "diagnostic": null,
+        "spend_txid": "d775102549618efd49b4ae4cf517d8a8b2dd00b2c519286d7302a8cac6bf1336",
+        "parent_height": 1106,
+        "spend_height": 1107,
+        "activation_height": 1000000,
+        "pre_genesis_utxo": false,
+        "sequence": 7
+      }
+    }
+  },
+  "hypothetical_relative_delay_model": {
+    "material_with_duty": {
+      "duty_height": 1100,
+      "material_ready_height": 1100,
+      "start": 1101,
+      "illustrative_first_default_height": 1107,
+      "response_blocks": 5
+    },
+    "material_after_confirmation": {
+      "duty_height": 1100,
+      "material_ready_height": 1102,
+      "start": 1102,
+      "illustrative_first_default_height": 1107,
+      "response_blocks": 4
+    },
+    "old_deadline_after_reorg": {
+      "duty_height": 1106,
+      "material_ready_height": 1106,
+      "start": 1107,
+      "illustrative_first_default_height": 1107,
+      "response_blocks": 0
+    },
+    "hypothetical_relative_reset": {
+      "duty_height": 1106,
+      "material_ready_height": 1106,
+      "start": 1107,
+      "illustrative_first_default_height": 1113,
+      "response_blocks": 5
+    }
+  }
+}

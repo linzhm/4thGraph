@@ -6,6 +6,8 @@ The candidate remains **BLOCKED**. Its Script verifies the reference spend, its 
 
 The [material-bearing coinbase alternative](material-ticket.md) checks whether carrying the complete publication in the actual Default input can supply that binding.
 
+The [Default timing design proposal](default-design.md) records the native sequence control and the resulting acceptance boundary.
+
 ## Replay
 
 Use Python 3.14 and the repository's pinned chain-gang 0.13.2 build at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root:
