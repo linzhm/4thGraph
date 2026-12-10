@@ -96,17 +96,20 @@ Genesis regtest 使用同一把 BLS12-381 验证密钥、两份证明、五个�
 
 从仓库根目录用固定 chain-gang 绑定的 Python 环境执行。nChain 生成器的依赖装在独立的 Python 3.12 环境里。最后一条命令下载公开交易或读取缓存，校验交易 ID 和脚本字节数。
 
+请使用新建且可信的虚拟环境。生成器在 Python 隔离模式下运行，仅从固定的 Git 提交加载 nChain 源码，不读取工作树中的源代码。
+
 ```sh
 checkout="$PWD"
 ref="$checkout/projects/groth16-bls12-381/reference"
 out="$checkout/projects/groth16-bls12-381/workspace/build/comparison"
-git clone https://github.com/nchain-innovation/zkscript_package "$out/nchain"
-git -C "$out/nchain" checkout --detach fc20fb743edbc5bc5aba9d16625d50d1f50a3ef4
 (
+  set -e
+  git clone https://github.com/nchain-innovation/zkscript_package "$out/nchain"
+  git -C "$out/nchain" checkout --detach fc20fb743edbc5bc5aba9d16625d50d1f50a3ef4
+  python3.12 -I -m venv "$out/nchain/.venv"
+  "$out/nchain/.venv/bin/python" -I -m pip install -r "$out/nchain/requirements.txt"
   cd "$out/nchain"
-  python3.12 -m venv .venv
-  .venv/bin/python -m pip install -r requirements.txt
-  PYTHONPATH=src:. .venv/bin/python "$ref/prepare_nchain.py" "$out/nchain-scripts.json"
+  .venv/bin/python -I "$ref/prepare_nchain.py" "$out/nchain-scripts.json"
 )
 REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile raised -- \
   python3 "$ref/replay_nchain.py" "$out/nchain-scripts.json" "$out/nchain-replay.json"
