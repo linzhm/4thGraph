@@ -35,6 +35,7 @@ uv run --no-project --python 3.14 --with cryptography==50.0.0 python experiments
 
 | Area | Available and next proof |
 | --- | --- |
+| Rules and accounting | The maintained [signed rules replay](../rules/README.md) adds transaction-context and actor authentication to the H1 transitions. E01/E02 replay tests use explicit public fixture assertions for proofs and timeouts. |
 | 4thGraph | The local deduction word and simulator cover fixed debit vectors. [#402](https://github.com/linzhm/4thGraph/issues/402) ports the Python-generated funded E02 locking relation to Forth and verifies the resulting spend on the node. |
 | Obligation timing | The raw setup and late-parent receipts show the races. [#403](https://github.com/linzhm/4thGraph/issues/403) tests publicly authenticated obligation timing and exclusive outcomes without a privileged clock or operator. |
 | P2P and local state | Six authenticated peer instances, direct invitation/discovery, encrypted wire messages and recoverable local journals are later milestones. Mandatory acceptance runs with reachable peers and without a hosted lobby or an application relay. |
