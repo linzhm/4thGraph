@@ -1,0 +1,509 @@
+//! Generate a deterministic, verified hand for the fixed-graph BSV replay.
+//! Every key and RNG seed here is public fixture data.
+
+use std::io;
+
+use k256::ecdsa::{
+    Signature, SigningKey,
+    signature::{Signer, hazmat::PrehashSigner},
+};
+use mosaic_poker_rules::{
+    Action, ActionEnvelope, EvidenceRequest, EvidenceVerifier, FundingOutpoint, HandTerms, Network,
+    Participant, Phase, RULES_PROFILE, SignedHand, Terms,
+};
+use poker_privacy::{
+    ActivationView, BoardShares, Error, ExitBundle, Hash, Identity, LocalKey, PreparedHand,
+    ProtectedState, SEATS, Share, SignatureBytes, Street, Transcript, make_key,
+};
+use rand::{SeedableRng, rngs::StdRng};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    fund_txid: String,
+    payout_scripts: [String; SEATS],
+    state_outpoints: Option<Vec<String>>,
+}
+
+struct Current(Option<ProtectedState>);
+
+impl ActivationView for Current {
+    fn current_protected(&self) -> Option<ProtectedState> {
+        self.0
+    }
+}
+
+struct BoardCard {
+    slot: u8,
+    shares: BoardShares,
+}
+
+enum Evidence<'a> {
+    None,
+    Exit(&'a ExitBundle),
+    Board(&'a [BoardCard]),
+}
+
+impl Evidence<'_> {
+    fn bytes(&self) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        match self {
+            Self::None => {}
+            Self::Exit(packet) => {
+                bytes.push(1);
+                encode_exit(&mut bytes, packet);
+            }
+            Self::Board(cards) => {
+                bytes.extend([2, cards.len() as u8]);
+                for card in *cards {
+                    bytes.extend([card.slot, card.shares.broadcast.len() as u8]);
+                    for share in &card.shares.broadcast {
+                        encode_share(&mut bytes, share);
+                    }
+                    bytes.push(card.shares.exits.len() as u8);
+                    for packet in &card.shares.exits {
+                        encode_exit(&mut bytes, packet);
+                    }
+                }
+            }
+        }
+        bytes
+    }
+}
+
+fn encode_share(out: &mut Vec<u8>, share: &Share) {
+    out.extend([share.sender, share.slot]);
+    out.extend(&(share.token.len() as u16).to_be_bytes());
+    out.extend(&share.token);
+    out.extend(&(share.proof.len() as u16).to_be_bytes());
+    out.extend(&share.proof);
+}
+
+fn encode_exit(out: &mut Vec<u8>, packet: &ExitBundle) {
+    out.extend([
+        packet.sender,
+        street_code(packet.street),
+        packet.shares.len() as u8,
+    ]);
+    for share in &packet.shares {
+        encode_share(out, share);
+    }
+}
+
+fn street_code(street: Street) -> u8 {
+    match street {
+        Street::Preflop => 0,
+        Street::Flop => 1,
+        Street::Turn => 2,
+        Street::River => 3,
+    }
+}
+
+struct Verify<'a> {
+    hand: &'a PreparedHand,
+    view: &'a Current,
+    evidence: Evidence<'a>,
+}
+
+impl EvidenceVerifier for Verify<'_> {
+    fn verify(&self, request: EvidenceRequest<'_>) -> Result<(), String> {
+        let digest: Hash = Sha256::digest(self.evidence.bytes()).into();
+        if digest != request.evidence_id {
+            return Err("evidence digest mismatch".into());
+        }
+        match (&request.action.move_, &self.evidence) {
+            (Action::FoldAndRelease { slots }, Evidence::Exit(packet)) => {
+                if request.action.seat != Some(packet.sender)
+                    || !packet
+                        .shares
+                        .iter()
+                        .map(|share| share.slot)
+                        .eq(slots.iter().copied())
+                {
+                    return Err("exit packet does not match the signed action".into());
+                }
+                self.hand
+                    .verify_exit(packet, self.view)
+                    .map_err(|error| format!("exit proof: {error}"))
+            }
+            (Action::RevealBoard { cards }, Evidence::Board(proofs)) => {
+                if request.state.phase != Phase::Board
+                    || request.state.street != 0
+                    || !proofs.iter().map(|card| card.slot).eq([13, 14, 15])
+                {
+                    return Err("expected the exact flop slots".into());
+                }
+                let opened = proofs
+                    .iter()
+                    .map(|card| {
+                        self.hand
+                            .open_board(Street::Flop, card.slot, &card.shares, self.view)
+                            .map_err(|error| format!("board proof: {error}"))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                if opened != *cards {
+                    return Err("public proof opened different cards".into());
+                }
+                Ok(())
+            }
+            _ => Err("evidence has no matching authorized action".into()),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct PlannedStep {
+    action: ActionEnvelope,
+    signing_bytes: String,
+    after: String,
+    remaining_sats: u64,
+    paid_sats: Vec<u64>,
+    public_evidence: String,
+}
+
+fn identity_signature(identity: &SigningKey, hash: &Hash) -> Result<SignatureBytes, Error> {
+    let signature: Signature = identity
+        .sign_prehash(hash)
+        .map_err(|_| Error::IdentitySignature)?;
+    Ok(signature.to_bytes().into())
+}
+
+fn prepare(
+    hand: &SignedHand,
+    terms: &Terms,
+    keys: &[SigningKey; SEATS],
+    roster: [Identity; SEATS],
+) -> (PreparedHand, [LocalKey; SEATS]) {
+    let hand_id = hex::decode(hand.hand_id()).unwrap().try_into().unwrap();
+    let network = Sha256::digest(b"poker-bsv-offline-fixture-v1").into();
+    let rules = Sha256::digest(serde_json::to_vec(terms).unwrap()).into();
+    let make_terms = || {
+        poker_privacy::HandTerms::new(network, hand_id, rules, roster, [1, 2, 3, 4, 5, 0]).unwrap()
+    };
+    let seed = |purpose: u8, seat: u8| {
+        let mut hash = Sha256::new();
+        hash.update(hand_id);
+        hash.update([purpose, seat]);
+        StdRng::from_seed(hash.finalize().into())
+    };
+    let (local, registrations): (Vec<_>, Vec<_>) = keys
+        .iter()
+        .enumerate()
+        .map(|(seat, signer)| {
+            make_key(
+                &make_terms(),
+                seat as u8,
+                &mut seed(1, seat as u8),
+                |hash| identity_signature(signer, hash),
+            )
+            .unwrap()
+        })
+        .unzip();
+    let registrations = registrations.try_into().unwrap();
+    let local: [LocalKey; SEATS] = local.try_into().ok().unwrap();
+    let mut peer = Transcript::new(make_terms(), &registrations).unwrap();
+    for (seat, signer) in keys.iter().enumerate() {
+        let step = peer
+            .propose(&local[seat], &mut seed(2, seat as u8), |hash| {
+                identity_signature(signer, hash)
+            })
+            .unwrap();
+        peer.apply(&step).unwrap();
+    }
+    (peer.prepare().unwrap(), local)
+}
+
+fn wire_outpoint(value: &str) -> [u8; 36] {
+    let (txid, index) = value.split_once(':').expect("txid:vout");
+    let mut out = [0; 36];
+    let hash = hex::decode(txid).unwrap();
+    out[..32].copy_from_slice(&hash);
+    out[..32].reverse();
+    out[32..].copy_from_slice(&index.parse::<u32>().unwrap().to_le_bytes());
+    out
+}
+
+fn sign_action(
+    hand: &SignedHand,
+    keys: &[SigningKey; SEATS],
+    seat: Option<u8>,
+    move_: Action,
+    evidence: &[u8],
+) -> ActionEnvelope {
+    let digest = (!evidence.is_empty()).then(|| hex::encode(Sha256::digest(evidence)));
+    let mut action = hand
+        .next_action(seat, move_, digest)
+        .expect("fixture action");
+    if let Some(seat) = seat {
+        let signature: Signature = keys[usize::from(seat)].sign(&action.signing_bytes());
+        action.signature = Some(hex::encode(signature.to_bytes()));
+    }
+    action
+}
+
+fn main() {
+    let request: Request = serde_json::from_reader(io::stdin().lock()).expect("fixture request");
+    let keys = std::array::from_fn(|seat| SigningKey::from_slice(&[seat as u8 + 10; 32]).unwrap());
+    let roster: [Identity; SEATS] = std::array::from_fn(|seat| {
+        keys[seat]
+            .verifying_key()
+            .to_encoded_point(true)
+            .as_bytes()
+            .try_into()
+            .unwrap()
+    });
+    let terms = Terms {
+        button: 0,
+        small_blind: 1_000,
+        big_blind: 2_000,
+        buy_ins: vec![10_000; SEATS],
+        bonds: vec![250_000; SEATS],
+        fee_reserves: vec![0; SEATS],
+    };
+    let mut hand = SignedHand::open(HandTerms {
+        profile: RULES_PROFILE.into(),
+        network: Network::Mainnet,
+        table_id: hex::encode([35; 32]),
+        hand_nonce: hex::encode([36; 32]),
+        funding: FundingOutpoint {
+            txid: request.fund_txid.clone(),
+            vout: 0,
+        },
+        proof_profile: poker_privacy::PROFILE.into(),
+        settlement_policy: "precommitted-fixture-v1".into(),
+        roster: roster
+            .iter()
+            .zip(request.payout_scripts)
+            .map(|(key, payout_script)| Participant {
+                identity_key: hex::encode(key),
+                payout_script,
+            })
+            .collect(),
+        terms: terms.clone(),
+    })
+    .unwrap();
+    let (privacy, local) = prepare(&hand, &terms, &keys, roster);
+    let fund = format!("{}:0", request.fund_txid);
+    let mut rng = StdRng::from_seed([201; 32]);
+    let activation = request
+        .state_outpoints
+        .as_ref()
+        .map_or(fund.as_str(), |points| points[0].as_str());
+    let private = Current(Some(ProtectedState {
+        binding: privacy.activation_binding(),
+        outpoint: wire_outpoint(activation),
+        phase: poker_privacy::Phase::PrivateDeal,
+        fold_actor: None,
+        exited_at: [None; SEATS],
+    }));
+    let mut holes_opened = 0;
+    for (owner, key) in local.iter().enumerate() {
+        for slot in privacy.hole_slots(owner as u8).unwrap() {
+            let shares = local
+                .iter()
+                .enumerate()
+                .filter(|(seat, _)| *seat != owner)
+                .map(|(_, sender)| {
+                    privacy
+                        .release_hole_share(sender, owner as u8, slot, &private, &mut rng)
+                        .unwrap()
+                })
+                .collect::<Vec<_>>();
+            privacy
+                .open_owned_hole(key, slot, &shares, &private, &mut rng)
+                .unwrap();
+            holes_opened += 1;
+        }
+    }
+    let mut steps = Vec::new();
+    let mut retired = Vec::<ExitBundle>::new();
+    let mut rejected = Vec::new();
+    let mut checked_outpoints = Vec::new();
+    let initial = hand.state_hash().to_owned();
+    while hand.state().phase != Phase::Closed {
+        assert!(steps.len() < 24, "fixture must reach settlement");
+        let seat = hand.state().obligor();
+        let street = if hand.state().street == 0 {
+            Street::Preflop
+        } else {
+            Street::Flop
+        };
+        let phase = match hand.state().phase {
+            Phase::Board => poker_privacy::Phase::BoardReveal(Street::Flop),
+            _ => poker_privacy::Phase::Betting(street),
+        };
+        let mut exited_at = [None; SEATS];
+        for packet in &retired {
+            exited_at[usize::from(packet.sender)] = Some(packet.street);
+        }
+        let outpoint = request
+            .state_outpoints
+            .as_ref()
+            .map_or(fund.as_str(), |points| points[steps.len()].as_str());
+        checked_outpoints.push(outpoint.to_string());
+        let view = Current(Some(ProtectedState {
+            binding: privacy.activation_binding(),
+            outpoint: wire_outpoint(outpoint),
+            phase,
+            fold_actor: seat,
+            exited_at,
+        }));
+        let mut exit = None;
+        let mut board = Vec::new();
+        let (move_, evidence) = match hand.state().phase {
+            Phase::Ready => (Action::Settle, Evidence::None),
+            Phase::Betting if steps.is_empty() || street == Street::Flop => {
+                let actor = usize::from(seat.unwrap());
+                let packet = privacy
+                    .prepare_exit(&local[actor], street, &view, &mut rng)
+                    .unwrap();
+                let slots = packet.shares.iter().map(|share| share.slot).collect();
+                exit = Some(packet);
+                (
+                    Action::FoldAndRelease { slots },
+                    Evidence::Exit(exit.as_ref().unwrap()),
+                )
+            }
+            Phase::Betting if seat == Some(2) => (Action::Check, Evidence::None),
+            Phase::Betting => (Action::Call, Evidence::None),
+            Phase::Board => {
+                for slot in [13, 14, 15] {
+                    let broadcast = local
+                        .iter()
+                        .enumerate()
+                        .filter(|(index, _)| exited_at[*index].is_none())
+                        .map(|(_, key)| {
+                            privacy
+                                .release_board_share(key, Street::Flop, slot, &view, &mut rng)
+                                .unwrap()
+                        })
+                        .collect();
+                    board.push(BoardCard {
+                        slot,
+                        shares: BoardShares {
+                            broadcast,
+                            exits: retired.clone(),
+                        },
+                    });
+                }
+                let cards = board
+                    .iter()
+                    .map(|card| {
+                        privacy
+                            .open_board(Street::Flop, card.slot, &card.shares, &view)
+                            .unwrap()
+                    })
+                    .collect();
+                (Action::RevealBoard { cards }, Evidence::Board(&board))
+            }
+            phase => panic!("unexpected fixture phase: {phase:?}"),
+        };
+        if steps.is_empty() {
+            let mut wrong = exit.as_ref().unwrap().clone();
+            let expected_slot = wrong.shares[0].slot;
+            wrong.shares[0] = wrong.shares[1].clone();
+            wrong.shares[0].slot = expected_slot;
+            let evidence = Evidence::Exit(&wrong);
+            let bad = sign_action(&hand, &keys, seat, move_.clone(), &evidence.bytes());
+            let error = hand
+                .apply(
+                    &bad,
+                    &Verify {
+                        hand: &privacy,
+                        view: &view,
+                        evidence,
+                    },
+                )
+                .unwrap_err();
+            assert_eq!(error, "exit proof: ShareProof");
+            assert_eq!(hand.state_hash(), initial);
+            rejected.push("resigned_wrong_slot_exit_proof");
+
+            let evidence = Evidence::Exit(exit.as_ref().unwrap());
+            let action = sign_action(&hand, &keys, seat, move_.clone(), &evidence.bytes());
+            let error = hand
+                .apply(
+                    &action,
+                    &Verify {
+                        hand: &privacy,
+                        view: &Current(None),
+                        evidence,
+                    },
+                )
+                .unwrap_err();
+            assert_eq!(error, "exit proof: Activation");
+            assert_eq!(hand.state_hash(), initial);
+            rejected.push("unverified_protected_state");
+        }
+        if let Action::RevealBoard { cards } = &move_ {
+            let before = hand.state_hash().to_owned();
+            let mut wrong_cards = cards.clone();
+            wrong_cards[0] = (0..52).find(|card| !cards.contains(card)).unwrap();
+            let evidence = Evidence::Board(&board);
+            let signed = sign_action(
+                &hand,
+                &keys,
+                seat,
+                Action::RevealBoard { cards: wrong_cards },
+                &evidence.bytes(),
+            );
+            let error = hand
+                .apply(
+                    &signed,
+                    &Verify {
+                        hand: &privacy,
+                        view: &view,
+                        evidence,
+                    },
+                )
+                .unwrap_err();
+            assert_eq!(error, "public proof opened different cards");
+            assert_eq!(hand.state_hash(), before);
+            rejected.push("resigned_cards_inconsistent_with_valid_board_proof");
+        }
+        let bytes = evidence.bytes();
+        let action = sign_action(&hand, &keys, seat, move_, &bytes);
+        let signing_bytes = hex::encode(action.signing_bytes());
+        let step = hand
+            .apply(
+                &action,
+                &Verify {
+                    hand: &privacy,
+                    view: &view,
+                    evidence,
+                },
+            )
+            .unwrap();
+        steps.push(PlannedStep {
+            action,
+            signing_bytes,
+            after: step.state_hash,
+            remaining_sats: step.state.escrow(),
+            paid_sats: step
+                .paid_now
+                .iter()
+                .map(|payment| payment.total())
+                .collect(),
+            public_evidence: hex::encode(bytes),
+        });
+        if let Some(exit) = exit {
+            retired.push(exit);
+        }
+    }
+    if let Some(points) = request.state_outpoints {
+        assert_eq!(points, checked_outpoints);
+    }
+    assert_eq!(retired.len(), 5);
+    assert_eq!(hand.state().board.len(), 3);
+    assert_eq!(hand.state().paid_total, 1_560_000);
+    println!(
+        "{}",
+        serde_json::json!({
+            "fund_outpoint": fund, "hand_id": hand.hand_id(), "initial": initial,
+            "deck": hex::encode(privacy.activation_binding().deck), "steps": steps,
+        "verified_outpoints": checked_outpoints, "host_rejections": rejected, "private_cards_verified": holes_opened,
+        })
+    );
+}

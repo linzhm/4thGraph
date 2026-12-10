@@ -10,6 +10,8 @@
 
 [已归档的参考基线](baseline.md)保留了交接文档、Python 实验和校验和。[Forth E02 的 chain-gang 回放](../reference/e02-forth-chain-gang/README.md)记录编译后的锁定脚本、固定交易图、证明拒绝和独立费用对照，使用[归档节点回执](../versions/e02-forth-regtest/README.md)中的固定输入。
 
+[六人资金夹具](../settlement/README.md)使用两个不同的 Fund 出点回放认证响应、带证明的退出和正常结算。
+
 ## 超时验收
 
 参考节点曾把迟到的 Fold 和已到期的 Default 收录在同一区块。保留这条轨迹作为回归场景。要闭合超时归责，协议须能认证义务起点，并在前序交易迟到确认时仍给下一责任人保留可用响应窗口。计时机制待定期间，固定 E02 的带资金回放可独立验收。

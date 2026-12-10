@@ -10,6 +10,8 @@ Reproduce the existing three-seat E02 trace with chain-gang offline. A valid `Fo
 
 [The archived reference baseline](baseline.md) preserves the handoff, Python experiments and their checksums. The [Forth E02 chain-gang replay](../reference/e02-forth-chain-gang/README.md) records the compiled locks, fixed transaction graph, proof failures and separate fee control. Its fixed inputs come from the [archived node receipts](../versions/e02-forth-regtest/README.md).
 
+The [six-seat funding fixture](../settlement/README.md) replays authenticated responses, proof-bearing exits and a normal settlement with two distinct Fund outpoints.
+
 ## Timeout acceptance
 
 The reference node mined a late Fold and its already-mature Default in the same block. Preserve this trace as a regression case. Closing timeout attribution requires an authenticated start for the duty and a usable response window when its predecessor confirms late. A funded fixed E02 replay can be reviewed independently while the clock design remains open.
