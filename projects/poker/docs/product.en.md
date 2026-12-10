@@ -4,6 +4,12 @@
 
 Poker is a complete multiplayer mental poker client. Every movement of game funds settles in BSV under the contract's spending rules. Players fund their own seats and post collateral before the hand can expose private information. A player can take a valid exit, and the contract can distribute funds for a provable default, without an operator's approval or a new signature from the player in default.
 
+## Deployment and trust boundary
+
+Peers join through a signed invitation or peer discovery, establish authenticated encrypted channels, and verify the same table terms, events and proof context locally. Lobby discovery shows reachable peers and may be incomplete. Keep per-hand secrets and replay journals on the player devices. A peer host, directory, or message relay has no authority over the deck, action order, deadline, or money.
+
+The required acceptance run uses a reachable direct peer path across independent hosts with the hosted lobby, application backends and all optional relays disabled. Players may use their own BSV node. A local MOSAIC wallet or replaceable chain adapter can supply signing and chain observations. MessageBox is an optional transport with the same signed event identities. If peer or chain connectivity is unavailable, show the uncertainty and continue tracking outstanding outpoints when access resumes.
+
 ## First playable profile
 
 Use a six-seat no-limit Hold'em cash table for the first full acceptance run. The familiar product flow is lobby, seat and buy-in, table play, hand history, then cash-out. PokerStars provides references for lobby filters, automatic seating at some stakes, buy-in, and hand history. GGPoker provides a reference for session history, export, and replay. [PokerStars lobby and seating](https://www.pokerstars.com/help/articles/cash-games-lobby-com/) · [PokerStars table and buy-in features](https://www.pokerstars.com/poker/room/features/software-news/) · [GGPoker PokerCraft](https://legal.ggpoker.com/poker-games/pokercraft/)

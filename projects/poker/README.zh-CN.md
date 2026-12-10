@@ -22,6 +22,8 @@ Poker 是一个尚未发布的多人 mental poker 客户端，以预锁担保支
 
 ## 复现方法
 
+[从 Git 复现参考基线](docs/baseline.md)，包含 E01/E02、原始节点实验和校验和。
+
 安装仓库的[文档依赖](../template/README.zh-CN.md)后，从仓库根目录运行。
 
 ```sh

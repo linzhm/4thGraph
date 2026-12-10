@@ -22,6 +22,8 @@ The first playable profile is a six-seat no-limit Hold'em cash table. The client
 
 ## Reproduce the checks
 
+[Reproduce the reference baseline from Git](docs/baseline.md). It includes E01/E02, the original node experiments and their checksums.
+
 Install the repository's [documentation dependencies](../template/README.md#create-a-project) and run from the repository root.
 
 ```sh

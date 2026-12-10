@@ -21,6 +21,7 @@ sections:
       - 4thGraph 实现和回放花费约束及证明验证。[合约范围与参考基线](docs/spec.zh-CN.md)
   reproduction:
     en:
+      - '[Reproduce the reference baseline from Git](docs/baseline.md). It includes E01/E02, the original node experiments and their checksums.'
       - |-
         Install the repository's [documentation dependencies](../template/README.md#create-a-project) and run from the repository root.
 
@@ -31,6 +32,7 @@ sections:
 
         The second command compiles and evaluates the deduction fragment on the host, including the E01 and E02 amounts. The first funded 4thGraph replay remains open. [Version catalog](versions/index.json)
     zh-CN:
+      - '[从 Git 复现参考基线](docs/baseline.md)，包含 E01/E02、原始节点实验和校验和。'
       - |-
         安装仓库的[文档依赖](../template/README.zh-CN.md)后，从仓库根目录运行。
 

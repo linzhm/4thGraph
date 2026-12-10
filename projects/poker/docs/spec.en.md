@@ -8,7 +8,7 @@
 
 Reproduce the existing three-seat E02 trace on BSV regtest. A valid `FoldAndRelease` returns 48,000 satoshis to the folding player and carries 102,000 satoshis to the exact successor. The fixed `Default` spend pays 40,000 and 62,000 satoshis. The five required public-card shares are absent from the funding script and disclosed with the fold. A player transaction signature is unnecessary after the corresponding spend conditions are satisfied. Replay wrong-slot proofs, changed outputs, an invalid transaction preimage, and a fee input separate from the game balance.
 
-The existing Poker workspace contains the handoff and the Python-generated Script experiment. Its recorded evidence includes `evidence/e02-covenant-regtest.json`, `evidence/fee-covenant-regtest.json`, and `evidence/e02-late-parent-regtest.json`, identified by `evidence/SHA256SUMS`. These are earlier reference runs. The selected 4thGraph source, compiler revision, output bytes, and new comparison results belong in this project's version catalog after the first funded replay.
+[The archived reference baseline](baseline.md) preserves the handoff and the Python-generated node experiments. It includes the original E02 covenant, fee sponsorship, and late-parent receipts and their SHA-256 manifest. Archive the selected 4thGraph source, compiler version, Script bytes and new comparison results alongside the first funded 4thGraph replay.
 
 ## Timeout acceptance
 

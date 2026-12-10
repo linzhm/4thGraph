@@ -1,0 +1,106 @@
+{
+  "profile": "public-cards-v1",
+  "hand": "vested-default",
+  "terms": {
+    "button": 0,
+    "small_blind": 10,
+    "big_blind": 20,
+    "buy_ins": [
+      101,
+      501,
+      501
+    ],
+    "bonds": [
+      1204,
+      1604,
+      1604
+    ],
+    "fee_reserves": [
+      3,
+      5,
+      7
+    ]
+  },
+  "events": [
+    {
+      "seq": 1,
+      "seat": 0,
+      "move": {
+        "action": "all_in"
+      }
+    },
+    {
+      "seq": 2,
+      "seat": 1,
+      "move": {
+        "action": "raise_to",
+        "total": 301
+      }
+    },
+    {
+      "seq": 3,
+      "seat": 2,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 4,
+      "seat": 1,
+      "move": {
+        "action": "reveal_board",
+        "cards": [
+          0,
+          14,
+          28
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "seat": 1,
+      "move": {
+        "action": "raise_to",
+        "total": 20
+      }
+    },
+    {
+      "seq": 6,
+      "seat": 2,
+      "move": {
+        "action": "fold_and_release",
+        "slots": [
+          11,
+          13
+        ]
+      }
+    },
+    {
+      "seq": 7,
+      "seat": 1,
+      "move": {
+        "action": "reveal_board",
+        "cards": [
+          42
+        ]
+      }
+    },
+    {
+      "seq": 8,
+      "seat": 1,
+      "move": {
+        "action": "reveal_board",
+        "cards": [
+          11
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "seat": 1,
+      "move": {
+        "action": "default"
+      }
+    }
+  ]
+}
