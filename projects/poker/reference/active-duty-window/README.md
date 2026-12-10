@@ -4,6 +4,8 @@
 
 The candidate remains **BLOCKED**. Its Script verifies the reference spend, its signer or payout, and the inclusion commitment in a supplied branch. The experiment still needs an enforceable binding between the proved inclusion and the current active-chain duty outpoint. It also needs an enforceable lower bound measured from material readiness.
 
+The [material-bearing coinbase alternative](material-ticket.md) checks whether carrying the complete publication in the actual Default input can supply that binding.
+
 ## Replay
 
 Use Python 3.14 and the repository's pinned chain-gang 0.13.2 build at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root:
