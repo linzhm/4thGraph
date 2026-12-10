@@ -1,0 +1,38 @@
+# Six-player private dealing
+
+[简体中文](#六人私发牌) · [Issue #404](https://github.com/linzhm/4thGraph/issues/404) · [Protocol scope](../docs/spec.en.md)
+
+`poker-ziffle-secp256k1-six-v1` is an experimental local crypto profile for six players, 52 cards, and six-of-six decryption. It uses the [Ziffle 0.1.0](https://docs.rs/ziffle/0.1.0/ziffle/) implementation of Schnorr key proofs, Bayer–Groth re-encryption and permutation proofs, and Chaum–Pedersen decryption proofs over secp256k1. A six-player public transcript is replayable independently of the players' local decryption secrets.
+
+- The hand terms commit to a caller-assigned hand ID, network ID, rules digest, ordered roster and deal order. Identity authorization uses compressed SEC1 keys and compact low-S ECDSA signatures over the corresponding versioned digest. Every registration and shuffle step is authorized by its roster identity and checked cryptographically. Only that player holds its fresh ElGamal secret.
+- The first shuffle is verified against the backend's exact canonical 52-card deck. Card indexes are the backend's fixed `CARDS-V1` order, where each message is the deterministic sampled scalar times the curve generator. That encoding is replayed under the pinned Cargo lock. Each later shuffle verifies against the immediately preceding encrypted deck and joint key. The hand, verified roster, ordered step, preceding deck and full next deck are bound. A shuffle proof says the shuffle preserved the plaintext multiset. Unpredictability requires an honest shuffle with secret random choices.
+- A directed hole packet carries its recipient, slot, sender, token and proof. The caller delivers it through the owner's authenticated private channel. The owner verifies its five packets and computes the sixth token locally. Public cards become available at the correct street with six verified tokens, including tokens in a previously accepted exit bundle. Exit bundles contain exactly the future board slots still needed for the street. A decryption proof binds the hand terms, final deck, full ciphertext, sender, slot and use.
+- All release and receiving APIs consult a fresh `ActivationView`. The view is a trusted application boundary for the current protected outpoint, exact binding and allowed phase. A missing or mismatched observation causes rejection. A reorg cannot recall data that has already been sent. The application must verify the current active chain and gate transport immediately before sending. #405 owns the real chain observer, actual exit authorization, and atomic connection to the funding contract.
+
+This profile uses the backend's canonical compressed point and scalar encoding with round-trip checks. Ziffle 0.1.0 includes machine-width values in its internal transcript, so this crate requires a 64-bit target. The protocol functions require a cryptographic RNG. Deterministic keys and seeds live only in the tests. Independent security review, side-channel qualification and the deployed peer transport remain open.
+
+## Reproduce
+
+```sh
+cargo fetch --locked --manifest-path projects/poker/crypto/Cargo.toml
+cargo test --offline --locked --release --manifest-path projects/poker/crypto/Cargo.toml -- --nocapture
+```
+
+The fixture exercises six distinct local actors, six public verifier instances, six shuffles per verifier, all 12 private cards, five public cards, and all four exit bundle shapes. The independent reference calculation opens the fixture's 52 ciphertexts directly with the test scalars and checks the exact canonical multiset and known order. Negative cases include an authenticated valid shuffle proof used against the wrong initial deck, noncanonical inputs, wrong key or slot, previous-hand registration, early or stale activation, replayed shuffle steps and incomplete exit bundles. The fixture's final raw deck is pinned to SHA-256 `3e95f2eced25b15c63ad131031d49058a29c3282eef2cfdf38bb1376e225642c`.
+
+| Artifact | Bytes | Example local measurement |
+| --- | ---: | --- |
+| Key ownership proof | 65 | — |
+| One encrypted deck | 3,432 | 52 pairs |
+| One shuffle proof | 5,547 | Generation 98–105 ms. Verification of one step by six peers 249–314 ms total |
+| One decryption proof and token | 98 + 33 | 10 share generations 3.2 ms total. One owner opening with six verifications 3.1 ms |
+
+Measurements are from one release build on aarch64 macOS with Rust 1.94.1. The command prints fresh timings. Bytes exclude transport framing.
+
+## 六人私发牌
+
+`poker-ziffle-secp256k1-six-v1` 是六人、52 张牌、六份齐备才开牌的实验 profile。底层使用 [Ziffle 0.1.0](https://docs.rs/ziffle/0.1.0/ziffle/) 的 secp256k1 Schnorr 密钥知识证明、Bayer–Groth 洗牌证明和 Chaum–Pedersen 解密份额证明。玩家用压缩 SEC1 身份公钥和低 S ECDSA 分别认证密钥和当轮洗牌，开牌秘密留在各自客户端。
+
+每个客户端按顺序验证六次洗牌和本手对应的联合公钥。底牌的五份材料走牌主的认证私密通道，最后一份由牌主本地使用。公共牌开牌会检查全部六份材料，可以使用已生效退出包中对应的份额。退出包覆盖该街剩余公共牌位，恢复期间每次出件都重新请求受保护状态快照。资金出点、链状态以及退出原子执行由 #405 接线。客户端仍需核对实际链状态和发送时的出件权限。
+
+依照上面的命令可离线复验。夹具独立解密并检查完整 52 张牌，验证六席底牌、五张公共牌、各街退出包，及错初始牌堆、非规范值、错位置、旧手和保护失效等拒绝路径。证明尺寸和出证／验算测量见上表。该实现仍待独立安全审查和侧信道评估。
