@@ -1,10 +1,10 @@
-# Default timing design decision for review
+# Default timing and funding authorization
 
 [Issue #418](https://github.com/linzhm/4thGraph/issues/418) · [Timing evidence](README.md) · [Material ticket](material-ticket.md)
 
-Change the design at the point that arms a punitive Default. The game engine can derive the current obligor and the exact proposed settlement. Enabling the spend also requires a verifiable active-chain obligation, complete usable material, and a contract-enforced minimum window. A client countdown can describe pending work.
+The accepted state separation records a pending obligation independently of authorization for a punitive Default. The game engine can derive the current obligor and the exact proposed settlement. Enabling the spend also requires a verifiable active-chain obligation, complete usable material, and a contract-enforced minimum window. A client countdown can describe pending work. Poker targets BSV.
 
-## Proposed transition rules
+## Accepted state separation
 
 1. Bind the candidate obligation to the exact hand, sequence, actual protected outpoint and usable material. The publication must carry the data needed to respond and bind it to that outpoint. Record a pending obligation if its required confirmation or material is missing. A legally authorized response can still compete when its own spending conditions hold.
 2. Arm a deduction only with evidence the contract can enforce. Define start `S` as the later of the chain confirmation requirement and the time the material is available under the agreed availability bound. With a minimum of `W` complete subsequent block slots, the earliest Default is `S + W + 1`. A chain change that displaces this activation must invalidate the old authority. A true relative delay would need to start from a state that carries the complete material or otherwise authentically establishes readiness.
@@ -12,7 +12,7 @@ Change the design at the point that arms a punitive Default. The game engine can
 
 The rules-engine integration already requires separate evidence for a Default and rejects actor signatures or bare digests as insufficient evidence. The final funding covenant still has to enforce that requirement. [Signed-rule draft](https://github.com/linzhm/4thGraph/pull/416) · [Settlement integration](https://github.com/linzhm/4thGraph/issues/405)
 
-## Native sequence control
+## Historical BSV sequence control
 
 The [BSV Genesis rules](https://github.com/bitcoin-sv-specs/protocol/blob/master/updates/genesis-spec.md#sunset-op_checklocktimeverify--op_checksequenceverify) and [SV Node v1.2.3 interpreter](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/script/interpreter.cpp#L518-L525) define CSV as a NOP for post-Genesis UTXOs. The offline tests compare the exact same output template across era flags. The historical control rejects a sequence of six for an operand of seven. Both post-Genesis and post-Chronicle controls accept it. Even with a sequence of seven the new output's Script accepts a same-block spend, and the same transaction passes with the parent shifted from 1100 to 1106 at an attempted spend height of 1107.
 
@@ -26,7 +26,7 @@ PYTHONPATH=src:. uv run --offline --no-project --python 3.14 \
 cmp "$out" projects/poker/reference/active-duty-window/sequence-window.json
 ```
 
-The `--offline` run uses the cached repository pin. The [fixture receipt](sequence-window.json) contains the three complete transactions, seven chain-gang checks and four model controls. Legacy-era flags and the relative-delay model are diagnostic controls. Actual SV Node confirmation and relative-finality behaviour remain distinct from these Script checks.
+The `--offline` run uses the cached repository pin. The [fixture receipt](sequence-window.json) contains the three complete transactions, seven chain-gang checks and four model controls. These are BSV era comparisons and a hypothetical timing control. The accepted Poker design requires a BSV-enforced window for any punitive branch.
 
 ## Product decision
 
@@ -36,4 +36,4 @@ An independently authorized no-fault settlement could preserve safety while chan
 
 ## 简体中文
 
-建议修改罚没启动和资金上线门槛。义务对象应绑定本手、真实有效出点和可取得的完整材料。只有合约能认证实际起点并强制完整响应窗时，罚没路径才可用。链变化使起点失效时重建归责，按原状态继续验证合法响应。当前保持动态 Default 阻塞，正常结算和合法退出可在 #405 先推进。若要在缺少罚没时上线真实买入，须另行批准无责终局和未决底池分配，或明确采用新的时钟信任假设。
+已确认拆开待归责和罚没授权。义务对象绑定本手、真实有效出点和可取得的完整材料。只有 BSV 合约能认证实际起点并强制完整响应窗时，罚没路径才可用。旧起点因重组失效时，退回待归责并在新链视图重算。当前动态 Default 保持阻塞，正常结算和合法退出由 #405 先推进。无责终局、未决底池分配和额外的时钟信任假设属于单独的产品决定。

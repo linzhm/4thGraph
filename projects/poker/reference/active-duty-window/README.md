@@ -6,7 +6,7 @@ The candidate remains **BLOCKED**. Its Script verifies the reference spend, its 
 
 The [material-bearing coinbase alternative](material-ticket.md) checks whether carrying the complete publication in the actual Default input can supply that binding.
 
-The [Default timing design proposal](default-design.md) records the native sequence control and the resulting acceptance boundary.
+The [Default timing design](default-design.md) records the accepted state separation and the historical BSV sequence control.
 
 ## Replay
 
