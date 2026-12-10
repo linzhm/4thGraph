@@ -18,12 +18,14 @@ bytes-param: preflop-amount-sequence 12 ;
 bsv-effect: preflop-fund -- script ;
 : preflop-fund bsv-empty preflop-multisig ;
 
-: preflop-authorize ( script -- script )
+: poker-authorize-seat ( script cell -- script ) { code offset }
     ( preimage amount state signature -> preimage amount state )
-    op-dup op-size op-1sub op-split op-nip bytes-hex 41 bsv-push op-equalverify
-    op-over 34 1 preflop-field script-le-unsigned 33 bsv-num op-mul
+    code op-dup op-size op-1sub op-split op-nip bytes-hex 41 bsv-push op-equalverify
+    op-over offset 1 preflop-field script-le-unsigned 33 bsv-num op-mul
     preflop-actors bsv-push op-swap op-split op-nip 33 bsv-num op-split op-drop
     op-checksigverify ;
+
+: preflop-authorize ( script -- script ) 34 poker-authorize-seat ;
 
 : preflop-assert-inputs ( script -- script )
     ( Authenticated preimage fee-outpoint amount state -> preimage amount state. )
@@ -65,17 +67,19 @@ bsv-effect: preflop-fund -- script ;
     op-swap 52 48 preflop-field op-swap op-split op-8 op-split op-nip
     op-fromaltstack op-swap op-cat op-cat op-cat ;
 
-: preflop-assert-successor ( script -- script )
+: poker-assert-successor ( script cell bytes -- script ) { code prefix-size state-push }
     ( Authenticated preimage new-state -> nothing. Reuse the actual locking bytecode. )
-    op-swap op-size 52 bsv-num op-sub op-split pels-assert-all
+    code op-swap op-size 52 bsv-num op-sub op-split pels-assert-all
     op-dup 44 4 preflop-field bytes-hex 00000000 bsv-push op-equalverify
     op-dup 0 12 preflop-field preflop-amount-sequence bsv-push op-equalverify
     pels-save-output-hash op-drop pels-read-script-code
-    102 bsv-num op-split op-nip op-swap
-    bytes-hex 4c64 bsv-push op-swap op-cat op-swap op-cat
+    prefix-size bsv-num op-split op-nip op-swap
+    state-push bsv-push op-swap op-cat op-swap op-cat
     op-size pels-script-size op-swap op-cat
     preflop-amount-sequence 0 8 bytes-slice bsv-push op-swap op-cat
     op-hash256 op-fromaltstack op-equalverify ;
+
+: preflop-assert-successor ( script -- script ) 102 bytes-hex 4c64 poker-assert-successor ;
 
 bsv-effect: preflop-lock -- script ;
 : preflop-lock

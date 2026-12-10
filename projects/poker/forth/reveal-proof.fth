@@ -41,14 +41,14 @@ bytes-param: reveal-card-points 3328 ;
     bsv-empty op-swap op-cat 47 script-append-repeated
     script-le-unsigned secp256k1-order op-mod ;
 
-: reveal-challenge ( script bytes bytes -- script ) { code context key }
+: reveal-challenge ( script bytes bytes bytes -- script ) { code context key c1 }
     code context bsv-push op-sha256
     bytes-hex 0000000000000002706b0000000000000021 bsv-push op-cat
     key bsv-push op-cat op-sha256
     bytes-hex 000000000000000573686172650000000000000021 bsv-push op-cat
     op-over 0 33 reveal-part op-cat op-sha256
     bytes-hex 000000000000000263310000000000000021 bsv-push op-cat
-    reveal-c1 bsv-push op-cat op-sha256
+    c1 bsv-push op-cat op-sha256
     bytes-hex 0000000000000003745f670000000000000021 bsv-push op-cat
     op-over 33 33 reveal-part op-cat op-sha256
     bytes-hex 0000000000000004745f63310000000000000021 bsv-push op-cat
@@ -82,10 +82,10 @@ bytes-param: reveal-card-points 3328 ;
     ( p blob e z ax ay bx by -> p blob e z X Y Z )
     op-4 op-pick 6 script-pick-depth reveal-joint ;
 
-: reveal-check ( script bytes bytes bytes bytes -- script ) { code context key key-x key-y }
+: reveal-check ( script bytes bytes bytes bytes bytes bytes bytes -- script ) { code context key key-x key-y c1 c1-x c1-y }
     ( Preserve the outer stack and blob. Field prime must be at the bottom. )
     code op-size 227 bsv-num op-numequalverify
-    context key reveal-challenge op-over 99 32 reveal-part script-le-unsigned
+    context key c1 reveal-challenge op-over 99 32 reveal-part script-le-unsigned
     op-dup secp256k1-order op-lessthan op-verify
 
     secp256k1-gx secp256k1-gy key-x bsv-num-be key-y bsv-num-be
@@ -93,7 +93,7 @@ bytes-param: reveal-card-points 3328 ;
     5 script-pick-depth 33 33 reveal-part 6 script-pick-depth 163 32 reveal-part reveal-decode
     reveal-equals
 
-    reveal-c1-x bsv-num-be reveal-c1-y bsv-num-be
+    c1-x bsv-num-be c1-y bsv-num-be
     op-4 op-pick 0 33 reveal-part 5 script-pick-depth 131 32 reveal-part reveal-decode
     reveal-proof-result
     5 script-pick-depth 66 33 reveal-part 6 script-pick-depth 195 32 reveal-part reveal-decode
@@ -102,21 +102,22 @@ bytes-param: reveal-card-points 3328 ;
 bsv-effect: reveal-lock -- script ;
 : reveal-lock
     bsv-empty op-depth op-1 op-numequalverify secp256k1-field op-swap
-    reveal-context reveal-key reveal-key-x reveal-key-y reveal-check op-2drop op-1 ;
+    reveal-context reveal-key reveal-key-x reveal-key-y
+    reveal-c1 reveal-c1-x reveal-c1-y reveal-check op-2drop op-1 ;
 
-: reveal-add-share ( script cell -- script ) { code seat }
+: reveal-add-share ( script cell bytes bytes bytes bytes -- script ) { code seat contexts c1 c1-x c1-y }
     code op-3 op-pick seat 227 * 227 reveal-part
-    reveal-board-contexts seat 32 * 32 bytes-slice
+    contexts seat 32 * 32 bytes-slice
     reveal-board-keys seat 33 * 33 bytes-slice
     reveal-board-keys-xy seat 64 * 32 bytes-slice
-    reveal-board-keys-xy seat 64 * 32 + 32 bytes-slice reveal-check
+    reveal-board-keys-xy seat 64 * 32 + 32 bytes-slice c1 c1-x c1-y reveal-check
     op-dup 0 33 reveal-part op-swap 131 32 reveal-part reveal-decode secp256k1-add-affine ;
 
-bsv-effect: reveal-card-lock -- script ;
-: reveal-card-lock
-    bsv-empty op-depth op-1 op-numequalverify op-size 1363 bsv-num op-numequalverify
+: reveal-card-equations ( script bytes bytes bytes bytes bytes bytes -- script ) { code contexts c1 c1-x c1-y c2-x c2-y }
+    ( Input: one proof bundle. Output: field and the original verified proof bundle. )
+    code op-depth op-1 op-numequalverify op-size 1363 bsv-num op-numequalverify
     secp256k1-field op-swap op-0 op-1 op-0
-    6 0 do i reveal-add-share loop
+    6 0 do i contexts c1 c1-x c1-y reveal-add-share loop
 
     ( Six verified tokens plus the claimed canonical card must add to c2. )
     op-3 op-pick 1362 1 reveal-part script-le-unsigned
@@ -124,4 +125,9 @@ bsv-effect: reveal-card-lock -- script ;
     reveal-card-points bsv-push op-swap op-split op-nip 64 bsv-num op-split op-drop
     32 bsv-num op-split script-le-unsigned op-swap script-le-unsigned op-swap
     secp256k1-add-affine
-    reveal-c2-x bsv-num-be reveal-c2-y bsv-num-be reveal-equals op-2drop op-1 ;
+    c2-x bsv-num-be c2-y bsv-num-be reveal-equals ;
+
+bsv-effect: reveal-card-lock -- script ;
+: reveal-card-lock
+    bsv-empty reveal-board-contexts reveal-c1 reveal-c1-x reveal-c1-y
+    reveal-c2-x reveal-c2-y reveal-card-equations op-2drop op-1 ;

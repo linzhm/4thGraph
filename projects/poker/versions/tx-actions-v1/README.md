@@ -14,7 +14,7 @@ The independently signed #401 action and reducer agree on each accepted state. T
 
 The `raise-to` and `call` WASM exports construct complete unsigned BSV transactions from the previous game output and the fee outpoint. The same Forth lock bytecode applies at each betting state and carries a 100-byte state with the hand ID, sequence, phase, actor, last aggressor, full raise, current price and six wagers. Script authenticates the actual prevout and full preimage, checks the acting seat's signature, and uses the authenticated `hashPrevouts` to require one game input followed by one fee input. Each Call raises only the actor's wager to the current price. The full game value stays in the only successor and the fee input contributes the mining fee.
 
-On a common activation outpoint, independently replay open raises to 4,000, 5,873 and 10,000 sat. A second hand with a distinct Fund outpoint repeats the 5,873-sat case. In each branch, UTG (seat 3) open-raises and HJ, CO, BTN, SB and BB call in turn (seats 4, 5, 0, 1 and 2). The players in the small and big blinds call the difference. All six players are all-in in the 10,000-sat branch. Each transaction consumes its actual immediate parent and produces the successor state from the independently signed #401 reducer. No quorum signature is required during betting. The last call closes preflop betting and reaches the fixture’s six-of-six handoff before the flop is dealt. A funded `RevealBoard`, re-raises and folds that require share release need their own continuation paths.
+On a common activation outpoint, independently replay open raises to 4,000, 5,873 and 10,000 sat. A second hand with a distinct Fund outpoint repeats the 5,873-sat case. In each branch, UTG (seat 3) open-raises and HJ, CO, BTN, SB and BB call in turn (seats 4, 5, 0, 1 and 2). The players in the small and big blinds call the difference. All six players are all-in in the 10,000-sat branch. Each transaction consumes its actual immediate parent and produces the successor state from the independently signed #401 reducer. No quorum signature is required during betting. The last call closes preflop betting and reaches this fixture’s six-of-six handoff. The [funded flop replay](#funded-flop-and-flop-betting) connects the last call to the next betting round.
 
 The preflop matrix accepts 28 transactions, including two Fund and two Activate transactions, and rejects 17 mutations. It covers out-of-range raises, wrong or altered calls, wrong hand or earlier price, stale preimages, a third input, altered fee outpoint, premature Board state and a quorum witness during betting. The lock is 1,951 bytes. In the 5,873-sat branch the first Call is 4,394 bytes with a 2,231-byte game unlocking script. Game output is 1,560,000 sat and the fixture's separate fee is 4,000 sat per action. [Preflop receipts and raw transactions](preflop.json)
 
@@ -25,6 +25,23 @@ The #404 implementation validates six key registrations and shuffles. It generat
 4thg compiles the original Ziffle 0.1.0 proof relation to BSV Script. Script recomputes the Chaum–Pedersen challenge, including Arkworks 0.5 hash-to-field, enforces canonical scalar and point encoding, and checks both secp256k1 equations for each proof. The host supplies the original token and proof bytes plus three candidate Y coordinates per share. Script verifies those coordinates and their canonical compressed signs. The card lock verifies all six shares and checks that their sum plus the claimed canonical card equals the ciphertext's second point. The two different proof sets can spend the same lock in independent replays. The public claim is in the transaction witness.
 
 The single-share lock is 137,728 bytes and uses a 229-byte unlocking script. The six-share card lock is 831,359 bytes and uses a 1,366-byte unlocking script. The latter demonstrates direct verification of one public card at fixture scale. Shuffle proof verification, private dealing and the source of the statement stay with #404 in this experiment. Production fees, policy, and a smaller verifier require separate evidence. [Reveal receipts, transcript and raw transactions](reveal.json)
+
+## Funded flop and flop betting
+
+The two competing preflop branches start at the same activation outpoint. At activation, all six players sign a commitment to the Flop verifier built from #404's verified shuffle transcript. The last Call consumes the current funded output and must place that exact verifier in its successor. That successor carries the hand's preflop state. The Flop transaction spends its exact output zero with one native signature from the designated action seat and an independently signed fee input.
+
+Each Flop input supplies proofs for the three fixed deck slots 13, 14 and 15. BSV Script directly verifies six decryption proofs per card, authenticates each claimed card and checks all three cards and the deck digest in the successor. Independently generated proof sets both spend each last Call output in separate replays. The fixture requests share release after verifying the preflop outpoint in the offline graph. The recipient-private hole-card exchange and a live active-chain observer remain separate.
+
+With an open raise to 5,873 sat, the Flop opens the flop betting round at SB. Six independently signed Check transactions spend the actual successive outputs in the order SB, BB, UTG, HJ, CO and BTN, then reach the turn handoff. With an open raise to 10,000 sat and all six players all-in, the Flop reaches the turn handoff immediately. The Rust rules replay confirms both paths. This fixture implements the flop check-through branch and retains a six-of-six handoff before the turn.
+
+| Measured artifact | Bytes |
+| --- | ---: |
+| Last preflop Call transaction | 4,998,507 |
+| Flop locking script | 2,497,388 |
+| Flop transaction | 9,619 |
+| First flop Check transaction | 4,228 |
+
+The matrix contains 24 accepted transactions and 12 expected rejections, including a replaced verifier, a missing card or share, swapped card slots, a changed card claim, incorrect fees or successor, and a Check signed out of turn. Every accepted action preserves the 1,560,000 sat game output and pays the fixture's 4,000 sat fee independently. These sizes exceed the BSV node v1.2.3 default 500 kB script-size policy in the last Call witness and the Flop lock. The acceptance scope here is offline Script verification at supplied heights. [Receipt](funded-flop.json) · [Raw signed transactions and parents](funded-flop.raw.json.gz) · [Pinned node policy parameter](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/policy/policy.h#L82-L85)
 
 ## Reproduce
 
@@ -47,13 +64,21 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_preflop_actions.py "$fixture_bin" "$fixture_dir" "$fixture_dir/preflop.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_funded_flop.py "$fixture_bin" "$fixture_dir" "$fixture_dir/funded-flop.json"
 cmp "$fixture_dir/raise.json" projects/poker/versions/tx-actions-v1/raise.json
 cmp "$fixture_dir/reveal.json" projects/poker/versions/tx-actions-v1/reveal.json
 cmp "$fixture_dir/preflop.json" projects/poker/versions/tx-actions-v1/preflop.json
+cmp "$fixture_dir/funded-flop.json" projects/poker/versions/tx-actions-v1/funded-flop.json
+cmp "$fixture_dir/funded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/funded-flop.raw.json.gz
 ```
 
 ## 简体中文
 
-开池加注的原始夹具在同一个已激活出点上构建三笔独立的 BSV 候选。翻牌前续打夹具使用相同的锁定代码依次验收 `RaiseTo → Call × 5`。每次跟注只需当前牌手的交易签名和独立费用输入，Script 复算该席投入以及完整后继。两个独立 Fund 出点共回放四条下注分支，包括六席全下。最后一笔跟注结束翻牌前下注轮，进入发出翻牌之前的六签交接出点，带资金的 `RevealBoard` 仍待接入。
+开池加注的原始夹具在同一个已激活出点上构建三笔独立的 BSV 候选。翻牌前续打夹具使用相同的锁定代码依次验收 `RaiseTo → Call × 5`。每次跟注只需当前牌手的交易签名和独立费用输入，Script 复算该席投入以及完整后继。两个独立 Fund 出点共回放四条下注分支，包括六席全下。其最后一笔跟注进入原夹具的六签交接出点。
 
 独立的开牌夹具用 BSV Script 检完 #404 原始的六份 secp256k1 解密证明，并将声称的公共牌与原密文核对。两组不同证明打开同一张牌，换牌、错牌位或漏席被拒绝。单张完整验牌锁实测 831,359 字节。正式牌局还需绑定经授权的牌堆来源，并验证可接受的脚本及费用预算。BTP／MESA 的传输和 Default 不属于本次离线回放。
+
+新的带资金回放把翻牌交易接到大盲位最后一次跟注的实际出点。三张翻牌各验六份证明。加注至 5,873 聪时，翻牌圈从小盲位开始，六席依次过牌至等待转牌。加注至 10,000 聪且全员全下时，翻牌后直接等待转牌。当前翻牌锁为 2,497,388 字节，最后一次跟注为 4,998,507 字节，节点默认策略与生产费用仍需实证。

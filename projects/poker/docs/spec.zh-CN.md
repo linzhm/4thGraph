@@ -20,6 +20,8 @@ WASM 准备候选，钱包对确切交易签名，Forth 编译得到的 BSV Scri
 
 [带资金的翻牌前回放](../versions/tx-actions-v1/README.md#funded-preflop-continuation)使用同一套状态锁执行开池加注及随后五笔跟注。[独立公共牌验证](../versions/tx-actions-v1/README.md#direct-public-reveal)由 BSV Script 核对六份解密证明与所声称的公共牌。
 
+[带资金的翻牌回放](../versions/tx-actions-v1/README.md#funded-flop-and-flop-betting)消费最后一次跟注的实际出点，为三张翻牌分别校验六份解密证明，再消费后继出点验收翻牌圈的过牌交易。
+
 ## 超时验收
 
 参考节点曾把迟到的 Fold 和已到期的 Default 收录在同一区块。保留这条轨迹作为回归场景。要闭合超时归责，协议须能认证义务起点，并在前序交易迟到确认时仍给下一责任人保留可用响应窗口。计时机制待定期间，固定 E02 的带资金回放可独立验收。

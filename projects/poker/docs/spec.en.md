@@ -20,6 +20,8 @@ The WASM action prepares a candidate. The wallet signs the exact transaction and
 
 The [funded preflop replay](../versions/tx-actions-v1/README.md#funded-preflop-continuation) executes an open raise and five individual calls under a shared stateful lock. The [separate public reveal replay](../versions/tx-actions-v1/README.md#direct-public-reveal) checks all six decryption proofs and the claimed community card in BSV Script.
 
+The [funded flop replay](../versions/tx-actions-v1/README.md#funded-flop-and-flop-betting) spends the actual last Call output, verifies six decryption proofs for each of the three flop cards, and tests entry to the flop betting round by spending the resulting output with Check transactions.
+
 ## Timeout acceptance
 
 The reference node mined a late Fold and its already-mature Default in the same block. Preserve this trace as a regression case. Closing timeout attribution requires an authenticated start for the duty and a usable response window when its predecessor confirms late. A funded fixed E02 replay can be reviewed independently while the clock design remains open.

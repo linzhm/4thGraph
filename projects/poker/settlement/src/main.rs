@@ -32,6 +32,14 @@ struct Request {
     raise_totals: Option<Vec<u64>>,
     preflop_totals: Option<Vec<u64>>,
     reveal_vectors: Option<bool>,
+    funded_flop: Option<FundedFlop>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FundedFlop {
+    total: u64,
+    board_outpoint: Option<String>,
 }
 
 struct Current(Option<ProtectedState>);
@@ -260,22 +268,25 @@ fn export_board_vectors(fixture: &PreparedFixture, fund: &str) {
         serde_json::json!({"slot": slot, "card": card, "shares": encoded,
                            "ciphertext": hex::encode(&fixture.deck_wire[start..start + 66])})
     });
+    println!(
+        "{}",
+        serde_json::json!({"hand_id": hex::encode(binding.hand_id), "fund_outpoint": fund,
+        "terms": hex::encode(binding.terms), "deck": hex::encode(binding.deck),
+        "public_keys": fixture.public_keys, "samples": samples, "card_encodings": canonical_card_table()})
+    );
+}
+
+fn canonical_card_table() -> Vec<String> {
     // Reproduce the pinned Ziffle 0.1.0 canonical card table independently.
     let mut card_rng = StdRng::from_seed(Sha256::digest(b"CARDS-V1").into());
-    let card_encodings = (0..poker_privacy::CARDS)
+    (0..poker_privacy::CARDS)
         .map(|_| {
             let point = Affine::from(Affine::generator() * Fr::rand(&mut card_rng));
             let mut wire = Vec::new();
             point.serialize_compressed(&mut wire).unwrap();
             hex::encode(wire)
         })
-        .collect::<Vec<_>>();
-    println!(
-        "{}",
-        serde_json::json!({"hand_id": hex::encode(binding.hand_id), "fund_outpoint": fund,
-        "terms": hex::encode(binding.terms), "deck": hex::encode(binding.deck),
-        "public_keys": fixture.public_keys, "samples": samples, "card_encodings": card_encodings})
-    );
+        .collect()
 }
 
 fn wire_outpoint(value: &str) -> [u8; 36] {
@@ -306,27 +317,100 @@ fn sign_action(
     action
 }
 
+fn play_preflop(
+    hand: &mut SignedHand,
+    keys: &[SigningKey; SEATS],
+    total: u64,
+) -> Vec<serde_json::Value> {
+    let moves = std::iter::once(Action::RaiseTo { total }).chain((1..SEATS).map(|_| Action::Call));
+    let steps = moves
+        .map(|move_| {
+            let action = sign_action(hand, keys, hand.state().obligor(), move_, &[]);
+            let step = hand.apply(&action, &RejectExternalEvidence).unwrap();
+            serde_json::json!({"action": action, "state": step.state})
+        })
+        .collect();
+    assert_eq!(hand.state().phase, Phase::Board);
+    steps
+}
+
 fn export_preflop(terms: &HandTerms, keys: &[SigningKey; SEATS], totals: Vec<u64>) {
     let hand = SignedHand::open(terms.clone()).unwrap();
     let outcomes = totals
         .into_iter()
         .map(|total| {
             let mut hand = SignedHand::open(terms.clone()).unwrap();
-            let mut transitions = Vec::new();
-            let moves =
-                std::iter::once(Action::RaiseTo { total }).chain((1..SEATS).map(|_| Action::Call));
-            for move_ in moves {
-                let action = sign_action(&hand, keys, hand.state().obligor(), move_, &[]);
-                let step = hand.apply(&action, &RejectExternalEvidence).unwrap();
-                transitions.push(serde_json::json!({"action": action, "state": step.state}));
-            }
-            assert_eq!(hand.state().phase, Phase::Board);
+            let transitions = play_preflop(&mut hand, keys, total);
             serde_json::json!({"total": total, "transitions": transitions})
         })
         .collect::<Vec<_>>();
     println!(
         "{}",
         serde_json::json!({"hand_id": hand.hand_id(), "initial": hand.state(), "outcomes": outcomes})
+    );
+}
+
+fn export_funded_flop(
+    terms: &HandTerms,
+    keys: &[SigningKey; SEATS],
+    fixture: &PreparedFixture,
+    request: FundedFlop,
+) {
+    const FLOP_SLOTS: [u8; 3] = [13, 14, 15];
+    let binding = fixture.hand.activation_binding();
+    let mut hand = SignedHand::open(terms.clone()).unwrap();
+    let initial = serde_json::to_value(hand.state()).unwrap();
+    let transitions = play_preflop(&mut hand, keys, request.total);
+    let statements = FLOP_SLOTS.map(|slot| {
+        let start = 66 * usize::from(slot);
+        serde_json::json!({"slot": slot, "ciphertext": hex::encode(&fixture.deck_wire[start..start + 66])})
+    });
+    let proofs = request.board_outpoint.map(|outpoint| {
+        let view = Current(Some(ProtectedState {
+            binding,
+            outpoint: wire_outpoint(&outpoint),
+            phase: poker_privacy::Phase::BoardReveal(Street::Flop),
+            fold_actor: None,
+            exited_at: [None; SEATS],
+        }));
+        let mut rng = StdRng::from_seed([219; 32]);
+        let samples: Vec<_> = (0..2).map(|_| {
+            let board = FLOP_SLOTS.map(|slot| {
+                let broadcast = fixture.local.iter().map(|key| fixture.hand
+                    .release_board_share(key, Street::Flop, slot, &view, &mut rng).unwrap()).collect();
+                BoardCard { slot, shares: BoardShares { broadcast, exits: Vec::new() } }
+            });
+            let cards = board.iter().map(|sample| fixture.hand
+                .open_board(Street::Flop, sample.slot, &sample.shares, &view).unwrap()).collect();
+            let mut hand = SignedHand::open(terms.clone()).unwrap();
+            play_preflop(&mut hand, keys, request.total);
+            let evidence = Evidence::Board(&board);
+            let action = sign_action(&hand, keys, hand.state().obligor(), Action::RevealBoard { cards }, &evidence.bytes());
+            let step = hand.apply(&action, &Verify { hand: &fixture.hand, view: &view, evidence }).unwrap();
+            let shares: Vec<_> = board.iter().map(|sample| {
+                sample.shares.broadcast.iter().map(|share| serde_json::json!({
+                    "sender": share.sender, "token": hex::encode(&share.token), "proof": hex::encode(&share.proof),
+                })).collect::<Vec<_>>()
+            }).collect();
+                let checks: Vec<_> = if step.state.phase == Phase::Betting {
+                    (0..SEATS).map(|_| {
+                        let check = sign_action(&hand, keys, hand.state().obligor(), Action::Check, &[]);
+                        let next = hand.apply(&check, &RejectExternalEvidence).unwrap();
+                        serde_json::json!({"action": check, "state": next.state})
+                    }).collect()
+                } else {
+                    Vec::new()
+                };
+                assert_eq!(hand.state().phase, Phase::Board);
+                serde_json::json!({"action": action, "state": step.state, "shares": shares, "checks": checks})
+        }).collect();
+        serde_json::json!({"outpoint": outpoint, "samples": samples})
+    });
+    println!(
+        "{}",
+        serde_json::json!({"hand_id": hand.hand_id(), "initial": initial, "transitions": transitions,
+        "terms": hex::encode(binding.terms), "deck": hex::encode(binding.deck), "public_keys": fixture.public_keys,
+        "card_encodings": canonical_card_table(), "statements": statements, "reveals": proofs})
     );
 }
 
@@ -359,7 +443,12 @@ fn main() {
             vout: 0,
         },
         proof_profile: poker_privacy::PROFILE.into(),
-        settlement_policy: "precommitted-fixture-v1".into(),
+        settlement_policy: if request.funded_flop.is_some() {
+            "funded-flop-fixture-v1"
+        } else {
+            "precommitted-fixture-v1"
+        }
+        .into(),
         roster: roster
             .iter()
             .zip(request.payout_scripts)
@@ -398,6 +487,10 @@ fn main() {
     }
     let fund = format!("{}:0", request.fund_txid);
     let prepared = prepare(&hand, &terms, &keys, roster);
+    if let Some(flop) = request.funded_flop {
+        export_funded_flop(&signed_terms, &keys, &prepared, flop);
+        return;
+    }
     if request.reveal_vectors == Some(true) {
         export_board_vectors(&prepared, &fund);
         return;

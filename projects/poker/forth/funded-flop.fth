@@ -1,0 +1,113 @@
+REQUIRE preflop-lock.fth
+REQUIRE reveal-proof.fth
+
+bytes-param: flop-template-hash 32 ;
+bytes-param: flop-deck 32 ;
+bytes-param: flop-contexts 576 ;
+bytes-param: flop-cipher-points 483 ;
+
+: flop-assert-output ( script -- script )
+    ( Authenticated preimage next-lock -> nothing. Require one exact full-value successor. )
+    op-size pels-script-size op-swap op-cat
+    preflop-amount-sequence 0 8 bytes-slice bsv-push op-swap op-cat op-hash256
+    op-swap op-size 52 bsv-num op-sub op-split op-nip pels-assert-all
+    op-dup 44 4 preflop-field bytes-hex 00000000 bsv-push op-equalverify
+    op-dup 0 12 preflop-field preflop-amount-sequence bsv-push op-equalverify
+    pels-save-output-hash op-drop op-fromaltstack op-equalverify ;
+
+bsv-effect: preflop-funded-lock -- script ;
+: preflop-funded-lock
+    ( The last Call additionally supplies the Flop verifier committed at Activate. )
+    bsv-empty preflop-state bsv-push
+    op-dup 32 1 preflop-field script-le-unsigned op-5 op-numequal op-if
+        op-depth op-6 op-numequalverify
+        op-swap op-dup op-sha256 flop-template-hash bsv-push op-equalverify op-toaltstack
+        op-swap preflop-authorize
+        op-3 op-pick poker-preimage-check preflop-assert-inputs preflop-next-state
+        bytes-hex 4c64 bsv-push op-swap op-cat op-fromaltstack op-cat
+        flop-assert-output
+    op-else
+        op-depth op-5 op-numequalverify
+        op-swap preflop-authorize
+        op-3 op-pick poker-preimage-check preflop-assert-inputs
+        preflop-next-state preflop-assert-successor
+    op-endif op-1 ;
+
+: flop-card ( script cell -- script ) { code index }
+    ( Consume the bundle for this exact deck slot and return its verified card byte. )
+    code
+    flop-contexts index 192 * 192 bytes-slice
+    flop-cipher-points index 161 * 33 bytes-slice
+    flop-cipher-points index 161 * 33 + 32 bytes-slice
+    flop-cipher-points index 161 * 65 + 32 bytes-slice
+    flop-cipher-points index 161 * 97 + 32 bytes-slice
+    flop-cipher-points index 161 * 129 + 32 bytes-slice reveal-card-equations
+    1362 1 reveal-part op-nip ;
+
+: flop-distinct ( script -- script )
+    ( Three card bytes -> nothing. )
+    op-1 op-split op-1 op-split
+    op-2 op-pick op-over op-equal op-not op-verify
+    op-2dup op-equal op-not op-verify
+    op-drop op-equal op-not op-verify ;
+
+: flop-next-check ( script -- script )
+    ( Preserve the 132-byte preflop/deck context. Advance the flop betting actor or complete the round. )
+    op-dup 0 132 preflop-field op-over 132 1 preflop-field script-le-unsigned op-1add
+    op-dup op-1 op-num2bin op-rot op-swap op-cat op-swap
+    13 bsv-num op-numequal op-if
+        bytes-hex 010201 bsv-push op-cat
+    op-else
+        bytes-hex 0101 bsv-push op-cat
+        op-over 135 1 preflop-field script-le-unsigned op-1add op-6 op-mod op-1 op-num2bin op-cat
+    op-endif
+    op-swap 136 3 preflop-field op-cat ;
+
+: flop-betting-code ( script -- script )
+    ( The lock prefix has pushed the 139-byte flop state. The only betting action here is Check. )
+    op-dup 134 1 preflop-field script-le-unsigned op-2 op-numequal op-if
+        op-drop preflop-multisig
+    op-else
+        op-depth op-4 op-numequalverify
+        op-dup 133 2 preflop-field bytes-hex 0101 bsv-push op-equalverify
+        op-swap 135 poker-authorize-seat
+        op-2 op-pick poker-preimage-check
+        op-0 op-swap preflop-assert-inputs op-nip
+        flop-next-check 141 bytes-hex 4c8b poker-assert-successor op-1
+    op-endif ;
+
+bsv-effect: flop-betting-template -- script ;
+: flop-betting-template bsv-empty flop-betting-code ;
+
+bsv-effect: flop-guard -- script ;
+: flop-guard
+    ( verified-cards actor-signature fee-outpoint preimage state -> success )
+    bsv-empty op-3 op-roll preflop-authorize
+    op-2swap op-rot op-rot op-swap
+    op-3 op-pick poker-preimage-check preflop-assert-inputs
+    op-over flop-distinct
+
+    ( Snapshot, committed deck, sequence/street/phase/actor, three card bytes. )
+    flop-deck bsv-push op-cat
+    op-dup 44 8 preflop-field script-le-unsigned 10000 bsv-num op-numequal op-if
+        bytes-hex 07010201 bsv-push
+    op-else
+        bytes-hex 07010101 bsv-push
+    op-endif
+    op-cat op-swap op-cat
+    bytes-hex 4c8b bsv-push op-swap op-cat
+    flop-betting-template script>bytes bsv-push op-cat
+    flop-assert-output op-1 ;
+
+bsv-effect: flop-template -- script ;
+: flop-template
+    ( The actual prevout pushes the preflop state before this template. )
+    ( Input: preimage, fee outpoint, actor signature, and slots 13, 14, 15. )
+    bsv-empty op-depth op-7 op-numequalverify
+    op-toaltstack op-5 op-roll op-toaltstack op-4 op-roll op-toaltstack
+    op-3 op-roll op-toaltstack op-toaltstack op-toaltstack
+    0 flop-card op-fromaltstack op-swap op-toaltstack
+    1 flop-card op-fromaltstack op-swap op-cat op-fromaltstack op-swap op-toaltstack
+    2 flop-card op-fromaltstack op-swap op-cat
+    op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack
+    op-codeseparator flop-guard bsv-cat-code ;
