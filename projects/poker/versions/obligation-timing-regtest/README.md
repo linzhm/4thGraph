@@ -2,6 +2,8 @@
 
 [Issue #403](https://github.com/linzhm/4thGraph/issues/403) · [Baseline](../../docs/baseline.md)
 
+The [offline replay for #418](../../reference/active-duty-window/README.md) uses these archived transactions as timing controls and evaluates the separate coinbase-maturity candidate.
+
 Run the following from the repository root on Apple Container with the pinned Bitcoin SV image available.
 
 ```sh
