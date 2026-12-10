@@ -6,6 +6,12 @@ Poker's canonical implementation is Forth. 4thg compiles shuffling, dealing, bet
 
 The existing Rust and Python implementations supply reference fixtures during migration. The [current acceptance vectors](../versions/tx-actions-v1/README.md) exercise the Forth action and settlement paths. Migration of the shuffle prover, private dealing and the remaining betting actions is pending.
 
+## Shared Hold’em hand rules
+
+The Forth [showdown allocator](../forth/showdown.fth) works in chips. It takes public cards, shown or mucked hands, contributions, uncommitted chips, and the button. Its result gives each seat's rank, pot winnings, and uncommitted balance before any external settlement. Reuse the same hand rules for cash and tournament tables that share the betting and showdown rules. The corresponding [BSV rank evaluator](../forth/holdem-rank-script.fth) can be used by any spending condition that needs to enforce the order of Hold’em hands.
+
+The cash adapter maps chip balances to BSV payouts. In a tournament the balances carry into subsequent hands and a tournament controller owns the blind and ante schedule, eliminations, table moves and prize settlement. Integrations can share the chip accounting and add format-specific rules at those boundaries. This increment exercises the cash adapter.
+
 ## First contract candidate
 
 Reproduce the existing three-seat E02 trace with chain-gang offline. A valid `FoldAndRelease` returns 48,000 satoshis to the folding player and carries 102,000 satoshis to the exact successor. The fixed `Default` spend pays 40,000 and 62,000 satoshis. The five required public-card shares are absent from the funding script and disclosed with the fold. A player transaction signature is unnecessary after the corresponding spend conditions are satisfied. Replay wrong-slot proofs, changed outputs, an invalid transaction preimage, and a fee input separate from the game balance.
@@ -24,7 +30,7 @@ The [funded preflop replay](../versions/tx-actions-v1/README.md#funded-preflop-c
 
 The [sharded flop replay](../versions/tx-actions-v1/README.md#sharded-flop-proofs) spends the actual last Call output and the required proof outputs in one transaction, verifies six decryption proofs for each of the three flop cards, and tests entry to the flop betting round with Check transactions.
 
-The [side pot settlement replay](../versions/tx-actions-v1/README.md#forth-wasm-showdown-settlement) uses Forth WASM to rank the showdown, allocate pots and serialize payouts. Forth-compiled BSV Script derives the payouts for the fixture's committed showdown order and checks the exact payment outputs.
+The [funded cash showdown replay](../versions/tx-actions-v1/README.md#funded-cash-showdown) binds the board and each seat's authenticated hole-card opening to the actual Showdown output. The settlement lock ranks all three hands from those cards, allocates pot tiers and independently checks the exact payment outputs. This replay starts from a three-seat approved showdown snapshot. The six-seat deal and river-to-showdown transition are separate integration points.
 
 ## Timeout acceptance
 

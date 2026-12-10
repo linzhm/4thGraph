@@ -11,8 +11,8 @@ bytes-param: flop-shard-index 1 ;
 : flop-read-ancestor ( script -- script )
     ( remaining-encoded-ancestors prior-hash -> remaining next-hash. )
     op-toaltstack op-4 op-split op-swap script-le-unsigned op-split op-swap
-    op-dup 0 5 preflop-field bytes-hex 0200000002 bsv-push op-equalverify
-    op-dup 5 36 preflop-field op-fromaltstack bytes-hex 00000000 bsv-push op-cat
+    op-dup 0 5 poker-read-bytes bytes-hex 0200000002 bsv-push op-equalverify
+    op-dup 5 36 poker-read-bytes op-fromaltstack bytes-hex 00000000 bsv-push op-cat
     op-equalverify op-hash256 ;
 
 : flop-last-outpoint ( script -- script )
@@ -33,15 +33,15 @@ bytes-param: flop-shard-index 1 ;
 : flop-assert-input-set ( script cell -- script ) { code lane }
     ( Ancestry, fee outpoint, authenticated preimage -> nothing. )
     code op-over op-size 36 bsv-num op-numequalverify op-drop
-    op-2 op-pick 0 32 preflop-field op-3 op-pick flop-last-outpoint
+    op-2 op-pick 0 32 poker-read-bytes op-3 op-pick flop-last-outpoint
     lane 0= if
         op-dup
     else
         op-over lane 4 cell>le-bytes bsv-push op-cat
     then
-    op-3 op-pick 68 36 preflop-field op-equalverify
+    op-3 op-pick 68 36 poker-read-bytes op-equalverify
     op-3 op-pick op-2 op-pick shard-count flop-ordered-inputs
-    op-2 op-pick 4 32 preflop-field op-equalverify op-2drop op-2drop ;
+    op-2 op-pick 4 32 poker-read-bytes op-equalverify op-2drop op-2drop ;
 
 : flop-commitment-prefix ( -- bytes ) bytes-hex 000000000000000067006a4c63 ;
 
@@ -49,11 +49,11 @@ bytes-param: flop-shard-index 1 ;
     ( Bundle digest, serialized outputs, ancestry, fee outpoint, preimage -> ancestry, fee, preimage. )
     op-dup poker-preimage-check
     op-3 op-pick op-size 112 bsv-num op-sub op-split op-nip
-    op-dup 0 13 preflop-field flop-commitment-prefix bsv-push op-equalverify
-    16 shard-card 32 * + 32 preflop-field 5 script-pick-depth op-equalverify
+    op-dup 0 13 poker-read-bytes flop-commitment-prefix bsv-push op-equalverify
+    16 shard-card 32 * + 32 poker-read-bytes 5 script-pick-depth op-equalverify
     op-3 op-pick op-hash256
     op-over op-size 52 bsv-num op-sub op-split op-nip pels-assert-all
-    12 32 preflop-field op-equalverify
+    12 32 poker-read-bytes op-equalverify
     op-4 op-roll op-drop op-3 op-roll op-drop ;
 
 bsv-effect: flop-shard-guard -- script ;
@@ -112,11 +112,11 @@ bsv-effect: flop-shard-lock -- script ;
 bsv-effect: sharded-preflop-lock -- script ;
 : sharded-preflop-lock
     bsv-empty preflop-state bsv-push
-    op-dup 33 1 preflop-field script-le-unsigned op-2 op-numequal op-if
+    op-dup 33 1 poker-read-bytes script-le-unsigned op-2 op-numequal op-if
         flop-sharded-main
     op-else
         op-depth op-5 op-numequalverify
         op-swap preflop-authorize
-        op-3 op-pick poker-preimage-check preflop-assert-inputs
+        op-3 op-pick poker-preimage-check poker-check-game-and-fee
         preflop-next-state preflop-assert-successor op-1
     op-endif ;

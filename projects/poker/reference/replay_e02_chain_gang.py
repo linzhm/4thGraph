@@ -209,7 +209,11 @@ def main():
         checksums[name] = digest
         fixtures[name] = json.loads(content)
     report = {
-        "4thgraph": {"version": PROJECT_VERSION, "forth_sha256": sha256(SOURCE.read_bytes()).hexdigest()},
+        "4thgraph": {
+            "version": PROJECT_VERSION,
+            "forth_sha256": sha256(SOURCE.read_bytes()).hexdigest(),
+            "poker_spend_sha256": sha256(SOURCE.with_name("poker-spend.fth").read_bytes()).hexdigest(),
+        },
         "chain_gang": {"version": engine.version, "revision": CHAIN_GANG_REVISION,
                        "consensus_only": True, "chronicle_activation_height": ACTIVATION_HEIGHT},
         "fixture_sha256": checksums,

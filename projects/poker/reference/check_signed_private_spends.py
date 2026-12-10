@@ -276,7 +276,7 @@ def main():
                       "rules": "BSV post-Genesis and post-Chronicle Script consensus at supplied heights"},
         "forth_source_sha256": {
             name: sha256((SOURCE.parent / name).read_bytes()).hexdigest()
-            for name in ("settlement-actor.fth", "e02-covenant.fth")
+            for name in ("settlement-actor.fth", "e02-covenant.fth", "poker-spend.fth")
         },
         "hands": [dict(hand[0], total_paid_sats=hand[4]) for hand in hands],
         "raw_by_txid": receipt.raw, "cases": receipt.cases,

@@ -9,7 +9,8 @@
   },
   "forth_source_sha256": {
     "settlement-actor.fth": "dbf23cdb380e3bd9f5f3a03218899db76aa8aa4f8568a476e4596c9ff8a0c98b",
-    "e02-covenant.fth": "3edbf21119a8bee26f28da7f665404b208053e1a476832e1fed6b44b31c699f7"
+    "e02-covenant.fth": "4761dda5288eb904309c46819a5f1f234f139cd8c91366d01e921e3160a86edf",
+    "poker-spend.fth": "d6a9b5cad48d06ac15c64d7d503e443f047839ff125605074660b0258be7e81b"
   },
   "hands": [
     {

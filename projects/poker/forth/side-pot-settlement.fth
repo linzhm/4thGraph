@@ -31,9 +31,9 @@ bsv-effect: side-pot-settlement -- script ;
 : side-pot-settlement
     ( preimage fee-outpoint -> success. The actual transaction must contain all three exact payouts. )
     bsv-empty op-depth op-2 op-numequalverify
-    op-over poker-preimage-check op-0 op-0 preflop-assert-inputs op-2drop
+    op-over poker-preimage-check op-0 op-0 poker-check-game-and-fee op-2drop
     compare-showdown payouts-from-side-pot
     op-swap op-size 52 bsv-num op-sub op-split op-nip pels-assert-all
-    op-dup 44 4 preflop-field bytes-hex 00000000 bsv-push op-equalverify
-    op-dup 0 12 preflop-field preflop-amount-sequence bsv-push op-equalverify
+    op-dup 44 4 poker-read-bytes bytes-hex 00000000 bsv-push op-equalverify
+    op-dup 0 12 poker-read-bytes preflop-amount-sequence bsv-push op-equalverify
     pels-save-output-hash op-drop op-fromaltstack op-equalverify op-1 ;

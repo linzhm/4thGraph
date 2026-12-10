@@ -66,6 +66,22 @@ The original three-seat [side pot vector](../reference-h1/core/fixtures/side-pot
 
 The 1,214-byte Forth-compiled settlement lock derives all three amounts from the fixture's committed public rankings, matched contributions and stacks. It checks the exact amounts and recipient scripts against the actual spending transaction. chain-gang accepts Fund and Settle and rejects seven mutations including amount transfers with a conserved total, a changed recipient, reordered payouts, an extra output and a transplanted preimage. The game output funds the 903 sat chip balance and a separate input pays the fee. The lock scope is the committed ranked snapshot for this three-seat case. General on-chain showdown ranking and the covenant that authorizes the snapshot from a live hand remain open. [Receipt and signed transactions](forth-side-pot.json)
 
+## Funded cash showdown
+
+Three independent Fund transactions produce distinct hand IDs. Three player signatures authorize each corresponding showdown-ready snapshot of the board, salted hole-card commitments, chip stacks, contributions and payment destinations. Showdown opens all three commitments, rejects invalid or repeated card IDs, and builds the only allowed successor with the authenticated public cards and committed settlement program. Forth WASM constructs the unsigned candidate. The resulting funded output locks the hand ID and all eleven cards. Settle spends that exact output and has a separate fee input.
+
+The settlement lock evaluates the best five out of seven cards for every seat. It calculates the winners and amount for each contribution tier, handles a split and the odd chip clockwise from the button, adds uncommitted chips, then verifies exact payment outputs and their order. It skips zero-value seat payments. The WASM cash adapter calls the existing chip allocation function and uses its balances to build the candidate transaction.
+
+| Case | Payouts to A, B and C |
+| --- | --- |
+| Original side pot | 303 / 400 / 200 |
+| B wins both pots | 0 / 703 / 200 |
+| B and C tie with a 303-chip main pot | 0 / 352 / 551 |
+
+chain-gang accepts all 12 Fund, Showdown-ready, Showdown and Settle transactions. Eleven rejected candidates cover altered or swapped openings, substituted settlement code, changed board in the successor, changed amounts or recipients, reordered or extra outputs, a replaced preimage and a preimage from another hand. The original case uses a 2,546-byte showdown-ready lock, a 100,660-byte game witness at Showdown, a 97,849-byte settlement lock and a 1,251-byte game witness at Settle. Showdown preserves all 903 game satoshis and Settle pays them out. Each of those spending transactions has a separate 4,000 sat fixture fee input. [Receipt](cash-showdown.json) · [Signed transactions and parents](cash-showdown.raw.json.gz)
+
+The replay authenticates the openings against a jointly signed snapshot. Connecting it to the six-seat mental-poker deal and river requires the existing proof and funded-state machinery. The [shared hand rules](../../docs/spec.en.md#shared-holdem-hand-rules) expose chip accounting for other Hold’em formats. Tournament blind progression, elimination and prize rules belong to an event controller.
+
 ## Reproduce
 
 Use Rust 1.94.1, Python 3.14, Wasmtime 39.0.0, and chain-gang 0.13.2 at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root with cached dependencies, build and compare at the supplied BSV post-Genesis and post-Chronicle heights. The runner prints CLI wall time including process launch. Timing is excluded from the deterministic receipts. Regtest is unnecessary for these checks.
@@ -99,6 +115,10 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_forth_side_pot.py "$fixture_dir" "$fixture_dir/forth-side-pot.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_cash_showdown.py "$fixture_dir" "$fixture_dir/cash-showdown.json"
 cmp "$fixture_dir/raise.json" projects/poker/versions/tx-actions-v1/raise.json
 cmp "$fixture_dir/reveal.json" projects/poker/versions/tx-actions-v1/reveal.json
 cmp "$fixture_dir/preflop.json" projects/poker/versions/tx-actions-v1/preflop.json
@@ -107,6 +127,8 @@ cmp "$fixture_dir/funded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1
 cmp "$fixture_dir/sharded-flop.json" projects/poker/versions/tx-actions-v1/sharded-flop.json
 cmp "$fixture_dir/sharded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/sharded-flop.raw.json.gz
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
+cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
+cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
 ```
 
 ## 简体中文
@@ -118,3 +140,5 @@ cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/for
 带资金回放把翻牌交易接到大盲位最后一次跟注的实际出点。拆分后，同一笔翻牌交易花费游戏出点和所有证明出点，直接校验三张翻牌各六份证明。选用每输入三份证明的布局。翻牌资金锁为 5,290 字节，最后一次跟注的游戏见证为 5,571 字节，最大证明锁为 419,726 字节。加注至 5,873 聪时，小盲位先行动，六席依次过牌后等待转牌。加注至 10,000 聪且全员全下时，翻牌后直接等待转牌。本轮为 chain-gang 离线验收。
 
 边池向量由 Forth WASM 判定牌力、分池并构造结算交易。A 赢主池 303 聪，B 赢边池 400 聪，C 保留未投入的 200 聪。BSV 锁从已承诺的摊牌排名及投入金额独立推导并核验付款输出。完整牌局仍须把已验证的摊牌状态接进结算锁。
+
+新的现金桌回放先由三席签署摊牌就绪状态，再花费实际出点亮出底牌，随后由结算锁从公共牌和已验证的底牌重算牌力与分池。除既有向量外，还覆盖 B 独赢两池、B 与 C 平分并分配奇数筹码、零余额席跳过付款。锦标赛可共用单手筹码分配，赛事层另行处理盲注级别、淘汰与奖金。
