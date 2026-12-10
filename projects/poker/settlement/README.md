@@ -1,6 +1,6 @@
 # Poker signed actions and BSV funding
 
-[Issue #405](https://github.com/linzhm/4thGraph/issues/405) · [Signed rules](../rules/README.md) · [Private dealing](../crypto/README.md)
+[Issue #405](https://github.com/linzhm/4thGraph/issues/405) · [Signed rules](../rules/README.md) · [Private dealing](../crypto/README.md) · [Hold’em terminology](../CONTEXT.md)
 
 This fixed six-seat replay connects #401's signed actions and actual #404 proofs to a BSV spending graph. It uses public fixture keys and synthetic starting UTXOs. Six fixture players sign Activate over a specific graph agreed in advance. For every subsequent state, the Forth lock commits to the full canonical action and evidence package and to the exact outputs. The currently acting seat also signs the actual spending transaction. The final, predetermined Settle branch can be executed without a player signature.
 
@@ -36,6 +36,6 @@ The first graph's Fold, flop reveal, and sponsored terminal transactions are 5,2
 
 ## 简体中文
 
-本夹具把 #401 签名规则、#404 的真实私牌与公开证明和 BSV 交易接成一条固定的六人资金路径。Rust 核验真实证明并计算资金后继，六席在 Activate 时共同承诺这条夹具路径。交易见证包含实际公开证明，Forth 验证见证承诺、当前行动者的原生交易签名和确切输出。通用牌局的动态规则与证明仍需独立可执行的验证方案。
+本夹具把 #401 签名规则、#404 的底牌与公共牌证明和 BSV 交易接成一条固定的六人资金路径。Rust 核验证明并计算资金后继，六席在 Activate 时共同承诺这条夹具路径。交易见证包含实际公开证明，Forth 验证见证承诺、当前行动者的原生交易签名和确切输出。通用牌局的动态规则与证明仍需独立可执行的验证方案。
 
-两组实际 Fund 出点分别回放合法响应、五次退出和正常结算。每手游戏资金守恒，终局使用独立费用输入。实际保护状态由离线交易图提供。锁定脚本经 `4thg build` 编译，花费由 `4thg validate-spend` 调用 chain-gang 按 BSV Script 共识规则验收。罚没由 #418 单独跟踪。
+两组实际 Fund 出点分别回放合法下注行动、五次弃牌和最后一位在局牌手赢得底池后的结算。每手游戏资金守恒，结算使用独立费用输入。实际保护状态由离线交易图提供。锁定脚本经 `4thg build` 编译，花费由 `4thg validate-spend` 调用 chain-gang 按 BSV Script 共识规则验收。违约结算由 #418 单独跟踪。

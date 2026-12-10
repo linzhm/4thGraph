@@ -1,6 +1,6 @@
 # BSV action transactions and direct public-card verification
 
-[#405](https://github.com/linzhm/4thGraph/issues/405) · [Contract scope](../../docs/spec.en.md) · [Fixed six-seat replay](../../settlement/README.md)
+[#405](https://github.com/linzhm/4thGraph/issues/405) · [Contract scope](../../docs/spec.en.md) · [Fixed six-seat replay](../../settlement/README.md) · [Hold’em terminology](../../CONTEXT.md)
 
 ## Dynamic opening raise
 
@@ -14,7 +14,7 @@ The independently signed #401 action and reducer agree on each accepted state. T
 
 The `raise-to` and `call` WASM exports construct complete unsigned BSV transactions from the previous game output and the fee outpoint. The same Forth lock bytecode applies at each betting state and carries a 100-byte state with the hand ID, sequence, phase, actor, last aggressor, full raise, current price and six wagers. Script authenticates the actual prevout and full preimage, checks the acting seat's signature, and uses the authenticated `hashPrevouts` to require one game input followed by one fee input. Each Call raises only the actor's wager to the current price. The full game value stays in the only successor and the fee input contributes the mining fee.
 
-On a common activation outpoint, independently replay raises to 4,000, 5,873 and 10,000 sat. A second hand with a distinct Fund outpoint repeats the 5,873-sat case. Every branch has an opening `RaiseTo` and five `Call` transactions from seat indices 4, 5, 0, 1 and 2. The two blinds contribute only the difference, and the 10,000-sat branch exhausts all six stacks. Each transaction consumes its actual immediate parent and produces the successor state from the independently signed #401 reducer. No quorum signature is required during betting. The last Call enters the Board phase with seat 1 and reaches the fixture's six-of-six handoff. A funded `RevealBoard`, re-raises and voluntary exits require their own continuation paths.
+On a common activation outpoint, independently replay open raises to 4,000, 5,873 and 10,000 sat. A second hand with a distinct Fund outpoint repeats the 5,873-sat case. In each branch, UTG (seat 3) open-raises and HJ, CO, BTN, SB and BB call in turn (seats 4, 5, 0, 1 and 2). The players in the small and big blinds call the difference. All six players are all-in in the 10,000-sat branch. Each transaction consumes its actual immediate parent and produces the successor state from the independently signed #401 reducer. No quorum signature is required during betting. The last call closes preflop betting and reaches the fixture’s six-of-six handoff before the flop is dealt. A funded `RevealBoard`, re-raises and folds that require share release need their own continuation paths.
 
 The preflop matrix accepts 28 transactions, including two Fund and two Activate transactions, and rejects 17 mutations. It covers out-of-range raises, wrong or altered calls, wrong hand or earlier price, stale preimages, a third input, altered fee outpoint, premature Board state and a quorum witness during betting. The lock is 1,951 bytes. In the 5,873-sat branch the first Call is 4,394 bytes with a 2,231-byte game unlocking script. Game output is 1,560,000 sat and the fixture's separate fee is 4,000 sat per action. [Preflop receipts and raw transactions](preflop.json)
 
@@ -54,6 +54,6 @@ cmp "$fixture_dir/preflop.json" projects/poker/versions/tx-actions-v1/preflop.js
 
 ## 简体中文
 
-开局加注的原始夹具在同一个已激活出点上构建三笔独立的 BSV 候选。续局夹具使用相同的锁定代码依次验收 `RaiseTo → Call × 5`。每次跟注只需当前玩家的交易签名和独立费用输入，Script 复算该席投入以及完整后继。两个独立 Fund 出点共回放四条下注分支，包括六席全下。最后一笔跟注到达翻牌前的六签交接出点，带资金的 `RevealBoard` 仍待接入。
+开池加注的原始夹具在同一个已激活出点上构建三笔独立的 BSV 候选。翻牌前续打夹具使用相同的锁定代码依次验收 `RaiseTo → Call × 5`。每次跟注只需当前牌手的交易签名和独立费用输入，Script 复算该席投入以及完整后继。两个独立 Fund 出点共回放四条下注分支，包括六席全下。最后一笔跟注结束翻牌前下注轮，进入发出翻牌之前的六签交接出点，带资金的 `RevealBoard` 仍待接入。
 
 独立的开牌夹具用 BSV Script 检完 #404 原始的六份 secp256k1 解密证明，并将声称的公共牌与原密文核对。两组不同证明打开同一张牌，换牌、错牌位或漏席被拒绝。单张完整验牌锁实测 831,359 字节。正式牌局还需绑定经授权的牌堆来源，并验证可接受的脚本及费用预算。BTP／MESA 的传输和 Default 不属于本次离线回放。

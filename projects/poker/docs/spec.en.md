@@ -1,6 +1,6 @@
 # Poker contract scope and reference baseline
 
-[简体中文](spec.zh-CN.md) · [Poker](../README.md)
+[简体中文](spec.zh-CN.md) · [Poker](../README.md) · [Hold’em terminology](../CONTEXT.md)
 
 4thGraph implements and replays the BSV spending conditions for the [Poker client](product.en.md). Use Forth for the verification relation and CPN where the toolchain supports the transaction dependencies. The application owns Hold'em rules, private player state, shuffle coordination, and message transport. The target remains six-player mental poker with all players participating in joint decryption.
 
@@ -10,15 +10,15 @@ Reproduce the existing three-seat E02 trace with chain-gang offline. A valid `Fo
 
 [The archived reference baseline](baseline.md) preserves the handoff, Python experiments and their checksums. The [Forth E02 chain-gang replay](../reference/e02-forth-chain-gang/README.md) records the compiled locks, fixed transaction graph, proof failures and separate fee control. Its fixed inputs come from the [archived node receipts](../versions/e02-forth-regtest/README.md).
 
-The [six-seat funding fixture](../settlement/README.md) replays authenticated responses, proof-bearing exits and a normal settlement with two distinct Fund outpoints.
+The [six-seat funding fixture](../settlement/README.md) replays signed betting actions, folds with decryption shares, and pot settlement with two distinct Fund outpoints.
 
 ## Poker actions as BSV transactions
 
-Give each protocol action a serializable BSV transaction candidate. A funded action consumes the exact current game outpoint and commits the next state and any payouts in its outputs. Keep unsigned, signed and confirmed forms distinct. Use the actual accepted transaction and output index for its successor. `Deal` can advance readiness with public commitments while the six players exchange only the permitted shares over authenticated private channels.
+Give each protocol action a serializable BSV transaction candidate. A funded action consumes the exact current game outpoint and commits the next state and any payouts in its outputs. Keep unsigned, signed and confirmed forms distinct. Use the actual accepted transaction and output index for its successor. `Deal` can record readiness to deal hole cards through public commitments. Each player receives the authorized hole-card shares on an authenticated private channel.
 
 The WASM action prepares a candidate. The wallet signs the exact transaction and the Forth-compiled BSV Script enforces the spend. At transport integration, use BTP's canonical `TXfull` envelope for peer records and MESA's candidate, signature and receipt semantics. Track the exact `TXfull` and `TXclean` identifiers independently if their bytes differ. On-chain progression follows the accepted outpoint. Poker's BTP and MESA profiles require their own interoperability evidence.
 
-The [funded preflop replay](../versions/tx-actions-v1/README.md#funded-preflop-continuation) executes an opening raise and five individual Call transactions under a shared stateful lock. The [separate public reveal replay](../versions/tx-actions-v1/README.md#direct-public-reveal) checks all six decryption proofs and the claimed public card in BSV Script.
+The [funded preflop replay](../versions/tx-actions-v1/README.md#funded-preflop-continuation) executes an open raise and five individual calls under a shared stateful lock. The [separate public reveal replay](../versions/tx-actions-v1/README.md#direct-public-reveal) checks all six decryption proofs and the claimed community card in BSV Script.
 
 ## Timeout acceptance
 

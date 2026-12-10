@@ -1,6 +1,6 @@
 # Poker authenticated rules
 
-[Poker](../README.md) · [Issue #401](https://github.com/linzhm/4thGraph/issues/401)
+[Poker](../README.md) · [Issue #401](https://github.com/linzhm/4thGraph/issues/401) · [Hold’em terminology](../CONTEXT.md)
 
 The maintained Rust rules reducer uses the same betting, payout and showdown relation as the [immutable H1 baseline](../docs/baseline.md). Its signed profile adds hand and event authentication and emits deterministic payment plans. Ledger `paid` accounts accumulate the payments in those plans. A wallet and chain observer determine the status of actual transactions.
 
@@ -25,6 +25,6 @@ The [CLI fixture](fixtures/signed-e02-prefix.json) contains E02's first three be
 
 ## 简体中文
 
-此 Rust 模块复用 H1 的下注、边池、弃牌、摊牌和分账规则，支持按签名事件逐步重放。牌局承诺绑定桌规、网络、独立牌局标识、注资出点、有序座位身份与收款脚本。动作签名绑定该手牌、前状态、序号、行动者、动作和证据摘要。验证失败保留原状态和付款计划。
+此 Rust 模块复用 H1 的下注、主池与边池、弃牌、摊牌和分池规则，支持按签名事件逐步重放。单手牌的承诺绑定桌规、网络、该手标识、注资出点、有序座位身份与收款脚本。动作签名绑定该手标识、前状态、序号、行动者、动作和证据摘要。验证失败保留原状态和付款计划。
 
 命令见 [Replay](#replay)。CLI 夹具覆盖 E02 前三笔已签下注动作。测试中的完整 E01／E02 使用公开牌断言验证器，真实开牌和合法退出接入 #404 的证明，违约接入 #403 的已验证归责证据。#405 负责核对真实 outpoint、收款脚本和费用。规则重放中的已支付账项对应付款计划，实际链上支付由交易适配器跟踪。

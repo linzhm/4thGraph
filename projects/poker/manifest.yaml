@@ -14,10 +14,10 @@ entry_points:
 sections:
   algorithm:
     en:
-      - The first playable profile is a six-seat no-limit Hold'em cash table. The client covers lobby, seating, buy-in, private play, verified settlement, hand history, and cash-out. [Product requirements](docs/product.en.md)
+      - The first playable profile is a six-max no-limit Texas Hold'em cash game. The client covers the lobby, seating, buy-in, private play, verified settlement, hand history, and cash-out. [Product requirements](docs/product.en.md) · [Hold'em terminology](CONTEXT.md)
       - 4thGraph implements and replays the spending constraints and proof verification. [Contract scope and reference baseline](docs/spec.en.md)
     zh-CN:
-      - 首个可玩范围为六人无上限德州扑克常规桌，覆盖大厅、入座买入、私密对局、可核验结算、手牌记录和离桌。[产品需求](docs/product.zh-CN.md)
+      - 首个可玩范围为六人桌无上限德州扑克现金局，覆盖大厅、入座买入、私密对局、可核验结算、手牌记录和离桌兑现。[产品需求](docs/product.zh-CN.md) · [德州扑克术语](CONTEXT.md)
       - 4thGraph 实现和回放花费约束及证明验证。[合约范围与参考基线](docs/spec.zh-CN.md)
   reproduction:
     en:
