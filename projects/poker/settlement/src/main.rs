@@ -30,6 +30,7 @@ struct Request {
     payout_scripts: [String; SEATS],
     state_outpoints: Option<Vec<String>>,
     raise_totals: Option<Vec<u64>>,
+    preflop_totals: Option<Vec<u64>>,
     reveal_vectors: Option<bool>,
 }
 
@@ -305,6 +306,30 @@ fn sign_action(
     action
 }
 
+fn export_preflop(terms: &HandTerms, keys: &[SigningKey; SEATS], totals: Vec<u64>) {
+    let hand = SignedHand::open(terms.clone()).unwrap();
+    let outcomes = totals
+        .into_iter()
+        .map(|total| {
+            let mut hand = SignedHand::open(terms.clone()).unwrap();
+            let mut transitions = Vec::new();
+            let moves =
+                std::iter::once(Action::RaiseTo { total }).chain((1..SEATS).map(|_| Action::Call));
+            for move_ in moves {
+                let action = sign_action(&hand, keys, hand.state().obligor(), move_, &[]);
+                let step = hand.apply(&action, &RejectExternalEvidence).unwrap();
+                transitions.push(serde_json::json!({"action": action, "state": step.state}));
+            }
+            assert_eq!(hand.state().phase, Phase::Board);
+            serde_json::json!({"total": total, "transitions": transitions})
+        })
+        .collect::<Vec<_>>();
+    println!(
+        "{}",
+        serde_json::json!({"hand_id": hand.hand_id(), "initial": hand.state(), "outcomes": outcomes})
+    );
+}
+
 fn main() {
     let request: Request = serde_json::from_reader(io::stdin().lock()).expect("fixture request");
     let keys = std::array::from_fn(|seat| SigningKey::from_slice(&[seat as u8 + 10; 32]).unwrap());
@@ -346,6 +371,10 @@ fn main() {
         terms: terms.clone(),
     };
     let mut hand = SignedHand::open(signed_terms.clone()).unwrap();
+    if let Some(totals) = request.preflop_totals {
+        export_preflop(&signed_terms, &keys, totals);
+        return;
+    }
     if let Some(totals) = request.raise_totals {
         let outcomes = totals
             .into_iter()

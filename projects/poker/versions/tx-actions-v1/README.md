@@ -6,9 +6,17 @@
 
 Activate one six-seat preflop fixture with a 2,000 sat big blind and a 10,000 sat stack for seat index 3. After the activation output is fixed, call the 4thg-compiled WASM `raise-to` export with 4,000, 5,873 or 10,000 sat. Each call produces a complete unsigned BSV transaction. The wallet signs each candidate's exact inputs and outputs. The three transactions are competing alternatives spending the same UTXO. Each verification starts from that unspent parent independently.
 
-The Forth lock checks the current actor's native `SIGHASH_ALL|FORKID` authorization and the continuous legal interval 4,000–10,000 sat. It derives the new price, full-raise increment, uncommitted balance and committed chips, authenticates the spending preimage and compares its `hashOutputs` to the single required successor output. The successor commits hand, sequence, street, next actor, aggressor and the four new amounts. All 1,560,000 game satoshis remain in that output and a separate 4,000 sat input pays the fee. The successor retains six-of-six custody for this experiment. A follow-on executable betting branch requires further work.
+The Forth lock checks the current actor's native `SIGHASH_ALL|FORKID` authorization and the continuous legal interval 4,000–10,000 sat. It derives the new price, full-raise increment, uncommitted balance and committed chips, authenticates the spending preimage and compares its `hashOutputs` to the single required successor output. The successor commits hand, sequence, street, next actor, aggressor and the four new amounts. All 1,560,000 game satoshis remain in that output and a separate 4,000 sat input pays the fee. The successor retains six-of-six custody in this original fixture. The subsequent [preflop replay](#funded-preflop-continuation) uses an executable betting successor.
 
 The independently signed #401 action and reducer agree on each accepted state. The replay includes a direct signed attempt on either side of the valid interval, changed successor or balance, extra output, a changed witness amount, wrong actor, a signature that omits output coverage and a transplanted preimage. [Raise receipts and raw candidates](raise.json)
+
+## Funded preflop continuation
+
+The `raise-to` and `call` WASM exports construct complete unsigned BSV transactions from the previous game output and the fee outpoint. The same Forth lock bytecode applies at each betting state and carries a 100-byte state with the hand ID, sequence, phase, actor, last aggressor, full raise, current price and six wagers. Script authenticates the actual prevout and full preimage, checks the acting seat's signature, and uses the authenticated `hashPrevouts` to require one game input followed by one fee input. Each Call raises only the actor's wager to the current price. The full game value stays in the only successor and the fee input contributes the mining fee.
+
+On a common activation outpoint, independently replay raises to 4,000, 5,873 and 10,000 sat. A second hand with a distinct Fund outpoint repeats the 5,873-sat case. Every branch has an opening `RaiseTo` and five `Call` transactions from seat indices 4, 5, 0, 1 and 2. The two blinds contribute only the difference, and the 10,000-sat branch exhausts all six stacks. Each transaction consumes its actual immediate parent and produces the successor state from the independently signed #401 reducer. No quorum signature is required during betting. The last Call enters the Board phase with seat 1 and reaches the fixture's six-of-six handoff. A funded `RevealBoard`, re-raises and voluntary exits require their own continuation paths.
+
+The preflop matrix accepts 28 transactions, including two Fund and two Activate transactions, and rejects 17 mutations. It covers out-of-range raises, wrong or altered calls, wrong hand or earlier price, stale preimages, a third input, altered fee outpoint, premature Board state and a quorum witness during betting. The lock is 1,951 bytes. In the 5,873-sat branch the first Call is 4,394 bytes with a 2,231-byte game unlocking script. Game output is 1,560,000 sat and the fixture's separate fee is 4,000 sat per action. [Preflop receipts and raw transactions](preflop.json)
 
 ## Direct public reveal
 
@@ -35,12 +43,17 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_reveal_script.py "$fixture_bin" "$fixture_dir/reveal.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_preflop_actions.py "$fixture_bin" "$fixture_dir" "$fixture_dir/preflop.json"
 cmp "$fixture_dir/raise.json" projects/poker/versions/tx-actions-v1/raise.json
 cmp "$fixture_dir/reveal.json" projects/poker/versions/tx-actions-v1/reveal.json
+cmp "$fixture_dir/preflop.json" projects/poker/versions/tx-actions-v1/preflop.json
 ```
 
 ## 简体中文
 
-WASM 的 `raise-to` 在同一个已激活出点上构建三笔独立的真实 BSV 加注候选。Script 复算金额边界和后继字段，锁住全部游戏资金，由独立输入付费。后继采用六签托管，继续下注的动态花费路径待实现。
+开局加注的原始夹具在同一个已激活出点上构建三笔独立的 BSV 候选。续局夹具使用相同的锁定代码依次验收 `RaiseTo → Call × 5`。每次跟注只需当前玩家的交易签名和独立费用输入，Script 复算该席投入以及完整后继。两个独立 Fund 出点共回放四条下注分支，包括六席全下。最后一笔跟注到达翻牌前的六签交接出点，带资金的 `RevealBoard` 仍待接入。
 
 独立的开牌夹具用 BSV Script 检完 #404 原始的六份 secp256k1 解密证明，并将声称的公共牌与原密文核对。两组不同证明打开同一张牌，换牌、错牌位或漏席被拒绝。单张完整验牌锁实测 831,359 字节。正式牌局还需绑定经授权的牌堆来源，并验证可接受的脚本及费用预算。BTP／MESA 的传输和 Default 不属于本次离线回放。

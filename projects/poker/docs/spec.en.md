@@ -18,7 +18,7 @@ Give each protocol action a serializable BSV transaction candidate. A funded act
 
 The WASM action prepares a candidate. The wallet signs the exact transaction and the Forth-compiled BSV Script enforces the spend. At transport integration, use BTP's canonical `TXfull` envelope for peer records and MESA's candidate, signature and receipt semantics. Track the exact `TXfull` and `TXclean` identifiers independently if their bytes differ. On-chain progression follows the accepted outpoint. Poker's BTP and MESA profiles require their own interoperability evidence.
 
-The [dynamic RaiseTo and public reveal replay](../versions/tx-actions-v1/README.md) verifies one opening raise and separately checks all six decryption proofs and the claimed public card in BSV Script.
+The [funded preflop replay](../versions/tx-actions-v1/README.md#funded-preflop-continuation) executes an opening raise and five individual Call transactions under a shared stateful lock. The [separate public reveal replay](../versions/tx-actions-v1/README.md#direct-public-reveal) checks all six decryption proofs and the claimed public card in BSV Script.
 
 ## Timeout acceptance
 

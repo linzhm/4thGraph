@@ -27,13 +27,17 @@ TOTALS = (4_000, 5_873, 10_000)
 OUTSIDE = (3_999, 10_001)
 
 
-def run_wasm(cli, source_file, workspace, totals, request):
+def compile_action_wasm(cli, source_file, workspace):
     with TemporaryDirectory(dir=workspace) as directory:
         build = Path(directory) / "raise-action"
         run = subprocess.run([cli, "build", str(source_file), "--kind", "wasm", "--output", str(build)],
                              capture_output=True, text=True)
         check(run.returncode == 0, (run.stdout, run.stderr))
-        code = (build / "contract.wasm").read_bytes()
+        return (build / "contract.wasm").read_bytes()
+
+
+def run_wasm(cli, source_file, workspace, totals, request):
+    code = compile_action_wasm(cli, source_file, workspace)
     store = Store()
     module = Module(store.engine, code)
     exports = Instance(store, module, []).exports(store)

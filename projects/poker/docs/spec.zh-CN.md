@@ -18,7 +18,7 @@
 
 WASM 准备候选，钱包对确切交易签名，Forth 编译得到的 BSV Script 执行花费条件。传输集成使用 BTP 的规范 `TXfull` 承载对端消息，采用 MESA 的候选、签名和回执语义。若 `TXfull` 和 `TXclean` 的字节不同，分别跟踪其 txid。链上推进以实际被接受的出点为准。Poker 的 BTP 和 MESA profile 仍需互操作验收。
 
-[动态 RaiseTo 和公开开牌回放](../versions/tx-actions-v1/README.md)验收一笔临场决定金额的开局加注，并独立验证六份解密证明与所声称的公共牌。
+[带资金的翻牌前回放](../versions/tx-actions-v1/README.md#funded-preflop-continuation)使用同一套状态锁执行临场加注及随后五笔跟注。[独立开牌回放](../versions/tx-actions-v1/README.md#direct-public-reveal)由 BSV Script 验证六份解密证明与所声称的公共牌。
 
 ## 超时验收
 
