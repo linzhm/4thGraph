@@ -10,6 +10,8 @@
 
 [已归档的参考基线](baseline.md)保留了交接文档及由 Python 生成 Script 的实验。实测证据包括 `evidence/e02-covenant-regtest.json`、`evidence/fee-covenant-regtest.json` 和 `evidence/e02-late-parent-regtest.json`，由 `evidence/SHA256SUMS` 固定。这些是已有的参考结果。首轮带资金回放后，把选定的 4thGraph 源码、编译器版本、输出字节及新对照结果纳入本项目版本目录。
 
+[Forth E02 节点回执](../versions/e02-forth-regtest/README.md)记录了固定资金回放、无效证明拒绝和独立费用对照。下列计时验收单独进行。
+
 ## 超时验收
 
 参考节点曾把迟到的 Fold 和已到期的 Default 收录在同一区块。保留这条轨迹作为回归场景。要闭合超时归责，协议须能认证义务起点，并在前序交易迟到确认时仍给下一责任人保留可用响应窗口。计时机制待定期间，固定 E02 的带资金回放可独立验收。

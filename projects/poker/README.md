@@ -31,4 +31,4 @@ python3 tools/project_readme.py poker --check
 PYTHONPATH=src:. python3 projects/poker/reference/check_default_deduction.py
 ```
 
-The second command compiles and evaluates the deduction fragment on the host, including the E01 and E02 amounts. The first funded 4thGraph replay remains open. [Version catalog](versions/index.json)
+The second command compiles and evaluates the deduction fragment on the host, including the E01 and E02 amounts. The fixed funded E02 replay separately runs on a BSV node. [E02 node replay](versions/e02-forth-regtest/README.md)

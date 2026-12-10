@@ -10,6 +10,8 @@ Reproduce the existing three-seat E02 trace on BSV regtest. A valid `FoldAndRele
 
 [The archived reference baseline](baseline.md) preserves the handoff and the Python-generated node experiments. It includes the original E02 covenant, fee sponsorship, and late-parent receipts and their SHA-256 manifest. Archive the selected 4thGraph source, compiler version, Script bytes and new comparison results alongside the first funded 4thGraph replay.
 
+The [Forth E02 regtest receipt](../versions/e02-forth-regtest/README.md) records the fixed funded replay, proof failures, and separate fee control. The timing gate below remains independent.
+
 ## Timeout acceptance
 
 The reference node mined a late Fold and its already-mature Default in the same block. Preserve this trace as a regression case. Closing timeout attribution requires an authenticated start for the duty and a usable response window when its predecessor confirms late. A funded fixed E02 replay can be reviewed independently while the clock design remains open.
