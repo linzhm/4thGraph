@@ -2,6 +2,15 @@
   "issue": 405,
   "profile": "precommitted-six-seat-fixture-v1",
   "4thgraph": "0.2.7",
+  "execution": {
+    "compile": "4thg build --request -",
+    "verify": "4thg validate-spend -",
+    "rules": "BSV post-Genesis and post-Chronicle Script consensus at supplied heights"
+  },
+  "forth_source_sha256": {
+    "settlement-actor.fth": "dbf23cdb380e3bd9f5f3a03218899db76aa8aa4f8568a476e4596c9ff8a0c98b",
+    "e02-covenant.fth": "3edbf21119a8bee26f28da7f665404b208053e1a476832e1fed6b44b31c699f7"
+  },
   "hands": [
     {
       "deck": "3feac24208d82edd8191fa23a29c10d16470add2a7c81a9b8280fc1a2f17ee40",
@@ -781,23 +790,24 @@
   },
   "cases": {
     "a/fund": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "276e4b819b23ff4b97ef071a87468c72ba1c209f11f1aa6fdd3bd31327f34093",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "aa92c473459b7dd94b1087f2ce8e345f56598e2a9c777d7a8875d8fd0a563968"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1001,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "276e4b819b23ff4b97ef071a87468c72ba1c209f11f1aa6fdd3bd31327f34093",
       "utxo_heights": [
         1000
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 267,
       "witness_bytes": [
         0
@@ -817,23 +827,24 @@
       ]
     },
     "a/activate": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "276e4b819b23ff4b97ef071a87468c72ba1c209f11f1aa6fdd3bd31327f34093"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1002,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c",
       "utxo_heights": [
         1001
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 1588,
       "witness_bytes": [
         438
@@ -853,23 +864,24 @@
       ]
     },
     "a/01-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "ea0d6cbd4ca8636ebde1b8a163582ea50020eefea0a3b8bb9290b915cc51a276",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "ea0d6cbd4ca8636ebde1b8a163582ea50020eefea0a3b8bb9290b915cc51a276",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 5229,
       "witness_bytes": [
         4045
@@ -891,23 +903,24 @@
       ]
     },
     "a/02-call": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "db112b8571a42d160610d6a945f928f9f3414fe9b361963e5bd83081a8076da4",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "ea0d6cbd4ca8636ebde1b8a163582ea50020eefea0a3b8bb9290b915cc51a276"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1004,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "db112b8571a42d160610d6a945f928f9f3414fe9b361963e5bd83081a8076da4",
       "utxo_heights": [
         1003
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3514,
       "witness_bytes": [
         2364
@@ -927,23 +940,24 @@
       ]
     },
     "a/03-call": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "2ca5aebaa26eaae6cc30fbfed6981b97bfbe2cc39d112c8c8023b83783683517",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "db112b8571a42d160610d6a945f928f9f3414fe9b361963e5bd83081a8076da4"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1005,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "2ca5aebaa26eaae6cc30fbfed6981b97bfbe2cc39d112c8c8023b83783683517",
       "utxo_heights": [
         1004
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3515,
       "witness_bytes": [
         2365
@@ -963,23 +977,24 @@
       ]
     },
     "a/04-call": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "e52b977c03e51335bd12906159253407fa7da95100b2af5a40d2096488616138",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "2ca5aebaa26eaae6cc30fbfed6981b97bfbe2cc39d112c8c8023b83783683517"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1006,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "e52b977c03e51335bd12906159253407fa7da95100b2af5a40d2096488616138",
       "utxo_heights": [
         1005
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3514,
       "witness_bytes": [
         2364
@@ -999,23 +1014,24 @@
       ]
     },
     "a/05-call": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "3babfc1bb8c1d1d42524f47978d4ea76c42d6fb45aca9d077bc49f2b06054b19",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "e52b977c03e51335bd12906159253407fa7da95100b2af5a40d2096488616138"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1007,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "3babfc1bb8c1d1d42524f47978d4ea76c42d6fb45aca9d077bc49f2b06054b19",
       "utxo_heights": [
         1006
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3515,
       "witness_bytes": [
         2365
@@ -1035,23 +1051,24 @@
       ]
     },
     "a/06-check": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "1fc7e7b753c56eccf3fed086e39f03bffa42eb092ecde9c1b42a7bf43ada3d0f",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "3babfc1bb8c1d1d42524f47978d4ea76c42d6fb45aca9d077bc49f2b06054b19"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1008,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "1fc7e7b753c56eccf3fed086e39f03bffa42eb092ecde9c1b42a7bf43ada3d0f",
       "utxo_heights": [
         1007
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3518,
       "witness_bytes": [
         2368
@@ -1071,23 +1088,24 @@
       ]
     },
     "a/07-reveal_board": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "49c41a891f82d3b4d5757f73bcff3d83f99c422d091f91d81303b2aeb18e3e41",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "1fc7e7b753c56eccf3fed086e39f03bffa42eb092ecde9c1b42a7bf43ada3d0f"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1009,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "49c41a891f82d3b4d5757f73bcff3d83f99c422d091f91d81303b2aeb18e3e41",
       "utxo_heights": [
         1008
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 12038,
       "witness_bytes": [
         10888
@@ -1107,23 +1125,24 @@
       ]
     },
     "a/08-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "8a5c36b615e62699f61286e6edf7fcc563249b1f59a9f7feb4dc7195d88da0ca",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "49c41a891f82d3b4d5757f73bcff3d83f99c422d091f91d81303b2aeb18e3e41"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1010,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "8a5c36b615e62699f61286e6edf7fcc563249b1f59a9f7feb4dc7195d88da0ca",
       "utxo_heights": [
         1009
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 4380,
       "witness_bytes": [
         3196
@@ -1145,23 +1164,24 @@
       ]
     },
     "a/09-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "26497264b511e0f1e9ebaa77a913187f5cc140dc6ff881ca84088b5b7971e443",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "8a5c36b615e62699f61286e6edf7fcc563249b1f59a9f7feb4dc7195d88da0ca"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1011,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "26497264b511e0f1e9ebaa77a913187f5cc140dc6ff881ca84088b5b7971e443",
       "utxo_heights": [
         1010
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 4378,
       "witness_bytes": [
         3194
@@ -1183,23 +1203,24 @@
       ]
     },
     "a/10-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "b99e71a7dab64a2c41b16ad7c2430612ae6cd4b7206880bb1e5e48c8a61f5870",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "26497264b511e0f1e9ebaa77a913187f5cc140dc6ff881ca84088b5b7971e443"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1012,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "b99e71a7dab64a2c41b16ad7c2430612ae6cd4b7206880bb1e5e48c8a61f5870",
       "utxo_heights": [
         1011
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 4382,
       "witness_bytes": [
         3198
@@ -1221,23 +1242,24 @@
       ]
     },
     "a/11-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "d1f42988030822b2044594d5aefd37b45cd82c0e772a93441aaeed7e45636695",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "b99e71a7dab64a2c41b16ad7c2430612ae6cd4b7206880bb1e5e48c8a61f5870"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1013,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "d1f42988030822b2044594d5aefd37b45cd82c0e772a93441aaeed7e45636695",
       "utxo_heights": [
         1012
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 4347,
       "witness_bytes": [
         3198
@@ -1259,25 +1281,26 @@
       ]
     },
     "a/12-settle": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "5fff0eff15c0f12c022e2076023495655118a12d58af081dd7bc9a70755b5590",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "092befec7e3d0651eea0ac29616f13f53f81d175336415df12c0ed3285cdd0b6",
         "d1f42988030822b2044594d5aefd37b45cd82c0e772a93441aaeed7e45636695"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1014,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "5fff0eff15c0f12c022e2076023495655118a12d58af081dd7bc9a70755b5590",
       "utxo_heights": [
         1013,
         1000
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 2418,
       "witness_bytes": [
         2183,
@@ -1300,23 +1323,24 @@
       ]
     },
     "b/fund": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "530593ade0f50701c0106f4ac364955330167c386ec2fabafdafd3c4f0950890",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "3374c98974ea4807e72d4323af458e325167ac8a7999e600bc9e942470a0c372"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1001,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "530593ade0f50701c0106f4ac364955330167c386ec2fabafdafd3c4f0950890",
       "utxo_heights": [
         1000
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 267,
       "witness_bytes": [
         0
@@ -1336,23 +1360,24 @@
       ]
     },
     "b/activate": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "b0a1541c510d638d5560952bb2594b4dea94278cab2b7c997328761c136126b7",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "530593ade0f50701c0106f4ac364955330167c386ec2fabafdafd3c4f0950890"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1002,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "b0a1541c510d638d5560952bb2594b4dea94278cab2b7c997328761c136126b7",
       "utxo_heights": [
         1001
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 1587,
       "witness_bytes": [
         437
@@ -1372,23 +1397,24 @@
       ]
     },
     "b/01-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "4c826c292ab191d5d7a8bef8273d8fdcdea3b62c8237f5ababe33ce7d53cc65a",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "b0a1541c510d638d5560952bb2594b4dea94278cab2b7c997328761c136126b7"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "4c826c292ab191d5d7a8bef8273d8fdcdea3b62c8237f5ababe33ce7d53cc65a",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 5229,
       "witness_bytes": [
         4045
@@ -1410,23 +1436,24 @@
       ]
     },
     "b/02-call": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "6d1efd29016a09c9ded21de10367489b836f0a14b4f99422db4bbf0b7d6a1f03",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "4c826c292ab191d5d7a8bef8273d8fdcdea3b62c8237f5ababe33ce7d53cc65a"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1004,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "6d1efd29016a09c9ded21de10367489b836f0a14b4f99422db4bbf0b7d6a1f03",
       "utxo_heights": [
         1003
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3514,
       "witness_bytes": [
         2364
@@ -1446,23 +1473,24 @@
       ]
     },
     "b/03-call": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "238e8d30a996b7d2dbcfff1f59945c5fd9d4535872fdd7aae8a7c7f0377cd793",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "6d1efd29016a09c9ded21de10367489b836f0a14b4f99422db4bbf0b7d6a1f03"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1005,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "238e8d30a996b7d2dbcfff1f59945c5fd9d4535872fdd7aae8a7c7f0377cd793",
       "utxo_heights": [
         1004
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3515,
       "witness_bytes": [
         2365
@@ -1482,23 +1510,24 @@
       ]
     },
     "b/04-call": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "ff44506180619b1e30f5f66240f3035e82aac7b421d9a65a4bf333fdfda8df19",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "238e8d30a996b7d2dbcfff1f59945c5fd9d4535872fdd7aae8a7c7f0377cd793"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1006,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "ff44506180619b1e30f5f66240f3035e82aac7b421d9a65a4bf333fdfda8df19",
       "utxo_heights": [
         1005
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3515,
       "witness_bytes": [
         2365
@@ -1518,23 +1547,24 @@
       ]
     },
     "b/05-call": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "061efd7a8eafbc1b59630f263c0893b179bc801e8d7bfa939d0db96ba6637c2e",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "ff44506180619b1e30f5f66240f3035e82aac7b421d9a65a4bf333fdfda8df19"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1007,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "061efd7a8eafbc1b59630f263c0893b179bc801e8d7bfa939d0db96ba6637c2e",
       "utxo_heights": [
         1006
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3514,
       "witness_bytes": [
         2364
@@ -1554,23 +1584,24 @@
       ]
     },
     "b/06-check": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "86b21fa34b7bfe4b72575365f3f56814a913a8d8fddd23b755d371c182f1fa4b",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "061efd7a8eafbc1b59630f263c0893b179bc801e8d7bfa939d0db96ba6637c2e"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1008,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "86b21fa34b7bfe4b72575365f3f56814a913a8d8fddd23b755d371c182f1fa4b",
       "utxo_heights": [
         1007
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 3517,
       "witness_bytes": [
         2367
@@ -1590,23 +1621,24 @@
       ]
     },
     "b/07-reveal_board": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "62c0f971a1c4c1d3414f25353387259b640b447bf44a5f9952c8775d28114d11",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "86b21fa34b7bfe4b72575365f3f56814a913a8d8fddd23b755d371c182f1fa4b"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1009,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "62c0f971a1c4c1d3414f25353387259b640b447bf44a5f9952c8775d28114d11",
       "utxo_heights": [
         1008
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 12042,
       "witness_bytes": [
         10892
@@ -1626,23 +1658,24 @@
       ]
     },
     "b/08-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "26eccfb2c604e495ac5d049e168a264323bc2339e7a1a5c538968da29af53c54",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "62c0f971a1c4c1d3414f25353387259b640b447bf44a5f9952c8775d28114d11"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1010,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "26eccfb2c604e495ac5d049e168a264323bc2339e7a1a5c538968da29af53c54",
       "utxo_heights": [
         1009
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 4379,
       "witness_bytes": [
         3195
@@ -1664,23 +1697,24 @@
       ]
     },
     "b/09-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "5a7c1963dfe36279f0fcf3e74566cebc8b7d866e0cc319f11353779ed1389ae2",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "26eccfb2c604e495ac5d049e168a264323bc2339e7a1a5c538968da29af53c54"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1011,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "5a7c1963dfe36279f0fcf3e74566cebc8b7d866e0cc319f11353779ed1389ae2",
       "utxo_heights": [
         1010
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 4378,
       "witness_bytes": [
         3194
@@ -1702,23 +1736,24 @@
       ]
     },
     "b/10-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "5150e62c0688f3b8188306bb8edd43e42d040f32d87d895f74f886a519c853cd",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "5a7c1963dfe36279f0fcf3e74566cebc8b7d866e0cc319f11353779ed1389ae2"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1012,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "5150e62c0688f3b8188306bb8edd43e42d040f32d87d895f74f886a519c853cd",
       "utxo_heights": [
         1011
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 4381,
       "witness_bytes": [
         3197
@@ -1740,23 +1775,24 @@
       ]
     },
     "b/11-fold_and_release": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "fd3e4dbe85a9bf37b6fc503f6fd0f1a919158516a4d52695a2f15a1e71f81941",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "5150e62c0688f3b8188306bb8edd43e42d040f32d87d895f74f886a519c853cd"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1013,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "fd3e4dbe85a9bf37b6fc503f6fd0f1a919158516a4d52695a2f15a1e71f81941",
       "utxo_heights": [
         1012
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 4346,
       "witness_bytes": [
         3197
@@ -1778,25 +1814,26 @@
       ]
     },
     "b/12-settle": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "1b83742b740a70182d7783a3402b0e5b20ff8a402a0c5d584f48f3baf0bbf539",
+      "activation_height": 2,
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "d090dacad20e25241f7c54855a01dc4be7deff45fc79bc12b90659ec4a613ee8",
         "fd3e4dbe85a9bf37b6fc503f6fd0f1a919158516a4d52695a2f15a1e71f81941"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1014,
-      "activation_height": 2,
+      "status": "accepted",
+      "txid": "1b83742b740a70182d7783a3402b0e5b20ff8a402a0c5d584f48f3baf0bbf539",
       "utxo_heights": [
         1013,
         1000
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "accepted",
+      "cli_exit_code": 0,
       "bytes": 2417,
       "witness_bytes": [
         2183,
@@ -1819,24 +1856,25 @@
       ]
     },
     "negative/different_hand": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "36726ecf09300986ae215b9f223028dcfa2f91bbf1f9b0b442c5ce8e46ae5455",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "36726ecf09300986ae215b9f223028dcfa2f91bbf1f9b0b442c5ce8e46ae5455",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 5229,
       "witness_bytes": [
         4045
@@ -1858,24 +1896,25 @@
       ]
     },
     "negative/changed_prior_state": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "71edb707824113894aa8cd7600a078ecfd8a957010d80d8fa5b194a10f03b030",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "71edb707824113894aa8cd7600a078ecfd8a957010d80d8fa5b194a10f03b030",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 5229,
       "witness_bytes": [
         4045
@@ -1897,24 +1936,25 @@
       ]
     },
     "negative/changed_sequence": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "3da2f4be785d85db7f926d1b1122453fabcf089d242b56c3dc4308256b49a639",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "3da2f4be785d85db7f926d1b1122453fabcf089d242b56c3dc4308256b49a639",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 5230,
       "witness_bytes": [
         4046
@@ -1936,24 +1976,25 @@
       ]
     },
     "negative/changed_action_signature": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "e1bb26fe203575dd3932bc929d46b267c9ef1fbb1e8728d91ff7ba3433e0a218",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "e1bb26fe203575dd3932bc929d46b267c9ef1fbb1e8728d91ff7ba3433e0a218",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 5229,
       "witness_bytes": [
         4045
@@ -1975,24 +2016,25 @@
       ]
     },
     "negative/missing_exit_evidence": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "730911f7c59b434189e3dd58f93624435c9d94de20e3f74981eae621c2449e21",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "730911f7c59b434189e3dd58f93624435c9d94de20e3f74981eae621c2449e21",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 3851,
       "witness_bytes": [
         2667
@@ -2014,24 +2056,25 @@
       ]
     },
     "negative/changed_exit_evidence": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "9951dfc0fad7099d0bad6feb004ab0df7fc817b0d851855425438d84635df671",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "9951dfc0fad7099d0bad6feb004ab0df7fc817b0d851855425438d84635df671",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 5229,
       "witness_bytes": [
         4045
@@ -2053,24 +2096,25 @@
       ]
     },
     "negative/changed_successor_hash": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "b1726a2fd931f9e32a609bb068527cbc6eb5131919e5311c772a385e45d0cb4f",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "b1726a2fd931f9e32a609bb068527cbc6eb5131919e5311c772a385e45d0cb4f",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 5229,
       "witness_bytes": [
         4045
@@ -2092,24 +2136,25 @@
       ]
     },
     "negative/changed_successor_script": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "44597527b4a7b7570a08b895676e955b3569ed7c71795363cc79e04555e99fac",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "44597527b4a7b7570a08b895676e955b3569ed7c71795363cc79e04555e99fac",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 4142,
       "witness_bytes": [
         4045
@@ -2131,24 +2176,25 @@
       ]
     },
     "negative/changed_refund_script": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "443b734314693a430bbd136879ebe3a47371c0dc48fa8752f99a0d52106e69ae",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "443b734314693a430bbd136879ebe3a47371c0dc48fa8752f99a0d52106e69ae",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 5229,
       "witness_bytes": [
         4045
@@ -2170,24 +2216,25 @@
       ]
     },
     "negative/changed_refund_amount": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "79d47d11b93908b84b4bcc5bd5b40aa1775965945d083f197e6f2c1a7e7e7856",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "79d47d11b93908b84b4bcc5bd5b40aa1775965945d083f197e6f2c1a7e7e7856",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 5228,
       "witness_bytes": [
         4044
@@ -2209,24 +2256,25 @@
       ]
     },
     "negative/wrong_native_actor": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "c9769f2e5055644b126e3bfd168c6d80a40c6ec58704fd6d2533438a7f5d550e",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_CHECKSIGVERIFY failed`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "c9769f2e5055644b126e3bfd168c6d80a40c6ec58704fd6d2533438a7f5d550e",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_CHECKSIGVERIFY failed`",
+      "cli_exit_code": 3,
       "bytes": 5228,
       "witness_bytes": [
         4044
@@ -2248,24 +2296,25 @@
       ]
     },
     "negative/transplanted_preimage": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "f976d8fff0448b98a24df3d06d8109ea9ea70b2920b57fcea2955a04de0377e3",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_CHECKSIGVERIFY failed`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "588480438e204d2d93359e4be82d51fabff0e8890dcfb42ef800b5c820cd449c"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1003,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "f976d8fff0448b98a24df3d06d8109ea9ea70b2920b57fcea2955a04de0377e3",
       "utxo_heights": [
         1002
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_CHECKSIGVERIFY failed`",
+      "cli_exit_code": 3,
       "bytes": 4142,
       "witness_bytes": [
         4045
@@ -2287,26 +2336,27 @@
       ]
     },
     "negative/sponsor_cannot_add_change": {
-      "schema": "4thgraph.spend-validation/1",
-      "scope": "input-scripts-at-supplied-heights",
-      "txid": "fdd6e4238cbb1785e3263361cb6cd1caaf5bbbfcaea6e498fa5c86e4e3ffa04d",
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
       "parent_txids": [
         "092befec7e3d0651eea0ac29616f13f53f81d175336415df12c0ed3285cdd0b6",
         "d1f42988030822b2044594d5aefd37b45cd82c0e772a93441aaeed7e45636695"
       ],
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
       "spend_height": 1014,
-      "activation_height": 2,
+      "status": "rejected",
+      "txid": "fdd6e4238cbb1785e3263361cb6cd1caaf5bbbfcaea6e498fa5c86e4e3ffa04d",
       "utxo_heights": [
         1013,
         1000
       ],
-      "engine": {
-        "name": "chain-gang",
-        "version": "0.13.2",
-        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
-      },
-      "status": "rejected",
-      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+      "cli_exit_code": 3,
       "bytes": 2452,
       "witness_bytes": [
         2183,

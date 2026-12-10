@@ -5,19 +5,18 @@ from dataclasses import dataclass, replace
 from hashlib import sha256
 import json
 from pathlib import Path
+import struct
 import subprocess
 from time import perf_counter
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 
-from fourthgraph.bsv.script import number, push
-from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
+from fourthgraph.bsv.script import push
+from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA
 from fourthgraph.bsv.transaction import Input, Output, Transaction, hash256, preimage_all
 
-from replay_e02_forth import (
-    PROJECT, PROJECT_VERSION, ScriptBuilder, e02_covenant, locking_script, template_guard,
-)
+from replay_e02_forth import BUILD_INPUTS, PROJECT, PROJECT_VERSION, e02_covenant
 from setup_race import ORDER, check, p2pkh, pubkey
 
 SEATS = 6
@@ -27,6 +26,7 @@ SIGNED_SEQUENCE = e02_covenant.SEQUENCE
 SOURCE = PROJECT / "forth" / "settlement-actor.fth"
 SCRIPT_EQUAL = "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
 SCRIPT_SIGNATURE = "Error evaluating the script `OP_CHECKSIGVERIFY failed`"
+BSV_CHRONICLE_FIXTURE_HEIGHT = 2
 
 
 def test_key(value):
@@ -50,6 +50,23 @@ def event_bytes(plan, step):
                        "deck": plan["deck"], "step": step}, separators=(",", ":")).encode()
 
 
+def compile_script(cli, entry, public_keys, **bindings):
+    inputs = {
+        **BUILD_INPUTS,
+        **{f"seat-{seat}-key": key for seat, key in enumerate(public_keys)},
+        "action-key": public_keys[0],
+        **bindings,
+    }
+    request = {
+        "schema": "4thgraph.build-request/1", "source": str(SOURCE),
+        "kind": "script-builder", "entry": entry,
+        "bindings": {name: value.hex() for name, value in inputs.items()},
+    }
+    run = subprocess.run([cli, "build", "--request", "-"], input=json.dumps(request), text=True, capture_output=True)
+    check(run.returncode == 0, (entry, run.stdout, run.stderr))
+    return bytes.fromhex(json.loads(run.stdout)["artifact"]["script_hex"])
+
+
 @dataclass(frozen=True)
 class StepLock:
     amount: int
@@ -60,7 +77,7 @@ class StepLock:
     actor: int | None
 
 
-def compile_plan(plan, payee_scripts, keys):
+def compile_plan(cli, plan, payee_scripts, public_keys):
     pending = None
     result = []
     for step in reversed(plan["steps"]):
@@ -72,14 +89,18 @@ def compile_plan(plan, payee_scripts, keys):
             check(after_sats == pending.amount, "rules and transaction successor values differ")
         outputs = ((Output(after_sats, pending.lock),) if pending else ()) + paid
         amount = after_sats + sum(output.value for output in paid)
-        guard = template_guard(amount, tuple((output.value, output.script) for output in outputs), 0)
         package = event_bytes(plan, step)
         actor = step["action"]["seat"]
-        prefix = b""
+        tail = (struct.pack("<QI", amount, SIGNED_SEQUENCE)
+                + hash256(b"".join(output.serialize() for output in outputs))
+                + struct.pack("<II", 0, e02_covenant.SIGHASH))
+        bindings = {"template-tail": tail, "event-hash": sha256(package).digest()}
         if actor is not None:
-            builder = ScriptBuilder.from_file(SOURCE, bindings={"action-key": pubkey(keys[actor])})
-            prefix = builder.emit("settlement-actor")
-        lock = prefix + locking_script(package, guard)
+            bindings["action-key"] = public_keys[actor]
+        guard = compile_script(cli, "poker-template-guard", public_keys, **bindings)
+        entry = "settlement-committed" if actor is None else "settlement-committed-actor"
+        lock = compile_script(cli, entry, public_keys, **bindings)
+        check(lock.endswith(b"\xab" + guard), "unexpected BIP143 scriptCode fragment")
         pending = StepLock(amount, lock, guard, outputs, package, actor)
         result.append(pending)
     return list(reversed(result))
@@ -104,7 +125,8 @@ def signed_step(parent, step, keys, *, sponsor=None, package=None, outputs=None,
 
 
 class Receipt:
-    def __init__(self):
+    def __init__(self, cli):
+        self.cli = cli
         self.raw = {}
         self.cases = {}
         self.times_ms = []
@@ -117,15 +139,19 @@ class Receipt:
             "schema": REQUEST_SCHEMA, "transaction_hex": self.raw[spend.txid()],
             "parents": [self.raw[tx.txid()] for tx, _ in parents],
             "utxo_heights": [by_txid[item.txid][1] for item in spend.inputs],
-            "spend_height": height, "activation_height": 2,
+            "spend_height": height, "activation_height": BSV_CHRONICLE_FIXTURE_HEIGHT,
         }
         start = perf_counter()
-        result = validate_spend(request)
+        run = subprocess.run([self.cli, "validate-spend", "-"], input=json.dumps(request),
+                             text=True, capture_output=True)
         self.times_ms.append((perf_counter() - start) * 1000)
+        expected_exit = {"accepted": 0, "rejected": 3}[expected]
+        check(run.returncode == expected_exit, (label, run.returncode, run.stdout, run.stderr))
+        result = json.loads(run.stdout)
         check((result["status"], result.get("diagnostic")) == (expected, diagnostic), (label, result))
         prevouts = [by_txid[item.txid][0].outputs[item.vout] for item in spend.inputs]
         self.cases[label] = {
-            **result, "bytes": len(spend.serialize()),
+            **result, "cli_exit_code": run.returncode, "bytes": len(spend.serialize()),
             "witness_bytes": [len(item.script) for item in spend.inputs],
             "input_lock_bytes": [len(output.script) for output in prevouts],
             "input_outpoints": [f"{item.txid[::-1].hex()}:{item.vout}" for item in spend.inputs],
@@ -140,14 +166,15 @@ def source(name, value, script):
 
 
 def build_hand(executable, marker, receipt, keys):
+    public_keys = tuple(pubkey(key) for key in keys)
     payee_scripts = tuple(p2pkh(key) for key in keys)
-    funds_lock = number(SEATS) + b"".join(push(pubkey(key)) for key in keys) + number(SEATS) + b"\xae"
+    funds_lock = compile_script(receipt.cli, "settlement-fund", public_keys)
     seed = source(f"public fixture funding source {marker}", STAKE, b"\x51")
     fund = Transaction((Input(seed.txid_wire(), 0),), (Output(STAKE, funds_lock),))
     receipt.check(f"{marker}/fund", fund, [(seed, 1000)], 1001)
     request = {"fund_txid": fund.txid(), "payout_scripts": [script.hex() for script in payee_scripts]}
     plan = run_plan(executable, request)
-    locks = compile_plan(plan, payee_scripts, keys)
+    locks = compile_plan(receipt.cli, plan, payee_scripts, public_keys)
     check(locks[0].amount == STAKE, "activation must preserve game money")
     start = Transaction((Input(fund.txid_wire(), 0),), (Output(STAKE, locks[0].lock),))
     preimage = preimage_all(start, 0, STAKE, funds_lock)
@@ -230,8 +257,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("planner", type=Path)
     parser.add_argument("receipt", type=Path)
+    parser.add_argument("--4thg", default="4thg", dest="compiler", help="4thGraph command-line executable")
     args = parser.parse_args()
-    receipt = Receipt()
+    receipt = Receipt(args.compiler)
     keys = tuple(test_key(index + 10) for index in range(SEATS))
     hands = [build_hand(args.planner.resolve(), label, receipt, keys) for label in ("a", "b")]
     check(hands[0][0]["hand_id"] != hands[1][0]["hand_id"], "actual Fund outpoints must bind distinct hands")
@@ -239,11 +267,17 @@ def main():
     reject_mutations(receipt, *hands, keys)
     report = {
         "issue": 405, "profile": "precommitted-six-seat-fixture-v1", "4thgraph": PROJECT_VERSION,
+        "execution": {"compile": "4thg build --request -", "verify": "4thg validate-spend -",
+                      "rules": "BSV post-Genesis and post-Chronicle Script consensus at supplied heights"},
+        "forth_source_sha256": {
+            name: sha256((SOURCE.parent / name).read_bytes()).hexdigest()
+            for name in ("settlement-actor.fth", "e02-covenant.fth")
+        },
         "hands": [dict(hand[0], total_paid_sats=hand[4]) for hand in hands],
         "raw_by_txid": receipt.raw, "cases": receipt.cases,
     }
     args.receipt.write_text(json.dumps(report, indent=2) + "\n")
-    print(f"{len(receipt.cases)} full-input cases, total chain-gang replay {sum(receipt.times_ms):.1f} ms")
+    print(f"{len(receipt.cases)} full-input cases, including {sum(receipt.times_ms):.1f} ms for 4thg validation calls")
 
 
 if __name__ == "__main__":
