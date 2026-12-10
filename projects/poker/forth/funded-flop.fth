@@ -6,14 +6,19 @@ bytes-param: flop-deck 32 ;
 bytes-param: flop-contexts 576 ;
 bytes-param: flop-cipher-points 483 ;
 
-: flop-assert-output ( script -- script )
-    ( Authenticated preimage next-lock -> nothing. Require one exact full-value successor. )
+: flop-serialize-output ( script -- script )
     op-size pels-script-size op-swap op-cat
-    preflop-amount-sequence 0 8 bytes-slice bsv-push op-swap op-cat op-hash256
+    preflop-amount-sequence 0 8 bytes-slice bsv-push op-swap op-cat ;
+
+: flop-assert-output-hash ( script -- script )
+    ( Authenticated preimage hashOutputs -> nothing. )
     op-swap op-size 52 bsv-num op-sub op-split op-nip pels-assert-all
     op-dup 44 4 preflop-field bytes-hex 00000000 bsv-push op-equalverify
     op-dup 0 12 preflop-field preflop-amount-sequence bsv-push op-equalverify
     pels-save-output-hash op-drop op-fromaltstack op-equalverify ;
+
+: flop-assert-output ( script -- script )
+    flop-serialize-output op-hash256 flop-assert-output-hash ;
 
 bsv-effect: preflop-funded-lock -- script ;
 : preflop-funded-lock
@@ -79,14 +84,8 @@ bsv-effect: preflop-funded-lock -- script ;
 bsv-effect: flop-betting-template -- script ;
 : flop-betting-template bsv-empty flop-betting-code ;
 
-bsv-effect: flop-guard -- script ;
-: flop-guard
-    ( verified-cards actor-signature fee-outpoint preimage state -> success )
-    bsv-empty op-3 op-roll preflop-authorize
-    op-2swap op-rot op-rot op-swap
-    op-3 op-pick poker-preimage-check preflop-assert-inputs
-    op-over flop-distinct
-
+: flop-successor-lock ( script -- script )
+    ( Three verified card bytes and the preflop state -> next-lock. )
     ( Snapshot, committed deck, sequence/street/phase/actor, three card bytes. )
     flop-deck bsv-push op-cat
     op-dup 44 8 preflop-field script-le-unsigned 10000 bsv-num op-numequal op-if
@@ -96,8 +95,15 @@ bsv-effect: flop-guard -- script ;
     op-endif
     op-cat op-swap op-cat
     bytes-hex 4c8b bsv-push op-swap op-cat
-    flop-betting-template script>bytes bsv-push op-cat
-    flop-assert-output op-1 ;
+    flop-betting-template script>bytes bsv-push op-cat ;
+
+bsv-effect: flop-guard -- script ;
+: flop-guard
+    ( verified-cards actor-signature fee-outpoint preimage state -> success )
+    bsv-empty op-3 op-roll preflop-authorize
+    op-2swap op-rot op-rot op-swap
+    op-3 op-pick poker-preimage-check preflop-assert-inputs
+    op-over flop-distinct flop-successor-lock flop-assert-output op-1 ;
 
 bsv-effect: flop-template -- script ;
 : flop-template

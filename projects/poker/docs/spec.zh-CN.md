@@ -2,7 +2,9 @@
 
 [English](spec.en.md) · [Poker](../README.zh-CN.md) · [德州扑克术语](../CONTEXT.md)
 
-4thGraph 维护 [Poker 客户端](product.zh-CN.md)的 BSV 花费条件和带资金回放。验证关系用 Forth 表达，交易依赖在工具链支持的范围内用 CPN 描述。德扑规则、玩家私有状态、洗牌协调和消息传输由应用负责。产品目标仍为六人 mental poker，每位玩家参与联合解密。
+Poker 以 Forth 为唯一实现源。洗牌、发牌、下注、摊牌、主池与边池分配，以及结算交易构造均用 Forth 编写，由 4thg 编译为 WASM。[Poker 客户端](product.zh-CN.md)运行 WASM 计算状态并构造待签的 BSV 交易，负责本地私有状态、钱包签名和消息传输。链上花费条件同样由 4thg 将 Forth 编译成 BSV Script。结算锁从已承诺的牌局状态独立算出各席应收金额，并核验结算交易的付款输出和收款人。产品目标仍为六人 mental poker，每位牌手参与联合解密。
+
+迁移期间，现有 Rust 和 Python 实现提供参考向量。[本轮验收向量](../versions/tx-actions-v1/README.md)覆盖已有的 Forth 动作和结算路径。洗牌证明生成、私密发牌和其余下注动作仍待迁移。
 
 ## 首个合约候选
 
@@ -20,7 +22,9 @@ WASM 准备候选，钱包对确切交易签名，Forth 编译得到的 BSV Scri
 
 [带资金的翻牌前回放](../versions/tx-actions-v1/README.md#funded-preflop-continuation)使用同一套状态锁执行开池加注及随后五笔跟注。[独立公共牌验证](../versions/tx-actions-v1/README.md#direct-public-reveal)由 BSV Script 核对六份解密证明与所声称的公共牌。
 
-[带资金的翻牌回放](../versions/tx-actions-v1/README.md#funded-flop-and-flop-betting)消费最后一次跟注的实际出点，为三张翻牌分别校验六份解密证明，再消费后继出点验收翻牌圈的过牌交易。
+[拆分证明输入的翻牌回放](../versions/tx-actions-v1/README.md#sharded-flop-proofs)在同一笔翻牌交易中花费最后一次跟注的实际出点及全部指定的证明出点，为三张翻牌分别校验六份解密证明，再消费后继出点验收翻牌圈的过牌交易。
+
+[边池结算回放](../versions/tx-actions-v1/README.md#forth-wasm-showdown-settlement)用 Forth WASM 判定摊牌排名、分配底池并构造付款交易。Forth 编译的 BSV Script 从夹具已经承诺的摊牌排名推导应收金额，再核验付款输出。
 
 ## 超时验收
 

@@ -2,7 +2,9 @@
 
 [简体中文](spec.zh-CN.md) · [Poker](../README.md) · [Hold’em terminology](../CONTEXT.md)
 
-4thGraph implements and replays the BSV spending conditions for the [Poker client](product.en.md). Use Forth for the verification relation and CPN where the toolchain supports the transaction dependencies. The application owns Hold'em rules, private player state, shuffle coordination, and message transport. The target remains six-player mental poker with all players participating in joint decryption.
+Poker's canonical implementation is Forth. 4thg compiles shuffling, dealing, betting, showdown, main and side pot allocation, and settlement transaction construction to WASM. The client runs the WASM for state transitions and builds unsigned BSV transactions. 4thg also compiles the Forth spending conditions to BSV Script. At settlement the lock independently derives each seat's amount from the committed game state and verifies the spending outputs and recipients. The [Poker client](product.en.md) manages local private state, wallet signing and message delivery. The target remains six-player mental poker with all players participating in joint decryption.
+
+The existing Rust and Python implementations supply reference fixtures during migration. The [current acceptance vectors](../versions/tx-actions-v1/README.md) exercise the Forth action and settlement paths. Migration of the shuffle prover, private dealing and the remaining betting actions is pending.
 
 ## First contract candidate
 
@@ -20,7 +22,9 @@ The WASM action prepares a candidate. The wallet signs the exact transaction and
 
 The [funded preflop replay](../versions/tx-actions-v1/README.md#funded-preflop-continuation) executes an open raise and five individual calls under a shared stateful lock. The [separate public reveal replay](../versions/tx-actions-v1/README.md#direct-public-reveal) checks all six decryption proofs and the claimed community card in BSV Script.
 
-The [funded flop replay](../versions/tx-actions-v1/README.md#funded-flop-and-flop-betting) spends the actual last Call output, verifies six decryption proofs for each of the three flop cards, and tests entry to the flop betting round by spending the resulting output with Check transactions.
+The [sharded flop replay](../versions/tx-actions-v1/README.md#sharded-flop-proofs) spends the actual last Call output and the required proof outputs in one transaction, verifies six decryption proofs for each of the three flop cards, and tests entry to the flop betting round with Check transactions.
+
+The [side pot settlement replay](../versions/tx-actions-v1/README.md#forth-wasm-showdown-settlement) uses Forth WASM to rank the showdown, allocate pots and serialize payouts. Forth-compiled BSV Script derives the payouts for the fixture's committed showdown order and checks the exact payment outputs.
 
 ## Timeout acceptance
 

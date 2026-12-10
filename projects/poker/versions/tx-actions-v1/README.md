@@ -43,6 +43,29 @@ With an open raise to 5,873 sat, the Flop opens the flop betting round at SB. Si
 
 The matrix contains 24 accepted transactions and 12 expected rejections, including a replaced verifier, a missing card or share, swapped card slots, a changed card claim, incorrect fees or successor, and a Check signed out of turn. Every accepted action preserves the 1,560,000 sat game output and pays the fixture's 4,000 sat fee independently. These sizes exceed the BSV node v1.2.3 default 500 kB script-size policy in the last Call witness and the Flop lock. The acceptance scope here is offline Script verification at supplied heights. [Receipt](funded-flop.json) · [Raw signed transactions and parents](funded-flop.raw.json.gz) · [Pinned node policy parameter](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/policy/policy.h#L82-L85)
 
+## Sharded flop proofs
+
+The signed Activate transaction creates the proof outputs alongside the funded game output. RaiseTo and each Call carry the same small game lock forward. The Flop spends the actual last Call output, a fee input, and all proof outputs in one transaction. Each proof input checks its own Activate outpoint and the six immediate preflop parent transactions back from the last Call. The game and proof inputs independently authenticate the same ordered input set. Each proof input checks its assigned original #404 equations for its card and authenticates a commitment to that card's full share bundle in the spending outputs. Companion inputs agree on the exact bundle and together check all six shares. Each card's canonical point and the sum of its six shares must match its ciphertext. Forth WASM hashes the bundles, creates the output commitment and serializes the unsigned Flop transaction. Script independently checks the outputs and preserves the 1,560,000 sat game balance.
+
+| Measurement in bytes | Single game lock | Two proofs per input | Three proofs per input |
+| --- | ---: | ---: | ---: |
+| Proof inputs in addition to game and fee | 0 | 9 | 6 |
+| Game lock at Flop | 2,497,388 | 5,320 | 5,290 |
+| Game witness on the last Call | 2,500,904 | 5,601 | 5,571 |
+| Largest proof lock | — | 282,067 | 419,726 |
+| Flop transaction at a 5,873 sat open raise | 9,619 | 721,855 | 503,387 |
+| Activate transaction with proof outputs | — | 2,544,653 | 2,524,346 |
+
+Use three proofs per input for this fixture. It spends six proof outputs and uses 218,468 fewer Flop bytes than two proofs per input. The largest individual script across the new replays is 419,726 bytes. The largest locking and unlocking pair on a single input is 491,190 bytes. The 500,000-byte node setting applies to individual scripts. These measurements cover script size and the fixed six-action ancestry. Mempool admission and live fee estimates require separate evidence. Each proof output carries a synthetic 1,000 sat reserve from an independent funding input and the Flop spends that reserve as fee in this fixture. With three proofs per input the total synthetic fee is 10,000 sat including the fee sponsor. With two proofs per input it is 13,000 sat. Recovery of the proof reserve from an abandoned hand remains open. [BSV node v1.2.3 policy parameter](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/policy/policy.h#L82-L85)
+
+chain-gang accepts 32 transactions and rejects nine attempted spends. The rejected cases cover a missing, substituted or reordered proof outpoint, wrong ancestry, incompatible bundle commitments, an invalid proof with a fresh authorized transaction, a premature single-proof-output spend, and invalid Check attempts. At 5,873 sat the three-proof layout opens flop betting at SB and six Checks reach the turn handoff. When all six seats are all-in at 10,000 sat it proceeds directly to that handoff. [Receipt](sharded-flop.json) · [Signed transactions and parents](sharded-flop.raw.json.gz)
+
+## Forth WASM showdown settlement
+
+The original three-seat [side pot vector](../reference-h1/core/fixtures/side-pots.json) has contributions of 101, 301 and 301 sat. Forth WASM ranks each seat's best five-card hand, distributes each pot, preserves uncommitted funds, and serializes the payment transaction. A's wheel wins the 303 sat main pot. B's three kings win the 400 sat side pot. C retains 200 sat in uncommitted chips. A separate tied-board vector exercises split pots, the odd chip clockwise from BTN, and an ineligible folded contributor.
+
+The 1,214-byte Forth-compiled settlement lock derives all three amounts from the fixture's committed public rankings, matched contributions and stacks. It checks the exact amounts and recipient scripts against the actual spending transaction. chain-gang accepts Fund and Settle and rejects seven mutations including amount transfers with a conserved total, a changed recipient, reordered payouts, an extra output and a transplanted preimage. The game output funds the 903 sat chip balance and a separate input pays the fee. The lock scope is the committed ranked snapshot for this three-seat case. General on-chain showdown ranking and the covenant that authorizes the snapshot from a live hand remain open. [Receipt and signed transactions](forth-side-pot.json)
+
 ## Reproduce
 
 Use Rust 1.94.1, Python 3.14, Wasmtime 39.0.0, and chain-gang 0.13.2 at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root with cached dependencies, build and compare at the supplied BSV post-Genesis and post-Chronicle heights. The runner prints CLI wall time including process launch. Timing is excluded from the deterministic receipts. Regtest is unnecessary for these checks.
@@ -68,11 +91,22 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_funded_flop.py "$fixture_bin" "$fixture_dir" "$fixture_dir/funded-flop.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_sharded_flop.py "$fixture_bin" "$fixture_dir" "$fixture_dir/sharded-flop.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_forth_side_pot.py "$fixture_dir" "$fixture_dir/forth-side-pot.json"
 cmp "$fixture_dir/raise.json" projects/poker/versions/tx-actions-v1/raise.json
 cmp "$fixture_dir/reveal.json" projects/poker/versions/tx-actions-v1/reveal.json
 cmp "$fixture_dir/preflop.json" projects/poker/versions/tx-actions-v1/preflop.json
 cmp "$fixture_dir/funded-flop.json" projects/poker/versions/tx-actions-v1/funded-flop.json
 cmp "$fixture_dir/funded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/funded-flop.raw.json.gz
+cmp "$fixture_dir/sharded-flop.json" projects/poker/versions/tx-actions-v1/sharded-flop.json
+cmp "$fixture_dir/sharded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/sharded-flop.raw.json.gz
+cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 ```
 
 ## 简体中文
@@ -81,4 +115,6 @@ cmp "$fixture_dir/funded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1
 
 独立的开牌夹具用 BSV Script 检完 #404 原始的六份 secp256k1 解密证明，并将声称的公共牌与原密文核对。两组不同证明打开同一张牌，换牌、错牌位或漏席被拒绝。单张完整验牌锁实测 831,359 字节。正式牌局还需绑定经授权的牌堆来源，并验证可接受的脚本及费用预算。BTP／MESA 的传输和 Default 不属于本次离线回放。
 
-新的带资金回放把翻牌交易接到大盲位最后一次跟注的实际出点。三张翻牌各验六份证明。加注至 5,873 聪时，翻牌圈从小盲位开始，六席依次过牌至等待转牌。加注至 10,000 聪且全员全下时，翻牌后直接等待转牌。当前翻牌锁为 2,497,388 字节，最后一次跟注为 4,998,507 字节，节点默认策略与生产费用仍需实证。
+带资金回放把翻牌交易接到大盲位最后一次跟注的实际出点。拆分后，同一笔翻牌交易花费游戏出点和所有证明出点，直接校验三张翻牌各六份证明。选用每输入三份证明的布局。翻牌资金锁为 5,290 字节，最后一次跟注的游戏见证为 5,571 字节，最大证明锁为 419,726 字节。加注至 5,873 聪时，小盲位先行动，六席依次过牌后等待转牌。加注至 10,000 聪且全员全下时，翻牌后直接等待转牌。本轮为 chain-gang 离线验收。
+
+边池向量由 Forth WASM 判定牌力、分池并构造结算交易。A 赢主池 303 聪，B 赢边池 400 聪，C 保留未投入的 200 聪。BSV 锁从已承诺的摊牌排名及投入金额独立推导并核验付款输出。完整牌局仍须把已验证的摊牌状态接进结算锁。
