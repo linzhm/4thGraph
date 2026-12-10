@@ -26,6 +26,7 @@ SIGNED_SEQUENCE = e02_covenant.SEQUENCE
 SOURCE = PROJECT / "forth" / "settlement-actor.fth"
 SCRIPT_EQUAL = "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
 SCRIPT_SIGNATURE = "Error evaluating the script `OP_CHECKSIGVERIFY failed`"
+SCRIPT_VERIFY = "Error evaluating the script `OP_VERIFY failed`"
 BSV_CHRONICLE_FIXTURE_HEIGHT = 2
 
 
@@ -57,10 +58,14 @@ def compile_script(cli, entry, public_keys, **bindings):
         "action-key": public_keys[0],
         **bindings,
     }
+    return compile_forth(cli, SOURCE, entry, inputs)
+
+
+def compile_forth(cli, path, entry, bindings):
     request = {
-        "schema": "4thgraph.build-request/1", "source": str(SOURCE),
+        "schema": "4thgraph.build-request/1", "source": str(path),
         "kind": "script-builder", "entry": entry,
-        "bindings": {name: value.hex() for name, value in inputs.items()},
+        "bindings": {name: value.hex() for name, value in bindings.items()},
     }
     run = subprocess.run([cli, "build", "--request", "-"], input=json.dumps(request), text=True, capture_output=True)
     check(run.returncode == 0, (entry, run.stdout, run.stderr))

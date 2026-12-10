@@ -533,6 +533,10 @@ dependencies = [
 name = "poker-settlement-fixture"
 version = "0.1.0"
 dependencies = [
+ "ark-ec",
+ "ark-ff",
+ "ark-secp256k1",
+ "ark-serialize",
  "hex",
  "k256",
  "mosaic-poker-rules",

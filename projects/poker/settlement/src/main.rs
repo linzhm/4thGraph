@@ -3,13 +3,17 @@
 
 use std::io;
 
+use ark_ec::AffineRepr;
+use ark_ff::UniformRand;
+use ark_secp256k1::{Affine, Fr};
+use ark_serialize::CanonicalSerialize;
 use k256::ecdsa::{
     Signature, SigningKey,
     signature::{Signer, hazmat::PrehashSigner},
 };
 use mosaic_poker_rules::{
     Action, ActionEnvelope, EvidenceRequest, EvidenceVerifier, FundingOutpoint, HandTerms, Network,
-    Participant, Phase, RULES_PROFILE, SignedHand, Terms,
+    Participant, Phase, RULES_PROFILE, RejectExternalEvidence, SignedHand, Terms,
 };
 use poker_privacy::{
     ActivationView, BoardShares, Error, ExitBundle, Hash, Identity, LocalKey, PreparedHand,
@@ -25,6 +29,8 @@ struct Request {
     fund_txid: String,
     payout_scripts: [String; SEATS],
     state_outpoints: Option<Vec<String>>,
+    raise_totals: Option<Vec<u64>>,
+    reveal_vectors: Option<bool>,
 }
 
 struct Current(Option<ProtectedState>);
@@ -170,12 +176,19 @@ fn identity_signature(identity: &SigningKey, hash: &Hash) -> Result<SignatureByt
     Ok(signature.to_bytes().into())
 }
 
+struct PreparedFixture {
+    hand: PreparedHand,
+    local: [LocalKey; SEATS],
+    public_keys: [String; SEATS],
+    deck_wire: Vec<u8>,
+}
+
 fn prepare(
     hand: &SignedHand,
     terms: &Terms,
     keys: &[SigningKey; SEATS],
     roster: [Identity; SEATS],
-) -> (PreparedHand, [LocalKey; SEATS]) {
+) -> PreparedFixture {
     let hand_id = hex::decode(hand.hand_id()).unwrap().try_into().unwrap();
     let network = Sha256::digest(b"poker-bsv-offline-fixture-v1").into();
     let rules = Sha256::digest(serde_json::to_vec(terms).unwrap()).into();
@@ -201,9 +214,11 @@ fn prepare(
             .unwrap()
         })
         .unzip();
-    let registrations = registrations.try_into().unwrap();
+    let registrations: [_; SEATS] = registrations.try_into().unwrap();
+    let public_keys = std::array::from_fn(|seat| hex::encode(&registrations[seat].public_key));
     let local: [LocalKey; SEATS] = local.try_into().ok().unwrap();
     let mut peer = Transcript::new(make_terms(), &registrations).unwrap();
+    let mut deck_wire = Vec::new();
     for (seat, signer) in keys.iter().enumerate() {
         let step = peer
             .propose(&local[seat], &mut seed(2, seat as u8), |hash| {
@@ -211,8 +226,55 @@ fn prepare(
             })
             .unwrap();
         peer.apply(&step).unwrap();
+        deck_wire = step.encrypted_deck;
     }
-    (peer.prepare().unwrap(), local)
+    PreparedFixture {
+        hand: peer.prepare().unwrap(),
+        local,
+        public_keys,
+        deck_wire,
+    }
+}
+
+fn export_board_vectors(fixture: &PreparedFixture, fund: &str) {
+    let binding = fixture.hand.activation_binding();
+    let view = Current(Some(ProtectedState {
+        binding,
+        outpoint: wire_outpoint(fund),
+        phase: poker_privacy::Phase::BoardReveal(Street::Flop),
+        fold_actor: None,
+        exited_at: [None; SEATS],
+    }));
+    let mut rng = StdRng::from_seed([211; 32]);
+    let samples = [13, 13, 14].map(|slot| {
+        let broadcast = fixture.local.iter().map(|key| {
+            fixture.hand.release_board_share(key, Street::Flop, slot, &view, &mut rng).unwrap()
+        }).collect();
+        let shares = BoardShares { broadcast, exits: Vec::new() };
+        let card = fixture.hand.open_board(Street::Flop, slot, &shares, &view).unwrap();
+        let encoded = shares.broadcast.iter().map(|share| serde_json::json!({
+            "sender": share.sender, "token": hex::encode(&share.token), "proof": hex::encode(&share.proof),
+        })).collect::<Vec<_>>();
+        let start = 66 * usize::from(slot);
+        serde_json::json!({"slot": slot, "card": card, "shares": encoded,
+                           "ciphertext": hex::encode(&fixture.deck_wire[start..start + 66])})
+    });
+    // Reproduce the pinned Ziffle 0.1.0 canonical card table independently.
+    let mut card_rng = StdRng::from_seed(Sha256::digest(b"CARDS-V1").into());
+    let card_encodings = (0..poker_privacy::CARDS)
+        .map(|_| {
+            let point = Affine::from(Affine::generator() * Fr::rand(&mut card_rng));
+            let mut wire = Vec::new();
+            point.serialize_compressed(&mut wire).unwrap();
+            hex::encode(wire)
+        })
+        .collect::<Vec<_>>();
+    println!(
+        "{}",
+        serde_json::json!({"hand_id": hex::encode(binding.hand_id), "fund_outpoint": fund,
+        "terms": hex::encode(binding.terms), "deck": hex::encode(binding.deck),
+        "public_keys": fixture.public_keys, "samples": samples, "card_encodings": card_encodings})
+    );
 }
 
 fn wire_outpoint(value: &str) -> [u8; 36] {
@@ -262,7 +324,7 @@ fn main() {
         bonds: vec![250_000; SEATS],
         fee_reserves: vec![0; SEATS],
     };
-    let mut hand = SignedHand::open(HandTerms {
+    let signed_terms = HandTerms {
         profile: RULES_PROFILE.into(),
         network: Network::Mainnet,
         table_id: hex::encode([35; 32]),
@@ -282,10 +344,40 @@ fn main() {
             })
             .collect(),
         terms: terms.clone(),
-    })
-    .unwrap();
-    let (privacy, local) = prepare(&hand, &terms, &keys, roster);
+    };
+    let mut hand = SignedHand::open(signed_terms.clone()).unwrap();
+    if let Some(totals) = request.raise_totals {
+        let outcomes = totals
+            .into_iter()
+            .map(|total| {
+                let mut candidate = SignedHand::open(signed_terms.clone()).unwrap();
+                let seat = candidate.state().obligor();
+                let action = sign_action(&candidate, &keys, seat, Action::RaiseTo { total }, &[]);
+                match candidate.apply(&action, &RejectExternalEvidence) {
+                    Ok(step) => {
+                        serde_json::json!({"total": total, "action": action, "state": step.state})
+                    }
+                    Err(error) => serde_json::json!({"total": total, "error": error}),
+                }
+            })
+            .collect::<Vec<_>>();
+        println!(
+            "{}",
+            serde_json::json!({"hand_id": hand.hand_id(), "outcomes": outcomes})
+        );
+        return;
+    }
     let fund = format!("{}:0", request.fund_txid);
+    let prepared = prepare(&hand, &terms, &keys, roster);
+    if request.reveal_vectors == Some(true) {
+        export_board_vectors(&prepared, &fund);
+        return;
+    }
+    let PreparedFixture {
+        hand: privacy,
+        local,
+        ..
+    } = prepared;
     let mut rng = StdRng::from_seed([201; 32]);
     let activation = request
         .state_outpoints

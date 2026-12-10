@@ -12,6 +12,14 @@ Reproduce the existing three-seat E02 trace with chain-gang offline. A valid `Fo
 
 The [six-seat funding fixture](../settlement/README.md) replays authenticated responses, proof-bearing exits and a normal settlement with two distinct Fund outpoints.
 
+## Poker actions as BSV transactions
+
+Give each protocol action a serializable BSV transaction candidate. A funded action consumes the exact current game outpoint and commits the next state and any payouts in its outputs. Keep unsigned, signed and confirmed forms distinct. Use the actual accepted transaction and output index for its successor. `Deal` can advance readiness with public commitments while the six players exchange only the permitted shares over authenticated private channels.
+
+The WASM action prepares a candidate. The wallet signs the exact transaction and the Forth-compiled BSV Script enforces the spend. At transport integration, use BTP's canonical `TXfull` envelope for peer records and MESA's candidate, signature and receipt semantics. Track the exact `TXfull` and `TXclean` identifiers independently if their bytes differ. On-chain progression follows the accepted outpoint. Poker's BTP and MESA profiles require their own interoperability evidence.
+
+The [dynamic RaiseTo and public reveal replay](../versions/tx-actions-v1/README.md) verifies one opening raise and separately checks all six decryption proofs and the claimed public card in BSV Script.
+
 ## Timeout acceptance
 
 The reference node mined a late Fold and its already-mature Default in the same block. Preserve this trace as a regression case. Closing timeout attribution requires an authenticated start for the duty and a usable response window when its predecessor confirms late. A funded fixed E02 replay can be reviewed independently while the clock design remains open.
