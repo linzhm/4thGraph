@@ -26,11 +26,51 @@ OWNER_OFFSET = QUANTITY_OFFSET + 8 + len(OWNER_PREFIX)
 ISSUANCE_AMOUNTS = (300, 200, 150)
 PAYMENTS = ("alice-to-bob", "bob-to-carol")
 MINTS = ("alice-mint-1", "alice-mint-2", "bob-mint")
+MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
+MAX_XZ_DECODER_BYTES = 128 * 1024 * 1024
+XZ_INPUT_CHUNK = 64 * 1024
+XZ_MAGIC = b"\xfd7zXZ\0"
+
+
+def _decode_xz(raw):
+    decoded = bytearray()
+    offset = 0
+    while offset < len(raw):
+        decoder = lzma.LZMADecompressor(format=lzma.FORMAT_XZ, memlimit=MAX_XZ_DECODER_BYTES)
+        while not decoder.eof:
+            chunk = raw[offset:offset + XZ_INPUT_CHUNK]
+            if not chunk:
+                raise ValueError("invalid compressed CCTP archive")
+            # A sentinel byte distinguishes an exact fit from excess before JSON parsing.
+            decoded.extend(decoder.decompress(chunk, max_length=MAX_ARCHIVE_BYTES + 1 - len(decoded)))
+            if len(decoded) > MAX_ARCHIVE_BYTES:
+                raise ValueError("CCTP archive exceeds the decoded size limit")
+            offset += len(chunk) - len(decoder.unused_data)
+
+        # XZ allows a multiple of four null padding bytes between streams or at EOF.
+        padding = offset
+        while offset < len(raw) and raw[offset] == 0:
+            offset += 1
+        if (offset - padding) % 4:
+            raise ValueError("invalid compressed CCTP archive")
+    return decoded
 
 
 def read_archive(path):
-    raw = path.read_bytes()
-    encoded = lzma.decompress(raw) if raw.startswith(b"\xfd7zXZ\0") else raw
+    """Read JSON or XZ within the archive size and XZ decoder memory limits."""
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_ARCHIVE_BYTES + 1)
+    if len(raw) > MAX_ARCHIVE_BYTES:
+        raise ValueError("CCTP archive exceeds the file size limit")
+
+    if raw.startswith(XZ_MAGIC):
+        try:
+            encoded = _decode_xz(raw)
+        except lzma.LZMAError as error:
+            raise ValueError("invalid compressed CCTP archive") from error
+    else:
+        encoded = raw
+
     return json.loads(encoded), sha256(raw).hexdigest()
 
 
