@@ -1,7 +1,7 @@
 //! Generate a deterministic, verified hand for the fixed-graph BSV replay.
 //! Every key and RNG seed here is public fixture data.
 
-use std::io;
+use std::{io, time::Instant};
 
 use ark_ec::AffineRepr;
 use ark_ff::UniformRand;
@@ -17,7 +17,8 @@ use mosaic_poker_rules::{
 };
 use poker_privacy::{
     ActivationView, BoardShares, Error, ExitBundle, Hash, Identity, LocalKey, PreparedHand,
-    ProtectedState, SEATS, Share, SignatureBytes, Street, Transcript, make_key,
+    ProtectedState, Registration, SEATS, Share, ShuffleStep, SignatureBytes, Street, Transcript,
+    make_key,
 };
 use rand::{SeedableRng, rngs::StdRng};
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,7 @@ struct Request {
     preflop_totals: Option<Vec<u64>>,
     reveal_vectors: Option<bool>,
     funded_flop: Option<FundedFlop>,
+    board_mesh_setup: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -187,6 +189,16 @@ fn identity_signature(identity: &SigningKey, hash: &Hash) -> Result<SignatureByt
     Ok(signature.to_bytes().into())
 }
 
+// Hex-encoded public registration and shuffle transcripts for the process replay.
+#[derive(Deserialize, Serialize)]
+struct BoardMeshSetup {
+    hand_id: Hash,
+    rules: Hash,
+    roster: [String; SEATS],
+    registrations: [(String, String, String); SEATS],
+    shuffles: Vec<(u8, String, String, String)>,
+}
+
 struct PreparedFixture {
     hand: PreparedHand,
     local: [LocalKey; SEATS],
@@ -194,24 +206,28 @@ struct PreparedFixture {
     deck_wire: Vec<u8>,
 }
 
+fn privacy_terms(hand_id: Hash, rules: Hash, roster: [Identity; SEATS]) -> poker_privacy::HandTerms {
+    let network = Sha256::digest(b"poker-bsv-offline-fixture-v1").into();
+    poker_privacy::HandTerms::new(network, hand_id, rules, roster, [1, 2, 3, 4, 5, 0]).unwrap()
+}
+
+fn setup_rng(hand_id: Hash, purpose: u8, seat: u8) -> StdRng {
+    let mut hash = Sha256::new();
+    hash.update(hand_id);
+    hash.update([purpose, seat]);
+    StdRng::from_seed(hash.finalize().into())
+}
+
 fn prepare(
     hand: &SignedHand,
     terms: &Terms,
     keys: &[SigningKey; SEATS],
     roster: [Identity; SEATS],
+    export_setup: bool,
 ) -> PreparedFixture {
     let hand_id = hex::decode(hand.hand_id()).unwrap().try_into().unwrap();
-    let network = Sha256::digest(b"poker-bsv-offline-fixture-v1").into();
     let rules = Sha256::digest(serde_json::to_vec(terms).unwrap()).into();
-    let make_terms = || {
-        poker_privacy::HandTerms::new(network, hand_id, rules, roster, [1, 2, 3, 4, 5, 0]).unwrap()
-    };
-    let seed = |purpose: u8, seat: u8| {
-        let mut hash = Sha256::new();
-        hash.update(hand_id);
-        hash.update([purpose, seat]);
-        StdRng::from_seed(hash.finalize().into())
-    };
+    let make_terms = || privacy_terms(hand_id, rules, roster);
     let (local, registrations): (Vec<_>, Vec<_>) = keys
         .iter()
         .enumerate()
@@ -219,7 +235,7 @@ fn prepare(
             make_key(
                 &make_terms(),
                 seat as u8,
-                &mut seed(1, seat as u8),
+                &mut setup_rng(hand_id, 1, seat as u8),
                 |hash| identity_signature(signer, hash),
             )
             .unwrap()
@@ -230,14 +246,39 @@ fn prepare(
     let local: [LocalKey; SEATS] = local.try_into().ok().unwrap();
     let mut peer = Transcript::new(make_terms(), &registrations).unwrap();
     let mut deck_wire = Vec::new();
+    let mut shuffles = Vec::new();
     for (seat, signer) in keys.iter().enumerate() {
         let step = peer
-            .propose(&local[seat], &mut seed(2, seat as u8), |hash| {
+            .propose(&local[seat], &mut setup_rng(hand_id, 2, seat as u8), |hash| {
                 identity_signature(signer, hash)
             })
             .unwrap();
         peer.apply(&step).unwrap();
+        if export_setup {
+            shuffles.push((
+                step.shuffler,
+                hex::encode(&step.encrypted_deck),
+                hex::encode(&step.proof),
+                hex::encode(step.signature),
+            ));
+        }
         deck_wire = step.encrypted_deck;
+    }
+    if export_setup {
+        let setup = BoardMeshSetup {
+            hand_id,
+            rules,
+            roster: roster.map(hex::encode),
+            registrations: registrations.map(|registration| {
+                (
+                    hex::encode(registration.public_key),
+                    hex::encode(registration.proof),
+                    hex::encode(registration.signature),
+                )
+            }),
+            shuffles,
+        };
+        println!("{}", serde_json::to_string(&setup).unwrap());
     }
     PreparedFixture {
         hand: peer.prepare().unwrap(),
@@ -245,6 +286,90 @@ fn prepare(
         public_keys,
         deck_wire,
     }
+}
+
+fn prepare_board_mesh_seat(seat: u8) {
+    assert!(usize::from(seat) < SEATS);
+    let setup: BoardMeshSetup = serde_json::from_reader(io::stdin().lock()).expect("mesh setup");
+    let start = Instant::now();
+    let roster = setup
+        .roster
+        .map(|wire| hex::decode(wire).unwrap().try_into().unwrap());
+    let terms = || privacy_terms(setup.hand_id, setup.rules, roster);
+    let registrations = setup
+        .registrations
+        .map(|(key, proof, signature)| Registration {
+            public_key: hex::decode(key).unwrap(),
+            proof: hex::decode(proof).unwrap(),
+            signature: hex::decode(signature).unwrap().try_into().unwrap(),
+        });
+    let mut transcript = Transcript::new(terms(), &registrations).unwrap();
+    let mut deck_wire = Vec::new();
+    for (shuffler, deck, proof, signature) in setup.shuffles {
+        let step = ShuffleStep {
+            shuffler,
+            encrypted_deck: hex::decode(deck).unwrap(),
+            proof: hex::decode(proof).unwrap(),
+            signature: hex::decode(signature).unwrap().try_into().unwrap(),
+        };
+        transcript.apply(&step).unwrap();
+        deck_wire = step.encrypted_deck;
+    }
+    let hand = transcript.prepare().unwrap();
+    let binding = hand.activation_binding();
+    let deck_verified_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let start = Instant::now();
+    // Only derive this worker's key. These seeds are public and exist solely to
+    // reproduce the archived deck and the first proof set byte for byte.
+    let signer = SigningKey::from_slice(&[seat + 10; 32]).unwrap();
+    let (local, _) = make_key(
+        &terms(),
+        seat,
+        &mut setup_rng(setup.hand_id, 1, seat),
+        |hash| identity_signature(&signer, hash),
+    )
+    .unwrap();
+    let slots = [
+        (13, Street::Flop, 219, 0),
+        (14, Street::Flop, 219, SEATS),
+        (15, Street::Flop, 219, 2 * SEATS),
+        (17, Street::Turn, 220, 0),
+        (19, Street::River, 221, 0),
+    ];
+    let mut rehearsal_outpoint = [0xab; 36];
+    rehearsal_outpoint[32..].fill(0);
+    let prepared = slots.map(|(slot, street, seed, offset)| {
+        let mut rng = StdRng::from_seed([seed; 32]);
+        // ziffle 0.1.0 draws one Fr nonce per proof in the legacy fixture.
+        for _ in 0..offset + usize::from(seat) {
+            let _ = Fr::rand(&mut rng);
+        }
+        // This fixture computes private cache bytes at an unrelated rehearsal
+        // outpoint. Only the Forth gate can send them from the worker.
+        let view = Current(Some(ProtectedState {
+            binding,
+            outpoint: rehearsal_outpoint,
+            phase: poker_privacy::Phase::BoardReveal(street),
+            fold_actor: None,
+            exited_at: [None; SEATS],
+        }));
+        let share = hand
+            .release_board_share(&local, street, slot, &view, &mut rng)
+            .unwrap();
+        let begin = 66 * usize::from(slot);
+        serde_json::json!({"slot": slot, "sender": seat, "token": hex::encode(share.token),
+                           "proof": hex::encode(share.proof),
+                           "ciphertext": hex::encode(&deck_wire[begin..begin + 66])})
+    });
+    let prepare_ms = start.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "{}",
+        serde_json::json!({
+            "hand_id": hex::encode(binding.hand_id), "deck": hex::encode(binding.deck),
+            "shares": prepared, "card_encodings": canonical_card_table(), "seat": seat,
+            "verify_deck_ms": deck_verified_ms, "precompute_ms": prepare_ms,
+        })
+    );
 }
 
 fn export_board_vectors(fixture: &PreparedFixture, fund: &str) {
@@ -450,6 +575,17 @@ fn export_single_board(
 }
 
 fn main() {
+    let mut arguments = std::env::args().skip(1);
+    if let Some(option) = arguments.next() {
+        assert_eq!(option, "--board-mesh-seat");
+        let seat = arguments
+            .next()
+            .expect("fixture seat")
+            .parse()
+            .expect("numeric fixture seat");
+        assert!(arguments.next().is_none());
+        return prepare_board_mesh_seat(seat);
+    }
     let request: Request = serde_json::from_reader(io::stdin().lock()).expect("fixture request");
     let keys = std::array::from_fn(|seat| SigningKey::from_slice(&[seat as u8 + 10; 32]).unwrap());
     let roster: [Identity; SEATS] = std::array::from_fn(|seat| {
@@ -521,7 +657,12 @@ fn main() {
         return;
     }
     let fund = format!("{}:0", request.fund_txid);
-    let prepared = prepare(&hand, &terms, &keys, roster);
+    let export_setup = request.board_mesh_setup == Some(true);
+    let prepared = prepare(&hand, &terms, &keys, roster, export_setup);
+    if export_setup {
+        assert!(request.funded_flop.is_some(), "mesh requires funded fixture terms");
+        return;
+    }
     if let Some(flop) = request.funded_flop {
         export_funded_flop(&signed_terms, &keys, &prepared, flop);
         return;

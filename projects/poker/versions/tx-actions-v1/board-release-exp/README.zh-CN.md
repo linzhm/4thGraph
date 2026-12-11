@@ -2,6 +2,37 @@
 
 [English](README.md) · [#405](https://github.com/linzhm/4thGraph/issues/405) · [资金交易回放](../README.md)
 
+## 六进程对等回放
+
+六个独立玩家进程重放同一手普通过牌牌局，从 Fund、Activate 一直走到归档的 River。开局各席自行核验公开名单与洗牌证明，只计算并缓存自己的五个份额。驱动器预建 15 条本机 TCP 连接，并逐步交付归档交易。各席自行用 chain-gang 验收并跟踪游戏出点，确认结清下注的交易消费了本席追踪的实际 `txid:vout` 后，才从 Forth/WASM 缓存放行当前街份额并直发另外五席。接收方匹配连接对应的席位、牌位和出点，集齐后复原公共牌，再用 Forth/WASM 和归档的夹具签名重建开牌交易，各席独立验收。驱动器等六席都报出牌面后才提供归档的开牌交易字节。 [对等回放代码](../../../reference/check_board_mesh.py) · [夹具生成](../../../settlement/src/main.rs)
+
+Apple M1 Max 上复跑三次，公共牌索引均为 `33, 5, 25, 8, 2`，三街开牌交易都逐字节相同。每轮每席独立验收 25 笔花费，六席直送 150 个份额包。每轮 2,130 个对等请求收到空响应，包括下注阶段的 1,440 次、尚未验收封盘出点的 150 次，以及替换河牌锁被 Script 拒绝后的 30 次。已授权窗口也拒绝旧出点、错 txid、错 vout 和未来街。各席开局核验牌堆用了 296–331 ms，另花 8.4–10.5 ms 生成本席密钥和份额，均在下注前完成。 [逐席计时、实际出点和 chain-gang 回执](mesh.json)
+
+下表按每街 18 个席次列出中位数及范围，单位为毫秒。第一列时间从本席验完封盘到集齐份额。第二列从本席开始核验封盘到算出公共牌。第三列另计开牌交易重建和 Script 验收。
+
+| 街 | 验完封盘到集齐份额 | 开始验封盘到算出牌 | 重建并验收开牌交易 |
+| --- | ---: | ---: | ---: |
+| 翻牌 | 2.64 (1.67–7.75) | 28.94 (24.46–33.46) | 203.36 (198.91–220.96) |
+| 转牌 | 0.51 (0.31–0.64) | 2.54 (2.38–2.87) | 69.94 (67.19–77.49) |
+| 河牌 | 0.52 (0.31–0.67) | 2.47 (2.29–2.71) | 68.40 (66.93–74.23) |
+
+回放使用公开确定性测试密钥、同一台机器和夹具选定的交易链。时间覆盖本机 TCP 和离线验证。跨机延迟、BTP/MESA、链重组、生产密钥隔离以及单席拒发时的等待还需单独实测。
+
+从隔离工作树根目录使用 [River 回放的依赖](../README.md#funded-river-reveal)。驱动器在输出目录保留 `board-mesh.json`、各轮回执及玩家错误日志。
+
+```sh
+mkdir -p workspace
+out=$(mktemp -d "$PWD/workspace/poker-405-board-mesh.XXXXXX")
+CARGO_TARGET_DIR="$out/target" cargo +1.94.1 build --offline --locked --release \
+  --manifest-path projects/poker/settlement/Cargo.toml
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt python \
+  projects/poker/reference/check_board_mesh.py "$out/target/release/poker-settlement-fixture" "$out" --runs 3
+```
+
+## 进程内基线
+
 在同一已验证密文牌堆上，为六席各装入五个公共牌的测试份额。每席有独立的 Forth/WASM 实例，仅装入该席份额。4thg 编译的发送入口通过本地观察器取得当前已验收游戏输出，核对手牌、牌堆、实际 `txid:vout`、下注结束状态及准许公开的牌位，随后才复制该牌位的份额。Flop、Turn、River 分别允许 `13–15`、`17`、`19`。重连或换分支后，放行调用仍须提交当前观察。 [Forth 放行入口](../../../forth/board-release-exp.fth) · [六席回放](../../../reference/check_board_release.py)
 
 收集端按席位整理乱序到达的份额，并用公开密文和六份令牌算出牌，而后由既有 Forth/WASM 构造候选交易。合入原固定夹具的签名后，普通过牌和全下两条分支都逐字节重建了归档的 Flop、Turn、River。chain-gang 独立接受 40 笔花费。前序下注状态的 588 次请求全部拒绝。缺观察、旧出点、错手、错牌堆和未来街均拒绝放行。收集端也拒绝缺席、重复席位、错出点和错牌位的包。各街在本机放行并收集用了约 1.6–4.5 ms，实际网络延迟暂无实测。 [逐笔回执](replay.json)

@@ -1,0 +1,2071 @@
+{
+  "issue": 405,
+  "branch": "check-through",
+  "fund": "9826fa0378b7efd06a936056dca2edcb8da2da1c9c9bc7dd3849d64c4a9c8fc0:0",
+  "host": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "python": "3.14.10"
+  },
+  "transport": "15 full-duplex TCP loopback connections (TCP_NODELAY), direct peer packets",
+  "archive_sha256": "66bf524cae90ff2745d66731d464f092f33a0cab05e92e10f5a9d970acebf2d8",
+  "gate_sha256": "71a4bc5faf0eda32056080e5f1ff244bad6f4d7e6ff44c826b72d50166593e2b",
+  "builder_sha256": "a6e5c7aafcf5abe0344803f05ccd2b5158159e6d3809bc28af669acc1e1b2bd7",
+  "public_setup_ms": 1621.102,
+  "chain_gang": {
+    "fund": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "9826fa0378b7efd06a936056dca2edcb8da2da1c9c9bc7dd3849d64c4a9c8fc0",
+      "parent_txids": [
+        "58e5da337d6e70a22698e8c49deceae1ebad065678d1ce1315757720cb05326f"
+      ],
+      "spend_height": 1001,
+      "activation_height": 2,
+      "utxo_heights": [
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "activate": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "354bcd255df56e534124d4449557a5e46f6a2c17074094328fbeadbd8720b508",
+      "parent_txids": [
+        "9826fa0378b7efd06a936056dca2edcb8da2da1c9c9bc7dd3849d64c4a9c8fc0"
+      ],
+      "spend_height": 1002,
+      "activation_height": 2,
+      "utxo_heights": [
+        1001
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/1-raise-to": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "560a60c6fb54f3f8de3f85d403f358b3f3b99678a10af6a06cd50955c4dac40b",
+      "parent_txids": [
+        "0acecf1b0edb8ed6dcb516ef4b1e1afa44beec28228cab285d65d108fe164aec",
+        "354bcd255df56e534124d4449557a5e46f6a2c17074094328fbeadbd8720b508"
+      ],
+      "spend_height": 1003,
+      "activation_height": 2,
+      "utxo_heights": [
+        1002,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/2-call": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "4172546a570b27ae210a027af264a91090e203bdc84dd214d8e6b371f6a44eb9",
+      "parent_txids": [
+        "560a60c6fb54f3f8de3f85d403f358b3f3b99678a10af6a06cd50955c4dac40b",
+        "82100bc46bb141a2040a6d513562b5fa136b70caf63acec58742a10d5d341c82"
+      ],
+      "spend_height": 1004,
+      "activation_height": 2,
+      "utxo_heights": [
+        1003,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/3-call": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "d46f0c44d1453c9ed39c19fc5e7f8ac9e1dcf882bccb0a760e1bed550d07a853",
+      "parent_txids": [
+        "370efe55fe403639e1fefd384b07fb85b66844e84bf43622afa2ff22704d8829",
+        "4172546a570b27ae210a027af264a91090e203bdc84dd214d8e6b371f6a44eb9"
+      ],
+      "spend_height": 1005,
+      "activation_height": 2,
+      "utxo_heights": [
+        1004,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/4-call": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "fd39a6e45bac5a64eb7870b8f8138e0a9912980be16e7a9a946a2ef131870615",
+      "parent_txids": [
+        "3fe4a10ce3790fc67d62444f7ec21488a36cac72b4fab55e0710c030128d6e24",
+        "d46f0c44d1453c9ed39c19fc5e7f8ac9e1dcf882bccb0a760e1bed550d07a853"
+      ],
+      "spend_height": 1006,
+      "activation_height": 2,
+      "utxo_heights": [
+        1005,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/5-call": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "d0451163f7d832221f98acb8eee29f94a7464cfbbf0c242ba1d1c8466beef21a",
+      "parent_txids": [
+        "337d6094e739fe25392ac17758f2ed4eee7a6d31613e52aa6afd192184c31031",
+        "fd39a6e45bac5a64eb7870b8f8138e0a9912980be16e7a9a946a2ef131870615"
+      ],
+      "spend_height": 1007,
+      "activation_height": 2,
+      "utxo_heights": [
+        1006,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/6-call": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "cd2db4c1142d292c246172847cb6b9cb3411804be7af9301b31885eb5d66f655",
+      "parent_txids": [
+        "d0451163f7d832221f98acb8eee29f94a7464cfbbf0c242ba1d1c8466beef21a",
+        "eb32c18a5e8949845490310d424eb1acd14dc4bd2765b13e1d3fd1884eb2656e"
+      ],
+      "spend_height": 1008,
+      "activation_height": 2,
+      "utxo_heights": [
+        1007,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/flop": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "d40c5529752a543405576a2511290e39a978f03a096dce0075a7b741868cc636",
+      "parent_txids": [
+        "8099eeaf595570258ab9345ee52d6386543345b6ae323542813936337b452412",
+        "cd2db4c1142d292c246172847cb6b9cb3411804be7af9301b31885eb5d66f655"
+      ],
+      "spend_height": 1009,
+      "activation_height": 2,
+      "utxo_heights": [
+        1008,
+        1000,
+        1008,
+        1008,
+        1008,
+        1008,
+        1008,
+        1008
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "flop-betting/check-through/1-check": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "5d55f6b048993c9abe533d4de0e96f9a18013afbe98ad7233af8b295eccf252f",
+      "parent_txids": [
+        "d40c5529752a543405576a2511290e39a978f03a096dce0075a7b741868cc636",
+        "fe18eb42840197878b331dc3dfc1210755b2f59f1e26558154de732af87df7e8"
+      ],
+      "spend_height": 1010,
+      "activation_height": 2,
+      "utxo_heights": [
+        1009,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "flop-betting/check-through/2-check": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "88b64998625949cc128304b90e436eb81a2260d19f35f7eb11b777d3153ee31c",
+      "parent_txids": [
+        "127297301fa8e032b29284dacb1b4690af9dd5c56c7c4f224b45bcb878a2709a",
+        "5d55f6b048993c9abe533d4de0e96f9a18013afbe98ad7233af8b295eccf252f"
+      ],
+      "spend_height": 1011,
+      "activation_height": 2,
+      "utxo_heights": [
+        1010,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "flop-betting/check-through/3-check": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "a7e9075ac82e23ef102f34003ee6eb5fd5f366e63385437a01b978b2eed1c28c",
+      "parent_txids": [
+        "637349c57f5786deb6f627ecadca813fee6b371e42c26f4e4fc7f11a9b95f42e",
+        "88b64998625949cc128304b90e436eb81a2260d19f35f7eb11b777d3153ee31c"
+      ],
+      "spend_height": 1012,
+      "activation_height": 2,
+      "utxo_heights": [
+        1011,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "flop-betting/check-through/4-check": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "6a87c74e8709db10d542c570461e3c260f874df5be409264e63e74062f8fdd62",
+      "parent_txids": [
+        "834425dc9f6f087f9ede455bdd8899f488950bf8429965e97d7f71ce9374a48c",
+        "a7e9075ac82e23ef102f34003ee6eb5fd5f366e63385437a01b978b2eed1c28c"
+      ],
+      "spend_height": 1013,
+      "activation_height": 2,
+      "utxo_heights": [
+        1012,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "flop-betting/check-through/5-check": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "8eaf84011bbba1e51172ab2c981fd91900c33de7836b4f47d1a8d357ecbf2f5e",
+      "parent_txids": [
+        "6a87c74e8709db10d542c570461e3c260f874df5be409264e63e74062f8fdd62",
+        "cc64478b95558ebcceef482d026128b29dbd0cc21e30a9542ad300c8afbd1a4e"
+      ],
+      "spend_height": 1014,
+      "activation_height": 2,
+      "utxo_heights": [
+        1013,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "flop-betting/check-through/6-check": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "002c061bf5b28f0f149b53cd0e6df6a1194e94497d80674ab10eba2985dba42b",
+      "parent_txids": [
+        "57515da909e8c45509b95f081aabada0cee7218a122da7b262e7d87cc8a63d31",
+        "8eaf84011bbba1e51172ab2c981fd91900c33de7836b4f47d1a8d357ecbf2f5e"
+      ],
+      "spend_height": 1015,
+      "activation_height": 2,
+      "utxo_heights": [
+        1014,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/prepare-turn-proofs": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "8d95c13c03c6950bceb8a5be4ad23818cb0e81a4001f88ccc1ba6179897860d8",
+      "parent_txids": [
+        "63c79615d523dae04d5eca72f313c5ee00df8223f3a7e2924ca71c794886cf52"
+      ],
+      "spend_height": 1016,
+      "activation_height": 2,
+      "utxo_heights": [
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/turn": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "4715bdc46871921cf1134f6c97765f9b89c98c4f8f340f4760d4989a389fb1ce",
+      "parent_txids": [
+        "002c061bf5b28f0f149b53cd0e6df6a1194e94497d80674ab10eba2985dba42b",
+        "232d079d72d336979755ed3f974d9521267ed50aebf974bdc0d5ceb26c9aef85",
+        "8d95c13c03c6950bceb8a5be4ad23818cb0e81a4001f88ccc1ba6179897860d8"
+      ],
+      "spend_height": 1017,
+      "activation_height": 2,
+      "utxo_heights": [
+        1015,
+        1000,
+        1016,
+        1016
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/turn-check/1": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "db1e607fa1f00405e9ef4ff2e07592cdc7cf61d7507d7454b94077c9a8135cdc",
+      "parent_txids": [
+        "4715bdc46871921cf1134f6c97765f9b89c98c4f8f340f4760d4989a389fb1ce",
+        "f98c70ab67c1ee1ddc89bbc014fb5245cb0d0015a3c0ba94fc23fc339912418e"
+      ],
+      "spend_height": 1018,
+      "activation_height": 2,
+      "utxo_heights": [
+        1017,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/turn-check/2": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "1d9a8be946abcb5baf9314d7fb365552283b04b72ade416a7898d9e59bb79fbc",
+      "parent_txids": [
+        "2294ce7caf6eacefa8fb804b422087382fab7ed9871b03f80f5c7fd1621278d9",
+        "db1e607fa1f00405e9ef4ff2e07592cdc7cf61d7507d7454b94077c9a8135cdc"
+      ],
+      "spend_height": 1019,
+      "activation_height": 2,
+      "utxo_heights": [
+        1018,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/turn-check/3": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "7c5c7d758bab63dadda1284cfd7310226d8b323e5d24dd75e06204584e32609c",
+      "parent_txids": [
+        "1d9a8be946abcb5baf9314d7fb365552283b04b72ade416a7898d9e59bb79fbc",
+        "ceea4d8f4c6ad9453ece524632f768a9060a59c4d03c5d8471f4660bfe9f6477"
+      ],
+      "spend_height": 1020,
+      "activation_height": 2,
+      "utxo_heights": [
+        1019,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/turn-check/4": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "cff08dafb5647883ed588282aefab43f1c2d551321fac920e4f3e9a6416c9c7a",
+      "parent_txids": [
+        "779fe5b3879151bd04f43557c6600f1adad3032c0f130f457c3425f0dc11bb7d",
+        "7c5c7d758bab63dadda1284cfd7310226d8b323e5d24dd75e06204584e32609c"
+      ],
+      "spend_height": 1021,
+      "activation_height": 2,
+      "utxo_heights": [
+        1020,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/turn-check/5": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "fe9c9371a4dc2c2795c78c447fe1c72c8779a14f9836a300d0a85000f34babf9",
+      "parent_txids": [
+        "cff08dafb5647883ed588282aefab43f1c2d551321fac920e4f3e9a6416c9c7a",
+        "fa2f44f109ce2bf8266b1e3a7658fb97749d4c2cc59755328d618b1b5154d6e0"
+      ],
+      "spend_height": 1022,
+      "activation_height": 2,
+      "utxo_heights": [
+        1021,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "reject/closing-check-substituted-river-lock": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "39c81dc36303545949d6361242f1983f7d736442ff5f31c85db9326c0b53bea2",
+      "parent_txids": [
+        "d2a0a837bc5c916c3de3a5d9ef2a71b416f6df36e65fa0b16ec5c156f7766f6f",
+        "fe9c9371a4dc2c2795c78c447fe1c72c8779a14f9836a300d0a85000f34babf9"
+      ],
+      "spend_height": 1023,
+      "activation_height": 2,
+      "utxo_heights": [
+        1022,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "rejected",
+      "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`"
+    },
+    "check-through/turn-check/6": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "741f02981fe7fb8d00381bee346389d213ae8234cffb4c40ee90502afa63b37f",
+      "parent_txids": [
+        "d2a0a837bc5c916c3de3a5d9ef2a71b416f6df36e65fa0b16ec5c156f7766f6f",
+        "fe9c9371a4dc2c2795c78c447fe1c72c8779a14f9836a300d0a85000f34babf9"
+      ],
+      "spend_height": 1023,
+      "activation_height": 2,
+      "utxo_heights": [
+        1022,
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/prepare-river-proofs": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "32937b3b5b3860b7b7c785e774cc4d118fea65fbbe0a060855ad0a39f9618f9c",
+      "parent_txids": [
+        "e2f2ab2a26369902d4d58aa11aaaac61f928b60e56e518925dda33e3cd0b08e7"
+      ],
+      "spend_height": 1024,
+      "activation_height": 2,
+      "utxo_heights": [
+        1000
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    },
+    "check-through/river": {
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "txid": "7fc01b4c2c45f2b4af5ccab5b5dd5d8daf4c7a5f59f18c2cceebc10b024e9a9c",
+      "parent_txids": [
+        "32937b3b5b3860b7b7c785e774cc4d118fea65fbbe0a060855ad0a39f9618f9c",
+        "741f02981fe7fb8d00381bee346389d213ae8234cffb4c40ee90502afa63b37f",
+        "88c42b04c7d757986cf852013c4e272c4386c1b7611c344e2e419a95b1e4d061"
+      ],
+      "spend_height": 1025,
+      "activation_height": 2,
+      "utxo_heights": [
+        1023,
+        1000,
+        1024,
+        1024
+      ],
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "status": "accepted"
+    }
+  },
+  "summary_ms": {
+    "flop": {
+      "close_check_ms": {
+        "min": 17.548,
+        "median": 19.706,
+        "max": 25.429
+      },
+      "gate_and_send_ms": {
+        "min": 1.632,
+        "median": 1.84,
+        "max": 2.202
+      },
+      "wait_for_all_shares_ms": {
+        "min": 1.674,
+        "median": 2.643,
+        "max": 7.746
+      },
+      "close_to_cards_ms": {
+        "min": 5.139,
+        "median": 6.596,
+        "max": 11.202
+      },
+      "observed_close_to_cards_ms": {
+        "min": 24.459,
+        "median": 28.938,
+        "max": 33.457
+      },
+      "reveal_rebuild_and_check_ms": {
+        "min": 198.915,
+        "median": 203.363,
+        "max": 220.964
+      },
+      "cards_to_reveal_accepted_ms": {
+        "min": 205.706,
+        "median": 210.329,
+        "max": 228.679
+      }
+    },
+    "turn": {
+      "close_check_ms": {
+        "min": 0.744,
+        "median": 0.875,
+        "max": 1.04
+      },
+      "gate_and_send_ms": {
+        "min": 0.118,
+        "median": 0.15,
+        "max": 0.244
+      },
+      "wait_for_all_shares_ms": {
+        "min": 0.312,
+        "median": 0.505,
+        "max": 0.641
+      },
+      "close_to_cards_ms": {
+        "min": 1.48,
+        "median": 1.679,
+        "max": 1.919
+      },
+      "observed_close_to_cards_ms": {
+        "min": 2.382,
+        "median": 2.538,
+        "max": 2.865
+      },
+      "reveal_rebuild_and_check_ms": {
+        "min": 67.188,
+        "median": 69.938,
+        "max": 77.486
+      },
+      "cards_to_reveal_accepted_ms": {
+        "min": 81.46,
+        "median": 84.309,
+        "max": 90.899
+      }
+    },
+    "river": {
+      "close_check_ms": {
+        "min": 0.679,
+        "median": 0.81,
+        "max": 1.024
+      },
+      "gate_and_send_ms": {
+        "min": 0.115,
+        "median": 0.149,
+        "max": 0.23
+      },
+      "wait_for_all_shares_ms": {
+        "min": 0.309,
+        "median": 0.52,
+        "max": 0.668
+      },
+      "close_to_cards_ms": {
+        "min": 1.466,
+        "median": 1.691,
+        "max": 1.841
+      },
+      "observed_close_to_cards_ms": {
+        "min": 2.292,
+        "median": 2.466,
+        "max": 2.709
+      },
+      "reveal_rebuild_and_check_ms": {
+        "min": 66.93,
+        "median": 68.401,
+        "max": 74.228
+      },
+      "cards_to_reveal_accepted_ms": {
+        "min": 79.103,
+        "median": 81.39,
+        "max": 87.243
+      }
+    }
+  },
+  "runs": [
+    {
+      "startup_ready_ms": 546.727,
+      "players": [
+        {
+          "seat": 0,
+          "pid": 2533,
+          "peers": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 331.45,
+          "precompute_ms": 9.533,
+          "local_startup_ms": 381.389
+        },
+        {
+          "seat": 1,
+          "pid": 2534,
+          "peers": [
+            0,
+            2,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 326.825,
+          "precompute_ms": 10.521,
+          "local_startup_ms": 381.655
+        },
+        {
+          "seat": 2,
+          "pid": 2535,
+          "peers": [
+            0,
+            1,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 316.411,
+          "precompute_ms": 8.892,
+          "local_startup_ms": 372.014
+        },
+        {
+          "seat": 3,
+          "pid": 2536,
+          "peers": [
+            0,
+            1,
+            2,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 318.943,
+          "precompute_ms": 9.525,
+          "local_startup_ms": 372.39
+        },
+        {
+          "seat": 4,
+          "pid": 2537,
+          "peers": [
+            0,
+            1,
+            2,
+            3,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 322.961,
+          "precompute_ms": 8.653,
+          "local_startup_ms": 374.582
+        },
+        {
+          "seat": 5,
+          "pid": 2538,
+          "peers": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 327.688,
+          "precompute_ms": 9.312,
+          "local_startup_ms": 380.131
+        }
+      ],
+      "streets": {
+        "flop": {
+          "close_outpoint": "cd2db4c1142d292c246172847cb6b9cb3411804be7af9301b31885eb5d66f655:0",
+          "cards": [
+            33,
+            5,
+            25
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 15,
+              "close_check_ms": 25.429,
+              "gate_and_send_ms": 2.017,
+              "wait_for_all_shares_ms": 2.329,
+              "close_to_cards_ms": 6.138,
+              "observed_close_to_cards_ms": 31.567,
+              "reveal_rebuild_and_check_ms": 220.964,
+              "cards_to_reveal_accepted_ms": 228.679
+            },
+            {
+              "seat": 1,
+              "peer_packets": 15,
+              "close_check_ms": 24.446,
+              "gate_and_send_ms": 2.108,
+              "wait_for_all_shares_ms": 2.626,
+              "close_to_cards_ms": 6.415,
+              "observed_close_to_cards_ms": 30.861,
+              "reveal_rebuild_and_check_ms": 213.27,
+              "cards_to_reveal_accepted_ms": 221.007
+            },
+            {
+              "seat": 2,
+              "peer_packets": 15,
+              "close_check_ms": 24.778,
+              "gate_and_send_ms": 2.191,
+              "wait_for_all_shares_ms": 2.235,
+              "close_to_cards_ms": 5.917,
+              "observed_close_to_cards_ms": 30.695,
+              "reveal_rebuild_and_check_ms": 214.463,
+              "cards_to_reveal_accepted_ms": 222.292
+            },
+            {
+              "seat": 3,
+              "peer_packets": 15,
+              "close_check_ms": 23.043,
+              "gate_and_send_ms": 1.675,
+              "wait_for_all_shares_ms": 2.661,
+              "close_to_cards_ms": 6.778,
+              "observed_close_to_cards_ms": 29.821,
+              "reveal_rebuild_and_check_ms": 207.884,
+              "cards_to_reveal_accepted_ms": 215.237
+            },
+            {
+              "seat": 4,
+              "peer_packets": 15,
+              "close_check_ms": 25.378,
+              "gate_and_send_ms": 1.744,
+              "wait_for_all_shares_ms": 3.647,
+              "close_to_cards_ms": 8.079,
+              "observed_close_to_cards_ms": 33.457,
+              "reveal_rebuild_and_check_ms": 214.857,
+              "cards_to_reveal_accepted_ms": 221.948
+            },
+            {
+              "seat": 5,
+              "peer_packets": 15,
+              "close_check_ms": 24.353,
+              "gate_and_send_ms": 2.202,
+              "wait_for_all_shares_ms": 2.396,
+              "close_to_cards_ms": 6.189,
+              "observed_close_to_cards_ms": 30.542,
+              "reveal_rebuild_and_check_ms": 211.043,
+              "cards_to_reveal_accepted_ms": 218.72
+            }
+          ],
+          "reveal_txid": "d40c5529752a543405576a2511290e39a978f03a096dce0075a7b741868cc636"
+        },
+        "turn": {
+          "close_outpoint": "002c061bf5b28f0f149b53cd0e6df6a1194e94497d80674ab10eba2985dba42b:0",
+          "cards": [
+            8
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 5,
+              "close_check_ms": 0.771,
+              "gate_and_send_ms": 0.128,
+              "wait_for_all_shares_ms": 0.608,
+              "close_to_cards_ms": 1.765,
+              "observed_close_to_cards_ms": 2.536,
+              "reveal_rebuild_and_check_ms": 73.2,
+              "cards_to_reveal_accepted_ms": 86.61
+            },
+            {
+              "seat": 1,
+              "peer_packets": 5,
+              "close_check_ms": 0.832,
+              "gate_and_send_ms": 0.149,
+              "wait_for_all_shares_ms": 0.487,
+              "close_to_cards_ms": 1.673,
+              "observed_close_to_cards_ms": 2.505,
+              "reveal_rebuild_and_check_ms": 77.394,
+              "cards_to_reveal_accepted_ms": 90.747
+            },
+            {
+              "seat": 2,
+              "peer_packets": 5,
+              "close_check_ms": 0.966,
+              "gate_and_send_ms": 0.157,
+              "wait_for_all_shares_ms": 0.376,
+              "close_to_cards_ms": 1.53,
+              "observed_close_to_cards_ms": 2.496,
+              "reveal_rebuild_and_check_ms": 77.486,
+              "cards_to_reveal_accepted_ms": 90.899
+            },
+            {
+              "seat": 3,
+              "peer_packets": 5,
+              "close_check_ms": 0.928,
+              "gate_and_send_ms": 0.195,
+              "wait_for_all_shares_ms": 0.312,
+              "close_to_cards_ms": 1.48,
+              "observed_close_to_cards_ms": 2.408,
+              "reveal_rebuild_and_check_ms": 76.947,
+              "cards_to_reveal_accepted_ms": 90.444
+            },
+            {
+              "seat": 4,
+              "peer_packets": 5,
+              "close_check_ms": 0.801,
+              "gate_and_send_ms": 0.122,
+              "wait_for_all_shares_ms": 0.63,
+              "close_to_cards_ms": 1.804,
+              "observed_close_to_cards_ms": 2.606,
+              "reveal_rebuild_and_check_ms": 73.985,
+              "cards_to_reveal_accepted_ms": 87.331
+            },
+            {
+              "seat": 5,
+              "peer_packets": 5,
+              "close_check_ms": 0.943,
+              "gate_and_send_ms": 0.141,
+              "wait_for_all_shares_ms": 0.469,
+              "close_to_cards_ms": 1.624,
+              "observed_close_to_cards_ms": 2.567,
+              "reveal_rebuild_and_check_ms": 73.274,
+              "cards_to_reveal_accepted_ms": 86.58
+            }
+          ],
+          "reveal_txid": "4715bdc46871921cf1134f6c97765f9b89c98c4f8f340f4760d4989a389fb1ce"
+        },
+        "river": {
+          "close_outpoint": "741f02981fe7fb8d00381bee346389d213ae8234cffb4c40ee90502afa63b37f:0",
+          "cards": [
+            2
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 5,
+              "close_check_ms": 0.935,
+              "gate_and_send_ms": 0.195,
+              "wait_for_all_shares_ms": 0.579,
+              "close_to_cards_ms": 1.765,
+              "observed_close_to_cards_ms": 2.7,
+              "reveal_rebuild_and_check_ms": 67.484,
+              "cards_to_reveal_accepted_ms": 80.489
+            },
+            {
+              "seat": 1,
+              "peer_packets": 5,
+              "close_check_ms": 0.915,
+              "gate_and_send_ms": 0.23,
+              "wait_for_all_shares_ms": 0.579,
+              "close_to_cards_ms": 1.744,
+              "observed_close_to_cards_ms": 2.659,
+              "reveal_rebuild_and_check_ms": 74.228,
+              "cards_to_reveal_accepted_ms": 87.243
+            },
+            {
+              "seat": 2,
+              "peer_packets": 5,
+              "close_check_ms": 1.024,
+              "gate_and_send_ms": 0.174,
+              "wait_for_all_shares_ms": 0.345,
+              "close_to_cards_ms": 1.496,
+              "observed_close_to_cards_ms": 2.52,
+              "reveal_rebuild_and_check_ms": 69.493,
+              "cards_to_reveal_accepted_ms": 82.589
+            },
+            {
+              "seat": 3,
+              "peer_packets": 5,
+              "close_check_ms": 0.938,
+              "gate_and_send_ms": 0.156,
+              "wait_for_all_shares_ms": 0.539,
+              "close_to_cards_ms": 1.691,
+              "observed_close_to_cards_ms": 2.629,
+              "reveal_rebuild_and_check_ms": 71.728,
+              "cards_to_reveal_accepted_ms": 84.72
+            },
+            {
+              "seat": 4,
+              "peer_packets": 5,
+              "close_check_ms": 0.834,
+              "gate_and_send_ms": 0.159,
+              "wait_for_all_shares_ms": 0.647,
+              "close_to_cards_ms": 1.812,
+              "observed_close_to_cards_ms": 2.647,
+              "reveal_rebuild_and_check_ms": 71.261,
+              "cards_to_reveal_accepted_ms": 84.283
+            },
+            {
+              "seat": 5,
+              "peer_packets": 5,
+              "close_check_ms": 0.867,
+              "gate_and_send_ms": 0.13,
+              "wait_for_all_shares_ms": 0.668,
+              "close_to_cards_ms": 1.841,
+              "observed_close_to_cards_ms": 2.709,
+              "reveal_rebuild_and_check_ms": 69.59,
+              "cards_to_reveal_accepted_ms": 82.519
+            }
+          ],
+          "reveal_txid": "7fc01b4c2c45f2b4af5ccab5b5dd5d8daf4c7a5f59f18c2cceebc10b024e9a9c"
+        }
+      },
+      "rejections": {
+        "no_observation": 150,
+        "betting": 1440,
+        "unverified_close": 150,
+        "stale_outpoint": 90,
+        "wrong_txid": 90,
+        "wrong_vout": 90,
+        "future_slot": 90,
+        "invalid_close": 30
+      },
+      "probes": {
+        "before-funding": {
+          "no_observation": 150
+        },
+        "check-through/1-raise-to": {
+          "betting": 150
+        },
+        "check-through/2-call": {
+          "betting": 150
+        },
+        "check-through/3-call": {
+          "betting": 150
+        },
+        "check-through/4-call": {
+          "betting": 150
+        },
+        "check-through/5-call": {
+          "betting": 150
+        },
+        "check-through/6-call": {
+          "betting": 150,
+          "unverified_close": 90
+        },
+        "authorized-flop": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30,
+          "future_slot": 60
+        },
+        "flop-betting/check-through/1-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/2-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/3-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/4-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/5-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/6-check": {
+          "betting": 60,
+          "unverified_close": 30
+        },
+        "authorized-turn": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30,
+          "future_slot": 30
+        },
+        "check-through/turn-check/1": {
+          "betting": 30
+        },
+        "check-through/turn-check/2": {
+          "betting": 30
+        },
+        "check-through/turn-check/3": {
+          "betting": 30
+        },
+        "check-through/turn-check/4": {
+          "betting": 30
+        },
+        "check-through/turn-check/5": {
+          "betting": 30
+        },
+        "check-through/turn-check/6": {
+          "betting": 30,
+          "unverified_close": 30,
+          "invalid_close": 30
+        },
+        "authorized-river": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30
+        }
+      },
+      "validated_spends_per_seat": 25
+    },
+    {
+      "startup_ready_ms": 534.476,
+      "players": [
+        {
+          "seat": 0,
+          "pid": 2551,
+          "peers": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 296.084,
+          "precompute_ms": 8.638,
+          "local_startup_ms": 352.406
+        },
+        {
+          "seat": 1,
+          "pid": 2552,
+          "peers": [
+            0,
+            2,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 306.119,
+          "precompute_ms": 8.598,
+          "local_startup_ms": 361.192
+        },
+        {
+          "seat": 2,
+          "pid": 2553,
+          "peers": [
+            0,
+            1,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 298.434,
+          "precompute_ms": 8.394,
+          "local_startup_ms": 354.614
+        },
+        {
+          "seat": 3,
+          "pid": 2554,
+          "peers": [
+            0,
+            1,
+            2,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 301.251,
+          "precompute_ms": 8.506,
+          "local_startup_ms": 352.945
+        },
+        {
+          "seat": 4,
+          "pid": 2555,
+          "peers": [
+            0,
+            1,
+            2,
+            3,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 300.687,
+          "precompute_ms": 8.585,
+          "local_startup_ms": 354.994
+        },
+        {
+          "seat": 5,
+          "pid": 2556,
+          "peers": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 304.874,
+          "precompute_ms": 8.619,
+          "local_startup_ms": 349.33
+        }
+      ],
+      "streets": {
+        "flop": {
+          "close_outpoint": "cd2db4c1142d292c246172847cb6b9cb3411804be7af9301b31885eb5d66f655:0",
+          "cards": [
+            33,
+            5,
+            25
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 15,
+              "close_check_ms": 19.316,
+              "gate_and_send_ms": 1.649,
+              "wait_for_all_shares_ms": 2.554,
+              "close_to_cards_ms": 6.051,
+              "observed_close_to_cards_ms": 25.368,
+              "reveal_rebuild_and_check_ms": 199.639,
+              "cards_to_reveal_accepted_ms": 206.764
+            },
+            {
+              "seat": 1,
+              "peer_packets": 15,
+              "close_check_ms": 20.267,
+              "gate_and_send_ms": 1.632,
+              "wait_for_all_shares_ms": 1.674,
+              "close_to_cards_ms": 5.139,
+              "observed_close_to_cards_ms": 25.406,
+              "reveal_rebuild_and_check_ms": 204.962,
+              "cards_to_reveal_accepted_ms": 212.159
+            },
+            {
+              "seat": 2,
+              "peer_packets": 15,
+              "close_check_ms": 17.548,
+              "gate_and_send_ms": 1.954,
+              "wait_for_all_shares_ms": 4.194,
+              "close_to_cards_ms": 7.648,
+              "observed_close_to_cards_ms": 25.196,
+              "reveal_rebuild_and_check_ms": 206.018,
+              "cards_to_reveal_accepted_ms": 213.166
+            },
+            {
+              "seat": 3,
+              "peer_packets": 15,
+              "close_check_ms": 18.144,
+              "gate_and_send_ms": 2.02,
+              "wait_for_all_shares_ms": 4.901,
+              "close_to_cards_ms": 8.413,
+              "observed_close_to_cards_ms": 26.558,
+              "reveal_rebuild_and_check_ms": 199.479,
+              "cards_to_reveal_accepted_ms": 206.533
+            },
+            {
+              "seat": 4,
+              "peer_packets": 15,
+              "close_check_ms": 20.574,
+              "gate_and_send_ms": 1.685,
+              "wait_for_all_shares_ms": 2.5,
+              "close_to_cards_ms": 5.915,
+              "observed_close_to_cards_ms": 26.489,
+              "reveal_rebuild_and_check_ms": 201.244,
+              "cards_to_reveal_accepted_ms": 208.407
+            },
+            {
+              "seat": 5,
+              "peer_packets": 15,
+              "close_check_ms": 19.873,
+              "gate_and_send_ms": 1.633,
+              "wait_for_all_shares_ms": 2.218,
+              "close_to_cards_ms": 5.681,
+              "observed_close_to_cards_ms": 25.554,
+              "reveal_rebuild_and_check_ms": 205.513,
+              "cards_to_reveal_accepted_ms": 212.64
+            }
+          ],
+          "reveal_txid": "d40c5529752a543405576a2511290e39a978f03a096dce0075a7b741868cc636"
+        },
+        "turn": {
+          "close_outpoint": "002c061bf5b28f0f149b53cd0e6df6a1194e94497d80674ab10eba2985dba42b:0",
+          "cards": [
+            8
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 5,
+              "close_check_ms": 1.022,
+              "gate_and_send_ms": 0.203,
+              "wait_for_all_shares_ms": 0.491,
+              "close_to_cards_ms": 1.684,
+              "observed_close_to_cards_ms": 2.706,
+              "reveal_rebuild_and_check_ms": 67.503,
+              "cards_to_reveal_accepted_ms": 81.718
+            },
+            {
+              "seat": 1,
+              "peer_packets": 5,
+              "close_check_ms": 0.969,
+              "gate_and_send_ms": 0.171,
+              "wait_for_all_shares_ms": 0.558,
+              "close_to_cards_ms": 1.754,
+              "observed_close_to_cards_ms": 2.723,
+              "reveal_rebuild_and_check_ms": 67.991,
+              "cards_to_reveal_accepted_ms": 82.419
+            },
+            {
+              "seat": 2,
+              "peer_packets": 5,
+              "close_check_ms": 0.946,
+              "gate_and_send_ms": 0.242,
+              "wait_for_all_shares_ms": 0.557,
+              "close_to_cards_ms": 1.919,
+              "observed_close_to_cards_ms": 2.865,
+              "reveal_rebuild_and_check_ms": 68.722,
+              "cards_to_reveal_accepted_ms": 82.709
+            },
+            {
+              "seat": 3,
+              "peer_packets": 5,
+              "close_check_ms": 1.04,
+              "gate_and_send_ms": 0.219,
+              "wait_for_all_shares_ms": 0.407,
+              "close_to_cards_ms": 1.663,
+              "observed_close_to_cards_ms": 2.702,
+              "reveal_rebuild_and_check_ms": 69.264,
+              "cards_to_reveal_accepted_ms": 83.513
+            },
+            {
+              "seat": 4,
+              "peer_packets": 5,
+              "close_check_ms": 0.891,
+              "gate_and_send_ms": 0.244,
+              "wait_for_all_shares_ms": 0.641,
+              "close_to_cards_ms": 1.804,
+              "observed_close_to_cards_ms": 2.695,
+              "reveal_rebuild_and_check_ms": 68.911,
+              "cards_to_reveal_accepted_ms": 83.159
+            },
+            {
+              "seat": 5,
+              "peer_packets": 5,
+              "close_check_ms": 0.868,
+              "gate_and_send_ms": 0.119,
+              "wait_for_all_shares_ms": 0.626,
+              "close_to_cards_ms": 1.79,
+              "observed_close_to_cards_ms": 2.657,
+              "reveal_rebuild_and_check_ms": 68.724,
+              "cards_to_reveal_accepted_ms": 82.998
+            }
+          ],
+          "reveal_txid": "4715bdc46871921cf1134f6c97765f9b89c98c4f8f340f4760d4989a389fb1ce"
+        },
+        "river": {
+          "close_outpoint": "741f02981fe7fb8d00381bee346389d213ae8234cffb4c40ee90502afa63b37f:0",
+          "cards": [
+            2
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 5,
+              "close_check_ms": 0.825,
+              "gate_and_send_ms": 0.152,
+              "wait_for_all_shares_ms": 0.309,
+              "close_to_cards_ms": 1.466,
+              "observed_close_to_cards_ms": 2.292,
+              "reveal_rebuild_and_check_ms": 71.212,
+              "cards_to_reveal_accepted_ms": 84.334
+            },
+            {
+              "seat": 1,
+              "peer_packets": 5,
+              "close_check_ms": 0.718,
+              "gate_and_send_ms": 0.126,
+              "wait_for_all_shares_ms": 0.498,
+              "close_to_cards_ms": 1.661,
+              "observed_close_to_cards_ms": 2.379,
+              "reveal_rebuild_and_check_ms": 68.29,
+              "cards_to_reveal_accepted_ms": 81.365
+            },
+            {
+              "seat": 2,
+              "peer_packets": 5,
+              "close_check_ms": 0.721,
+              "gate_and_send_ms": 0.115,
+              "wait_for_all_shares_ms": 0.572,
+              "close_to_cards_ms": 1.741,
+              "observed_close_to_cards_ms": 2.462,
+              "reveal_rebuild_and_check_ms": 69.207,
+              "cards_to_reveal_accepted_ms": 82.195
+            },
+            {
+              "seat": 3,
+              "peer_packets": 5,
+              "close_check_ms": 0.826,
+              "gate_and_send_ms": 0.167,
+              "wait_for_all_shares_ms": 0.476,
+              "close_to_cards_ms": 1.638,
+              "observed_close_to_cards_ms": 2.464,
+              "reveal_rebuild_and_check_ms": 68.514,
+              "cards_to_reveal_accepted_ms": 81.458
+            },
+            {
+              "seat": 4,
+              "peer_packets": 5,
+              "close_check_ms": 0.751,
+              "gate_and_send_ms": 0.14,
+              "wait_for_all_shares_ms": 0.538,
+              "close_to_cards_ms": 1.702,
+              "observed_close_to_cards_ms": 2.453,
+              "reveal_rebuild_and_check_ms": 68.513,
+              "cards_to_reveal_accepted_ms": 81.415
+            },
+            {
+              "seat": 5,
+              "peer_packets": 5,
+              "close_check_ms": 0.829,
+              "gate_and_send_ms": 0.163,
+              "wait_for_all_shares_ms": 0.485,
+              "close_to_cards_ms": 1.639,
+              "observed_close_to_cards_ms": 2.469,
+              "reveal_rebuild_and_check_ms": 67.861,
+              "cards_to_reveal_accepted_ms": 80.828
+            }
+          ],
+          "reveal_txid": "7fc01b4c2c45f2b4af5ccab5b5dd5d8daf4c7a5f59f18c2cceebc10b024e9a9c"
+        }
+      },
+      "rejections": {
+        "no_observation": 150,
+        "betting": 1440,
+        "unverified_close": 150,
+        "stale_outpoint": 90,
+        "wrong_txid": 90,
+        "wrong_vout": 90,
+        "future_slot": 90,
+        "invalid_close": 30
+      },
+      "probes": {
+        "before-funding": {
+          "no_observation": 150
+        },
+        "check-through/1-raise-to": {
+          "betting": 150
+        },
+        "check-through/2-call": {
+          "betting": 150
+        },
+        "check-through/3-call": {
+          "betting": 150
+        },
+        "check-through/4-call": {
+          "betting": 150
+        },
+        "check-through/5-call": {
+          "betting": 150
+        },
+        "check-through/6-call": {
+          "betting": 150,
+          "unverified_close": 90
+        },
+        "authorized-flop": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30,
+          "future_slot": 60
+        },
+        "flop-betting/check-through/1-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/2-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/3-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/4-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/5-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/6-check": {
+          "betting": 60,
+          "unverified_close": 30
+        },
+        "authorized-turn": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30,
+          "future_slot": 30
+        },
+        "check-through/turn-check/1": {
+          "betting": 30
+        },
+        "check-through/turn-check/2": {
+          "betting": 30
+        },
+        "check-through/turn-check/3": {
+          "betting": 30
+        },
+        "check-through/turn-check/4": {
+          "betting": 30
+        },
+        "check-through/turn-check/5": {
+          "betting": 30
+        },
+        "check-through/turn-check/6": {
+          "betting": 30,
+          "unverified_close": 30,
+          "invalid_close": 30
+        },
+        "authorized-river": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30
+        }
+      },
+      "validated_spends_per_seat": 25
+    },
+    {
+      "startup_ready_ms": 520.958,
+      "players": [
+        {
+          "seat": 0,
+          "pid": 2567,
+          "peers": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 301.332,
+          "precompute_ms": 9.925,
+          "local_startup_ms": 346.196
+        },
+        {
+          "seat": 1,
+          "pid": 2568,
+          "peers": [
+            0,
+            2,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 306.294,
+          "precompute_ms": 9.563,
+          "local_startup_ms": 351.952
+        },
+        {
+          "seat": 2,
+          "pid": 2569,
+          "peers": [
+            0,
+            1,
+            3,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 300.881,
+          "precompute_ms": 8.447,
+          "local_startup_ms": 342.255
+        },
+        {
+          "seat": 3,
+          "pid": 2570,
+          "peers": [
+            0,
+            1,
+            2,
+            4,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 300.846,
+          "precompute_ms": 8.545,
+          "local_startup_ms": 345.689
+        },
+        {
+          "seat": 4,
+          "pid": 2571,
+          "peers": [
+            0,
+            1,
+            2,
+            3,
+            5
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 300.321,
+          "precompute_ms": 9.379,
+          "local_startup_ms": 348.057
+        },
+        {
+          "seat": 5,
+          "pid": 2572,
+          "peers": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "prepared_slots": [
+            13,
+            14,
+            15,
+            17,
+            19
+          ],
+          "hand": "b92d1154499a946cbd491d6a7867a874c07bb5b6d95e9f4b1fa1d31bfce590a1",
+          "deck": "310b5c8ebf0d628050b5c784c4f650b64a491731706557c271057993437532b9",
+          "verify_deck_ms": 304.593,
+          "precompute_ms": 8.553,
+          "local_startup_ms": 349.767
+        }
+      ],
+      "streets": {
+        "flop": {
+          "close_outpoint": "cd2db4c1142d292c246172847cb6b9cb3411804be7af9301b31885eb5d66f655:0",
+          "cards": [
+            33,
+            5,
+            25
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 15,
+              "close_check_ms": 19.539,
+              "gate_and_send_ms": 1.892,
+              "wait_for_all_shares_ms": 5.52,
+              "close_to_cards_ms": 9.097,
+              "observed_close_to_cards_ms": 28.636,
+              "reveal_rebuild_and_check_ms": 199.036,
+              "cards_to_reveal_accepted_ms": 205.769
+            },
+            {
+              "seat": 1,
+              "peer_packets": 15,
+              "close_check_ms": 19.523,
+              "gate_and_send_ms": 1.802,
+              "wait_for_all_shares_ms": 6.908,
+              "close_to_cards_ms": 10.428,
+              "observed_close_to_cards_ms": 29.951,
+              "reveal_rebuild_and_check_ms": 201.653,
+              "cards_to_reveal_accepted_ms": 208.388
+            },
+            {
+              "seat": 2,
+              "peer_packets": 15,
+              "close_check_ms": 18.038,
+              "gate_and_send_ms": 1.835,
+              "wait_for_all_shares_ms": 7.746,
+              "close_to_cards_ms": 11.202,
+              "observed_close_to_cards_ms": 29.24,
+              "reveal_rebuild_and_check_ms": 200.427,
+              "cards_to_reveal_accepted_ms": 207.14
+            },
+            {
+              "seat": 3,
+              "peer_packets": 15,
+              "close_check_ms": 18.875,
+              "gate_and_send_ms": 1.845,
+              "wait_for_all_shares_ms": 7.062,
+              "close_to_cards_ms": 10.478,
+              "observed_close_to_cards_ms": 29.354,
+              "reveal_rebuild_and_check_ms": 199.682,
+              "cards_to_reveal_accepted_ms": 206.399
+            },
+            {
+              "seat": 4,
+              "peer_packets": 15,
+              "close_check_ms": 19.181,
+              "gate_and_send_ms": 1.876,
+              "wait_for_all_shares_ms": 5.569,
+              "close_to_cards_ms": 8.959,
+              "observed_close_to_cards_ms": 28.141,
+              "reveal_rebuild_and_check_ms": 201.765,
+              "cards_to_reveal_accepted_ms": 208.5
+            },
+            {
+              "seat": 5,
+              "peer_packets": 15,
+              "close_check_ms": 19.121,
+              "gate_and_send_ms": 1.758,
+              "wait_for_all_shares_ms": 1.801,
+              "close_to_cards_ms": 5.338,
+              "observed_close_to_cards_ms": 24.459,
+              "reveal_rebuild_and_check_ms": 198.915,
+              "cards_to_reveal_accepted_ms": 205.706
+            }
+          ],
+          "reveal_txid": "d40c5529752a543405576a2511290e39a978f03a096dce0075a7b741868cc636"
+        },
+        "turn": {
+          "close_outpoint": "002c061bf5b28f0f149b53cd0e6df6a1194e94497d80674ab10eba2985dba42b:0",
+          "cards": [
+            8
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 5,
+              "close_check_ms": 0.81,
+              "gate_and_send_ms": 0.184,
+              "wait_for_all_shares_ms": 0.462,
+              "close_to_cards_ms": 1.629,
+              "observed_close_to_cards_ms": 2.439,
+              "reveal_rebuild_and_check_ms": 67.188,
+              "cards_to_reveal_accepted_ms": 81.46
+            },
+            {
+              "seat": 1,
+              "peer_packets": 5,
+              "close_check_ms": 0.857,
+              "gate_and_send_ms": 0.15,
+              "wait_for_all_shares_ms": 0.361,
+              "close_to_cards_ms": 1.524,
+              "observed_close_to_cards_ms": 2.382,
+              "reveal_rebuild_and_check_ms": 70.308,
+              "cards_to_reveal_accepted_ms": 84.78
+            },
+            {
+              "seat": 2,
+              "peer_packets": 5,
+              "close_check_ms": 0.882,
+              "gate_and_send_ms": 0.146,
+              "wait_for_all_shares_ms": 0.381,
+              "close_to_cards_ms": 1.513,
+              "observed_close_to_cards_ms": 2.395,
+              "reveal_rebuild_and_check_ms": 72.616,
+              "cards_to_reveal_accepted_ms": 87.058
+            },
+            {
+              "seat": 3,
+              "peer_packets": 5,
+              "close_check_ms": 0.744,
+              "gate_and_send_ms": 0.151,
+              "wait_for_all_shares_ms": 0.578,
+              "close_to_cards_ms": 1.731,
+              "observed_close_to_cards_ms": 2.475,
+              "reveal_rebuild_and_check_ms": 70.179,
+              "cards_to_reveal_accepted_ms": 84.543
+            },
+            {
+              "seat": 4,
+              "peer_packets": 5,
+              "close_check_ms": 0.807,
+              "gate_and_send_ms": 0.137,
+              "wait_for_all_shares_ms": 0.519,
+              "close_to_cards_ms": 1.735,
+              "observed_close_to_cards_ms": 2.541,
+              "reveal_rebuild_and_check_ms": 67.521,
+              "cards_to_reveal_accepted_ms": 81.713
+            },
+            {
+              "seat": 5,
+              "peer_packets": 5,
+              "close_check_ms": 0.805,
+              "gate_and_send_ms": 0.118,
+              "wait_for_all_shares_ms": 0.525,
+              "close_to_cards_ms": 1.649,
+              "observed_close_to_cards_ms": 2.454,
+              "reveal_rebuild_and_check_ms": 69.697,
+              "cards_to_reveal_accepted_ms": 84.076
+            }
+          ],
+          "reveal_txid": "4715bdc46871921cf1134f6c97765f9b89c98c4f8f340f4760d4989a389fb1ce"
+        },
+        "river": {
+          "close_outpoint": "741f02981fe7fb8d00381bee346389d213ae8234cffb4c40ee90502afa63b37f:0",
+          "cards": [
+            2
+          ],
+          "per_seat": [
+            {
+              "seat": 0,
+              "peer_packets": 5,
+              "close_check_ms": 0.762,
+              "gate_and_send_ms": 0.157,
+              "wait_for_all_shares_ms": 0.495,
+              "close_to_cards_ms": 1.705,
+              "observed_close_to_cards_ms": 2.467,
+              "reveal_rebuild_and_check_ms": 67.39,
+              "cards_to_reveal_accepted_ms": 79.617
+            },
+            {
+              "seat": 1,
+              "peer_packets": 5,
+              "close_check_ms": 0.779,
+              "gate_and_send_ms": 0.14,
+              "wait_for_all_shares_ms": 0.457,
+              "close_to_cards_ms": 1.685,
+              "observed_close_to_cards_ms": 2.463,
+              "reveal_rebuild_and_check_ms": 67.525,
+              "cards_to_reveal_accepted_ms": 79.711
+            },
+            {
+              "seat": 2,
+              "peer_packets": 5,
+              "close_check_ms": 0.679,
+              "gate_and_send_ms": 0.139,
+              "wait_for_all_shares_ms": 0.589,
+              "close_to_cards_ms": 1.812,
+              "observed_close_to_cards_ms": 2.491,
+              "reveal_rebuild_and_check_ms": 67.297,
+              "cards_to_reveal_accepted_ms": 79.421
+            },
+            {
+              "seat": 3,
+              "peer_packets": 5,
+              "close_check_ms": 0.765,
+              "gate_and_send_ms": 0.127,
+              "wait_for_all_shares_ms": 0.502,
+              "close_to_cards_ms": 1.641,
+              "observed_close_to_cards_ms": 2.405,
+              "reveal_rebuild_and_check_ms": 67.606,
+              "cards_to_reveal_accepted_ms": 79.812
+            },
+            {
+              "seat": 4,
+              "peer_packets": 5,
+              "close_check_ms": 0.718,
+              "gate_and_send_ms": 0.124,
+              "wait_for_all_shares_ms": 0.556,
+              "close_to_cards_ms": 1.69,
+              "observed_close_to_cards_ms": 2.407,
+              "reveal_rebuild_and_check_ms": 67.853,
+              "cards_to_reveal_accepted_ms": 80.089
+            },
+            {
+              "seat": 5,
+              "peer_packets": 5,
+              "close_check_ms": 0.795,
+              "gate_and_send_ms": 0.147,
+              "wait_for_all_shares_ms": 0.436,
+              "close_to_cards_ms": 1.632,
+              "observed_close_to_cards_ms": 2.426,
+              "reveal_rebuild_and_check_ms": 66.93,
+              "cards_to_reveal_accepted_ms": 79.103
+            }
+          ],
+          "reveal_txid": "7fc01b4c2c45f2b4af5ccab5b5dd5d8daf4c7a5f59f18c2cceebc10b024e9a9c"
+        }
+      },
+      "rejections": {
+        "no_observation": 150,
+        "betting": 1440,
+        "unverified_close": 150,
+        "stale_outpoint": 90,
+        "wrong_txid": 90,
+        "wrong_vout": 90,
+        "future_slot": 90,
+        "invalid_close": 30
+      },
+      "probes": {
+        "before-funding": {
+          "no_observation": 150
+        },
+        "check-through/1-raise-to": {
+          "betting": 150
+        },
+        "check-through/2-call": {
+          "betting": 150
+        },
+        "check-through/3-call": {
+          "betting": 150
+        },
+        "check-through/4-call": {
+          "betting": 150
+        },
+        "check-through/5-call": {
+          "betting": 150
+        },
+        "check-through/6-call": {
+          "betting": 150,
+          "unverified_close": 90
+        },
+        "authorized-flop": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30,
+          "future_slot": 60
+        },
+        "flop-betting/check-through/1-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/2-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/3-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/4-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/5-check": {
+          "betting": 60
+        },
+        "flop-betting/check-through/6-check": {
+          "betting": 60,
+          "unverified_close": 30
+        },
+        "authorized-turn": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30,
+          "future_slot": 30
+        },
+        "check-through/turn-check/1": {
+          "betting": 30
+        },
+        "check-through/turn-check/2": {
+          "betting": 30
+        },
+        "check-through/turn-check/3": {
+          "betting": 30
+        },
+        "check-through/turn-check/4": {
+          "betting": 30
+        },
+        "check-through/turn-check/5": {
+          "betting": 30
+        },
+        "check-through/turn-check/6": {
+          "betting": 30,
+          "unverified_close": 30,
+          "invalid_close": 30
+        },
+        "authorized-river": {
+          "stale_outpoint": 30,
+          "wrong_txid": 30,
+          "wrong_vout": 30
+        }
+      },
+      "validated_spends_per_seat": 25
+    }
+  ]
+}
