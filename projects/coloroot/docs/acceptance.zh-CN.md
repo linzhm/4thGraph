@@ -28,7 +28,7 @@ python -m unittest projects.coloroot.protocol.test_constructor
 python tools/build_project_contract.py workflow-examples workspace/coloroot-neutral --verify
 ```
 
-[CR03 构建与复验命令](../acceptance/README.md#cr03-wasm-template-check) 使用现有项目 ABI v1。2026-12-06 用 4thGraph 0.2.7 和 Go 1.25.14 两次独立构建，`template.script`、`template.asm`、`holder.wasm`、夹具及 manifest 逐字节一致。CR03 的 `scriptCode` 为 `7b163787ed4de8cfdbc0acfbde0c66ea30a841fecd0ebada0cf4c9e32ba285fa`，manifest 为 `73dc323fa00b10cef5c07b99fcddab177193f71407063c6a0731c3894f3e4a67`。14 项模板测试通过，含完整 `TxOut` 字节比对。实测见证入口返回 `UnsupportedPath`。
+[历史 CR03 构建与复验命令](../acceptance/README.md#historical-cr03-wasm-template-check) 使用归档项目 ABI `4thgraph.project-contract/1`。2026-12-06 用 4thGraph 0.2.7 和 Go 1.25.14 两次独立构建，`template.script`、`template.asm`、`holder.wasm`、夹具及 manifest 逐字节一致。CR03 的 `scriptCode` 为 `7b163787ed4de8cfdbc0acfbde0c66ea30a841fecd0ebada0cf4c9e32ba285fa`，manifest 为 `73dc323fa00b10cef5c07b99fcddab177193f71407063c6a0731c3894f3e4a67`。14 项模板测试通过，含完整 `TxOut` 字节比对。实测见证入口返回 `UnsupportedPath`。当前 Foundry 的双协议构锁和识别见[验收记录](foundry-charter-alignment.zh-CN.md#当前模板交集实跑)。
 
 源码和编译成果分别导出。从源码 ZIP 和固定工具链重建的五个文件与编译 ZIP 逐字节一致。另在只有通用 4thGraph 宿主、Node WASI、编译 ZIP 和归档发行交易原文的目录运行模板验收，14 项全部通过。编译包继续使用原批准清单摘要。 [分离交付和验收命令](../acceptance/README.md#separate-source-and-compiled-delivery)
 

@@ -1,0 +1,126 @@
+"""Check native Charter and current Coloroot WASM templates through Foundry."""
+
+import argparse
+from dataclasses import asdict, replace
+from hashlib import sha256
+from inspect import getfile
+import json
+from pathlib import Path
+from subprocess import check_output
+
+from fourthgraph.bsv.transaction import Transaction
+from fourthgraph.workflow.project_contract import ContractError, ProjectContract
+from shared.token_foundry import Adapter, AdapterPin, Operation, Phase, PROJECT_ABI, TemplateResult, UnsupportedCapability
+
+from projects.coloroot.contract.foundry_templates_v1 import TEMPLATE, load_template
+
+
+OUTPOINT = "736afbef9544c1b534e0d62f9613407597d8f49841c0732b229be129ce91e3b6:0"
+OUTPUT_SHA256 = "fd37c91af1df9fa2d4be9ab01d458ba24a2b74dfd4699244ca963d3eafc9591f"
+LEGACY_MANIFEST_SHA256 = "73dc323fa00b10cef5c07b99fcddab177193f71407063c6a0731c3894f3e4a67"
+SOURCES = {
+    "foundry": "75b35d1f9b456242986e000de8f137fde96d528a",
+    "charter": "7c5a07f1fd88e94d98b27e783152ace9198f42f6",
+}
+BUILD = Operation.BUILD_LOCK, Phase.PREPARE
+RECOGNIZE = Operation.RECOGNIZE, Phase.VALIDATE
+
+
+def approved_case(path, digest):
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != digest:
+        raise ValueError("Coloroot case differs from the independently approved digest")
+    data = json.loads(raw)
+    transaction = bytes.fromhex(data["transaction_hex"])
+    parent = Transaction.parse(transaction)
+    if len(transaction) != 10_973 or f"{parent.txid()}:0" != OUTPOINT:
+        raise ValueError("the case does not contain the approved CR03 issuance")
+    output = parent.outputs[0]
+    if output.value != 10_000 or sha256(output.serialize()).hexdigest() != OUTPUT_SHA256:
+        raise ValueError("the case does not contain the approved CR03 TxOut")
+    return parent, {
+        BUILD: ({"template": TEMPLATE, "params": data["params"]},
+                {"status": "Built", "script_pubkey": output.script.hex()}),
+        RECOGNIZE: ({"parent": parent, "vout": 0}, data["recognize"]),
+    }
+
+
+def expect_failure(status, function, *args):
+    try:
+        function(*args)
+    except (ContractError, UnsupportedCapability) as error:
+        if error.status == status:
+            return
+        raise
+    raise ValueError(f"expected rejection: {status}")
+
+
+def check(adapter, cases):
+    if type(adapter) is not Adapter or set(adapter.capabilities) != {BUILD, RECOGNIZE}:
+        raise ValueError("expected the current Foundry adapter with exactly the template operations")
+    verdicts = {}
+    for (operation, phase), (request, expected) in cases.items():
+        result = adapter.dispatch(operation, phase, request)
+        if (type(result) is not TemplateResult or result.pin != adapter.pin or result.operation != operation
+                or result.status != expected["status"] or dict(result.original) != expected):
+            raise ValueError(f"{adapter.pin.protocol} diverged from its approved {operation}/{phase} result")
+        verdicts[f"{operation}/{phase}"] = "passed"
+    for operation, phases in ((Operation.TRANSFER, (Phase.PREPARE, Phase.ASSEMBLE)),
+                              (Operation.RECEIVE, (Phase.VALIDATE,))):
+        for phase in phases:
+            expect_failure("UnsupportedCapability", adapter.dispatch, operation, phase, {})
+            verdicts[f"{operation}/{phase}"] = "unsupported"
+    return {"pin": asdict(adapter.pin), "operations": verdicts}
+
+
+def replay(args):
+    from charter_two_slot_case import two_slot_template_probe
+
+    if PROJECT_ABI != "4thgraph.project-contract":
+        raise ValueError("this comparison requires the promoted Foundry SDK")
+    for name, loaded in (("foundry", Adapter), ("charter", two_slot_template_probe)):
+        revision = check_output(["git", "rev-parse", "HEAD"], cwd=Path(getfile(loaded)).parent, text=True).strip()
+        if revision != SOURCES[name]:
+            raise ValueError(f"expected the pinned {name} checkout")
+    parent, cases = approved_case(args.coloroot_case, args.approved_case_sha256)
+    pin = AdapterPin("coloroot", args.approved_manifest_sha256, args.approved_module_sha256)
+    _, coloroot = load_template(args.coloroot_manifest, pin)
+    charter, charter_cases, charter_evidence = two_slot_template_probe(args.charter_archive)
+    report = {
+        "abi": PROJECT_ABI,
+        "sources": SOURCES,
+        "charter": {**check(charter, charter_cases), **charter_evidence, "implementation": "native"},
+        "coloroot": {**check(coloroot, cases), "implementation": "wasm", "outpoint": OUTPOINT,
+                     "output_sha256": OUTPUT_SHA256, "case_sha256": args.approved_case_sha256},
+        "shared_verified": ["build_lock/prepare", "recognize/validate"],
+        "script_verification": "not_run", "provenance": "not_run", "inclusion": "not_run", "current_spend": "unknown",
+    }
+
+    expect_failure("UnapprovedManifest", load_template, args.coloroot_manifest, replace(pin, profile_sha256="00" * 32))
+    expect_failure("MissingContext", coloroot.dispatch, *RECOGNIZE, {"parent": parent, "vout": len(parent.outputs)})
+    output = parent.outputs[0]
+    changed_output = replace(output, script=bytes([output.script[0] ^ 1]) + output.script[1:])
+    changed = replace(parent, outputs=(changed_output, *parent.outputs[1:]))
+    response = coloroot.dispatch(*RECOGNIZE, {"parent": changed, "vout": 0})
+    if type(response) is not TemplateResult or response.status != "NoMatch":
+        raise ValueError("the Coloroot adapter matched a changed immutable output byte")
+    expect_failure("InvalidParameters", coloroot.dispatch, *BUILD, {"template": TEMPLATE, "params": {"holder": "02"}})
+    report["controls"] = ["manifest_pin", "vout", "immutable_lock", "holder_width"]
+    if args.legacy_manifest is not None:
+        expect_failure("UnsupportedABI", ProjectContract, args.legacy_manifest, LEGACY_MANIFEST_SHA256)
+        report["controls"].append("historical_abi")
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("charter_archive", "coloroot_manifest", "coloroot_case"):
+        parser.add_argument("--" + option.replace("_", "-"), required=True, type=Path)
+    for option in ("approved_case_sha256", "approved_manifest_sha256", "approved_module_sha256"):
+        parser.add_argument("--" + option.replace("_", "-"), required=True)
+    parser.add_argument("--legacy-manifest", type=Path)
+    print(json.dumps(replay(parser.parse_args()), indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

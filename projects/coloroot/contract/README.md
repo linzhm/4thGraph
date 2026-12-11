@@ -2,7 +2,7 @@
 
 Forth 合约与构造词位于 [`forth/`](../forth)。本目录提供构建配方及获准的输入。编译使用 [v0.1.4 结算配置](../versions/v0.1.4/settlement-profile.json)，以及两个公开测试公钥来检查持有人参数槽。发行原文和证明归入验收数据。
 
-## 源码复建
+## 历史源码复建
 
 源码 ZIP 按 4thGraph 仓库的相对路径组织，只收录这套模板依赖的 Forth 文件和构建输入。`source-manifest.json` 记录复建所需的 4thGraph 工具链提交、Go 版本、源码文件摘要及预期编译清单摘要。把源码解到含有该工具链的独立构建目录，在目录根运行下面的命令。构建目标使用一个新目录。
 
@@ -13,8 +13,41 @@ python -m fourthgraph.cli project-contract build coloroot ./compiled-cr03
 
 目前固定工具链提交为 `24fa4c60b8d593ddec6c3e732e9be28bffeb6abe`，Go 版本为 `1.25.14`。构建时提供对应 4thGraph 的 `src/fourthgraph/`、`tools/build_project_contract.py`、`tools/project_template_reactor.go` 和 `sdk/go/`。
 
-## 编译包
+## 历史编译包
 
 运行目录包含 `manifest.json`、`holder.wasm`、`template.script`、`template.asm` 和 `cases.json`。Foundry 用通用 4thGraph v1 宿主与 Node WASI 加载该目录，以独立配置的批准摘要验真。CR03 v0.1.4 模板的清单摘要为 `73dc323fa00b10cef5c07b99fcddab177193f71407063c6a0731c3894f3e4a67`。
 
 这个版本提供 `build_lock` 和 `recognize`。花费入口返回 `UnsupportedPath`。独立验收另带归档发行交易原文，用它比对完整 `TxOut`。收款溯源继续使用独立的证明验收。
+
+## 当前 Foundry 构建和验收
+
+在本分支使用原 Coloroot Forth 编译入口。给构建命令提供 4thGraph `75b35d1f9b456242986e000de8f137fde96d528a` 的干净工作树和 Go 1.25.14。当前发行描述与 Go reactor 位于 [foundry-v1](foundry-v1)。构建调用该固定平台的项目打包器，并先核对历史 CR03 锁的精确 SHA-256。
+
+```sh
+PYTHONPATH=src:. python -B projects/coloroot/contract/build_foundry_v1.py \
+  --platform "$FOUNDRY_MAIN" --output "$CR03_CURRENT"
+```
+
+两个包目录分开保存。两次同环境构建得出以下本地批准值。
+
+| 当前构件 | SHA-256 |
+| --- | --- |
+| manifest.json | `3ca48e3dda5b269d6a4f611c681c976ece93ea6baa00ed67e23789de8ca54bb7` |
+| holder.wasm | `d90072f181a792dbfc80d7fd015329b38527c622832e1059a5d9572fb583070b` |
+| 原 Forth template.script | `ee3a9d7af150471e93e8454dbb3c529503fdfe432dcf8ec78d47168231e8f7ed` |
+| 独立 CR03 发行用例 JSON | `289a00fef2501aea59ec67f2072a55055fde0994cf2cf56499c7cb27fde8da82` |
+
+双协议复验使用 `charter/dev@7c5a07f1fd88e94d98b27e783152ace9198f42f6` 的 Two-Slot 归档和原生适配器。独立发行用例包含原 `transaction_hex`、批准的 `params.holder`、预期的 `recognize` 对象。加载器先验证用例摘要、原交易 ID 和完整 TxOut，然后通过当前 SDK 调用两个适配器。
+
+```sh
+charter_project="$CHARTER/projects/spv-token"
+export PYTHONPATH="$FOUNDRY_MAIN/src:$FOUNDRY_MAIN:$CHARTER:$charter_project/recursion:$charter_project/reference:$CHARTER/projects/groth16/reference:$PWD"
+python -B projects/coloroot/acceptance/foundry_v1_templates.py \
+  --charter-archive "$charter_project/fixtures/two-slot-lifecycle-regtest" \
+  --coloroot-manifest "$CR03_CURRENT/manifest.json" --coloroot-case "$APPROVED_CR03_CASE" \
+  --approved-case-sha256 289a00fef2501aea59ec67f2072a55055fde0994cf2cf56499c7cb27fde8da82 \
+  --approved-manifest-sha256 3ca48e3dda5b269d6a4f611c681c976ece93ea6baa00ed67e23789de8ca54bb7 \
+  --approved-module-sha256 d90072f181a792dbfc80d7fd015329b38527c622832e1059a5d9572fb583070b
+```
+
+可加 `--legacy-manifest` 检查原包由当前宿主返回 `UnsupportedABI`。当前两套模板适配器只注册构锁和识别；逐输入执行和收款证据各有独立入口。 [协议对齐](../docs/foundry-charter-alignment.zh-CN.md)
