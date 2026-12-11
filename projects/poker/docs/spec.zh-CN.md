@@ -30,6 +30,8 @@ WASM 准备候选，钱包对确切交易签名，Forth 编译得到的 BSV Scri
 
 [同父出点的翻牌回放](../versions/tx-actions-v1/README.md#same-parent-flop)在翻牌前最后一次跟注中创建一个游戏输出和六个证明输出。Script 从已承诺的压缩描述重建完整输出，并由已授权的跟注推导后继状态。翻牌交易同时花费七个实际出点，各游戏和证明输入核验共同父 txid 和精确输出索引，三张翻牌仍各校验六份证明，随后验收翻牌圈过牌。
 
+[完整再加注回放](../versions/tx-actions-v1/README.md#shared-betting-checks-and-full-re-raises)让普通下注和最后一次跟注共用行动人授权、下注金额和确切后继核验。最新完整加注获回应后结束下注轮，只有最后一次跟注展开六个证明锁。
+
 [带资金的现金桌摊牌回放](../versions/tx-actions-v1/README.md#funded-cash-showdown)把公共牌和各席经承诺验证的底牌绑定到实际摊牌出点。结算锁从牌面重算三席牌力、按投入分池，并独立核验付款输出。回放从三席共同签署的摊牌就绪状态开始，六席完整发牌及河牌到摊牌的衔接仍需接入。
 
 ## 超时验收

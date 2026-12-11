@@ -30,6 +30,8 @@ The [funded preflop replay](../versions/tx-actions-v1/README.md#funded-preflop-c
 
 The [same-parent flop replay](../versions/tx-actions-v1/README.md#same-parent-flop) constructs seven outputs in the final preflop Call. Script reconstructs the exact outputs from the committed compressed description and derives the next hand state from the authorized Call. The Flop spends the resulting game output and its six proof siblings in one transaction. Each of those inputs authenticates the same parent transaction ID and required output indexes and verifies its role in opening three cards with six proofs each. The replay continues into flop betting with Check transactions.
 
+The [full re-raise replay](../versions/tx-actions-v1/README.md#shared-betting-checks-and-full-re-raises) shares the authorization, wager and exact successor checks across ordinary wagers and the closing Call. It closes the round after the responses to the latest full raise and expands the six proof locks only in the closing Call.
+
 The [funded cash showdown replay](../versions/tx-actions-v1/README.md#funded-cash-showdown) binds the board and each seat's authenticated hole-card opening to the actual Showdown output. The settlement lock ranks all three hands from those cards, allocates pot tiers and independently checks the exact payment outputs. This replay starts from a three-seat approved showdown snapshot. The six-seat deal and river-to-showdown transition are separate integration points.
 
 ## Timeout acceptance

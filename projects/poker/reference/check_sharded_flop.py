@@ -64,13 +64,14 @@ def ancestors(activation, bets):
     )
 
 
-def make_flop(wasm, inputs, previous, deck, sample, bundles, code):
+def make_flop(wasm, inputs, previous, deck, sample, bundles, code, *, relative=False):
     cards = sample["state"]["board"]
     state = previous.outputs[0].script[STATE_START:STATE_END]
     digest_set = bytes(cards) + b"".join(sha256(bundle).digest() for bundle in bundles)
     request = bytes([len(inputs)]) + b"".join(txin.outpoint() for txin in inputs)
     request += state + deck + bytes(cards) + b"".join(bundles) + struct.pack("<Q", len(code)) + code
-    raw = wasm.large_transaction("sharded-flop", request, len(code) + 2000)
+    entry = "reveal-rebet-flop" if relative else "sharded-flop"
+    raw = wasm.large_transaction(entry, request, len(code) + 2000)
     candidate = Transaction.parse(raw)
     wanted = (
         Output(STAKE, push(state + deck + flop_state_meta(sample["state"]) + bytes(cards)) + code),

@@ -56,11 +56,12 @@ bsv-effect: preflop-funded-lock -- script ;
     op-2dup op-equal op-not op-verify
     op-drop op-equal op-not op-verify ;
 
-: flop-next-check ( script -- script )
+: flop-next-check-by-sequence ( script cell -- script ) { code relative }
     ( Preserve the 132-byte preflop/deck context. Advance the flop betting actor or complete the round. )
-    op-dup 0 132 poker-read-bytes op-over 132 1 poker-read-bytes script-le-unsigned op-1add
+    code op-dup 0 132 poker-read-bytes op-over 132 1 poker-read-bytes script-le-unsigned op-1add
     op-dup op-1 op-num2bin op-rot op-swap op-cat op-swap
-    13 bsv-num op-numequal op-if
+    relative if op-2 op-pick 32 1 poker-read-bytes script-le-unsigned op-7 op-add else 13 bsv-num then
+    op-numequal op-if
         bytes-hex 010201 bsv-push op-cat
     op-else
         bytes-hex 0101 bsv-push op-cat
@@ -68,9 +69,9 @@ bsv-effect: preflop-funded-lock -- script ;
     op-endif
     op-swap 136 3 poker-read-bytes op-cat ;
 
-: flop-betting-code ( script -- script )
+: flop-betting-code ( script cell -- script ) { code relative }
     ( The lock prefix has pushed the 139-byte flop state. The only betting action here is Check. )
-    op-dup 134 1 poker-read-bytes script-le-unsigned op-2 op-numequal op-if
+    code op-dup 134 1 poker-read-bytes script-le-unsigned op-2 op-numequal op-if
         op-drop preflop-multisig
     op-else
         op-depth op-4 op-numequalverify
@@ -78,24 +79,32 @@ bsv-effect: preflop-funded-lock -- script ;
         op-swap 135 poker-authorize-seat
         op-2 op-pick poker-preimage-check
         op-0 op-swap poker-check-game-and-fee op-nip
-        flop-next-check 141 bytes-hex 4c8b poker-assert-successor op-1
+        relative flop-next-check-by-sequence 141 bytes-hex 4c8b poker-assert-successor op-1
     op-endif ;
 
 bsv-effect: flop-betting-template -- script ;
-: flop-betting-template bsv-empty flop-betting-code ;
+: flop-betting-template bsv-empty 0 flop-betting-code ;
 
-: flop-successor-lock ( script -- script )
+bsv-effect: flop-relative-betting-template -- script ;
+: flop-relative-betting-template bsv-empty 1 flop-betting-code ;
+
+: flop-successor-code ( script cell -- script ) { code relative }
     ( Three verified card bytes and the preflop state -> next-lock. )
     ( Snapshot, committed deck, sequence/street/phase/actor, three card bytes. )
-    flop-deck bsv-push op-cat
+    code flop-deck bsv-push op-cat
+    relative if
+        op-dup 32 1 poker-read-bytes script-le-unsigned op-1add op-1 op-num2bin op-cat
+    then
     op-dup 44 8 poker-read-bytes script-le-unsigned 10000 bsv-num op-numequal op-if
-        bytes-hex 07010201 bsv-push
+        relative if bytes-hex 010201 else bytes-hex 07010201 then bsv-push
     op-else
-        bytes-hex 07010101 bsv-push
+        relative if bytes-hex 010101 else bytes-hex 07010101 then bsv-push
     op-endif
     op-cat op-swap op-cat
     bytes-hex 4c8b bsv-push op-swap op-cat
-    flop-betting-template script>bytes bsv-push op-cat ;
+    relative if flop-relative-betting-template else flop-betting-template then script>bytes bsv-push op-cat ;
+
+: flop-successor-lock ( script -- script ) 0 flop-successor-code ;
 
 bsv-effect: flop-guard -- script ;
 : flop-guard

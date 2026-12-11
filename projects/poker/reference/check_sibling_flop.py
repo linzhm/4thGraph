@@ -30,28 +30,29 @@ LANES = 6
 PROOF_RESERVE = LANES * PROOF_OUTPUT_SATS
 
 
-def build(compiler, entry, bindings):
-    return compile_forth(compiler, LOCKFILE, entry, bindings, optimize=True)
+def compile_layout(compiler, common, plan, *, rebet=False):
+    lockfile = PROJECT / "forth" / "rebet-flop.fth" if rebet else LOCKFILE
 
+    def emit(entry, bindings):
+        return compile_forth(compiler, lockfile, entry, bindings, optimize=True)
 
-def compile_layout(compiler, common, plan):
     bind = {**common, **proof_parameters(plan), "flop-template-hash": bytes(32),
             "flop-output-description-hash": bytes(32), "flop-shard-width": b"\x03", "flop-shard-index": b"\x00"}
-    bet_code = build(compiler, "flop-betting-template", bind)
-    game = build(compiler, "flop-sibling-game-code", bind)
-    atom = build(compiler, "flop-repeated-atom", bind)
+    bet_code = emit("flop-relative-betting-template" if rebet else "flop-betting-template", bind)
+    game = emit("flop-rebet-game-code" if rebet else "flop-sibling-game-code", bind)
+    atom = emit("flop-repeated-atom", bind)
     locks, guards = [], []
     for index in range(LANES):
         scoped = {**bind, "flop-shard-index": bytes([index])}
-        lock = build(compiler, "flop-sibling-shard-lock", scoped)
-        guard = build(compiler, "flop-sibling-shard-guard", scoped)
+        lock = emit("flop-sibling-shard-lock", scoped)
+        guard = emit("flop-sibling-shard-guard", scoped)
         check(lock.endswith(b"\xab" + guard), "wrong proof guard suffix")
         locks.append(Output(PROOF_OUTPUT_SATS, lock))
         guards.append(guard)
     description = pack_description((Output(STAKE, push(bytes(100)) + game), *locks), atom)
     initial = state_bytes(bytes.fromhex(plan["hand_id"]), plan["initial"])
-    lock = build(compiler, "preflop-sibling-lock",
-                 {**bind, "preflop-state": initial, "flop-output-description-hash": sha256(description).digest()})
+    lock = emit("preflop-rebet-lock" if rebet else "preflop-sibling-lock",
+                {**bind, "preflop-state": initial, "flop-output-description-hash": sha256(description).digest()})
     return lock, game, bet_code, atom, description, tuple(locks), tuple(guards)
 
 

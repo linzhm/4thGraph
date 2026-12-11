@@ -96,11 +96,13 @@ bsv-effect: flop-shard-lock -- script ;
     op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack
     op-codeseparator flop-shard-guard bsv-cat-code ;
 
-: flop-assert-sharded-successor ( script -- script )
+: flop-assert-sharded-successor-code ( script cell -- script ) { code relative }
     ( Authenticated preimage, state, cards, three bundle digests. )
-    op-over op-swap op-cat flop-commitment-prefix bsv-push op-swap op-cat op-toaltstack
-    op-swap flop-successor-lock flop-serialize-output op-fromaltstack op-cat op-hash256
+    code op-over op-swap op-cat flop-commitment-prefix bsv-push op-swap op-cat op-toaltstack
+    op-swap relative flop-successor-code flop-serialize-output op-fromaltstack op-cat op-hash256
     flop-assert-output-hash op-1 ;
+
+: flop-assert-sharded-successor ( script -- script ) 0 flop-assert-sharded-successor-code ;
 
 : flop-sharded-main ( script -- script )
     ( preimage fee-outpoint ancestry cards three-bundle-hashes signature state )
