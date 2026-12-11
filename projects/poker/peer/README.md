@@ -57,7 +57,7 @@ The demo passed on one Linux host using two loopback addresses on the same port 
 
 Build the same worker and WASM package on both machines. Use existing, mutually reachable private IPv4 addresses and a fresh local directory on each machine. The examples use `192.168.50.10` and `192.168.50.11`, both on port `19406`. Substitute the addresses already assigned to your two machines. The `create` and `join` commands above remain loopback-only.
 
-On an existing Tailscale network, use the IPv4 address reported by `tailscale ip -4` on each machine. The explicit `direct` listener accepts Tailscale's `100.64.0.0/10` range alongside RFC 1918 and loopback. Both peers still confirm the exact invited endpoint, identity key and certificate fingerprint before the TLS connection.
+On an existing Tailscale network, use the IPv4 address reported by `tailscale ip -4` on each machine. The explicit `direct` listener accepts Tailscale's `100.64.0.0/10` range alongside RFC 1918 and loopback. Both peers still confirm the exact invited endpoint, identity key and certificate fingerprint before the TLS connection. A table using Tailscale addresses for all seats compresses frames inside TLS and enforces the frame size limit after decompression.
 
 ```sh
 # Seat 0 on the first machine
@@ -124,7 +124,7 @@ The same WASM package initializes the button-zero opening state and handles all 
 
 按[双终端演示](#play-a-hand-in-two-terminals)构建一次，在两边分别用 `demo.py join` 加入。`demo.py create --seats` 支持 2–6 席。双人普通局里，0 号席输入 `raise_to 5873`，1 号席输入 `call`。之后每条街按提示先由 1 号席、再由 0 号席输入 `check`。可先在 0 号席输 `raise_to 1`，观察被拒后继续使用原出点。摊牌前各席终端只显示本席底牌和公共状态。各席核验终局后显示获准公开的底牌、同一终局交易及各席付款。各席的公开记录可用 `verify_run.py` 重放，自动模式入口仍为 `run.py`。
 
-跨机时按[私网邀请](#exchange-invitations-on-a-private-network)用 `demo.py direct --listen IPv4:PORT` 启动，各席使用自己的本地目录。在已有的 Tailscale 私网中，两台机器分别使用 `tailscale ip -4` 显示的地址。只交换公开邀请 JSON，并通过能确认对方身份的独立渠道核对对方终端上的地址、身份公钥和证书指纹。各自输入三项核对值后，客户端才监听并建立固定证书的 TLS 直连，确认同桌后进入资金和私发流程。不同地址可用同一端口。同一台 Linux 主机上，两席使用不同环回地址、同一端口和独立目录打完一手，17 笔交易通过离线 Script 重放。真实双机直连和节点接纳均待验收。
+跨机时按[私网邀请](#exchange-invitations-on-a-private-network)用 `demo.py direct --listen IPv4:PORT` 启动，各席使用自己的本地目录。在已有的 Tailscale 私网中，两台机器分别使用 `tailscale ip -4` 显示的地址。只交换公开邀请 JSON，并通过能确认对方身份的独立渠道核对对方终端上的地址、身份公钥和证书指纹。各自输入三项核对值后，客户端才监听并建立固定证书的 TLS 直连，确认同桌后进入资金和私发流程。当手所有席位均使用 Tailscale 地址时，客户端在 TLS 内压缩报文，并校验解压后的长度上限。不同地址可用同一端口。同一台 Linux 主机上，两席使用不同环回地址、同一端口和独立目录打完一手，17 笔交易通过离线 Script 重放。真实双机直连和节点接纳均待验收。
 
 启动器只启动所选人数的客户端、提供公开的合成链事件夹具并收集公开记录。每个客户端自己创建身份密钥、TLS 密钥和 #404 解密密钥。供本席调用的 Rust 子进程持有身份私钥、解密秘密、收到的私发份额和本席牌面。每对玩家用公开引导材料固定对端证书，然后建立一条双向认证 TLS 1.3 连接，默认使用环回地址。0 号席直接发送桌面邀请，各席确认同一邀请。手牌 ID 绑定 Fund 出点和桌面 ID，桌面 ID 承诺参与人数和有序席位。
 

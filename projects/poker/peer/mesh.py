@@ -10,6 +10,7 @@ import socket
 import ssl
 from struct import pack, unpack
 from time import monotonic, sleep
+from zlib import compress, decompressobj
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -159,6 +160,10 @@ class Mesh:
                     host, port = endpoint
                     self.invites = _direct_invites(public, {**own, "seats": seats, "host": host, "port": port}, seats, console)
                 _check_roster(self.invites, seats)
+                self.compress_frames = endpoint is not None and all(
+                    IPv4Address(_endpoint(invite)[0]) in TAILNET_SHARED_ADDRESS_SPACE
+                    for invite in self.invites
+                )
                 trust = "".join(item["certificate"] for item in self.invites)
                 client = self._context(ssl.PROTOCOL_TLS_CLIENT, cert_path, key_path, trust)
                 server = self._context(ssl.PROTOCOL_TLS_SERVER, cert_path, key_path, trust)
@@ -210,6 +215,9 @@ class Mesh:
     def send(self, peer, kind, value):
         data = encode([kind, value])
         require(len(data) <= MAX_FRAME, "frame is too large")
+        if self.compress_frames:
+            data = compress(data, level=1)
+            require(len(data) <= MAX_FRAME, "compressed frame is too large")
         conn = self.peers[peer]
         conn.sendall(pack(">I", len(data)))
         conn.sendall(data)
@@ -218,7 +226,13 @@ class Mesh:
         conn = self.peers[peer]
         length, = unpack(">I", _read_exact(conn, 4))
         require(0 < length <= MAX_FRAME, "invalid frame length")
-        entry, value = json.loads(_read_exact(conn, length))
+        data = _read_exact(conn, length)
+        if self.compress_frames:
+            decoder = decompressobj()
+            data = decoder.decompress(data, MAX_FRAME + 1)
+            require(len(data) <= MAX_FRAME and decoder.eof and not decoder.unused_data,
+                    "invalid compressed frame")
+        entry, value = json.loads(data)
         require(entry == kind, f"unexpected message from seat {peer}: expected {kind}")
         return value
 
