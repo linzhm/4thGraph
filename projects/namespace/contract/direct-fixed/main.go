@@ -1,6 +1,6 @@
 //go:build wasip1
 
-// Experimental fixed-height direct-pay BID. It binds transaction bytes but
+// Experimental fixed-height direct-pay BID and SETTLE. It binds transaction bytes but
 // does not establish namespace provenance, chain inclusion or unspentness.
 package main
 
@@ -25,19 +25,23 @@ var templateScript abi.Bytes
 var templateJSON []byte
 
 const (
-	prefix   = 140
-	reserve  = uint64(22000)
-	maxMoney = uint64(2100000000000000)
-	maxQuote = maxMoney - reserve
-	maxRaw   = 2000000
-	rowSize  = 28
+	prefix              = 140
+	reserve             = uint64(22000)
+	maxMoney            = uint64(2100000000000000)
+	maxQuote            = maxMoney - reserve
+	maxRaw              = 2000000
+	rowSize             = 28
+	finalSequence       = uint32(0xffffffff)
+	leaseDeliveryOffset = 3 // OP_PUSHDATA1, length, and Lease tag
 )
 
 type policy struct {
-	PriceFloor uint64      `json:"price_floor"`
-	MaxRows    int         `json:"max_rows"`
-	Payees     []abi.Bytes `json:"prefix_payees"`
-	Code       []byte      `json:"-"`
+	PriceFloor         uint64      `json:"price_floor"`
+	MaxRows            int         `json:"max_rows"`
+	Payees             []abi.Bytes `json:"prefix_payees"`
+	LeaseTemplate      abi.Bytes   `json:"lease_template"`
+	SettlementSequence uint32      `json:"settlement_sequence"`
+	Code               []byte      `json:"-"`
 }
 type request struct {
 	abi.Request
@@ -75,6 +79,10 @@ func load() policy {
 		if len(v) != 20 {
 			panic("invalid payee")
 		}
+	}
+	if len(p.LeaseTemplate) <= 132 || !bytes.Equal(p.LeaseTemplate[:3], []byte{0x4c, 129, 3}) ||
+		p.LeaseTemplate[131] != 0xab || p.SettlementSequence != 0xfffffffe {
+		panic("invalid compiled settlement template")
 	}
 	p.Code = templateScript[prefix:]
 	return p
@@ -276,7 +284,7 @@ func share(reward, cumulative, total uint64) uint64 {
 }
 func context(r request) []byte {
 	h := sha256.New()
-	h.Write([]byte("YNS/direct-bid-wasm/context/v1\x00"))
+	h.Write([]byte("YNS/direct-" + r.Path + "-wasm/context/v1\x00"))
 	for _, v := range [][]byte{r.PreviousRaw, r.FundingRaw, r.WeightTable, put64(r.MinFee), put64(r.MaxFee)} {
 		h.Write(put64(uint64(len(v))))
 		h.Write(v)
@@ -295,10 +303,10 @@ func (p policy) run(r request, op string) result {
 	if op == "recognize" {
 		return result{Status: "Match", Parameters: state}
 	}
-	if r.Path != "bid" || r.Index != int(state[0]) {
-		return fail("UnsupportedPath", "expected pair BID input")
+	if (r.Path != "bid" && r.Path != "settle") || r.Index != int(state[0]) {
+		return fail("UnsupportedPath", "expected pair BID or SETTLE input")
 	}
-	if r.WeightTable == nil {
+	if r.Path == "bid" && r.WeightTable == nil {
 		return fail("MissingContext", "weight table is required")
 	}
 	prev, ok := readTx(r.PreviousRaw)
@@ -310,8 +318,8 @@ func (p policy) run(r request, op string) result {
 		return fail("InvalidFunding", "invalid bounded funding transaction")
 	}
 	t := r.Transaction
-	if t.Version != 2 || t.Locktime != 0 || len(t.Inputs) != 3 || len(t.Outputs) < 3 {
-		return fail("InvalidCandidate", "expected unsigned BID transaction")
+	if t.Version != 2 || len(t.Inputs) != 3 || (r.Path == "bid" && (t.Locktime != 0 || len(t.Outputs) < 3)) {
+		return fail("InvalidCandidate", "expected an unsigned direct-pay transaction")
 	}
 	for _, in := range t.Inputs {
 		if len(in.Outpoint) != 36 || len(in.Script) != 0 {
@@ -335,6 +343,34 @@ func (p policy) run(r request, op string) result {
 	if !bytes.Equal(fundingOut[:32], fundID) || uint64(fv) >= uint64(len(fund)) || bytes.Equal(fundingOut, t.Inputs[0].Outpoint) || bytes.Equal(fundingOut, t.Inputs[1].Outpoint) || !noSeparator(fund[fv].Lock) {
 		return fail("InvalidFunding", "funding outpoint or script is invalid")
 	}
+	if r.Path == "settle" {
+		return p.settle(r, op, state, fund[fv])
+	}
+	return p.bid(r, op, state, fund[fv])
+}
+
+func (p policy) settle(r request, op string, state []byte, sponsor abi.Output) result {
+	if r.WeightTable != nil {
+		return fail("InvalidTable", "settlement does not take a weight table")
+	}
+	t := r.Transaction
+	gate := binary.LittleEndian.Uint32(state[93:97])
+	if t.Locktime != gate-1 || t.Inputs[0].Sequence != p.SettlementSequence ||
+		t.Inputs[1].Sequence != p.SettlementSequence || t.Inputs[2].Sequence != finalSequence {
+		return fail("InvalidCandidate", "settlement locktime or input sequence differs")
+	}
+	// The compiled Lease supplies the term, unused fields, Free hash and Code.
+	// The actual pair supplies only the round, leader and Zone.
+	lock := bytes.Clone(p.LeaseTemplate)
+	copy(lock[leaseDeliveryOffset:], state[1:85])
+	if len(t.Outputs) != 1 || !matches(t.Outputs[0], reserve, lock) {
+		return fail("InvalidSuccessor", "expected exactly the Lease committed by the actual pair")
+	}
+	return p.finish(r, op, sponsor, 0, nil, nil)
+}
+
+func (p policy) bid(r request, op string, state []byte, sponsor abi.Output) result {
+	t := r.Transaction
 	rows, total, ok := decodeTable(r.WeightTable, p.MaxRows)
 	if !ok {
 		return fail("InvalidTable", "missing, unsorted or oversized weights")
@@ -424,10 +460,21 @@ func (p policy) run(r request, op string) result {
 			return fail("InvalidSuccessor", "ordered payment differs")
 		}
 	}
-	if fund[fv].Amount > maxMoney-reserve || fund[fv].Amount < quote || r.MinFee == 0 || r.MinFee > r.MaxFee {
+	payload := append(append([]byte(nil), a[33:93]...), a[97:137]...)
+	if state[0] == 0 {
+		payload = binary.LittleEndian.AppendUint16(payload, uint16(pos*rowSize))
+		payload = append(payload, r.WeightTable...)
+	} else {
+		payload = append(payload, payoutBytes...)
+	}
+	return p.finish(r, op, sponsor, quote, payload, next)
+}
+
+func (p policy) finish(r request, op string, sponsor abi.Output, payment uint64, payload, next []byte) result {
+	if sponsor.Amount > maxMoney-reserve || sponsor.Amount < payment || r.MinFee == 0 || r.MinFee > r.MaxFee {
 		return fail("InvalidFunding", "invalid fee bounds")
 	}
-	fee := fund[fv].Amount - quote
+	fee := sponsor.Amount - payment
 	if fee < r.MinFee || fee > r.MaxFee {
 		return fail("InvalidFunding", "fee outside approved range")
 	}
@@ -435,35 +482,28 @@ func (p policy) run(r request, op string) result {
 	if err != nil {
 		return fail("InvalidCandidate", err.Error())
 	}
+	fundingOut := r.Transaction.Inputs[2].Outpoint
 	fundingRequest := r.Request
 	fundingRequest.Index = 2
-	fundingRequest.Prevout = abi.Prevout{Outpoint: fundingOut, Amount: &fund[fv].Amount, Lock: fund[fv].Lock}
-	funding, err := abi.AllPreimage(fundingRequest, fund[fv].Lock)
+	fundingRequest.Prevout = abi.Prevout{Outpoint: fundingOut, Amount: &sponsor.Amount, Lock: sponsor.Lock}
+	funding, err := abi.AllPreimage(fundingRequest, sponsor.Lock)
 	if err != nil {
 		return fail("InvalidFunding", err.Error())
 	}
-	approval := normal
 	if op == "prepare_spend" {
-		return result{Status: "Prepared", Prepared: approval, Context: context(r), FundingDigest: funding.Digest, Fee: fee, SuccessorTable: next}
+		return result{Status: "Prepared", Prepared: normal, Context: context(r), FundingDigest: funding.Digest, Fee: fee, SuccessorTable: next}
 	}
 	if op != "build_script_sig" {
 		return fail("InvalidRequest", "unknown operation")
 	}
 	supplied := r.Prepared
-	x, _ := json.Marshal(approval)
+	x, _ := json.Marshal(normal)
 	y, _ := json.Marshal(supplied)
 	if supplied == nil || !bytes.Equal(x, y) || !bytes.Equal(r.Context, context(r)) {
 		return fail("CandidateMismatch", "approval differs from actual candidate or auxiliary evidence")
 	}
 	if len(r.Authorizations) != 0 {
 		return fail("InvalidAuthorization", "covenant inputs do not take signatures")
-	}
-	payload := append(append([]byte(nil), a[33:93]...), a[97:137]...)
-	if state[0] == 0 {
-		payload = binary.LittleEndian.AppendUint16(payload, uint16(pos*rowSize))
-		payload = append(payload, r.WeightTable...)
-	} else {
-		payload = append(payload, payoutBytes...)
 	}
 	witness := append(abi.Push(fundingOut), abi.Push(payload)...)
 	witness = append(witness, abi.Push(normal.Preimage)...)

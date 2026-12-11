@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from hashlib import sha256
 
-from namespace_project.direct_fixed_wasm import DirectBidWasm
+from namespace_project.direct_fixed_wasm import DirectAuctionWasm
 import verify_direct_fixed_bid_node as node_test
 
 
@@ -19,8 +19,8 @@ def main():
     args = parser.parse_args()
     if sha256(args.manifest.read_bytes()).hexdigest() != args.manifest_sha256:
         raise ValueError("manifest differs from supplied approval")
-    adapter = DirectBidWasm(args.manifest, args.manifest_sha256)
-    node_test.prepare_bid = adapter.construct
+    adapter = DirectAuctionWasm(args.manifest, args.manifest_sha256)
+    node_test.prepare_bid = adapter.construct_bid
     node_test.main()
 
 

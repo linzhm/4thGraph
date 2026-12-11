@@ -17,6 +17,12 @@ def free_output(policy):
     return tx.Output(RESERVE, script.push(FREE_STATE) + b"\xab" + policy.auction_code)
 
 
+def _lease_output(policy, delivery):
+    state = b"\x03" + delivery + pack("<I", TERM_FIXTURE) + bytes(8)
+    state += tx.hash256(free_output(policy).serialize())
+    return tx.Output(RESERVE, script.push(state) + b"\xab" + policy.lease_code)
+
+
 @dataclass(frozen=True)
 class PreparedSpend:
     transaction: tx.Transaction
@@ -135,13 +141,10 @@ def prepare_settle(policy, previous_raw, funding_raw, funding_vout, *, min_fee_s
         raise ValueError("funding cannot repeat a protocol input")
     fee = _fee(sponsor.value, min_fee_sats, max_fee_sats)
 
-    lease = b"\x03" + state[1:85] + pack("<I", TERM_FIXTURE) + bytes(8)
-    lease += tx.hash256(free_output(policy).serialize())
-    output = tx.Output(RESERVE, script.push(lease) + b"\xab" + policy.lease_code)
     candidate = tx.Transaction(
         (tx.Input(previous_id, 0, sequence=SETTLEMENT_SEQUENCE),
          tx.Input(previous_id, 1, sequence=SETTLEMENT_SEQUENCE),
          tx.Input(funding_id, funding_vout)),
-        (output,), locktime=gate_height - 1,
+        (_lease_output(policy, state[1:85]),), locktime=gate_height - 1,
     )
     return PreparedSpend(*_prepare(policy, candidate, previous, funding, sponsor, (b"", b""), fee))

@@ -116,7 +116,7 @@ def allocate_path(rpc, address, policy, path, root, label, *, events, prefix="")
 
 
 def mine_auction(rpc, address, policy, allocated, root, label, *, opener, winner, initial_zone, final_zone,
-                 gate_height, events, prefix="", before_open=None):
+                 gate_height, events, prefix="", before_open=None, wasm_auction=None):
     funding_vout = len(label) + 1
     opening = prepare_open(
         policy, allocated.serialize(), 0, root.serialize(), funding_vout, bidder=opener, zone=initial_zone,
@@ -126,7 +126,8 @@ def mine_auction(rpc, address, policy, allocated, root, label, *, opener, winner
         before_open(opening.transaction)
     opened = opening.assemble(sign_sponsor)
     confirmed = [confirm(rpc, address, prefix + "open", opened, (allocated, root), events=events)]
-    bid = prepare_bid(
+    build_bid = prepare_bid if wasm_auction is None else wasm_auction.construct_bid
+    bid = build_bid(
         policy, opened.serialize(), root.serialize(), funding_vout + 1, opening.opening_table,
         bidder=winner, zone=final_zone, quote=raised_quote(policy), prefix_payees=policy.prefix_payees,
         min_fee_sats=BID_FEE, max_fee_sats=BID_FEE,
@@ -139,7 +140,8 @@ def mine_auction(rpc, address, policy, allocated, root, label, *, opener, winner
         raise ValueError("BID did not compensate the actual opener")
     confirmed.append(confirm(rpc, address, prefix + "bid", bid_tx, (opened, opened, root), events=events))
 
-    settlement = prepare_settle(
+    build_settlement = prepare_settle if wasm_auction is None else wasm_auction.construct_settle
+    settlement = build_settlement(
         policy, bid_tx.serialize(), root.serialize(), funding_vout + 2,
         min_fee_sats=SETTLE_FEE, max_fee_sats=SETTLE_FEE,
     )
@@ -174,7 +176,7 @@ class Delivery:
     settled: tx.Transaction
 
 
-def deliver_mo(rpc, version, *, winner_zone_root, events):
+def deliver_mo(rpc, version, *, winner_zone_root, events, wasm_auction=None):
     genesis = rpc("getblockhash", 0)
     profile = json.loads(PROFILE.read_bytes())
     if genesis != profile["chain_id"]:
@@ -201,6 +203,7 @@ def deliver_mo(rpc, version, *, winner_zone_root, events):
     settled, bid_tx, round_id, auction_rows = mine_auction(
         rpc, address, policy, allocated, root, "mo", opener=opener, winner=winner,
         initial_zone=initial_zone, final_zone=final_zone, gate_height=gate_height, events=events,
+        wasm_auction=wasm_auction,
     )
     receipt.extend(auction_rows)
     old_quote, quote = policy.price_floor, raised_quote(policy)
@@ -217,12 +220,17 @@ def deliver_mo(rpc, version, *, winner_zone_root, events):
         "free_output_sha256d": tx.hash256(free_output(policy).serialize()).hex(),
         "confirmed": receipt,
     }
+    if wasm_auction is not None:
+        report["wasm_auction"] = {"manifest_sha256": wasm_auction.host.digest,
+                                  "module_sha256": wasm_auction.host.package["module"]["sha256"],
+                                  "operations": ["bid", "settle"]}
     return Delivery(report, checkpoint, address, policy, path, root, settled)
 
 
-def exercise(rpc, version, *, winner_zone_root=None, evidence=None, view_out=None, on_delivery=None):
+def exercise(rpc, version, *, winner_zone_root=None, evidence=None, view_out=None, on_delivery=None,
+             wasm_auction=None):
     events = {} if evidence is not None else None
-    delivered = deliver_mo(rpc, version, winner_zone_root=winner_zone_root, events=events)
+    delivered = deliver_mo(rpc, version, winner_zone_root=winner_zone_root, events=events, wasm_auction=wasm_auction)
     report = delivered.report
     receipt = report["confirmed"]
     settlement_height = receipt[-1]["height"]
@@ -256,7 +264,17 @@ def main():
     parser.add_argument("--winner-zone-root", type=zone_root, help="commit the winner's supplied Zone root")
     parser.add_argument("--evidence", type=Path, help="write confirmed transactions, proofs and views to a new file")
     parser.add_argument("--view-out", type=Path, help="write the node view alone for a trusted fixture controller")
+    parser.add_argument("--auction-wasm-manifest", type=Path, help="build BID and SETTLE witnesses with this WASM package")
+    parser.add_argument("--auction-wasm-sha256", help="independently approved SHA-256 of that manifest")
     args = parser.parse_args()
+    wasm_auction = None
+    if args.auction_wasm_manifest is not None or args.auction_wasm_sha256 is not None:
+        if args.auction_wasm_manifest is None or args.auction_wasm_sha256 is None:
+            parser.error("--auction-wasm-manifest and --auction-wasm-sha256 must be provided together")
+        from namespace_project.direct_fixed_wasm import DirectAuctionWasm
+        wasm_auction = DirectAuctionWasm(args.auction_wasm_manifest, args.auction_wasm_sha256)
+        if "settle" not in wasm_auction.host.package["paths"]:
+            parser.error("--auction-wasm-manifest must support SETTLE")
     if args.view_out is not None:
         if args.evidence is None or args.view_out.resolve() == args.evidence.resolve():
             parser.error("--view-out requires a separate --evidence path")
@@ -270,7 +288,7 @@ def main():
     with TemporaryDirectory(prefix="namespace-delivery-node-") as directory:
         with node(Path(directory).resolve()) as (rpc, version):
             report = exercise(rpc, version, winner_zone_root=args.winner_zone_root, evidence=args.evidence,
-                              view_out=args.view_out)
+                              view_out=args.view_out, wasm_auction=wasm_auction)
             print(json.dumps(report, indent=2))
 
 
