@@ -101,6 +101,21 @@ The Flop lineage is the 32-byte Activate transaction hash plus six signed ancest
 
 The large payload at Showdown consists of two copies of the settlement program. This design supplies its bytes to hash the exact successor and also places those bytes in the successor output. It can be compared to a design that checks the showdown rank once and commits a compact table of ranks, contributions and payees for the pot transitions. The size comparison requires measuring where that design first publishes the rank verifier, the size of every successor and witness, and any additional fees. [Signed showdown transactions](cash-showdown.raw.json.gz)
 
+## Compressed Flop output templates
+
+The six existing proof locks use 36 copies of a 68,096-byte run. Each run is the same 266-byte Forth-compiled joint-multiplication step repeated 256 times. A candidate output covenant keeps that step in a 2,096-byte lock, accepts the remaining literal fragments as a committed description, and reconstructs the full output serialization in Script. It patches the 100-byte game state from an independently committed snapshot and compares the resulting `hashOutputs` with the actual authenticated BIP143 preimage. A final `OP_CODESEPARATOR` keeps the reconstructing program out of that preimage. [Forth candidate](../../forth/flop-template-compression.fth) · [BSV scriptCode source](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/script/interpreter.cpp#L1320-L1360)
+
+| Artifact | Bytes |
+| --- | ---: |
+| Expanded serialization of all seven outputs | 2,523,707 |
+| Committed description in the witness | 72,399 |
+| Entire game input witness | 73,757 |
+| Entire preparation transaction | 2,597,667 |
+
+The fixture accepts preparation for the 5,873-sat and 10,000-sat last-Call snapshots. Both reproduce the six proof locks exactly. It rejects an altered description or snapshot, changed proof bytecode, reordered proof outputs and a forged preimage. The fixture's funded parent commits the state directly. The same-parent Flop binding, funding integration, recovery and node admission still need separate trials. The measured output bytes still include the full executable proof locks. [Offline receipt](flop-template-compression.json)
+
+For a state with several legal actions, the Forth compiler can treat each phase or action as a separate branch and commit to its descriptor. A Merkle opening authenticates the selected descriptor and its required transition. The current Script must enforce the transition and its exact output. If the selected code is placed in that output, BSV executes it on the next spend. Code carried as a pushed value remains data during the current spend. For actions whose verifier is already in the current lock, a common final signature guard cuts bytecode from the preimage; phase-specific locks also avoid putting unreachable branches in the output. This fixture validates repeat descriptions and the final signature guard. Merkle dispatch is a design candidate.
+
 ## One-pot settlement step
 
 The [Forth WASM step](../../forth/pot-step.fth) reuses the showdown allocator's pot size, ranking and split functions. A step consumes a contribution ledger, verified ranks, the button and the previous contribution cap. It chooses the smallest higher cap and distributes only the chips between those two caps. Folded seats still fund each layer up to their contributions. Tied winners divide the layer, and any odd chips go to those winners in clockwise order from the button. A layer with only one contributor is an uncalled amount returned to that seat. Balances never committed to a pot stay outside the layer calculation.
@@ -146,6 +161,10 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_cash_showdown.py "$fixture_dir" "$fixture_dir/cash-showdown.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_flop_template_compression.py "$fixture_dir/flop-template-compression.json"
 cmp "$fixture_dir/raise.json" projects/poker/versions/tx-actions-v1/raise.json
 cmp "$fixture_dir/reveal.json" projects/poker/versions/tx-actions-v1/reveal.json
 cmp "$fixture_dir/preflop.json" projects/poker/versions/tx-actions-v1/preflop.json
@@ -156,6 +175,7 @@ cmp "$fixture_dir/sharded-flop.raw.json.gz" projects/poker/versions/tx-actions-v
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
+cmp "$fixture_dir/flop-template-compression.json" projects/poker/versions/tx-actions-v1/flop-template-compression.json
 uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
   --with-requirements tools/requirements-chronicle.txt \
@@ -175,5 +195,7 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 新的现金桌回放先由三席签署摊牌就绪状态，再花费实际出点亮出底牌，随后由结算锁从公共牌和已验证的底牌重算牌力与分池。除既有向量外，还覆盖 B 独赢两池、B 与 C 平分并分配奇数筹码、零余额席跳过付款。锦标赛可共用单手筹码分配，赛事层另行处理盲注级别、淘汰与奖金。
 
 交易体积主要出在三个位置。激活放入六个证明锁，合计 2,518,328 字节。翻牌的 503,387 字节里，465,402 字节是同一段祖先交易重复七次，实际证明包是 8,178 字节。摊牌的 198,725 字节里，约 98 kB 的结算程序同时出现在见证和后继锁，最终付款交易为 1,554 字节。[字节明细](#transaction-byte-breakdown)
+
+翻牌准备夹具用 72,399 字节描述和锁里的重复算术片段，在 Script 内重建 2,523,707 字节的精确后继输出。整个游戏见证为 73,757 字节，交易仍携带完整的六把证明锁。它验证了压缩见证的可行性。按动作提交 Merkle 路径、把证明出点和牌局出点改为同父，以及减少验证器链上字节，仍是可组合的后续方案。[压缩回执](#compressed-flop-output-templates)
 
 逐池原型每步只算当前投入层。全下牌手只能争夺自己投入达到该层上限的池。弃牌者的已投入筹码仍进入相应池，并列第一时平分，奇数筹码按按钮位分配，只有一个贡献者的未跟注部分单独退回。WASM 已回放两个连续边池和这些边界。沿用原子支付或逐池创建实际 UTXO 都可使用同一分层逻辑，后者还需验证后继出点和总交易成本。[逐池规则](#one-pot-settlement-step)
