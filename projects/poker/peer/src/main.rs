@@ -1,4 +1,4 @@
-//! Local IPC for one seat. Only the public identity and authorized messages leave this process.
+//! Local IPC for one seat, including its verified cards for the local console.
 use std::io::{self, BufRead, Write};
 
 use ark_ec::AffineRepr;
@@ -154,6 +154,7 @@ enum Request {
         outpoint: String,
         packets: Vec<ShareWire>,
     },
+    OwnCards,
     ReleaseBoard {
         outpoint: String,
         street: u8,
@@ -343,7 +344,7 @@ impl Player {
         if packets.len() != 2 * (hand.player_count() - 1)
             || packets.iter().any(|p| !slots.contains(&p.share.slot))
         {
-            return Err("expected five private shares for each owned slot".into());
+            return Err("expected one share from each other seat for each owned slot".into());
         }
         let mut owned = Vec::new();
         for slot in slots {
@@ -427,6 +428,12 @@ impl Player {
                 Ok(json!(shares))
             }
             Request::ReceiveHoles { outpoint, packets } => self.deal(&outpoint, packets),
+            Request::OwnCards => {
+                if self.owned.len() != 2 {
+                    return Err("hole cards were not dealt".into());
+                }
+                Ok(json!([self.owned[0].1, self.owned[1].1]))
+            }
             Request::ReleaseBoard {
                 outpoint,
                 street,

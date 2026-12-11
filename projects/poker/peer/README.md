@@ -8,6 +8,49 @@ Each seat independently verifies the active roster’s #404 registrations and on
 
 The acting seat chooses its move from the unchanged Poker v1 WASM interface. Each player builds the candidate from its own observation and the shared public material, then verifies the completed spend against its actual parents with chain-gang. The Forth/WASM and native BSV Script perform the funded rules, opening and payment calculations. The client compiles the existing lock templates and assembles their existing witnesses. The offline chain fixture selects the next height when all peers have individually verified and agreed on the same spend. Fee grants are public synthetic prevouts whose spending keys are held by the corresponding players. Seat 0 pays the final fee while the settlement covenant determines the payments.
 
+## Play a hand in two terminals
+
+From the repository root on a POSIX host with Rust 1.94.1 and `uv`, set up the Python 3.12 environment and build the local worker and WASM package once.
+
+```sh
+mkdir -p workspace/poker-demo
+uv venv --python 3.12 workspace/poker-demo/venv
+uv pip install --python workspace/poker-demo/venv/bin/python --editable . \
+  --requirement tools/requirements-linear-wasm.txt \
+  --requirement tools/requirements-chronicle.txt 'cryptography==50.0.0'
+. workspace/poker-demo/venv/bin/activate
+CARGO_TARGET_DIR="$PWD/workspace/poker-demo/target" cargo +1.94.1 build --locked --release \
+  --manifest-path projects/poker/peer/Cargo.toml
+4thg build projects/poker/forth/poker-v1.fth --kind wasm --output workspace/poker-demo/wasm
+python projects/poker/peer/demo.py create workspace/poker-demo/hand --seats 2
+```
+
+Run one client per terminal from the same repository root. Use a fresh table directory for a new hand. For a larger table, create it with `--seats 3` through `--seats 6` and start each seat from `0` through `N-1`.
+
+```sh
+# Terminal 0
+. workspace/poker-demo/venv/bin/activate
+python projects/poker/peer/demo.py join workspace/poker-demo/hand 0 \
+  workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm
+
+# Terminal 1
+. workspace/poker-demo/venv/bin/activate
+python projects/poker/peer/demo.py join workspace/poker-demo/hand 1 \
+  workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm
+```
+
+Each terminal shows its own two hole cards and the current public board, street and actor. When prompted, enter `raise_to 5873` in seat 0 and `call` in seat 1. On Flop, Turn and River, enter `check` when prompted in seat 1, then in seat 0. Entering `raise_to 1` at the first prompt exercises the rejection and leaves the same outpoint available. Start both seats and answer the prompts within the existing two-minute peer I/O timeout.
+
+The clients perform the authorized board reveals and settle automatically. After both verify the terminal spend, both show the public showdown cards, settlement ID and per-seat payment amounts, including returned bonds. Before showdown the hole cards are printed only to the owner's terminal and are absent from the public logs. The existing funded profile supports preflop raises and calls, and postflop checks on the ordinary path. Fold-and-release is a separate acceptance step. This demo uses loopback and the public synthetic chain fixture.
+
+After the hand, replay the public records. To repeat the terminal acceptance on Linux, run `check_demo.py` with a fresh directory, the worker and the WASM package. It opens two pseudo-terminals, drives the same `join` command, checks the rejected wager against the first valid spend and runs the independent verifier.
+
+```sh
+python projects/poker/peer/verify_run.py workspace/poker-demo/hand
+python projects/poker/peer/check_demo.py workspace/poker-demo/smoke \
+  workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm
+```
+
 ## Reproduce
 
 From the repository root with Rust 1.94.1, Python 3.12 and `uv`, build the local crypto worker and the original #405 WASM package, then run the ordinary scenarios at each table size and all-in at the endpoints. These commands use loopback and an offline Script fixture.
@@ -38,6 +81,8 @@ Each run saves all players’ public transcripts and transaction records, a runn
 The same WASM package initializes the button-zero opening state and handles all five table sizes. Heads-up the button posts the small blind and acts first preflop. The big blind acts first on Flop, Turn and River. The confirmed roster fixes the proof threshold and dealt slots through payout. Proof bundles carry one share per active seat, and settlement spends the actual proof inputs and pays one output per active seat. Fold-and-release, mucking, restart and reorg recovery, and node admission have separate acceptance work. The local run uses public certificate pins on one machine and tests direct transport and process ownership of secrets.
 
 ## 两到六席直连牌局
+
+按[双终端演示](#play-a-hand-in-two-terminals)构建一次，在两边分别用 `demo.py join` 加入。`demo.py create --seats` 支持 2–6 席。双人普通局里，0 号席输入 `raise_to 5873`，1 号席输入 `call`。之后每条街按提示先由 1 号席、再由 0 号席输入 `check`。可先在 0 号席输 `raise_to 1`，观察被拒后继续使用原出点。摊牌前各席终端只显示本席底牌和公共状态。各席核验终局后显示获准公开的底牌、同一终局交易及各席付款。各席的公开记录可用 `verify_run.py` 重放，自动模式入口仍为 `run.py`。
 
 启动器只启动所选人数的客户端、提供公开的合成链事件夹具并收集公开记录。每个客户端自己创建身份密钥、TLS 密钥和 #404 解密密钥。供本席调用的 Rust 子进程持有身份私钥、解密秘密、收到的私发份额和本席牌面。每对玩家用公开引导材料固定对端证书，然后建立一条双向认证 TLS 1.3 环回连接。0 号席直接发送桌面邀请，各席确认同一邀请。手牌 ID 绑定 Fund 出点和桌面 ID，桌面 ID 承诺参与人数和有序席位。
 

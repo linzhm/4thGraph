@@ -67,8 +67,7 @@ def verify_observers(workspace, summary):
         orders.append({"preflop": preflop, "checks_by_street": checks})
         require(logs[-1] == {"event": "settlement_verified", **result}, "terminal log differs from result")
     require(all(result == results[0] for result in results), "players disagree on the verified settlement")
-    require(results[0] == {key: summary[key] for key in results[0]} and
-            len(set(summary["player_pids"])) == seats and summary["players_agreed"] == seats, "runner result differs")
+    require(results[0] == {key: summary[key] for key in results[0]}, "summary differs from player results")
     waits = {street: {"min": min(samples), "median": median(samples), "max": max(samples)} for street, samples in waits.items()}
     require(all(order == orders[0] for order in orders), "players disagree on betting position")
     return transcript, sha256(anchor).hexdigest(), waits, orders[0]
@@ -97,8 +96,12 @@ def verify_transactions(workspace, fixture, summary, transcript, order):
     stakes = [1000 if seat == small else 2000 if seat == big else 0 for seat in range(SEATS)]
     require(opening[:32].hex() == transcript["hand_id"] and opening[34] == actor and
             list(unpack_from("<6Q", opening, 52)) == stakes, "wrong button, blinds or first actor")
-    require(order["preflop"] == [(actor + offset) % seats for offset in range(seats)], "wrong preflop action order")
-    closing_call = next(event for event in reversed(events) if event["label"] == "call")
+    preflop = [event for event in events if event["label"] in ("raise_to", "call")]
+    require(len(preflop) >= seats and preflop[-1]["label"] == "call" and
+            order["preflop"] == [(actor + offset) % seats for offset in range(len(preflop))], "wrong preflop action order")
+    if "player_pids" in summary:
+        require(len(preflop) == seats, "automatic profile expected one raise and a call from every other seat")
+    closing_call = preflop[-1]
     closing_lock = txs[closing_call["receipt"]["txid"]].outputs[0].script
     all_in = unpack_from("<Q", closing_lock, 46)[0] == 10_000
     check_order = [] if all_in else [*range(1, seats), 0]
@@ -138,7 +141,12 @@ def main():
     parser.add_argument("--fixture", type=Path, default=HERE / "fixtures/chain.json")
     args = parser.parse_args()
     work = args.workspace
-    summary = read_json(work / "summary.json")
+    table = work / "table.json"
+    if table.is_file():
+        summary = {**read_json(work / "seat-0/result.json"), "players_agreed": read_json(table)["seats"]}
+    else:
+        summary = read_json(work / "summary.json")
+        require(len(set(summary["player_pids"])) == summary["players_agreed"], "runner did not start distinct players")
     transcript, transcript_hash, waits, order = verify_observers(work, summary)
     counts, engine = verify_transactions(work, read_json(args.fixture), summary, transcript, order)
     result = {**summary, "hand_id": transcript["hand_id"], "deck": transcript["deck"],

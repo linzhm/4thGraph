@@ -14,6 +14,7 @@ from mesh import Mesh, SEATS, encode, require
 from funded import (FEE, FixtureChain, compile_table, compiler_inputs, complete_action, complete_fee,
                     fund_candidate, outpoint, payee, signed_push, wire)
 from poker_v1 import Action, Move, PokerV1, Share, initial_state
+from console import Console
 
 
 class Crypto:
@@ -122,23 +123,38 @@ def private_deal(mesh, crypto, game):
     log("private_deal_verified", **result, outpoint=game.outpoint.text())
 
 
-def choose_action(mesh, game, legal, opening_total):
+def validate_action(legal, name, total):
+    move = Move(name)
+    require(move in legal.moves, f"{name} is not legal in this state")
+    if move == Move.RAISE_TO:
+        require(type(total) is int and legal.raise_to[0] <= total <= legal.raise_to[1], "outside legal raise range")
+    else:
+        require(total is None, "unexpected total")
+    return Action(move, legal.seat, total)
+
+
+def choose_action(mesh, game, legal, opening_total, console):
     actor = legal.seat if legal.seat is not None else 0  # Seat 0 sponsors the unsigned settlement covenant.
+    if console is not None:
+        console.state(game, legal)
     proposal = None
     if actor == mesh.seat:
-        # This strategy runs only in the seat entitled to act on the verified game output.
         move = next(move for move in (Move.CALL, Move.CHECK, Move.RAISE_TO, Move.REVEAL_BOARD, Move.SETTLE)
                     if move in legal.moves)
-        proposal = {"move": move.value, "total": opening_total if move == Move.RAISE_TO else None,
+        total = opening_total if move == Move.RAISE_TO else None
+        if console is not None and move not in (Move.REVEAL_BOARD, Move.SETTLE):
+            while True:
+                try:
+                    chosen = validate_action(legal, *console.read_move(legal.moves, legal.raise_to))
+                    move, total = chosen.move, chosen.total
+                    break
+                except ValueError as error:
+                    console.say(f"Rejected ({error}). Still at {game.outpoint.text()}")
+        proposal = {"move": move.value, "total": total,
                     "outpoint": wire(game.outpoint)}
     remote = mesh.broadcast(f"action/{game.outpoint.text()}", actor, proposal)
-    action = Action(Move(remote["move"]), legal.seat, remote["total"])
-    require(remote["outpoint"] == wire(game.outpoint) and action.move in legal.moves, "unexpected action proposal")
-    if action.move == Move.RAISE_TO:
-        require(type(action.total) is int and legal.raise_to[0] <= action.total <= legal.raise_to[1], "outside legal raise range")
-    else:
-        require(action.total is None, "unexpected total")
-    return action, actor
+    require(remote["outpoint"] == wire(game.outpoint), "unexpected action outpoint")
+    return validate_action(legal, remote["move"], remote["total"]), actor
 
 
 def public_openings(mesh, crypto, game, legal, action, table, ready_at):
@@ -193,11 +209,11 @@ def prepare_proofs(mesh, chain, crypto, host, game, actor, roster):
     return completed
 
 
-def play(mesh, chain, crypto, host, game, compiled, roster, opening_total):
+def play(mesh, chain, crypto, host, game, compiled, roster, opening_total, console):
     for _ in range(40):
         ready_at = monotonic()
         legal = host.legal_actions(game, game.outpoint)
-        action, actor = choose_action(mesh, game, legal, opening_total)
+        action, actor = choose_action(mesh, game, legal, opening_total, console)
         proofs = None
         if action.move == Move.SETTLE or (action.move == Move.REVEAL_BOARD and game.state.street > 0):
             proofs = prepare_proofs(mesh, chain, crypto, host, game, actor, roster)
@@ -223,11 +239,16 @@ def play(mesh, chain, crypto, host, game, compiled, roster, opening_total):
                         "board": list(game.state.board), "verified_spends": len(chain.events)}
             mesh.agree("terminal_result", terminal)
             log("settlement_verified", **terminal)
+            if console is not None:
+                console.settlement(terminal, candidate.openings, compiled.table, roster)
             return terminal
         game = host.observe(completed, result.successor)
         require(game.state == candidate.successor, "selected successor differs from the WASM state")
         log("action_verified", move=action.move.value, actor=action.seat, seq=game.state.sequence,
             outpoint=game.outpoint.text(), street=int(game.state.street), board=game.state.board)
+        if console is not None and action.move != Move.REVEAL_BOARD:
+            amount = "" if action.total is None else f" {action.total}"
+            console.say(f"Verified seat {actor} | {action.move.value}{amount}")
     raise RuntimeError("hand did not reach settlement")
 
 
@@ -239,10 +260,13 @@ def main():
     parser.add_argument("package", type=Path)
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--seats", type=int, choices=range(2, SEATS + 1), default=SEATS)
-    parser.add_argument("--all-in", action="store_true", help="local opening strategy wagers the full stack")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--all-in", action="store_true", help="local opening strategy wagers the full stack")
+    mode.add_argument("--interactive", action="store_true", help="read this seat's betting actions from its terminal")
     parser.add_argument("--4thg", default="4thg", dest="cli")
     args = parser.parse_args()
     require(args.seat < args.seats, "seat outside active roster")
+    console = Console(args.seat) if args.interactive else None
     directory = args.workspace / f"seat-{args.seat}"
     directory.mkdir(mode=0o700)
     crypto = Crypto(args.crypto, args.seat)
@@ -250,14 +274,21 @@ def main():
     try:
         chain = FixtureChain(json.loads(args.fixture.read_bytes()), args.seats)
         identity = crypto.ask("identity")
+        if console is not None:
+            console.say(f"Seat {args.seat} | Waiting for {args.seats - 1} peers on loopback")
         mesh = Mesh(args.seat, args.seats, directory, args.workspace / "invitations", identity)
         invite = agree_invite(mesh, chain)
+        if console is not None:
+            console.say("Verifying the shuffle and preparing the funded hand")
         fund, compiled = shuffle(mesh, crypto, chain, directory, invite, args.package, args.cli)
         activation = activate(mesh, chain, crypto, fund, compiled)
         host = PokerV1(args.package, compiled.table)
         game = host.observe(activation, outpoint(activation))
         private_deal(mesh, crypto, game)
-        terminal = play(mesh, chain, crypto, host, game, compiled, invite["roster"], 10_000 if args.all_in else 5_873)
+        if console is not None:
+            console.dealt(crypto.ask("own_cards"))
+        terminal = play(mesh, chain, crypto, host, game, compiled, invite["roster"],
+                        10_000 if args.all_in else 5_873, console)
         chain.save(directory / "public-chain.json.gz")
         (directory / "result.json").write_bytes(encode(terminal) + b"\n")
     finally:
