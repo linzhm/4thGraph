@@ -2,6 +2,7 @@
 
 import sys
 
+from mesh import encode, require
 from poker_v1 import Move
 
 
@@ -28,6 +29,14 @@ class Console:
         if len(fields) != 3:
             raise ValueError("enter three verified invitation values")
         return fields
+
+    def confirm_room(self, setup, commitment):
+        self.say("Review the public room terms, ordered seats and invitation pins")
+        self.say(encode(setup["terms"]).decode())
+        for peer in setup["roster"]:
+            self.say(f"Seat {peer['seat']} | {peer['endpoint']} {peer['identity_key']} {peer['certificate_sha256']}")
+        self.say(f"Room confirmation | Type confirm {commitment}")
+        require(sys.stdin.readline().split() == ["confirm", commitment], "room declined by local seat")
 
     def dealt(self, values):
         self.say(f"Your hole cards (seat {self.seat}) | {cards(values)}")

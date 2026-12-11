@@ -2,6 +2,8 @@
 
 [简体中文](#两到六席直连牌局) · [#406](https://github.com/linzhm/4thGraph/issues/406) · [Poker WASM host v1](../docs/poker-v1.en.md)
 
+For private table setup with an explicitly pinned BSV Testnet checkpoint, use [`room-create` and `room-join`](../docs/testnet-room.en.md). The commands confirm the full mesh and room terms before funding. Testnet hand acceptance is pending.
+
 The runner starts the configured number of clients with one public synthetic chain fixture and collects their public logs. Every client creates its own identity, TLS key and #404 decryption key. Its local Rust subprocess keeps the identity key, decryption key, received private shares and cards. Public bootstrap files carry each seat's TLS pin and identity. Each pair of players opens one mutually authenticated TLS 1.3 connection over loopback by default. Seat 0 sends the table invitation directly to the other seats and every peer confirms the same invitation. The hand ID commits to the Fund outpoint and the table ID, which commits to the player count and ordered seat roster.
 
 Each seat independently verifies the active roster’s #404 registrations and one shuffle proof per seat. Once each has verified Activate against Fund, each non-owner sends a private share for each of the owner's two slots on its direct encrypted channel. Each owner opens its two cards locally and publishes a count. At showdown, each owner checks its newly opened cards against those it stored during the deal before publishing authorized openings.
@@ -159,6 +161,8 @@ Each run saves all players’ public transcripts and transaction records, a runn
 The same WASM package initializes the button-zero opening state and handles all five table sizes. Heads-up the button posts the small blind and acts first preflop. The big blind acts first on Flop, Turn and River. The confirmed roster fixes the proof threshold and dealt slots through payout. Proof bundles carry one share per active seat, and settlement spends the actual proof inputs and pays one output per active seat. Fold-and-release, mucking, restart and reorg recovery, and node admission have separate acceptance work. The local run uses public certificate pins on one machine and tests direct transport and process ownership of secrets.
 
 ## 两到六席直连牌局
+
+要确认固定 BSV Testnet 检查点的私密房间，使用 [`room-create` 和 `room-join`](../docs/testnet-room.zh-CN.md)。各席会在出资前确认全互联及开局条款，Testnet 实际牌局仍待验收。
 
 按[双终端演示](#play-a-hand-in-two-terminals)构建一次，在两边分别用 `demo.py join` 加入。`demo.py create --seats` 支持 2–6 席。双人普通局里，0 号席输入 `raise_to 5873`，1 号席输入 `call`。之后每条街按提示先由 1 号席、再由 0 号席输入 `check`。可先在 0 号席输 `raise_to 1`，观察被拒后继续使用原出点。摊牌前各席终端只显示本席底牌和公共状态。各席核验终局后显示获准公开的底牌、同一终局交易及各席付款。各席的公开记录可用 `verify_run.py` 重放，自动模式入口仍为 `run.py`。
 

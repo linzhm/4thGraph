@@ -15,13 +15,13 @@ from funded import (FEE, FixtureChain, compile_table, compiler_inputs, complete_
                     fund_candidate, outpoint, payee, signed_push, wire)
 from poker_v1 import Action, Move, PokerContractV1, PokerV1, Share, initial_state, require_paired_windows
 from console import Console
+from room import PAIRED_WINDOWS_PROFILE, confirm_room, read_room
 
 
 LEGACY_PROFILE = "poker-406-table-v1"
 INDEXED_PROFILE = "poker-406-table-v1-indexed-loop"
 COMPACT_RANKING_PROFILE = "poker-406-table-v1-compact-ranking"
 COMPACT_LANES_PROFILE = "poker-406-table-v1-compact-lanes"
-PAIRED_WINDOWS_PROFILE = "poker-406-table-v1-paired-windows"
 PROOF_LOCKFILES = {
     LEGACY_PROFILE: None,
     INDEXED_PROFILE: "indexed-live-showdown-lock.fth",
@@ -277,11 +277,12 @@ def main():
     parser.add_argument("workspace", type=Path)
     parser.add_argument("crypto", type=Path)
     parser.add_argument("package", type=Path)
-    parser.add_argument("fixture", type=Path)
+    parser.add_argument("fixture", type=Path, nargs="?")
     parser.add_argument("--seats", type=int, choices=range(2, SEATS + 1), default=SEATS)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--all-in", action="store_true", help="local opening strategy wagers the full stack")
     mode.add_argument("--interactive", action="store_true", help="read this seat's betting actions from its terminal")
+    mode.add_argument("--room", type=Path, help="confirm private Testnet room terms and stop before funding")
     parser.add_argument("--listen", type=parse_endpoint, help="private IPv4:port with manually confirmed invitations")
     parser.add_argument("--poker-manifest-sha256", help="require Poker v1 identity and this compiler package manifest hash")
     compilation = parser.add_mutually_exclusive_group()
@@ -296,8 +297,19 @@ def main():
     parser.set_defaults(profile=LEGACY_PROFILE)
     parser.add_argument("--4thg", default="4thg", dest="cli")
     args = parser.parse_args()
+    room = None
+    if args.room is not None:
+        require(args.listen is not None and args.fixture is None, "room confirmation requires an explicit private listener")
+        require(args.poker_manifest_sha256 is None and args.profile == LEGACY_PROFILE,
+                "room confirmation loads the package identity and proof profile from the room terms")
+        room = read_room(args.room)
+        args.seats = len(room["seat_order"])
+        args.profile = room["profile"]
+        args.poker_manifest_sha256 = room["poker_contract"]["manifest_sha256"]
+    else:
+        require(args.fixture is not None, "the offline player requires a chain fixture")
     require(args.seat < args.seats, "seat outside active roster")
-    require(args.listen is None or args.interactive, "direct invitations require an interactive terminal")
+    require(args.listen is None or args.interactive or room is not None, "direct invitations require an interactive terminal")
     contract = None
     if args.poker_manifest_sha256 is not None:
         args.package = PokerContractV1(args.package, args.seats, manifest_sha256=args.poker_manifest_sha256)
@@ -307,17 +319,27 @@ def main():
             require_paired_windows(args.package, args.seats)
         else:
             contract.require_paired_windows()
-    console = Console(args.seat) if args.interactive else None
+    console = Console(args.seat) if args.interactive or room is not None else None
     directory = args.workspace / f"seat-{args.seat}"
     directory.mkdir(mode=0o700)
     crypto = Crypto(args.crypto, args.seat)
     mesh = None
     try:
-        chain = FixtureChain(json.loads(args.fixture.read_bytes()), args.seats)
+        if room is None:
+            chain = FixtureChain(json.loads(args.fixture.read_bytes()), args.seats)
+        else:
+            require(crypto.ask("capabilities").get("testnet_registration") == 1,
+                    "room requires a Testnet registration v1 worker")
         identity = crypto.ask("identity")
         if console is not None and args.listen is None:
             console.say(f"Seat {args.seat} | Waiting for {args.seats - 1} peers on loopback")
         mesh = Mesh(args.seat, args.seats, directory, args.workspace / "invitations", identity, args.listen, console)
+        if room is not None:
+            receipt = confirm_room(mesh, room, contract, console)
+            (directory / "room-ready.json").write_bytes(encode(receipt) + b"\n")
+            log("room_confirmed", commitment=receipt["commitment"], player_count=args.seats, peer_count=len(mesh.peers))
+            console.say(f"Room confirmed by all {args.seats} seats | Testnet hand pending")
+            return
         terms = {"contract": contract.identity} if contract else {}
         invite = agree_invite(mesh, chain, profile=args.profile, **terms)
         if console is not None:

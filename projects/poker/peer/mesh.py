@@ -212,6 +212,11 @@ class Mesh:
         for conn in self.peers.values():
             conn.close()
 
+    def public_roster(self):
+        return [{"seat": invite["seat"], "endpoint": "{}:{}".format(*_endpoint(invite)),
+                 "identity_key": invite["identity"], "certificate_sha256": _fingerprint(invite)}
+                for invite in self.invites]
+
     def send(self, peer, kind, value):
         data = encode([kind, value])
         require(len(data) <= MAX_FRAME, "frame is too large")

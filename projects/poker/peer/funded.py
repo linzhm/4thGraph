@@ -8,11 +8,12 @@ from pathlib import Path
 from struct import pack
 import sys
 
-from fourthgraph.bsv.script import push
+from fourthgraph.bsv.script import is_compressed_public_key, push
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
-from fourthgraph.bsv.transaction import Input, Outpoint, Output, Transaction, hash256, preimage_all
+from fourthgraph.bsv.transaction import MAX_MONEY, Input, Outpoint, Output, Transaction, hash256, preimage_all
 
-from mesh import require
+from mesh import SEATS, require
+from testnet_chain import ConfirmedCoin
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -52,9 +53,72 @@ def compiler_inputs(roster):
             "preflop-state": bytes(100), "preflop-amount-sequence": pack("<QI", len(roster) * SEAT_STAKE, SIGNED_SEQUENCE)}
 
 
+def _fund_lock(cli, bindings):
+    return compile_forth(cli, PROJECT / "forth/preflop-lock.fth", "preflop-fund", bindings)
+
+
 def fund_candidate(cli, source, bindings):
-    script = compile_forth(cli, PROJECT / "forth/preflop-lock.fth", "preflop-fund", bindings)
-    return Transaction((Input(source.txid_wire(), 0),), (Output(source.outputs[0].value, script),))
+    return Transaction((Input(source.txid_wire(), 0),), (Output(source.outputs[0].value, _fund_lock(cli, bindings)),))
+
+
+def _confirmed_output(coin):
+    require(isinstance(coin, ConfirmedCoin), "setup requires a confirmed Testnet coin")
+    parent = coin.parent.transaction
+    point = coin.outpoint
+    require(point.txid == parent.txid_wire() and coin.parent.txid == point.txid[::-1].hex()
+            and type(point.vout) is int and 0 <= point.vout < len(parent.outputs)
+            and coin.output == parent.outputs[point.vout], "confirmed coin differs from its parent output")
+    return coin.output
+
+
+def testnet_fund_candidate(cli, roster, grants, *, fund_fee, activate_fee):
+    """Return unsigned Fund and one SIGHASH_ALL|FORKID preimage per seat grant.
+
+    The caller obtains the ordered grants from TestnetChain.unspent. Each seat
+    supplies its stake. Any excess pays the two explicitly agreed setup fees.
+    """
+    seats = len(roster)
+    grants = tuple(grants)
+    require(2 <= seats <= SEATS and len(grants) == seats, "expected one Testnet grant per active seat")
+    require(all(type(fee) is int and fee >= 0 for fee in (fund_fee, activate_fee)),
+            "setup fees must be nonnegative integer satoshis")
+    identities = tuple(bytes.fromhex(item["identity_key"]) for item in roster)
+    require(len(set(identities)) == seats and all(map(is_compressed_public_key, identities)),
+            "Testnet funding requires distinct compressed seat identities")
+    outputs = tuple(map(_confirmed_output, grants))
+    points = tuple(grant.outpoint for grant in grants)
+    require(len(set(points)) == seats, "duplicate Testnet seat grant")
+    require(all(output.script == payee(item["identity_key"]) and output.value >= SEAT_STAKE
+                for item, output in zip(roster, outputs, strict=True)), "wrong Testnet seat grant owner or stake")
+    fund_value = seats * SEAT_STAKE + activate_fee
+    expected = fund_value + fund_fee
+    require(expected <= MAX_MONEY and sum(output.value for output in outputs) == expected,
+            "Testnet grants must fund exactly the seat stakes and both setup fees")
+    script = _fund_lock(cli, compiler_inputs(roster))
+    draft = Transaction(tuple(Input(point.txid, point.vout) for point in points), (Output(fund_value, script),))
+    preimages = tuple(preimage_all(draft, index, output.value, output.script) for index, output in enumerate(outputs))
+    return draft, preimages
+
+
+def testnet_activate_candidate(fund_draft, confirmed_fund, compiled, *, activate_fee):
+    """Return unsigned Activate and the common SIGHASH_ALL|FORKID preimage.
+
+    Confirm the signed Fund output through TestnetChain.unspent before compiling
+    the table. Pass the agreed Fund draft to exclude unrelated confirmed coins.
+    """
+    fund_output = _confirmed_output(confirmed_fund)
+    fund = confirmed_fund.parent.transaction
+    seats = len(fund_draft.inputs)
+    game_value = seats * SEAT_STAKE
+    require(type(activate_fee) is int and activate_fee >= 0, "Activate fee must be nonnegative integer satoshis")
+    require(confirmed_fund.outpoint.vout == 0 and len(fund.outputs) == 1 and all(item.script for item in fund.inputs)
+            and replace(fund, inputs=tuple(replace(item, script=b"") for item in fund.inputs)) == fund_draft,
+            "confirmed Fund differs from the agreed unsigned candidate")
+    require(2 <= seats <= SEATS and len(compiled.table.keys) == seats and compiled.activation,
+            "compiled activation does not match the Fund seat count")
+    require(fund_output.value == game_value + activate_fee, "Fund value does not match the stake and Activate fee")
+    draft = Transaction((Input(confirmed_fund.outpoint.txid, 0),), (Output(game_value, compiled.activation),))
+    return draft, preimage_all(draft, 0, fund_output.value, fund_output.script)
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-"""Create a standalone offline Poker table or join it from one terminal."""
+"""Run a standalone Poker table or confirm a private Testnet room."""
 
 import argparse
 import json
@@ -21,6 +21,13 @@ def initialize_table(table, seats, proof_compilation=None):
     (table / "table.json").write_text(json.dumps(settings) + "\n")
 
 
+def run_player(args, *options):
+    command = [sys.executable, str(HERE / "player.py"), str(args.seat), str(args.table), str(args.crypto),
+               str(args.package), *options]
+    with (args.table / f"seat-{args.seat}.jsonl").open("x") as public_log:
+        return subprocess.run(command, stdout=public_log).returncode
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -29,13 +36,23 @@ def main():
     create.add_argument("--seats", type=int, choices=range(2, SEATS + 1), default=2)
     join = commands.add_parser("join", help="run one interactive seat in this terminal")
     direct = commands.add_parser("direct", help="run one seat with manually exchanged public invitations")
-    for client in (join, direct):
+    room_create = commands.add_parser("room-create", help="write public terms for a private Testnet room")
+    room_create.add_argument("room", type=Path)
+    room_create.add_argument("--seats", type=int, choices=range(2, SEATS + 1), default=2)
+    room_create.add_argument("--checkpoint-height", type=int, required=True)
+    room_create.add_argument("--checkpoint-hash", required=True)
+    room_create.add_argument("--poker-manifest-sha256", required=True)
+    room_join = commands.add_parser("room-join", help="confirm Testnet room terms with all invited seats")
+    room_join.add_argument("--room", type=Path, required=True)
+    for client in (join, direct, room_join):
         client.add_argument("table", type=Path)
         client.add_argument("seat", type=int)
         client.add_argument("crypto", type=Path)
         client.add_argument("package", type=Path)
+    for client in (join, direct):
         client.add_argument("--poker-manifest-sha256", help="require Poker v1 identity and this compiler package manifest hash")
-    direct.add_argument("--listen", type=parse_endpoint, required=True, metavar="IPv4:PORT")
+    for client in (direct, room_join):
+        client.add_argument("--listen", type=parse_endpoint, required=True, metavar="IPv4:PORT")
     direct.add_argument("--seats", type=int, choices=range(2, SEATS + 1), default=2)
     for entry in (create, direct):
         compilation = entry.add_mutually_exclusive_group()
@@ -48,6 +65,17 @@ def main():
         compilation.add_argument("--paired-windows", dest="proof_compilation", action="store_const", const="paired-windows",
                                  help="also group proof arithmetic into two-bit windows")
     args = parser.parse_args()
+    if args.command == "room-create":
+        from room import create_room
+
+        terms = create_room(args.room, args.seats, args.checkpoint_height, args.checkpoint_hash, args.poker_manifest_sha256)
+        print(f"Created private {args.seats}-seat Testnet room {terms['room_code']} at {args.room.resolve()}")
+        return 0
+    if args.command == "room-join":
+        args.table.mkdir(mode=0o700, parents=True)
+        (args.table / "invitations").mkdir(mode=0o700)
+        host, port = args.listen
+        return run_player(args, "--room", str(args.room), "--listen", f"{host}:{port}")
     if args.command == "create":
         initialize_table(args.table, args.seats, args.proof_compilation)
         print(f"Created {args.seats}-seat table at {args.table.resolve()}")
@@ -69,10 +97,7 @@ def main():
         player_options.append(f"--{proof_compilation}")
     if args.poker_manifest_sha256 is not None:
         player_options.extend(("--poker-manifest-sha256", args.poker_manifest_sha256))
-    command = [sys.executable, str(HERE / "player.py"), str(args.seat), str(args.table), str(args.crypto),
-               str(args.package), str(HERE / "fixtures/chain.json"), "--seats", str(seats), "--interactive", *player_options]
-    with (args.table / f"seat-{args.seat}.jsonl").open("x") as public_log:
-        return subprocess.run(command, stdout=public_log).returncode
+    return run_player(args, str(HERE / "fixtures/chain.json"), "--seats", str(seats), "--interactive", *player_options)
 
 
 if __name__ == "__main__":
