@@ -1,0 +1,102 @@
+--- baseline main ---
+poker-bench backend=metal-hybrid phase=main
+poker-phase phase=preflight ms=177.899
+poker-bench backend=metal-hybrid phase=main
+poker-phase phase=hal_setup ms=1.195
+poker-phase phase=witness ms=648.153
+poker-bench metal_completed kernel=eltwise_copy_fp grid=1048576 device=Apple M1 Max
+poker-phase phase=commit_code ms=155.014
+poker-phase phase=commit_data ms=3031.674
+poker-phase phase=accum ms=2228.762
+poker-phase phase=commit_accum ms=1608.324
+poker-phase phase=eval_check ms=67597.812
+poker-phase phase=finalize_including_eval_check ms=68500.532
+kind=composite verification_ms=16.142 journal_bytes=430
+prove_ms=76499.015 bytes=282346 seal_bytes=281180 image_id=8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c segments=1 user_cycles=895686 total_cycles=1048576
+
+--- baseline recursion ---
+kind=composite verification_ms=16.378 journal_bytes=430
+poker-bench backend=metal-hybrid phase=recursion
+poker-bench metal_completed kernel=eltwise_copy_fp grid=6029312 device=Apple M1 Max
+kind=succinct verification_ms=12.893 journal_bytes=430
+compress_ms=4610.363 bytes=224086 seal_bytes=222668
+
+--- baseline stock verification ---
+kind=composite verification_ms=17.683 journal_bytes=430
+kind=succinct verification_ms=13.013 journal_bytes=430
+
+--- neon main ---
+poker-bench backend=metal-hybrid phase=main
+poker-phase phase=preflight ms=182.404
+poker-bench backend=metal-hybrid phase=main
+poker-phase phase=hal_setup ms=1.093
+poker-phase phase=witness ms=784.382
+poker-bench metal_completed kernel=eltwise_copy_fp grid=1048576 device=Apple M1 Max
+poker-phase phase=commit_code ms=170.793
+poker-phase phase=commit_data ms=3580.460
+poker-phase phase=accum ms=3074.828
+poker-phase phase=commit_accum ms=2156.196
+poker-constraints mode=neon domain=4194304
+poker-phase phase=eval_check ms=16266.518
+poker-phase phase=finalize_including_eval_check ms=17648.927
+kind=composite verification_ms=16.044 journal_bytes=430
+prove_ms=27783.869 bytes=282346 seal_bytes=281180 image_id=8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c segments=1 user_cycles=895686 total_cycles=1048576
+
+--- neon recursion ---
+kind=composite verification_ms=16.577 journal_bytes=430
+poker-bench backend=metal-hybrid phase=recursion
+poker-bench metal_completed kernel=eltwise_copy_fp grid=6029312 device=Apple M1 Max
+kind=succinct verification_ms=13.197 journal_bytes=430
+compress_ms=4894.895 bytes=224086 seal_bytes=222668
+
+--- neon stock verification ---
+kind=composite verification_ms=21.518 journal_bytes=430
+kind=succinct verification_ms=14.588 journal_bytes=430
+
+--- compare main ---
+poker-bench backend=metal-hybrid phase=main
+poker-phase phase=preflight ms=178.739
+poker-bench backend=metal-hybrid phase=main
+poker-phase phase=hal_setup ms=1.151
+poker-phase phase=witness ms=644.709
+poker-bench metal_completed kernel=eltwise_copy_fp grid=1048576 device=Apple M1 Max
+poker-phase phase=commit_code ms=137.600
+poker-phase phase=commit_data ms=2975.515
+poker-phase phase=accum ms=2332.841
+poker-phase phase=commit_accum ms=1520.747
+poker-constraints mode=neon-parity domain=4194304
+poker-parity all_coefficients_match=16777216
+poker-phase phase=eval_check ms=80195.296
+poker-phase phase=finalize_including_eval_check ms=81029.581
+kind=composite verification_ms=16.207 journal_bytes=430
+prove_ms=88966.803 bytes=282346 seal_bytes=281180 image_id=8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c segments=1 user_cycles=895686 total_cycles=1048576
+
+--- compare stock verification ---
+kind=composite verification_ms=20.434 journal_bytes=430
+
+--- scalar-control main ---
+poker-bench backend=metal-hybrid phase=main
+poker-phase phase=preflight ms=181.066
+poker-bench backend=metal-hybrid phase=main
+poker-phase phase=hal_setup ms=1.115
+poker-phase phase=witness ms=614.495
+poker-bench metal_completed kernel=eltwise_copy_fp grid=1048576 device=Apple M1 Max
+poker-phase phase=commit_code ms=136.893
+poker-phase phase=commit_data ms=2930.886
+poker-phase phase=accum ms=2446.134
+poker-phase phase=commit_accum ms=1400.583
+poker-phase phase=eval_check ms=63763.607
+poker-phase phase=finalize_including_eval_check ms=64594.270
+kind=composite verification_ms=16.071 journal_bytes=430
+prove_ms=72451.665 bytes=282346 seal_bytes=281180 image_id=8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c segments=1 user_cycles=895686 total_cycles=1048576
+
+--- scalar-control recursion ---
+kind=composite verification_ms=16.543 journal_bytes=430
+poker-bench backend=metal-hybrid phase=recursion
+poker-bench metal_completed kernel=eltwise_copy_fp grid=6029312 device=Apple M1 Max
+kind=succinct verification_ms=12.983 journal_bytes=430
+compress_ms=4812.582 bytes=224086 seal_bytes=222668
+
+--- scalar-control stock verification ---
+kind=composite verification_ms=16.772 journal_bytes=430
+kind=succinct verification_ms=14.644 journal_bytes=430

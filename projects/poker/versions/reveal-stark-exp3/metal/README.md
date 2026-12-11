@@ -1,5 +1,7 @@
 # #405 单牌揭牌的 Metal 出证实测
 
+[主证明拆分与 NEON 约束检查](profile/README.md)
+
 本轮用归档 Flop 槽位 13、牌索引 33 的六席见证运行同一个 RV32IM guest。采用上轮的 2,048 字节输入和 430 字节 Forth/WASM 公开声明。证明的 image ID 为 `8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c`，单段 `2^20`，实际 895,686 用户周期。 [单牌向量与 guest](../README.md) · [实测数据](measurements.json)
 
 | 本机证明后端 | 主证明 | 递归压缩 | 合计 |

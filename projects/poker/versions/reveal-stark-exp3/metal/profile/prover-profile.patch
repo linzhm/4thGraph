@@ -1,0 +1,163 @@
+--- a/vendor/risc0-circuit-rv32im-4.1.0/Cargo.toml
++++ b/vendor/risc0-circuit-rv32im-4.1.0/Cargo.toml
+@@ -13,7 +13,7 @@
+ edition = "2021"
+ name = "risc0-circuit-rv32im"
+ version = "4.1.0"
+-build = false
++build = "build.rs"
+ autolib = false
+ autobins = false
+ autoexamples = false
+--- /dev/null
++++ b/vendor/risc0-circuit-rv32im-4.1.0/build.rs
+@@ -0,0 +1,6 @@
++fn main() {
++    println!("cargo:rerun-if-env-changed=POKER_NEON_LIB_DIR");
++    let dir = std::env::var("POKER_NEON_LIB_DIR").expect("set the generated NEON library directory");
++    println!("cargo:rustc-link-search=native={dir}");
++    println!("cargo:rerun-if-changed={dir}/libpoker_rv32_neon.a");
++}
+--- a/vendor/risc0-circuit-rv32im-4.1.0/src/prove/hal/mod.rs
++++ b/vendor/risc0-circuit-rv32im-4.1.0/src/prove/hal/mod.rs
+@@ -22,6 +22,8 @@
+ // crate is built to prove (the `prove` feature), with no extra feature flag.
+ #[cfg(all(feature = "prove", not(feature = "cuda"), target_os = "macos", target_arch = "aarch64"))]
+ pub(crate) mod metal;
++#[cfg(all(feature = "prove", not(feature = "cuda"), target_os = "macos", target_arch = "aarch64"))]
++mod neon_eval;
+ 
+ use std::rc::Rc;
+ 
+@@ -73,6 +75,19 @@
+         f()
+     }
+ }
++pub(super) fn time_phase<R>(phase: &str, work: impl FnOnce() -> R) -> R {
++    if !profiling() {
++        return work();
++    }
++    let started = std::time::Instant::now();
++    let result = work();
++    eprintln!(
++        "poker-phase phase={phase} ms={:.3}",
++        started.elapsed().as_secs_f64() * 1000.0
++    );
++    result
++}
++
+ use crate::{
+     execute::segment::Segment,
+     zirgen::{
+@@ -179,7 +194,7 @@
+                 let rand_z = ExtVal::random(&mut rng);
+             }
+         }
+-        PreflightResults::new(segment, rand_z)
++        time_phase("preflight", || PreflightResults::new(segment, rand_z))
+     }
+ 
+     fn prove_core(&self, preflight_results: PreflightResults) -> Result<Seal> {
+@@ -197,11 +212,12 @@
+             }
+         }
+ 
+-        let (hal, circuit_hal) = (self.hal_factory)();
++        let (hal, circuit_hal) = time_phase("hal_setup", &self.hal_factory);
+ 
+         let po2 = preflight_results.po2();
+-        let witgen =
+-            WitnessGenerator::new(hal.as_ref(), circuit_hal.as_ref(), preflight_results, mode)?;
++        let witgen = time_phase("witness", || {
++            WitnessGenerator::new(hal.as_ref(), circuit_hal.as_ref(), preflight_results, mode)
++        })?;
+ 
+         let code = &witgen.code.buf;
+         let data = &witgen.data.buf;
+@@ -248,20 +264,26 @@
+                 prover.iop().write_field_elem_slice(header.as_slice());
+                 prover.set_po2(po2 as usize);
+ 
+-                prover.commit_group(REGISTER_GROUP_CODE, code);
+-                prover.commit_group(REGISTER_GROUP_DATA, data);
++                time_phase("commit_code", || prover.commit_group(REGISTER_GROUP_CODE, code));
++                time_phase("commit_data", || prover.commit_group(REGISTER_GROUP_DATA, data));
+ 
+                 // Make the mixing values
+                 let mix: [Val; REGCOUNT_MIX] = std::array::from_fn(|_| prover.iop().random_elem());
+ 
+-                let mix = witgen.accum(hal.as_ref(), circuit_hal.as_ref(), &mix)?;
+-
+-                prover.commit_group(REGISTER_GROUP_ACCUM, &witgen.accum.buf);
++                let mix = time_phase("accum", || {
++                    witgen.accum(hal.as_ref(), circuit_hal.as_ref(), &mix)
++                })?;
++
++                time_phase("commit_accum", || {
++                    prover.commit_group(REGISTER_GROUP_ACCUM, &witgen.accum.buf)
++                });
+ 
+                 mix
+             });
+ 
+-            prover.finalize(&[&mix.buf, global], circuit_hal.as_ref())
++            time_phase("finalize_including_eval_check", || {
++                prover.finalize(&[&mix.buf, global], circuit_hal.as_ref())
++            })
+         }))
+     }
+ }
+--- a/vendor/risc0-circuit-rv32im-4.1.0/src/prove/hal/metal.rs
++++ b/vendor/risc0-circuit-rv32im-4.1.0/src/prove/hal/metal.rs
+@@ -228,6 +228,31 @@
+             unsafe { std::slice::from_raw_parts(accum, groups[REGISTER_GROUP_ACCUM].size()) };
+         let mix = unsafe { std::slice::from_raw_parts(mix, globals[GLOBAL_MIX].size()) };
+         let out = unsafe { std::slice::from_raw_parts(out, globals[GLOBAL_OUT].size()) };
++        let mode = std::env::var("POKER_EVAL_CHECK").ok();
++        if let Some(mode) = mode.as_deref() {
++            let compare = match mode {
++                "neon" => false,
++                "compare" => true,
++                _ => panic!("expected POKER_EVAL_CHECK=neon or compare"),
++            };
++            // SAFETY: preceding Metal dispatches completed synchronously. This owns
++            // the unique CPU write view until all parallel chunks have finished.
++            let check = unsafe {
++                std::slice::from_raw_parts_mut(checked_base_ptr(check).cast_mut(), check.size())
++            };
++            let evaluation = super::neon_eval::Evaluation {
++                accum,
++                data,
++                global: out,
++                mix,
++                poly_mix: &poly_mix_pows,
++            };
++            super::time_phase("eval_check", || {
++                evaluation.evaluate(check, po2, domain, compare);
++            });
++            return;
++        }
++
+         // Const slice (Sync) captured by the parallel closure; re-cast to mut
+         // inside, exactly as the CPU implementation does. Writes are disjoint.
+         let check = unsafe {
+@@ -237,8 +262,8 @@
+ 
+         let args: &[&[Val]] = &[accum, data, out, mix];
+ 
+-        timed(&PROFILE_EVALCHECK_NS, || {
+-            (0..domain).into_par_iter().for_each(|cycle| {
++        super::time_phase("eval_check", || {
++            timed(&PROFILE_EVALCHECK_NS, || (0..domain).into_par_iter().for_each(|cycle| {
+                 let args: Vec<*const Val> = args.iter().map(|x| (*x).as_ptr()).collect();
+                 let mut tot = ExtVal::ZERO;
+                 unsafe {
+@@ -261,7 +286,7 @@
+                 for i in 0..ExtVal::EXT_SIZE {
+                     check[i * domain + cycle] = ret.elems()[i];
+                 }
+-            });
++            }));
+         });
+     }
+ 

@@ -1,0 +1,167 @@
+{
+  "machine": {
+    "processor": "Apple M1 Max",
+    "gpu_cores": 32,
+    "os": "macOS 27.2.1 (26B131)",
+    "xcode": "27.2 (27B52)",
+    "rust": "1.95.0 (59807616e 2026-04-14)",
+    "risc0_zkvm": "3.1.0"
+  },
+  "workload": {
+    "archived_flop_slot": 13,
+    "card_index": 33,
+    "seats": 6,
+    "segment_limit_po2": 20,
+    "image_id": "8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c",
+    "guest_sha256": "54674b4f1bd735d92c772fb11480a3d17b2d2ed7f1becbde064de71b6bc8f8b8",
+    "request_sha256": "108eb20b249ef4ddbc45589ede6d6c879eb983fcc4b2507b588ea9717d7b7fba",
+    "request_bytes": 2048,
+    "statement_sha256": "54e9b4ead09a78cc02574475b0058363098a6cf011aabcc546b9d237b2942ea2",
+    "statement_bytes": 430
+  },
+  "previous_metal_scalar": {
+    "prove_ms": 72400.432,
+    "compress_ms": 5218.738
+  },
+  "runtime_sha256": {
+    "instrumented_initial_baseline": "23802ced1e5190663642af823d3f52276a5664fe0cd15c2ac7a8f2b069f6855e",
+    "controlled_ab_and_parity": "9a4b669be455c0e3584a40aa9e20e35d970f7275d10fab0e9f36a957ad00b29a",
+    "neon_static_library": "6bd6b4dfece5a2fdbd41c5448c3040c93c9d5026bb1c86a72a4694093af18c57"
+  },
+  "runs": {
+    "baseline": {
+      "prove_ms": 76499.015,
+      "phases_ms": {
+        "preflight": 177.899,
+        "hal_setup": 1.195,
+        "witness": 648.153,
+        "commit_code": 155.014,
+        "commit_data": 3031.674,
+        "accum": 2228.762,
+        "commit_accum": 1608.324,
+        "eval_check": 67597.812,
+        "finalize_including_eval_check": 68500.532
+      },
+      "finalize_excluding_eval_check_ms": 902.72,
+      "other_main_ms": 147.462,
+      "composite": {
+        "bytes": 282346,
+        "seal_bytes": 281180,
+        "sha256": "33d45acfaa0e94a9455bea6c727c4b45156d44e19f5c89cf733398d3cd1b2e23"
+      },
+      "compress_ms": 4610.363,
+      "total_ms": 81109.378,
+      "succinct": {
+        "bytes": 224086,
+        "seal_bytes": 222668,
+        "sha256": "efa9b833b7fe2462491684638c7878ca3da6bd69093c87f03ec831e0e3a7977a"
+      }
+    },
+    "neon": {
+      "prove_ms": 27783.869,
+      "phases_ms": {
+        "preflight": 182.404,
+        "hal_setup": 1.093,
+        "witness": 784.382,
+        "commit_code": 170.793,
+        "commit_data": 3580.46,
+        "accum": 3074.828,
+        "commit_accum": 2156.196,
+        "eval_check": 16266.518,
+        "finalize_including_eval_check": 17648.927
+      },
+      "finalize_excluding_eval_check_ms": 1382.409,
+      "other_main_ms": 184.786,
+      "composite": {
+        "bytes": 282346,
+        "seal_bytes": 281180,
+        "sha256": "b72bc2ddc6625380ba7acd6a0966cf966b9b1e4b24b6b58a686a2dd078e081e4"
+      },
+      "compress_ms": 4894.895,
+      "total_ms": 32678.764,
+      "succinct": {
+        "bytes": 224086,
+        "seal_bytes": 222668,
+        "sha256": "52b2437d1b7cd53fd620a9b3b9045053146b702ed568d5c8fc59ad0f7d3bd8eb"
+      }
+    },
+    "compare": {
+      "prove_ms": 88966.803,
+      "phases_ms": {
+        "preflight": 178.739,
+        "hal_setup": 1.151,
+        "witness": 644.709,
+        "commit_code": 137.6,
+        "commit_data": 2975.515,
+        "accum": 2332.841,
+        "commit_accum": 1520.747,
+        "eval_check": 80195.296,
+        "finalize_including_eval_check": 81029.581
+      },
+      "finalize_excluding_eval_check_ms": 834.285,
+      "other_main_ms": 145.92,
+      "composite": {
+        "bytes": 282346,
+        "seal_bytes": 281180,
+        "sha256": "d928ec713a57695457405b31f3f06d474d0881f1e745e48da654bf0f3c557e4e"
+      },
+      "matching_coefficients": 16777216
+    },
+    "scalar-control": {
+      "prove_ms": 72451.665,
+      "phases_ms": {
+        "preflight": 181.066,
+        "hal_setup": 1.115,
+        "witness": 614.495,
+        "commit_code": 136.893,
+        "commit_data": 2930.886,
+        "accum": 2446.134,
+        "commit_accum": 1400.583,
+        "eval_check": 63763.607,
+        "finalize_including_eval_check": 64594.27
+      },
+      "finalize_excluding_eval_check_ms": 830.663,
+      "other_main_ms": 146.223,
+      "composite": {
+        "bytes": 282346,
+        "seal_bytes": 281180,
+        "sha256": "b816b250a1fd4d10245ebde4a6128433fe739da0d150cca32d558597485d4624"
+      },
+      "compress_ms": 4812.582,
+      "total_ms": 77264.247,
+      "succinct": {
+        "bytes": 224086,
+        "seal_bytes": 222668,
+        "sha256": "81100b3ba5f2e9ebf331d9ba9c14d048944d0de421bbbb9fcaba82ced822ba4b"
+      }
+    }
+  },
+  "speedup_vs_same_build_scalar": {
+    "eval_check": 3.9199,
+    "prove": 2.6077,
+    "total": 2.3644
+  },
+  "receipt_negative": {
+    "verified": {
+      "composite": {
+        "receipt_bytes": 282346,
+        "receipt_sha256": "b72bc2ddc6625380ba7acd6a0966cf966b9b1e4b24b6b58a686a2dd078e081e4"
+      },
+      "succinct": {
+        "receipt_bytes": 224086,
+        "receipt_sha256": "52b2437d1b7cd53fd620a9b3b9045053146b702ed568d5c8fc59ad0f7d3bd8eb"
+      }
+    },
+    "rejected": {
+      "wrong-txid": "public journal differs from the expected Forth statement",
+      "wrong-vout": "public journal differs from the expected Forth statement",
+      "wrong-deck": "public journal differs from the expected Forth statement",
+      "wrong-slot": "public journal differs from the expected Forth statement",
+      "changed-hashOutputs": "public journal differs from the expected Forth statement",
+      "changed-card": "public journal differs from the expected Forth statement",
+      "changed-bundle-digest": "public journal differs from the expected Forth statement",
+      "tampered-journal-with-matching-expected-statement": "ClaimDigestMismatch",
+      "trailing-receipt-byte": "bytes remaining"
+    }
+  }
+}

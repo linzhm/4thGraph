@@ -67,6 +67,10 @@ cp "$evidence/prover.Cargo.lock" "$out/host/Cargo.lock"
   sysctl -n machdep.cpu.brand_string
 } > "$out/environment.txt"
 
+if [[ ${POKER_METAL_PREPARE_ONLY:-} == 1 ]]; then
+  exit 0
+fi
+
 export CARGO_TARGET_DIR="$out/target"
 cargo +1.95 build --release --locked --features batch --bin poker-reveal-batch-stark-exp \
   --manifest-path "$out/host/Cargo.toml" > "$out/build.log" 2>&1
