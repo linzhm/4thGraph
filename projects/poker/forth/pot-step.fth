@@ -22,9 +22,12 @@ REQUIRE showdown.fth
 : tier-funders ( count cap funders -- number ) { count cap funders -- }
     count 0 do contributed i cells + @ cap >= if funders 1+ to funders then loop funders ;
 
-: award-pot-step ( count button cap amount best -- kind ) { count button cap amount best -- }
+: award-ranked-pot ( count button cap amount best -- ok ) { count button cap amount best -- }
     best 0= if 0 exit then
-    count button cap best amount count cap best 0 winner-count award-tier 0= if 0 exit then
+    count button cap best amount count cap best 0 winner-count award-tier ;
+
+: award-pot-step ( count button cap amount best -- kind ) { count button cap amount best -- }
+    count button cap amount best award-ranked-pot 0= if 0 exit then
     count cap 0 tier-funders 1 = if 2 else 1 then ;
 
 : write-pot-step ( count output cap dispatched remaining kind -- length )

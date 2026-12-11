@@ -181,6 +181,20 @@ In the original vector the main pot pays A 303 and carries 400 into the side pot
 
 An atomic settlement can apply these steps in one spend and aggregate payments by seat. A transaction per pot can use the same transition and pay each tier separately, with one continuation output for the undistributed value. In that layout, a covenant would authenticate the showdown state in its current UTXO, force the next cap and exact remaining value, and retain the same rank and payee commitments. The per-pot BSV path still needs its own evidence for skipping pools, replaying a paid pool, changing eligibility and funding a continuation with a separate fee input.
 
+## Round-close pots and single settlement payment
+
+[Round-close Forth WASM](../../forth/closed-pots.fth) accounts for the previous streets and the current street separately. It returns uncalled excess before freezing each contribution cap, pot amount and eligibility mask. A later fold removes the seat from contention while retaining its matched chips. At showdown, the same WASM ranks each live hand once, reuses the one-pot award rule across all pots and serializes one payment transaction. [Forth-compiled Script](../../forth/closed-pot-settlement.fth) independently ranks the committed board and live hole cards, then verifies the exact amounts and destinations of the spending transaction.
+
+| Fixture | Main pot and side pots | Expected seat payments (A onward) |
+| --- | --- | --- |
+| Three-seat reference | 303, 400 | 303, 400, 200 retained |
+| Tie with odd chip | 303, 400 | 0, 352, 551 |
+| Consecutive side pots | 600, 400, 200 | 600, 400, 200, 0, 25, 30 |
+| Seat B folds after the previous round | 600, 400, 200 | 600, 0, 600, 0, 25, 30 |
+| Seat C receives a 50-chip uncalled return | 303, 400 | 303, 400, 200 retained after refund |
+
+chain-gang accepts 15 transactions and rejects seven variants. Amount transfers that conserve total value, edited recipient scripts, reordered outputs, a changed card, a forged preimage, a payment to a folded seat and a refund redirected to another seat all fail. The six-seat consecutive-side-pot fixture has a 130,432-byte settlement lock and spends it in a 1,639-byte transaction. All five fixtures start from independently funded snapshots approved by all participating seats. The settlement lock verifies the cards against that approval. Deriving those approvals and cards from the actual river outpoint, final betting state and hole-card proofs remains open. [Receipt](closed-pot-settlement.json) · [Signed transactions and parents](closed-pot-settlement.raw.json.gz)
+
 ## Reproduce
 
 Use Rust 1.94.1, Python 3.14, Wasmtime 39.0.0, and chain-gang 0.13.2 at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root with cached dependencies, build and compare at the supplied BSV post-Genesis and post-Chronicle heights. The runner prints CLI wall time including process launch. Timing is excluded from the deterministic receipts. Regtest is unnecessary for these checks.
@@ -236,6 +250,10 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
   --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_closed_pot_settlement.py "$fixture_dir" "$fixture_dir/closed-pot-settlement.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_flop_template_compression.py "$fixture_dir/flop-template-compression.json"
 cmp "$fixture_dir/raise.json" projects/poker/versions/tx-actions-v1/raise.json
 cmp "$fixture_dir/reveal.json" projects/poker/versions/tx-actions-v1/reveal.json
@@ -253,6 +271,8 @@ cmp "$fixture_dir/rebet-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
+cmp "$fixture_dir/closed-pot-settlement.json" projects/poker/versions/tx-actions-v1/closed-pot-settlement.json
+cmp "$fixture_dir/closed-pot-settlement.raw.json.gz" projects/poker/versions/tx-actions-v1/closed-pot-settlement.raw.json.gz
 cmp "$fixture_dir/flop-template-compression.json" projects/poker/versions/tx-actions-v1/flop-template-compression.json
 uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
@@ -283,3 +303,5 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 普通开池加注、再加注与最后一次跟注现在共享行动人签名、实际出点、下注规则和后继核验。普通行动降至 5,956–5,958 字节。两次再加注回放由按钮位第十次行动跟注收尾，同笔创建七个出点。翻牌仍核验 18 份解密证明。[下注及换街的逐笔大小](#shared-betting-checks-and-full-re-raises)
 
 逐池原型每步只算当前投入层。全下牌手只能争夺自己投入达到该层上限的池。弃牌者的已投入筹码仍进入相应池，并列第一时平分，奇数筹码按按钮位分配，只有一个贡献者的未跟注部分单独退回。WASM 已回放两个连续边池和这些边界。沿用原子支付或逐池创建实际 UTXO 都可使用同一分层逻辑，后者还需验证后继出点和总交易成本。[逐池规则](#one-pot-settlement-step)
+
+下注轮结束定池与单笔结算的回放已覆盖五组独立签署的快照，包含原始 303 / 400 / 200、连续边池、平局和奇数筹码、后续弃牌以及未跟注退回。六席河牌出点、最终下注状态和底牌证明仍需接到该入口。[逐池判胜与单笔付款](#round-close-pots-and-single-settlement-payment)

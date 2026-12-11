@@ -107,3 +107,7 @@ REQUIRE stdlib/script-fragments.fth
         op-dup i rank-card 52 bsv-num op-lessthan op-verify
         i hold-em-distinct-from
     loop ;
+
+: hold-em-rank-seat ( script cell -- script ) { code seat }
+    code seat script-pick-depth op-dup 0 5 poker-read-bytes
+    op-swap seat 2 * 5 + 2 poker-read-bytes op-cat rank-best-seven ;

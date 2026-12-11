@@ -1,4 +1,5 @@
 REQUIRE holdem-rank-script.fth
+REQUIRE cash-payment.fth
 
 bytes-param: cash-hand 32 ;
 bytes-param: cash-board 5 ;
@@ -9,26 +10,13 @@ bytes-param: cash-contributions 24 ;
 bytes-param: cash-button 1 ;
 bytes-param: cash-payees 75 ;
 
-: cash-read-amount ( bytes cell -- cell ) { values seat }
-    0 8 0 do values seat 8 * i + 1 bytes-slice byte>cell i 8 * lshift or loop ;
-
 : cash-stack ( cell -- cell ) cash-stacks swap cash-read-amount ;
 : cash-wager ( cell -- cell ) cash-contributions swap cash-read-amount ;
 : cash-value ( -- cell ) 0 cash-stack 1 cash-stack + 2 cash-stack + ;
 
 : cash-clockwise ( cell -- cell ) cash-button byte>cell - 2 + 3 mod ;
 
-: cash-funding-context ( script -- script )
-    ( Preimage fee-outpoint -> authenticated BIP143 trailer. )
-    op-over poker-preimage-check op-0 op-0 poker-check-game-and-fee op-2drop
-    op-size 52 bsv-num op-sub op-split op-nip pels-assert-all
-    op-dup 44 4 poker-read-bytes bytes-hex 00000000 bsv-push op-equalverify
-    op-dup 0 12 poker-read-bytes cash-value 8 cell>le-bytes
-    bytes-hex feffffff bytes-cat bsv-push op-equalverify ;
-
-: cash-assert-outputs ( script -- script )
-    ( Expected hashOutputs on altstack. )
-    pels-save-output-hash op-drop op-fromaltstack op-fromaltstack op-equalverify op-1 ;
+: cash-funding-context ( script -- script ) cash-value cash-output-context ;
 
 : cash-open-seat ( script cell -- script ) { code seat }
     \ Append two hole-card bytes after verifying the 32-byte salted opening.
@@ -50,10 +38,6 @@ bsv-effect: cash-showdown -- script ;
     cash-value 8 cell>le-bytes bsv-push op-swap op-cat op-hash256 op-toaltstack
     cash-funding-context cash-assert-outputs ;
 
-: cash-rank-seat ( script cell -- script ) { code seat }
-    code seat script-pick-depth op-dup 0 5 poker-read-bytes
-    op-swap seat 2 * 5 + 2 poker-read-bytes op-cat rank-best-seven ;
-
 : cash-tier-size ( cell cell -- cell ) { low high }
     0 3 0 do i cash-wager high min low - 0 max + loop ;
 
@@ -70,12 +54,7 @@ bsv-effect: cash-showdown -- script ;
     code op-0 op-0
     3 0 do
         i cash-wager cap >= if
-            7 i - script-pick-depth op-3 op-pick op-numequal
-            i cash-clockwise seat cash-clockwise < if
-                op-tuck op-add op-toaltstack op-add op-fromaltstack
-            else
-                op-rot op-add op-swap
-            then
+            7 i - i cash-clockwise seat cash-clockwise < cash-tally-winner
         then
     loop ;
 
@@ -84,9 +63,7 @@ bsv-effect: cash-showdown -- script ;
         cap cash-best-for-tier
         5 seat - script-pick-depth op-over op-numequal op-if
             cap seat cash-count-winners
-            low cap cash-tier-size bsv-num op-2 op-pick op-mod op-lessthan
-            low cap cash-tier-size bsv-num op-2 op-pick op-div op-add
-            op-nip op-nip op-add
+            low cap cash-tier-size cash-add-ranked-share
         op-else
             op-drop
         op-endif
@@ -118,7 +95,7 @@ bsv-effect: cash-settle -- script ;
     bsv-empty op-depth op-3 op-numequalverify
     op-dup 0 32 poker-read-bytes cash-hand bsv-push op-equalverify
     32 11 poker-read-bytes hold-em-canonical-showdown
-    3 0 do i cash-rank-seat loop
+    3 0 do i hold-em-rank-seat loop
     op-3 op-roll op-drop op-0
     3 0 do i 0 cash-seat-payment loop
     op-hash256 op-toaltstack op-2drop op-drop
