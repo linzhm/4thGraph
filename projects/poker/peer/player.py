@@ -10,7 +10,7 @@ from time import monotonic
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Input, Output, Transaction, preimage_all
 
-from mesh import Mesh, SEATS, encode, require
+from mesh import Mesh, SEATS, encode, parse_endpoint, require
 from funded import (FEE, FixtureChain, compile_table, compiler_inputs, complete_action, complete_fee,
                     fund_candidate, outpoint, payee, signed_push, wire)
 from poker_v1 import Action, Move, PokerV1, Share, initial_state
@@ -263,9 +263,11 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--all-in", action="store_true", help="local opening strategy wagers the full stack")
     mode.add_argument("--interactive", action="store_true", help="read this seat's betting actions from its terminal")
+    parser.add_argument("--listen", type=parse_endpoint, help="private IPv4:port with manually confirmed invitations")
     parser.add_argument("--4thg", default="4thg", dest="cli")
     args = parser.parse_args()
     require(args.seat < args.seats, "seat outside active roster")
+    require(args.listen is None or args.interactive, "direct invitations require an interactive terminal")
     console = Console(args.seat) if args.interactive else None
     directory = args.workspace / f"seat-{args.seat}"
     directory.mkdir(mode=0o700)
@@ -274,9 +276,9 @@ def main():
     try:
         chain = FixtureChain(json.loads(args.fixture.read_bytes()), args.seats)
         identity = crypto.ask("identity")
-        if console is not None:
+        if console is not None and args.listen is None:
             console.say(f"Seat {args.seat} | Waiting for {args.seats - 1} peers on loopback")
-        mesh = Mesh(args.seat, args.seats, directory, args.workspace / "invitations", identity)
+        mesh = Mesh(args.seat, args.seats, directory, args.workspace / "invitations", identity, args.listen, console)
         invite = agree_invite(mesh, chain)
         if console is not None:
             console.say("Verifying the shuffle and preparing the funded hand")

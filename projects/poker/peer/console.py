@@ -17,6 +17,18 @@ class Console:
     def say(self, message):
         print(message, file=sys.stderr, flush=True)
 
+    def offer_invite(self, path, endpoint, identity, fingerprint):
+        self.say(f"Public invitation for seat {self.seat} | {path}")
+        self.say(f"Share separately with peers | {endpoint} {identity} {fingerprint}")
+
+    def approve_invite(self, path, peer):
+        self.say(f"Copy seat {peer}'s public invitation to {path}")
+        self.say(f"Confirm seat {peer} | Enter separately verified IPv4:port, identity key and certificate SHA256")
+        fields = sys.stdin.readline().lower().split()
+        if len(fields) != 3:
+            raise ValueError("enter three verified invitation values")
+        return fields
+
     def dealt(self, values):
         self.say(f"Your hole cards (seat {self.seat}) | {cards(values)}")
 

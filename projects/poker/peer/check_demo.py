@@ -10,7 +10,9 @@ from pathlib import Path
 import pty
 import re
 from select import select
+from shutil import copyfile
 import signal
+import socket
 import subprocess
 import sys
 import termios
@@ -69,17 +71,63 @@ def public_events(table, seat):
     return [json.loads(line) for line in (table / f"seat-{seat}.jsonl").read_text().splitlines()]
 
 
+def direct_terminals(stack, demo, tables, crypto, package, duplicate=False):
+    with socket.socket() as first, socket.socket() as second:
+        first.bind(("127.0.0.1", 0))
+        port = first.getsockname()[1]
+        second.bind(("127.0.0.2", port))
+    endpoints = [f"127.0.0.1:{port}", f"127.0.0.{1 if duplicate else 2}:{port}"]
+    terminals = [SeatTerminal(stack, [*demo, "direct", table, str(seat), crypto, package, "--listen", endpoints[seat]])
+                 for seat, table in enumerate(tables)]
+    pins = [terminal.expect(r"Share separately with peers \| ([0-9.:]+ [0-9a-f]{66} [0-9a-f]{64})")[1].split()
+            for terminal in terminals]
+    for seat, terminal in enumerate(terminals):
+        other = 1 - seat
+        terminal.expect(rf"Confirm seat {other} \|")
+        copyfile(tables[other] / f"invitations/{other}.json", tables[seat] / f"invitations/{other}.json")
+    return terminals, pins
+
+
+def check_rejected_invites(demo, root, crypto, package):
+    for scenario, error in (("mismatch", "invitation pin mismatch"), ("duplicate", "duplicate invited endpoint")):
+        tables = [root / scenario / str(seat) for seat in range(2)]
+        with ExitStack() as stack:
+            terminals, pins = direct_terminals(stack, demo, tables, crypto, package, duplicate=scenario == "duplicate")
+            if scenario == "mismatch":
+                pins[0][1], pins[1][2] = "02" + "00" * 32, "00" * 32
+            for seat, terminal in enumerate(terminals):
+                terminal.enter(" ".join(pins[1 - seat]))
+            for seat, terminal in enumerate(terminals):
+                terminal.expect(re.escape(error))
+                assert terminal.process.wait(timeout=10) != 0
+                assert not public_events(tables[seat], seat)
+                assert not (tables[seat] / f"seat-{seat}/tls.key").exists()
+        print(f"{scenario} invitations rejected by both seats before seating or private deal")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("table", type=Path)
     parser.add_argument("crypto", type=Path)
     parser.add_argument("package", type=Path)
+    parser.add_argument("--direct", action="store_true", help="use separate record directories and manual invitations")
     args = parser.parse_args()
     demo = [sys.executable, str(HERE / "demo.py")]
-    subprocess.run([*demo, "create", args.table, "--seats", "2"], check=True)
+    if args.direct:
+        args.table.mkdir(parents=True)
+        tables = [args.table / "direct" / str(seat) for seat in range(2)]
+    else:
+        subprocess.run([*demo, "create", args.table, "--seats", "2"], check=True)
+        tables = [args.table] * 2
     with ExitStack() as stack:
-        first, second = [SeatTerminal(stack, [*demo, "join", args.table, str(seat), args.crypto, args.package])
-                         for seat in range(2)]
+        if args.direct:
+            (first, second), pins = direct_terminals(stack, demo, tables, args.crypto, args.package)
+            # Confirm the dialing seat first so it can wait while the listener operator finishes.
+            second.enter(" ".join(pins[0]))
+            first.enter(" ".join(pins[1]))
+        else:
+            first, second = [SeatTerminal(stack, [*demo, "join", args.table, str(seat), args.crypto, args.package])
+                             for seat in range(2)]
         own = [terminal.expect(rf"Your hole cards \(seat {seat}\) \| ([2-9TJQKA][CDHS] [2-9TJQKA][CDHS])\r?\n")[1]
                for seat, terminal in enumerate((first, second))]
         first.expect(r"Your action \(raise_to TOTAL \[4000-10000\]\)")
@@ -88,7 +136,7 @@ def main():
         rejected = first.expect(r"Rejected \(outside legal raise range\)\. Still at ([0-9a-f]{64}:0)")[1]
         first.expect(r"Your action \(raise_to")
         for seat in range(2):
-            assert not any(event["event"] == "action_verified" for event in public_events(args.table, seat))
+            assert not any(event["event"] == "action_verified" for event in public_events(tables[seat], seat))
         first.enter("raise_to 5873")
         second.expect(r"Your action \(call(?:, [^\r\n]*)?\)")
         second.enter("call")
@@ -106,18 +154,24 @@ def main():
             payments.append([int(terminal.expect(rf"Paid seat {recipient} \| (\d+) synthetic sats")[1]) for recipient in range(2)])
             assert terminal.process.wait(timeout=10) == 0
             assert re.findall(r"Your hole cards \(seat (\d+)\)", terminal.output) == [str(seat)]
-            public_log = (args.table / f"seat-{seat}.jsonl").read_text()
+            public_log = (tables[seat] / f"seat-{seat}.jsonl").read_text()
             assert all(hand not in public_log for hand in own)
         assert settlements[0] == settlements[1] and payments[0] == payments[1] and sum(payments[0]) == 520_000
 
-    with gzip.open(args.table / "seat-0/public-chain.json.gz", "rt") as chain:
+    with gzip.open(tables[0] / "seat-0/public-chain.json.gz", "rt") as chain:
         events = json.load(chain)["events"]
     activation, first_action = events[1:3]
     assert rejected == f"{activation['receipt']['txid']}:0"
     assert first_action["label"] == "raise_to" and activation["receipt"]["txid"] in first_action["receipt"]["parent_txids"]
-    subprocess.run([sys.executable, str(HERE / "verify_run.py"), args.table], check=True, stdout=subprocess.DEVNULL)
+    replay = [sys.executable, str(HERE / "verify_run.py"), args.table]
+    if args.direct:
+        replay += ["--seat-dir", tables[0], "--seat-dir", tables[1]]
+    subprocess.run(replay, check=True, stdout=subprocess.DEVNULL)
     print(f"Both terminals settled {settlements[0]} | Payouts {payments[0]} | Replayed {len(events)} spends")
     print("Illegal raise rejected at the same outpoint; each terminal saw only its own cards before showdown.")
+    if args.direct:
+        print("Both loopback IPs used the same port with independent record directories.")
+        check_rejected_invites(demo, args.table, args.crypto, args.package)
 
 
 if __name__ == "__main__":

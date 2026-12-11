@@ -2,7 +2,7 @@
 
 [简体中文](#两到六席直连牌局) · [#406](https://github.com/linzhm/4thGraph/issues/406) · [Poker WASM host v1](../docs/poker-v1.en.md)
 
-The runner starts the configured number of clients with one public synthetic chain fixture and collects their public logs. Every client creates its own identity, TLS key and #404 decryption key. Its local Rust subprocess keeps the identity key, decryption key, received private shares and cards. Public bootstrap files carry each seat's TLS pin and identity. Each pair of players opens one mutually authenticated loopback TLS 1.3 connection. Seat 0 sends the table invitation directly to the other seats and every peer confirms the same invitation. The hand ID commits to the Fund outpoint and the table ID, which commits to the player count and ordered seat roster.
+The runner starts the configured number of clients with one public synthetic chain fixture and collects their public logs. Every client creates its own identity, TLS key and #404 decryption key. Its local Rust subprocess keeps the identity key, decryption key, received private shares and cards. Public bootstrap files carry each seat's TLS pin and identity. Each pair of players opens one mutually authenticated TLS 1.3 connection over loopback by default. Seat 0 sends the table invitation directly to the other seats and every peer confirms the same invitation. The hand ID commits to the Fund outpoint and the table ID, which commits to the player count and ordered seat roster.
 
 Each seat independently verifies the active roster’s #404 registrations and one shuffle proof per seat. Once each has verified Activate against Fund, each non-owner sends a private share for each of the owner's two slots on its direct encrypted channel. Each owner opens its two cards locally and publishes a count. At showdown, each owner checks its newly opened cards against those it stored during the deal before publishing authorized openings.
 
@@ -51,6 +51,42 @@ python projects/poker/peer/check_demo.py workspace/poker-demo/smoke \
   workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm
 ```
 
+## Exchange invitations on a private network
+
+Build the same worker and WASM package on both machines. Use existing, mutually reachable private IPv4 addresses and a fresh local directory on each machine. The examples use `192.168.50.10` and `192.168.50.11`, both on port `19406`. Substitute the addresses already assigned to your two machines. The `create` and `join` commands above remain loopback-only.
+
+```sh
+# Seat 0 on the first machine
+. workspace/poker-demo/venv/bin/activate
+python projects/poker/peer/demo.py direct workspace/hand-0 0 \
+  workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm \
+  --seats 2 --listen 192.168.50.10:19406
+
+# Seat 1 on the second machine
+. workspace/poker-demo/venv/bin/activate
+python projects/poker/peer/demo.py direct workspace/hand-1 1 \
+  workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm \
+  --seats 2 --listen 192.168.50.11:19406
+```
+
+Each terminal writes its public invitation to `invitations/<its-seat>.json` in its own directory. Exchange those JSON files and copy each incoming file to the path printed by the local terminal. Separately confirm the other seat's `IPv4:port`, compressed identity public key and SHA-256 certificate fingerprint over a channel where you already recognize the other player. Paste those three values, separated by spaces, into the confirmation prompt. Use the values the other player reads from their terminal. Only the invitation JSON and those three public values are needed. Each player keeps its own directory and secrets locally.
+
+Both clients check the entered values and the unique address-and-port pairs before listening. They then authenticate the pinned leaf certificates over direct TLS and agree on the ordered invitations before funding or private dealing. Different IP addresses may use the same port. Start both seats and complete the confirmations promptly once either seat finishes its check, since a peer awaiting the connection has the existing two-minute I/O timeout. Then play the same hand as in the loopback example and compare the settlement ID and ordered payments in the two terminals.
+
+To replay afterward, bring the public records to one machine. From each player directory copy `table.json`, the two invitation JSON files, that seat's `seat-N.jsonl`, and `seat-N/{public-chain.json.gz,public-transcript.json,result.json}`, preserving their relative paths. Give the copied directories to the verifier in seat order.
+
+```sh
+python projects/poker/peer/verify_run.py workspace/direct-replay \
+  --seat-dir workspace/records-0 --seat-dir workspace/records-1
+```
+
+Use the same commands on one Linux machine with `127.0.0.1` and `127.0.0.2` for a local equivalent. The following check uses two loopback IPs at one port, two separate directories and two pseudo-terminals. It replays the finished hand and checks both pin and endpoint rejections before seating.
+
+```sh
+python projects/poker/peer/check_demo.py workspace/poker-demo/direct-smoke \
+  workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm --direct
+```
+
 ## Reproduce
 
 From the repository root with Rust 1.94.1, Python 3.12 and `uv`, build the local crypto worker and the original #405 WASM package, then run the ordinary scenarios at each table size and all-in at the endpoints. These commands use loopback and an offline Script fixture.
@@ -84,7 +120,9 @@ The same WASM package initializes the button-zero opening state and handles all 
 
 按[双终端演示](#play-a-hand-in-two-terminals)构建一次，在两边分别用 `demo.py join` 加入。`demo.py create --seats` 支持 2–6 席。双人普通局里，0 号席输入 `raise_to 5873`，1 号席输入 `call`。之后每条街按提示先由 1 号席、再由 0 号席输入 `check`。可先在 0 号席输 `raise_to 1`，观察被拒后继续使用原出点。摊牌前各席终端只显示本席底牌和公共状态。各席核验终局后显示获准公开的底牌、同一终局交易及各席付款。各席的公开记录可用 `verify_run.py` 重放，自动模式入口仍为 `run.py`。
 
-启动器只启动所选人数的客户端、提供公开的合成链事件夹具并收集公开记录。每个客户端自己创建身份密钥、TLS 密钥和 #404 解密密钥。供本席调用的 Rust 子进程持有身份私钥、解密秘密、收到的私发份额和本席牌面。每对玩家用公开引导材料固定对端证书，然后建立一条双向认证 TLS 1.3 环回连接。0 号席直接发送桌面邀请，各席确认同一邀请。手牌 ID 绑定 Fund 出点和桌面 ID，桌面 ID 承诺参与人数和有序席位。
+跨机时按[私网邀请](#exchange-invitations-on-a-private-network)用 `demo.py direct --listen IPv4:PORT` 启动，各席使用自己的本地目录。只交换公开邀请 JSON，并通过能确认对方身份的独立渠道核对对方终端上的地址、身份公钥和证书指纹。各自输入三项核对值后，客户端才监听并建立固定证书的 TLS 直连，确认同桌后进入资金和私发流程。不同地址可用同一端口。测试命令 `check_demo.py --direct` 在同一台 Linux 主机用两个环回地址复现，节点接纳另验。
+
+启动器只启动所选人数的客户端、提供公开的合成链事件夹具并收集公开记录。每个客户端自己创建身份密钥、TLS 密钥和 #404 解密密钥。供本席调用的 Rust 子进程持有身份私钥、解密秘密、收到的私发份额和本席牌面。每对玩家用公开引导材料固定对端证书，然后建立一条双向认证 TLS 1.3 连接，默认使用环回地址。0 号席直接发送桌面邀请，各席确认同一邀请。手牌 ID 绑定 Fund 出点和桌面 ID，桌面 ID 承诺参与人数和有序席位。
 
 每席独立核验所有当手席位的密钥注册和逐席洗牌证明，核验 Activate 消费真实 Fund 输出后才私发。发牌时，各席只向对应牌主发送份额，牌主本地核验并打开两张底牌，只报告数量。有权摊牌时，牌主重新核验收到的材料，与自己在私发时保存的结果比对，再公开获准材料。
 

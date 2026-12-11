@@ -23,15 +23,19 @@ def read_json(path):
     return json.loads(path.read_bytes())
 
 
-def verify_observers(workspace, summary):
+def verify_observers(workspaces, summary):
     seats = summary["players_agreed"]
     require(type(seats) is int and 2 <= seats <= SEATS, "invalid observed table size")
-    require({path.name for path in (workspace / "invitations").glob("*.json")} ==
-            {f"{seat}.json" for seat in range(seats)}, "missing or additional public invitation")
-    dirs = [workspace / f"seat-{seat}" for seat in range(seats)]
-    roster = [read_json(workspace / f"invitations/{seat}.json") for seat in range(seats)]
+    expected = {f"{seat}.json" for seat in range(seats)}
+    rosters = []
+    for workspace in dict.fromkeys(workspaces):
+        require({path.name for path in (workspace / "invitations").glob("*.json")} == expected,
+                "missing or additional public invitation")
+        rosters.append([read_json(workspace / f"invitations/{seat}.json") for seat in range(seats)])
+    roster = rosters[0]
+    require(all(items == roster for items in rosters), "local invitation copies differ")
     require(len({item["identity"] for item in roster}) == seats, "seats did not use distinct identities")
-    anchor = (dirs[0] / "public-transcript.json").read_bytes()
+    anchor = (workspaces[0] / "seat-0/public-transcript.json").read_bytes()
     transcript = json.loads(anchor)
     terms = transcript["invitation"].copy()
     table = terms.pop("table")
@@ -42,7 +46,8 @@ def verify_observers(workspace, summary):
             [item["shuffler"] for item in transcript["shuffles"]] == list(range(seats)), "incomplete public transcript")
     waits = {street: [] for street in (1, 2, 3, 4)}
     results, orders = [], []
-    for seat, directory in enumerate(dirs):
+    for seat, workspace in enumerate(workspaces):
+        directory = workspace / f"seat-{seat}"
         require((directory / "public-transcript.json").read_bytes() == anchor, "public transcript differs by seat")
         result = read_json(directory / "result.json")
         results.append(result)
@@ -73,10 +78,10 @@ def verify_observers(workspace, summary):
     return transcript, sha256(anchor).hexdigest(), waits, orders[0]
 
 
-def verify_transactions(workspace, fixture, summary, transcript, order):
+def verify_transactions(workspaces, fixture, summary, transcript, order):
     seats = transcript["invitation"]["player_count"]
     def chain(seat):
-        with gzip.open(workspace / f"seat-{seat}/public-chain.json.gz", "rt") as file:
+        with gzip.open(workspaces[seat] / f"seat-{seat}/public-chain.json.gz", "rt") as file:
             return json.load(file)
 
     trace = chain(0)
@@ -138,20 +143,34 @@ def verify_transactions(workspace, fixture, summary, transcript, order):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
+    parser.add_argument("--seat-dir", action="append", type=Path, help="offline records per seat, in seat order")
     parser.add_argument("--fixture", type=Path, default=HERE / "fixtures/chain.json")
     args = parser.parse_args()
     work = args.workspace
     table = work / "table.json"
-    if table.is_file():
+    if args.seat_dir:
+        workspaces = args.seat_dir
+        seats = len(workspaces)
+        require(2 <= seats <= SEATS and len({path.resolve() for path in workspaces}) == seats,
+                "supply a distinct record directory for every active seat")
+        require(all(read_json(path / "table.json")["seats"] == seats for path in workspaces),
+                "record directories disagree on player count")
+        summary = {**read_json(workspaces[0] / "seat-0/result.json"), "players_agreed": seats}
+    elif table.is_file():
         summary = {**read_json(work / "seat-0/result.json"), "players_agreed": read_json(table)["seats"]}
     else:
         summary = read_json(work / "summary.json")
         require(len(set(summary["player_pids"])) == summary["players_agreed"], "runner did not start distinct players")
-    transcript, transcript_hash, waits, order = verify_observers(work, summary)
-    counts, engine = verify_transactions(work, read_json(args.fixture), summary, transcript, order)
+    if not args.seat_dir:
+        seats = summary["players_agreed"]
+        require(type(seats) is int and 2 <= seats <= SEATS, "invalid observed table size")
+        workspaces = [work] * seats
+    transcript, transcript_hash, waits, order = verify_observers(workspaces, summary)
+    counts, engine = verify_transactions(workspaces, read_json(args.fixture), summary, transcript, order)
     result = {**summary, "hand_id": transcript["hand_id"], "deck": transcript["deck"],
               "transcript_sha256": transcript_hash, "public_share_wait_ms": waits, "action_order": order,
               "independent_chain_gang": engine, "spend_counts": dict(counts)}
+    work.mkdir(parents=True, exist_ok=True)
     (work / "verified.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
 
