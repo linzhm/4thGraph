@@ -31,6 +31,46 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   projects/poker/reference/check_board_mesh.py "$out/target/release/poker-settlement-fixture" "$out" --runs 3
 ```
 
+## 从实际河牌到摊牌和付款
+
+加 `--showdown` 后，同一组六个本机 TCP 进程从已核验的普通过牌河牌出点 `7fc01b4c2c45f2b4af5ccab5b5dd5d8daf4c7a5f59f18c2cceebc10b024e9a9c:0` 继续。原河牌锁要求六席共同签名，才能进入实验的河牌过牌锁。随后 Forth/WASM 构造六次逐席过牌，chain-gang 核验行动人、实际前序出点、牌面和投入保持不变，以及最后一次过牌进入摊牌。六席在摊牌时共同签署确切的结算锁及公开证明记录的承诺。 [六席回放](../../../reference/check_river_showdown.py) · [河牌过牌锁](../../../forth/river-showdown-exp.fth)
+
+各席在最后一次过牌验收后才直发自己的底牌解密份额。六个进程各自核验 **72 份 Chaum–Pedersen 证明**，从本手已验证密文牌堆还原 12 张底牌。证明绑定本手条款、最终牌堆、完整密文、发送者、牌主、牌位及实际封盘出点。改响应、漏席、重席、错牌位及错出点均拒绝。解密证明由各席在宿主侧验证。六席签署的后继锁承诺这些牌，付款的 BSV Script 独立重算牌力和各池分配，并核对按顺序排列的金额及收款脚本。 [底牌证明](../../../crypto/src/deal.rs) · [付款锁](../../../forth/closed-pot-settlement.fth)
+
+| 路径 | 主池和边池（聪） | 各池归属（席位从 0 编号） | 最终付款 txid |
+| --- | --- | --- | --- |
+| 原实际河牌 | 35,238 | 席位 5 得 35,238 | `7cdbc9eefe0b72df33e4f051aed0724cdcdacd8cbfc0f776ae61443c415f4b69` |
+| 同一组牌的独立不等额全下夹具 | 24,000 + 10,000 + 12,000 + 6,000 + 8,000 | 席位 5 得 24,000，席位 4 得 10,000，席位 0 得 26,000 | `1d961b1fca6658945ca5dfb8fbfd624f6cb1b17c773e5d5bad53299233e3b1f9` |
+
+实际河牌六席投入相同，因此只有一个主池。两条路径都保持游戏资金 **1,560,000 聪**，其中每席退回 250,000 聪担保，手续费由独立输入承担。两轮复跑中，六席对新增的 12 项 Script 通过和 12 项拒绝得出相同结果。重新构造见证后，Script 仍拒绝移动 1 聪、更换收款人、调序、改底牌，以及把边池付给主池赢家，也拒绝移植付款预映像和越位过牌。当前验收范围是六席均在场合作结算。活跃链、弃牌和违约终局需另行验收。 [逐笔判定和逐席计时](showdown.json) · [原始交易、公开洗牌记录和底牌份额](showdown.raw.json.gz)
+
+复跑用上节命令，把结尾的 `--runs 3` 改为 `--showdown --runs 2`。每轮的 `run-N/showdown-evidence.json` 保存交易与见证。
+
+### 单独重验篡改付款
+
+在工作树根目录运行下列命令。这个负例为篡改后的交易重新生成了见证，预期 `4thg` 返回退出码 3 和 `OP_EQUALVERIFY operands are not equal`。
+
+```sh
+evidence=projects/poker/versions/tx-actions-v1/board-release-exp
+python3 - "$evidence" reject/unequal-side-pots-paid-to-main-winner <<'PY' | \
+  uv run --offline --no-project --python 3.14 --with-editable . \
+    --with-requirements tools/requirements-chronicle.txt 4thg validate-spend -
+from pathlib import Path
+import gzip, json, sys
+folder = Path(sys.argv[1])
+row = json.loads((folder / "showdown.json").read_bytes())["cases"][sys.argv[2]]
+txs = json.loads(gzip.decompress((folder / "showdown.raw.json.gz").read_bytes()))["transactions"]
+print(json.dumps({
+    "schema": "4thgraph.spend-request/1",
+    "transaction_hex": txs[row["txid"]],
+    "parents": [txs[txid] for txid in row["parent_txids"]],
+    "utxo_heights": row["utxo_heights"],
+    "spend_height": row["spend_height"],
+    "activation_height": row["activation_height"],
+}))
+PY
+```
+
 ## 进程内基线
 
 在同一已验证密文牌堆上，为六席各装入五个公共牌的测试份额。每席有独立的 Forth/WASM 实例，仅装入该席份额。4thg 编译的发送入口通过本地观察器取得当前已验收游戏输出，核对手牌、牌堆、实际 `txid:vout`、下注结束状态及准许公开的牌位，随后才复制该牌位的份额。Flop、Turn、River 分别允许 `13–15`、`17`、`19`。重连或换分支后，放行调用仍须提交当前观察。 [Forth 放行入口](../../../forth/board-release-exp.fth) · [六席回放](../../../reference/check_board_release.py)

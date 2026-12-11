@@ -214,6 +214,8 @@ Each River proof lock is 338,590 bytes. The largest accepted lock plus witness o
 
 chain-gang accepts 40 transactions and rejects 16 candidates. Controls include an out-of-turn Check, a substituted River waiting lock, premature River, an all-in Turn sent into betting, a Turn-slot proof used for River, a changed proof in either shard, a repeated board card, an altered successor and wrong game or proof outpoints. The River successor commits five verified cards and retains the six-signature handoff. River betting and binding this live output to hole-card proofs, showdown and final payment remain open. [Offline receipt](river.json) · [Signed transactions and parents](river.raw.json.gz)
 
+[Experimental six-process continuation from the actual River into showdown and final payment](board-release-exp/README.md#river-to-showdown-and-settlement) checks the new River actions and payouts under the archived six-seat authorization.
+
 ## One-pot settlement step
 
 The [Forth WASM step](../../forth/pot-step.fth) reuses the showdown allocator's pot size, ranking and split functions. A step consumes a contribution ledger, verified ranks, the button and the previous contribution cap. It chooses the smallest higher cap and distributes only the chips between those two caps. Folded seats still fund each layer up to their contributions. Tied winners divide the layer, and any odd chips go to those winners in clockwise order from the button. A layer with only one contributor is an uncalled amount returned to that seat. Balances never committed to a pot stay outside the layer calculation.

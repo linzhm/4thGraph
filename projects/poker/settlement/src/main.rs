@@ -288,16 +288,15 @@ fn prepare(
     }
 }
 
-fn prepare_board_mesh_seat(seat: u8) {
-    assert!(usize::from(seat) < SEATS);
-    let setup: BoardMeshSetup = serde_json::from_reader(io::stdin().lock()).expect("mesh setup");
-    let start = Instant::now();
+fn verify_mesh_setup(setup: &BoardMeshSetup) -> (PreparedHand, Vec<u8>) {
     let roster = setup
         .roster
+        .each_ref()
         .map(|wire| hex::decode(wire).unwrap().try_into().unwrap());
     let terms = || privacy_terms(setup.hand_id, setup.rules, roster);
     let registrations = setup
         .registrations
+        .each_ref()
         .map(|(key, proof, signature)| Registration {
             public_key: hex::decode(key).unwrap(),
             proof: hex::decode(proof).unwrap(),
@@ -305,9 +304,9 @@ fn prepare_board_mesh_seat(seat: u8) {
         });
     let mut transcript = Transcript::new(terms(), &registrations).unwrap();
     let mut deck_wire = Vec::new();
-    for (shuffler, deck, proof, signature) in setup.shuffles {
+    for (shuffler, deck, proof, signature) in &setup.shuffles {
         let step = ShuffleStep {
-            shuffler,
+            shuffler: *shuffler,
             encrypted_deck: hex::decode(deck).unwrap(),
             proof: hex::decode(proof).unwrap(),
             signature: hex::decode(signature).unwrap().try_into().unwrap(),
@@ -315,20 +314,37 @@ fn prepare_board_mesh_seat(seat: u8) {
         transcript.apply(&step).unwrap();
         deck_wire = step.encrypted_deck;
     }
-    let hand = transcript.prepare().unwrap();
+    (transcript.prepare().unwrap(), deck_wire)
+}
+
+fn mesh_local_key(setup: &BoardMeshSetup, seat: u8) -> LocalKey {
+    let roster = setup
+        .roster
+        .each_ref()
+        .map(|wire| hex::decode(wire).unwrap().try_into().unwrap());
+    let terms = privacy_terms(setup.hand_id, setup.rules, roster);
+    let signer = SigningKey::from_slice(&[seat + 10; 32]).unwrap();
+    make_key(
+        &terms,
+        seat,
+        &mut setup_rng(setup.hand_id, 1, seat),
+        |hash| identity_signature(&signer, hash),
+    )
+    .unwrap()
+    .0
+}
+
+fn prepare_board_mesh_seat(seat: u8) {
+    assert!(usize::from(seat) < SEATS);
+    let setup: BoardMeshSetup = serde_json::from_reader(io::stdin().lock()).expect("mesh setup");
+    let start = Instant::now();
+    let (hand, deck_wire) = verify_mesh_setup(&setup);
     let binding = hand.activation_binding();
     let deck_verified_ms = start.elapsed().as_secs_f64() * 1000.0;
     let start = Instant::now();
     // Only derive this worker's key. These seeds are public and exist solely to
     // reproduce the archived deck and the first proof set byte for byte.
-    let signer = SigningKey::from_slice(&[seat + 10; 32]).unwrap();
-    let (local, _) = make_key(
-        &terms(),
-        seat,
-        &mut setup_rng(setup.hand_id, 1, seat),
-        |hash| identity_signature(&signer, hash),
-    )
-    .unwrap();
+    let local = mesh_local_key(&setup, seat);
     let slots = [
         (13, Street::Flop, 219, 0),
         (14, Street::Flop, 219, SEATS),
@@ -370,6 +386,124 @@ fn prepare_board_mesh_seat(seat: u8) {
             "verify_deck_ms": deck_verified_ms, "precompute_ms": prepare_ms,
         })
     );
+}
+
+#[derive(Deserialize)]
+struct MeshShowdown {
+    setup: BoardMeshSetup,
+    point: String,
+    shares: Option<Vec<Vec<MeshShare>>>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct MeshShare(u8, u8, String, String);
+
+impl From<MeshShare> for Share {
+    fn from(wire: MeshShare) -> Share {
+        Self {
+            sender: wire.0,
+            slot: wire.1,
+            token: hex::decode(wire.2).unwrap(),
+            proof: hex::decode(wire.3).unwrap(),
+        }
+    }
+}
+
+fn mesh_showdown(seat: Option<u8>) {
+    let MeshShowdown {
+        setup,
+        point,
+        shares,
+    } = serde_json::from_reader(io::stdin().lock()).expect("showdown fixture");
+    let (hand, _) = verify_mesh_setup(&setup);
+    let state = ProtectedState {
+        binding: hand.activation_binding(),
+        outpoint: wire_outpoint(&point),
+        phase: poker_privacy::Phase::Showdown,
+        fold_actor: None,
+        exited_at: [None; SEATS],
+    };
+    let view = Current(Some(state));
+    let slots = (0..SEATS as u8)
+        .flat_map(|owner| hand.hole_slots(owner).unwrap().map(|slot| (owner, slot)));
+    if let Some(seat) = seat {
+        assert!(usize::from(seat) < SEATS && shares.is_none());
+        let local = mesh_local_key(&setup, seat);
+        let mut seed = Sha256::new();
+        seed.update(b"poker-405-showdown-public-fixture");
+        seed.update(setup.hand_id);
+        seed.update(state.outpoint);
+        seed.update([seat]);
+        let mut rng = StdRng::from_seed(seed.finalize().into());
+        let early = Current(Some(ProtectedState {
+            phase: poker_privacy::Phase::Betting(Street::River),
+            ..state
+        }));
+        let output: Vec<_> = slots
+            .map(|(owner, slot)| {
+                assert_eq!(
+                    hand.release_showdown_share(&local, owner, slot, &early, &mut rng),
+                    Err(Error::Release)
+                );
+                let share = hand
+                    .release_showdown_share(&local, owner, slot, &view, &mut rng)
+                    .unwrap();
+                MeshShare(
+                    seat,
+                    slot,
+                    hex::encode(share.token),
+                    hex::encode(share.proof),
+                )
+            })
+            .collect();
+        println!("{}", serde_json::to_string(&output).unwrap());
+    } else {
+        let shares = shares.expect("showdown shares");
+        assert_eq!(shares.len(), SEATS * 2);
+        let cards: Vec<_> = slots
+            .zip(shares)
+            .enumerate()
+            .map(|(index, ((owner, slot), wires))| {
+                let mut packets: Vec<Share> = wires.into_iter().map(Into::into).collect();
+                let opened = hand
+                    .open_showdown_hole(owner, slot, &packets, &view)
+                    .unwrap();
+                if index == 0 {
+                    let mut wrong = state;
+                    wrong.outpoint[0] ^= 1;
+                    assert_eq!(
+                        hand.open_showdown_hole(owner, slot, &packets, &Current(Some(wrong))),
+                        Err(Error::ShareProof)
+                    );
+                    assert_eq!(
+                        hand.open_showdown_hole(owner, slot, &packets[..SEATS - 1], &view),
+                        Err(Error::ShareSet)
+                    );
+                    assert_eq!(
+                        hand.open_showdown_hole(owner, slot + 1, &packets, &view),
+                        Err(Error::Release)
+                    );
+                    let mut duplicate = packets.clone();
+                    duplicate[1] = duplicate[0].clone();
+                    assert_eq!(
+                        hand.open_showdown_hole(owner, slot, &duplicate, &view),
+                        Err(Error::ShareSet)
+                    );
+                    packets[0].proof[66] ^= 1;
+                    assert_eq!(
+                        hand.open_showdown_hole(owner, slot, &packets, &view),
+                        Err(Error::ShareProof)
+                    );
+                }
+                opened
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::json!({"holes": cards, "proofs": SEATS * SEATS * 2,
+            "rejected": ["wrong-outpoint", "missing-seat", "wrong-owner-slot", "duplicate-seat", "changed-response"]})
+        );
+    }
 }
 
 fn export_board_vectors(fixture: &PreparedFixture, fund: &str) {
@@ -577,14 +711,21 @@ fn export_single_board(
 fn main() {
     let mut arguments = std::env::args().skip(1);
     if let Some(option) = arguments.next() {
-        assert_eq!(option, "--board-mesh-seat");
+        if option == "--verify-mesh-showdown" {
+            assert!(arguments.next().is_none());
+            return mesh_showdown(None);
+        }
         let seat = arguments
             .next()
             .expect("fixture seat")
             .parse()
             .expect("numeric fixture seat");
         assert!(arguments.next().is_none());
-        return prepare_board_mesh_seat(seat);
+        match option.as_str() {
+            "--board-mesh-seat" => return prepare_board_mesh_seat(seat),
+            "--showdown-mesh-seat" => return mesh_showdown(Some(seat)),
+            _ => panic!("unknown fixture command"),
+        }
     }
     let request: Request = serde_json::from_reader(io::stdin().lock()).expect("fixture request");
     let keys = std::array::from_fn(|seat| SigningKey::from_slice(&[seat as u8 + 10; 32]).unwrap());

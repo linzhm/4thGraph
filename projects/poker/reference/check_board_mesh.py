@@ -205,6 +205,11 @@ def worker(args):
         command = json.loads(line)
         if "probe" in command:
             answer = player.probe(command["probe"])
+        elif "showdown" in command:
+            from check_river_showdown import RiverShowdown
+
+            check(not player.pending and player.bundles is None, "cannot show before validating River")
+            answer = RiverShowdown(player, args.planner, args.workspace, command["showdown"], receive).run()
         elif command.get("finish"):
             check(not player.pending and player.bundles is None, "hand did not reach River")
             print(json.dumps(player.receipts), flush=True)
@@ -265,7 +270,7 @@ def exchange(children, message):
     return replies(children)
 
 
-def run_hand(planner, workspace, rows, raw):
+def run_hand(planner, workspace, rows, raw, showdown_cli=None):
     children = []
     workers_started_at = perf_counter_ns()
     try:
@@ -274,7 +279,7 @@ def run_hand(planner, workspace, rows, raw):
         startup_ms = ms(workers_started_at, perf_counter_ns())
         check(len({start["pid"] for start in starts}) == SEATS, "workers are not separate processes")
         check(len({(start["hand"], start["deck"]) for start in starts}) == 1, "players verified different decks")
-        return replay_hand(workspace, rows, raw, children, starts, startup_ms)
+        return replay_hand(workspace, rows, raw, children, starts, startup_ms, showdown_cli)
     finally:
         for child in children:
             if child.poll() is None:
@@ -284,7 +289,7 @@ def run_hand(planner, workspace, rows, raw):
             child.stdout.close()
 
 
-def replay_hand(workspace, rows, raw, children, starts, startup_ms):
+def replay_hand(workspace, rows, raw, children, starts, startup_ms, showdown_cli):
     head = None
     pending = list(SLOTS)
     negatives = Counter()
@@ -362,6 +367,18 @@ def replay_hand(workspace, rows, raw, children, starts, startup_ms):
                                   }} for seat, result in enumerate(results)]}
         if "/prepare-" not in label:
             head = rows[label]["txid"]
+    continuation = {}
+    if showdown_cli:
+        from check_river_showdown import result_hash
+
+        river = rows[f"{BRANCH}/river"]
+        seats = exchange(children, {"showdown": {"cli": showdown_cli, "txid": river["txid"],
+                                                 "height": river["spend_height"]}})
+        evidence = json.loads((workspace / "showdown-evidence.json").read_bytes())
+        check(all(seat["digest"] == result_hash(evidence) and seat["seat"] == i for i, seat in enumerate(seats)),
+              "six showdown results differ")
+        continuation = {"showdown": {"digest": seats[0]["digest"], "per_seat": seats,
+                                     "actual": evidence["actual"], "fixture": evidence["unequal_all_in_fixture"]}}
     receipts = exchange(children, {"finish": True})
     check(all(seat == receipts[0] for seat in receipts), "chain-gang receipts differ between players")
     check(not pending and tuple(streets) == tuple(STREETS) and set(receipts[0]) == {*labels, BAD_CLOSE},
@@ -369,7 +386,7 @@ def replay_hand(workspace, rows, raw, children, starts, startup_ms):
     for child in children:
         check(child.wait(timeout=TIMEOUT) == 0, "player stopped with an error")
     return {"startup_ready_ms": startup_ms, "players": starts, "streets": streets, "rejections": dict(negatives),
-            "probes": probes_by_head, "validated_spends_per_seat": len(labels), "chain_gang": receipts[0]}
+            "probes": probes_by_head, "validated_spends_per_seat": len(labels), "chain_gang": receipts[0], **continuation}
 
 
 def main():
@@ -378,6 +395,7 @@ def main():
     parser.add_argument("workspace", type=Path)
     parser.add_argument("--4thg", default="4thg", dest="cli")
     parser.add_argument("--runs", default=1, type=int)
+    parser.add_argument("--showdown", action="store_true", help="continue the funded River through final payout")
     parser.add_argument("--worker", nargs=2, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
@@ -397,6 +415,11 @@ def main():
     public = run_plan(planner, dict(request, board_mesh_setup=True))
     public_ms = ms(start, perf_counter_ns())
     check(set(public) == {"hand_id", "rules", "roster", "registrations", "shuffles"}, "setup is not public only")
+    extra = {}
+    if args.showdown:
+        from check_river_showdown import build_artifacts
+
+        extra = build_artifacts(args.cli, workspace)
     runs = []
     for ordinal in range(args.runs):
         # A fresh directory keeps old replay events invisible until this run
@@ -406,10 +429,14 @@ def main():
         write_json(directory / "public-setup.json", public)
         (directory / "release.wasm").write_bytes(gate)
         (directory / "river.wasm").write_bytes(builder)
-        runs.append(run_hand(planner, directory, rows, raw))
+        for name, artifact in extra.items():
+            (directory / name).write_bytes(artifact)
+        runs.append(run_hand(planner, directory, rows, raw, args.cli if args.showdown else None))
         write_json(directory / "receipt.json", runs[-1])
     receipt = runs[0]["chain_gang"]
     check(all(run.pop("chain_gang") == receipt for run in runs), "repeat runs produced different receipts")
+    if args.showdown:
+        check(len({run["showdown"]["digest"] for run in runs}) == 1, "showdown replay evidence differs across runs")
     summary = {}
     for street in STREETS:
         summary[street] = {}

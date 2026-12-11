@@ -48,6 +48,7 @@ pub enum Phase {
     PrivateDeal,
     Betting(Street),
     BoardReveal(Street),
+    Showdown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +118,7 @@ enum Purpose {
     Hole(u8),
     Board(Street),
     Exit(Street),
+    Showdown(u8, [u8; 36]),
 }
 
 impl Purpose {
@@ -125,6 +127,7 @@ impl Purpose {
             Self::Hole(recipient) => [0, recipient],
             Self::Board(street) => [1, street.code()],
             Self::Exit(street) => [2, street.code()],
+            Self::Showdown(owner, _) => [3, owner],
         }
     }
 }
@@ -218,6 +221,50 @@ impl PreparedHand {
         }
         let own = self.make_share(owner, slot, purpose, rng)?;
         self.insert_token(&mut tokens, &own, slot, purpose)?;
+        self.open_card(slot, tokens)
+    }
+
+    /// A public showdown share uses a separate transcript from private dealing.
+    pub fn release_showdown_share(
+        &self,
+        local: &LocalKey,
+        owner: u8,
+        slot: u8,
+        view: &impl ActivationView,
+        rng: &mut (impl RngCore + CryptoRng),
+    ) -> Result<Share, Error> {
+        let state = self.protected(view)?;
+        if state.phase != Phase::Showdown
+            || state.exited_at.get(usize::from(owner)) != Some(&None)
+            || !self.hole_slots(owner)?.contains(&slot)
+        {
+            return Err(Error::Release);
+        }
+        self.make_share(local, slot, Purpose::Showdown(owner, state.outpoint), rng)
+    }
+
+    pub fn open_showdown_hole(
+        &self,
+        owner: u8,
+        slot: u8,
+        shares: &[Share],
+        view: &impl ActivationView,
+    ) -> Result<u8, Error> {
+        let state = self.protected(view)?;
+        if state.phase != Phase::Showdown
+            || state.exited_at.get(usize::from(owner)) != Some(&None)
+            || !self.hole_slots(owner)?.contains(&slot)
+        {
+            return Err(Error::Release);
+        }
+        if shares.len() != SEATS {
+            return Err(Error::ShareSet);
+        }
+        let mut tokens = [None; SEATS];
+        let purpose = Purpose::Showdown(owner, state.outpoint);
+        for share in shares {
+            self.insert_token(&mut tokens, share, slot, purpose)?;
+        }
         self.open_card(slot, tokens)
     }
 
@@ -387,16 +434,30 @@ impl PreparedHand {
 
     fn share_context(&self, sender: u8, slot: u8, purpose: Purpose) -> Result<Hash, Error> {
         let ciphertext = self.ciphertexts.get(usize::from(slot)).ok_or(Error::Card)?;
-        Ok(digest(
-            b"decryption-share",
-            &[
-                &self.binding.terms,
-                &self.binding.deck,
-                &[sender, slot],
-                &purpose.bytes(),
-                &encode(ciphertext),
-            ],
-        ))
+        let subject = [sender, slot];
+        let purpose_bytes = purpose.bytes();
+        let encoded = encode(ciphertext);
+        let fields: [&[u8]; 5] = [
+            &self.binding.terms,
+            &self.binding.deck,
+            &subject,
+            &purpose_bytes,
+            &encoded,
+        ];
+        if let Purpose::Showdown(_, outpoint) = purpose {
+            return Ok(digest(
+                b"showdown-share",
+                &[
+                    fields[0],
+                    fields[1],
+                    &subject,
+                    &purpose_bytes,
+                    &encoded,
+                    &outpoint,
+                ],
+            ));
+        }
+        Ok(digest(b"decryption-share", &fields))
     }
 
     fn insert_token(

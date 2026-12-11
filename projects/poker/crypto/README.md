@@ -11,6 +11,8 @@
 
 This profile uses the backend's canonical compressed point and scalar encoding with round-trip checks. Ziffle 0.1.0 includes machine-width values in its internal transcript, so this crate requires a 64-bit target. The protocol functions require a cryptographic RNG. Deterministic keys and seeds live only in the tests. Independent security review, side-channel qualification and the deployed peer transport remain open.
 
+The experimental cooperative showdown uses public-opening proofs tied to the accepted River-close outpoint. Each seat verifies all six senders for each disclosed hole card. [Six-seat showdown replay](../versions/tx-actions-v1/board-release-exp/README.md#river-to-showdown-and-settlement)
+
 ## Reproduce
 
 ```sh
@@ -36,3 +38,5 @@ Measurements are from one release build on aarch64 macOS with Rust 1.94.1. The c
 每个客户端按顺序验证六次洗牌和本手对应的联合公钥。其余五席通过认证私密通道把份额发给收到对应底牌的牌手，该牌手在本地补上自己的第六份。翻牌、转牌和河牌分别检查对应牌位的六份材料，可复用已生效弃牌交易公开的份额。弃牌提交当时仍需要的公共牌位份额，恢复期间每次发送份额都重新核对受保护状态。资金出点、链状态及弃牌与份额释放的原子执行由 #405 接线。客户端仍需核对实际链状态和发送时的权限。
 
 依照上面的命令可离线复验。夹具独立解密并检查完整 52 张牌，验证六席底牌、五张公共牌、各街退出包，及错初始牌堆、非规范值、错位置、旧手和保护失效等拒绝路径。证明尺寸和出证／验算测量见上表。该实现仍待独立安全审查和侧信道评估。
+
+协作摊牌实验另用与实际河牌封盘出点绑定的公开底牌证明。各席独立核验每张公开底牌的六份证明。 [六席摊牌回放](../versions/tx-actions-v1/board-release-exp/README.zh-CN.md#从实际河牌到摊牌和付款)

@@ -31,6 +31,21 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   projects/poker/reference/check_board_mesh.py "$out/target/release/poker-settlement-fixture" "$out" --runs 3
 ```
 
+## River to showdown and settlement
+
+With `--showdown`, the same six local TCP processes continue the validated check-through River at `7fc01b4c2c45f2b4af5ccab5b5dd5d8daf4c7a5f59f18c2cceebc10b024e9a9c:0`. The archived River lock requires all six signatures to enter the experimental Check lock. Forth/WASM builds six successive checks, and chain-gang enforces the acting seat, the exact parent, the unchanged ledger and board, and the transition to showdown. At showdown, the seats sign the exact settlement lock and a commitment to the public proof transcript. [Replay driver](../../../reference/check_river_showdown.py) · [River Check lock](../../../forth/river-showdown-exp.fth)
+
+Each process independently verifies 72 Chaum–Pedersen proofs and opens all 12 hole cards. The proof challenge binds the hand terms, deck, full ciphertext, sender, owner, slot and actual closed River outpoint. The local verifier rejects a changed response, missing or duplicate seat, wrong owner slot and altered outpoint. The DLEQ verifier runs on each host. The cooperative handoff commits the verified cards. Settlement Script independently ranks those cards, applies the committed pot plan and enforces the ordered payment outputs. [Cryptographic verifier](../../../crypto/src/deal.rs) · [Settlement Script](../../../forth/closed-pot-settlement.fth)
+
+| Path | Main pot and side pots (sat) | Pot awards by zero-based seat | Payment transaction |
+| --- | --- | --- | --- |
+| Actual River | 35,238 | Seat 5 receives 35,238 | `7cdbc9eefe0b72df33e4f051aed0724cdcdacd8cbfc0f776ae61443c415f4b69` |
+| Separately funded unequal all-ins with the same cards | 24,000 + 10,000 + 12,000 + 6,000 + 8,000 | Seat 5 receives 24,000, seat 4 receives 10,000, and seat 0 receives 26,000 | `1d961b1fca6658945ca5dfb8fbfd624f6cb1b17c773e5d5bad53299233e3b1f9` |
+
+The actual River has equal matched contributions and one pot. Both fixtures preserve all **1,560,000 sat** in game outputs, including each seat’s 250,000 sat bond return. Separate sponsors fund fees. In two runs, all six processes agreed on 12 accepted additional Script cases and 12 rejected controls. Script rejects moving one satoshi, changing a payee, reordering payments, changing an authenticated card, and paying the side pots to the main-pot winner. It also rejects a transplanted payment preimage and an out-of-turn River Check. This lane covers a cooperative six-live-seat finish. Active-chain observation, exits and dispute settlement require separate acceptance. [Receipts and timings](showdown.json) · [Raw spends, public shuffle transcript and showdown shares](showdown.raw.json.gz)
+
+Use the commands in [the six-process reproduction section](README.zh-CN.md#六进程对等回放) with `--showdown --runs 2`. See [the direct replay command](README.zh-CN.md#单独重验篡改付款) to verify a saved payment rejection.
+
 ## Earlier in-process baseline
 
 Six 4thg-compiled WASM instances each hold one seat's five fixture shares. The release entry checks the local observer's accepted game output against the cached hand and deck, the requested outpoint, and the permitted board slot. Flop permits slots `13–15`, Turn permits `17`, and River permits `19`. The receiving fixture orders packets by seat and recovers each card from the six public tokens before invoking the existing Forth/WASM spend builders. [Release entry](../../../forth/board-release-exp.fth) · [Replay driver](../../../reference/check_board_release.py)
