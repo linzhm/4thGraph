@@ -30,7 +30,7 @@ PROOF_OUTPUT_SATS = 1_000
 WIDTHS = (2, 3)
 
 
-def activate(cli, receipt, width, setup, common, params, initial, keys, fund, escrow):
+def activate(cli, receipt, width, setup, common, params, initial, keys, fund, escrow, *, optimize=False):
     stage = PROJECT / "forth" / "sharded-flop.fth"
     bind = {**common, **params, "preflop-state": initial, "flop-template-hash": bytes(32),
             "flop-shard-width": bytes([width]), "flop-shard-index": b"\0"}
@@ -38,7 +38,7 @@ def activate(cli, receipt, width, setup, common, params, initial, keys, fund, es
     locks, guards = [], []
     for index in range(18 // width):
         lane = {**bind, "flop-shard-index": bytes([index])}
-        lock = compile_forth(cli, stage, "flop-shard-lock", lane)
+        lock = compile_forth(cli, stage, "flop-shard-lock", lane, optimize=optimize)
         guard = compile_forth(cli, stage, "flop-shard-guard", lane)
         check(lock.endswith(b"\xab" + guard), "unexpected proof input scriptCode")
         locks.append(lock)
@@ -144,13 +144,13 @@ def negative_cases(wasm, receipt, candidate, parents, context, sample, bundles, 
                   expected="rejected", diagnostic=SCRIPT_EQUAL)
 
 
-def run_variant(cli, wasm, receipt, planner, width, fund, escrow, keys, common, plans):
+def run_variant(cli, wasm, receipt, planner, width, fund, escrow, keys, common, plans, *, optimize=False):
     reference = plans[5_873]
     params = proof_parameters(reference)
     deck = bytes.fromhex(reference["deck"])
     hand = bytes.fromhex(reference["hand_id"])
     signed, guards, code = activate(cli, receipt, width, "fixture", common, params,
-                                    state_bytes(hand, reference["initial"]), keys, fund, escrow)
+                                    state_bytes(hand, reference["initial"]), keys, fund, escrow, optimize=optimize)
     report = {"width": width, "activation": signed.txid(), "activation_bytes": len(signed.serialize()),
               "game_lock_bytes": len(signed.outputs[0].script),
               "proof_lock_bytes": [len(output.script) for output in signed.outputs[1:]], "branches": []}
@@ -200,6 +200,7 @@ def main():
     parser.add_argument("workspace", type=Path)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--4thg", default="4thg", dest="cli")
+    parser.add_argument("--optimize", action="store_true", help="enable the Forth Script builder optimization profile")
     args = parser.parse_args()
     args.workspace.mkdir(parents=True, exist_ok=True)
     path = PROJECT / "forth"
@@ -215,7 +216,8 @@ def main():
     receipt.check("fund", fund, [(seed, 1000)], 1001)
     planner = args.planner.resolve()
     plans = {total: run_plan(planner, planner_request(fund, keys, total)) for total in (5_873, 10_000)}
-    variants = [run_variant(args.cli, wasm, receipt, planner, width, fund, escrow, keys, common, plans)
+    variants = [run_variant(args.cli, wasm, receipt, planner, width, fund, escrow, keys, common, plans,
+                            optimize=args.optimize)
                 for width in WIDTHS]
     accepted = [case for case in receipt.cases.values() if case["status"] == "accepted"]
     budget = max(size for case in accepted for size in case["input_lock_bytes"] + case["witness_bytes"])
@@ -234,6 +236,8 @@ def main():
               "fund": f"{fund.txid()}:0", "deck": plans[5_873]["deck"],
               "wasm_sha256": sha256(wasm_code).hexdigest(), "variants": variants,
               "cases": receipt.cases, "raw_sha256": sha256(raw).hexdigest(), "raw_bytes": len(raw)}
+    if args.optimize:
+        report["script_builder_options"] = {"optimize": True}
     args.receipt.write_text(json.dumps(report, indent=2) + "\n")
     verdicts = dict(Counter(case["status"] for case in receipt.cases.values()))
     print(f"{verdicts}; largest input script {budget} bytes; {sum(receipt.times_ms):.1f} ms CLI")

@@ -65,11 +65,50 @@ bytes-param: reveal-card-points 3328 ;
     op-endif
     op-3 op-roll op-2 op-div op-3 op-roll op-3 op-roll op-3 op-roll ;
 
-: reveal-joint ( script -- script )
+: reveal-joint-table ( script -- script )
+    ( ax ay bx by s t -> ax ay bx by s t and the complete projective point A+B. )
+    op-5 op-pick op-5 op-pick op-1
+    op-6 op-pick op-6 op-pick secp256k1-add-affine ;
+
+: reveal-joint-pick ( script -- script )
+    ( Select an affine base or the complete sum in projective coordinates. )
+    op-dup op-2 op-lessthan op-if
+        op-drop 10 script-pick-depth 10 script-pick-depth op-1
+    op-else
+        op-2 op-numequal op-if
+            12 script-pick-depth 12 script-pick-depth op-1
+        op-else
+            6 script-pick-depth 6 script-pick-depth 6 script-pick-depth
+        op-endif
+    op-endif ;
+
+: reveal-joint-table-bit ( script -- script )
+    ( ax ay bx by s t qx qy qz mask X Y Z -> same table, next mask, next sum. )
+    secp256k1-double
+    op-8 op-pick op-4 op-pick op-div op-2 op-mod
+    op-8 op-pick op-5 op-pick op-div op-2 op-mod
+    op-swap op-2 op-mul op-add op-dup op-if
+        reveal-joint-pick secp256k1-add
+    op-else
+        op-drop
+    op-endif
+    op-3 op-roll op-2 op-div op-3 op-roll op-3 op-roll op-3 op-roll ;
+
+: reveal-joint-baseline ( script -- script )
     bytes-hex 8000000000000000000000000000000000000000000000000000000000000000 bsv-num-be
     op-0 op-1 op-0 bsv-empty reveal-joint-bit 256 script-append-repeated
     bsv-empty op-toaltstack 3 script-append-repeated
     bsv-empty op-drop 7 script-append-repeated 3 script-restore-items ;
+
+: reveal-joint-compact ( script -- script )
+    reveal-joint-table
+    bytes-hex 8000000000000000000000000000000000000000000000000000000000000000 bsv-num-be
+    op-0 op-1 op-0 bsv-empty reveal-joint-table-bit bsv-compact-stack 256 script-append-repeated
+    bsv-empty op-toaltstack 3 script-append-repeated
+    bsv-empty op-2drop 5 script-append-repeated 3 script-restore-items ;
+
+: reveal-joint ( script -- script )
+    bsv-optimize? if reveal-joint-compact else reveal-joint-baseline then ;
 
 : reveal-equals ( script -- script )
     ( X Y Z x y -> consume both points and prove equality. )

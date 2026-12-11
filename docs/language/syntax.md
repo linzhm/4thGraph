@@ -155,6 +155,8 @@ bytes-param: padding 120 ;
 
 编译器会拒绝带链接信息的片段，以及含有 `OP_CHECKSIG`、`OP_CODESEPARATOR` 等影响签名的指令的片段。普通片段可以包含原样保留的占位指令。链接位置以压缩后的字节偏移为准。sighash 输入和签名所需的元数据以最终拼装的 Script 为准。
 
+`bsv-optimize? ( -- cell )` 以 Forth flag 读取 ScriptBuilder 的构建配置。使用 `--optimize auto` 或构建请求中的 `"optimize": true` 时为真。构造词可以用 Forth 的 `if` 在发码前选择同一验证关系的较小实现。标志和未选实现均不占输出 Script 的字节。
+
 ScriptBuilder 词可用 `{ 输入名 | 局部变量 -- }` 起头，按声明顺序绑定输入。`cell` 局部变量初值为零，`名字:bytes` 和 `名字:script` 初值为空。变量名读取其值，`to 名字` 写入同类型的值。以 `{ -- }` 开头时，输入留在数据栈上。这些词中的 `limit start do ... loop` 和 `?do ... loop` 接受构建期计算出的界限，循环体保持栈类型，并可用 `i` 和 `j` 读取循环索引。编译器在构建时执行局部变量操作和循环。
 
 运算采用后缀写法（RPN）。`2 3 +` 先压入两个值，再由 `+` 消耗它们并留下 `5`。`+`、`-` 和 `*` 使用 64 位 `cell` 的回绕语义。`=`、`<` 和 `>` 产生 Forth flag。使用 `u32+` 进行无符号 32 位加法，使用 `int+`、`int-` 和 `int*` 进行 ScriptNum 运算。字节串使用 `bytes-cat` 和 `bytes=` 拼接或比较，`OP_SIZE` 保留输入并产生长度，`OP_SPLIT` 消耗输入和偏移并留下两段。 [语言语义](specification.md)

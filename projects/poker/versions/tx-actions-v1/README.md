@@ -116,6 +116,23 @@ The fixture accepts preparation for the 5,873-sat and 10,000-sat last-Call snaps
 
 For a state with several legal actions, the Forth compiler can treat each phase or action as a separate branch and commit to its descriptor. A Merkle opening authenticates the selected descriptor and its required transition. The current Script must enforce the transition and its exact output. If the selected code is placed in that output, BSV executes it on the next spend. Code carried as a pushed value remains data during the current spend. For actions whose verifier is already in the current lock, a common final signature guard cuts bytecode from the preimage; phase-specific locks also avoid putting unreachable branches in the output. This fixture validates repeat descriptions and the final signature guard. Merkle dispatch is a design candidate.
 
+## Optimized decryption verifier
+
+Each Chaum–Pedersen proof checks two curve equations. Each equation uses a joint multiplication of two 256-bit scalars, with one expanded double-and-add round per bit. The three flop cards need six proofs each, so the direct verifier emits 36 blocks of 256 rounds. The baseline emits independent conditional additions for the two scalar bits. The optimized Forth branch computes the complete projective sum of the two bases once. Each round selects the first base, the second base or their sum and shares a single addition. It uses the existing conservative stack compaction before expanding the round. The original proof bytes, encoding checks, transcript and equations remain in use.
+
+| Artifact | Baseline | Optimized |
+| --- | ---: | ---: |
+| One expanded joint-multiplication round | 266 B | 213 B |
+| Standalone one-share lock | 137,728 B | 110,778 B |
+| Standalone six-share lock | 831,359 B | 669,659 B |
+| Largest proof lock with three shares per input | 419,726 B | 338,876 B |
+| Activate with six proof outputs | 2,524,346 B | 2,039,242 B |
+| Flop after the 5,873 sat opening raise | 503,387 B | 503,394 B |
+
+ScriptBuilder exposes its optimization configuration through the build-time `bsv-optimize?` flag. `--optimize auto` selects the compact Forth branch. Baseline builds still regenerate the original sharded receipt byte for byte. The optimized profile independently replays 32 accepted transactions and nine rejected candidates with the same proof sets and live game and proof outpoints. The standalone reveal runner also passes its 15 cases with this option. The activation saving is 485,104 bytes. At Flop, the current setup already excludes the heavy locking code from the signature preimages and still repeats the preflop ancestry. [Original receipt](sharded-flop.json) · [Optimized receipt](sharded-flop-optimized.json) · [Optimized signed transactions](sharded-flop-optimized.raw.json.gz)
+
+Optimization chooses the arithmetic program at build time. A deployed client can use a versioned compiled template and fill its public data fields when constructing a transaction in WASM. The offline replay currently binds the known public shuffle transcript with the compiler before funding each fixture. Packaging the Poker verifier and its fixed-width data slots for WASM instantiation is a separate step. The two profiles have different final Script bytes and funding transaction IDs.
+
 ## One-pot settlement step
 
 The [Forth WASM step](../../forth/pot-step.fth) reuses the showdown allocator's pot size, ranking and split functions. A step consumes a contribution ledger, verified ranks, the button and the previous contribution cap. It chooses the smallest higher cap and distributes only the chips between those two caps. Folded seats still fund each layer up to their contributions. Tied winners divide the layer, and any odd chips go to those winners in clockwise order from the button. A layer with only one contributor is an uncalled amount returned to that seat. Balances never committed to a pot stay outside the layer calculation.
@@ -156,6 +173,13 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
   --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_sharded_flop.py "$fixture_bin" "$fixture_dir" "$fixture_dir/sharded-flop-optimized.json" --optimize
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_reveal_script.py "$fixture_bin" "$fixture_dir/reveal-optimized.json" --optimize
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_forth_side_pot.py "$fixture_dir" "$fixture_dir/forth-side-pot.json"
 uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-linear-wasm.txt \
@@ -172,6 +196,8 @@ cmp "$fixture_dir/funded-flop.json" projects/poker/versions/tx-actions-v1/funded
 cmp "$fixture_dir/funded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/funded-flop.raw.json.gz
 cmp "$fixture_dir/sharded-flop.json" projects/poker/versions/tx-actions-v1/sharded-flop.json
 cmp "$fixture_dir/sharded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/sharded-flop.raw.json.gz
+cmp "$fixture_dir/sharded-flop-optimized.json" projects/poker/versions/tx-actions-v1/sharded-flop-optimized.json
+cmp "$fixture_dir/sharded-flop-optimized.raw.json.gz" projects/poker/versions/tx-actions-v1/sharded-flop-optimized.raw.json.gz
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
@@ -197,5 +223,7 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 交易体积主要出在三个位置。激活放入六个证明锁，合计 2,518,328 字节。翻牌的 503,387 字节里，465,402 字节是同一段祖先交易重复七次，实际证明包是 8,178 字节。摊牌的 198,725 字节里，约 98 kB 的结算程序同时出现在见证和后继锁，最终付款交易为 1,554 字节。[字节明细](#transaction-byte-breakdown)
 
 翻牌准备夹具用 72,399 字节描述和锁里的重复算术片段，在 Script 内重建 2,523,707 字节的精确后继输出。整个游戏见证为 73,757 字节，交易仍携带完整的六把证明锁。它验证了压缩见证的可行性。按动作提交 Merkle 路径、把证明出点和牌局出点改为同父，以及减少验证器链上字节，仍是可组合的后续方案。[压缩回执](#compressed-flop-output-templates)
+
+打开构建优化后，先求两基点之和，再让每轮只保留一段通用点加。展开的一轮从 266 降至 213 字节。六个证明输出布局的 Activate 从 2,524,346 降至 2,039,242 字节。chain-gang 按同一套牌堆、证明关系及资金路径验收 32 笔交易和 9 个拒绝候选。优化在发布模板前完成。当前离线回放仍在准备夹具时绑定牌堆相关参数，实际 Poker 客户端的固定宽度模板填参仍待打包。[优化回执](#optimized-decryption-verifier)
 
 逐池原型每步只算当前投入层。全下牌手只能争夺自己投入达到该层上限的池。弃牌者的已投入筹码仍进入相应池，并列第一时平分，奇数筹码按按钮位分配，只有一个贡献者的未跟注部分单独退回。WASM 已回放两个连续边池和这些边界。沿用原子支付或逐池创建实际 UTXO 都可使用同一分层逻辑，后者还需验证后继出点和总交易成本。[逐池规则](#one-pot-settlement-step)

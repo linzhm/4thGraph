@@ -64,6 +64,7 @@ def main():
     parser.add_argument("planner", type=Path)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--4thg", default="4thg", dest="cli")
+    parser.add_argument("--optimize", action="store_true", help="enable the Forth Script builder optimization profile")
     args = parser.parse_args()
 
     anchor = source("public reveal transcript fixture", 6_000, b"\x51")
@@ -73,9 +74,10 @@ def main():
     check(sample["shares"][0]["proof"] != independent["shares"][0]["proof"], "proof nonce must change")
     stage = PROJECT / "forth" / "reveal-proof.fth"
     parameters = bindings(vector, sample)
-    lock = compile_forth(args.cli, stage, "reveal-lock", parameters)
-    wrong_context = compile_forth(args.cli, stage, "reveal-lock", bindings(vector, sample, slot_override=14))
-    card_lock = compile_forth(args.cli, stage, "reveal-card-lock", parameters)
+    lock = compile_forth(args.cli, stage, "reveal-lock", parameters, optimize=args.optimize)
+    wrong_context = compile_forth(args.cli, stage, "reveal-lock", bindings(vector, sample, slot_override=14),
+                                  optimize=args.optimize)
+    card_lock = compile_forth(args.cli, stage, "reveal-card-lock", parameters, optimize=args.optimize)
     parent = Transaction((Input(anchor.txid_wire(), 0),), tuple(Output(2_000, script) for script in
                                                                (lock, wrong_context, card_lock)))
     receipt = Receipt(args.cli)
@@ -117,6 +119,8 @@ def main():
               "share_lock_sha256": sha256(lock).hexdigest(), "card_lock_sha256": sha256(card_lock).hexdigest(),
               "point_witness_bytes": len(original), "card_witness_bytes": len(first_open) + 1,
               "cases": receipt.cases, "raw_by_txid": receipt.raw}
+    if args.optimize:
+        report["script_builder_options"] = {"optimize": True}
     args.receipt.write_text(json.dumps(report, indent=2) + "\n")
     print(f"{len(receipt.cases)} BSV cases; {len(lock)} share and {len(card_lock)} card lock bytes; "
           f"{sum(receipt.times_ms):.1f} ms CLI time")

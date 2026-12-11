@@ -61,12 +61,14 @@ def compile_script(cli, entry, public_keys, **bindings):
     return compile_forth(cli, SOURCE, entry, inputs)
 
 
-def compile_forth(cli, path, entry, bindings):
+def compile_forth(cli, path, entry, bindings, *, optimize=False):
     request = {
         "schema": "4thgraph.build-request/1", "source": str(path),
         "kind": "script-builder", "entry": entry,
         "bindings": {name: value.hex() for name, value in bindings.items()},
     }
+    if optimize:
+        request["options"] = {"optimize": True}
     run = subprocess.run([cli, "build", "--request", "-"], input=json.dumps(request), text=True, capture_output=True)
     check(run.returncode == 0, (entry, run.stdout, run.stderr))
     return bytes.fromhex(json.loads(run.stdout)["artifact"]["script_hex"])
