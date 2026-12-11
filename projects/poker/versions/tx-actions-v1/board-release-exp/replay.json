@@ -1,0 +1,105 @@
+{
+  "issue": 405,
+  "gate_sha256": "71a4bc5faf0eda32056080e5f1ff244bad6f4d7e6ff44c826b72d50166593e2b",
+  "validated_spends": 40,
+  "local_fixture_prepare_ms": 1044.908,
+  "paths": {
+    "check-through": {
+      "betting_state_rejections": 288,
+      "streets": {
+        "flop": {
+          "parent": "cd2db4c1142d292c246172847cb6b9cb3411804be7af9301b31885eb5d66f655:0",
+          "txid": "d40c5529752a543405576a2511290e39a978f03a096dce0075a7b741868cc636",
+          "cards": [
+            33,
+            5,
+            25
+          ],
+          "packets": 18,
+          "local_release_and_collect_ms": 4.285,
+          "bad_packet_set_rejections": 12,
+          "invalid_observation_rejections": 48,
+          "later_street_rejections": 12,
+          "overlap_rejections": 6,
+          "stark_input": {
+            "image_input_sha256": "04f1f51fcdebe98282a6aa3c8dcd51044f37e212a08bf083da466b56413dd6d2",
+            "statement_sha256": "4245cc254f573543ebd5d872cb476350cbba804266b77f557eef5b126ed2a80d",
+            "hash_outputs": "39531e7f302b5d102b2474ed8285b2b217769db853282bf4fbb8c61e33aec22f"
+          }
+        },
+        "turn": {
+          "parent": "002c061bf5b28f0f149b53cd0e6df6a1194e94497d80674ab10eba2985dba42b:0",
+          "txid": "4715bdc46871921cf1134f6c97765f9b89c98c4f8f340f4760d4989a389fb1ce",
+          "cards": [
+            8
+          ],
+          "packets": 6,
+          "local_release_and_collect_ms": 1.573,
+          "bad_packet_set_rejections": 4,
+          "invalid_observation_rejections": 54,
+          "later_street_rejections": 6,
+          "overlap_rejections": 6
+        },
+        "river": {
+          "parent": "741f02981fe7fb8d00381bee346389d213ae8234cffb4c40ee90502afa63b37f:0",
+          "txid": "7fc01b4c2c45f2b4af5ccab5b5dd5d8daf4c7a5f59f18c2cceebc10b024e9a9c",
+          "cards": [
+            2
+          ],
+          "packets": 6,
+          "local_release_and_collect_ms": 1.579,
+          "bad_packet_set_rejections": 4,
+          "invalid_observation_rejections": 54,
+          "later_street_rejections": 0,
+          "overlap_rejections": 6
+        }
+      }
+    },
+    "all-in": {
+      "betting_state_rejections": 300,
+      "streets": {
+        "flop": {
+          "parent": "d042407fca6fac91bb80048d0f6a706b8d1913f5567f26568a77720dce4f24b4:0",
+          "txid": "5e25fe9b63866aad6506d8a0afb8c2bb3290356235447951d322b9d8d48ac3e9",
+          "cards": [
+            33,
+            5,
+            25
+          ],
+          "packets": 18,
+          "local_release_and_collect_ms": 4.476,
+          "bad_packet_set_rejections": 12,
+          "invalid_observation_rejections": 48,
+          "later_street_rejections": 12,
+          "overlap_rejections": 6
+        },
+        "turn": {
+          "parent": "5e25fe9b63866aad6506d8a0afb8c2bb3290356235447951d322b9d8d48ac3e9:0",
+          "txid": "4910fe458bc7623ed0e8465001a980d5b6a1bf79e6e8d8510e73262fd2923275",
+          "cards": [
+            8
+          ],
+          "packets": 6,
+          "local_release_and_collect_ms": 1.654,
+          "bad_packet_set_rejections": 4,
+          "invalid_observation_rejections": 54,
+          "later_street_rejections": 6,
+          "overlap_rejections": 6
+        },
+        "river": {
+          "parent": "4910fe458bc7623ed0e8465001a980d5b6a1bf79e6e8d8510e73262fd2923275:0",
+          "txid": "d022b2cf3ba6eedbfa2975b0d0cf17cb45026cd5f1f8a650fb8f9c08892d2c40",
+          "cards": [
+            2
+          ],
+          "packets": 6,
+          "local_release_and_collect_ms": 1.624,
+          "bad_packet_set_rejections": 4,
+          "invalid_observation_rejections": 54,
+          "later_street_rejections": 0,
+          "overlap_rejections": 6
+        }
+      }
+    }
+  }
+}

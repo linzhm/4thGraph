@@ -1,0 +1,35 @@
+{
+  "backend": "Apple M1 Max Metal hybrid with NEON constraint evaluation",
+  "waiting_prevout": "cd2db4c1142d292c246172847cb6b9cb3411804be7af9301b31885eb5d66f655:0",
+  "spending_txid": "d40c5529752a543405576a2511290e39a978f03a096dce0075a7b741868cc636",
+  "slot": 13,
+  "card": 33,
+  "image_input_sha256": "04f1f51fcdebe98282a6aa3c8dcd51044f37e212a08bf083da466b56413dd6d2",
+  "statement_sha256": "4245cc254f573543ebd5d872cb476350cbba804266b77f557eef5b126ed2a80d",
+  "hash_outputs": "39531e7f302b5d102b2474ed8285b2b217769db853282bf4fbb8c61e33aec22f",
+  "image_id": "8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c",
+  "image_sha256": "54674b4f1bd735d92c772fb11480a3d17b2d2ed7f1becbde064de71b6bc8f8b8",
+  "verified_statement_bytes": 430,
+  "user_cycles": 886806,
+  "proof_segments": 1,
+  "total_cycles": 1048576,
+  "prove_ms": 25528.038,
+  "compress_ms": 5037.045,
+  "composite": {
+    "bytes": 282346,
+    "sha256": "233159a6614e1cef2461485878e498d3ce1fda95f47bd713cd3aba04b7bd950f"
+  },
+  "succinct": {
+    "bytes": 224086,
+    "sha256": "6af3a524f420c4b0c5abe9b6aa50682541d4274f8f08ba1257a43240eff8e0ad"
+  },
+  "stock_verification": [
+    "kind=composite verification_ms=20.598 journal_bytes=430",
+    "kind=succinct verification_ms=14.944 journal_bytes=430"
+  ],
+  "negative_receipts": {
+    "changed-prevout": "Error: \"public journal differs from the expected Forth statement\"",
+    "changed-hashOutputs": "Error: \"public journal differs from the expected Forth statement\"",
+    "previous-replay-proof": "Error: \"public journal differs from the expected Forth statement\""
+  }
+}
