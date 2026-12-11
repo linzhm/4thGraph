@@ -51,7 +51,8 @@ def _read_child_records(path):
 
 
 def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
-             signed_records=None, transfer_child=False, on_view=None, authorize_child_transfer=None):
+             signed_records=None, transfer_child=False, on_view=None, authorize_child_transfer=None,
+             wasm_auction=None):
     """Run the fixture and optionally present verified exports at each live tip.
 
     Call ``on_view(phase, export)`` synchronously at ``current`` and at the
@@ -64,7 +65,8 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
     events = {}
     parent_initial = [_record("www", "A", "192.0.2.45")]
     child_records = [_record("api", "A", "192.0.2.47")] if signed_records is None else signed_records
-    parent = deliver_mo(rpc, version, winner_zone_root=_zone(zone_command, parent_initial), events=events)
+    parent = deliver_mo(rpc, version, winner_zone_root=_zone(zone_command, parent_initial), events=events,
+                        wasm_auction=wasm_auction)
     rows = parent.report["confirmed"].copy()
     settled_parent = rows[-1]
     parent_height = settled_parent["height"]
@@ -102,7 +104,7 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
         opener=_key(11)[2], winner=child_winner[2],
         initial_zone=sha256(b"direct-delegation-opening-zone").digest(),
         final_zone=_zone(zone_command, child_records), gate_height=rows[-1]["height"] + 6,
-        events=events, prefix="child_", before_open=install_cut,
+        events=events, prefix="child_", before_open=install_cut, wasm_auction=wasm_auction,
     )
     if updated_parent is None or rows[-1]["height"] >= child_auction[0]["height"] or cut["child_round_id"] != round_id.hex():
         raise ValueError("child OPEN must follow the confirmed parent cut for its actual round")
@@ -146,9 +148,14 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
         view_rows, view_events, view_targets = tuple(rows), events.copy(), views.copy()
 
         def export_prefix(evidence_path, view_path):
-            return export_delegation(rpc, evidence_path, view_path, genesis=parent.report["chain"],
-                                     checkpoint=parent.checkpoint, rows=view_rows, events=view_events,
-                                     views=view_targets, routes=routes, zones=zones, signed=signed_records is not None)
+            exported = export_delegation(rpc, evidence_path, view_path, genesis=parent.report["chain"],
+                                         checkpoint=parent.checkpoint, rows=view_rows, events=view_events,
+                                         views=view_targets, routes=routes, zones=zones, signed=signed_records is not None)
+            if wasm_auction is not None:
+                operations = {"open", "bid", "settle", "child_open", "child_bid", "child_settle"}
+                exported["wasm_auction"] = parent.report["wasm_auction"] | {"domains": ["mo", "pay.mo"]}
+                exported["confirmed"] = [row for row in view_rows if row["operation"] in operations]
+            return exported
 
         return export_prefix
 
@@ -177,7 +184,10 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
     views["expiry"] = {"target": expiry_tip, "height": parent_expiry}
     routes = routes_at_tip()
     archived = export_at_tip(routes)(evidence, view_out)
-    return {**parent.report, "confirmed": rows, "routes": routes, "zones": zones, "evidence": archived}
+    report = {**parent.report, "confirmed": rows, "routes": routes, "zones": zones, "evidence": archived}
+    if wasm_auction is not None:
+        report["wasm_auction"] = report["wasm_auction"] | {"domains": ["mo", "pay.mo"]}
+    return report
 
 
 def main():
