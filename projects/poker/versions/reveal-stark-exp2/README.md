@@ -1,5 +1,7 @@
 # #405 单牌六份解密证明实验
 
+[后续单段批量出证实验](../reveal-stark-exp3/README.md)
+
 取两次再加注回放的实际收尾 Call `2bfc46aa9e3cc876223e2c66f65753af517b539ee85a6f88159b50cafe4d85fd:0`，重验其后同一笔 Flop。两份槽位 13 的输入见证携带相同的 1,363 字节公开牌包。包内有同一牌堆、同一密文的六席原始 Ziffle 0.1.0 解密份额和两个 Chaum–Pedersen 方程所需的材料。翻开的是规范牌索引 33。Flop 实际输出承诺的包 SHA-256 为 `e5c9a46208308aafdf948d6f0890b58bd2499a61c10855773092643e745609b2`。 [原生 Flop 回执](../tx-actions-v1/rebet-flop.json) · [交易、字节及负例](script.json)
 
 ## 关系与交易边界

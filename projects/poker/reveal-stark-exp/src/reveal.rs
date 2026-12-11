@@ -10,19 +10,19 @@ use k256::elliptic_curve::{
 use k256::{AffinePoint, EncodedPoint, FieldBytes, ProjectivePoint, Scalar, WideBytes};
 use risc0_zkvm::sha::rust_crypto::{Digest, Sha256};
 
-const SEATS: usize = 6;
-const SHARE: usize = 227;
-const HEADER: usize = 397;
-const BUNDLE: usize = SEATS * SHARE + 1;
+pub(super) const SEATS: usize = 6;
+pub(super) const SHARE: usize = 227;
+pub(super) const HEADER: usize = 397;
+pub(super) const BUNDLE: usize = SEATS * SHARE + 1;
 const PROFILE: &[u8] = b"poker-ziffle-secp256k1-six-v1";
 const DLEQ_DST: &[u8] = b"ziffle/DLEQ/v1";
-const HALF_P: U256 =
+pub(super) const HALF_P: U256 =
     U256::from_be_hex("7fffffffffffffffffffffffffffffffffffffffffffffffffffffff7ffffe17");
-const CARD_TABLE: &[u8; 52 * 33] = include_bytes!("canonical-cards.bin");
+pub(super) const CARD_TABLE: &[u8; 52 * 33] = include_bytes!("canonical-cards.bin");
 pub const REQUEST: usize = HEADER + BUNDLE;
 pub const STATEMENT: usize = HEADER + 1 + 32;
 
-fn hash(parts: &[&[u8]]) -> [u8; 32] {
+pub(super) fn hash(parts: &[&[u8]]) -> [u8; 32] {
     let mut h = Sha256::new();
     for part in parts {
         h.update(part);
@@ -37,7 +37,7 @@ fn field(hash: &mut Sha256, data: &[u8]) {
     hash.update(data);
 }
 
-fn context(header: &[u8], seat: u8) -> [u8; 32] {
+pub(super) fn context(header: &[u8], seat: u8) -> [u8; 32] {
     let mut h = Sha256::new();
     for part in [
         PROFILE,
@@ -53,7 +53,7 @@ fn context(header: &[u8], seat: u8) -> [u8; 32] {
     h.finalize().into()
 }
 
-fn challenge(context: &[u8], key: &[u8], c1: &[u8], share: &[u8]) -> Scalar {
+pub(super) fn challenge(context: &[u8], key: &[u8], c1: &[u8], share: &[u8]) -> Scalar {
     let mut transcript = hash(&[context]);
     for (label, part) in [
         (b"pk".as_slice(), key),
@@ -80,7 +80,7 @@ fn challenge(context: &[u8], key: &[u8], c1: &[u8], share: &[u8]) -> Scalar {
     <Scalar as Reduce<U512>>::reduce_bytes(&wide)
 }
 
-fn field_bytes_le(input: &[u8]) -> FieldBytes {
+pub(super) fn field_bytes_le(input: &[u8]) -> FieldBytes {
     let mut value: [u8; 32] = input.try_into().expect("32-byte field encoding");
     value.reverse();
     FieldBytes::from(value)

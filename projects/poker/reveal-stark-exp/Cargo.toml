@@ -16,3 +16,11 @@ risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["client
 
 [target.'cfg(target_os = "zkvm")'.dependencies]
 risc0-bigint2 = { version = "=1.4.14", features = ["unstable"] }
+
+[features]
+batch = []
+
+[[bin]]
+name = "poker-reveal-batch-stark-exp"
+path = "src/batch_main.rs"
+required-features = ["batch"]

@@ -1,0 +1,49 @@
+{
+  "platform": "MacBookPro18,2 arm64 macOS 27.2.1; official r0vm 3.1.0 CPU",
+  "guest_rustc": "1.96.0-nightly (a25435bcf 2026-03-29)",
+  "public_statement_bytes": 430,
+  "packed_program": {
+    "image_id": "8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c",
+    "bytes": 337828,
+    "sha256": "54674b4f1bd735d92c772fb11480a3d17b2d2ed7f1becbde064de71b6bc8f8b8"
+  },
+  "original_experiment": {
+    "measurements": "../reveal-stark-exp2/measurements.json",
+    "prove_and_compress_ms": 2014534.323
+  },
+  "previous_affine_exploration": {
+    "archived_user_cycles": 1845112,
+    "total_cycles": 2097152,
+    "composite_bytes": 306986,
+    "prove_ms": 257730.12,
+    "compress_ms": 11475.941,
+    "prove_and_compress_ms": 269206.061,
+    "image_id": "bfe021320cdb647432f6ba86fa90f6379084634f513eb828ab9e7e0a429cc24e"
+  },
+  "composite": {
+    "bytes": 282346,
+    "seal_bytes": 281180,
+    "segments": 1,
+    "user_cycles": 895686,
+    "total_cycles": 1048576,
+    "segment_limit_po2": 20,
+    "prove_ms": 123354.121,
+    "verify_ms": 16.616
+  },
+  "succinct": {
+    "bytes": 224086,
+    "seal_bytes": 222668,
+    "compress_ms": 11221.334,
+    "verify_ms": 12.814,
+    "prove_and_compress_ms": 134575.455
+  },
+  "prove_and_compress_speedup_vs_previous": 2.0004,
+  "prove_and_compress_speedup_vs_original": 14.9696,
+  "first_batch_run_before_path_remapping": {
+    "image_id": "e9ea20213659926bd46847ba6bff43f1fd8d1b3108029688055fc33cbf914295",
+    "user_cycles": 895686,
+    "prove_ms": 120764.832,
+    "compress_ms": 11548.009,
+    "prove_and_compress_ms": 132312.841
+  }
+}
