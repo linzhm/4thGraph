@@ -1,0 +1,293 @@
+--- a/host/Cargo.toml
++++ b/host/Cargo.toml
+@@ -12,7 +12,7 @@
+ bincode = "=1.3.3"
+ risc0-binfmt = "=3.0.6"
+ risc0-zkos-v1compat = "=2.2.3"
+-risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["client", "disable-dev-mode"] }
++risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["client", "prove", "disable-dev-mode"] }
+ 
+ [target.'cfg(target_os = "zkvm")'.dependencies]
+ risc0-bigint2 = { version = "=1.4.14", features = ["unstable"] }
+@@ -24,3 +24,9 @@
+ name = "poker-reveal-batch-stark-exp"
+ path = "src/batch_main.rs"
+ required-features = ["batch"]
++
++[patch.crates-io]
++risc0-sys = { path = "../vendor/risc0-sys-1.5.1" }
++risc0-circuit-rv32im = { path = "../vendor/risc0-circuit-rv32im-4.1.0" }
++risc0-circuit-recursion = { path = "../vendor/risc0-circuit-recursion-4.1.0" }
++risc0-zkp = { path = "../vendor/risc0-zkp-3.0.6" }
+--- a/vendor/risc0-sys-1.5.1/kernels/zkp/metal/poseidon2.metal
++++ b/vendor/risc0-sys-1.5.1/kernels/zkp/metal/poseidon2.metal
+@@ -86,11 +86,11 @@
+   // See appendix B of Poseidon2 paper for additional details.
+   Fp cells[CELLS];
+   for (uint i = 0; i < CELLS; i++) {
+-    cells[0] = 0;
++    cells[0] = Fp(0);
+   }
+   Fp tmp_sums[4];
+   for (uint i = 0; i < 4; i++) {
+-    tmp_sums[i] = 0;
++    tmp_sums[i] = Fp(0);
+   }
+   for (uint i = 0; i < CELLS / 4; i++) {
+     multiply_by_4x4_circulant(old_cells + i * 4);
+@@ -183,7 +183,7 @@
+   if (used != 0 || count == 0) {
+     // Zero pad to get a CELLS_RATE-aligned number of inputs
+     for (uint i = used; i < CELLS_RATE; i++)  {
+-        cells[i] = 0;
++        cells[i] = Fp(0);
+     }
+     poseidon2_mix(ROUND_CONSTANTS, M_INT_DIAG, cells);
+   }
+--- a/vendor/risc0-zkp-3.0.6/src/hal/metal.rs
++++ b/vendor/risc0-zkp-3.0.6/src/hal/metal.rs
+@@ -474,6 +474,14 @@
+ 
+         cmd_buffer.commit();
+         cmd_buffer.wait_until_completed();
++        assert_eq!(cmd_buffer.status(), metal::MTLCommandBufferStatus::Completed,
++            "Metal command buffer did not complete");
++        static FIRST_DISPATCH: std::sync::Once = std::sync::Once::new();
++        FIRST_DISPATCH.call_once(|| {
++            let function = kernel.compute_function().unwrap();
++            eprintln!("poker-bench metal_completed kernel={} grid={} device={}",
++                function.name(), count, self.device.name());
++        });
+     }
+ }
+ 
+--- a/vendor/risc0-circuit-rv32im-4.1.0/Cargo.toml
++++ b/vendor/risc0-circuit-rv32im-4.1.0/Cargo.toml
+@@ -116,8 +116,11 @@
+ default-features = false
+ 
+ [dependencies.risc0-zkp]
+-version = "3.0.6"
+-default-features = false
++version = "=3.0.6"
++default-features = false
++
++[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies.metal]
++version = "0.29"
+ 
+ [dependencies.serde]
+ version = "1.0"
+--- a/vendor/risc0-circuit-rv32im-4.1.0/src/prove/mod.rs
++++ b/vendor/risc0-circuit-rv32im-4.1.0/src/prove/mod.rs
+@@ -152,8 +152,12 @@
+             // Metal GPU fall back to the CPU lane (with a one-time warning)
+             // instead of panicking inside MetalHal::new().
+             if metal_lane_selected() {
++                eprintln!("poker-bench backend=metal-hybrid phase=main");
+                 self::hal::metal::segment_prover()
+             } else {
++                anyhow::ensure!(std::env::var_os("POKER_REQUIRE_METAL").is_none(),
++                    "requested Metal main prover has no available device");
++                eprintln!("poker-bench backend=cpu phase=main");
+                 self::hal::cpu::segment_prover()
+             }
+         } else {
+--- a/vendor/risc0-circuit-recursion-4.1.0/src/prove/mod.rs
++++ b/vendor/risc0-circuit-recursion-4.1.0/src/prove/mod.rs
+@@ -83,8 +83,16 @@
+     cfg_if! {
+         if #[cfg(feature = "cuda")] {
+             self::hal::cuda::recursion_prover(hashfn)
+-        // } else if #[cfg(any(all(target_os = "macos", target_arch = "aarch64"), target_os = "ios"))] {
+-        // self::hal::metal::recursion_prover(hashfn)
++        } else if #[cfg(all(target_os = "macos", target_arch = "aarch64"))] {
++            if hashfn == "poseidon2" && std::env::var("R0_DISABLE_METAL").as_deref() != Ok("1") {
++                eprintln!("poker-bench backend=metal-hybrid phase=recursion");
++                self::hal::metal_hybrid::recursion_prover()
++            } else {
++                anyhow::ensure!(std::env::var_os("POKER_REQUIRE_METAL").is_none(),
++                    "requested Metal recursion cannot use {hashfn}");
++                eprintln!("poker-bench backend=cpu phase=recursion");
++                self::hal::cpu::recursion_prover(hashfn)
++            }
+         } else {
+             self::hal::cpu::recursion_prover(hashfn)
+         }
+--- a/vendor/risc0-circuit-recursion-4.1.0/src/prove/hal/mod.rs
++++ b/vendor/risc0-circuit-recursion-4.1.0/src/prove/hal/mod.rs
+@@ -17,6 +17,8 @@
+ use risc0_zkp::hal::Hal;
+ 
+ pub(crate) mod cpu;
++#[cfg(all(not(feature = "cuda"), target_os = "macos", target_arch = "aarch64"))]
++pub(crate) mod metal_hybrid;
+ #[cfg(feature = "cuda")]
+ pub(crate) mod cuda;
+ // #[cfg(all(
+--- /dev/null
++++ b/vendor/risc0-circuit-recursion-4.1.0/src/prove/hal/metal_hybrid.rs
+@@ -0,0 +1,164 @@
++// Copyright 2025 RISC Zero, Inc.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++//! Recursion circuit kernels over shared buffers owned by the Metal STARK HAL.
++
++use std::rc::Rc;
++
++use anyhow::Result;
++use risc0_circuit_recursion_sys::{
++    risc0_circuit_recursion_cpu_accum, risc0_circuit_recursion_cpu_eval_check,
++    risc0_circuit_recursion_cpu_witgen, RawAccumBuffers, RawExecBuffers, RawPreflightTrace,
++    StepMode,
++};
++use risc0_sys::ffi_wrap;
++use risc0_zkp::{
++    core::log2_ceil,
++    field::{
++        baby_bear::{BabyBearElem, BabyBearExtElem},
++        map_pow, RootsOfUnity as _,
++    },
++    hal::{
++        metal::{BufferImpl as MetalBuffer, KernelArg, MetalHalPoseidon2},
++        AccumPreflight, CircuitHal,
++    },
++    INV_RATE,
++};
++
++use crate::{
++    prove::{RecursionProver, RecursionProverImpl},
++    GLOBAL_MIX, GLOBAL_OUT, REGISTER_GROUP_ACCUM, REGISTER_GROUP_CTRL, REGISTER_GROUP_DATA,
++};
++
++use super::{CircuitAccumulator, CircuitWitnessGenerator};
++
++type MetalHal = MetalHalPoseidon2;
++
++fn shared_ptr(buffer: &MetalBuffer<BabyBearElem>) -> *const BabyBearElem {
++    // bigint/circuit host calls use the base pointer. Generic GPU dispatches
++    // synchronously wait for completion before CPU kernels access shared memory.
++    let KernelArg::Buffer { offset: 0, .. } = buffer.as_arg() else {
++        panic!("recursion CPU kernel requires an unsliced Metal buffer");
++    };
++    buffer.as_ptr().cast()
++}
++
++#[derive(Default)]
++pub(crate) struct MetalCircuitHal;
++
++impl CircuitWitnessGenerator<MetalHal> for MetalCircuitHal {
++    fn generate_witness(
++        &self,
++        mode: StepMode,
++        total_cycles: u32,
++        preflight: &RawPreflightTrace,
++        ctrl: &MetalBuffer<BabyBearElem>,
++        data: &MetalBuffer<BabyBearElem>,
++        global: &MetalBuffer<BabyBearElem>,
++    ) -> Result<()> {
++        let buffers = RawExecBuffers {
++            ctrl: shared_ptr(ctrl),
++            data: shared_ptr(data),
++            global: shared_ptr(global),
++        };
++        ffi_wrap(|| unsafe {
++            risc0_circuit_recursion_cpu_witgen(mode, &buffers, preflight, total_cycles)
++        })
++    }
++}
++
++impl CircuitAccumulator<MetalHal> for MetalCircuitHal {
++    fn accumulate(
++        &self,
++        work_cycles: u32,
++        total_cycles: u32,
++        ctrl: &MetalBuffer<BabyBearElem>,
++        global: &MetalBuffer<BabyBearElem>,
++        data: &MetalBuffer<BabyBearElem>,
++        mix: &MetalBuffer<BabyBearElem>,
++        accum: &MetalBuffer<BabyBearElem>,
++    ) -> Result<()> {
++        let buffers = RawAccumBuffers {
++            ctrl: shared_ptr(ctrl),
++            global: shared_ptr(global),
++            data: shared_ptr(data),
++            mix: shared_ptr(mix),
++            accum: shared_ptr(accum),
++        };
++        ffi_wrap(|| unsafe {
++            risc0_circuit_recursion_cpu_accum(&buffers, work_cycles, total_cycles)
++        })
++    }
++}
++
++impl CircuitHal<MetalHal> for MetalCircuitHal {
++    fn eval_check(
++        &self,
++        check: &MetalBuffer<BabyBearElem>,
++        groups: &[&MetalBuffer<BabyBearElem>],
++        globals: &[&MetalBuffer<BabyBearElem>],
++        poly_mix: BabyBearExtElem,
++        po2: usize,
++        steps: usize,
++    ) {
++        const EXP_PO2: usize = log2_ceil(INV_RATE);
++        let domain = steps * INV_RATE;
++
++
++        let poly_mix_pows = map_pow(poly_mix, crate::info::POLY_MIX_POWERS);
++        let poly_mix_pows = poly_mix_pows.as_slice();
++
++        let rou = BabyBearElem::ROU_FWD[po2 + EXP_PO2];
++
++        let buffers = RawAccumBuffers {
++            ctrl: shared_ptr(groups[REGISTER_GROUP_CTRL]),
++            global: shared_ptr(globals[GLOBAL_OUT]),
++            data: shared_ptr(groups[REGISTER_GROUP_DATA]),
++            mix: shared_ptr(globals[GLOBAL_MIX]),
++            accum: shared_ptr(groups[REGISTER_GROUP_ACCUM]),
++        };
++
++        ffi_wrap(|| unsafe {
++            risc0_circuit_recursion_cpu_eval_check(
++                &buffers,
++                poly_mix_pows.as_ptr(),
++                shared_ptr(check),
++                rou,
++                po2 as u32,
++                domain as u32,
++            )
++        })
++        .unwrap();
++    }
++
++    #[allow(unused)]
++    fn accumulate(
++        &self,
++        _preflight: &AccumPreflight,
++        ctrl: &MetalBuffer<BabyBearElem>,
++        io: &MetalBuffer<BabyBearElem>,
++        data: &MetalBuffer<BabyBearElem>,
++        mix: &MetalBuffer<BabyBearElem>,
++        accum: &MetalBuffer<BabyBearElem>,
++        steps: usize,
++    ) {
++        unimplemented!()
++    }
++}
++
++pub(crate) fn recursion_prover() -> Result<Box<dyn RecursionProver>> {
++    let hal = Rc::new(MetalHal::new());
++    let circuit_hal = Rc::new(MetalCircuitHal);
++    Ok(Box::new(RecursionProverImpl::new(hal, circuit_hal)))
++}

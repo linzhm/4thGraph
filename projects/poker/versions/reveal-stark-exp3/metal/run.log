@@ -1,0 +1,33 @@
+--- metal prove ---
+poker-bench backend=metal-hybrid phase=main
+poker-bench backend=metal-hybrid phase=main
+poker-bench metal_completed kernel=eltwise_copy_fp grid=1048576 device=Apple M1 Max
+kind=composite verification_ms=16.478 journal_bytes=430
+prove_ms=72400.432 bytes=282346 seal_bytes=281180 image_id=8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c segments=1 user_cycles=895686 total_cycles=1048576
+
+--- metal compress ---
+kind=composite verification_ms=16.859 journal_bytes=430
+poker-bench backend=metal-hybrid phase=recursion
+poker-bench metal_completed kernel=eltwise_copy_fp grid=6029312 device=Apple M1 Max
+kind=succinct verification_ms=12.827 journal_bytes=430
+compress_ms=5218.738 bytes=224086 seal_bytes=222668
+
+--- metal verify (stock) ---
+kind=composite verification_ms=20.513 journal_bytes=430
+kind=succinct verification_ms=14.112 journal_bytes=430
+
+--- cpu prove ---
+poker-bench backend=cpu phase=main
+poker-bench backend=cpu phase=main
+kind=composite verification_ms=15.917 journal_bytes=430
+prove_ms=121991.981 bytes=282346 seal_bytes=281180 image_id=8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c segments=1 user_cycles=895686 total_cycles=1048576
+
+--- cpu compress ---
+kind=composite verification_ms=16.684 journal_bytes=430
+poker-bench backend=cpu phase=recursion
+kind=succinct verification_ms=12.849 journal_bytes=430
+compress_ms=12446.153 bytes=224086 seal_bytes=222668
+
+--- cpu verify (stock) ---
+kind=composite verification_ms=16.365 journal_bytes=430
+kind=succinct verification_ms=13.132 journal_bytes=430

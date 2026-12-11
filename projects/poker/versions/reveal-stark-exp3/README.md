@@ -1,5 +1,7 @@
 # #405 单牌揭牌出证时间实验
 
+[同一单牌见证的 CPU / Metal 对照](metal/README.md)
+
 对同一份归档 Flop 槽位 13、牌索引 33 的见证，RISC Zero 已从原始 14 段减少到单个 `2^20` 段。430 字节公开声明沿用 Forth/WASM 对实际归档交易计算的字节。出证和递归压缩分别计时。 [原始 Forth 与 STARK 对照](../reveal-stark-exp2/README.md) · [实测计时与哈希](measurements.json) · [验收与负例](checks.json)
 
 | 路径 | 用户周期 | 实际证明段 | 出证 | 递归压缩 | 合计 |

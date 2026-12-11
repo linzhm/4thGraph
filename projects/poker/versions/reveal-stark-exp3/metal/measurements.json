@@ -1,0 +1,104 @@
+{
+  "platform": {
+    "processor": "Apple M1 Max",
+    "gpu_cores": 32,
+    "os": "macOS 27.2.1 (26B131)",
+    "xcode": "27.2 (27B52)",
+    "rust": "1.95.0 (59807616e 2026-04-14)",
+    "risc0_zkvm": "3.1.0"
+  },
+  "host_sha256": "342c8e2f053154d729c571578352c35283a92b7cb13c4bb0d222c17e5bcd5ef4",
+  "workload": {
+    "archived_flop_slot": 13,
+    "card_index": 33,
+    "seats": 6,
+    "segment_limit_po2": 20,
+    "image_id": "8a5dfc948a1370c9c7920882af2cc49adb2eced414fb301f376a11ac4d4abb3c",
+    "guest_sha256": "54674b4f1bd735d92c772fb11480a3d17b2d2ed7f1becbde064de71b6bc8f8b8",
+    "request_sha256": "108eb20b249ef4ddbc45589ede6d6c879eb983fcc4b2507b588ea9717d7b7fba",
+    "request_bytes": 2048,
+    "statement_sha256": "54e9b4ead09a78cc02574475b0058363098a6cf011aabcc546b9d237b2942ea2",
+    "statement_bytes": 430
+  },
+  "stock_cpu_ipc_previous": {
+    "prove_ms": 123354.121,
+    "compress_ms": 11221.334,
+    "total_ms": 134575.455,
+    "evidence": "../measurements.json"
+  },
+  "lanes": {
+    "metal": {
+      "prove_ms": 72400.432,
+      "compress_ms": 5218.738,
+      "total_ms": 77619.17,
+      "user_cycles": 895686,
+      "padded_cycles": 1048576,
+      "gpu_completed_commands": [
+        "poker-bench metal_completed kernel=eltwise_copy_fp grid=1048576 device=Apple M1 Max",
+        "poker-bench metal_completed kernel=eltwise_copy_fp grid=6029312 device=Apple M1 Max"
+      ],
+      "verified": {
+        "composite": {
+          "receipt_bytes": 282346,
+          "receipt_sha256": "b02ea35585b71e7eb6b96a4456996afadcadaaae3ce22e5aeacda66b10f7ab8b"
+        },
+        "succinct": {
+          "receipt_bytes": 224086,
+          "receipt_sha256": "8a61d7dfcafd3209659c440eb209e2bbd589af2213dcf141f4aac038ad4b019e"
+        }
+      },
+      "rejected": {
+        "wrong-txid": "public journal differs from the expected Forth statement",
+        "wrong-vout": "public journal differs from the expected Forth statement",
+        "wrong-deck": "public journal differs from the expected Forth statement",
+        "wrong-slot": "public journal differs from the expected Forth statement",
+        "changed-hashOutputs": "public journal differs from the expected Forth statement",
+        "changed-card": "public journal differs from the expected Forth statement",
+        "changed-bundle-digest": "public journal differs from the expected Forth statement",
+        "tampered-journal-with-matching-expected-statement": "ClaimDigestMismatch",
+        "trailing-receipt-byte": "bytes remaining"
+      }
+    },
+    "cpu": {
+      "prove_ms": 121991.981,
+      "compress_ms": 12446.153,
+      "total_ms": 134438.134,
+      "user_cycles": 895686,
+      "padded_cycles": 1048576,
+      "gpu_completed_commands": [],
+      "verified": {
+        "composite": {
+          "receipt_bytes": 282346,
+          "receipt_sha256": "be8fe3cfdc78f7060167722b3563f4c10e46e7440704325fa4bad61d1005f6ba"
+        },
+        "succinct": {
+          "receipt_bytes": 224086,
+          "receipt_sha256": "f19ba771b0a7e8f6ad7c6aab75a25a37cac32c31ad7c7b3336fb3601f1f976c3"
+        }
+      },
+      "rejected": {
+        "wrong-txid": "public journal differs from the expected Forth statement",
+        "wrong-vout": "public journal differs from the expected Forth statement",
+        "wrong-deck": "public journal differs from the expected Forth statement",
+        "wrong-slot": "public journal differs from the expected Forth statement",
+        "changed-hashOutputs": "public journal differs from the expected Forth statement",
+        "changed-card": "public journal differs from the expected Forth statement",
+        "changed-bundle-digest": "public journal differs from the expected Forth statement",
+        "tampered-journal-with-matching-expected-statement": "ClaimDigestMismatch",
+        "trailing-receipt-byte": "bytes remaining"
+      }
+    }
+  },
+  "speedup": {
+    "vs_same_build_cpu": {
+      "prove_ms": 1.685,
+      "compress_ms": 2.3849,
+      "total_ms": 1.732
+    },
+    "vs_stock_cpu_ipc_previous": {
+      "prove_ms": 1.7038,
+      "compress_ms": 2.1502,
+      "total_ms": 1.7338
+    }
+  }
+}
