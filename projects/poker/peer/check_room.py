@@ -20,12 +20,15 @@ HERE = Path(__file__).resolve().parent
 DEMO = [sys.executable, str(HERE / "demo.py")]
 
 
-def check_room(root, seats, crypto, package, manifest, result):
+def check_room(root, seats, crypto, package, manifest, result, *, invitation=None):
     root.mkdir(parents=True)
     room = root / "room.json"
-    # These synthetic checkpoint fields are only compared among local peers.
-    subprocess.run([*DEMO, "room-create", room, "--seats", str(seats), "--checkpoint-height", "1800000",
-                    "--checkpoint-hash", "01" * 32, "--poker-manifest-sha256", manifest], check=True)
+    if invitation is not None:
+        copyfile(invitation, room)
+    else:
+        # These synthetic checkpoint fields are only compared among local peers.
+        subprocess.run([*DEMO, "room-create", room, "--seats", str(seats), "--checkpoint-height", "1800000",
+                        "--checkpoint-hash", "01" * 32, "--poker-manifest-sha256", manifest], check=True)
     rooms = [room] * seats
     if result == "checkpoint_mismatch":
         changed = read_room(room)
