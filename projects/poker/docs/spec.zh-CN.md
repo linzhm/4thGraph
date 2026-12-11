@@ -32,6 +32,8 @@ WASM 准备候选，钱包对确切交易签名，Forth 编译得到的 BSV Scri
 
 [完整再加注回放](../versions/tx-actions-v1/README.md#shared-betting-checks-and-full-re-raises)让普通下注和最后一次跟注共用行动人授权、下注金额和确切后继核验。最新完整加注获回应后结束下注轮，只有最后一次跟注展开六个证明锁。
 
+[带资金的转牌回放](../versions/tx-actions-v1/README.md#funded-turn-reveal)分别消费翻牌圈最后一次过牌的实际输出和全下分支的翻牌输出。转牌通过两个独立资金支持的证明输出验证第四张牌的六份解密证明。两个证明输出绑定等待转牌的游戏出点，后继承诺四张已验证公共牌。
+
 [带资金的现金桌摊牌回放](../versions/tx-actions-v1/README.md#funded-cash-showdown)把公共牌和各席经承诺验证的底牌绑定到实际摊牌出点。结算锁从牌面重算三席牌力、按投入分池，并独立核验付款输出。回放从三席共同签署的摊牌就绪状态开始，六席完整发牌及河牌到摊牌的衔接仍需接入。
 
 ## 超时验收

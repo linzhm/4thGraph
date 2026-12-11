@@ -40,6 +40,7 @@ struct Request {
 struct FundedFlop {
     total: u64,
     board_outpoint: Option<String>,
+    turn_outpoint: Option<String>,
 }
 
 struct Current(Option<ProtectedState>);
@@ -406,11 +407,32 @@ fn export_funded_flop(
         }).collect();
         serde_json::json!({"outpoint": outpoint, "samples": samples})
     });
+    let slot = 17;
+    let start = 66 * usize::from(slot);
+    let turn_statement = serde_json::json!({"slot": slot, "ciphertext": hex::encode(&fixture.deck_wire[start..start + 66])});
+    let turn = request.turn_outpoint.map(|outpoint| {
+        let view = Current(Some(ProtectedState {
+            binding,
+            outpoint: wire_outpoint(&outpoint),
+            phase: poker_privacy::Phase::BoardReveal(Street::Turn),
+            fold_actor: None,
+            exited_at: [None; SEATS],
+        }));
+        let mut rng = StdRng::from_seed([220; 32]);
+        let broadcast = fixture.local.iter().map(|key| fixture.hand
+            .release_board_share(key, Street::Turn, slot, &view, &mut rng).unwrap()).collect();
+        let shares = BoardShares { broadcast, exits: Vec::new() };
+        let card = fixture.hand.open_board(Street::Turn, slot, &shares, &view).unwrap();
+        let encoded = shares.broadcast.iter().map(|share| serde_json::json!({
+            "sender": share.sender, "token": hex::encode(&share.token), "proof": hex::encode(&share.proof),
+        })).collect::<Vec<_>>();
+        serde_json::json!({"outpoint": outpoint, "card": card, "shares": encoded})
+    });
     println!(
         "{}",
         serde_json::json!({"hand_id": hand.hand_id(), "initial": initial, "transitions": transitions,
         "terms": hex::encode(binding.terms), "deck": hex::encode(binding.deck), "public_keys": fixture.public_keys,
-        "card_encodings": canonical_card_table(), "statements": statements, "reveals": proofs})
+        "card_encodings": canonical_card_table(), "statements": statements, "reveals": proofs, "turn_statement": turn_statement, "turn": turn})
     );
 }
 

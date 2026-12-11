@@ -69,17 +69,20 @@ bsv-effect: preflop-funded-lock -- script ;
     op-endif
     op-swap 136 3 poker-read-bytes op-cat ;
 
+: flop-check-spend ( script cell -- script ) { code relative }
+    code op-depth op-4 op-numequalverify
+    op-dup 133 2 poker-read-bytes bytes-hex 0101 bsv-push op-equalverify
+    op-swap 135 poker-authorize-seat
+    op-2 op-pick poker-preimage-check
+    op-0 op-swap poker-check-game-and-fee op-nip
+    relative flop-next-check-by-sequence 141 bytes-hex 4c8b poker-assert-successor op-1 ;
+
 : flop-betting-code ( script cell -- script ) { code relative }
     ( The lock prefix has pushed the 139-byte flop state. The only betting action here is Check. )
     code op-dup 134 1 poker-read-bytes script-le-unsigned op-2 op-numequal op-if
         op-drop preflop-multisig
     op-else
-        op-depth op-4 op-numequalverify
-        op-dup 133 2 poker-read-bytes bytes-hex 0101 bsv-push op-equalverify
-        op-swap 135 poker-authorize-seat
-        op-2 op-pick poker-preimage-check
-        op-0 op-swap poker-check-game-and-fee op-nip
-        relative flop-next-check-by-sequence 141 bytes-hex 4c8b poker-assert-successor op-1
+        relative flop-check-spend
     op-endif ;
 
 bsv-effect: flop-betting-template -- script ;
@@ -88,7 +91,7 @@ bsv-effect: flop-betting-template -- script ;
 bsv-effect: flop-relative-betting-template -- script ;
 : flop-relative-betting-template bsv-empty 1 flop-betting-code ;
 
-: flop-successor-code ( script cell -- script ) { code relative }
+: flop-successor-with-template ( script cell bytes -- script ) { code relative template }
     ( Three verified card bytes and the preflop state -> next-lock. )
     ( Snapshot, committed deck, sequence/street/phase/actor, three card bytes. )
     code flop-deck bsv-push op-cat
@@ -102,7 +105,11 @@ bsv-effect: flop-relative-betting-template -- script ;
     op-endif
     op-cat op-swap op-cat
     bytes-hex 4c8b bsv-push op-swap op-cat
-    relative if flop-relative-betting-template else flop-betting-template then script>bytes bsv-push op-cat ;
+    template bsv-push op-cat ;
+
+: flop-successor-code ( script cell -- script ) { code relative }
+    code relative relative if flop-relative-betting-template else flop-betting-template then
+    script>bytes flop-successor-with-template ;
 
 : flop-successor-lock ( script -- script ) 0 flop-successor-code ;
 

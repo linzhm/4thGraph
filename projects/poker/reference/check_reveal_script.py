@@ -40,11 +40,11 @@ def witness(share):
     return token + proof + b"".join(affine(point)[1].to_bytes(32, "little") for point in points)
 
 
-def bindings(vector, statement, *, slot_override=None):
+def bindings(vector, statement, *, slot_override=None, street=1):
     cipher = bytes.fromhex(statement["ciphertext"])
     slot = statement["slot"] if slot_override is None else slot_override
     terms, deck = bytes.fromhex(vector["terms"]), bytes.fromhex(vector["deck"])
-    contexts = [field_digest(b"decryption-share", terms, deck, bytes([seat, slot]), b"\x01\x01", cipher)
+    contexts = [field_digest(b"decryption-share", terms, deck, bytes([seat, slot]), bytes([1, street]), cipher)
                 for seat in range(SEATS)]
     keys = [bytes.fromhex(key) for key in vector["public_keys"]]
     result = {"reveal-context": contexts[0], "reveal-board-contexts": b"".join(contexts),

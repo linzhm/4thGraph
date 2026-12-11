@@ -21,14 +21,16 @@ bytes-param: flop-shard-index 1 ;
     bsv-empty flop-read-ancestor 6 script-append-repeated
     op-swap op-0 op-equalverify bytes-hex 00000000 bsv-push op-cat ;
 
-: flop-ordered-inputs ( script cell -- script ) { code count }
+: poker-ordered-inputs ( script cell cell -- script ) { code count first }
     ( Game outpoint, fee outpoint, Activate hash -> hashPrevouts. )
     code op-toaltstack op-cat
     count 0 do
         op-fromaltstack op-dup op-toaltstack
-        i 1+ 4 cell>le-bytes bsv-push op-cat op-cat
+        i first + 4 cell>le-bytes bsv-push op-cat op-cat
     loop
     op-fromaltstack op-drop op-hash256 ;
+
+: flop-ordered-inputs ( script cell -- script ) 1 poker-ordered-inputs ;
 
 : flop-assert-input-set ( script cell -- script ) { code lane }
     ( Ancestry, fee outpoint, authenticated preimage -> nothing. )
@@ -45,16 +47,19 @@ bytes-param: flop-shard-index 1 ;
 
 : flop-commitment-prefix ( -- bytes ) bytes-hex 000000000000000067006a4c63 ;
 
-: flop-assert-shard-output ( script -- script )
+: poker-assert-shard-output ( script bytes cell cell cell -- script ) { code prefix prefix-size size offset }
     ( Bundle digest, serialized outputs, ancestry, fee outpoint, preimage -> ancestry, fee, preimage. )
-    op-dup poker-preimage-check
-    op-3 op-pick op-size 112 bsv-num op-sub op-split op-nip
-    op-dup 0 13 poker-read-bytes flop-commitment-prefix bsv-push op-equalverify
-    16 shard-card 32 * + 32 poker-read-bytes 5 script-pick-depth op-equalverify
+    code op-dup poker-preimage-check
+    op-3 op-pick op-size size bsv-num op-sub op-split op-nip
+    op-dup 0 prefix-size poker-read-bytes prefix bsv-push op-equalverify
+    offset 32 poker-read-bytes 5 script-pick-depth op-equalverify
     op-3 op-pick op-hash256
     op-over op-size 52 bsv-num op-sub op-split op-nip pels-assert-all
     12 32 poker-read-bytes op-equalverify
     op-4 op-roll op-drop op-3 op-roll op-drop ;
+
+: flop-assert-shard-output ( script -- script )
+    flop-commitment-prefix 13 112 16 shard-card 32 * + poker-assert-shard-output ;
 
 bsv-effect: flop-shard-guard -- script ;
 : flop-shard-guard
@@ -96,11 +101,15 @@ bsv-effect: flop-shard-lock -- script ;
     op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack
     op-codeseparator flop-shard-guard bsv-cat-code ;
 
-: flop-assert-sharded-successor-code ( script cell -- script ) { code relative }
+: flop-assert-sharded-successor-with-template ( script cell bytes -- script ) { code relative template }
     ( Authenticated preimage, state, cards, three bundle digests. )
     code op-over op-swap op-cat flop-commitment-prefix bsv-push op-swap op-cat op-toaltstack
-    op-swap relative flop-successor-code flop-serialize-output op-fromaltstack op-cat op-hash256
+    op-swap relative template flop-successor-with-template flop-serialize-output op-fromaltstack op-cat op-hash256
     flop-assert-output-hash op-1 ;
+
+: flop-assert-sharded-successor-code ( script cell -- script ) { code relative }
+    code relative relative if flop-relative-betting-template else flop-betting-template then
+    script>bytes flop-assert-sharded-successor-with-template ;
 
 : flop-assert-sharded-successor ( script -- script ) 0 flop-assert-sharded-successor-code ;
 

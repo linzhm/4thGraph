@@ -19,14 +19,17 @@ bsv-effect: flop-repeated-atom -- script ;
     flop-append-literal op-fromaltstack op-dup op-toaltstack
     op-rot op-swap op-cat op-swap ;
 
-: flop-expand-output-description ( script -- script )
+: poker-expand-description ( script bytes cell -- script ) { code digest runs }
     ( Description -> exact output serialization with room for the game state. )
-    op-dup op-sha256 flop-output-description-hash bsv-push op-equalverify
+    code op-dup op-sha256 digest bsv-push op-equalverify
     op-0 op-swap
     flop-repeated-atom script>bytes bsv-push
     bsv-empty op-dup op-cat 8 script-append-repeated op-toaltstack
-    bsv-empty flop-append-template-run 36 script-append-repeated
+    bsv-empty flop-append-template-run runs script-append-repeated
     flop-append-literal op-0 op-equalverify op-fromaltstack op-drop ;
+
+: flop-expand-output-description ( script -- script )
+    flop-output-description-hash 36 poker-expand-description ;
 
 : flop-write-prepared-state ( script -- script )
     ( Replace the first output's 100-byte game state after the amount and push prefixes. )

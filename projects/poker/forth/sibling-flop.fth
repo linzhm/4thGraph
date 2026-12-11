@@ -24,7 +24,7 @@ bsv-effect: flop-sibling-shard-lock -- script ;
     op-fromaltstack op-0 op-fromaltstack op-fromaltstack
     op-codeseparator flop-sibling-shard-guard bsv-cat-code ;
 
-: flop-sibling-game ( script cell -- script ) { code relative }
+: flop-sibling-authenticate ( script -- script ) { code }
     ( Preimage, fee outpoint, cards, three bundle digests, signature, state. )
     code op-depth op-6 op-numequalverify
     op-2 op-roll op-size 96 bsv-num op-numequalverify op-toaltstack
@@ -32,8 +32,10 @@ bsv-effect: flop-sibling-shard-lock -- script ;
     op-swap preflop-authorize op-toaltstack
     op-swap op-dup poker-preimage-check op-dup op-toaltstack
     0 flop-assert-sibling-inputs
-    op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack
-    relative flop-assert-sharded-successor-code ;
+    op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack ;
+
+: flop-sibling-game ( script cell -- script ) { code relative }
+    code flop-sibling-authenticate relative flop-assert-sharded-successor-code ;
 
 bsv-effect: flop-sibling-game-code -- script ;
 : flop-sibling-game-code bsv-empty 0 flop-sibling-game ;

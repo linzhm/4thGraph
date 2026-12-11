@@ -173,6 +173,25 @@ The game lock shrinks from 4,184 to 2,784 bytes. The comparable path saves 17,23
 
 chain-gang accepts 26 actions and rejects 11 mutations. These include a stale game prevout in the purported preimage, a different actor, an under-minimum re-raise, a changed successor state or value, an altered or missing proof output, a genuine proof input from the other closing Call and a decryption proof altered in a freshly committed bundle. This profile covers an opening full raise, full re-raises and matching Calls with six equal starting stacks. Fold, limping and short all-in reopening rules are outside this profile. The evidence is offline at fixture heights. [Receipt](rebet-flop.json) · [Signed transactions and parents](rebet-flop.raw.json.gz)
 
+## Funded Turn reveal
+
+The [Turn Forth entries](../../forth/turn-action.fth) construct both the proof-funding transaction and the Turn that spends the actual waiting game output. The ordinary branch checks through the flop and consumes the sixth Check's output zero. The all-in branch skips flop betting and consumes Flop's output zero. The funded transcript releases the six slot-17 shares at the respective waiting outpoints. Both reveal the same fourth card. The script preserves the three flop cards, retains the full game balance and advances to the turn betting or river-waiting state according to the branch.
+
+Proof funding publishes two outputs, each containing the same three-share verification used for Flop. Each lock embeds the actual waiting-game outpoint. The game input reconstructs the proof-funding transaction from its bounded prefix and the two committed compressed programs, inserts the actual waiting outpoint and checks the exact ordered inputs and proof indexes 0 and 1. Both proof inputs require that same game outpoint and authenticate the same complete six-share bundle against the outputs. The fee sponsors provide the proof reserves and fees independently of the game balance.
+
+| Signed transaction bytes | Flop checks through | All-in skips betting |
+| --- | ---: | ---: |
+| Final Check | 9,277 | 0 |
+| Fund two Turn proof outputs | 677,378 | 677,378 |
+| Turn reveal | 34,523 | 34,524 |
+| **From waiting game through Turn** | **711,901** | **711,902** |
+| **With final Check, when applicable** | **721,178** | **711,902** |
+| **Fund through Turn** | **2,971,166** | **2,939,333** |
+
+Each proof lock is 338,597 bytes. The maximum accepted lock plus witness on a single input is 345,841 bytes. The Turn verifier branch is part of the new flop game lock, increasing each ordinary flop Check from roughly 4.26 kB to 9.28 kB compared with the earlier replay. Both earlier fixtures continue to use their original lock profiles. The fee-funding source transactions sit outside the table.
+
+chain-gang accepts 30 transactions and rejects 13 candidates, including opening too early, proof changes in either shard, a Flop slot's proof supplied for Turn, a repeated board card, a different actor, an altered game amount or board, a substituted proof parent or proof indexes, and proof outputs spent alongside a foreign game. The Turn successor is a six-signature handoff with an authenticated four-card board. Turn betting, River, node admission and reclaiming unused proof reserves remain open. [Offline receipt](turn.json) · [Signed transactions and parents](turn.raw.json.gz)
+
 ## One-pot settlement step
 
 The [Forth WASM step](../../forth/pot-step.fth) reuses the showdown allocator's pot size, ranking and split functions. A step consumes a contribution ledger, verified ranks, the button and the previous contribution cap. It chooses the smallest higher cap and distributes only the chips between those two caps. Folded seats still fund each layer up to their contributions. Tied winners divide the layer, and any odd chips go to those winners in clockwise order from the button. A layer with only one contributor is an uncalled amount returned to that seat. Balances never committed to a pot stay outside the layer calculation.
@@ -237,6 +256,10 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_rebet_flop.py "$fixture_bin" "$fixture_dir" "$fixture_dir/rebet-flop.json"
 uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_turn.py "$fixture_bin" "$fixture_dir" "$fixture_dir/turn.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_reveal_script.py "$fixture_bin" "$fixture_dir/reveal-optimized.json" --optimize
 uv run --offline --no-project --python 3.14 --with-editable . \
@@ -268,6 +291,8 @@ cmp "$fixture_dir/sibling-flop.json" projects/poker/versions/tx-actions-v1/sibli
 cmp "$fixture_dir/sibling-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/sibling-flop.raw.json.gz
 cmp "$fixture_dir/rebet-flop.json" projects/poker/versions/tx-actions-v1/rebet-flop.json
 cmp "$fixture_dir/rebet-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/rebet-flop.raw.json.gz
+cmp "$fixture_dir/turn.json" projects/poker/versions/tx-actions-v1/turn.json
+cmp "$fixture_dir/turn.raw.json.gz" projects/poker/versions/tx-actions-v1/turn.raw.json.gz
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
@@ -301,6 +326,8 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 压缩准备已经合进大盲位最后一次跟注。游戏出点与六个证明出点同父，翻牌通过实际 prevout 和精确索引绑定七个出点，祖先见证从七份降至零。翻牌仍验证三张牌各六份相同的解密证明。普通分支的翻牌交易从 503,394 降至 34,456 字节，注资到翻牌合计省 413,593 字节。最终跟注交易承担证明锁发布，游戏见证为 76,719 字节。chain-gang 验收 23 笔交易并拒绝 17 个候选。[全路径对比](#same-parent-flop)
 
 普通开池加注、再加注与最后一次跟注现在共享行动人签名、实际出点、下注规则和后继核验。普通行动降至 5,956–5,958 字节。两次再加注回放由按钮位第十次行动跟注收尾，同笔创建七个出点。翻牌仍核验 18 份解密证明。[下注及换街的逐笔大小](#shared-betting-checks-and-full-re-raises)
+
+转牌离线回放分别消费翻牌圈最后一次过牌和全下分支的实际游戏出点。逐牌验证复用翻牌的三份一组布局，验证第四张牌的六份解密证明。转牌交易约 34.5 kB，两个证明输出的独立准备交易约 677.4 kB。 [转牌回放与成本](#funded-turn-reveal)
 
 逐池原型每步只算当前投入层。全下牌手只能争夺自己投入达到该层上限的池。弃牌者的已投入筹码仍进入相应池，并列第一时平分，奇数筹码按按钮位分配，只有一个贡献者的未跟注部分单独退回。WASM 已回放两个连续边池和这些边界。沿用原子支付或逐池创建实际 UTXO 都可使用同一分层逻辑，后者还需验证后继出点和总交易成本。[逐池规则](#one-pot-settlement-step)
 

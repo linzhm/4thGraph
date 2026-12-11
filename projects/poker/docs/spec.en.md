@@ -32,6 +32,8 @@ The [same-parent flop replay](../versions/tx-actions-v1/README.md#same-parent-fl
 
 The [full re-raise replay](../versions/tx-actions-v1/README.md#shared-betting-checks-and-full-re-raises) shares the authorization, wager and exact successor checks across ordinary wagers and the closing Call. It closes the round after the responses to the latest full raise and expands the six proof locks only in the closing Call.
 
+The [funded Turn replay](../versions/tx-actions-v1/README.md#funded-turn-reveal) spends the actual ending Check output or the Flop output in the all-in branch. Turn verifies six decryption proofs for the fourth card through two independently funded proof outputs bound to that waiting-game outpoint. It produces a handoff with four verified board cards.
+
 The [funded cash showdown replay](../versions/tx-actions-v1/README.md#funded-cash-showdown) binds the board and each seat's authenticated hole-card opening to the actual Showdown output. The settlement lock ranks all three hands from those cards, allocates pot tiers and independently checks the exact payment outputs. This replay starts from a three-seat approved showdown snapshot. The six-seat deal and river-to-showdown transition are separate integration points.
 
 ## Timeout acceptance
