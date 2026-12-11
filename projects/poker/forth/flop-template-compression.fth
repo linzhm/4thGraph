@@ -1,35 +1,8 @@
 REQUIRE poker-spend.fth
-REQUIRE reveal-proof.fth
+REQUIRE flop-output-description.fth
 
-bytes-param: flop-output-description-hash 32 ;
 bytes-param: flop-prepared-state-hash 32 ;
 bytes-param: flop-prepare-amount-sequence 12 ;
-
-bsv-effect: flop-repeated-atom -- script ;
-: flop-repeated-atom bsv-empty reveal-joint-bit ;
-
-: flop-append-literal ( script -- script )
-    ( Accumulator and description -> accumulator with one literal and unread description. )
-    op-4 op-split op-swap script-le-unsigned op-split
-    op-toaltstack op-cat op-fromaltstack ;
-
-: flop-append-template-run ( script -- script )
-    flop-append-literal op-fromaltstack op-dup op-toaltstack
-    op-rot op-swap op-cat op-swap ;
-
-: flop-expand-output-description ( script -- script )
-    ( Description -> exact output serialization with room for the game state. )
-    op-dup op-sha256 flop-output-description-hash bsv-push op-equalverify
-    op-0 op-swap
-    flop-repeated-atom script>bytes bsv-push
-    bsv-empty op-dup op-cat 8 script-append-repeated op-toaltstack
-    bsv-empty flop-append-template-run 36 script-append-repeated
-    flop-append-literal op-0 op-equalverify op-fromaltstack op-drop ;
-
-: flop-write-prepared-state ( script -- script )
-    ( The first output is the current 5,290-byte game lock. Replace its 100-byte state. )
-    13 bsv-num op-split 100 bsv-num op-split op-nip
-    op-toaltstack op-swap op-cat op-fromaltstack op-cat ;
 
 bsv-effect: flop-template-output-guard -- script ;
 : flop-template-output-guard

@@ -133,6 +133,26 @@ ScriptBuilder exposes its optimization configuration through the build-time `bsv
 
 Optimization chooses the arithmetic program at build time. A deployed client can use a versioned compiled template and fill its public data fields when constructing a transaction in WASM. The offline replay currently binds the known public shuffle transcript with the compiler before funding each fixture. Packaging the Poker verifier and its fixed-width data slots for WASM instantiation is a separate step. The two profiles have different final Script bytes and funding transaction IDs.
 
+## Same-parent Flop
+
+Activate commits the compressed output description and creates the game output. The first five bets carry that commitment in the game lock. The final Call by BB consumes the actual pending game output. It uses the same current-actor signature and betting state transition. Forth WASM expands the compressed template into a complete unsigned transaction. The spending Script authenticates the real transaction preimage, checks the committed description, derives the Call's successor state and independently reconstructs all seven exact outputs. The first output preserves the 1,560,000 sat game balance. Outputs one through six are the proof locks. The separate 10,000 sat sponsor funds six 1,000 sat proof reserves and the Call's 4,000 sat fixture fee.
+
+The Flop transaction consumes that actual output zero, a fee input and the six proof outputs from the same parent. Each game or proof input authenticates its own prevout, checks its required output index, and reconstructs the exact ordered input set from its parent transaction ID. The previous design uploaded a sequence of raw ancestor transactions to link proof outputs from Activate with the game output from the last Call. The new witnesses carry 0 ancestry bytes. The same three ciphertext checks and 18 original decryption proofs apply. Every proof shard also authenticates the corresponding complete bundle commitment in the Flop outputs. The six reserves and the independent Flop sponsor pay the same 10,000 sat fixture fee as before.
+
+| Path component at a 5,873 sat opening raise | Optimized ancestor layout | Same-parent layout |
+| --- | ---: | ---: |
+| Fund | 267 B | 267 B |
+| Activate | 2,039,242 B | 4,686 B |
+| First five bets | 55,358 B | 44,301 B |
+| Last Call | 11,073 B | 2,112,031 B |
+| Flop | 503,394 B | 34,456 B |
+| **Fund through Flop** | **2,609,334 B** | **2,195,741 B** |
+| **Fund through turn handoff including six Checks** | **2,634,707 B** | **2,221,111 B** |
+
+At 5,873 sat the path through Flop saves 413,593 bytes. At 10,000 sat all six players are all-in and the Flop immediately reaches the turn handoff. That path falls from 2,609,351 to 2,195,738 bytes. The sums count complete action transactions, including their sponsor inputs. Transactions that create the source funding and sponsor UTXOs are fixture parents outside these sums. In the 5,873 sat branch the Call's game witness is 76,719 bytes, with a 72,249-byte description. Across accepted inputs the largest individual script is 338,610 bytes and the largest lock plus witness on an input is 343,317 bytes.
+
+chain-gang accepts 23 transactions and rejects 17 candidates. Rejections include publishing proof outputs before BB closes preflop, altered compressed data, the wrong signer, changed state or value, missing or reordered proof outputs, a valid proof set paired with an unrelated game outpoint, a proof input from a different closing Call, premature proof-only spending, and an invalid proof in a freshly committed bundle. The two layouts use byte-identical proof bundles in the compared branches. The check covers offline Script evaluation at fixture heights. Node admission and any recovery of the proof reserves when Flop cannot complete require additional evidence. [Receipt](sibling-flop.json) · [Signed transactions and parents](sibling-flop.raw.json.gz)
+
 ## One-pot settlement step
 
 The [Forth WASM step](../../forth/pot-step.fth) reuses the showdown allocator's pot size, ranking and split functions. A step consumes a contribution ledger, verified ranks, the button and the previous contribution cap. It chooses the smallest higher cap and distributes only the chips between those two caps. Folded seats still fund each layer up to their contributions. Tied winners divide the layer, and any odd chips go to those winners in clockwise order from the button. A layer with only one contributor is an uncalled amount returned to that seat. Balances never committed to a pot stay outside the layer calculation.
@@ -175,6 +195,10 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_sharded_flop.py "$fixture_bin" "$fixture_dir" "$fixture_dir/sharded-flop-optimized.json" --optimize
 uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_sibling_flop.py "$fixture_bin" "$fixture_dir" "$fixture_dir/sibling-flop.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_reveal_script.py "$fixture_bin" "$fixture_dir/reveal-optimized.json" --optimize
 uv run --offline --no-project --python 3.14 --with-editable . \
@@ -198,6 +222,8 @@ cmp "$fixture_dir/sharded-flop.json" projects/poker/versions/tx-actions-v1/shard
 cmp "$fixture_dir/sharded-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/sharded-flop.raw.json.gz
 cmp "$fixture_dir/sharded-flop-optimized.json" projects/poker/versions/tx-actions-v1/sharded-flop-optimized.json
 cmp "$fixture_dir/sharded-flop-optimized.raw.json.gz" projects/poker/versions/tx-actions-v1/sharded-flop-optimized.raw.json.gz
+cmp "$fixture_dir/sibling-flop.json" projects/poker/versions/tx-actions-v1/sibling-flop.json
+cmp "$fixture_dir/sibling-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/sibling-flop.raw.json.gz
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
@@ -225,5 +251,7 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 翻牌准备夹具用 72,399 字节描述和锁里的重复算术片段，在 Script 内重建 2,523,707 字节的精确后继输出。整个游戏见证为 73,757 字节，交易仍携带完整的六把证明锁。它验证了压缩见证的可行性。按动作提交 Merkle 路径、把证明出点和牌局出点改为同父，以及减少验证器链上字节，仍是可组合的后续方案。[压缩回执](#compressed-flop-output-templates)
 
 打开构建优化后，先求两基点之和，再让每轮只保留一段通用点加。展开的一轮从 266 降至 213 字节。六个证明输出布局的 Activate 从 2,524,346 降至 2,039,242 字节。chain-gang 按同一套牌堆、证明关系及资金路径验收 32 笔交易和 9 个拒绝候选。优化在发布模板前完成。当前离线回放仍在准备夹具时绑定牌堆相关参数，实际 Poker 客户端的固定宽度模板填参仍待打包。[优化回执](#optimized-decryption-verifier)
+
+压缩准备已经合进大盲位最后一次跟注。游戏出点与六个证明出点同父，翻牌通过实际 prevout 和精确索引绑定七个出点，祖先见证从七份降至零。翻牌仍验证三张牌各六份相同的解密证明。普通分支的翻牌交易从 503,394 降至 34,456 字节，注资到翻牌合计省 413,593 字节。最终跟注交易承担证明锁发布，游戏见证为 76,719 字节。chain-gang 验收 23 笔交易并拒绝 17 个候选。[全路径对比](#same-parent-flop)
 
 逐池原型每步只算当前投入层。全下牌手只能争夺自己投入达到该层上限的池。弃牌者的已投入筹码仍进入相应池，并列第一时平分，奇数筹码按按钮位分配，只有一个贡献者的未跟注部分单独退回。WASM 已回放两个连续边池和这些边界。沿用原子支付或逐池创建实际 UTXO 都可使用同一分层逻辑，后者还需验证后继出点和总交易成本。[逐池规则](#one-pot-settlement-step)

@@ -96,6 +96,12 @@ bsv-effect: flop-shard-lock -- script ;
     op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack
     op-codeseparator flop-shard-guard bsv-cat-code ;
 
+: flop-assert-sharded-successor ( script -- script )
+    ( Authenticated preimage, state, cards, three bundle digests. )
+    op-over op-swap op-cat flop-commitment-prefix bsv-push op-swap op-cat op-toaltstack
+    op-swap flop-successor-lock flop-serialize-output op-fromaltstack op-cat op-hash256
+    flop-assert-output-hash op-1 ;
+
 : flop-sharded-main ( script -- script )
     ( preimage fee-outpoint ancestry cards three-bundle-hashes signature state )
     op-depth op-7 op-numequalverify
@@ -105,9 +111,7 @@ bsv-effect: flop-shard-lock -- script ;
     op-swap op-rot op-dup poker-preimage-check op-dup op-toaltstack
     0 flop-assert-input-set
     op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack
-    op-over op-swap op-cat flop-commitment-prefix bsv-push op-swap op-cat op-toaltstack
-    op-swap flop-successor-lock flop-serialize-output op-fromaltstack op-cat op-hash256
-    flop-assert-output-hash op-1 ;
+    flop-assert-sharded-successor ;
 
 bsv-effect: sharded-preflop-lock -- script ;
 : sharded-preflop-lock
