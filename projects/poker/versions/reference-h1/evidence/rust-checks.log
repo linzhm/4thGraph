@@ -1,0 +1,36 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (core/target/debug/deps/mosaic_poker_core-c60a118e0c1766b6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (core/target/debug/deps/poker_replay-a5d3e81516fe9a56)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/replay.rs (core/target/debug/deps/replay-9c55d87ec1488865)
+
+running 10 tests
+test e02_fold_then_default_preserves_the_folders_bet_and_pays_once ... ok
+test e01_six_all_in_seats_stay_eligible_for_default ... ok
+test an_already_vested_side_pot_survives_the_owners_default ... ok
+test distinct_winners_take_main_and_side_pots_and_excess_stays_with_owner ... ok
+test fold_rejects_missing_duplicate_extra_and_unopened_private_slots ... ok
+test raise_over_short_opening_adds_a_full_big_blind ... ok
+test cumulative_short_all_ins_only_reopen_an_entire_raise ... ok
+test legal_muck_retires_player_and_odd_chip_follows_clockwise_order ... ok
+test replay_bytes_are_identical_and_stale_or_unbound_events_fail ... ok
+abstract default states=156348; coalition minimum comparisons=1164816
+test discloses_the_h1_two_to_six_seat_default_conservation_and_coalition_bound ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+   Doc-tests mosaic_poker_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

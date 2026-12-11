@@ -7,6 +7,7 @@
 | 项目 | 当前版本 | 构建与验证 |
 | --- | --- | --- |
 | [命名空间](namespace/README.zh-CN.md) | 未发布 | 构建并复放固定槽位 Root、竞价及 Lease 参考夹具 |
+| [Poker](poker/README.zh-CN.md) | 未发布 | 开发并回放多人 mental poker 的 BSV 合约 |
 | [PELS 计数器](pels-counter/README.zh-CN.md) | [v0.1.0](pels-counter/versions/v0.1.0/manifest.json) | 编译递增计数合约，并通过 WASM ABI 回放带资金的计数步骤 |
 | [CPN 工作流示例](workflow-examples/README.zh-CN.md) | [v0.1.0](workflow-examples/versions/v0.1.0/manifest.json) | 对照 Forth 生成的 CPN 交易计划并复放带资金的工作流 |
 | [证明计数器](proof-counter/README.zh-CN.md) | [v0.1.0](proof-counter/versions/v0.1.0/manifest.json) | 把公开计数状态转换编译为 Script 或 Circom，并复放使用证明后端的花费 |

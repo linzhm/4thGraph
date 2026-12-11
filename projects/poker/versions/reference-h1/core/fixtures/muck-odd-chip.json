@@ -1,0 +1,179 @@
+{
+  "profile": "public-cards-v1",
+  "hand": "muck-odd-chip",
+  "terms": {
+    "button": 0,
+    "small_blind": 1,
+    "big_blind": 2,
+    "buy_ins": [
+      100,
+      100,
+      100
+    ],
+    "bonds": [
+      400,
+      400,
+      400
+    ],
+    "fee_reserves": [
+      0,
+      0,
+      0
+    ]
+  },
+  "events": [
+    {
+      "seq": 1,
+      "seat": 0,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 2,
+      "seat": 1,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 3,
+      "seat": 2,
+      "move": {
+        "action": "check"
+      }
+    },
+    {
+      "seq": 4,
+      "seat": 1,
+      "move": {
+        "action": "reveal_board",
+        "cards": [
+          8,
+          9,
+          10
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "seat": 1,
+      "move": {
+        "action": "raise_to",
+        "total": 3
+      }
+    },
+    {
+      "seq": 6,
+      "seat": 2,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 7,
+      "seat": 0,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 8,
+      "seat": 1,
+      "move": {
+        "action": "reveal_board",
+        "cards": [
+          11
+        ]
+      }
+    },
+    {
+      "seq": 9,
+      "seat": 1,
+      "move": {
+        "action": "check"
+      }
+    },
+    {
+      "seq": 10,
+      "seat": 2,
+      "move": {
+        "action": "check"
+      }
+    },
+    {
+      "seq": 11,
+      "seat": 0,
+      "move": {
+        "action": "check"
+      }
+    },
+    {
+      "seq": 12,
+      "seat": 1,
+      "move": {
+        "action": "reveal_board",
+        "cards": [
+          12
+        ]
+      }
+    },
+    {
+      "seq": 13,
+      "seat": 1,
+      "move": {
+        "action": "check"
+      }
+    },
+    {
+      "seq": 14,
+      "seat": 2,
+      "move": {
+        "action": "check"
+      }
+    },
+    {
+      "seq": 15,
+      "seat": 0,
+      "move": {
+        "action": "check"
+      }
+    },
+    {
+      "seq": 16,
+      "seat": 1,
+      "move": {
+        "action": "muck_and_retire"
+      }
+    },
+    {
+      "seq": 17,
+      "seat": 2,
+      "move": {
+        "action": "show",
+        "cards": [
+          13,
+          14
+        ]
+      }
+    },
+    {
+      "seq": 18,
+      "seat": 0,
+      "move": {
+        "action": "show",
+        "cards": [
+          15,
+          16
+        ]
+      }
+    },
+    {
+      "seq": 19,
+      "seat": null,
+      "move": {
+        "action": "settle"
+      }
+    }
+  ]
+}
