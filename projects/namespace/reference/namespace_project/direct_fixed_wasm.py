@@ -1,4 +1,4 @@
-"""Project-specific 4thGraph WASM adapter for direct BID and SETTLE.
+"""Project-specific 4thGraph WASM adapter for direct OPEN, BID and SETTLE.
 
 The generic ProjectContract helper cannot yet pass the required weight table
 or complete parent transactions. This adapter uses its approved module and
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ._origin import load_fourthgraph
 from .direct_fixed_bid import prepare_bid, tx
-from .direct_fixed_delivery import prepare_settle
+from .direct_fixed_delivery import prepare_open, prepare_settle
 
 project_contract = load_fourthgraph("fourthgraph.workflow.project_contract")
 
@@ -26,6 +26,16 @@ class DirectAuctionWasm:
                 or package.get("role") != "auction_pair"
                 or package.get("paths") not in (bid_paths, bid_paths | {"settle": spend_rule})):
             raise ValueError("unexpected direct auction project policy")
+        self.open_rule = package["forth_inputs"]["settlement_policy"].get("open")
+        if self.open_rule is not None:
+            if not isinstance(self.open_rule, dict):
+                raise ValueError("invalid OPEN policy metadata")
+            digest = self.open_rule.get("script_pubkey_sha256")
+            if (self.open_rule != {"mode": 65, "signatures": 0, "script_code_offset": 100,
+                                   "script_pubkey_sha256": digest}
+                    or not isinstance(digest, str) or len(digest) != 64
+                    or bytes.fromhex(digest).hex() != digest):
+                raise ValueError("invalid OPEN policy metadata")
 
     def request(self, previous, funding, candidate, index, table, min_fee, max_fee, *, path="bid"):
         previous_tx = tx.Transaction.parse(previous)
@@ -38,17 +48,27 @@ class DirectAuctionWasm:
         return request
 
     def prepare(self, request, parent, funding, candidate, index):
+        previous = parent.outputs[candidate.inputs[index].vout]
+        path = request["path"]
+        rule = self.open_rule if path == "open" else self.host.package["paths"].get(path)
+        if rule is None:
+            raise ValueError(f"approved WASM manifest does not support {path}")
+        if path == "open" and sha256(previous.script).hexdigest() != rule["script_pubkey_sha256"]:
+            raise ValueError("actual Free script differs from the approved OPEN policy")
+        mode = rule["mode"]
+        code = previous.script[rule["script_code_offset"]:]
+
         result = self.host.call("prepare_spend", request)
         if result.get("status") != "Prepared":
             raise ValueError(f"WASM preparation rejected: {result.get('status')} {result.get('detail', '')}")
-        previous = parent.outputs[index]
         candidate_digest = sha256(candidate.serialize()).hexdigest()
-        preimage = tx.preimage_forkid(candidate, index, previous.value, previous.script[140:], 0x41)
+        preimage = tx.preimage_forkid(candidate, index, previous.value, code, mode)
         expected = {"candidate": candidate_digest, "outpoint": candidate.inputs[index].outpoint().hex(),
-                    "input_index": index, "path": request["path"], "mode": 65, "preimage": preimage.hex(),
+                    "input_index": index, "path": path, "mode": mode, "preimage": preimage.hex(),
                     "digest": tx.hash256(preimage).hex()}
-        fund_out = funding.outputs[candidate.inputs[2].vout]
-        fund_preimage = tx.preimage_forkid(candidate, 2, fund_out.value, fund_out.script, 0x41)
+        funding_index = len(candidate.inputs) - 1
+        fund_out = funding.outputs[candidate.inputs[funding_index].vout]
+        fund_preimage = tx.preimage_forkid(candidate, funding_index, fund_out.value, fund_out.script, mode)
         if result.get("prepared") != expected or result.get("funding_digest") != tx.hash256(fund_preimage).hex():
             raise ValueError("WASM signing materials differ from independent transaction calculation")
         if not isinstance(result.get("context"), str) or len(result["context"]) != 64:
@@ -68,15 +88,28 @@ class DirectAuctionWasm:
         parent_tx, funding_tx = tx.Transaction.parse(previous), tx.Transaction.parse(funding)
         outputs = []
         expected_fields = {"fee_sats": candidate.fee_sats, "funding_digest": candidate.funding_digest.hex()}
-        if path == "bid":
+        if path == "open":
+            expected_fields["opening_table"] = candidate.opening_table.hex()
+        elif path == "bid":
             expected_fields["successor_table"] = candidate.successor_table.hex()
-        for index in (0, 1):
+        for index in range(len(candidate.covenant_script_sigs)):
             request = self.request(previous, funding, candidate.transaction, index, table, min_fee, max_fee, path=path)
             prepared = self.prepare(request, parent_tx, funding_tx, candidate.transaction, index)
             if any(prepared.get(field) != value for field, value in expected_fields.items()):
                 raise ValueError("WASM and 4thGraph candidate construction disagree")
             outputs.append(self.witness(request, prepared))
         return replace(candidate, covenant_script_sigs=tuple(outputs))
+
+    def construct_open(self, policy, free_raw, free_vout, funding_raw, funding_vout, *, bidder, zone,
+                       gate_height, min_fee_sats, max_fee_sats):
+        if self.open_rule is None:
+            raise ValueError("approved WASM manifest does not support OPEN")
+        candidate = prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, bidder=bidder, zone=zone,
+                                 gate_height=gate_height, min_fee_sats=min_fee_sats, max_fee_sats=max_fee_sats)
+        built = self._check_candidate(candidate, free_raw, funding_raw, None, min_fee_sats, max_fee_sats, path="open")
+        if built.covenant_script_sigs != candidate.covenant_script_sigs:
+            raise ValueError("WASM opening witness differs from the reference")
+        return built
 
     def construct_bid(self, policy, previous, funding, funding_vout, table, **options):
         candidate = prepare_bid(policy, previous, funding, funding_vout, table, **options)

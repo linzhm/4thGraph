@@ -118,7 +118,8 @@ def allocate_path(rpc, address, policy, path, root, label, *, events, prefix="")
 def mine_auction(rpc, address, policy, allocated, root, label, *, opener, winner, initial_zone, final_zone,
                  gate_height, events, prefix="", before_open=None, wasm_auction=None):
     funding_vout = len(label) + 1
-    opening = prepare_open(
+    build_open = prepare_open if wasm_auction is None else wasm_auction.construct_open
+    opening = build_open(
         policy, allocated.serialize(), 0, root.serialize(), funding_vout, bidder=opener, zone=initial_zone,
         gate_height=gate_height, min_fee_sats=OPEN_FEE, max_fee_sats=OPEN_FEE,
     )
@@ -223,7 +224,8 @@ def deliver_mo(rpc, version, *, winner_zone_root, events, wasm_auction=None):
     if wasm_auction is not None:
         report["wasm_auction"] = {"manifest_sha256": wasm_auction.host.digest,
                                   "module_sha256": wasm_auction.host.package["module"]["sha256"],
-                                  "operations": ["bid", "settle"]}
+                                  "operations": ["open", "bid", "settle"],
+                                  "domains": ["mo"]}
     return Delivery(report, checkpoint, address, policy, path, root, settled)
 
 
@@ -264,7 +266,7 @@ def main():
     parser.add_argument("--winner-zone-root", type=zone_root, help="commit the winner's supplied Zone root")
     parser.add_argument("--evidence", type=Path, help="write confirmed transactions, proofs and views to a new file")
     parser.add_argument("--view-out", type=Path, help="write the node view alone for a trusted fixture controller")
-    parser.add_argument("--auction-wasm-manifest", type=Path, help="build BID and SETTLE witnesses with this WASM package")
+    parser.add_argument("--auction-wasm-manifest", type=Path, help="build OPEN, BID and SETTLE witnesses with this WASM package")
     parser.add_argument("--auction-wasm-sha256", help="independently approved SHA-256 of that manifest")
     args = parser.parse_args()
     wasm_auction = None
@@ -273,8 +275,8 @@ def main():
             parser.error("--auction-wasm-manifest and --auction-wasm-sha256 must be provided together")
         from namespace_project.direct_fixed_wasm import DirectAuctionWasm
         wasm_auction = DirectAuctionWasm(args.auction_wasm_manifest, args.auction_wasm_sha256)
-        if "settle" not in wasm_auction.host.package["paths"]:
-            parser.error("--auction-wasm-manifest must support SETTLE")
+        if wasm_auction.open_rule is None or "settle" not in wasm_auction.host.package["paths"]:
+            parser.error("--auction-wasm-manifest must support OPEN, BID and SETTLE")
     if args.view_out is not None:
         if args.evidence is None or args.view_out.resolve() == args.evidence.resolve():
             parser.error("--view-out requires a separate --evidence path")
