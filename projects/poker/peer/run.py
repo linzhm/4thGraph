@@ -1,4 +1,4 @@
-"""Launch six local players with a public chain fixture and collect their public results."""
+"""Launch local players with a public chain fixture and collect their public results."""
 
 import argparse
 from contextlib import ExitStack
@@ -20,6 +20,7 @@ def main():
     parser.add_argument("crypto", type=Path)
     parser.add_argument("package", type=Path)
     parser.add_argument("--fixture", type=Path, default=HERE / "fixtures/chain.json")
+    parser.add_argument("--seats", type=int, choices=range(2, 7), default=6)
     parser.add_argument("--all-in", action="store_true", help="launch the players with the all-in strategy")
     args = parser.parse_args()
     workspace = args.workspace.resolve()
@@ -29,12 +30,12 @@ def main():
     with ExitStack() as files:
         processes = []
         try:
-            for seat in range(6):
+            for seat in range(args.seats):
                 stdout = files.enter_context((workspace / f"seat-{seat}.jsonl").open("w"))
                 stderr = files.enter_context((workspace / f"seat-{seat}.err").open("w"))
                 process = subprocess.Popen([sys.executable, str(HERE / "player.py"), str(seat), str(workspace),
                                             str(args.crypto.resolve()), str(args.package.resolve()), str(args.fixture.resolve()),
-                                            *(["--all-in"] if args.all_in else [])],
+                                            "--seats", str(args.seats), *(["--all-in"] if args.all_in else [])],
                                            stdout=stdout, stderr=stderr, start_new_session=True)
                 processes.append(process)
             while True:
@@ -53,9 +54,9 @@ def main():
                     os.killpg(process.pid, signal.SIGTERM)
             for process in processes:
                 process.wait(timeout=10)
-    results = [json.loads((workspace / f"seat-{seat}/result.json").read_bytes()) for seat in range(6)]
+    results = [json.loads((workspace / f"seat-{seat}/result.json").read_bytes()) for seat in range(args.seats)]
     if any(result != results[0] for result in results):
-        raise RuntimeError("six peers reported different verified terminal results")
+        raise RuntimeError("players reported different verified terminal results")
     summary = {"player_pids": [process.pid for process in processes], "players_agreed": len(results), **results[0]}
     (workspace / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))

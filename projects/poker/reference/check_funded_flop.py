@@ -68,7 +68,8 @@ def fees(suffix):
 
 def proof_parameters(plan):
     statements = plan["statements"]
-    check([card["slot"] for card in statements] == SLOTS, "unexpected flop slots")
+    flop = 2 * len(plan["public_keys"]) + 1
+    check([card["slot"] for card in statements] == list(range(flop, flop + 3)), "unexpected flop slots")
     parts = [reveal_bindings(plan, card) for card in statements]
     contexts = b"".join(part["reveal-board-contexts"] for part in parts)
     fields = ("reveal-c1", "reveal-c1-x", "reveal-c1-y", "reveal-c2-x", "reveal-c2-y")

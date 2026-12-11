@@ -63,8 +63,11 @@ def compile_layout(compiler, common, plan, *, rebet=False, turn_descriptions=Non
         check(lock.endswith(b"\xab" + guard), "wrong proof guard suffix")
         locks.append(Output(PROOF_OUTPUT_SATS, lock))
         guards.append(guard)
-    description = pack_description((Output(STAKE, push(bytes(100)) + game), *locks), atom)
-    initial = state_bytes(bytes.fromhex(plan["hand_id"]), plan["initial"])
+    stake = struct.unpack_from("<Q", common["preflop-amount-sequence"])[0]
+    description = pack_description((Output(stake, push(bytes(100)) + game), *locks), atom, 6 * len(plan["public_keys"]))
+    initial = plan.get("initial_state")
+    if initial is None:
+        initial = state_bytes(bytes.fromhex(plan["hand_id"]), plan["initial"])
     lock = emit("preflop-rebet-lock" if rebet else "preflop-sibling-lock",
                 {**bind, "preflop-state": initial, "flop-output-description-hash": sha256(description).digest()})
     return lock, game, bet_code, atom, description, tuple(locks), tuple(guards)

@@ -3,8 +3,8 @@ REQUIRE sha256-wasm.fth
 
 \ Request: input count, ordered outpoints, state (100), deck (32), cards (3),
 \ three proof bundles (1363 each), the next lock code's length (8) and the code.
-4224 constant proof-code-length
-4232 constant proof-code-start
+: proof-code-length ( -- offset ) 135 poker-bundle-size 3 * + ;
+: proof-code-start ( -- offset ) proof-code-length 8 + ;
 : receive-shards ( request target count -- ) { request target count -- }
     count 0 do
         request 1+ i 36 * + target 5 + i 41 * + 36 move
@@ -28,14 +28,14 @@ REQUIRE sha256-wasm.fth
     103 output 8 + c!
     106 output 10 + c! 76 output 11 + c! 99 output 12 + c!
     state 132 + output 13 + 3 move
-    3 0 do state 135 + i 1363 * + 1363 output 16 + i 32 * + poker-sha256 loop ;
+    3 0 do state 135 + i poker-bundle-size * + poker-bundle-size output 16 + i 32 * + poker-sha256 loop ;
 
 : build-sharded-flop ( request output count state length -- length ) { request output count state length -- }
     output count 41 * 274 + length + erase
     2 output c! count output 4 + c!
     request output count receive-shards
     2 output 5 + count 41 * + c!
-    1560000 output 6 + count 41 * + !
+    poker-stake output 6 + count 41 * + !
     253 output 14 + count 41 * + c!
     length 141 + 255 and output 15 + count 41 * + c!
     length 141 + 8 rshift output 16 + count 41 * + c!

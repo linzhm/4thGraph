@@ -60,12 +60,12 @@ bsv-effect: preflop-funded-lock -- script ;
     ( Preserve the 132-byte preflop/deck context. Advance the flop betting actor or complete the round. )
     code op-dup 0 132 poker-read-bytes op-over 132 1 poker-read-bytes script-le-unsigned op-1add
     op-dup op-1 op-num2bin op-rot op-swap op-cat op-swap
-    relative if op-2 op-pick 32 1 poker-read-bytes script-le-unsigned op-7 op-add else 13 bsv-num then
+    relative if op-2 op-pick 32 1 poker-read-bytes script-le-unsigned poker-table-seats 1+ bsv-num op-add else 13 bsv-num then
     op-numequal op-if
         bytes-hex 010201 bsv-push op-cat
     op-else
         bytes-hex 0101 bsv-push op-cat
-        op-over 135 1 poker-read-bytes script-le-unsigned op-1add op-6 op-mod op-1 op-num2bin op-cat
+        op-over 135 1 poker-read-bytes script-le-unsigned op-1add poker-table-seats bsv-num op-mod op-1 op-num2bin op-cat
     op-endif
     op-swap 136 3 poker-read-bytes op-cat ;
 

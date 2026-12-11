@@ -24,22 +24,22 @@ impl Street {
         }
     }
 
-    fn board_slots(self) -> &'static [u8] {
+    fn board_slots(self, count: usize) -> Vec<u8> {
+        let flop = 2 * count as u8 + 1;
         match self {
-            Self::Preflop => &[],
-            Self::Flop => &[13, 14, 15],
-            Self::Turn => &[17],
-            Self::River => &[19],
+            Self::Preflop => vec![],
+            Self::Flop => vec![flop, flop + 1, flop + 2],
+            Self::Turn => vec![flop + 4],
+            Self::River => vec![flop + 6],
         }
     }
 
-    fn exit_slots(self) -> &'static [u8] {
-        match self {
-            Self::Preflop => &[13, 14, 15, 17, 19],
-            Self::Flop => &[17, 19],
-            Self::Turn => &[19],
-            Self::River => &[],
-        }
+    fn exit_slots(self, count: usize) -> Vec<u8> {
+        [Self::Flop, Self::Turn, Self::River]
+            .into_iter()
+            .filter(|street| street.code() > self.code())
+            .flat_map(|street| street.board_slots(count))
+            .collect()
     }
 }
 
@@ -163,6 +163,10 @@ impl PreparedHand {
         self.binding
     }
 
+    pub fn player_count(&self) -> usize {
+        self.transcript.terms.player_count()
+    }
+
     pub fn hole_slots(&self, seat: u8) -> Result<[u8; 2], Error> {
         let deal_index = self
             .transcript
@@ -171,7 +175,7 @@ impl PreparedHand {
             .iter()
             .position(|&entry| entry == seat)
             .ok_or(Error::Seat)? as u8;
-        Ok([deal_index, deal_index + SEATS as u8])
+        Ok([deal_index, deal_index + self.player_count() as u8])
     }
 
     pub fn release_hole_share(
@@ -206,7 +210,8 @@ impl PreparedHand {
         {
             return Err(Error::Release);
         }
-        self.verified_owned_hole(owner, slot, others, rng).map(|(card, _)| card)
+        self.verified_owned_hole(owner, slot, others, rng)
+            .map(|(card, _)| card)
     }
 
     /// Release the owner's share only for an authenticated showdown state.
@@ -235,7 +240,7 @@ impl PreparedHand {
         others: &[HoleShare],
         rng: &mut (impl RngCore + CryptoRng),
     ) -> Result<(u8, Share), Error> {
-        if others.len() != SEATS - 1 {
+        if others.len() != self.player_count() - 1 {
             return Err(Error::ShareSet);
         }
         let purpose = Purpose::Hole(owner.seat);
@@ -263,7 +268,7 @@ impl PreparedHand {
         let state = self.protected(view)?;
         if state.phase != Phase::BoardReveal(street)
             || state.exited_at[usize::from(local.seat)].is_some()
-            || !street.board_slots().contains(&slot)
+            || !street.board_slots(self.player_count()).contains(&slot)
         {
             return Err(Error::Release);
         }
@@ -287,7 +292,7 @@ impl PreparedHand {
             return Err(Error::Release);
         }
         let shares = street
-            .exit_slots()
+            .exit_slots(self.player_count())
             .iter()
             .map(|&slot| self.make_share(local, slot, Purpose::Exit(street), rng))
             .collect::<Result<_, _>>()?;
@@ -325,10 +330,12 @@ impl PreparedHand {
         view: &impl ActivationView,
     ) -> Result<u8, Error> {
         let state = self.protected(view)?;
-        if state.phase != Phase::BoardReveal(street) || !street.board_slots().contains(&slot) {
+        if state.phase != Phase::BoardReveal(street)
+            || !street.board_slots(self.player_count()).contains(&slot)
+        {
             return Err(Error::Release);
         }
-        if packets.broadcast.len() + packets.exits.len() != SEATS {
+        if packets.broadcast.len() + packets.exits.len() != self.player_count() {
             return Err(Error::ShareSet);
         }
         let mut tokens = [None; SEATS];
@@ -359,11 +366,11 @@ impl PreparedHand {
     }
 
     fn check_exit(&self, packet: &ExitBundle) -> Result<(), Error> {
-        let slots = packet.street.exit_slots();
-        if packet.shares.len() != slots.len() || usize::from(packet.sender) >= SEATS {
+        let slots = packet.street.exit_slots(self.player_count());
+        if packet.shares.len() != slots.len() || usize::from(packet.sender) >= self.player_count() {
             return Err(Error::ShareSet);
         }
-        for (share, &slot) in packet.shares.iter().zip(slots) {
+        for (share, &slot) in packet.shares.iter().zip(&slots) {
             if share.sender != packet.sender || share.slot != slot {
                 return Err(Error::ShareSet);
             }
@@ -447,6 +454,7 @@ impl PreparedHand {
     fn open_card(&self, slot: u8, tokens: [Option<Token>; SEATS]) -> Result<u8, Error> {
         let tokens = tokens
             .into_iter()
+            .take(self.player_count())
             .collect::<Option<Vec<_>>>()
             .ok_or(Error::ShareSet)?;
         let card = self.deck.get(usize::from(slot)).ok_or(Error::Card)?;

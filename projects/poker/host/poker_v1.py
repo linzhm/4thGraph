@@ -1,4 +1,4 @@
-"""Typed host for the funded six-seat Poker v1 Forth/WASM package."""
+"""Typed host for the funded Poker v1 Forth/WASM package."""
 
 from dataclasses import dataclass, field, replace
 from enum import Enum, IntEnum
@@ -17,12 +17,15 @@ from fourthgraph.compiler.wasm import MODULE_ABI, PAGE_BYTES
 VERSION = 1
 PROFILE = b"poker-ziffle-secp256k1-six-v1"
 SEATS = 6
-_BOARD_SLOTS = ((), (13, 14, 15), (17,), (19,))
 _WITNESS = 227
 _PROOF = 131
-_BUNDLE = SEATS * _WITNESS + 1
-_GAME_SATS = 1_560_000
+_SEAT_STAKE = 260_000
 _MAX_BYTES = 16 * 1024 * 1024
+
+
+def board_slots(seat_count):
+    flop = 2 * seat_count + 1
+    return (), (flop, flop + 1, flop + 2), (flop + 4,), (flop + 6,)
 
 
 class Rejection(str, Enum):
@@ -205,7 +208,7 @@ def _context(table, opening, seat, street):
 
 
 class _Wasm:
-    def __init__(self, package):
+    def __init__(self, package, seat_count=SEATS):
         try:
             manifest = json.loads((package / "manifest.json").read_bytes())
             if manifest["schema"] != "4thgraph.forth-wasm-package/1":
@@ -228,6 +231,11 @@ class _Wasm:
                 raise ValueError("invalid WASM memory layout")
             if self._call("poker-version") != VERSION:
                 raise ValueError("unsupported Poker WASM version")
+            if "poker-configure" in self.exports:
+                if self._call("poker-configure", seat_count) != 1:
+                    raise ValueError("unsupported Poker table size")
+            elif seat_count != SEATS:
+                raise ValueError("the legacy Poker module is limited to six seats")
         except Exception as error:
             raise PokerError(Rejection.HOST_FAILURE, f"cannot load Poker WASM v1: {error}") from error
 
@@ -274,24 +282,36 @@ class _Wasm:
                 self.memory.write(self.store, bytes(out + capacity - self.base), self.base)
 
 
+def initial_state(package: Path, seats: int, hand_id: bytes) -> bytes:
+    """Build the opening game snapshot from the same Forth module used for play."""
+    _checked(len(hand_id) == 32, Rejection.INVALID_STATE, "invalid hand ID")
+    state = _Wasm(package, seats).bytes("poker-initial", hand_id, 100)
+    _checked(len(state) == 100, Rejection.HOST_FAILURE, "missing Forth opening snapshot")
+    return state
+
+
 class PokerV1:
     """The application supplies an authenticated table and one local observation per call."""
 
     def __init__(self, package: Path, table: Table):
-        self._wasm = _Wasm(package)
         self.table = table
-        groups = ((table.keys, SEATS, 33), (table.cards, 52, 33), (table.payees, SEATS, 25))
-        _checked(all(len(value) == 32 for value in (table.hand_id, table.deck, table.terms))
+        self.seats = len(table.keys)
+        self.stake = self.seats * _SEAT_STAKE
+        self._slots = board_slots(self.seats)
+        groups = ((table.keys, self.seats, 33), (table.cards, 52, 33), (table.payees, self.seats, 25))
+        _checked(2 <= self.seats <= SEATS and len(set(table.keys)) == self.seats
+                 and all(len(value) == 32 for value in (table.hand_id, table.deck, table.terms))
                  and all(len(group) == count and all(len(item) == size for item in group)
                          for group, count, size in groups)
                  and len(set(table.cards)) == 52
-                 and tuple(item.slot for item in table.board) == (13, 14, 15, 17, 19)
+                 and tuple(item.slot for item in table.board) == sum(self._slots, ())
                  and all(item.recipient is None for item in table.board)
-                 and len({item.slot for item in (*table.board, *table.holes)}) == 17
-                 and tuple(item.recipient for item in table.holes) == tuple(i // 2 for i in range(12))
+                 and len({item.slot for item in (*table.board, *table.holes)}) == 5 + 2 * self.seats
+                 and tuple(item.recipient for item in table.holes) == tuple(i // 2 for i in range(2 * self.seats))
                  and all(0 <= item.slot < 52 and len(item.ciphertext) == 66 for item in (*table.board, *table.holes))
-                 and tuple(map(len, (table.turn_proofs, table.river_proofs, table.showdown_proofs))) == (2, 2, 24),
-                 Rejection.INVALID_STATE, "unsupported six-seat profile")
+                 and tuple(map(len, (table.turn_proofs, table.river_proofs, table.showdown_proofs))) == (2, 2, 4 * self.seats),
+                 Rejection.INVALID_STATE, "invalid active table profile")
+        self._wasm = _Wasm(package, self.seats)
 
     @property
     def version(self):
@@ -299,7 +319,7 @@ class PokerV1:
 
     def _state(self, output):
         script = output.script
-        _checked(output.value == _GAME_SATS and len(script) >= 2 and script[0] == 76
+        _checked(output.value == self.stake and len(script) >= 2 and script[0] == 76
                  and script[1] in (100, 139, 140, 141) and len(script) > 2 + script[1],
                  Rejection.INVALID_STATE, "unsupported game output")
         state = script[2:2 + script[1]]
@@ -312,11 +332,12 @@ class PokerV1:
             sequence, street, phase, seat = state[132:136]
             _checked(street == len(state) - 138 and phase in (1, 2),
                      Rejection.INVALID_STATE, "unexpected postflop state")
-        _checked(phase in (0, 1, 2) and seat < SEATS and all(card < 52 for card in state[136:]),
+        _checked(phase in (0, 1, 2) and seat < self.seats and all(card < 52 for card in state[136:]),
                  Rejection.INVALID_STATE, "invalid hand stage, seat or card")
         price, *wagers = unpack("<7Q", state[44:100])
+        _checked(not any(wagers[self.seats:]), Rejection.INVALID_STATE, "inactive wager slot is nonzero")
         return HandState(self.table.hand_id, self.table.deck, sequence, Street(street), Phase(phase), seat, price,
-                         tuple(wagers), tuple(state[136:]))
+                         tuple(wagers[:self.seats]), tuple(state[136:]))
 
     def observe(self, transaction: Transaction, outpoint: Outpoint) -> ObservedGame:
         """Decode the game output selected by the caller's chain verifier."""
@@ -337,16 +358,16 @@ class PokerV1:
         _, _, flags, bounds = self._current(game, requested)
         moves = tuple(move for bit, move in enumerate(Move) if flags & (1 << bit))
         return LegalActions(moves, game.state.seat if flags & 15 else None, bounds if flags & 2 else None,
-                            _BOARD_SLOTS[game.state.street + 1] if flags & 8 else ())
+                            self._slots[game.state.street + 1] if flags & 8 else ())
 
     def release_board(self, game: ObservedGame, requested: Outpoint, slot: int,
                       cache: LocalBoardCache) -> Share:
         """Release one cached public-board share owned by this local seat."""
         _, state, flags, _ = self._current(game, requested)
-        _checked(flags & 8 and slot in _BOARD_SLOTS[game.state.street + 1],
+        _checked(flags & 8 and slot in self._slots[game.state.street + 1],
                  Rejection.EARLY_REVEAL, "that board slot is not open")
         _checked((cache.hand_id, cache.deck) == (self.table.hand_id, self.table.deck) and
-                 0 <= cache.seat < SEATS and len(cache.proofs) == 5 and all(len(p) == _PROOF for p in cache.proofs),
+                 0 <= cache.seat < self.seats and len(cache.proofs) == 5 and all(len(p) == _PROOF for p in cache.proofs),
                  Rejection.INVALID_MATERIAL, "local cache must contain five original proofs for this hand and deck")
         private = cache.hand_id + cache.deck + bytes([cache.seat])
         private += b"".join(proof.ljust(_WITNESS, b"\0") for proof in cache.proofs)
@@ -365,20 +386,23 @@ class PokerV1:
             _checked(share.outpoint == game.outpoint, Rejection.STALE_OUTPOINT, "share is from an old outpoint")
             key = share.slot, share.seat
             _checked(share.hand_id == self.table.hand_id and share.deck == self.table.deck and
-                     share.slot in slots and 0 <= share.seat < SEATS and len(share.proof) == _PROOF
+                     share.slot in slots and 0 <= share.seat < self.seats and len(share.proof) == _PROOF
                      and key not in packets, Rejection.INVALID_MATERIAL, "wrong hand, slot or duplicate share")
             packets[key] = share.proof
-        _checked(len(packets) == len(openings) * SEATS,
+        _checked(len(packets) == len(openings) * self.seats,
                  Rejection.INVALID_MATERIAL, "each card requires one proof from each seat")
         bundles = []
+        bundle_size = self.seats * _WITNESS + 1
         for opening in openings:
-            contexts = b"".join(_context(self.table, opening, seat, street) for seat in range(SEATS))
-            request = opening.ciphertext + contexts + b"".join(self.table.keys)
-            request += b"".join(packets[opening.slot, seat] for seat in range(SEATS)) + b"".join(self.table.cards)
-            result = self._wasm.bytes("poker-open", request, _BUNDLE)
+            contexts = b"".join(_context(self.table, opening, seat, street) for seat in range(self.seats))
+            proofs = b"".join(packets[opening.slot, seat] for seat in range(self.seats))
+            request = opening.ciphertext + contexts.ljust(SEATS * 32, b"\0")
+            request += b"".join(self.table.keys).ljust(SEATS * 33, b"\0")
+            request += proofs.ljust(SEATS * _PROOF, b"\0") + b"".join(self.table.cards)
+            result = self._wasm.bytes("poker-open", request, bundle_size)
             if not result:
                 raise PokerError(Rejection.INVALID_MATERIAL, "decryption proof or opened card rejected")
-            _checked(len(result) == _BUNDLE, Rejection.HOST_FAILURE, "invalid WASM opening length")
+            _checked(len(result) == bundle_size, Rejection.HOST_FAILURE, "invalid WASM opening length")
             bundles.append(OpenedCard(opening.slot, result[-1], result))
         return tuple(bundles)
 
@@ -443,7 +467,7 @@ class PokerV1:
             if action.move == Move.CALL and closing:
                 data += state + pack("<QQ", len(table.flop_atom), len(table.flop_outputs))
                 data += table.flop_atom + table.flop_outputs
-                expanded = len(table.flop_outputs) + 36 * 256 * len(table.flop_atom)
+                expanded = len(table.flop_outputs) + self.seats * 6 * 256 * len(table.flop_atom)
                 tx = self._build("close-rebet", data, expanded + 256)
             else:
                 data += pack("<Q", len(script)) + script
@@ -471,7 +495,7 @@ class PokerV1:
         if move == Move.SETTLE:
             openings, bodies = table.holes, table.showdown_proofs
         else:
-            slots = _BOARD_SLOTS[street]
+            slots = self._slots[street]
             openings = tuple(item for item in table.board if item.slot in slots)
             bodies = () if street == 1 else (table.turn_proofs if street == 2 else table.river_proofs)
         if bodies:

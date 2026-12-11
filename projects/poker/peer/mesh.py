@@ -1,4 +1,4 @@
-"""Six-seat loopback mesh with peer certificates pinned by public invitations."""
+"""Loopback mesh with peer certificates pinned by public invitations."""
 
 from datetime import datetime, timedelta, timezone
 import os
@@ -58,36 +58,36 @@ def _read_exact(conn, count):
     return buffer
 
 
-def _read_invites(path):
-    paths = [path / f"{seat}.json" for seat in range(SEATS)]
+def _read_invites(path, seats):
+    paths = [path / f"{seat}.json" for seat in range(seats)]
     deadline = monotonic() + TIMEOUT
     while not all(item.is_file() for item in paths):
         if monotonic() >= deadline:
             raise TimeoutError("public invitations did not arrive")
         sleep(0.02)
     invites = [json.loads(item.read_bytes()) for item in paths]
-    require([item["seat"] for item in invites] == list(range(SEATS)), "invalid invited seat order")
+    require([item["seat"] for item in invites] == list(range(seats)), "invalid invited seat order")
     for field in ("certificate", "identity", "port"):
-        require(len({item[field] for item in invites}) == SEATS, f"duplicate invited {field}")
+        require(len({item[field] for item in invites}) == seats, f"duplicate invited {field}")
     return invites
 
 
 class Mesh:
-    def __init__(self, seat, directory, public, identity):
+    def __init__(self, seat, seats, directory, public, identity):
         self.seat = seat
         self.peers = {}
         pem, cert_path, key_path = _certificate(seat, directory)
         with socket.socket() as listener:
             listener.settimeout(TIMEOUT)
             listener.bind(("127.0.0.1", 0))
-            listener.listen(SEATS)
+            listener.listen(seats)
             # The operator-provisioned local invitation channel carries public pins only.
             invite = public / f"{seat}.json"
             pending = invite.with_suffix(".tmp")
             pending.write_bytes(encode({"seat": seat, "port": listener.getsockname()[1],
                                         "identity": identity, "certificate": pem}))
             pending.replace(invite)
-            self.invites = _read_invites(public)
+            self.invites = _read_invites(public, seats)
             trust = "".join(item["certificate"] for item in self.invites)
             pins = {ssl.PEM_cert_to_DER_cert(item["certificate"]): item["seat"] for item in self.invites}
 
@@ -108,7 +108,7 @@ class Mesh:
                                                                     timeout=TIMEOUT))
                 require(pins.get(conn.getpeercert(binary_form=True)) == peer, "wrong invited peer certificate")
                 self.peers[peer] = conn
-            for _ in range(seat + 1, SEATS):
+            for _ in range(seat + 1, seats):
                 incoming, _ = listener.accept()
                 incoming.settimeout(TIMEOUT)
                 conn = server.wrap_socket(incoming, server_side=True)

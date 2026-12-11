@@ -20,7 +20,7 @@ from check_river import RIVER_SLOT, compile_river_layout, description_hashes, pl
 from check_sharded_flop import POLICY_BYTES, PROOF_OUTPUT_SATS
 from check_signed_private_spends import FEE, SCRIPT_EQUAL, SEATS, STAKE, Receipt, compile_forth, run_plan, source, test_key
 from check_turn import (
-    TURN_SLOT, activate_branches, board_candidate, board_proof_bindings, compile_board_proofs, funded_setup,
+    TURN_SLOT, lane_runs, activate_branches, board_candidate, board_proof_bindings, compile_board_proofs, funded_setup,
     proof_description, proof_funding, release_board, sign_board_reveal, sign_sponsor,
 )
 from replay_e02_forth import PROJECT
@@ -41,13 +41,13 @@ def showdown_defaults(payees):
     return {
         "river-proof-descriptions": bytes(64), "turn-betting-hash": bytes(32), "river-wait-hash": bytes(32),
         "showdown-proof-descriptions": bytes(768), "showdown-proof-index": b"\0",
-        "showdown-wait-hash": bytes(32), "river-betting-hash": bytes(32), "showdown-payees": b"".join(payees),
+        "showdown-wait-hash": bytes(32), "river-betting-hash": bytes(32), "showdown-payees": b"".join(payees).ljust(150, b"\0"),
     }
 
 def showdown_templates(cli, common, plan, payees, lockfile):
     defaults = showdown_defaults(payees)
     bodies, guards, descriptions = [], [], []
-    check(len(plan["hole_statements"]) == HOLES, "one statement for each allotted hole card")
+    check(len(plan["hole_statements"]) == len(payees) * 2, "one statement for each allotted hole card")
     for index, statement in enumerate(plan["hole_statements"]):
         check(statement["seat"] == index // 2, "hole statements must be grouped by recipient")
         scope = board_proof_bindings({**common, **defaults}, plan, statement, 3, recipient=statement["seat"])
@@ -59,15 +59,15 @@ def showdown_templates(cli, common, plan, payees, lockfile):
             check(body.endswith(b"\xab" + guard), "wrong hole-card verifier suffix")
             bodies.append(body)
             guards.append(guard)
-            descriptions.append(proof_description(body, atom))
-    scope["showdown-proof-descriptions"] = description_hashes(descriptions)
+            descriptions.append(proof_description(body, atom, lane_runs(len(payees), lane)))
+    scope["showdown-proof-descriptions"] = description_hashes(descriptions).ljust(768, b"\0")
     showdown = compile_forth(cli, lockfile, "live-showdown-code", scope, optimize=True)
     payment = compile_forth(cli, lockfile, "showdown-payment-guard", scope, optimize=True)
     check(showdown.endswith(b"\xab" + payment), "settlement scriptCode must be the payment guard")
     scope["showdown-wait-hash"] = sha256(showdown).digest()
     river_betting = compile_forth(cli, lockfile, "showdown-river-check-code", scope, optimize=True)
     bindings = {"showdown-proof-descriptions": scope["showdown-proof-descriptions"],
-                "showdown-proof-index": b"\0", "showdown-payees": b"".join(payees),
+                "showdown-proof-index": b"\0", "showdown-payees": b"".join(payees).ljust(150, b"\0"),
                 "showdown-wait-hash": scope["showdown-wait-hash"], "river-betting-hash": sha256(river_betting).digest()}
     return bindings, river_betting, showdown, payment, bodies, guards, descriptions, len(atom)
 

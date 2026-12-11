@@ -19,6 +19,8 @@
 
 `PokerError.code` 区分非法动作 `illegal_action`、过早放行 `early_reveal`、旧出点 `stale_outpoint`、材料不符 `invalid_material`、状态不符 `invalid_state`、候选不符 `candidate_mismatch`、Script 拒绝 `script_rejected` 和宿主失败 `host_failure`。模块损坏、WASM 陷阱或 Script 验证器不可用归为宿主失败。成功核验表示该组高度下 Script 接受。候选构造、签名和链上选择各有独立状态。
 
+可配置客户端在每个 WASM 实例中绑定当手人数，并从 Forth 获取开局状态。旧导出保留六席默认值。同一组游戏入口根据桌面实际席位构造证明资金交易和付款。[可配置直连回放](../peer/README.md)
+
 ## 复现 #405 首轮验收
 
 从仓库根目录运行[复现命令](poker-v1.en.md#reproduce-the-first-405-gate)。[回放驱动](../reference/check_poker_v1.py)使用六个本地放行实例和独立宿主。它从归档交易图选取实际输入，用 Rust 夹具准备同一测试牌堆，通过宿主接口逐笔核对待签交易、签名摘要和公开开牌材料，再验证完整交易对其实际父交易的花费。回放逐字节匹配 48 笔候选（普通过牌 31 笔、全下 17 笔），核验含 Fund 和 Activate 在内的 50 笔完整花费，并验证 629 个预期拒绝。[宿主回执](../versions/tx-actions-v1/poker-host-v1.json)记录编译器、WASM、Script 验证器和两条路径的终局出点。[原生回执](../versions/tx-actions-v1/live-showdown.json)和[原始交易归档](../versions/tx-actions-v1/live-showdown.raw.json.gz)记录各输入的高度、金额及锁定脚本。

@@ -11,6 +11,8 @@
 
 This profile uses the backend's canonical compressed point and scalar encoding with round-trip checks. Ziffle 0.1.0 includes machine-width values in its internal transcript, so this crate requires a 64-bit target. The protocol functions require a cryptographic RNG. Deterministic keys and seeds live only in the tests. Independent security review, side-channel qualification and the deployed peer transport remain open.
 
+The configurable peer uses `HandTerms::for_roster` and `Transcript::for_roster` for two to six seats. The ordered roster and its deal order bind the hand and set the number of registrations, shuffle steps, and decryption shares. The six-seat constructors retain the original transcript bytes. [Peer reproduction](../peer/README.md)
+
 ## Reproduce
 
 ```sh
@@ -34,5 +36,7 @@ Measurements are from one release build on aarch64 macOS with Rust 1.94.1. The c
 `poker-ziffle-secp256k1-six-v1` 是六人、52 张牌、六份齐备才开牌的实验 profile。底层使用 [Ziffle 0.1.0](https://docs.rs/ziffle/0.1.0/ziffle/) 的 secp256k1 Schnorr 密钥知识证明、Bayer–Groth 洗牌证明和 Chaum–Pedersen 解密份额证明。玩家用压缩 SEC1 身份公钥和低 S ECDSA 分别认证密钥和当轮洗牌，开牌秘密留在各自客户端。
 
 每个客户端按顺序验证六次洗牌和本手对应的联合公钥。其余五席通过认证私密通道把份额发给收到对应底牌的牌手，该牌手在本地补上自己的第六份。翻牌、转牌和河牌分别检查对应牌位的六份材料，可复用已生效弃牌交易公开的份额。弃牌提交当时仍需要的公共牌位份额，恢复期间每次发送份额都重新核对受保护状态。资金出点、链状态及弃牌与份额释放的原子执行由 #405 接线。客户端仍需核对实际链状态和发送时的权限。
+
+可配置客户端通过 `HandTerms::for_roster` 和 `Transcript::for_roster` 接受 2–6 席。有序席位和发牌顺序绑定手牌，并确定注册、洗牌和解密门槛。原六席构造器保留既有 transcript 字节。[直连复现](../peer/README.md)
 
 依照上面的命令可离线复验。夹具独立解密并检查完整 52 张牌，验证六席底牌、五张公共牌、各街退出包，及错初始牌堆、非规范值、错位置、旧手和保护失效等拒绝路径。证明尺寸和出证／验算测量见上表。该实现仍待独立安全审查和侧信道评估。

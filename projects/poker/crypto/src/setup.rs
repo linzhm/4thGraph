@@ -16,12 +16,11 @@ const MAX_SHUFFLE_PROOF: usize = 16_384;
 pub struct HandTerms {
     pub(crate) commitment: Hash,
     pub(crate) hand_id: Hash,
-    pub(crate) identities: [VerifyingKey; SEATS],
-    pub(crate) deal_order: [u8; SEATS],
+    pub(crate) identities: Vec<VerifyingKey>,
+    pub(crate) deal_order: Vec<u8>,
 }
 
 impl HandTerms {
-    /// Roster order fixes shuffle turns. Deal order separately fixes hole slots.
     pub fn new(
         network: Hash,
         hand_id: Hash,
@@ -29,9 +28,22 @@ impl HandTerms {
         roster: [Identity; SEATS],
         deal_order: [u8; SEATS],
     ) -> Result<Self, Error> {
-        let mut ordered_seats = deal_order;
+        Self::for_roster(network, hand_id, rules, &roster, &deal_order)
+    }
+
+    /// Roster order fixes shuffle turns. Deal order separately fixes hole slots.
+    pub fn for_roster(
+        network: Hash,
+        hand_id: Hash,
+        rules: Hash,
+        roster: &[Identity],
+        deal_order: &[u8],
+    ) -> Result<Self, Error> {
+        let count = roster.len();
+        let mut ordered_seats = deal_order.to_vec();
         ordered_seats.sort_unstable();
-        if ordered_seats != [0, 1, 2, 3, 4, 5]
+        if !(2..=SEATS).contains(&count)
+            || ordered_seats.into_iter().ne(0..count as u8)
             || roster
                 .iter()
                 .enumerate()
@@ -47,12 +59,16 @@ impl HandTerms {
         Ok(Self {
             commitment: digest(
                 b"terms",
-                &[&network, &hand_id, &rules, roster_bytes, &deal_order],
+                &[&network, &hand_id, &rules, roster_bytes, deal_order],
             ),
             hand_id,
-            identities: keys.try_into().map_err(|_| Error::Terms)?,
-            deal_order,
+            identities: keys,
+            deal_order: deal_order.to_vec(),
         })
+    }
+
+    pub fn player_count(&self) -> usize {
+        self.identities.len()
     }
 
     pub fn commitment(&self) -> Hash {
@@ -125,8 +141,8 @@ pub struct ShuffleStep {
 pub struct Transcript {
     pub(crate) terms: HandTerms,
     pub(crate) shuffle: Shuffle<CARDS>,
-    pub(crate) keys: [Verified<PublicKey>; SEATS],
-    public_keys: [Vec<u8>; SEATS],
+    pub(crate) keys: Vec<Verified<PublicKey>>,
+    public_keys: Vec<Vec<u8>>,
     aggregate_key: AggregatePublicKey,
     roster_commitment: Hash,
     round: u8,
@@ -136,9 +152,16 @@ pub struct Transcript {
 }
 
 impl Transcript {
-    /// Verify all six authenticated registrations before accepting any shuffle.
     pub fn new(terms: HandTerms, registrations: &[Registration; SEATS]) -> Result<Self, Error> {
-        let mut keys = Vec::with_capacity(SEATS);
+        Self::for_roster(terms, registrations)
+    }
+
+    /// Verify every active seat's authenticated registration before accepting any shuffle.
+    pub fn for_roster(terms: HandTerms, registrations: &[Registration]) -> Result<Self, Error> {
+        if registrations.len() != terms.player_count() {
+            return Err(Error::Terms);
+        }
+        let mut keys = Vec::with_capacity(registrations.len());
         for (seat, registration) in registrations.iter().enumerate() {
             let public = &registration.public_key;
             check_point(public)?;
@@ -165,7 +188,10 @@ impl Transcript {
         let aggregate_key = AggregatePublicKey::new(&keys);
         let aggregate_bytes = encode(&aggregate_key);
         check_point(&aggregate_bytes)?;
-        let public_keys = std::array::from_fn(|i| registrations[i].public_key.clone());
+        let public_keys: Vec<_> = registrations
+            .iter()
+            .map(|item| item.public_key.clone())
+            .collect();
         let key_bytes = public_keys.concat();
         let roster_commitment = digest(
             b"joint-key",
@@ -174,7 +200,7 @@ impl Transcript {
         Ok(Self {
             terms,
             shuffle: Shuffle::default(),
-            keys: keys.try_into().map_err(|_| Error::Key)?,
+            keys,
             public_keys,
             aggregate_key,
             roster_commitment,
@@ -192,7 +218,7 @@ impl Transcript {
         sign: impl FnOnce(&Hash) -> Result<SignatureBytes, Error>,
     ) -> Result<ShuffleStep, Error> {
         self.check_local(local)?;
-        if local.seat != self.round || usize::from(self.round) >= SEATS {
+        if local.seat != self.round || usize::from(self.round) >= self.terms.player_count() {
             return Err(Error::ShuffleOrder);
         }
         let context = self.shuffle_context();
@@ -218,7 +244,7 @@ impl Transcript {
 
     /// Observe the same ordered proof chain on every peer.
     pub fn apply(&mut self, step: &ShuffleStep) -> Result<(), Error> {
-        if step.shuffler != self.round || usize::from(self.round) >= SEATS {
+        if step.shuffler != self.round || usize::from(self.round) >= self.terms.player_count() {
             return Err(Error::ShuffleOrder);
         }
         let _ = encrypted_deck(&step.encrypted_deck)?;
@@ -248,7 +274,7 @@ impl Transcript {
     }
 
     pub fn prepare(self) -> Result<PreparedHand, Error> {
-        if usize::from(self.round) != SEATS {
+        if usize::from(self.round) != self.terms.player_count() {
             return Err(Error::IncompleteShuffle);
         }
         let ciphertexts = encrypted_deck(&self.deck_wire)?;
@@ -290,6 +316,75 @@ mod tests {
     use rand::{SeedableRng, rngs::StdRng};
 
     use super::*;
+
+    #[test]
+    fn active_roster_rejects_missing_duplicate_and_cross_size_records() {
+        let signers: [SigningKey; 3] =
+            std::array::from_fn(|seat| SigningKey::from_slice(&[seat as u8 + 10; 32]).unwrap());
+        let roster: [Identity; 3] = std::array::from_fn(|seat| {
+            signers[seat]
+                .verifying_key()
+                .to_encoded_point(true)
+                .as_bytes()
+                .try_into()
+                .unwrap()
+        });
+        let terms = |count| {
+            let order = (1..count as u8)
+                .chain(std::iter::once(0))
+                .collect::<Vec<_>>();
+            HandTerms::for_roster([1; 32], [2; 32], [3; 32], &roster[..count], &order).unwrap()
+        };
+        let sign = |seat: usize, hash: &Hash| {
+            let signature: Signature = signers[seat].sign_prehash(hash).unwrap();
+            Ok(signature.to_bytes().into())
+        };
+        let mut rng = StdRng::from_seed([83; 32]);
+        let mut local = |count| {
+            let table = terms(count);
+            (0..count)
+                .map(|seat| {
+                    make_key(&table, seat as u8, &mut rng, |hash| sign(seat, hash)).unwrap()
+                })
+                .unzip::<_, _, Vec<_>, Vec<_>>()
+        };
+        let (_two_keys, mut two) = local(2);
+        let (three_keys, three) = local(3);
+        assert_ne!(terms(2).commitment(), terms(3).commitment());
+        assert_eq!(
+            Transcript::for_roster(terms(2), &two[..1]).err(),
+            Some(Error::Terms)
+        );
+        assert_eq!(
+            Transcript::for_roster(terms(2), &three).err(),
+            Some(Error::Terms)
+        );
+        assert_eq!(
+            HandTerms::for_roster([1; 32], [2; 32], [3; 32], &[roster[0], roster[0]], &[1, 0])
+                .err(),
+            Some(Error::Terms)
+        );
+        assert_eq!(
+            HandTerms::for_roster([1; 32], [2; 32], [3; 32], &roster[..2], &[0, 0]).err(),
+            Some(Error::Terms)
+        );
+        assert_eq!(
+            Transcript::for_roster(terms(2), &[two[0].clone(), two[0].clone()]).err(),
+            Some(Error::Key)
+        );
+        let mut small = Transcript::for_roster(terms(2), &two).unwrap();
+        two[0] = three[0].clone();
+        assert_eq!(
+            Transcript::for_roster(terms(2), &two).err(),
+            Some(Error::IdentitySignature)
+        );
+        let bigger = Transcript::for_roster(terms(3), &three).unwrap();
+        let step = bigger
+            .propose(&three_keys[0], &mut rng, |hash| sign(0, hash))
+            .unwrap();
+        assert_eq!(small.apply(&step), Err(Error::IdentitySignature));
+        assert_eq!(small.round, 0);
+    }
 
     #[test]
     fn authenticated_proof_for_a_different_initial_deck_is_rejected() {

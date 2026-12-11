@@ -19,6 +19,8 @@ The [Poker Forth module](../forth/poker-v1.fth) builds with the existing `4thgra
 
 `PokerError.code` distinguishes `illegal_action`, `early_reveal`, `stale_outpoint`, `invalid_material`, `invalid_state`, `candidate_mismatch`, `script_rejected` and `host_failure`. A malformed package, WASM trap or unavailable Script verifier returns `host_failure`. A successful spend check establishes Script acceptance at the supplied heights. Candidate construction, signing and chain selection are separate stages.
 
+The configurable peer host binds the active count once per WASM instance and obtains its opening state from Forth. The package retains the six-seat default for legacy direct exports. The same game entry points use the table’s actual seats through proof funding and payout. [Configurable peer replay](../peer/README.md)
+
 ## Reproduce the first #405 gate
 
 From the repository root, with Rust 1.94.1, Python 3.12 and `uv`

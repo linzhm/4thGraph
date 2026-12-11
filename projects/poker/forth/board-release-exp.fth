@@ -1,3 +1,5 @@
+REQUIRE poker-seats-action.fth
+
 \ Offline client release gate for the existing funded #405 layout.
 \ The local observer supplies the current accepted game output, never peer bytes.
 \ Cache: hand[32], deck[32], seat[1], witnesses[5][227], ordered by 13,14,15,17,19.
@@ -13,9 +15,10 @@
     0 length 0 do a i + c@ b i + c@ xor or loop 0= ;
 
 : board-slot-index ( slot -- index )
-    dup 13 >= over 15 <= and if 13 - exit then
-    dup 17 = if drop 3 exit then
-    19 = if 4 else -1 then ;
+    poker-hole-count 1+ -
+    dup 0 >= over 2 <= and if exit then
+    dup 4 = if drop 3 exit then
+    6 = if 4 else -1 then ;
 
 : board-waiting ( state length index -- flag ) { state length index -- }
     index 3 < if
@@ -33,7 +36,7 @@
     output board-packet-size erase
 
     request c@ board-slot-index to index
-    index 0 < cache 64 + c@ 6 >= or if 0 exit then
+    index 0 < cache 64 + c@ poker-seats >= or if 0 exit then
     request 1+ c@ to length
     request 106 + to state
     state length index board-waiting 0= if 0 exit then

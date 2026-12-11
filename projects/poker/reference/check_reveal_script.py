@@ -46,11 +46,11 @@ def bindings(vector, statement, *, slot_override=None, street=1, recipient=None)
     terms, deck = bytes.fromhex(vector["terms"]), bytes.fromhex(vector["deck"])
     purpose = bytes([1, street]) if recipient is None else bytes([0, recipient])
     contexts = [field_digest(b"decryption-share", terms, deck, bytes([seat, slot]), purpose, cipher)
-                for seat in range(SEATS)]
+                for seat in range(len(vector["public_keys"]))]
     keys = [bytes.fromhex(key) for key in vector["public_keys"]]
-    result = {"reveal-context": contexts[0], "reveal-board-contexts": b"".join(contexts),
-              "reveal-board-keys": b"".join(keys),
-              "reveal-board-keys-xy": b"".join(coord.to_bytes(32, "big") for key in keys for coord in affine(key)),
+    result = {"reveal-context": contexts[0], "reveal-board-contexts": b"".join(contexts).ljust(SEATS * 32, b"\0"),
+              "reveal-board-keys": b"".join(keys).ljust(SEATS * 33, b"\0"),
+              "reveal-board-keys-xy": b"".join(coord.to_bytes(32, "big") for key in keys for coord in affine(key)).ljust(SEATS * 64, b"\0"),
               "reveal-card-points": b"".join(coord.to_bytes(32, "little") for card in vector["card_encodings"]
                                                for coord in affine(bytes.fromhex(card)))}
     for name, compressed in (("key", keys[0]), ("c1", cipher[:33]), ("c2", cipher[33:])):
@@ -72,7 +72,7 @@ def main():
 
     anchor = source("public reveal transcript fixture", 6_000, b"\x51")
     vector = run_plan(args.planner.resolve(), {"fund_txid": anchor.txid(), "reveal_vectors": True,
-                      "payout_scripts": [p2pkh(test_key(10 + seat)).hex() for seat in range(SEATS)]})
+                      "payout_scripts": [p2pkh(test_key(10 + seat)).hex() for seat in range(len(vector["public_keys"]))]})
     sample, independent, wrong_slot = vector["samples"]
     check(sample["shares"][0]["proof"] != independent["shares"][0]["proof"], "proof nonce must change")
     filename = "indexed-reveal-proof.fth" if args.indexed_loop else "reveal-proof.fth"

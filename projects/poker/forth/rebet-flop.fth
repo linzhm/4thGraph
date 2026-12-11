@@ -31,7 +31,7 @@ REQUIRE sibling-flop.fth
     rebet-fields
     op-3 op-pick 0 32 poker-read-bytes
     4 script-pick-depth 32 1 poker-read-bytes script-le-unsigned op-1add op-1 op-num2bin op-cat
-    4 script-pick-depth 34 1 poker-read-bytes script-le-unsigned op-1add op-6 op-mod
+    4 script-pick-depth 34 1 poker-read-bytes script-le-unsigned op-1add poker-table-seats bsv-num op-mod
     op-2 op-pick script-le-unsigned op-over op-numequal op-if
         op-drop bytes-hex 0201 bsv-push
     op-else
@@ -68,7 +68,7 @@ REQUIRE sibling-flop.fth
 
 bsv-effect: preflop-rebet-code -- script ;
 : preflop-rebet-code
-    bsv-empty bsv-empty flop-expand-output-description preflop-rebet-with-description ;
+    bsv-empty bsv-empty flop-expand-table-description preflop-rebet-with-description ;
 
 bsv-effect: preflop-rebet-lock -- script ;
 : preflop-rebet-lock

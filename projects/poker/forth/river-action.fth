@@ -7,7 +7,7 @@ REQUIRE turn-action.fth
     actor 0= if
         2 target 134 + c! 1 target 135 + c!
     else
-        actor 1+ 6 mod target 135 + c!
+        actor 1+ poker-seats mod target 135 + c!
     then ;
 
 : turn-check-sized ( request output length -- size ) { request output length | state actor next-code code-size -- }
@@ -16,7 +16,7 @@ REQUIRE turn-action.fth
     request request-head + 2 + to state
     state 132 + c@ 127 >= state 133 + c@ 2 <> or state 134 + c@ 1 <> or if 0 exit then
     state 135 + c@ to actor
-    actor 6 >= if 0 exit then
+    actor poker-seats >= if 0 exit then
     request request-head + length + to next-code
     next-code @ to code-size
     next-code 8 + to next-code
@@ -43,8 +43,8 @@ REQUIRE turn-action.fth
 
 \ River request uses the Turn layout with one more byte in the prior board state.
 284 constant river-bundle-at
-1647 constant river-code-length-at
-1655 constant river-code-at
+: river-code-length-at ( -- offset ) river-bundle-at poker-bundle-size + ;
+: river-code-at ( -- offset ) river-code-length-at 8 + ;
 324 constant river-lock-code-at
 
 : write-river-state ( state bundle code size target -- ) { state bundle code size target -- }
@@ -55,7 +55,7 @@ REQUIRE turn-action.fth
     state 44 + @ 10000 = if 2 else 1 then target 136 + c!
     1 target 137 + c!
     state 136 + target 138 + 4 move
-    bundle 1362 + c@ target 142 + c!
+    bundle poker-bundle-size 1- + c@ target 142 + c!
     code target 143 + size move ;
 
 : write-river-transaction ( request output size -- size ) { request output size | bundle commitment length -- }
@@ -66,12 +66,12 @@ REQUIRE turn-action.fth
     2 output c! 4 output 4 + c!
     request 1- output 4 receive-shards
     2 output 169 + c!
-    1560000 output 170 + !
+    poker-stake output 170 + !
     253 output 178 + c! size 143 + output 179 + turn-u16!
     request turn-state-at + bundle request river-code-at + size output 181 + write-river-state
     36 commitment 8 + c! 106 commitment 10 + c! 33 commitment 11 + c!
-    bundle 1362 + c@ commitment 12 + c!
-    bundle 1363 commitment 13 + poker-sha256
+    bundle poker-bundle-size 1- + c@ commitment 12 + c!
+    bundle poker-bundle-size commitment 13 + poker-sha256
     length ;
 
 : reveal-river ( request output -- size ) { request output | state size -- }

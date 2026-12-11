@@ -36,11 +36,11 @@ REQUIRE rebet-action.fth
     request input-base < request memory-size turn-proof-head - > or if 0 exit then
     request output request 72 + @ request 80 + @ prepare-turn-sized ;
 
-\ Turn request: 4 outpoints (144), flop state (139), bundle (1363), handoff length (8), code.
+\ Turn request: 4 outpoints (144), flop state (139), bundle for the active table, handoff length (8), code.
 144 constant turn-state-at
 283 constant turn-bundle-at
-1646 constant turn-code-length-at
-1654 constant turn-code-at
+: turn-code-length-at ( -- offset ) turn-bundle-at poker-bundle-size + ;
+: turn-code-at ( -- offset ) turn-code-length-at 8 + ;
 323 constant turn-lock-code-at
 
 : write-turn-state ( state bundle code size target -- ) { state bundle code size target -- }
@@ -51,7 +51,7 @@ REQUIRE rebet-action.fth
     state 44 + @ 10000 = if 2 else 1 then target 136 + c!
     1 target 137 + c!
     state 136 + target 138 + 3 move
-    bundle 1362 + c@ target 141 + c!
+    bundle poker-bundle-size 1- + c@ target 141 + c!
     code target 142 + size move ;
 
 : write-turn-transaction ( request output size -- size ) { request output size | bundle commitment length -- }
@@ -62,12 +62,12 @@ REQUIRE rebet-action.fth
     2 output c! 4 output 4 + c!
     request 1- output 4 receive-shards
     2 output 169 + c!
-    1560000 output 170 + !
+    poker-stake output 170 + !
     253 output 178 + c! size 142 + output 179 + turn-u16!
     request turn-state-at + bundle request turn-code-at + size output 181 + write-turn-state
     36 commitment 8 + c! 106 commitment 10 + c! 33 commitment 11 + c!
-    bundle 1362 + c@ commitment 12 + c!
-    bundle 1363 commitment 13 + poker-sha256
+    bundle poker-bundle-size 1- + c@ commitment 12 + c!
+    bundle poker-bundle-size commitment 13 + poker-sha256
     length ;
 
 : reveal-turn ( request output -- size ) { request output | state size -- }

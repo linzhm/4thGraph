@@ -3,7 +3,7 @@ REQUIRE sharded-flop-action.fth
 \ Request: game and fee outpoints (72), prior game state (100), atom length
 \ and description length (8 each), then the atom and described output bytes.
 188 constant call-prepare-head
-37 constant call-prepare-literals
+: call-prepare-literals ( -- count ) poker-seats 6 * 1+ ;
 
 : call-piece-size ( cursor -- size ) { cursor -- }
     cursor c@ cursor 1+ c@ 8 lshift or

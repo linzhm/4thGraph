@@ -7,16 +7,16 @@ REQUIRE sibling-flop-action.fth
 
 : full-bet? ( total state -- ok ) { total state | price extra -- }
     state 44 + @ to price total price - to extra
-    state 33 + c@ 2 >= state 34 + c@ 6 >= or state 32 + c@ 119 >= or if 0 exit then
+    state 33 + c@ 2 >= state 34 + c@ poker-seats >= or state 32 + c@ 119 >= or if 0 exit then
     total 10000 > total state 34 + c@ 8 * state 52 + + @ <= or if 0 exit then
     extra 0= if state 33 + c@ 1 = else extra state 36 + @ >= then ;
 
 : closes-preflop? ( total state -- ok ) { total state -- }
-    total state 44 + @ = state 34 + c@ 1+ 6 mod state 35 + c@ = and ;
+    total state 44 + @ = state 34 + c@ 1+ poker-seats mod state 35 + c@ = and ;
 
 : write-rebet-state ( total state target -- ) { total state target | actor next -- }
     state 34 + c@ to actor
-    actor 1+ 6 mod to next
+    actor 1+ poker-seats mod to next
     state target 100 move
     total target 52 + actor 8 * + !
     total state 44 + @ > if
@@ -66,7 +66,7 @@ REQUIRE sibling-flop-action.fth
 
 : rebet-close-sized ( request output atom-size description-size -- size )
     { request output atom-size description-size | serialized -- }
-    atom-size 1 < atom-size 500 > or description-size 148 < or description-size 500000 > or if 0 exit then
+    atom-size 1 < atom-size 500 > or description-size call-prepare-literals 4 * < or description-size 500000 > or if 0 exit then
     request call-prepare-head + atom-size + description-size + memory-size >
     output request call-prepare-head + atom-size + description-size + < or if 0 exit then
     description-size call-prepare-literals 4 * - atom-size call-prepare-literals 1- * 256 * + to serialized
@@ -97,10 +97,10 @@ REQUIRE sibling-flop-action.fth
 : check-rebet-flop ( request output -- size ) { request output | size -- }
     request output flop-check to size
     size if
-        output 233 + c@ output 133 + c@ 7 + = if
+        output 233 + c@ output 133 + c@ poker-seats 1+ + = if
             2 output 235 + c! 1 output 236 + c!
         else
-            1 output 235 + c! request 217 + c@ 1+ 6 mod output 236 + c!
+            1 output 235 + c! request 217 + c@ 1+ poker-seats mod output 236 + c!
         then
     then size ;
 

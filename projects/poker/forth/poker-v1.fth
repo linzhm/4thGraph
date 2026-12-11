@@ -31,7 +31,7 @@ REQUIRE reveal-checksig-witness.fth
     state 134 + c@ 2 = if
         length 141 = if 16 else 8 then state 44 + @ 10000 = 64 and or exit
     then
-    state 134 + c@ 1 = state 135 + c@ 6 < and state 132 + c@ 127 < and
+    state 134 + c@ 1 = state 135 + c@ poker-seats < and state 132 + c@ 127 < and
     if 4 state 135 + c@ 0= 32 and or else 0 then ;
 
 \ The request encodes the public ciphertext, six contexts and keys in seat
@@ -41,7 +41,6 @@ REQUIRE reveal-checksig-witness.fth
 456 constant poker-open-proofs
 1242 constant poker-open-cards
 2958 constant poker-open-size
-1363 constant poker-bundle-size
 create poker-open-point 64 allot
 create poker-open-statement 98 allot
 
@@ -56,7 +55,7 @@ create poker-open-statement 98 allot
 : poker-open-shares ( request output -- card ) { request output | proof lane -- }
     request 33 + poker-open-point rw-decode-arkworks 0= if -1 exit then
     request poker-open-statement 65 + 33 move
-    6 0 do
+    poker-seats 0 do
         request poker-open-contexts + i 32 * + poker-open-statement 32 move
         request poker-open-keys + i 33 * + poker-open-statement 32 + 33 move
         request poker-open-proofs + i 131 * + to proof
@@ -81,6 +80,20 @@ create poker-open-statement 98 allot
     request input-base < request memory-size 8 - > or if 0 exit then
     request @ request 8 + output ordinary-rebet ;
 
+\ Button zero. At heads-up the button posts the small blind and acts first preflop.
+: poker-initial ( hand output -- size ) { hand output | small big -- }
+    hand input-base < hand memory-size 32 - > or
+    output hand 32 + < or output memory-size 100 - > or if 0 exit then
+    output 100 erase hand output 32 move
+    poker-seats 2 = if 0 else 1 then to small
+    small 1+ to big
+    big 1+ poker-seats mod output 34 + c!
+    255 output 35 + c! 2000 output 36 + ! 2000 output 44 + !
+    1000 output 52 + small 8 * + ! 2000 output 52 + big 8 * + !
+    100 ;
+
+export poker-configure
+export poker-initial
 export poker-wager
 export poker-version
 export poker-actions

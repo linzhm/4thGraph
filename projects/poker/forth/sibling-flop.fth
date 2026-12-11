@@ -1,6 +1,9 @@
 REQUIRE sharded-flop.fth
 REQUIRE flop-output-description.fth
 
+: flop-expand-table-description ( script -- script )
+    flop-output-description-hash poker-table-seats 6 * poker-expand-description ;
+
 : flop-assert-sibling-inputs ( script cell -- script ) { code index }
     ( Fee outpoint, authenticated preimage -> nothing. )
     code op-over op-size 36 bsv-num op-numequalverify op-drop
@@ -20,7 +23,7 @@ bsv-effect: flop-sibling-shard-lock -- script ;
     ( Preimage, fee outpoint, serialized outputs, proof bundle. )
     bsv-empty op-depth op-4 op-numequalverify
     op-3 op-roll op-toaltstack op-2 op-roll op-toaltstack op-swap op-toaltstack
-    shard-card shard-index 6 shard-width / mod shard-width * flop-shard-card
+    shard-card shard-index 2 mod poker-lane-card
     op-fromaltstack op-0 op-fromaltstack op-fromaltstack
     op-codeseparator flop-sibling-shard-guard bsv-cat-code ;
 
@@ -47,7 +50,7 @@ bsv-effect: preflop-sibling-lock -- script ;
         op-depth op-6 op-numequalverify
         op-swap op-toaltstack op-swap preflop-authorize
         op-3 op-pick poker-preimage-check poker-check-game-and-fee preflop-next-state
-        op-fromaltstack flop-expand-output-description flop-write-prepared-state
+        op-fromaltstack flop-expand-table-description flop-write-prepared-state
         op-hash256 flop-assert-output-hash
     op-else
         op-depth op-5 op-numequalverify

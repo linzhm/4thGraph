@@ -1,3 +1,5 @@
+REQUIRE poker-seats-action.fth
+
 \ Request: game and fee outpoints (72), lock length (8), actual lock bytes.
 \ Output: canonical unsigned BSV candidate spending both outpoints.
 80 constant request-head
@@ -15,7 +17,7 @@
     255 output 83 + c! 255 output 84 + c!
     255 output 85 + c! 255 output 86 + c!
     1 output 87 + c!
-    1560000 output output-start + !
+    poker-stake output output-start + !
     253 output 96 + c!
     length 255 and output 97 + c!
     length 8 rshift output 98 + c! ;
@@ -27,7 +29,7 @@
     state 32 + c@ 6 = if
         2 state 33 + c! 1 state 34 + c!
     else
-        1 state 33 + c! state 34 + c@ 1+ 6 mod state 34 + c!
+        1 state 33 + c! state 34 + c@ 1+ poker-seats mod state 34 + c!
     then
     3 state 35 + c! ;
 
@@ -39,7 +41,7 @@
     candidate-head length + ;
 
 : choose-bet ( total phase request output length state -- length ) { total phase request output length state -- }
-    state 33 + c@ phase <> state 34 + c@ 6 >= or if 0 exit then
+    state 33 + c@ phase <> state 34 + c@ poker-seats >= or if 0 exit then
     phase 0 = if
         total 4000 < total 10000 > or if 0 exit then
     else

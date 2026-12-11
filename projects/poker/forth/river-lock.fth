@@ -18,7 +18,7 @@ bsv-effect: river-wait-code -- script ;
     op-over 135 1 poker-read-bytes script-le-unsigned op-dup op-0 op-numequal op-if
         op-drop street 1 cell>le-bytes bytes-hex 0201 bytes-cat bsv-push
     op-else
-        op-1add op-6 op-mod op-1 op-num2bin street 1 cell>le-bytes bytes-hex 01 bytes-cat bsv-push op-swap op-cat
+        op-1add poker-table-seats bsv-num op-mod op-1 op-num2bin street 1 cell>le-bytes bytes-hex 01 bytes-cat bsv-push op-swap op-cat
     op-endif
     op-cat op-swap 136 cards poker-read-bytes op-cat ;
 

@@ -10,9 +10,8 @@ use mosaic_poker_rules::{
     FundingOutpoint, HandTerms, Network, Participant, RULES_PROFILE, SignedHand, Terms,
 };
 use poker_privacy::{
-    ActivationView, Error, Hash, HoleShare, Identity, LocalKey, Phase, PreparedHand,
-    ProtectedState, Registration, SEATS, Share, ShuffleStep, SignatureBytes, Street, Transcript,
-    make_key,
+    ActivationView, Error, Hash, HoleShare, LocalKey, Phase, PreparedHand, ProtectedState,
+    Registration, SEATS, Share, ShuffleStep, SignatureBytes, Street, Transcript, make_key,
 };
 use rand::{
     SeedableRng,
@@ -140,7 +139,7 @@ enum Request {
         nonce: String,
     },
     Start {
-        registrations: [RegistrationWire; SEATS],
+        registrations: Vec<RegistrationWire>,
     },
     Propose,
     Apply {
@@ -238,9 +237,10 @@ impl Player {
             .iter()
             .map(|item| fixed::<33>(&item.identity_key))
             .collect::<Result<Vec<_>>>()?;
-        let identities: [Identity; SEATS] = identities
-            .try_into()
-            .map_err(|_| "require six identities")?;
+        let count = identities.len();
+        if !(2..=SEATS).contains(&count) || usize::from(self.seat) >= count {
+            return Err("seat or active table size is invalid".into());
+        }
         if identities[usize::from(self.seat)]
             != self
                 .identity
@@ -254,9 +254,9 @@ impl Player {
             button: 0,
             small_blind: 1_000,
             big_blind: 2_000,
-            buy_ins: vec![10_000; SEATS],
-            bonds: vec![250_000; SEATS],
-            fee_reserves: vec![0; SEATS],
+            buy_ins: vec![10_000; count],
+            bonds: vec![250_000; count],
+            fee_reserves: vec![0; count],
         };
         let rules = Sha256::digest(serde_json::to_vec(&terms)?).into();
         let signed = SignedHand::open(HandTerms {
@@ -275,15 +275,22 @@ impl Player {
         })?;
         let hand_id = fixed(signed.hand_id())?;
         let network = Sha256::digest(b"poker-406-regtest-fixture").into();
-        let privacy =
-            poker_privacy::HandTerms::new(network, hand_id, rules, identities, [1, 2, 3, 4, 5, 0])?;
+        let privacy = poker_privacy::HandTerms::for_roster(
+            network,
+            hand_id,
+            rules,
+            &identities,
+            &(1..count as u8)
+                .chain(std::iter::once(0))
+                .collect::<Vec<_>>(),
+        )?;
         let (local, registration) = make_key(&privacy, self.seat, &mut OsRng, |hash| {
             ident_sign(&self.identity, hash)
         })?;
         self.terms = Some(privacy);
         self.local = Some(local);
         Ok(
-            json!({"hand_id": signed.hand_id(), "initial": signed.state(), "registration": RegistrationWire::from(&registration)}),
+            json!({"hand_id": signed.hand_id(), "registration": RegistrationWire::from(&registration)}),
         )
     }
 
@@ -298,7 +305,7 @@ impl Player {
             json!({"slot": slot, "ciphertext": hex::encode(&self.deck[start..start + 66])})
         };
         let mut holes = Vec::new();
-        for seat in 0..SEATS as u8 {
+        for seat in 0..hand.player_count() as u8 {
             for slot in hand.hole_slots(seat)? {
                 let mut item = statement(slot);
                 item["seat"] = json!(seat);
@@ -306,10 +313,11 @@ impl Player {
             }
         }
         let binding = hand.activation_binding();
+        let flop = hand.player_count() as u8 * 2 + 1;
         let result = json!({"hand_id": hex::encode(binding.hand_id), "terms": hex::encode(binding.terms),
                             "deck": hex::encode(binding.deck), "public_keys": self.public_keys,
-                            "card_encodings": card_table(), "statements": ([13, 14, 15].map(statement)),
-                            "turn_statement": statement(17), "river_statement": statement(19),
+                            "card_encodings": card_table(), "statements": ([flop, flop + 1, flop + 2].map(statement)),
+                            "turn_statement": statement(flop + 4), "river_statement": statement(flop + 6),
                             "hole_statements": holes});
         self.hand = Some(hand);
         Ok(result)
@@ -332,7 +340,7 @@ impl Player {
             })
             .collect::<Result<Vec<_>>>()?;
         let slots = hand.hole_slots(self.seat)?;
-        if packets.len() != 2 * (SEATS - 1)
+        if packets.len() != 2 * (hand.player_count() - 1)
             || packets.iter().any(|p| !slots.contains(&p.share.slot))
         {
             return Err("expected five private shares for each owned slot".into());
@@ -373,16 +381,13 @@ impl Player {
                     .into_iter()
                     .map(Registration::try_from)
                     .collect::<Result<Vec<_>>>()?;
-                let registrations: [Registration; SEATS] = registrations
-                    .try_into()
-                    .map_err(|_| "require six registrations")?;
                 let terms = self.terms.take().ok_or("seat not registered")?;
-                self.transcript = Some(Transcript::new(terms, &registrations)?);
+                self.transcript = Some(Transcript::for_roster(terms, &registrations)?);
                 self.public_keys = registrations
                     .iter()
                     .map(|item| hex::encode(&item.public_key))
                     .collect();
-                Ok(json!(SEATS))
+                Ok(json!(registrations.len()))
             }
             Request::Propose => {
                 let transcript = self.transcript.as_ref().ok_or("shuffle not initialized")?;

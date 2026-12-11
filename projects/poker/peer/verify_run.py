@@ -7,10 +7,12 @@ from hashlib import sha256
 import json
 from pathlib import Path
 from statistics import median
+from struct import unpack_from
 
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
 from fourthgraph.bsv.transaction import Transaction
 
+from funded import fixture_funding
 from mesh import SEATS, encode, require
 
 
@@ -22,60 +24,86 @@ def read_json(path):
 
 
 def verify_observers(workspace, summary):
-    dirs = [workspace / f"seat-{seat}" for seat in range(SEATS)]
-    roster = [read_json(workspace / f"invitations/{seat}.json") for seat in range(SEATS)]
-    require(len({item["identity"] for item in roster}) == SEATS, "seats did not use distinct identities")
+    seats = summary["players_agreed"]
+    require(type(seats) is int and 2 <= seats <= SEATS, "invalid observed table size")
+    require({path.name for path in (workspace / "invitations").glob("*.json")} ==
+            {f"{seat}.json" for seat in range(seats)}, "missing or additional public invitation")
+    dirs = [workspace / f"seat-{seat}" for seat in range(seats)]
+    roster = [read_json(workspace / f"invitations/{seat}.json") for seat in range(seats)]
+    require(len({item["identity"] for item in roster}) == seats, "seats did not use distinct identities")
     anchor = (dirs[0] / "public-transcript.json").read_bytes()
     transcript = json.loads(anchor)
     terms = transcript["invitation"].copy()
     table = terms.pop("table")
-    require(terms["player_count"] == SEATS and terms["seat_order"] == list(range(SEATS)) and
+    require(terms["player_count"] == seats and terms["seat_order"] == list(range(seats)) and
             [item["identity_key"] for item in terms["roster"]] == [item["identity"] for item in roster] and
             sha256(encode({"terms": terms, "invites": roster})).hexdigest() == table, "table commitment differs")
-    require(len(transcript["registrations"]) == SEATS and
-            [item["shuffler"] for item in transcript["shuffles"]] == list(range(SEATS)), "incomplete public transcript")
+    require(len(transcript["registrations"]) == seats and
+            [item["shuffler"] for item in transcript["shuffles"]] == list(range(seats)), "incomplete public transcript")
     waits = {street: [] for street in (1, 2, 3, 4)}
-    results = []
+    results, orders = [], []
     for seat, directory in enumerate(dirs):
         require((directory / "public-transcript.json").read_bytes() == anchor, "public transcript differs by seat")
         result = read_json(directory / "result.json")
         results.append(result)
         logs = [json.loads(line) for line in (workspace / f"seat-{seat}.jsonl").read_bytes().splitlines()]
-        require(logs[0]["table"] == table and logs[0]["peer_count"] == 5 and logs[0]["tls"] == "1.3", "incomplete mesh")
-        require([item["shuffler"] for item in logs if item["event"] == "shuffle_verified"] == list(range(SEATS)),
+        require(logs[0]["table"] == table and logs[0]["peer_count"] == seats - 1 and logs[0]["tls"] == "1.3", "incomplete mesh")
+        require([item["shuffler"] for item in logs if item["event"] == "shuffle_verified"] == list(range(seats)),
                 "a player did not verify every shuffle")
-        require([item["count"] for item in logs if item["event"] == "keys_verified"] == [SEATS],
+        require([item["count"] for item in logs if item["event"] == "keys_verified"] == [seats],
                 "a player did not verify every registration")
         dealt, = [item for item in logs if item["event"] == "private_deal_verified"]
         require(set(dealt) == {"event", "outpoint", "verified_hole_cards", "received_private_shares"} and
-                dealt["verified_hole_cards"] == 2 and dealt["received_private_shares"] == 10, "invalid private-deal receipt")
+                dealt["verified_hole_cards"] == 2 and dealt["received_private_shares"] == 2 * (seats - 1), "invalid private-deal receipt")
         opened = [item for item in logs if item["event"] == "public_shares_received"]
-        require([(item["street"], item["shares"]) for item in opened] == [(1, 18), (2, 6), (3, 6), (4, 72)],
+        require([(item["street"], item["shares"]) for item in opened] == [(1, 3 * seats), (2, seats), (3, seats), (4, 2 * seats * seats)],
                 "incorrect public opening batches")
         for item in opened:
             waits[item["street"]].append(item["wait_ms"])
+        actions = [item for item in logs if item["event"] == "action_verified"]
+        preflop = [item["actor"] for item in actions if item["move"] in ("raise_to", "call")]
+        checks = [[item["actor"] for item in actions if item["move"] == "check" and item["street"] == street]
+                  for street in (1, 2, 3)]
+        orders.append({"preflop": preflop, "checks_by_street": checks})
         require(logs[-1] == {"event": "settlement_verified", **result}, "terminal log differs from result")
     require(all(result == results[0] for result in results), "players disagree on the verified settlement")
     require(results[0] == {key: summary[key] for key in results[0]} and
-            len(set(summary["player_pids"])) == SEATS and summary["players_agreed"] == SEATS, "runner result differs")
+            len(set(summary["player_pids"])) == seats and summary["players_agreed"] == seats, "runner result differs")
     waits = {street: {"min": min(samples), "median": median(samples), "max": max(samples)} for street, samples in waits.items()}
-    return transcript, sha256(anchor).hexdigest(), waits
+    require(all(order == orders[0] for order in orders), "players disagree on betting position")
+    return transcript, sha256(anchor).hexdigest(), waits, orders[0]
 
 
-def verify_transactions(workspace, fixture, summary, transcript):
+def verify_transactions(workspace, fixture, summary, transcript, order):
+    seats = transcript["invitation"]["player_count"]
     def chain(seat):
         with gzip.open(workspace / f"seat-{seat}/public-chain.json.gz", "rt") as file:
             return json.load(file)
 
     trace = chain(0)
-    require(all(chain(seat) == trace for seat in range(1, SEATS)), "players selected different chain events")
+    require(all(chain(seat) == trace for seat in range(1, seats)), "players selected different chain events")
     history = trace["transactions"]
     txs = {txid: Transaction.parse(bytes.fromhex(raw)) for txid, raw in history.items()}
     require(all(tx.txid() == txid for txid, tx in txs.items()), "incorrect transaction archive index")
-    source = Transaction.parse(bytes.fromhex(fixture["funding_source"]))
+    source = fixture_funding(fixture, seats)
     require(txs[source.txid()] == source, "wrong public funding source")
     events = trace["events"]
     require(events[0]["receipt"]["parent_txids"] == [source.txid()], "Fund spends a different funding grant")
+    require([event["label"] for event in events[:2]] == ["fund", "activate"], "missing setup spends")
+    opening = txs[events[1]["receipt"]["txid"]].outputs[0].script[2:102]
+    small = 0 if seats == 2 else 1
+    big = small + 1
+    actor = (big + 1) % seats
+    stakes = [1000 if seat == small else 2000 if seat == big else 0 for seat in range(SEATS)]
+    require(opening[:32].hex() == transcript["hand_id"] and opening[34] == actor and
+            list(unpack_from("<6Q", opening, 52)) == stakes, "wrong button, blinds or first actor")
+    require(order["preflop"] == [(actor + offset) % seats for offset in range(seats)], "wrong preflop action order")
+    closing_call = next(event for event in reversed(events) if event["label"] == "call")
+    closing_lock = txs[closing_call["receipt"]["txid"]].outputs[0].script
+    all_in = unpack_from("<Q", closing_lock, 46)[0] == 10_000
+    check_order = [] if all_in else [*range(1, seats), 0]
+    require(order["checks_by_street"] == [check_order] * 3, "wrong postflop action order")
+    order.update(button=0, small_blind=small, big_blind=big)
     spends = set()
     heights = {}
     for height, event in enumerate(events, fixture["source_height"] + 1):
@@ -94,9 +122,10 @@ def verify_transactions(workspace, fixture, summary, transcript):
         heights[tx.txid_wire()] = height
     settled = txs[summary["settlement"]]
     require(events[-1]["label"] == "settle" and events[-1]["receipt"]["txid"] == settled.txid() and
+            len(settled.inputs) == 2 + 4 * seats and len(settled.outputs) == seats + 1 and
             f"{settled.inputs[0].txid[::-1].hex()}:{settled.inputs[0].vout}" == summary["game_outpoint"], "wrong terminal spend")
     payment_outputs = [{"sats": out.value, "script": out.script.hex()} for out in settled.outputs[:-1]]
-    require(payment_outputs == summary["payments"] and sum(item["sats"] for item in payment_outputs) == 1_560_000 and
+    require(payment_outputs == summary["payments"] and sum(item["sats"] for item in payment_outputs) == source.outputs[0].value and
             {item["script"] for item in payment_outputs} == {item["payout_script"] for item in transcript["invitation"]["roster"]},
             "wrong funded recipients or amounts")
     require(len(events) == summary["verified_spends"], "incorrect spend count")
@@ -110,10 +139,10 @@ def main():
     args = parser.parse_args()
     work = args.workspace
     summary = read_json(work / "summary.json")
-    transcript, transcript_hash, waits = verify_observers(work, summary)
-    counts, engine = verify_transactions(work, read_json(args.fixture), summary, transcript)
+    transcript, transcript_hash, waits, order = verify_observers(work, summary)
+    counts, engine = verify_transactions(work, read_json(args.fixture), summary, transcript, order)
     result = {**summary, "hand_id": transcript["hand_id"], "deck": transcript["deck"],
-              "transcript_sha256": transcript_hash, "public_share_wait_ms": waits,
+              "transcript_sha256": transcript_hash, "public_share_wait_ms": waits, "action_order": order,
               "independent_chain_gang": engine, "spend_counts": dict(counts)}
     (work / "verified.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))

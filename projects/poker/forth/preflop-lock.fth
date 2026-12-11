@@ -7,10 +7,16 @@ bytes-param: preflop-state 100 ;
 bytes-param: preflop-actors 198 ;
 bytes-param: preflop-amount-sequence 12 ;
 
+\ The compiled roster is an ordered, zero-padded table of compressed public keys.
+: poker-table-seats ( -- cell )
+    0 6 0 do preflop-actors i 33 * 1 bytes-slice byte>cell if 1+ then loop ;
+
 \ State: hand[32], seq/phase/actor/aggressor[4], raise[8], price[8], wagers[48].
 \ Phase 0 is the opening raise, phase 1 is the five calls, and phase 2 is the board handoff.
 : preflop-multisig ( script -- script )
-    op-6 6 0 do preflop-actors i 33 * 33 bytes-slice bsv-push loop op-6 op-checkmultisig ;
+    poker-table-seats bsv-num
+    6 0 do i poker-table-seats < if preflop-actors i 33 * 33 bytes-slice bsv-push then loop
+    poker-table-seats bsv-num op-checkmultisig ;
 
 bsv-effect: preflop-fund -- script ;
 : preflop-fund bsv-empty preflop-multisig ;

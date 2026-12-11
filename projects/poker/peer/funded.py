@@ -1,6 +1,6 @@
 """Use the existing Forth templates and WASM candidates on peer-owned hands."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import gzip
 from hashlib import new, sha256
 import json
@@ -17,10 +17,10 @@ from mesh import require
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PROJECT / "host"), str(PROJECT / "reference")]
-from poker_v1 import Move, Opening, Phase, Table
+from poker_v1 import Move, Opening, Phase, Table, board_slots
 from check_live_showdown import LOCK, showdown_templates
 from check_river import compile_river_layout
-from check_signed_private_spends import FEE, SIGNED_SEQUENCE, STAKE, compile_forth
+from check_signed_private_spends import FEE, SIGNED_SEQUENCE, compile_forth
 from check_turn import compile_board_proofs
 from replay_e02_forth import BUILD_INPUTS
 
@@ -37,14 +37,23 @@ def payee(identity):
     return b"\x76\xa9\x14" + new("ripemd160", sha256(bytes.fromhex(identity)).digest()).digest() + b"\x88\xac"
 
 
+SEAT_STAKE = 260_000
+
+
+def fixture_funding(config, seats):
+    """Read the synthetic grant template at the committed table's value."""
+    template = Transaction.parse(bytes.fromhex(config["funding_source"]))
+    return replace(template, outputs=(replace(template.outputs[0], value=seats * SEAT_STAKE),))
+
+
 def compiler_inputs(roster):
-    return {**BUILD_INPUTS, "preflop-actors": b"".join(bytes.fromhex(item["identity_key"]) for item in roster),
-            "preflop-state": bytes(100), "preflop-amount-sequence": pack("<QI", STAKE, SIGNED_SEQUENCE)}
+    return {**BUILD_INPUTS, "preflop-actors": b"".join(bytes.fromhex(item["identity_key"]) for item in roster).ljust(198, b"\0"),
+            "preflop-state": bytes(100), "preflop-amount-sequence": pack("<QI", len(roster) * SEAT_STAKE, SIGNED_SEQUENCE)}
 
 
 def fund_candidate(cli, source, bindings):
     script = compile_forth(cli, PROJECT / "forth/preflop-lock.fth", "preflop-fund", bindings)
-    return Transaction((Input(source.txid_wire(), 0),), (Output(STAKE, script),))
+    return Transaction((Input(source.txid_wire(), 0),), (Output(source.outputs[0].value, script),))
 
 
 @dataclass(frozen=True)
@@ -63,8 +72,9 @@ def compile_table(cli, material, bindings, roster):
     payees = tuple(bytes.fromhex(item["payout_script"]) for item in roster)
     showdown, river_betting, showdown_code, payment_guard, hole_bodies, hole_guards, hole_desc, _ = (
         showdown_templates(cli, bindings, material, payees, LOCK))
-    turn_bodies, turn_guards, turn_desc, _ = compile_board_proofs(cli, bindings, material, material["turn_statement"], 17, 2)
-    river_bodies, river_guards, river_desc, _ = compile_board_proofs(cli, bindings, material, material["river_statement"], 19, 3)
+    _, _, (turn_slot,), (river_slot,) = board_slots(len(roster))
+    turn_bodies, turn_guards, turn_desc, _ = compile_board_proofs(cli, bindings, material, material["turn_statement"], turn_slot, 2)
+    river_bodies, river_guards, river_desc, _ = compile_board_proofs(cli, bindings, material, material["river_statement"], river_slot, 3)
     layout, turn_betting, river_wait = compile_river_layout(cli, bindings, material, turn_desc, river_desc, showdown=showdown)
     activation, _, flop_code, atom, desc, _, flop_guards = layout
     statements = (*material["statements"], material["turn_statement"], material["river_statement"])
@@ -82,12 +92,12 @@ def compile_table(cli, material, bindings, roster):
 class FixtureChain:
     """Explicit offline chain inputs plus local verification of the common spend stream."""
 
-    def __init__(self, config):
+    def __init__(self, config, seats):
         require(config["schema"] == "poker-406-chain-fixture/1", "unsupported chain fixture")
         require(config["confirmation"] == "next-height-after-local-script-and-peer-agreement", "wrong observation fixture")
         self.height = self.source_height = config["source_height"]
         self.activation = config["activation_height"]
-        self.source = Transaction.parse(bytes.fromhex(config["funding_source"]))
+        self.source = fixture_funding(config, seats)
         self.transactions = {self.source.txid(): self.source.serialize().hex()}
         self.heights = {self.source.txid_wire(): self.source_height}
         self.spent = set()
@@ -164,7 +174,7 @@ def complete_action(candidate, action, game, proof_parent, compiled, crypto, ide
     bundles = tuple(item.script_bundle for item in candidate.openings)
     if action.move == Move.SETTLE:
         preimage = preimage_all(tx, 0, game.transaction.outputs[0].value, compiled.payment_guard)
-        payload = (preimage, fee, _proof_prefix(proof_parent), compiled.hole_descriptions, tx.outputs[-1].script[-396:])
+        payload = (preimage, fee, _proof_prefix(proof_parent), compiled.hole_descriptions, tx.outputs[-1].script[-(len(compiled.table.keys) * 66):])
         return _proof_witnesses(tx.with_script(0, b"".join(map(push, payload))), proof_parent, compiled.hole_guards, bundles)
 
     actor = candidate.signing[0]

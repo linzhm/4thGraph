@@ -20,13 +20,13 @@ bsv-effect: turn-proof-code -- script ;
     ( Each published script has pushed the exact waiting-game outpoint. )
     bsv-empty op-depth op-5 op-numequalverify op-toaltstack
     op-3 op-roll op-toaltstack op-2 op-roll op-toaltstack op-swap op-toaltstack
-    0 turn-lane byte>cell shard-width * flop-shard-card
+    0 turn-lane byte>cell poker-lane-card
     op-fromaltstack op-fromaltstack op-fromaltstack op-fromaltstack op-rot op-rot
     op-codeseparator turn-proof-guard bsv-cat-code ;
 
-: board-prepared-output ( script bytes -- script ) { code digest }
+: board-prepared-output ( script bytes cell -- script ) { code digest lane }
     ( Compressed proof code and waiting-game outpoint -> serialized 1,000 sat output. )
-    code op-toaltstack digest 6 poker-expand-description
+    code op-toaltstack digest lane poker-lane-runs poker-expand-description
     op-fromaltstack bytes-hex 24 bsv-push op-swap op-cat op-swap op-cat
     op-size pels-script-size op-swap op-cat 1000 8 cell>le-bytes bsv-push op-swap op-cat ;
 
@@ -79,8 +79,8 @@ bsv-effect: turn-handoff-code -- script ;
     op-swap 135 poker-authorize-seat op-toaltstack
     op-dup poker-preimage-check
     op-dup 68 36 poker-read-bytes op-rot op-toaltstack op-swap op-toaltstack
-    op-rot op-over descriptions 0 32 bytes-slice board-prepared-output op-toaltstack
-    descriptions 32 32 bytes-slice board-prepared-output op-fromaltstack op-swap op-cat
+    op-rot op-over descriptions 0 32 bytes-slice 0 board-prepared-output op-toaltstack
+    descriptions 32 32 bytes-slice 1 board-prepared-output op-fromaltstack op-swap op-cat
     op-swap 2 board-assert-proof-prefix op-swap op-cat
     bytes-hex 00000000 bsv-push op-cat op-hash256 op-fromaltstack
     2 board-assert-inputs op-fromaltstack op-fromaltstack ;

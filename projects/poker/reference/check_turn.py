@@ -39,9 +39,14 @@ def board_proof_bindings(common, plan, statement, street, *, recipient=None):
             "flop-output-description-hash": bytes(32), "turn-proof-descriptions": bytes(64)}
 
 
-def proof_description(body, atom):
+def lane_runs(count, lane):
+    first = (count + 1) // 2
+    return 2 * (count - first if lane else first)
+
+
+def proof_description(body, atom, runs=6):
     parts = body.split(atom * 256)
-    check(len(parts) == 7, "expected six joint-multiplication runs")
+    check(len(parts) == runs + 1, "unexpected number of joint-multiplication runs")
     return b"".join(struct.pack("<I", len(part)) + part for part in parts)
 
 
@@ -55,7 +60,7 @@ def compile_board_proofs(compiler, common, plan, statement, slot, street, *, loc
         body = compile_forth(compiler, lockfile, "turn-proof-code", bind, optimize=True)
         guard = compile_forth(compiler, lockfile, "turn-proof-guard", bind, optimize=True)
         check(body.endswith(b"\xab" + guard), "wrong proof scriptCode")
-        descriptions.append(proof_description(body, atom))
+        descriptions.append(proof_description(body, atom, lane_runs(len(plan["public_keys"]), lane)))
         bodies.append(body)
         guards.append(guard)
     terminal = compile_forth(compiler, lockfile, "turn-handoff-code", scope, optimize=True)

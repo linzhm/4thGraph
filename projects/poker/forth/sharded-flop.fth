@@ -73,11 +73,11 @@ bsv-effect: flop-shard-guard -- script ;
     code op-3 op-pick seat 227 * 227 reveal-part
     op-dup 0 33 reveal-part op-swap 131 32 reveal-part reveal-decode secp256k1-add-affine ;
 
-: flop-shard-card ( script cell cell -- script ) { code card start }
-    code op-depth op-1 op-numequalverify op-size 1363 bsv-num op-numequalverify
+: flop-shard-card-window ( script cell cell cell -- script ) { code card start width }
+    code op-depth op-1 op-numequalverify op-size poker-table-seats 227 * 1+ bsv-num op-numequalverify
     secp256k1-field op-swap op-0 op-1 op-0
-    6 0 do
-        i start >= i start shard-width + < and if
+    6 0 do i poker-table-seats < if
+        i start >= i start width + < and if
             i flop-contexts card 192 * 192 bytes-slice
             flop-cipher-points card 161 * 33 bytes-slice
             flop-cipher-points card 161 * 33 + 32 bytes-slice
@@ -85,8 +85,8 @@ bsv-effect: flop-shard-guard -- script ;
         else
             i flop-add-unverified-token
         then
-    loop
-    op-3 op-pick 1362 1 reveal-part script-le-unsigned
+    then loop
+    op-3 op-pick poker-table-seats 227 * 1 reveal-part script-le-unsigned
     op-dup 52 bsv-num op-lessthan op-verify 64 bsv-num op-mul
     reveal-card-points bsv-push op-swap op-split op-nip 64 bsv-num op-split op-drop
     32 bsv-num op-split script-le-unsigned op-swap script-le-unsigned op-swap
@@ -94,6 +94,13 @@ bsv-effect: flop-shard-guard -- script ;
     flop-cipher-points card 161 * 97 + 32 bytes-slice bsv-num-be
     flop-cipher-points card 161 * 129 + 32 bytes-slice bsv-num-be reveal-equals
     op-nip op-sha256 ;
+
+: flop-shard-card ( script cell cell -- script ) shard-width flop-shard-card-window ;
+
+: poker-lane-width ( -- cell ) poker-table-seats 1+ 2 / ;
+: poker-lane-card ( script cell cell -- script ) poker-lane-width * poker-lane-width flop-shard-card-window ;
+: poker-lane-runs ( cell -- cell )
+    if poker-table-seats poker-lane-width - else poker-lane-width then 2 * ;
 
 bsv-effect: flop-shard-lock -- script ;
 : flop-shard-lock

@@ -43,7 +43,7 @@ def archived_layout():
     return activate, states
 
 
-def pack_description(outputs, atom):
+def pack_description(outputs, atom, runs=RUN_COPIES):
     game = outputs[0]
     offset = 8 + len(compact(len(game.script))) + STATE_START
     check(offset == 13, "unexpected state offset")
@@ -51,7 +51,7 @@ def pack_description(outputs, atom):
     normalized = (replace(game, script=zero_state), *outputs[1:])
     serialized = b"".join(output.serialize() for output in normalized)
     fragments = serialized.split(atom * REPEAT)
-    check(len(fragments) == RUN_COPIES + 1, ("expected one repeat node per joint multiplication", len(fragments)))
+    check(len(fragments) == runs + 1, ("expected one repeat node per joint multiplication", len(fragments)))
     return b"".join(struct.pack("<I", len(fragment)) + fragment for fragment in fragments)
 
 

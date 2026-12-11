@@ -75,7 +75,7 @@ REQUIRE preflop-action.fth
     output 233 + c@ 13 = if
         2 output 235 + c! 1 output 236 + c!
     else
-        output 236 + c@ 1+ 6 mod output 236 + c!
+        output 236 + c@ 1+ poker-seats mod output 236 + c!
     then
     candidate-head length + ;
 
