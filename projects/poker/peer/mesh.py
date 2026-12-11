@@ -22,6 +22,7 @@ MAX_FRAME = 24 * 1024 * 1024
 TIMEOUT = 120
 LOOPBACK = "127.0.0.1"
 PRIVATE_NETWORKS = tuple(map(IPv4Network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+TAILNET_SHARED_ADDRESS_SPACE = IPv4Network("100.64.0.0/10")
 
 
 def encode(value):
@@ -36,8 +37,9 @@ def require(condition, reason):
 def parse_endpoint(value):
     host, _, port = value.partition(":")
     address = IPv4Address(host)
-    require(address.is_loopback or any(address in network for network in PRIVATE_NETWORKS),
-            "direct invitations require a loopback or private IPv4 address")
+    require(address.is_loopback or address in TAILNET_SHARED_ADDRESS_SPACE or
+            any(address in network for network in PRIVATE_NETWORKS),
+            "direct invitations require a loopback, RFC 1918, or Tailscale IPv4 address")
     require(port.isascii() and port.isdecimal() and 1 <= int(port) <= 65535, "expected IPv4:port")
     return str(address), int(port)
 
