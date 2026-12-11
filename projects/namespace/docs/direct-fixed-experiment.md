@@ -3,7 +3,7 @@
 This is an isolated research profile, **not a production or released namespace
 policy**. It ports a locally uncommitted YNS Forth snapshot into 4thGraph and
 provides source compilation, Python OPEN/BID/SETTLE constructors and a project
-WASM BID adapter. Wallet integration, a complete source proof and expiry
+WASM adapter for BID and SETTLE. Wallet integration, a complete source proof and expiry
 recovery remain open.
 
 The experiment fixes an absolute earliest-delivery height at OPEN. A subsequent
@@ -314,7 +314,7 @@ chain inclusion, the current chain view, unspentness and payee eligibility.
 A same-script forgery is not excluded by this adapter.
 
 The generic 4thGraph host's high-level `prepare` helper cannot currently pass
-project-specific auxiliary data. `DirectBidWasm` uses the existing low-level
+project-specific auxiliary data. `DirectAuctionWasm` uses the existing low-level
 `ProjectContract.call` API; no shared SDK Request or other project's ABI was
 changed. Both transaction bodies are limited to 2,000,000 bytes each; the
 weight table has at most the compiled profile's 545 rows of 28 bytes. The SDK's
@@ -339,6 +339,44 @@ The final command requires Apple Container and independently approved manifest
 hash. It feeds WASM-produced witnesses to the existing explicit-prevout BSV
 `verifyscript` replay. This is a script evaluation only, not transaction
 broadcast, new mining or confirmation, and it uses raised node policy limits.
+
+## Project WASM SETTLE adapter
+
+The same approved module supports `path: "settle"` for each output of the
+pair. The request carries the actual previous and funding transactions,
+the frozen candidate and the permitted fee range. It needs no participant
+table. The module matches both actual paired outpoints and the funding
+outpoint, checks the fixed-height locktime and input sequences, and verifies
+one exact Lease output. The pair supplies the round, leader and Zone. The
+same Forth compilation used by OPEN and BID supplies the Lease code, term
+and Free commitment. The sponsor funds the whole fee without change.
+
+The host checks the returned preimages and funding digest against its own
+serialization. The module regenerates both covenant witnesses from the
+approved candidate and checks the same auxiliary context before returning
+them. The external wallet signs the funding input. The request validates a
+candidate against the compiled policy. The independently selected node view
+and namespace source establish the actual name, confirmation and unspent status.
+
+To mine both WASM-generated spends after a Python OPEN, use the package
+constructed above and its independently approved manifest digest.
+
+```sh
+python projects/namespace/reference/verify_direct_fixed_delivery_node.py \
+  --winner-zone-root ZONE_ROOT_HEX \
+  --auction-wasm-manifest /tmp/yns-direct-fixed-package/manifest.json \
+  --auction-wasm-sha256 MANIFEST_SHA256 \
+  --evidence /tmp/yns-direct-evidence.json \
+  --view-out /tmp/yns-direct-view.json
+```
+
+In a BSV v1.2.3 regtest run with raised node limits, OPEN confirmed at H105,
+BID at H106 and SETTLE at H112. The 78,763 B SETTLE included two 38,349 B
+covenant scriptSigs with the same bytes as the Python reference. The resulting
+Lease and winning record were then verified in a separate
+[YNS replay](https://github.com/linzhm/YNS/blob/7b769a5de6bc8bd5add03a657824f2eddf262cbe/docs/direct-fixed-zone-replay.md#reproduce).
+The node run used the fixed gate. The confirmation-relative window remains in
+[YNS #26](https://github.com/linzhm/YNS/issues/26).
 
 ## Source and boundaries
 

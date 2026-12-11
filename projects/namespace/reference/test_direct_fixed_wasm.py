@@ -1,4 +1,4 @@
-"""4thGraph WASM BID against the committed public transaction fixture."""
+"""4thGraph WASM auction witnesses against the public transaction fixture."""
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -7,13 +7,14 @@ import unittest
 
 from build_direct_fixed import build
 from namespace_project.direct_fixed_bid import tx
+from namespace_project.direct_fixed_delivery import prepare_settle
 from namespace_project.direct_fixed_source import compile_source
-from namespace_project.direct_fixed_wasm import DirectBidWasm
+from namespace_project.direct_fixed_wasm import DirectAuctionWasm
 from verify_direct_fixed_bid_node import load_fixture, PROFILE
 from fourthgraph.workflow.project_contract import wire_tx
 
 
-class DirectBidWasmTest(unittest.TestCase):
+class DirectAuctionWasmTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp = TemporaryDirectory(prefix="direct-bid-wasm-test-")
@@ -21,7 +22,7 @@ class DirectBidWasmTest(unittest.TestCase):
         checkout = Path(__file__).resolve().parents[3]
         package = Path(cls.temp.name) / "package"
         manifest = build(checkout, package)["package"]
-        cls.adapter = DirectBidWasm(package / "manifest.json", manifest["sha256"])
+        cls.adapter = DirectAuctionWasm(package / "manifest.json", manifest["sha256"])
         profile = json.loads(PROFILE.read_bytes())
         cls.payees = tuple(bytes.fromhex(x) for x in profile["prefix_payees"])
         cls.policy = compile_source(bytes.fromhex(profile["chain_id"]), cls.payees)
@@ -35,13 +36,17 @@ class DirectBidWasmTest(unittest.TestCase):
         cls.fee = cls.funding.outputs[cls.actual.inputs[2].vout].value - cls.quote
         cls.options = dict(bidder=new[33:53], zone=new[53:85], quote=cls.quote, prefix_payees=cls.payees,
                            min_fee_sats=cls.fee, max_fee_sats=cls.fee)
+        cls.settle_fee = 100_000
+        cls.settle_funding = tx.Transaction((tx.Input(b"\x55" * 32, 0),), (tx.Output(cls.settle_fee, b"\x51"),))
+        cls.settle = prepare_settle(cls.policy, cls.actual.serialize(), cls.settle_funding.serialize(), 0,
+                                    min_fee_sats=cls.settle_fee, max_fee_sats=cls.settle_fee)
 
     def request(self, index=0):
         return self.adapter.request(self.parent.serialize(), self.funding.serialize(), self.candidate, index,
                                     self.table, self.fee, self.fee)
 
     def test_actual_transaction_witnesses_and_funding_digest(self):
-        built = self.adapter.construct(self.policy, self.parent.serialize(), self.funding.serialize(),
+        built = self.adapter.construct_bid(self.policy, self.parent.serialize(), self.funding.serialize(),
                                        self.actual.inputs[2].vout, self.table, **self.options)
         self.assertEqual(built.transaction.serialize(), self.candidate.serialize())
         self.assertEqual(built.covenant_script_sigs, tuple(i.script for i in self.actual.inputs[:2]))
@@ -51,12 +56,12 @@ class DirectBidWasmTest(unittest.TestCase):
             self.assertEqual(self.adapter.witness(request, prepared), self.actual.inputs[index].script)
 
     def test_later_bid_updates_existing_participant_weight(self):
-        first = self.adapter.construct(self.policy, self.parent.serialize(), self.funding.serialize(),
+        first = self.adapter.construct_bid(self.policy, self.parent.serialize(), self.funding.serialize(),
                                        self.actual.inputs[2].vout, self.table, **self.options)
         old_bidder = self.parent.outputs[0].script[35:55]
         price = self.quote + (self.quote + 15) // 16
         funding = tx.Transaction((tx.Input(b"\x55" * 32, 0),), (tx.Output(price + 1000, b"\x51"),))
-        later = self.adapter.construct(self.policy, self.actual.serialize(), funding.serialize(), 0,
+        later = self.adapter.construct_bid(self.policy, self.actual.serialize(), funding.serialize(), 0,
                                        first.successor_table, bidder=old_bidder, zone=b"\x77" * 32,
                                        quote=price, prefix_payees=self.payees, min_fee_sats=1000,
                                        max_fee_sats=1000)
@@ -94,6 +99,57 @@ class DirectBidWasmTest(unittest.TestCase):
         self.assertEqual(host.call("prepare_spend", changed)["status"], "Prepared")
         stale = changed | {"prepared": prepared["prepared"], "context": prepared["context"]}
         self.assertEqual(host.call("build_script_sig", stale)["status"], "CandidateMismatch")
+
+    def settle_request(self, index):
+        return self.adapter.request(self.actual.serialize(), self.settle_funding.serialize(),
+                                    self.settle.transaction, index, None, self.settle_fee, self.settle_fee,
+                                    path="settle")
+
+    def test_settle_matches_reference_without_table(self):
+        built = self.adapter.construct_settle(self.policy, self.actual.serialize(), self.settle_funding.serialize(),
+                                              0, min_fee_sats=self.settle_fee, max_fee_sats=self.settle_fee)
+        self.assertEqual(built, self.settle)
+        for index in (0, 1):
+            request = self.settle_request(index)
+            self.assertNotIn("weight_table", request)
+            approved = self.adapter.prepare(request, self.actual, self.settle_funding, self.settle.transaction, index)
+            self.assertNotIn("successor_table", approved)
+            self.assertEqual(self.adapter.witness(request, approved), self.settle.covenant_script_sigs[index])
+
+    def test_settle_binds_two_inputs_fee_and_exact_lease(self):
+        host = self.adapter.host
+        candidate = self.settle.transaction
+        alternate_funding = replace(self.settle_funding, inputs=(tx.Input(b"\x66" * 32, 0),))
+        changed_outputs = []
+        lease = candidate.outputs[0]
+        for name, offset in (("round", 3), ("owner", 35), ("zone", 55), ("term", 87), ("free_hash", 99)):
+            lock = bytearray(lease.script)
+            lock[offset] ^= 1
+            changed_outputs.append((name, (replace(lease, script=bytes(lock)),)))
+        changed_outputs += [("amount", (replace(lease, value=lease.value - 1),)),
+                            ("extra_output", candidate.outputs + (tx.Output(0, b"\x51"),))]
+        mutations = [(name, replace(candidate, outputs=outputs)) for name, outputs in changed_outputs]
+        mutations += [
+            ("locktime", replace(candidate, locktime=candidate.locktime - 1)),
+            ("funding_sequence", replace(candidate, inputs=candidate.inputs[:2]
+                                         + (replace(candidate.inputs[2], sequence=0xFFFFFFFE),))),
+            ("other_pair_input", replace(candidate, inputs=(candidate.inputs[0],
+                                         replace(candidate.inputs[1], txid=b"\x61" * 32), candidate.inputs[2]))),
+        ]
+        for index in (0, 1):
+            request = self.settle_request(index)
+            approved = self.adapter.prepare(request, self.actual, self.settle_funding, candidate, index)
+            stale = {"prepared": approved["prepared"], "context": approved["context"], "authorizations": []}
+            changes = [(name, {"transaction": wire_tx(changed)}) for name, changed in mutations]
+            changes += [("wrong_funding", {"funding_tx": alternate_funding.serialize().hex()}),
+                        ("fee", {"min_fee_sats": self.settle_fee + 1, "max_fee_sats": self.settle_fee + 1}),
+                        ("unexpected_table", {"weight_table": self.table.hex()})]
+            for name, changed in changes:
+                with self.subTest(index=index, changed=name):
+                    self.assertNotEqual(host.call("prepare_spend", request | changed)["status"], "Prepared")
+                    self.assertNotEqual(host.call("build_script_sig", request | changed | stale)["status"], "Built")
+            self.assertEqual(host.call("build_script_sig", request | stale | {"min_fee_sats": 1})["status"],
+                             "CandidateMismatch")
 
 
 if __name__ == "__main__":

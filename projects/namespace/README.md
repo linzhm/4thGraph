@@ -14,7 +14,7 @@ Namespace maintains the YNS transaction contracts and WASM adapters in 4thGraph.
 | --- | --- |
 | `reference/verify_direct_fixed_delivery_node.py` | Mine the Path, OPEN, minimum 1/16 BID and Lease delivery. Export replay evidence and a separate node view. |
 | `reference/build_character_path.py` | Build the character Path WASM bundle with the fixture's exact Free output. |
-| `reference/build_direct_fixed.py` | Build the fixed-gate direct-pay BID WASM bundle. |
+| `reference/build_direct_fixed.py` | Build the fixed-gate WASM bundle for direct-pay BID and SETTLE. |
 | `reference/verify_character_path_wasm_node.py` | Check Path WASM witnesses on an isolated BSV node with explicit previous outputs. |
 | `reference/verify_direct_fixed_wasm_node.py` | Check direct-pay BID WASM witnesses against archived inputs on an isolated BSV node. |
 | `reference/namespace_project/direct_fixed_bid.py` | Prepare a frozen direct-pay BID candidate and its funding digest in Python. |
@@ -31,7 +31,7 @@ Give the node runner the winning Zone root. The exporter writes confirmed transa
 
 The YNS regtest reuses the export through the shared Overlay resolver with the fixed direct-pay profile. It verifies the `www.mo` record at delivery, reuses a same-view cache and switches from a stale provider to a mirror to verify expiry. [YNS online replay and measurements](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay).
 
-The [Path guide](docs/character-path-experiment.md#path-wasm-experiment) and [BID guide](docs/direct-fixed-experiment.md#project-wasm-bid-adapter) give WASM build and node script-check commands. The [fixed-slot reference guide](docs/reproduction.md) covers separate archived auction and Lease fixtures.
+The [Path guide](docs/character-path-experiment.md#path-wasm-experiment) and [BID guide](docs/direct-fixed-experiment.md#project-wasm-bid-adapter) give WASM build and node script-check commands. The [SETTLE guide](docs/direct-fixed-experiment.md#project-wasm-settle-adapter) mines BID and SETTLE with WASM witnesses. The [fixed-slot reference guide](docs/reproduction.md) covers separate archived auction and Lease fixtures.
 
 ## Developer and wallet integration
 

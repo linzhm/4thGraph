@@ -1,4 +1,4 @@
-"""Build the experimental BID project in the pinned 4thGraph packager."""
+"""Build the experimental direct auction project in the pinned 4thGraph packager."""
 import argparse
 import json
 import os
@@ -23,7 +23,8 @@ def build(checkout, output):
         shutil.copytree(PROJECT / "contract" / "direct-fixed", project / "contract")
         reference = project / "reference" / "namespace_project"
         reference.mkdir(parents=True)
-        for name in ("__init__.py", "_origin.py", "direct_fixed_source.py"):
+        for name in ("__init__.py", "_origin.py", "direct_fixed_source.py",
+                     "direct_fixed_bid.py", "direct_fixed_delivery.py"):
             shutil.copyfile(PROJECT / "reference" / "namespace_project" / name, reference / name)
         env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(clone / "src"), str(clone))))
         command = ("import json,runpy,sys; "

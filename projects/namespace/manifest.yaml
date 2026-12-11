@@ -18,8 +18,8 @@ entry_points:
     zh-CN: 构建字符 Path WASM 包，绑定夹具指定的完整 Free 输出。
 - name: reference/build_direct_fixed.py
   description:
-    en: Build the fixed-gate direct-pay BID WASM bundle.
-    zh-CN: 构建固定结算门槛的逐轮直付 BID WASM 包。
+    en: Build the fixed-gate WASM bundle for direct-pay BID and SETTLE.
+    zh-CN: 构建固定结算门槛的逐轮直付 BID 和 SETTLE WASM 包。
 - name: reference/verify_character_path_wasm_node.py
   description:
     en: Check Path WASM witnesses on an isolated BSV node with explicit previous outputs.
@@ -56,11 +56,12 @@ sections:
       [YNS online replay and measurements](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay).
     - The [Path guide](docs/character-path-experiment.md#path-wasm-experiment) and
       [BID guide](docs/direct-fixed-experiment.md#project-wasm-bid-adapter) give WASM build and node script-check commands.
+      The [SETTLE guide](docs/direct-fixed-experiment.md#project-wasm-settle-adapter) mines BID and SETTLE with WASM witnesses.
       The [fixed-slot reference guide](docs/reproduction.md) covers separate archived auction and Lease fixtures.
     zh-CN:
     - 向节点运行器提供中标 Zone 根。导出材料包含已确认交易、入块证明和截至 Lease 到期的完整区块覆盖。区块头和目标区块也会写入独立的节点视图文件。[导出回放材料](docs/direct-fixed-experiment.md#export-replay-inputs-for-a-real-zone-commitment)。
     - YNS 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规则，使用这份导出。它在交付视图验证 `www.mo` 的记录，复用同视图缓存，并从滞后的服务切换到镜像验证到期。[YNS 在线回放和实测](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay)。
-    - '[Path 指南](docs/character-path-experiment.md#path-wasm-experiment)和 [BID 指南](docs/direct-fixed-experiment.md#project-wasm-bid-adapter)列出 WASM 构建和节点脚本校验命令。[固定槽位参考指南](docs/reproduction.md)覆盖独立的归档竞价及 Lease 夹具。'
+    - '[Path 指南](docs/character-path-experiment.md#path-wasm-experiment)和 [BID 指南](docs/direct-fixed-experiment.md#project-wasm-bid-adapter)列出 WASM 构建和节点脚本校验命令。[SETTLE 指南](docs/direct-fixed-experiment.md#project-wasm-settle-adapter)用 WASM 见证挖出 BID 和 SETTLE。[固定槽位参考指南](docs/reproduction.md)覆盖独立的归档竞价及 Lease 夹具。'
   integration:
     en:
     - The host approves the manifest and policy, freezes the candidate, and independently checks signing material.
