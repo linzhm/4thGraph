@@ -13,6 +13,7 @@ Poker is an unreleased multiplayer mental poker client with BSV contract settlem
 | Entry point | Purpose |
 | --- | --- |
 | `forth/default-deduction.fth` | Calculate the bond deduction from the active player count, unresolved game funds, and the defaulter's uncommitted balance. |
+| `forth/poker-v1.fth` | Build the v1 WASM package for funded six-seat action, board release and settlement. |
 
 ## Algorithm and execution
 
@@ -21,6 +22,8 @@ The first playable profile is a six-max no-limit Texas Hold'em cash game. The cl
 4thGraph implements and replays the spending constraints and proof verification. [Contract scope and reference baseline](docs/spec.en.md)
 
 ## Reproduce the checks
+
+[Replay the Poker v1 host](docs/poker-v1.en.md) on the archived check-through and all-in branches.
 
 [Reproduce the reference baseline from Git](docs/baseline.md). It includes E01/E02, the original node experiments and their checksums.
 

@@ -11,6 +11,10 @@ entry_points:
     description:
       en: Calculate the bond deduction from the active player count, unresolved game funds, and the defaulter's uncommitted balance.
       zh-CN: 根据活跃玩家人数、未决游戏资金和违约者尚未下注的余额，计算违约担保扣款。
+  - name: forth/poker-v1.fth
+    description:
+      en: Build the v1 WASM package for funded six-seat action, board release and settlement.
+      zh-CN: 构建六席资金动作、逐街放行和结算所用的 v1 WASM 包。
 sections:
   algorithm:
     en:
@@ -21,6 +25,7 @@ sections:
       - 4thGraph 实现和回放花费约束及证明验证。[合约范围与参考基线](docs/spec.zh-CN.md)
   reproduction:
     en:
+      - '[Replay the Poker v1 host](docs/poker-v1.en.md) on the archived check-through and all-in branches.'
       - '[Reproduce the reference baseline from Git](docs/baseline.md). It includes E01/E02, the original node experiments and their checksums.'
       - |-
         Install the repository's [documentation dependencies](../template/README.md#create-a-project) and run from the repository root.
@@ -32,6 +37,7 @@ sections:
 
         The second command compiles and evaluates the deduction fragment on the host, including the E01 and E02 amounts. The fixed funded E02 has an [offline chain-gang replay](reference/e02-forth-chain-gang/README.md) and [archived node evidence](versions/e02-forth-regtest/README.md).
     zh-CN:
+      - '[复现 Poker v1 宿主](docs/poker-v1.zh-CN.md)，覆盖归档的普通过牌和全下分支。'
       - '[从 Git 复现参考基线](docs/baseline.md)，包含 E01/E02、原始节点实验和校验和。'
       - |-
         安装仓库的[文档依赖](../template/README.zh-CN.md)后，从仓库根目录运行。

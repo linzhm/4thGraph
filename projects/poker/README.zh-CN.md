@@ -13,6 +13,7 @@ Poker 是一个尚未发布的多人 mental poker 客户端，以预锁担保支
 | 入口 | 用途 |
 | --- | --- |
 | `forth/default-deduction.fth` | 根据活跃玩家人数、未决游戏资金和违约者尚未下注的余额，计算违约担保扣款。 |
+| `forth/poker-v1.fth` | 构建六席资金动作、逐街放行和结算所用的 v1 WASM 包。 |
 
 ## 算法与执行
 
@@ -21,6 +22,8 @@ Poker 是一个尚未发布的多人 mental poker 客户端，以预锁担保支
 4thGraph 实现和回放花费约束及证明验证。[合约范围与参考基线](docs/spec.zh-CN.md)
 
 ## 复现方法
+
+[复现 Poker v1 宿主](docs/poker-v1.zh-CN.md)，覆盖归档的普通过牌和全下分支。
 
 [从 Git 复现参考基线](docs/baseline.md)，包含 E01/E02、原始节点实验和校验和。
 

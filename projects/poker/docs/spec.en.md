@@ -6,6 +6,8 @@ Poker's canonical implementation is Forth. 4thg compiles shuffling, dealing, bet
 
 The existing Rust and Python implementations supply reference fixtures during migration. The [current acceptance vectors](../versions/tx-actions-v1/README.md) exercise the Forth action and settlement paths. Migration of the shuffle prover, private dealing and the remaining betting actions is pending.
 
+The [Poker WASM host v1](poker-v1.en.md) exposes the funded action, release, signing and verification contract for the first #405 gate.
+
 ## Shared Hold’em hand rules
 
 The Forth [showdown allocator](../forth/showdown.fth) works in chips. It takes public cards, shown or mucked hands, contributions, uncommitted chips, and the button. Its result gives each seat's rank, pot winnings, and uncommitted balance before any external settlement. Reuse the same hand rules for cash and tournament tables that share the betting and showdown rules. The corresponding [BSV rank evaluator](../forth/holdem-rank-script.fth) can be used by any spending condition that needs to enforce the order of Hold’em hands.

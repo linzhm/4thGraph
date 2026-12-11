@@ -2,6 +2,8 @@
 
 [#405](https://github.com/linzhm/4thGraph/issues/405) · [Contract scope](../../docs/spec.en.md) · [Fixed six-seat replay](../../settlement/README.md) · [Hold’em terminology](../../CONTEXT.md)
 
+The [Poker v1 host](../../docs/poker-v1.en.md) replays the funded check-through and all-in paths through a single Forth/WASM package. [Host acceptance receipt](poker-host-v1.json)
+
 ## Dynamic opening raise
 
 Activate one six-seat preflop fixture with a 2,000 sat big blind and a 10,000 sat stack for seat index 3. After the activation output is fixed, call the 4thg-compiled WASM `raise-to` export with 4,000, 5,873 or 10,000 sat. Each call produces a complete unsigned BSV transaction. The wallet signs each candidate's exact inputs and outputs. The three transactions are competing alternatives spending the same UTXO. Each verification starts from that unspent parent independently.

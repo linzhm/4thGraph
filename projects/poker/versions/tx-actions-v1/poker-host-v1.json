@@ -1,0 +1,422 @@
+{
+  "api": 1,
+  "wasm_sha256": "1fbdebb5d499e1bfa0c09f1f5cc594e8928f4d7422f26f4e972f1a3cee2828c6",
+  "wasm_bytes": 77296,
+  "abi_sha256": "bf35562215a591f1e4449861293a952ef6d4ae1cced5fe2cf0c7b915733fc3bc",
+  "native_receipt_sha256": "07e889831ff4146b7a75d6d6d65ab15e9fd00237d5d9962a497973604540d279",
+  "native_raw_sha256": "c6ac15558871681e3637ebc7136db3571c0fbfa7c6988998ce05ac6e5301d07a",
+  "python": "3.12.14",
+  "wasmtime": "39.0.0",
+  "4thg": "4thGraph 0.2.7",
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "name": "chain-gang",
+    "version": "0.13.2"
+  },
+  "setup_spends": 2,
+  "rejections": {
+    "host_failure": 1,
+    "early_reveal": 596,
+    "illegal_action": 4,
+    "candidate_mismatch": 2,
+    "script_rejected": 2,
+    "stale_outpoint": 6,
+    "invalid_material": 18
+  },
+  "paths": {
+    "check-through": {
+      "board": [
+        33,
+        5,
+        25,
+        8,
+        2
+      ],
+      "holes": [
+        17,
+        46,
+        39,
+        29,
+        23,
+        32,
+        50,
+        13,
+        7,
+        45,
+        6,
+        35
+      ],
+      "waiting_game": "2a8847fcc4dcd51a5f05ce62a20d86e7c4bbbc6efc0e7d8b078ff9f8e3cc97e9:0",
+      "settlement": "e54a4dca9da4fee2ccaaac7fbdf6412dbbd908d087d5a6992de7d5c53ed544bd",
+      "payouts": [
+        {
+          "sats": 254127,
+          "script": "76a9140ed3fb307701a6a39ed8ac47f8e0fc1858d19a5088ac"
+        },
+        {
+          "sats": 254127,
+          "script": "76a914db3f00d429f2715383cc594258ec11d6de52669788ac"
+        },
+        {
+          "sats": 254127,
+          "script": "76a9146ef743fa936d7cf29b97f2754b15b5d7fb9e941f88ac"
+        },
+        {
+          "sats": 254127,
+          "script": "76a9144e2be896e0f48daa6fa6f7b644750fda930fffdb88ac"
+        },
+        {
+          "sats": 254127,
+          "script": "76a9148fb3d706da72e712c8d39efab7a1093d12fbeb6b88ac"
+        },
+        {
+          "sats": 289365,
+          "script": "76a914b4bd9b543a615fe9b73ced34a9a38572ae18a39588ac"
+        }
+      ],
+      "cases": {
+        "check-through/1-raise-to": {
+          "txid": "651ebafc1978e321f4392cfe6d2d8010120977cf92cba7946845b76b6136e22b",
+          "game": "b9f194e27538d80ec18e5c338820ca940a09528f82865c507b755e1ebeab7f0e:0",
+          "unsigned_sha256": "9c98dd97ae60e34c5d35443f1014ffa008426fab6d6516f94acb7d908af0f73e",
+          "successor": "651ebafc1978e321f4392cfe6d2d8010120977cf92cba7946845b76b6136e22b:0"
+        },
+        "check-through/2-call": {
+          "txid": "6f9b9fa0489cef1c68ecf78e404fa68d511c29638d6167a7b9ea86696225a4e2",
+          "game": "651ebafc1978e321f4392cfe6d2d8010120977cf92cba7946845b76b6136e22b:0",
+          "unsigned_sha256": "7aebae3c8b04bf89e4a25c1fb00da2fc61a9e769a8abe25a32ba939986e0b600",
+          "successor": "6f9b9fa0489cef1c68ecf78e404fa68d511c29638d6167a7b9ea86696225a4e2:0"
+        },
+        "check-through/3-call": {
+          "txid": "ec8d4927758784188d2f40bb3f2c9cac33318b56ca8f75bcca74db8d95c614b9",
+          "game": "6f9b9fa0489cef1c68ecf78e404fa68d511c29638d6167a7b9ea86696225a4e2:0",
+          "unsigned_sha256": "12c0e4a820b2bb79cf99c3ff6f41448bb55e1324892f222d560c56b6411bf4f8",
+          "successor": "ec8d4927758784188d2f40bb3f2c9cac33318b56ca8f75bcca74db8d95c614b9:0"
+        },
+        "check-through/4-call": {
+          "txid": "59720f2cfc213cbe21fc870ff6b3e1713e8a5f96b70cd275542490226e154882",
+          "game": "ec8d4927758784188d2f40bb3f2c9cac33318b56ca8f75bcca74db8d95c614b9:0",
+          "unsigned_sha256": "3a58995808c8674db870fd94822df16e84eb5a63e94440886fbcc0e610bccd43",
+          "successor": "59720f2cfc213cbe21fc870ff6b3e1713e8a5f96b70cd275542490226e154882:0"
+        },
+        "check-through/5-call": {
+          "txid": "cd8f4a85f87e306a31bd6ea531abecce21ea7cb0a30b00ed33f8ce8b9226e5a2",
+          "game": "59720f2cfc213cbe21fc870ff6b3e1713e8a5f96b70cd275542490226e154882:0",
+          "unsigned_sha256": "76052e70385ef7f910a53ff8d362e03562403638c1ee536fe3e4e4442dc451ec",
+          "successor": "cd8f4a85f87e306a31bd6ea531abecce21ea7cb0a30b00ed33f8ce8b9226e5a2:0"
+        },
+        "check-through/6-call": {
+          "txid": "a6a3c662d0df8ec8f07328de993287cfb9ea0a518462d03125fbffeb7f85ccd3",
+          "game": "cd8f4a85f87e306a31bd6ea531abecce21ea7cb0a30b00ed33f8ce8b9226e5a2:0",
+          "unsigned_sha256": "3cc50e0ff650db6b2cc27c32ea5125a6fb943a186023b7db103e4c28775fe34a",
+          "successor": "a6a3c662d0df8ec8f07328de993287cfb9ea0a518462d03125fbffeb7f85ccd3:0"
+        },
+        "check-through/flop": {
+          "txid": "770d1f21579ded986d391232e49b7cc70141d55db6e84991cb35f1fe5bc33b4f",
+          "game": "a6a3c662d0df8ec8f07328de993287cfb9ea0a518462d03125fbffeb7f85ccd3:0",
+          "unsigned_sha256": "23b539e677b5b68e174baf411ef2548fe7f8e4f42a7fac1033865f8474b507e8",
+          "successor": "770d1f21579ded986d391232e49b7cc70141d55db6e84991cb35f1fe5bc33b4f:0"
+        },
+        "flop-betting/check-through/1-check": {
+          "txid": "ff20c2caf85515455eecc1af6541b42a7fc49581271469085c9608d593ffadf1",
+          "game": "770d1f21579ded986d391232e49b7cc70141d55db6e84991cb35f1fe5bc33b4f:0",
+          "unsigned_sha256": "0fdd5e74f18aeae54ed213d6769b4d585470142553bb881a6f8252e45aba85b2",
+          "successor": "ff20c2caf85515455eecc1af6541b42a7fc49581271469085c9608d593ffadf1:0"
+        },
+        "flop-betting/check-through/2-check": {
+          "txid": "1c1c1589d86c069afbe32e324590f3e722c01b9859d5f5b175dfd3693861d4ed",
+          "game": "ff20c2caf85515455eecc1af6541b42a7fc49581271469085c9608d593ffadf1:0",
+          "unsigned_sha256": "b1aec5c5dfab3e9cd7ababe215eef97c409356b2e7350a24b5df69bfa8c21ef0",
+          "successor": "1c1c1589d86c069afbe32e324590f3e722c01b9859d5f5b175dfd3693861d4ed:0"
+        },
+        "flop-betting/check-through/3-check": {
+          "txid": "143f9ff0bab07f436f12181efa41ac8e01dfc8c8164f00dbb738623022554ac4",
+          "game": "1c1c1589d86c069afbe32e324590f3e722c01b9859d5f5b175dfd3693861d4ed:0",
+          "unsigned_sha256": "0add974cbeb244de1e879e62119d60e84e004bb4f6609e2f6097614af9850a71",
+          "successor": "143f9ff0bab07f436f12181efa41ac8e01dfc8c8164f00dbb738623022554ac4:0"
+        },
+        "flop-betting/check-through/4-check": {
+          "txid": "9c5f95512ff12ef6a05b456637f5e56d3c41a3d4523ff3dbe18dc48a7edeba81",
+          "game": "143f9ff0bab07f436f12181efa41ac8e01dfc8c8164f00dbb738623022554ac4:0",
+          "unsigned_sha256": "579a7fe92534b198066c7b0c9211fc5b7a7e56e90e050b6651aab5adb141394f",
+          "successor": "9c5f95512ff12ef6a05b456637f5e56d3c41a3d4523ff3dbe18dc48a7edeba81:0"
+        },
+        "flop-betting/check-through/5-check": {
+          "txid": "c4cd047406c1061fd55b335103ca2e9883eee5dc61adb57fd05d65a4954bb9ed",
+          "game": "9c5f95512ff12ef6a05b456637f5e56d3c41a3d4523ff3dbe18dc48a7edeba81:0",
+          "unsigned_sha256": "0899c2758049e433c5e0027aad10501f6f4f384213ede9cedf3bdb65f1b49346",
+          "successor": "c4cd047406c1061fd55b335103ca2e9883eee5dc61adb57fd05d65a4954bb9ed:0"
+        },
+        "flop-betting/check-through/6-check": {
+          "txid": "c800b830e355ea8ea88b38e9ce6ed11fd5ebf78e13ec081b54c7c5156007faf8",
+          "game": "c4cd047406c1061fd55b335103ca2e9883eee5dc61adb57fd05d65a4954bb9ed:0",
+          "unsigned_sha256": "4bad551f1c9d00d6f6b2901400f311bb060d76df10ca220cc43ae9547a59725f",
+          "successor": "c800b830e355ea8ea88b38e9ce6ed11fd5ebf78e13ec081b54c7c5156007faf8:0"
+        },
+        "check-through/prepare-turn-proofs": {
+          "txid": "f2bde7563b768705a59b55403b0ed46e51b2cc6192b2a6e1e2ded21403187528",
+          "game": "c800b830e355ea8ea88b38e9ce6ed11fd5ebf78e13ec081b54c7c5156007faf8:0",
+          "unsigned_sha256": "de2f6110efe4d5e1eb0c633381e96bbd51191b0bb03147944444906854b6520e",
+          "successor": null
+        },
+        "check-through/turn": {
+          "txid": "003a601cf16753155d8c8b7b7066e4298e039cb9d3a7889e4c8761c52195f7c0",
+          "game": "c800b830e355ea8ea88b38e9ce6ed11fd5ebf78e13ec081b54c7c5156007faf8:0",
+          "unsigned_sha256": "ae1eb4cfb6beb5060ad04c6faf226b8f6c9526950275e964793f4ef374f65f17",
+          "successor": "003a601cf16753155d8c8b7b7066e4298e039cb9d3a7889e4c8761c52195f7c0:0"
+        },
+        "check-through/turn-check/1": {
+          "txid": "3e0b72769981b55fe1e855b58ec2ba4b4833dfb303bc682416d0d838e84db90e",
+          "game": "003a601cf16753155d8c8b7b7066e4298e039cb9d3a7889e4c8761c52195f7c0:0",
+          "unsigned_sha256": "46a203c8e9b535ebab51e11889c89099eb4e8086d9f1a9ddeedc5a8f7ff63a48",
+          "successor": "3e0b72769981b55fe1e855b58ec2ba4b4833dfb303bc682416d0d838e84db90e:0"
+        },
+        "check-through/turn-check/2": {
+          "txid": "d7bca78295798f6c082bc3bed262650c3c76e3e26d8ac6e74e8d04a4f7ebe30f",
+          "game": "3e0b72769981b55fe1e855b58ec2ba4b4833dfb303bc682416d0d838e84db90e:0",
+          "unsigned_sha256": "e00ca99ee7cd1f055af5e200dd0415a560a4c44a5b61b924fca78bf02c154530",
+          "successor": "d7bca78295798f6c082bc3bed262650c3c76e3e26d8ac6e74e8d04a4f7ebe30f:0"
+        },
+        "check-through/turn-check/3": {
+          "txid": "d864e5ee4c34095375c7fcbef6f16c38bbbc5300f9dc6df6dcc1d1b4026947fc",
+          "game": "d7bca78295798f6c082bc3bed262650c3c76e3e26d8ac6e74e8d04a4f7ebe30f:0",
+          "unsigned_sha256": "6ebd7e84a1afb05b7ad092658c5b069394c099b95955cfb8e467440cec89259c",
+          "successor": "d864e5ee4c34095375c7fcbef6f16c38bbbc5300f9dc6df6dcc1d1b4026947fc:0"
+        },
+        "check-through/turn-check/4": {
+          "txid": "d5e580aa0aadd3b61f28d3208fe08bf5c119d2f933cf1d6bfb670a263ceb7861",
+          "game": "d864e5ee4c34095375c7fcbef6f16c38bbbc5300f9dc6df6dcc1d1b4026947fc:0",
+          "unsigned_sha256": "3e9fecfcfabbd384c241d09d7885421cc6aa9427fde517c8842805a3345dc56d",
+          "successor": "d5e580aa0aadd3b61f28d3208fe08bf5c119d2f933cf1d6bfb670a263ceb7861:0"
+        },
+        "check-through/turn-check/5": {
+          "txid": "c03640989b74e74bcfefe8259748e521240e615839dbeec3651ec96c86208a23",
+          "game": "d5e580aa0aadd3b61f28d3208fe08bf5c119d2f933cf1d6bfb670a263ceb7861:0",
+          "unsigned_sha256": "2d915a4fa141b2074d379913ad75cb9825a9cd49c78896ed45ff65f4b8213204",
+          "successor": "c03640989b74e74bcfefe8259748e521240e615839dbeec3651ec96c86208a23:0"
+        },
+        "check-through/turn-check/6": {
+          "txid": "d478102c99fd5024a877cbfd710d84d1cc03fa16c83cbca63dc79864fd414f82",
+          "game": "c03640989b74e74bcfefe8259748e521240e615839dbeec3651ec96c86208a23:0",
+          "unsigned_sha256": "75b9ec78a6c13ea79314feaba9d6eec05abe42c1f440bba8d4b512b52c946a68",
+          "successor": "d478102c99fd5024a877cbfd710d84d1cc03fa16c83cbca63dc79864fd414f82:0"
+        },
+        "check-through/prepare-river-proofs": {
+          "txid": "160408c85487b62d0a42f01c9772df4a0e41fb4ec461dee666230302f224a6dd",
+          "game": "d478102c99fd5024a877cbfd710d84d1cc03fa16c83cbca63dc79864fd414f82:0",
+          "unsigned_sha256": "34efd87347fe5631632f1d47ffffd978038f7a458e3d522ae569406f551d12f5",
+          "successor": null
+        },
+        "check-through/river": {
+          "txid": "54adcfb2aac766f0e3e94025f05e99adb0db7d28c9579281b3c23c697c078cca",
+          "game": "d478102c99fd5024a877cbfd710d84d1cc03fa16c83cbca63dc79864fd414f82:0",
+          "unsigned_sha256": "f60e40b550ac9aa6dd844fbf578bdd6bbab6f4c16a03055bf806a8b432b774f2",
+          "successor": "54adcfb2aac766f0e3e94025f05e99adb0db7d28c9579281b3c23c697c078cca:0"
+        },
+        "check-through/river-check/1": {
+          "txid": "904d5593405b2a3b555b7354e9622259fa7cab9e2ef80d1778e1e8611c34b828",
+          "game": "54adcfb2aac766f0e3e94025f05e99adb0db7d28c9579281b3c23c697c078cca:0",
+          "unsigned_sha256": "eee71c4d2b14bc8742456a384ae7ff189a870efd5503c6c95d9cfa3714a6abe9",
+          "successor": "904d5593405b2a3b555b7354e9622259fa7cab9e2ef80d1778e1e8611c34b828:0"
+        },
+        "check-through/river-check/2": {
+          "txid": "270638f9e51bfc76a51e5b1217b80b2d55e5a092f4bf8bc6c9f177886b0335fe",
+          "game": "904d5593405b2a3b555b7354e9622259fa7cab9e2ef80d1778e1e8611c34b828:0",
+          "unsigned_sha256": "a5c237b12e2468ba99a279167bae52ce94b9ab658589d9e33ade03337fafe77d",
+          "successor": "270638f9e51bfc76a51e5b1217b80b2d55e5a092f4bf8bc6c9f177886b0335fe:0"
+        },
+        "check-through/river-check/3": {
+          "txid": "9c51c1894cca756b318b378e3cb0c58c37684d273c9e196e72026d4e202978f5",
+          "game": "270638f9e51bfc76a51e5b1217b80b2d55e5a092f4bf8bc6c9f177886b0335fe:0",
+          "unsigned_sha256": "e2d4e7475e06edb6d55b276f98f83a9b6ae2ef53a0bf62106d910ed77c3fb739",
+          "successor": "9c51c1894cca756b318b378e3cb0c58c37684d273c9e196e72026d4e202978f5:0"
+        },
+        "check-through/river-check/4": {
+          "txid": "a46f876efb371e546b68c3ffdb25a16dd5d0187422e3d65e68c6458cd3a98ba9",
+          "game": "9c51c1894cca756b318b378e3cb0c58c37684d273c9e196e72026d4e202978f5:0",
+          "unsigned_sha256": "61b8af602b283b62aeb7a34f6301de5ed4cb43e082df35d5be790dbc0f28bb27",
+          "successor": "a46f876efb371e546b68c3ffdb25a16dd5d0187422e3d65e68c6458cd3a98ba9:0"
+        },
+        "check-through/river-check/5": {
+          "txid": "113eeac53d4040ecf37c03cdf77b7b8a37cb3eba5d6fff971e34cd7d30521c9f",
+          "game": "a46f876efb371e546b68c3ffdb25a16dd5d0187422e3d65e68c6458cd3a98ba9:0",
+          "unsigned_sha256": "a78a9d8aaea2788936aee62bb22b044fde48b95b8d805d2b50df82a7ebf6262c",
+          "successor": "113eeac53d4040ecf37c03cdf77b7b8a37cb3eba5d6fff971e34cd7d30521c9f:0"
+        },
+        "check-through/river-check/6": {
+          "txid": "2a8847fcc4dcd51a5f05ce62a20d86e7c4bbbc6efc0e7d8b078ff9f8e3cc97e9",
+          "game": "113eeac53d4040ecf37c03cdf77b7b8a37cb3eba5d6fff971e34cd7d30521c9f:0",
+          "unsigned_sha256": "a66c46516bfb736eff042e8d6a828f809d8072a3ade97fbf6356c749801b0fd0",
+          "successor": "2a8847fcc4dcd51a5f05ce62a20d86e7c4bbbc6efc0e7d8b078ff9f8e3cc97e9:0"
+        },
+        "check-through/prepare-showdown": {
+          "txid": "b35f0d5ba5dde24129f2946e20c4e7ef757e5368e51c8f9ebccefe498221b22a",
+          "game": "2a8847fcc4dcd51a5f05ce62a20d86e7c4bbbc6efc0e7d8b078ff9f8e3cc97e9:0",
+          "unsigned_sha256": "d33551a6984588a954fd4ac04e18da6fac34c1a8f4654778c528e1be3c66e698",
+          "successor": null
+        },
+        "check-through/settlement": {
+          "txid": "e54a4dca9da4fee2ccaaac7fbdf6412dbbd908d087d5a6992de7d5c53ed544bd",
+          "game": "2a8847fcc4dcd51a5f05ce62a20d86e7c4bbbc6efc0e7d8b078ff9f8e3cc97e9:0",
+          "unsigned_sha256": "f783a73d34d1024e8888c8a9fa88a904afe07dc37a5d87d168d80f23ce84a3ad",
+          "successor": null
+        }
+      }
+    },
+    "all-in": {
+      "board": [
+        33,
+        5,
+        25,
+        8,
+        2
+      ],
+      "holes": [
+        17,
+        46,
+        39,
+        29,
+        23,
+        32,
+        50,
+        13,
+        7,
+        45,
+        6,
+        35
+      ],
+      "waiting_game": "f469a039af2fa7310ebbf8b1680383cca89c0be4182a47ea7b73c27ad05e6aad:0",
+      "settlement": "fc301d03704923429b8b77f7edfe563b3bceb4848160a690511ee310c1aa88fe",
+      "payouts": [
+        {
+          "sats": 250000,
+          "script": "76a9140ed3fb307701a6a39ed8ac47f8e0fc1858d19a5088ac"
+        },
+        {
+          "sats": 250000,
+          "script": "76a914db3f00d429f2715383cc594258ec11d6de52669788ac"
+        },
+        {
+          "sats": 250000,
+          "script": "76a9146ef743fa936d7cf29b97f2754b15b5d7fb9e941f88ac"
+        },
+        {
+          "sats": 250000,
+          "script": "76a9144e2be896e0f48daa6fa6f7b644750fda930fffdb88ac"
+        },
+        {
+          "sats": 250000,
+          "script": "76a9148fb3d706da72e712c8d39efab7a1093d12fbeb6b88ac"
+        },
+        {
+          "sats": 310000,
+          "script": "76a914b4bd9b543a615fe9b73ced34a9a38572ae18a39588ac"
+        }
+      ],
+      "cases": {
+        "all-in/1-raise-to": {
+          "txid": "6312b324b1a5e103aec516fe35d8aef76fa3b9d2a96490b76dd3d792e9ffd0a1",
+          "game": "b9f194e27538d80ec18e5c338820ca940a09528f82865c507b755e1ebeab7f0e:0",
+          "unsigned_sha256": "7f9123ab17b3f221a3bb70d52dd37704340a0695bd960efd2c0c2a786938b645",
+          "successor": "6312b324b1a5e103aec516fe35d8aef76fa3b9d2a96490b76dd3d792e9ffd0a1:0"
+        },
+        "all-in/2-call": {
+          "txid": "dd7b2835eeeed9facc46d3c8f49c65248caf6908b0c15981b3e6ea8bd750c487",
+          "game": "6312b324b1a5e103aec516fe35d8aef76fa3b9d2a96490b76dd3d792e9ffd0a1:0",
+          "unsigned_sha256": "c50afac2dcfde1a300ef1f9657ddf85ff868d7905322d710a40e0482c0577e46",
+          "successor": "dd7b2835eeeed9facc46d3c8f49c65248caf6908b0c15981b3e6ea8bd750c487:0"
+        },
+        "all-in/3-raise-to": {
+          "txid": "ab643d95955bd6633872fb20466cae6ab3e29e2db2eb2243dbf032a0e7018512",
+          "game": "dd7b2835eeeed9facc46d3c8f49c65248caf6908b0c15981b3e6ea8bd750c487:0",
+          "unsigned_sha256": "2a30192193cb45de674f9c23104ecbde4cbd383d6206a34855f018641e6a4331",
+          "successor": "ab643d95955bd6633872fb20466cae6ab3e29e2db2eb2243dbf032a0e7018512:0"
+        },
+        "all-in/4-call": {
+          "txid": "d7440b5bd9a4c0ce846e39adbcea3e4de03cbb4bc20ab4140532c351207d551a",
+          "game": "ab643d95955bd6633872fb20466cae6ab3e29e2db2eb2243dbf032a0e7018512:0",
+          "unsigned_sha256": "1b3a84ee56e7ab23139d702b1774ff42370d511e2a406571277406d190f58c9b",
+          "successor": "d7440b5bd9a4c0ce846e39adbcea3e4de03cbb4bc20ab4140532c351207d551a:0"
+        },
+        "all-in/5-raise-to": {
+          "txid": "a503ff2d8900e7e78dd7f373fc62f2e920415a30023c770b5dfa9f28930d7f9f",
+          "game": "d7440b5bd9a4c0ce846e39adbcea3e4de03cbb4bc20ab4140532c351207d551a:0",
+          "unsigned_sha256": "b50c8902952914d8b48fb5dc761729e99a18603d10b25e56154e4f1cd502f2d8",
+          "successor": "a503ff2d8900e7e78dd7f373fc62f2e920415a30023c770b5dfa9f28930d7f9f:0"
+        },
+        "all-in/6-call": {
+          "txid": "3633ffb271aa4adadea54d20c87e0327aceb3890a361d80de5a66dbe374c8f16",
+          "game": "a503ff2d8900e7e78dd7f373fc62f2e920415a30023c770b5dfa9f28930d7f9f:0",
+          "unsigned_sha256": "bce09667900c29a45a7bf1990e5573950636228bc28a6eb2099017fb25697b67",
+          "successor": "3633ffb271aa4adadea54d20c87e0327aceb3890a361d80de5a66dbe374c8f16:0"
+        },
+        "all-in/7-call": {
+          "txid": "c4ca96cd5195a49fa6918f4c7962fe8b2a51ded43ff6322bd16f38c1e6bcb598",
+          "game": "3633ffb271aa4adadea54d20c87e0327aceb3890a361d80de5a66dbe374c8f16:0",
+          "unsigned_sha256": "5beb3f781321d9c641be9d7c6e441312b90ae6e633707cf4d4488296ce310b38",
+          "successor": "c4ca96cd5195a49fa6918f4c7962fe8b2a51ded43ff6322bd16f38c1e6bcb598:0"
+        },
+        "all-in/8-call": {
+          "txid": "ef4eac5263b5b03155dcbb5da423df7e8245d55b76c42c8bd0085ae0b2e97d28",
+          "game": "c4ca96cd5195a49fa6918f4c7962fe8b2a51ded43ff6322bd16f38c1e6bcb598:0",
+          "unsigned_sha256": "f9a47ccf7c6a10ae461515cfbda55e5e7f75e62d0c1ff85e9067c5e41f555bee",
+          "successor": "ef4eac5263b5b03155dcbb5da423df7e8245d55b76c42c8bd0085ae0b2e97d28:0"
+        },
+        "all-in/9-call": {
+          "txid": "dbdc317b5ae08981c77d76f671e93394f5a9fa8c91d20bae2adeaaf28a10ce70",
+          "game": "ef4eac5263b5b03155dcbb5da423df7e8245d55b76c42c8bd0085ae0b2e97d28:0",
+          "unsigned_sha256": "a705f8e7de6077f6a1db53109a9b9fa7f63195d24bad410b6358fa08f760ec90",
+          "successor": "dbdc317b5ae08981c77d76f671e93394f5a9fa8c91d20bae2adeaaf28a10ce70:0"
+        },
+        "all-in/10-call": {
+          "txid": "53659446a59ce0671fee09dcf8cf73091f3e876c11d5e0e0113b2b5c7f765be3",
+          "game": "dbdc317b5ae08981c77d76f671e93394f5a9fa8c91d20bae2adeaaf28a10ce70:0",
+          "unsigned_sha256": "d86615e1fd535813237b67da7e8c81001a1e7f023a7939a5d436b6927ce88a63",
+          "successor": "53659446a59ce0671fee09dcf8cf73091f3e876c11d5e0e0113b2b5c7f765be3:0"
+        },
+        "all-in/flop": {
+          "txid": "95cc26ba13732df96877bd10f41c922e896d73181526fb3494685460d35137d8",
+          "game": "53659446a59ce0671fee09dcf8cf73091f3e876c11d5e0e0113b2b5c7f765be3:0",
+          "unsigned_sha256": "e33a75660c1a8444b374893895d37f76646466214c89846f680139bb0dd988dc",
+          "successor": "95cc26ba13732df96877bd10f41c922e896d73181526fb3494685460d35137d8:0"
+        },
+        "all-in/prepare-turn-proofs": {
+          "txid": "e1fd98bf09384de4452a5549381d0e7c9dbce873119c29aa80d99e8eb3184736",
+          "game": "95cc26ba13732df96877bd10f41c922e896d73181526fb3494685460d35137d8:0",
+          "unsigned_sha256": "77a57ad288d8b3ffcb3714fe8ae82eef55f5d40adf9b95ce12f6671471d2eb1e",
+          "successor": null
+        },
+        "all-in/turn": {
+          "txid": "89cb6963151dd98f69f0be7a2cc4c694491be47dfbf2ddda1781d23fcccd16de",
+          "game": "95cc26ba13732df96877bd10f41c922e896d73181526fb3494685460d35137d8:0",
+          "unsigned_sha256": "3899ab72a2dd7f867f9d9e1b8bd359eba36df4f5ab3e66d46577e4093b3ed147",
+          "successor": "89cb6963151dd98f69f0be7a2cc4c694491be47dfbf2ddda1781d23fcccd16de:0"
+        },
+        "all-in/prepare-river-proofs": {
+          "txid": "3965e33fd755def0f9788d0d46d8b0b4f1abaadf695bc1365ed95baeb490e54f",
+          "game": "89cb6963151dd98f69f0be7a2cc4c694491be47dfbf2ddda1781d23fcccd16de:0",
+          "unsigned_sha256": "c1c0de550690b08ace574ca004e70e1403f53ccb843a1a0e42ae532a209fe6cc",
+          "successor": null
+        },
+        "all-in/river": {
+          "txid": "f469a039af2fa7310ebbf8b1680383cca89c0be4182a47ea7b73c27ad05e6aad",
+          "game": "89cb6963151dd98f69f0be7a2cc4c694491be47dfbf2ddda1781d23fcccd16de:0",
+          "unsigned_sha256": "4e1825da37235f041f1a117f69c814ca77e3c29c01a63aa97d149b3b2827fdc3",
+          "successor": "f469a039af2fa7310ebbf8b1680383cca89c0be4182a47ea7b73c27ad05e6aad:0"
+        },
+        "all-in/prepare-showdown": {
+          "txid": "d5ed931a431fb4899355ad9617e67c97762a2d83ea4cadaafd8c1089c0357c5a",
+          "game": "f469a039af2fa7310ebbf8b1680383cca89c0be4182a47ea7b73c27ad05e6aad:0",
+          "unsigned_sha256": "2f9860bb411713de65f7506967d3af432de47fc974f18d9d8c84f9a7e10480f1",
+          "successor": null
+        },
+        "all-in/settlement": {
+          "txid": "fc301d03704923429b8b77f7edfe563b3bceb4848160a690511ee310c1aa88fe",
+          "game": "f469a039af2fa7310ebbf8b1680383cca89c0be4182a47ea7b73c27ad05e6aad:0",
+          "unsigned_sha256": "69404f2e61a64803943c5023c9366fcc1911b85c81e8cea5616f05435243a7f4",
+          "successor": null
+        }
+      }
+    }
+  }
+}
