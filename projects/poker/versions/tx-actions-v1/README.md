@@ -192,6 +192,26 @@ Each proof lock is 338,597 bytes. The maximum accepted lock plus witness on a si
 
 chain-gang accepts 30 transactions and rejects 13 candidates, including opening too early, proof changes in either shard, a Flop slot's proof supplied for Turn, a repeated board card, a different actor, an altered game amount or board, a substituted proof parent or proof indexes, and proof outputs spent alongside a foreign game. The Turn successor is a six-signature handoff with an authenticated four-card board. Turn betting, River, node admission and reclaiming unused proof reserves remain open. [Offline receipt](turn.json) · [Signed transactions and parents](turn.raw.json.gz)
 
+## Funded River reveal
+
+[Forth WASM](../../forth/river-action.fth) constructs the Turn Checks, reuses the two-output proof funding entry, and builds River. The [spending conditions](../../forth/river-lock.fth) reuse the funded Turn's proof-parent reconstruction, ordered outpoints, board extension and two three-share checks. The proof statements are bound to the River context and deck slot 19. Each proof output commits to the actual waiting-game outpoint, and both inputs execute against the same six-share bundle. River preserves the first four cards and all 1,560,000 sat of the game balance.
+
+The check-through branch plays six signed Turn Checks in order SB, BB, UTG, HJ, CO and BTN. The first five use the same 1,696-byte betting program. BTN's final Check verifies the committed River waiting program and puts it in output zero. If all six seats are all-in, Turn directly produces that waiting output and the branch skips all Turn Checks. River consumes the respective waiting output and the two proof outputs. Proof reserves and fees are independent of the game output.
+
+| Signed transaction bytes | Turn checks through | All-in skips betting |
+| --- | ---: | ---: |
+| Each of the first five Turn Checks | 4,158–4,160 | — |
+| Final Turn Check | 7,929 | — |
+| Fund two River proof outputs | 677,364 | 677,363 |
+| River reveal | 32,988 | 32,987 |
+| **From waiting game through River** | **710,352** | **710,350** |
+| **With final Turn Check, when applicable** | **718,281** | **710,350** |
+| **Fund through River** | **3,713,756** | **3,658,716** |
+
+Each River proof lock is 338,590 bytes. The largest accepted lock plus witness on a single input across the two replays is 345,726 bytes. The totals start at Fund and exclude the source transactions funding fee sponsors.
+
+chain-gang accepts 40 transactions and rejects 16 candidates. Controls include an out-of-turn Check, a substituted River waiting lock, premature River, an all-in Turn sent into betting, a Turn-slot proof used for River, a changed proof in either shard, a repeated board card, an altered successor and wrong game or proof outpoints. The River successor commits five verified cards and retains the six-signature handoff. River betting and binding this live output to hole-card proofs, showdown and final payment remain open. [Offline receipt](river.json) · [Signed transactions and parents](river.raw.json.gz)
+
 ## One-pot settlement step
 
 The [Forth WASM step](../../forth/pot-step.fth) reuses the showdown allocator's pot size, ranking and split functions. A step consumes a contribution ledger, verified ranks, the button and the previous contribution cap. It chooses the smallest higher cap and distributes only the chips between those two caps. Folded seats still fund each layer up to their contributions. Tied winners divide the layer, and any odd chips go to those winners in clockwise order from the button. A layer with only one contributor is an uncalled amount returned to that seat. Balances never committed to a pot stay outside the layer calculation.
@@ -260,6 +280,10 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_turn.py "$fixture_bin" "$fixture_dir" "$fixture_dir/turn.json"
 uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_river.py "$fixture_bin" "$fixture_dir" "$fixture_dir/river.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_reveal_script.py "$fixture_bin" "$fixture_dir/reveal-optimized.json" --optimize
 uv run --offline --no-project --python 3.14 --with-editable . \
@@ -293,6 +317,8 @@ cmp "$fixture_dir/rebet-flop.json" projects/poker/versions/tx-actions-v1/rebet-f
 cmp "$fixture_dir/rebet-flop.raw.json.gz" projects/poker/versions/tx-actions-v1/rebet-flop.raw.json.gz
 cmp "$fixture_dir/turn.json" projects/poker/versions/tx-actions-v1/turn.json
 cmp "$fixture_dir/turn.raw.json.gz" projects/poker/versions/tx-actions-v1/turn.raw.json.gz
+cmp "$fixture_dir/river.json" projects/poker/versions/tx-actions-v1/river.json
+cmp "$fixture_dir/river.raw.json.gz" projects/poker/versions/tx-actions-v1/river.raw.json.gz
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
@@ -328,6 +354,8 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 普通开池加注、再加注与最后一次跟注现在共享行动人签名、实际出点、下注规则和后继核验。普通行动降至 5,956–5,958 字节。两次再加注回放由按钮位第十次行动跟注收尾，同笔创建七个出点。翻牌仍核验 18 份解密证明。[下注及换街的逐笔大小](#shared-betting-checks-and-full-re-raises)
 
 转牌离线回放分别消费翻牌圈最后一次过牌和全下分支的实际游戏出点。逐牌验证复用翻牌的三份一组布局，验证第四张牌的六份解密证明。转牌交易约 34.5 kB，两个证明输出的独立准备交易约 677.4 kB。 [转牌回放与成本](#funded-turn-reveal)
+
+河牌离线回放消费转牌圈第六次过牌或全下转牌的游戏出点，保留前四张公共牌并验证第五张的六份解密证明。证明准备约 677.4 kB，河牌交易约 33 kB。河牌圈下注和实际河牌到摊牌结算还需接入。[河牌回放与成本](#funded-river-reveal)
 
 逐池原型每步只算当前投入层。全下牌手只能争夺自己投入达到该层上限的池。弃牌者的已投入筹码仍进入相应池，并列第一时平分，奇数筹码按按钮位分配，只有一个贡献者的未跟注部分单独退回。WASM 已回放两个连续边池和这些边界。沿用原子支付或逐池创建实际 UTXO 都可使用同一分层逻辑，后者还需验证后继出点和总交易成本。[逐池规则](#one-pot-settlement-step)
 

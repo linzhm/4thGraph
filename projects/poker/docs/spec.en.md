@@ -34,6 +34,8 @@ The [full re-raise replay](../versions/tx-actions-v1/README.md#shared-betting-ch
 
 The [funded Turn replay](../versions/tx-actions-v1/README.md#funded-turn-reveal) spends the actual ending Check output or the Flop output in the all-in branch. Turn verifies six decryption proofs for the fourth card through two independently funded proof outputs bound to that waiting-game outpoint. It produces a handoff with four verified board cards.
 
+The [funded River replay](../versions/tx-actions-v1/README.md#funded-river-reveal) follows six Turn Checks or skips that round in the all-in branch. River spends the actual waiting output and uses two proof outputs to verify the fifth public card with all six shares. The successor commits five verified board cards.
+
 The [funded cash showdown replay](../versions/tx-actions-v1/README.md#funded-cash-showdown) binds the board and each seat's authenticated hole-card opening to the actual Showdown output. The settlement lock ranks all three hands from those cards, allocates pot tiers and independently checks the exact payment outputs. This replay starts from a three-seat approved showdown snapshot. The six-seat deal and river-to-showdown transition are separate integration points.
 
 ## Timeout acceptance

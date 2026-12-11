@@ -30,12 +30,17 @@ LANES = 6
 PROOF_RESERVE = LANES * PROOF_OUTPUT_SATS
 
 
-def compile_layout(compiler, common, plan, *, rebet=False, turn_descriptions=None):
+def compile_layout(compiler, common, plan, *, rebet=False, turn_descriptions=None, river_bindings=None):
     lockfile = PROJECT / "forth" / "rebet-flop.fth" if rebet else LOCKFILE
     if turn_descriptions is not None:
         check(rebet, "Turn requires the shared betting profile")
         lockfile = PROJECT / "forth" / "turn-lock.fth"
         common = {**common, "turn-proof-descriptions": turn_descriptions, "turn-lane": b"\x00"}
+
+    if river_bindings is not None:
+        check(turn_descriptions is not None, "River requires the Turn reveal")
+        lockfile = PROJECT / "forth" / "river-lock.fth"
+        common = {**common, **river_bindings}
 
     def emit(entry, bindings):
         return compile_forth(compiler, lockfile, entry, bindings, optimize=True)
@@ -43,8 +48,9 @@ def compile_layout(compiler, common, plan, *, rebet=False, turn_descriptions=Non
     bind = {**common, **proof_parameters(plan), "flop-template-hash": bytes(32),
             "flop-output-description-hash": bytes(32), "flop-shard-width": b"\x03", "flop-shard-index": b"\x00"}
     if turn_descriptions is not None:
-        bet_code = emit("turn-enabled-flop-betting", bind)
-        game = emit("turn-enabled-flop-game", bind)
+        stage = "river" if river_bindings is not None else "turn"
+        bet_code = emit(f"{stage}-enabled-flop-betting", bind)
+        game = emit(f"{stage}-enabled-flop-game", bind)
     else:
         bet_code = emit("flop-relative-betting-template" if rebet else "flop-betting-template", bind)
         game = emit("flop-rebet-game-code" if rebet else "flop-sibling-game-code", bind)
