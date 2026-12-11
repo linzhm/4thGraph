@@ -13,7 +13,8 @@ from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
 from fourthgraph.bsv.transaction import Transaction
 
 from funded import fixture_funding
-from mesh import SEATS, encode, require
+from mesh import SEATS, _check_roster, _endpoint, _fingerprint, encode, require
+from room import _terms as room_terms
 
 
 HERE = Path(__file__).resolve().parent
@@ -21,6 +22,32 @@ HERE = Path(__file__).resolve().parent
 
 def read_json(path):
     return json.loads(path.read_bytes())
+
+
+def verify_room_receipts(workspaces, terms, invites):
+    if "room_commitment" not in terms and "chain_backend" not in terms:
+        return None
+    require(terms.get("chain_backend") == "synthetic-chain-fixture" and "funding_source" in terms,
+            "room handoff must commit to synthetic funding")
+    seats = len(workspaces)
+    _check_roster(invites, seats)
+    roster = [{"seat": invite["seat"], "endpoint": "{}:{}".format(*_endpoint(invite)),
+               "identity_key": invite["identity"], "certificate_sha256": _fingerprint(invite)} for invite in invites]
+    receipt = read_json(workspaces[0] / "seat-0/room-ready.json")
+    confirmed_terms = receipt["terms"]
+    checkpoint = confirmed_terms["network"]["checkpoint"]
+    expected_terms = room_terms(confirmed_terms["room_code"], seats, checkpoint["height"], checkpoint["hash"],
+                                confirmed_terms["poker_contract"]["manifest_sha256"])
+    require(encode(confirmed_terms) == encode(expected_terms) and
+            all(confirmed_terms[key] == terms[key] for key in ("seat_order", "profile", "poker_contract")),
+            "confirmed room terms differ from the game invitation")
+    setup = {"terms": expected_terms, "roster": roster}
+    commitment = sha256(encode(setup)).hexdigest()
+    require(terms.get("room_commitment") == commitment, "room commitment differs from the game invitation")
+    expected_receipt = encode({"status": "room_confirmed", "commitment": commitment, **setup})
+    require(all(encode(read_json(workspace / f"seat-{seat}/room-ready.json")) == expected_receipt
+                for seat, workspace in enumerate(workspaces)), "confirmed room receipts differ from the invited roster")
+    return {"event": "room_confirmed", "commitment": commitment, "player_count": seats, "peer_count": seats - 1}
 
 
 def verify_observers(workspaces, summary):
@@ -42,6 +69,7 @@ def verify_observers(workspaces, summary):
     require(terms["player_count"] == seats and terms["seat_order"] == list(range(seats)) and
             [item["identity_key"] for item in terms["roster"]] == [item["identity"] for item in roster] and
             sha256(encode({"terms": terms, "invites": roster})).hexdigest() == table, "table commitment differs")
+    room_confirmation = verify_room_receipts(workspaces, terms, roster)
     require(len(transcript["registrations"]) == seats and
             [item["shuffler"] for item in transcript["shuffles"]] == list(range(seats)), "incomplete public transcript")
     waits = {street: [] for street in (1, 2, 3, 4)}
@@ -52,7 +80,15 @@ def verify_observers(workspaces, summary):
         result = read_json(directory / "result.json")
         results.append(result)
         logs = [json.loads(line) for line in (workspace / f"seat-{seat}.jsonl").read_bytes().splitlines()]
-        require(logs[0]["table"] == table and logs[0]["peer_count"] == seats - 1 and logs[0]["tls"] == "1.3", "incomplete mesh")
+        room_events = [item for item in logs if item["event"] == "room_confirmed"]
+        if room_confirmation is not None:
+            require(len(logs) >= 3 and logs[0] == room_confirmation and room_events == [room_confirmation]
+                    and logs[2]["event"] == "fund_confirmed", "room confirmation must precede seating and Fund")
+            logs = logs[1:]
+        else:
+            require(not room_events, "room confirmation requires a committed room handoff")
+        require(logs and logs[0]["event"] == "seated" and logs[0]["table"] == table and
+                logs[0]["peer_count"] == seats - 1 and logs[0]["tls"] == "1.3", "incomplete mesh")
         require([item["shuffler"] for item in logs if item["event"] == "shuffle_verified"] == list(range(seats)),
                 "a player did not verify every shuffle")
         require([item["count"] for item in logs if item["event"] == "keys_verified"] == [seats],
@@ -91,6 +127,8 @@ def verify_transactions(workspaces, fixture, summary, transcript, order, sat_per
     require(all(tx.txid() == txid for txid, tx in txs.items()), "incorrect transaction archive index")
     source = fixture_funding(fixture, seats)
     require(txs[source.txid()] == source, "wrong public funding source")
+    if "room_commitment" in transcript["invitation"]:
+        require(transcript["invitation"]["funding_source"] == source.txid(), "room handoff names a different funding source")
     events = trace["events"]
     require(events[0]["receipt"]["parent_txids"] == [source.txid()], "Fund spends a different funding grant")
     require([event["label"] for event in events[:2]] == ["fund", "activate"], "missing setup spends")
@@ -151,7 +189,8 @@ def verify_transactions(workspaces, fixture, summary, transcript, order, sat_per
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
-    parser.add_argument("--seat-dir", action="append", type=Path, help="offline records per seat, in seat order")
+    parser.add_argument("--seat-dir", action="append", type=Path,
+                        help="offline records per seat, in seat order, including room-ready.json for hosted rooms")
     parser.add_argument("--fixture", type=Path, default=HERE / "fixtures/chain.json")
     parser.add_argument("--sat-per-kb", type=int, help="report serialized sizes and estimate fees per 1,000 bytes")
     args = parser.parse_args()
@@ -164,8 +203,6 @@ def main():
         seats = len(workspaces)
         require(2 <= seats <= SEATS and len({path.resolve() for path in workspaces}) == seats,
                 "supply a distinct record directory for every active seat")
-        require(all(read_json(path / "table.json")["seats"] == seats for path in workspaces),
-                "record directories disagree on player count")
         summary = {**read_json(workspaces[0] / "seat-0/result.json"), "players_agreed": seats}
     elif table.is_file():
         summary = {**read_json(work / "seat-0/result.json"), "players_agreed": read_json(table)["seats"]}
@@ -177,11 +214,16 @@ def main():
         require(type(seats) is int and 2 <= seats <= SEATS, "invalid observed table size")
         workspaces = [work] * seats
     transcript, transcript_hash, waits, order = verify_observers(workspaces, summary)
+    if args.seat_dir and "room_commitment" not in transcript["invitation"]:
+        require(all(read_json(path / "table.json")["seats"] == seats for path in workspaces),
+                "record directories disagree on player count")
     counts, engine, size_by_action = verify_transactions(workspaces, read_json(args.fixture), summary, transcript, order,
                                                        args.sat_per_kb)
     result = {**summary, "hand_id": transcript["hand_id"], "deck": transcript["deck"],
               "transcript_sha256": transcript_hash, "public_share_wait_ms": waits, "action_order": order,
               "independent_chain_gang": engine, "spend_counts": dict(counts)}
+    if "room_commitment" in transcript["invitation"]:
+        result.update({key: transcript["invitation"][key] for key in ("room_commitment", "chain_backend", "funding_source")})
     if args.sat_per_kb is not None:
         totals = Counter()
         for size in size_by_action.values():

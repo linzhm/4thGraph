@@ -44,6 +44,8 @@ def main():
     room_create.add_argument("--poker-manifest-sha256", required=True)
     room_join = commands.add_parser("room-join", help="confirm Testnet room terms with all invited seats")
     room_join.add_argument("--room", type=Path, required=True)
+    room_join.add_argument("--hosted-fixture", type=parse_endpoint, metavar="127.0.0.1:PORT",
+                           help="wait for the local Poker App to continue with the synthetic chain fixture")
     for client in (join, direct, room_join):
         client.add_argument("table", type=Path)
         client.add_argument("seat", type=int)
@@ -72,10 +74,16 @@ def main():
         print(f"Created private {args.seats}-seat Testnet room {terms['room_code']} at {args.room.resolve()}")
         return 0
     if args.command == "room-join":
+        options = []
+        if args.hosted_fixture is not None:
+            callback_host, callback_port = args.hosted_fixture
+            require(callback_host == "127.0.0.1" and callback_port <= 32767,
+                    "hosted fixture requires 127.0.0.1 and a port from 1 to 32767")
+            options.extend((str(HERE / "fixtures/chain.json"), "--hosted-fixture", f"{callback_host}:{callback_port}"))
         args.table.mkdir(mode=0o700, parents=True)
         (args.table / "invitations").mkdir(mode=0o700)
         host, port = args.listen
-        return run_player(args, "--room", str(args.room), "--listen", f"{host}:{port}")
+        return run_player(args, *options, "--room", str(args.room), "--listen", f"{host}:{port}")
     if args.command == "create":
         initialize_table(args.table, args.seats, args.proof_compilation)
         print(f"Created {args.seats}-seat table at {args.table.resolve()}")

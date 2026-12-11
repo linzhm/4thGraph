@@ -4,13 +4,13 @@
 
 | 产物 | 负责什么 | MOSAIC 接入点 |
 | --- | --- | --- |
-| `poker-room-app.wasm` | 创建 2–6 席私密邀请，检查并显示本席记录的公开房间确认 | WASI HTTP Component。邀请和状态调用进入本席宿主。玩家通过现有 Pin/TLS 客户端交换邀请、验证身份和组成全互联。 |
-| `poker-app.wasm` | 查询当前出点的合法动作，为本席构造一笔未签加注候选，并显示后继和签名要求 | WASI HTTP Component。宿主提供本席已选定的父交易和费用材料。应用校验请求及回执绑定。 |
+| `poker-room-app.wasm` | 创建 2–6 席私密邀请，查看本席的公开房间确认 | MOSAIC Plan 9 文件 `/apps/poker-room/request`。玩家通过现有 Pin/TLS 客户端核验对方并组成全互联。 |
+| `poker-app.wasm` | 接续已确认房间，查询合法动作，预览并提交第一笔加注 | MOSAIC Plan 9 文件 `/apps/poker/request`。候选使用本席在同一场牌局核验的父交易和费用材料。 |
 | Forth 合约包 | 牌局状态机、牌面验证、交易构造及对应的原生 BSV Script | `4thg` 编译 `forth/`，生成含 `contract.wasm`、`abi.json` 和 `manifest.json` 的合约包。本席宿主通过现有 `PokerContractV1` 调用这份核心模块。 |
 
-Poker Room 是玩家本地的应用入口。各席的密钥和未公开牌料归各自的客户端持有。房码用于协调，核对后的公钥及证书指纹用于认证。房间回执仅供查验那次确认；带资启动需要当前连接和新一轮获准操作。[私密房间流程](testnet-room.zh-CN.md) · [Poker v1 合约接口](poker-v1.zh-CN.md)
+Poker Room 是玩家本地的应用入口。持有密钥和未公开牌料的是各席的客户端。各席分别调用 `continue-room` 后，原玩家进程沿用同一 TLS 连接和加密 worker，并将全席确认的房间摘要绑定进手牌。保存的回执供事后核验。 [私密房间流程](testnet-room.zh-CN.md) · [Poker v1 合约接口](poker-v1.zh-CN.md)
 
-MOSAIC 当前的 `mosaic-wasi-http` 加载 WASI Preview 2 HTTP Component，宿主逐请求实例化，并将出站调用限制在一个配置好的本机回环地址。两个应用组件使用相同的受限接口，回调连接本席宿主。合约包中的 core WASM 由 `PokerContractV1` 加载。钱包签名、Plan 9/MCAP、长生命周期直连状态、公开节点观察与发布须通过各自获准的宿主资源另行接入。现有 HTTP 入口的单个消息体上限为 16 KiB，后续大型证明交易需要具备相应能力的挂载路径。[MOSAIC 宿主源码](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/services/wasi-http/README.md) · [#407](https://github.com/linzhm/4thGraph/issues/407)
+`mosaic-poker-9p` 用 MOSAIC 原生 9P 服务提供两个动态应用文件。一次调用在同一个读写 fid 上写一条 JSON、按偏移读回。宿主加载 WASI Preview 2 组件，通过固定回环 `/seat` 把请求交给本席的存续进程。应用消息体上限为 16 KiB，大型证明交易由现有玩家进程处理。MOSAIC 钱包、MCAP 和公开 Testnet 接续另待验收。 [MOSAIC WASI 宿主底层](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/services/wasi-http/README.md) · [#407](https://github.com/linzhm/4thGraph/issues/407)
 
 ## 构建和运行
 
@@ -29,16 +29,26 @@ cp workspace/poker-apps/poker-build/wasm32-wasip2/release/fourthgraph_poker_app.
 cp workspace/poker-apps/room-build/wasm32-wasip2/release/fourthgraph_poker_app.wasm workspace/poker-apps/poker-room-app.wasm
 ```
 
-在 MOSAIC 仓库的固定提交 `568712ca4f99c94857b92276b09a3e149c281627` 构建宿主。回到 4thGraph，把 `mosaic_host` 指向生成的可执行文件，`crypto` 指向本地 worker。入口经 MOSAIC 加载两个应用组件，在本机验证邀请、各席确认、合法动作、未签候选和拒绝路径。它使用无账户的合成材料。
+在含 `mos/rust/apps/poker-9p` 的 MOSAIC 工作树构建宿主，其基线为 `568712ca4f99c94857b92276b09a3e149c281627`。回到 4thGraph，把 `mosaic_host` 指向生成的可执行文件，`crypto` 指向本地 worker。
 
 ```sh
 # 在 MOSAIC 仓库中
-cargo +1.94.1 build --locked -p mosaic-services-wasi-http --bin mosaic-wasi-http
+cargo +1.94.1 build --locked -p mosaic-poker-9p --bin mosaic-poker-9p
 
 # 在 4thGraph 仓库中
-PYTHONPATH=src python3 projects/poker/peer/check_apps.py workspace/poker-apps/check \
-  "$mosaic_host" workspace/poker-apps/poker-app.wasm workspace/poker-apps/poker-room-app.wasm \
+PYTHONPATH=src python3 projects/poker/peer/check_plan9.py workspace/poker-apps/check \
+  "$mosaic_host" workspace/poker-apps \
   workspace/poker-apps/contract "$crypto"
 ```
 
-加入 `--room-seats 6` 并使用新的检查目录，即可由六个独立终端复跑邀请流程。两次运行中的 Poker 步骤都使用同一个双人局开场动作。
+复跑入口经真实 9P 文件开房、在两个独立终端核验席位，然后通过 Poker App 接续、私发和提交第一笔加注。其余动作由同一场会话的终端完成，结算后独立回放 Script。每席用 `room-join --hosted-fixture 127.0.0.1:PORT` 显式选入合成模式。
+
+可用 `plan9_poker.py` 直接调用已启动席位上的 9P 文件。`room_commitment` 取本次确认的摘要，`manifest_pin` 取合约清单摘要，`callback` 取本席配置的回环端点。
+
+```sh
+PYTHONPATH=src python3 projects/poker/peer/plan9_poker.py \
+  "$mosaic_host" workspace/poker-apps "http://$callback/seat" poker \
+  "{\"operation\":\"continue-room\",\"room_commitment\":\"$room_commitment\",\"manifest_sha256\":\"$manifest_pin\"}"
+```
+
+私发后可在 Poker 文件用 `legal-actions` 查询当前 `outpoint`。用 `build-candidate` 预览 `move: "raise_to"` 和 `total_sats`，再用 `submit-raise` 发送同一出点、清单摘要、加注总额和未签候选的 `candidate_sha256`。玩家进程重建候选并核对摘要后，才在合成牌局里签署这一步。

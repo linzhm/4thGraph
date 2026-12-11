@@ -1,6 +1,7 @@
 """One Poker client with local Rust cryptography and an independent WASM host."""
 
 import argparse
+from contextlib import ExitStack
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -55,7 +56,7 @@ def log(event, **data):
     print(json.dumps({"event": event, **data}, separators=(",", ":")), flush=True)
 
 
-def agree_invite(mesh, chain, *, profile=LEGACY_PROFILE, contract=None):
+def agree_invite(mesh, chain, *, profile=LEGACY_PROFILE, contract=None, room_commitment=None):
     roster = [{"identity_key": invite["identity"], "payout_script": payee(invite["identity"]).hex()}
               for invite in mesh.invites]
     seats = [item["seat"] for item in mesh.invites]
@@ -63,6 +64,11 @@ def agree_invite(mesh, chain, *, profile=LEGACY_PROFILE, contract=None):
              "roster": roster, "funding_source": chain.source.txid()}
     if contract is not None:
         terms["poker_contract"] = contract
+    if room_commitment is not None:
+        handoff = {"room_commitment": room_commitment, "chain_backend": "synthetic-chain-fixture",
+                   "funding_source": terms["funding_source"]}
+        mesh.agree("room_handoff", handoff)
+        terms.update(handoff)
     table = sha256(encode({"terms": terms, "invites": mesh.invites})).hexdigest()
     # Seat 0 initiates the invitation. Every other peer verifies and confirms the exact ordered roster.
     expected = {**terms, "table": table}
@@ -152,7 +158,7 @@ def validate_action(legal, name, total):
     return Action(move, legal.seat, total)
 
 
-def choose_action(mesh, game, legal, opening_total, console):
+def choose_action(mesh, game, legal, opening_total, console, opening_move=None):
     actor = legal.seat if legal.seat is not None else 0  # Seat 0 sponsors the unsigned settlement covenant.
     if console is not None:
         console.state(game, legal)
@@ -161,7 +167,11 @@ def choose_action(mesh, game, legal, opening_total, console):
         move = next(move for move in (Move.CALL, Move.CHECK, Move.RAISE_TO, Move.REVEAL_BOARD, Move.SETTLE)
                     if move in legal.moves)
         total = opening_total if move == Move.RAISE_TO else None
-        if console is not None and move not in (Move.REVEAL_BOARD, Move.SETTLE):
+        if opening_move is not None and game.state.sequence == 0:
+            console.say("Your opening action | Poker App")
+            chosen = validate_action(legal, *opening_move(game))
+            move, total = chosen.move, chosen.total
+        elif console is not None and move not in (Move.REVEAL_BOARD, Move.SETTLE):
             while True:
                 try:
                     chosen = validate_action(legal, *console.read_move(legal.moves, legal.raise_to))
@@ -228,11 +238,11 @@ def prepare_proofs(mesh, chain, crypto, host, game, actor, roster):
     return completed
 
 
-def play(mesh, chain, crypto, host, game, compiled, roster, opening_total, console):
+def play(mesh, chain, crypto, host, game, compiled, roster, opening_total, console, *, on_observed=None, opening_move=None):
     for _ in range(40):
         ready_at = monotonic()
         legal = host.legal_actions(game, game.outpoint)
-        action, actor = choose_action(mesh, game, legal, opening_total, console)
+        action, actor = choose_action(mesh, game, legal, opening_total, console, opening_move)
         proofs = None
         if action.move == Move.SETTLE or (action.move == Move.REVEAL_BOARD and game.state.street > 0):
             proofs = prepare_proofs(mesh, chain, crypto, host, game, actor, roster)
@@ -263,6 +273,8 @@ def play(mesh, chain, crypto, host, game, compiled, roster, opening_total, conso
             return terminal
         game = host.observe(completed, result.successor)
         require(game.state == candidate.successor, "selected successor differs from the WASM state")
+        if on_observed is not None:
+            on_observed(game)
         log("action_verified", move=action.move.value, actor=action.seat, seq=game.state.sequence,
             outpoint=game.outpoint.text(), street=int(game.state.street), board=game.state.board)
         if console is not None and action.move != Move.REVEAL_BOARD:
@@ -282,8 +294,10 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--all-in", action="store_true", help="local opening strategy wagers the full stack")
     mode.add_argument("--interactive", action="store_true", help="read this seat's betting actions from its terminal")
-    mode.add_argument("--room", type=Path, help="confirm private Testnet room terms and stop before funding")
+    mode.add_argument("--room", type=Path, help="confirm private Testnet room terms with all invited seats")
     parser.add_argument("--listen", type=parse_endpoint, help="private IPv4:port with manually confirmed invitations")
+    parser.add_argument("--hosted-fixture", type=parse_endpoint, metavar="127.0.0.1:PORT",
+                        help="allow the local Poker App to continue the confirmed room on the synthetic fixture")
     parser.add_argument("--poker-manifest-sha256", help="require Poker v1 identity and this compiler package manifest hash")
     compilation = parser.add_mutually_exclusive_group()
     compilation.add_argument("--indexed-loop", dest="profile", action="store_const", const=INDEXED_PROFILE,
@@ -297,9 +311,16 @@ def main():
     parser.set_defaults(profile=LEGACY_PROFILE)
     parser.add_argument("--4thg", default="4thg", dest="cli")
     args = parser.parse_args()
+    if args.hosted_fixture is not None:
+        callback_host, callback_port = args.hosted_fixture
+        require(callback_host == "127.0.0.1" and callback_port <= 32767,
+                "hosted fixture requires 127.0.0.1 and a port from 1 to 32767")
+        require(args.room is not None and args.fixture is not None, "hosted fixture requires room terms and a chain fixture")
     room = None
     if args.room is not None:
-        require(args.listen is not None and args.fixture is None, "room confirmation requires an explicit private listener")
+        require(args.listen is not None, "room confirmation requires an explicit private listener")
+        require(args.fixture is None or args.hosted_fixture is not None,
+                "room confirmation accepts a chain fixture only in hosted mode")
         require(args.poker_manifest_sha256 is None and args.profile == LEGACY_PROFILE,
                 "room confirmation loads the package identity and proof profile from the room terms")
         room = read_room(args.room)
@@ -322,9 +343,9 @@ def main():
     console = Console(args.seat) if args.interactive or room is not None else None
     directory = args.workspace / f"seat-{args.seat}"
     directory.mkdir(mode=0o700)
-    crypto = Crypto(args.crypto, args.seat)
-    mesh = None
-    try:
+    with ExitStack() as resources:
+        crypto = Crypto(args.crypto, args.seat)
+        resources.callback(crypto.close)
         if room is None:
             chain = FixtureChain(json.loads(args.fixture.read_bytes()), args.seats)
         else:
@@ -334,14 +355,26 @@ def main():
         if console is not None and args.listen is None:
             console.say(f"Seat {args.seat} | Waiting for {args.seats - 1} peers on loopback")
         mesh = Mesh(args.seat, args.seats, directory, args.workspace / "invitations", identity, args.listen, console)
+        resources.callback(mesh.close)
+        hosted = None
+        if args.hosted_fixture is not None:
+            from hosted_seat import HostedSeat
+
+            hosted = resources.enter_context(HostedSeat(contract, directory, args.hosted_fixture, args.seat))
+        room_commitment = None
         if room is not None:
             receipt = confirm_room(mesh, room, contract, console)
             (directory / "room-ready.json").write_bytes(encode(receipt) + b"\n")
             log("room_confirmed", commitment=receipt["commitment"], player_count=args.seats, peer_count=len(mesh.peers))
-            console.say(f"Room confirmed by all {args.seats} seats | Testnet hand pending")
-            return
+            if hosted is None:
+                console.say(f"Room confirmed by all {args.seats} seats | Testnet hand pending")
+                return
+            hosted.confirm(receipt, on_wait=lambda: console.say(
+                f"Room confirmed by all {args.seats} seats | Awaiting Poker App continuation"))
+            room_commitment = receipt["commitment"]
+            chain = FixtureChain(json.loads(args.fixture.read_bytes()), args.seats)
         terms = {"contract": contract.identity} if contract else {}
-        invite = agree_invite(mesh, chain, profile=args.profile, **terms)
+        invite = agree_invite(mesh, chain, profile=args.profile, room_commitment=room_commitment, **terms)
         if console is not None:
             console.say("Verifying the shuffle and preparing the funded hand")
         fund, compiled = shuffle(mesh, crypto, chain, directory, invite, args.package, args.cli)
@@ -349,16 +382,20 @@ def main():
         host = contract.bind(compiled.table) if contract else PokerV1(args.package, compiled.table)
         game = host.observe(activation, outpoint(activation))
         private_deal(mesh, crypto, game)
+        on_observed = None
+        if hosted is not None:
+            def on_observed(observed):
+                script = bytes.fromhex(invite["roster"][observed.state.seat]["payout_script"])
+                hosted.observe(compiled.table, observed, lambda point: chain.grant_fee(point, "action", FEE, script))
+
+            on_observed(game)
         if console is not None:
             console.dealt(crypto.ask("own_cards"))
         terminal = play(mesh, chain, crypto, host, game, compiled, invite["roster"],
-                        10_000 if args.all_in else 5_873, console)
+                        10_000 if args.all_in else 5_873, console, on_observed=on_observed,
+                        opening_move=hosted.opening_move if hosted is not None else None)
         chain.save(directory / "public-chain.json.gz")
         (directory / "result.json").write_bytes(encode(terminal) + b"\n")
-    finally:
-        if mesh is not None:
-            mesh.close()
-        crypto.close()
 
 
 if __name__ == "__main__":

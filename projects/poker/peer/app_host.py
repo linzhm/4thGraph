@@ -1,6 +1,7 @@
 """Player-local capabilities for the Poker and Poker Room WASM components."""
 
 from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
 import re
@@ -9,8 +10,43 @@ from typing import Callable
 
 from fourthgraph.bsv.transaction import Outpoint, Transaction
 
+from mesh import encode
 from poker_v1 import Action, Move, PokerError, Table
 from room import create_room
+
+
+BODY_LIMIT = 16 * 1024
+
+
+def local_http_server(dispatch, endpoint):
+    """Serve one seat-local capability through the fixed MOSAIC WASI callback."""
+    host, port = endpoint
+    if host != "127.0.0.1" or not 1 <= port <= 32767:
+        raise ValueError("application callback must use 127.0.0.1:1–32767")
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.connection.settimeout(5)
+            try:
+                size = int(self.headers.get("content-length", "0"))
+                if self.path != "/seat" or not 0 < size <= BODY_LIMIT:
+                    raise ValueError("invalid seat-local request")
+                request = json.loads(self.rfile.read(size))
+            except (TimeoutError, ValueError):
+                status, value = 400, {"error": {"code": "invalid_request", "message": "invalid seat-local request"}}
+            else:
+                status, value = dispatch(request)
+            body = encode(value)
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    return HTTPServer(endpoint, Handler)
 
 
 class AppRequestError(ValueError):
@@ -37,12 +73,16 @@ class SeatAppHost:
     """Translate an app request into existing local room or Poker operations."""
 
     def __init__(self, contract, invites: Path, *, receipt: Path | None = None,
-                 hand: HandCapability | None = None):
+                 hand: HandCapability | None = None, observed_room=None):
         self.contract = contract
         self.invites = invites
         self.receipt = receipt
-        self.hand = hand
-        self.poker = contract.bind(hand.table) if hand is not None else None
+        self.observed_room = observed_room
+        self.bind_hand(hand)
+
+    def bind_hand(self, hand):
+        poker = self.contract.bind(hand.table) if hand is not None else None
+        self.hand, self.poker = hand, poker
 
     def dispatch(self, request):
         try:
@@ -85,9 +125,10 @@ class SeatAppHost:
     def _room_status(self, request):
         if request.keys() != {"operation", "room_commitment"}:
             raise AppRequestError("invalid_request", "invalid room status fields")
-        if self.receipt is None or not self.receipt.is_file():
-            raise AppRequestError("room_absent", "no confirmed room in this seat's session")
-        result = json.loads(self.receipt.read_bytes())
+        if self.observed_room is not None:
+            result = self.observed_room()
+        else:
+            result = json.loads(self.receipt.read_bytes()) if self.receipt is not None and self.receipt.is_file() else None
         if not isinstance(result, dict) or result.get("commitment") != request["room_commitment"]:
             raise AppRequestError("room_absent", "the room commitment has no local confirmation receipt")
         terms = result.get("terms")
