@@ -5,7 +5,7 @@ bytes-param: flop-output-description-hash 32 ;
 bsv-effect: flop-repeated-atom -- script ;
 : flop-repeated-atom
     bsv-empty bsv-optimize? if
-        reveal-joint-table-bit bsv-compact-stack
+        reveal-optimized-round
     else
         reveal-joint-bit
     then ;

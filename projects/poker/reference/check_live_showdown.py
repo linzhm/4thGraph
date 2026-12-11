@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import struct
 
-from fourthgraph.bsv.script import push
+from fourthgraph.bsv.script import push, script_operations
 from fourthgraph.bsv.transaction import Input, Output, Transaction, preimage_all
 
 from check_dynamic_raise import compile_action_wasm
@@ -27,6 +27,7 @@ from replay_e02_forth import PROJECT
 from setup_race import check, p2pkh
 
 LOCK = PROJECT / "forth" / "live-showdown-lock.fth"
+VERSION = PROJECT / "versions" / "tx-actions-v1"
 HOLES = SEATS * 2
 PROOFS = HOLES * 2
 # The CO makes a jack-high straight in both deterministic branches.
@@ -36,36 +37,39 @@ EXPECTED_PAYMENTS = {
 }
 
 
-def showdown_templates(cli, common, plan, payees):
-    defaults = {
+def showdown_defaults(payees):
+    return {
         "river-proof-descriptions": bytes(64), "turn-betting-hash": bytes(32), "river-wait-hash": bytes(32),
         "showdown-proof-descriptions": bytes(768), "showdown-proof-index": b"\0",
         "showdown-wait-hash": bytes(32), "river-betting-hash": bytes(32), "showdown-payees": b"".join(payees),
     }
+
+def showdown_templates(cli, common, plan, payees, lockfile):
+    defaults = showdown_defaults(payees)
     bodies, guards, descriptions = [], [], []
     check(len(plan["hole_statements"]) == HOLES, "one statement for each allotted hole card")
     for index, statement in enumerate(plan["hole_statements"]):
         check(statement["seat"] == index // 2, "hole statements must be grouped by recipient")
         scope = board_proof_bindings({**common, **defaults}, plan, statement, 3, recipient=statement["seat"])
-        atom = compile_forth(cli, LOCK, "flop-repeated-atom", scope, optimize=True)
+        atom = compile_forth(cli, lockfile, "flop-repeated-atom", scope, optimize=True)
         for lane in range(2):
             scope["showdown-proof-index"] = bytes([2 * index + lane])
-            body = compile_forth(cli, LOCK, "showdown-proof-code", scope, optimize=True)
-            guard = compile_forth(cli, LOCK, "showdown-proof-guard", scope, optimize=True)
+            body = compile_forth(cli, lockfile, "showdown-proof-code", scope, optimize=True)
+            guard = compile_forth(cli, lockfile, "showdown-proof-guard", scope, optimize=True)
             check(body.endswith(b"\xab" + guard), "wrong hole-card verifier suffix")
             bodies.append(body)
             guards.append(guard)
             descriptions.append(proof_description(body, atom))
     scope["showdown-proof-descriptions"] = description_hashes(descriptions)
-    showdown = compile_forth(cli, LOCK, "live-showdown-code", scope, optimize=True)
-    payment = compile_forth(cli, LOCK, "showdown-payment-guard", scope, optimize=True)
+    showdown = compile_forth(cli, lockfile, "live-showdown-code", scope, optimize=True)
+    payment = compile_forth(cli, lockfile, "showdown-payment-guard", scope, optimize=True)
     check(showdown.endswith(b"\xab" + payment), "settlement scriptCode must be the payment guard")
     scope["showdown-wait-hash"] = sha256(showdown).digest()
-    river_betting = compile_forth(cli, LOCK, "showdown-river-check-code", scope, optimize=True)
+    river_betting = compile_forth(cli, lockfile, "showdown-river-check-code", scope, optimize=True)
     bindings = {"showdown-proof-descriptions": scope["showdown-proof-descriptions"],
                 "showdown-proof-index": b"\0", "showdown-payees": b"".join(payees),
                 "showdown-wait-hash": scope["showdown-wait-hash"], "river-betting-hash": sha256(river_betting).digest()}
-    return bindings, river_betting, showdown, payment, bodies, guards, descriptions
+    return bindings, river_betting, showdown, payment, bodies, guards, descriptions, len(atom)
 
 
 def showdown_funding(wasm, receipt, waiting, bodies, label, height):
@@ -165,12 +169,49 @@ def reject_settlement(wasm, receipt, tx, waiting, early, sponsor, proof, bundles
                   expected="rejected", diagnostic=SCRIPT_EQUAL)
 
 
+def compare_curve_loop(receipt, paths, round_bytes):
+    archived = json.loads((VERSION / "live-showdown.json").read_bytes())
+    raw = (VERSION / "live-showdown.raw.json.gz").read_bytes()
+    check(sha256(raw).hexdigest() == archived["raw_sha256"], "wrong showdown baseline transactions")
+    old_transactions = json.loads(gzip.decompress(raw))
+    baseline = archived["cases"]
+    check(receipt.cases.keys() == baseline.keys(), "curve loop comparison is missing cases")
+    for name, result in receipt.cases.items():
+        prior = baseline[name]
+        fields = ("status", "diagnostic", "fee_sats", "outputs_sats")
+        check(all(result.get(field) == prior.get(field) for field in fields), (name, "changed replay result"))
+        if result["status"] == "accepted" and name.endswith(("/flop", "/turn", "/river", "/settlement")):
+            source = Transaction.parse(bytes.fromhex(old_transactions[prior["txid"]]))
+            candidate = Transaction.parse(bytes.fromhex(receipt.raw[result["txid"]]))
+            old_bundles = [tuple(script_operations(item.script))[-1] for item in source.inputs[2:]]
+            new_bundles = [tuple(script_operations(item.script))[-1] for item in candidate.inputs[2:]]
+            check(old_bundles == new_bundles, (name, "proof bytes changed"))
+
+    savings = {}
+    for label, result in paths.items():
+        prior = archived["paths"][label]
+        check(all(result[field] == prior[field] for field in ("board", "holes", "payments_by_seat")),
+              (label, "different game outcome"))
+        savings[label] = {field: prior[field] - result[field] for field in
+                          ("proof_funding_bytes", "settlement_bytes", "fund_through_payment_bytes")}
+        closing, = (name for name, row in receipt.cases.items()
+                    if name.startswith(f"{label}/") and name.endswith("-call")
+                    and row["status"] == "accepted" and len(row["outputs_sats"]) == 7)
+        for field, name in (("closing_call_bytes", closing),
+                            ("turn_proof_funding_bytes", f"{label}/prepare-turn-proofs"),
+                            ("river_proof_funding_bytes", f"{label}/prepare-river-proofs")):
+            savings[label][field] = baseline[name]["bytes"] - receipt.cases[name]["bytes"]
+    check(round_bytes < 213, "indexed curve loop must shrink the executable round")
+    return {"round_bytes": {"before": 213, "indexed": round_bytes}, "path_savings_bytes": savings}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("planner", type=Path)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--4thg", default="4thg", dest="cli")
+    parser.add_argument("--indexed-loop", action="store_true", help="select the indexed scaled point loop")
     args = parser.parse_args()
     args.workspace.mkdir(parents=True, exist_ok=True)
     code = compile_action_wasm(args.cli, PROJECT / "forth" / "live-showdown-action.fth", args.workspace)
@@ -179,14 +220,18 @@ def main():
     planner = args.planner.resolve()
     fund, keys, common, plan = funded_setup(receipt, planner)
     payees = tuple(map(p2pkh, keys))
-    templates, river_betting, showdown, settlement_guard, bodies, guards, descriptions = showdown_templates(
-        args.cli, common, plan, payees)
+    indexed_source = LOCK.with_name("indexed-live-showdown-lock.fth") if args.indexed_loop else None
+    if indexed_source:
+        common = {**common, **showdown_defaults(payees)}
+    templates, river_betting, showdown, settlement_guard, bodies, guards, descriptions, round_bytes = showdown_templates(
+        args.cli, common, plan, payees, indexed_source or LOCK)
     packed = b"".join(struct.pack("<I", len(part)) + part for part in descriptions)
-    turn_proofs = compile_board_proofs(args.cli, common, plan, plan["turn_statement"], TURN_SLOT, 2)
+    proof_options = {"lockfile": indexed_source} if indexed_source else {}
+    turn_proofs = compile_board_proofs(args.cli, common, plan, plan["turn_statement"], TURN_SLOT, 2, **proof_options)
     river_bodies, river_guards, river_descriptions, _ = compile_board_proofs(
-        args.cli, common, plan, plan["river_statement"], RIVER_SLOT, 3)
+        args.cli, common, plan, plan["river_statement"], RIVER_SLOT, 3, **proof_options)
     layout, turn_betting, river_wait = compile_river_layout(
-        args.cli, common, plan, turn_proofs[2], river_descriptions, showdown=templates)
+        args.cli, common, plan, turn_proofs[2], river_descriptions, showdown=templates, source=indexed_source)
     activation, branches = activate_branches(receipt, fund, keys, plan, layout)
     paths = {}
     for label, total, actions in branches:
@@ -246,8 +291,13 @@ def main():
               "showdown_code_bytes": len(showdown), "proof_description_bytes": len(packed),
               "maximum_individual_input_script_bytes": largest, "cases": receipt.cases,
               "wasm_sha256": sha256(code).hexdigest(), "raw_sha256": sha256(raw).hexdigest()}
+    if args.indexed_loop:
+        report["profile"] = "funded-live-showdown-indexed-loop-v1"
+        report["curve_loop_comparison"] = compare_curve_loop(receipt, paths, round_bytes)
     args.receipt.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(paths))
+    if args.indexed_loop:
+        print(json.dumps(report["curve_loop_comparison"]))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 REQUIRE BSV
 REQUIRE stdlib/secp256k1.fth
+REQUIRE reveal-loop-profile.fth
+REQUIRE reveal-indexed-multiply.fth
 
 bytes-param: reveal-context 32 ;
 bytes-param: reveal-key 33 ;
@@ -107,8 +109,15 @@ bytes-param: reveal-card-points 3328 ;
     bsv-empty op-toaltstack 3 script-append-repeated
     bsv-empty op-2drop 5 script-append-repeated 3 script-restore-items ;
 
+: reveal-optimized-round ( script -- script )
+    reveal-indexed-loop? if reveal-indexed-bit else reveal-joint-table-bit then bsv-compact-stack ;
+
 : reveal-joint ( script -- script )
-    bsv-optimize? if reveal-joint-compact else reveal-joint-baseline then ;
+    bsv-optimize? if
+        reveal-indexed-loop? if reveal-joint-indexed else reveal-joint-compact then
+    else
+        reveal-joint-baseline
+    then ;
 
 : reveal-equals ( script -- script )
     ( X Y Z x y -> consume both points and prove equality. )

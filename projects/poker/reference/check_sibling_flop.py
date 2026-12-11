@@ -30,7 +30,7 @@ LANES = 6
 PROOF_RESERVE = LANES * PROOF_OUTPUT_SATS
 
 
-def compile_layout(compiler, common, plan, *, rebet=False, turn_descriptions=None, river_bindings=None):
+def compile_layout(compiler, common, plan, *, rebet=False, turn_descriptions=None, river_bindings=None, source=None):
     lockfile = PROJECT / "forth" / "rebet-flop.fth" if rebet else LOCKFILE
     if turn_descriptions is not None:
         check(rebet, "Turn requires the shared betting profile")
@@ -43,7 +43,7 @@ def compile_layout(compiler, common, plan, *, rebet=False, turn_descriptions=Non
         common = {**common, **river_bindings}
 
     def emit(entry, bindings):
-        return compile_forth(compiler, lockfile, entry, bindings, optimize=True)
+        return compile_forth(compiler, source or lockfile, entry, bindings, optimize=True)
 
     bind = {**common, **proof_parameters(plan), "flop-template-hash": bytes(32),
             "flop-output-description-hash": bytes(32), "flop-shard-width": b"\x03", "flop-shard-index": b"\x00"}

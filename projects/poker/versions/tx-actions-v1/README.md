@@ -253,6 +253,22 @@ The showdown code is 206,081 bytes and the 24 compressed proof descriptions plus
 
 chain-gang accepts 50 transactions and rejects 13 candidates. Rejections include a changed amount or recipient, a tampered or misplaced hole proof, spending before river betting closes, proof inputs from the other branch, and replacing the committed showdown lock. The Rust fixture supplies the existing privacy proof material. WASM and Script enforce the funded hand and payment. The independent side-pot fixture covers unequal contributions, ties, folds and uncalled returns. Live postflop wagers other than Check, live Fold and side pots, missing-share/default recovery and node admission are outside this native replay. [Offline receipt](live-showdown.json) · [Signed transactions and parents](live-showdown.raw.json.gz)
 
+## Indexed elliptic-curve verification loop
+
+The [indexed Forth loop](../../forth/reveal-indexed-multiply.fth) keeps three complete projective points in consecutive stack slots. One computed index selects the point for the current scalar bits. A nearby field prime makes reductions use fixed stack depths and the alternate stack carries the next bit mask. The loop uses the existing scaled secp256k1 formulas with `3*b = 1` and maps the result back to the original curve for both DLEQ equalities. The emitted round falls from 213 to 174 bytes. Each joint multiplication expands 256 rounds in both profiles.
+
+| Signed transaction bytes | Previous curve loop | Indexed curve loop |
+| --- | ---: | ---: |
+| Fund the 24 hole-card proof outputs, both paths | 8,132,127 | 6,720,064 |
+| Showdown and single payment, checked-through | 367,127 | 392,760 |
+| Showdown and single payment, all-in | 367,128 | 392,760 |
+| **Fund through payment, checked-through** | **12,654,266** | **10,685,787** |
+| **Fund through payment, all-in** | **12,981,121** | **11,011,237** |
+
+The indexed setup and inverse scaling enlarge the literal fragments in the showdown descriptions from 279,506 to 305,138 bytes. The individual script maximum goes from 338,824 to 306,918 bytes. Across all streets the net savings are 1,968,479 bytes for the checked-through hand and 1,969,884 bytes for the all-in hand.
+
+The comparison validates all 50 accepted and 13 rejected cases against the previous fixture. Every accepted public-card and hole-card proof bundle is byte-identical. The board, hole cards, seat payments, fees and negative verdicts match. The indexed standalone reveal harness also accepts the same proof vectors and rejects the same mutations. Arithmetic checks compare 57 combinations with independent affine secp256k1 arithmetic, including equal and opposite bases, infinity, high scalar bits and caller stack preservation. [Indexed receipt and comparison](indexed-showdown.json) · [Indexed transactions and parents](indexed-showdown.raw.json.gz)
+
 ## Reproduce
 
 Use Rust 1.94.1, Python 3.14, Wasmtime 39.0.0, and chain-gang 0.13.2 at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root with cached dependencies, build and compare at the supplied BSV post-Genesis and post-Chronicle heights. The runner prints CLI wall time including process launch. Timing is excluded from the deterministic receipts. Regtest is unnecessary for these checks.
@@ -307,6 +323,13 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_live_showdown.py "$fixture_bin" "$fixture_dir" "$fixture_dir/live-showdown.json"
 uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_live_showdown.py "$fixture_bin" "$fixture_dir" "$fixture_dir/indexed-showdown.json" --indexed-loop
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_reveal_script.py "$fixture_bin" "$fixture_dir/indexed-reveal.json" --indexed-loop
+uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_reveal_script.py "$fixture_bin" "$fixture_dir/reveal-optimized.json" --optimize
 uv run --offline --no-project --python 3.14 --with-editable . \
@@ -344,6 +367,8 @@ cmp "$fixture_dir/river.json" projects/poker/versions/tx-actions-v1/river.json
 cmp "$fixture_dir/river.raw.json.gz" projects/poker/versions/tx-actions-v1/river.raw.json.gz
 cmp "$fixture_dir/live-showdown.json" projects/poker/versions/tx-actions-v1/live-showdown.json
 cmp "$fixture_dir/live-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/live-showdown.raw.json.gz
+cmp "$fixture_dir/indexed-showdown.json" projects/poker/versions/tx-actions-v1/indexed-showdown.json
+cmp "$fixture_dir/indexed-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/indexed-showdown.raw.json.gz
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
@@ -387,3 +412,5 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 下注轮结束定池与单笔结算的回放已覆盖五组独立签署的快照，包含原始 303 / 400 / 200、连续边池、平局和奇数筹码、后续弃牌以及未跟注退回。六席河牌出点、最终下注状态和底牌证明仍需接到该入口。[逐池判胜与单笔付款](#round-close-pots-and-single-settlement-payment)
 
 六席同额投入的原生路径已从实际河牌资金出点走到单笔付款，覆盖河牌圈过牌收尾和全下跳过下注。24 个分片共验证 12 张底牌的 72 份解密证明。Script 重算六席牌力，核验主池付款、未投入余额和担保返还。现有不等额投入的边池用例继续独立验收。[六席摊牌回放](#funded-six-seat-showdown-and-payment)
+
+椭圆曲线验证循环由 213 降至 174 字节。原生两条整手回放的 102 份解密证明逐字节一致，付款及拒绝结果一致。摊牌证明准备省约 1.41 MB，整手净省约 1.97 MB。[循环优化与回放](#indexed-elliptic-curve-verification-loop)

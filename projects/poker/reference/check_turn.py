@@ -45,20 +45,20 @@ def proof_description(body, atom):
     return b"".join(struct.pack("<I", len(part)) + part for part in parts)
 
 
-def compile_board_proofs(compiler, common, plan, statement, slot, street):
+def compile_board_proofs(compiler, common, plan, statement, slot, street, *, lockfile=LOCK):
     check(statement["slot"] == slot, ("unexpected board slot", slot, statement["slot"]))
     scope = board_proof_bindings(common, plan, statement, street)
-    atom = compile_forth(compiler, LOCK, "flop-repeated-atom", scope, optimize=True)
+    atom = compile_forth(compiler, lockfile, "flop-repeated-atom", scope, optimize=True)
     bodies, guards, descriptions = [], [], []
     for lane in range(2):
         bind = {**scope, "turn-lane": bytes([lane])}
-        body = compile_forth(compiler, LOCK, "turn-proof-code", bind, optimize=True)
-        guard = compile_forth(compiler, LOCK, "turn-proof-guard", bind, optimize=True)
+        body = compile_forth(compiler, lockfile, "turn-proof-code", bind, optimize=True)
+        guard = compile_forth(compiler, lockfile, "turn-proof-guard", bind, optimize=True)
         check(body.endswith(b"\xab" + guard), "wrong proof scriptCode")
         descriptions.append(proof_description(body, atom))
         bodies.append(body)
         guards.append(guard)
-    terminal = compile_forth(compiler, LOCK, "turn-handoff-code", scope, optimize=True)
+    terminal = compile_forth(compiler, lockfile, "turn-handoff-code", scope, optimize=True)
     return tuple(bodies), tuple(guards), tuple(descriptions), terminal
 
 

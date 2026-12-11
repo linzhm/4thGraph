@@ -35,7 +35,7 @@ def description_hashes(descriptions):
     return b"".join(sha256(data).digest() for data in descriptions)
 
 
-def compile_river_layout(cli, common, plan, turn_descriptions, river_descriptions, *, showdown=None):
+def compile_river_layout(cli, common, plan, turn_descriptions, river_descriptions, *, showdown=None, source=None):
     scope = {**common, **proof_parameters(plan), "turn-proof-descriptions": description_hashes(turn_descriptions),
              "river-proof-descriptions": description_hashes(river_descriptions),
              "river-wait-hash": bytes(32), "turn-betting-hash": bytes(32), "turn-lane": b"\0",
@@ -43,15 +43,15 @@ def compile_river_layout(cli, common, plan, turn_descriptions, river_description
              "flop-output-description-hash": bytes(32), "flop-shard-width": b"\x03", "flop-shard-index": b"\0"}
     if showdown:
         lockfile = PROJECT / "forth" / "live-showdown-lock.fth"
-        river_wait = compile_forth(cli, lockfile, "showdown-enabled-river-wait", {**scope, **showdown}, optimize=True)
+        river_wait = compile_forth(cli, source or lockfile, "showdown-enabled-river-wait", {**scope, **showdown}, optimize=True)
     else:
-        river_wait = compile_forth(cli, LOCK, "river-wait-code", scope, optimize=True)
+        river_wait = compile_forth(cli, source or LOCK, "river-wait-code", scope, optimize=True)
     scope["river-wait-hash"] = sha256(river_wait).digest()
-    turn_betting = compile_forth(cli, LOCK, "turn-check-code", scope, optimize=True)
+    turn_betting = compile_forth(cli, source or LOCK, "turn-check-code", scope, optimize=True)
     bindings = {"river-proof-descriptions": scope["river-proof-descriptions"],
                 "river-wait-hash": scope["river-wait-hash"], "turn-betting-hash": sha256(turn_betting).digest()}
     layout = compile_layout(cli, common, plan, rebet=True, turn_descriptions=scope["turn-proof-descriptions"],
-                            river_bindings=bindings)
+                            river_bindings=bindings, source=source)
     return layout, turn_betting, river_wait
 
 
