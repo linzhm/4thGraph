@@ -1,0 +1,68 @@
+{
+  "profile": "babybear-postcard-street-stark-exp1",
+  "positive_vectors": {
+    "rebet": {
+      "proof_bytes": 148363,
+      "trace_columns": 234,
+      "trace_rows": 32,
+      "quotient_chunks": 8,
+      "fri_rounds": 5,
+      "queries": 64,
+      "statement_sha256": "755edc42708bac96984a2607d766d1f3fa8361cf2c3b273322829dd1fac80d81",
+      "trace_sha256": "4b9fccafaab4463a9f1ae6219044669fb68aa1c3afd3d741eb81893369ec770d",
+      "proof_sha256": "bcdb0d5a1e7525c6ddad79232607fc479b72ed9ce0b5d73f53438d66f4fa761b"
+    },
+    "side-pots": {
+      "proof_bytes": 160255,
+      "trace_columns": 234,
+      "trace_rows": 32,
+      "quotient_chunks": 8,
+      "fri_rounds": 5,
+      "queries": 64,
+      "statement_sha256": "e1900179723cf96df7ee228c3cfaccd0cd45cdf0fed5b1067bcdab2b48b0adbc",
+      "trace_sha256": "b7c99a92336d36257a61644ef0467f4f20fe02ca73cbc2dffab301fbcc9231f9",
+      "proof_sha256": "9ae881fcbe8eccdd8ff067a3b330ac8a7380eaae79e3d76270ed3e114c4a5f88"
+    },
+    "segment-1": {
+      "proof_bytes": 140307,
+      "trace_columns": 234,
+      "trace_rows": 32,
+      "quotient_chunks": 8,
+      "fri_rounds": 5,
+      "queries": 64,
+      "statement_sha256": "7ad0a0c3292d50797e7c2c05333f4d55c1fd9d07967d1e6da0671b49b1cb4f39",
+      "trace_sha256": "352e72ebec006d5a3d4e8eaa7bb97125ffbe31574ec1536bd54030a72f5b5285",
+      "proof_sha256": "ba4fb02cb8238997b49da9494a0b1952b748e846d5ded8b4b44b4ec3dcf43932"
+    },
+    "segment-2": {
+      "proof_bytes": 141990,
+      "trace_columns": 234,
+      "trace_rows": 32,
+      "quotient_chunks": 8,
+      "fri_rounds": 5,
+      "queries": 64,
+      "statement_sha256": "302b7e97fcc655b885909942d5967931ffc2d2b3fd9187bb75e4ce38c32d868f",
+      "trace_sha256": "a03398b3397920cea0035867cb6c2c36d4e616fa7485bc17d39eb84c9f913ef9",
+      "proof_sha256": "bdf28aba033696429aebef6f6616ec0addf929f18577f7846a9d4f3742128919"
+    }
+  },
+  "negative_vectors": {
+    "early-close": "Error: OodEvaluationMismatch { index: None }",
+    "wrong-actor": "Error: OodEvaluationMismatch { index: None }",
+    "under-minimum-re-raise": "Error: OodEvaluationMismatch { index: None }",
+    "padding-changes-state": "Error: OodEvaluationMismatch { index: None }",
+    "side-pot-amount": "Error: OodEvaluationMismatch { index: None }",
+    "side-pot-eligibility": "Error: OodEvaluationMismatch { index: None }",
+    "wrong-uncalled-refund": "Error: OodEvaluationMismatch { index: None }",
+    "side-pot-transplanted-txid": "Error: InvalidOpeningArgument(InputError(CapMismatch))",
+    "side-pot-transplanted-vout": "Error: InvalidOpeningArgument(InputError(CapMismatch))",
+    "nonzero-action-padding": "Error: \"nonzero action padding\"",
+    "wrong-trace-degree": "Error: \"wrong trace degree for this AIR\""
+  },
+  "wasi_proofs_identical_to_native": true,
+  "wasi_negative_vectors": [
+    "early-close",
+    "side-pot-amount",
+    "side-pot-transplanted-txid"
+  ]
+}
