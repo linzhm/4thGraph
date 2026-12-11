@@ -10,7 +10,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from namespace_project._fixture import _key, sign_digest
-from namespace_project.direct_fixed_bid import SIGHASH, payments, prepare_bid, script, tx
+from namespace_project.direct_fixed_bid import SIGHASH, _pair_state, payments, prepare_bid, script, tx
 from namespace_project.direct_fixed_delivery import free_output, prepare_open, prepare_settle
 from namespace_project.direct_fixed_evidence import confirmed_event, export
 from namespace_project.direct_fixed_source import RESERVE, TERM_FIXTURE, DirectFixedSource, compile_source
@@ -23,6 +23,7 @@ PATH_FEE = 50_000
 OPEN_FEE = 120_000
 BID_FEE = 180_000
 SETTLE_FEE = 100_000
+MAX_PARTICIPANTS = 32
 
 
 def regtest_address(keyhash):
@@ -81,25 +82,36 @@ def sign_sponsor(_parent, _candidate, _index, digest):
     return script.push(sign_digest(_key(7)[0], digest))
 
 
-def fund_path(policy, path, previous, vout, label, *, extra_funding=()):
+def auction_quotes(policy, participants):
+    if type(participants) is not int or not 1 <= participants <= MAX_PARTICIPANTS:
+        raise ValueError(f"fixture participant count must be in 1..{MAX_PARTICIPANTS}")
+    quotes = [policy.price_floor]
+    for _ in range(participants - 1):
+        prior = quotes[-1]
+        quotes.append(prior + (prior + 15) // 16)
+    return quotes
+
+
+def fund_path(policy, path, previous, vout, label, *, extra_funding=(), participants=2):
     miner, miner_public, miner_hash = _key(1)
     _, sponsor_public, _ = _key(7)
-    quote = raised_quote(policy)
+    quotes = auction_quotes(policy, participants)
     funding_script = payments.p2pk_lock(sponsor_public)
     values = (RESERVE + path.path_amount + PATH_FEE,) * len(label) + (
-        policy.price_floor + OPEN_FEE, quote + BID_FEE, SETTLE_FEE, *extra_funding,
+        quotes[0] + OPEN_FEE, *(quote + BID_FEE for quote in quotes[1:]), SETTLE_FEE, *extra_funding,
     )
     outputs = (path.path(PathState()),) + tuple(tx.Output(value, funding_script) for value in values)
     spent = previous.outputs[vout]
-    change = spent.value - sum(output.value for output in outputs) - 1_000
-    candidate = tx.Transaction((tx.Input(previous.txid_wire(), vout),),
-                               outputs + (tx.Output(change, payments.p2pkh_lock(miner_hash)),))
+    tx_inputs = (tx.Input(previous.txid_wire(), vout),)
+    change_lock = payments.p2pkh_lock(miner_hash)
+    sizing = tx.Transaction(tx_inputs, outputs + (tx.Output(0, change_lock),))
+    # Allow 108 bytes for the signed P2PKH input and meet the fixture's
+    # 500 sat/kB mining floor even when funding many separate bids.
+    fee = max(1_000, (len(sizing.serialize()) + 109) // 2)
+    change = spent.value - sum(output.value for output in outputs) - fee
+    candidate = tx.Transaction(tx_inputs, outputs + (tx.Output(change, change_lock),))
     digest = tx.hash256(tx.preimage_forkid(candidate, 0, spent.value, spent.script, SIGHASH))
     return candidate.with_script(0, script.push(sign_digest(miner, digest)) + script.push(miner_public))
-
-
-def raised_quote(policy):
-    return policy.price_floor + (policy.price_floor + 15) // 16
 
 
 def allocate_path(rpc, address, policy, path, root, label, *, events, prefix=""):
@@ -116,44 +128,75 @@ def allocate_path(rpc, address, policy, path, root, label, *, events, prefix="")
 
 
 def mine_auction(rpc, address, policy, allocated, root, label, *, opener, winner, initial_zone, final_zone,
-                 gate_height, events, prefix="", before_open=None, wasm_auction=None):
+                 gate_height, events, prefix="", before_open=None, wasm_auction=None, participants=2):
+    quotes = auction_quotes(policy, participants)
+    leaders = [opener]
+    if participants > 1:
+        # These deterministic fixture keys are public. They control the bid
+        # destinations, while the separate test sponsor supplies the funding.
+        leaders.extend(_key(100 + step)[2] for step in range(1, participants - 1))
+        leaders.append(winner)
+    if len(set(leaders)) != participants:
+        raise ValueError("fixture auction requires distinct bidders")
     funding_vout = len(label) + 1
     build_open = prepare_open if wasm_auction is None else wasm_auction.construct_open
     opening = build_open(
-        policy, allocated.serialize(), 0, root.serialize(), funding_vout, bidder=opener, zone=initial_zone,
+        policy, allocated.serialize(), 0, root.serialize(), funding_vout, bidder=opener,
+        zone=final_zone if participants == 1 else initial_zone,
         gate_height=gate_height, min_fee_sats=OPEN_FEE, max_fee_sats=OPEN_FEE,
     )
     if before_open is not None:
         before_open(opening.transaction)
     opened = opening.assemble(sign_sponsor)
+    if [item.vout for item in opened.inputs] != [0, funding_vout]:
+        raise ValueError("OPEN did not consume the allocated Free and opening funding")
     confirmed = [confirm(rpc, address, prefix + "open", opened, (allocated, root), events=events)]
     build_bid = prepare_bid if wasm_auction is None else wasm_auction.construct_bid
-    bid = build_bid(
-        policy, opened.serialize(), root.serialize(), funding_vout + 1, opening.opening_table,
-        bidder=winner, zone=final_zone, quote=raised_quote(policy), prefix_payees=policy.prefix_payees,
-        min_fee_sats=BID_FEE, max_fee_sats=BID_FEE,
-    )
-    bid_tx = bid.transaction
-    for index, witness in enumerate(bid.covenant_script_sigs):
-        bid_tx = bid_tx.with_script(index, witness)
-    bid_tx = bid_tx.with_script(2, sign_sponsor(root, bid.transaction, 2, bid.funding_digest))
-    if bid_tx.outputs[2] != tx.Output(policy.price_floor, payments.p2pkh_lock(opener)):
-        raise ValueError("BID did not compensate the actual opener")
-    confirmed.append(confirm(rpc, address, prefix + "bid", bid_tx, (opened, opened, root), events=events))
+    predecessor, table = opened, opening.opening_table
+    for number, (bidder, quote) in enumerate(zip(leaders[1:], quotes[1:], strict=True), 1):
+        prior, prior_quote, _ = _pair_state(predecessor, policy)
+        if quote != prior_quote + (prior_quote + 15) // 16:
+            raise ValueError("fixture bid did not raise the actual predecessor by its minimum")
+        zone = final_zone if number == participants - 1 else initial_zone
+        sponsor_vout = funding_vout + number
+        bid = build_bid(
+            policy, predecessor.serialize(), root.serialize(), sponsor_vout, table,
+            bidder=bidder, zone=zone, quote=quote, prefix_payees=policy.prefix_payees,
+            min_fee_sats=BID_FEE, max_fee_sats=BID_FEE,
+        )
+        bid_tx = bid.transaction
+        for index, witness in enumerate(bid.covenant_script_sigs):
+            bid_tx = bid_tx.with_script(index, witness)
+        bid_tx = bid_tx.with_script(2, sign_sponsor(root, bid.transaction, 2, bid.funding_digest))
+        if [item.vout for item in bid_tx.inputs] != [0, 1, sponsor_vout]:
+            raise ValueError("BID did not consume the preceding pair and its own funding")
+        if bid_tx.outputs[2] != tx.Output(prior_quote, payments.p2pkh_lock(prior[33:53])):
+            raise ValueError("BID did not compensate the actual previous leader")
+        state, actual_quote, actual_gate = _pair_state(bid_tx, policy)
+        if (state[1:33] != prior[1:33] or state[33:85] != bidder + zone
+                or actual_quote != quote or actual_gate != gate_height):
+            raise ValueError("BID successor differs from the planned round, leader, Zone or quote")
+        operation = "bid" if number == 1 else f"bid_{number}"
+        confirmed.append(confirm(rpc, address, prefix + operation, bid_tx, (predecessor, predecessor, root),
+                                 events=events))
+        predecessor, table = bid_tx, bid.successor_table
 
     build_settlement = prepare_settle if wasm_auction is None else wasm_auction.construct_settle
+    settlement_vout = funding_vout + participants
     settlement = build_settlement(
-        policy, bid_tx.serialize(), root.serialize(), funding_vout + 2,
+        policy, predecessor.serialize(), root.serialize(), settlement_vout,
         min_fee_sats=SETTLE_FEE, max_fee_sats=SETTLE_FEE,
     )
     remaining = gate_height - 1 - confirmed[-1]["height"]
     if remaining > 0:
         mine(rpc, address, remaining)
     settled = settlement.assemble(sign_sponsor)
-    confirmed.append(confirm(rpc, address, prefix + "settle", settled, (bid_tx, bid_tx, root), events=events))
+    if [item.vout for item in settled.inputs] != [0, 1, settlement_vout]:
+        raise ValueError("SETTLE did not consume the final pair and settlement funding")
+    confirmed.append(confirm(rpc, address, prefix + "settle", settled, (predecessor, predecessor, root), events=events))
     if confirmed[-1]["height"] != gate_height:
         raise ValueError("Lease was not delivered at the selected absolute gate")
-    if [entry["fee_sats"] for entry in confirmed] != [OPEN_FEE, BID_FEE, SETTLE_FEE]:
+    if [entry["fee_sats"] for entry in confirmed] != [OPEN_FEE, *([BID_FEE] * (participants - 1)), SETTLE_FEE]:
         raise ValueError("mined auction input and output values differ from approved fees")
     lease = json.loads(rpc("gettxout", settled.txid(), 0, "false"), parse_float=Decimal)
     if (lease["scriptPubKey"]["hex"] != settled.outputs[0].script.hex()
@@ -161,9 +204,9 @@ def mine_auction(rpc, address, policy, allocated, root, label, *, opener, winner
             or lease["confirmations"] != 1):
         raise ValueError("node's confirmed Lease output differs from delivery")
     round_id = sha256(policy.domain + opened.inputs[0].outpoint() + gate_height.to_bytes(4, "little")).digest()
-    if settled.outputs[0].script[2:87] != b"\x03" + round_id + winner + final_zone:
+    if settled.outputs[0].script[2:87] != b"\x03" + round_id + leaders[-1] + final_zone:
         raise ValueError("delivered Lease does not bind the intended round, owner and Zone")
-    return settled, bid_tx, round_id, confirmed
+    return settled, predecessor, round_id, confirmed
 
 
 @dataclass(frozen=True)
@@ -177,13 +220,14 @@ class Delivery:
     settled: tx.Transaction
 
 
-def deliver_mo(rpc, version, *, winner_zone_root, events, wasm_auction=None):
+def deliver_mo(rpc, version, *, winner_zone_root, events, wasm_auction=None, participants=2):
     genesis = rpc("getblockhash", 0)
     profile = json.loads(PROFILE.read_bytes())
     if genesis != profile["chain_id"]:
         raise ValueError("fixture chain ID differs from the isolated node")
     payees = tuple(bytes.fromhex(item) for item in profile["prefix_payees"])
     policy = compile_source(bytes.fromhex(genesis), payees, price_floor=profile["price_floor"])
+    quotes = auction_quotes(policy, participants)
     path = compile_path(free_output(policy))
     _, _, opener = _key(5)
     _, _, winner = _key(6)
@@ -196,35 +240,35 @@ def deliver_mo(rpc, version, *, winner_zone_root, events, wasm_auction=None):
     if raw_block[80:81] != b"\x01":
         raise ValueError("expected a single coinbase transaction at height one")
     coinbase = tx.Transaction.parse(raw_block[81:])
-    root = fund_path(policy, path, coinbase, 0, "mo")
+    root = fund_path(policy, path, coinbase, 0, "mo", participants=participants)
     receipt = [confirm(rpc, address, "root", root, (coinbase,), events=events)]
     allocated, path_rows = allocate_path(rpc, address, policy, path, root, "mo", events=events)
     receipt.extend(path_rows)
-    gate_height = receipt[-1]["height"] + 8
-    settled, bid_tx, round_id, auction_rows = mine_auction(
+    gate_height = receipt[-1]["height"] + max(8, participants + 6)
+    settled, last_pair, round_id, auction_rows = mine_auction(
         rpc, address, policy, allocated, root, "mo", opener=opener, winner=winner,
         initial_zone=initial_zone, final_zone=final_zone, gate_height=gate_height, events=events,
-        wasm_auction=wasm_auction,
+        wasm_auction=wasm_auction, participants=participants,
     )
     receipt.extend(auction_rows)
-    old_quote, quote = policy.price_floor, raised_quote(policy)
     report = {
         "status": "pass", "scope": "isolated BSV regtest confirmation with raised node limits and an absolute gate",
         "node": version, "image": IMAGE, "node_arguments": list(NODE_ARGS), "chain": genesis,
-        "label": "mo", "opening_quote_sats": old_quote, "winning_quote_sats": quote,
+        "label": "mo", "participants": participants, "opening_quote_sats": quotes[0],
+        "winning_quote_sats": quotes[-1],
         "gate_height": gate_height, "lease_term_blocks": TERM_FIXTURE,
-        "bid_payment_sats": [output.value for output in bid_tx.outputs[2:]],
+        "bid_payment_sats": [output.value for output in last_pair.outputs[2:]] if participants > 1 else [],
         "auction_script_sha256": sha256(policy.auction_code).hexdigest(),
         "lease_script_sha256": sha256(policy.lease_code).hexdigest(),
         "lease_outpoint": settled.txid() + ":0", "lease_round": round_id.hex(),
-        "lease_owner_hash": winner.hex(), "lease_zone": final_zone.hex(),
+        "lease_owner_hash": (opener if participants == 1 else winner).hex(), "lease_zone": final_zone.hex(),
         "free_output_sha256d": tx.hash256(free_output(policy).serialize()).hex(),
         "confirmed": receipt,
     }
     if wasm_auction is not None:
         report["wasm_auction"] = {"manifest_sha256": wasm_auction.host.digest,
                                   "module_sha256": wasm_auction.host.package["module"]["sha256"],
-                                  "operations": ["open", "bid", "settle"],
+                                  "operations": ["open", "bid", "settle"] if participants > 1 else ["open", "settle"],
                                   "domains": ["mo"]}
     return Delivery(report, checkpoint, address, policy, path, root, settled)
 
