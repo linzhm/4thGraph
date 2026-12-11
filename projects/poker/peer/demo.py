@@ -42,6 +42,7 @@ def main():
     room_create.add_argument("--checkpoint-height", type=int, required=True)
     room_create.add_argument("--checkpoint-hash", required=True)
     room_create.add_argument("--poker-manifest-sha256", required=True)
+    room_create.add_argument("--allow-viewers", action="store_true", help="allow read-only viewers for this room")
     room_join = commands.add_parser("room-join", help="confirm Testnet room terms with all invited seats")
     room_join.add_argument("--room", type=Path, required=True)
     room_join.add_argument("--hosted-fixture", type=parse_endpoint, metavar="127.0.0.1:PORT",
@@ -70,7 +71,8 @@ def main():
     if args.command == "room-create":
         from room import create_room
 
-        terms = create_room(args.room, args.seats, args.checkpoint_height, args.checkpoint_hash, args.poker_manifest_sha256)
+        terms = create_room(args.room, args.seats, args.checkpoint_height, args.checkpoint_hash,
+                            args.poker_manifest_sha256, allow_viewers=args.allow_viewers)
         print(f"Created private {args.seats}-seat Testnet room {terms['room_code']} at {args.room.resolve()}")
         return 0
     if args.command == "room-join":

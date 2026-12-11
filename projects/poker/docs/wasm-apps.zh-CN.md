@@ -10,6 +10,26 @@
 
 Poker Room 是玩家本地的应用入口。持有密钥和未公开牌料的是各席的客户端。各席分别调用 `continue-room` 后，原玩家进程沿用同一 TLS 连接和加密 worker，并将全席确认的房间摘要绑定进手牌。保存的回执供事后核验。 [私密房间流程](testnet-room.zh-CN.md) · [Poker v1 合约接口](poker-v1.zh-CN.md)
 
+## 两席确认同一房间
+
+1. 建房者创建一次两席房间，把同一份 `room.json` 交给另一位玩家。双方各用自己的目录，以席号 `0` 和 `1` 加入。
+2. 按终端提示交换 `invitations/<席号>.json`。通过能认出对方的独立渠道核对地址和端口、身份公钥、TLS 证书指纹，并输入核对过的三个值。
+3. 两端比对席位顺序、房规、网络及检查点、合约清单摘要和观战设置。只有这些内容一致时，两端才会出现相同的 `confirm <摘要>`。每席在自己的终端输入该确认。
+4. 两席分别在本地 `/apps/poker/request` 调用 `continue-room`，传入同一个确认摘要和合约清单摘要。
+
+## 只读观战
+
+房间默认关闭观战。建房时可用 `demo.py room-create --allow-viewers`，或在 Room App 的 `create-invite` 请求里传 `"allow_viewers": true`。设置写入双方确认的摘要，两席的设置必须一致。
+
+开桌后，观战者读取独立的 `/apps/poker-viewer/table`，看到已核验的街次、公共牌、当前行动席和公开下注状态。这个入口只提供实时牌桌快照。未公开底牌、摊牌记录、邀请码、玩家请求文件及钱包权限都在观战导出范围之外。下例在获准的玩家本机运行，`callback` 是该席的回环端点。分发给观战者的是独立的 Plan 9 导出权限。
+
+```sh
+PYTHONPATH=src python3 projects/poker/peer/plan9_poker.py \
+  "$mosaic_host" workspace/poker-apps "http://$callback/viewer" --viewer "$room_commitment"
+```
+
+PokerStars 的部分桌型支持观战，Seat Me 则关闭指定现金桌的实时观察。Home Games 的隐私开关控制俱乐部的公开发现与加入。PokerStars 将额外的盖牌手牌记录留给获发牌的玩家。 [现金桌观战](https://www.pokerstars.com/poker/learn/lesson/playing-the-wrong-tables/) · [Seat Me](https://www.pokerstars.com/help/articles/seat-me-introduction/) · [Home Games 更新](https://www.pokerstars.com/poker/learn/news/latest-pokerstars-release-notes-wednesday-21-june-2023/) · [盖牌记录](https://www.pokerstars.com/help/articles/hh-mucked-cards-rule/)
+
 `mosaic-poker-9p` 用 MOSAIC 原生 9P 服务提供两个动态应用文件。一次调用在同一个读写 fid 上写一条 JSON、按偏移读回。宿主加载 WASI Preview 2 组件，通过固定回环 `/seat` 把请求交给本席的存续进程。应用消息体上限为 16 KiB，大型证明交易由现有玩家进程处理。MOSAIC 钱包、MCAP 和公开 Testnet 接续另待验收。 [MOSAIC WASI 宿主底层](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/services/wasi-http/README.md) · [#407](https://github.com/linzhm/4thGraph/issues/407)
 
 ## 构建和运行
@@ -41,7 +61,7 @@ PYTHONPATH=src python3 projects/poker/peer/check_plan9.py workspace/poker-apps/c
   workspace/poker-apps/contract "$crypto"
 ```
 
-复跑入口经真实 9P 文件开房、在两个独立终端核验席位，然后通过 Poker App 接续、私发和提交第一笔加注。其余动作由同一场会话的终端完成，结算后独立回放 Script。每席用 `room-join --hosted-fixture 127.0.0.1:PORT` 显式选入合成模式。
+复跑入口经真实 9P 文件开房、在两个独立终端核验席位，然后通过 Poker App 接续、私发和提交第一笔加注。其余动作由同一场会话的终端完成，结算后独立回放 Script。每席用 `room-join --hosted-fixture 127.0.0.1:PORT` 显式选入合成模式。换一个输出目录并追加 `--allow-viewers`，同时验证第三个只读客户端和逐街公共牌。
 
 可用 `plan9_poker.py` 直接调用已启动席位上的 9P 文件。`room_commitment` 取本次确认的摘要，`manifest_pin` 取合约清单摘要，`callback` 取本席配置的回环端点。
 

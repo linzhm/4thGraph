@@ -1,7 +1,7 @@
 """Player-local capabilities for the Poker and Poker Room WASM components."""
 
 from dataclasses import dataclass
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
@@ -18,24 +18,28 @@ from room import create_room
 BODY_LIMIT = 16 * 1024
 
 
-def local_http_server(dispatch, endpoint):
-    """Serve one seat-local capability through the fixed MOSAIC WASI callback."""
+def local_http_server(dispatch, endpoint, *, viewer=None):
+    """Serve the seat callback and an optional separate viewer callback on loopback."""
     host, port = endpoint
     if host != "127.0.0.1" or not 1 <= port <= 32767:
         raise ValueError("application callback must use 127.0.0.1:1–32767")
+    routes = {"/seat": dispatch}
+    if viewer is not None:
+        routes["/viewer"] = viewer
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             self.connection.settimeout(5)
             try:
                 size = int(self.headers.get("content-length", "0"))
-                if self.path != "/seat" or not 0 < size <= BODY_LIMIT:
+                handler = routes.get(self.path)
+                if handler is None or not 0 < size <= BODY_LIMIT:
                     raise ValueError("invalid seat-local request")
                 request = json.loads(self.rfile.read(size))
             except (TimeoutError, ValueError):
                 status, value = 400, {"error": {"code": "invalid_request", "message": "invalid seat-local request"}}
             else:
-                status, value = dispatch(request)
+                status, value = handler(request)
             body = encode(value)
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -46,7 +50,8 @@ def local_http_server(dispatch, endpoint):
         def log_message(self, *_):
             pass
 
-    return HTTPServer(endpoint, Handler)
+    server = ThreadingHTTPServer if viewer is not None else HTTPServer
+    return server(endpoint, Handler)
 
 
 class AppRequestError(ValueError):
@@ -111,14 +116,16 @@ class SeatAppHost:
             raise AppRequestError("wrong_contract", "request does not name the approved Poker contract")
 
     def _create_invite(self, request):
-        if request.keys() != {"operation", "seats", "checkpoint_height", "checkpoint_hash", "manifest_sha256"}:
+        base = {"operation", "seats", "checkpoint_height", "checkpoint_hash", "manifest_sha256"}
+        allow_viewers = request.get("allow_viewers", False)
+        if request.keys() - {"allow_viewers"} != base or type(allow_viewers) is not bool:
             raise AppRequestError("invalid_request", "invalid invitation fields")
         self._require_package(request["manifest_sha256"])
         self.invites.mkdir(mode=0o700, parents=True, exist_ok=True)
         with TemporaryDirectory(dir=self.invites) as work:
             temporary = Path(work) / "room.json"
             terms = create_room(temporary, request["seats"], request["checkpoint_height"],
-                                request["checkpoint_hash"], request["manifest_sha256"])
+                                request["checkpoint_hash"], request["manifest_sha256"], allow_viewers=allow_viewers)
             (self.invites / f"{terms['room_code']}.json").hardlink_to(temporary)
         return 200, {"status": "invitation_created", "terms": terms}
 

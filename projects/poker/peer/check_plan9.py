@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from shutil import copyfile
 import socket
+from struct import pack, unpack_from
 import subprocess
 import sys
 
@@ -16,7 +17,7 @@ from fourthgraph.bsv.transaction import Transaction
 
 from check_apps import SeatAppHost, PokerContractV1, seat_http
 from check_demo import SeatTerminal, public_events
-from plan9_poker import Poker9P
+from plan9_poker import NinePError, Poker9P, wire_string
 from room import read_room
 
 
@@ -55,6 +56,9 @@ def terminals_for_room(stack, args, plan, tables, callbacks):
         name = Path("invitations") / f"{other}.json"
         copyfile(tables[other] / name, tables[seat] / name)
         terminal.enter(pins[other])
+    policy = "allowed" if args.allow_viewers else "closed"
+    for terminal in terminals:
+        terminal.expect(rf"Read-only viewers \| {policy}")
     digests = [terminal.expect(r"Room confirmation \| Type confirm ([0-9a-f]{64})")[1] for terminal in terminals]
     assert digests[0] == digests[1]
     for terminal in terminals:
@@ -67,22 +71,26 @@ def terminals_for_room(stack, args, plan, tables, callbacks):
 def create_invite(args, contract):
     invites = args.output / "invites"
     adapter = SeatAppHost(contract, invites)
+    request = {"operation": "create-invite", "seats": 2, "checkpoint_height": 1_800_000,
+               "checkpoint_hash": "01" * 32, "manifest_sha256": contract.manifest_sha256}
+    if args.allow_viewers:
+        request["allow_viewers"] = True
     with seat_http(adapter, []) as endpoint, Poker9P(args.host, args.components, f"http://{endpoint}/seat") as app:
-        result = app.request("poker-room",
-                             {"operation": "create-invite", "seats": 2, "checkpoint_height": 1_800_000,
-                              "checkpoint_hash": "01" * 32, "manifest_sha256": contract.manifest_sha256})
+        result = app.request("poker-room", request)
     assert result["status"] == "invitation_created", result
     plan = invites / f"{result['terms']['room_code']}.json"
     assert read_room(plan) == result["terms"]
+    assert ("allow_viewers" in result["terms"]) == args.allow_viewers
     return plan
 
 
-def continue_room(apps, digest, commitment, tables):
+def continue_room(apps, digest, commitment, tables, allow_viewers):
     request = {"operation": "continue-room", "manifest_sha256": digest, "room_commitment": commitment}
+    confirmed = {"status": "room_confirmed", "commitment": commitment, "seat_count": 2, "funding_authorized": False}
+    if allow_viewers:
+        confirmed["allow_viewers"] = True
     for app in apps:
-        assert app.request("poker-room", {"operation": "room-status", "room_commitment": commitment}) == {
-            "status": "room_confirmed", "commitment": commitment, "seat_count": 2, "funding_authorized": False,
-        }
+        assert app.request("poker-room", {"operation": "room-status", "room_commitment": commitment}) == confirmed
     rejected = apps[0].request("poker", {**request, "room_commitment": "01" * 32})
     assert rejected["error"]["code"] == "room_absent", rejected
     receipts = [table / f"seat-{seat}/room-ready.json" for seat, table in enumerate(tables)]
@@ -99,13 +107,46 @@ def continue_room(apps, digest, commitment, tables):
     print("Both Plan 9 apps opened the same live room; conflicting room ID and one-seat continuation did not fund")
 
 
-def opening_raise(apps, terminals, digest, tables):
+def public_view(viewer, street, board_size, actor):
+    result = viewer.view_table()
+    assert set(result) == {"operation", "room_commitment", "view"}, result
+    view = result["view"]
+    assert set(view) == {"seat_count", "sequence", "street", "board", "seat_to_act", "price", "wagers"}, view
+    assert view["seat_count"] == 2 and view["street"] == street and view["seat_to_act"] == actor, view
+    assert len(view["board"]) == board_size and len(view["wagers"]) == 2, view
+    return view
+
+
+def check_viewer_namespace(viewer):
+    for fid, app in enumerate(("poker-room", "poker"), 3):
+        names = ("apps", app, "request")
+        walked = viewer.exchange(110, pack("<IIH", 1, fid, len(names)) + b"".join(map(wire_string, names)))
+        assert unpack_from("<H", walked)[0] < len(names)
+    viewer.walk_file(("apps", "poker-viewer", "table"))
+    try:
+        viewer.exchange(112, pack("<IB", 2, 0))
+        try:
+            viewer.exchange(118, pack("<IQI", 2, 0, 2) + b"{}")
+        except NinePError:
+            pass
+        else:
+            raise AssertionError("viewer table accepted a write")
+    finally:
+        viewer.exchange(120, pack("<I", 2))
+
+
+def opening_raise(apps, terminals, digest, tables, viewer, allow_viewers):
     for seat, terminal in enumerate(terminals):
         terminal.expect(rf"Your hole cards \(seat {seat}\) \| [2-9TJQKA][CDHS] [2-9TJQKA][CDHS]")
     terminals[0].expect(r"Your opening action \| Poker App")
     terminals[1].expect(r"Preflop \| Board \(none\) \| Next action by seat 0")
     events = public_events(tables[0], 0)
     point, = (row["outpoint"] for row in events if row["event"] == "activate_confirmed")
+    if allow_viewers:
+        visible = public_view(viewer, "preflop", 0, 0)
+        assert visible["sequence"] == 0 and visible["wagers"] == [1000, 2000], visible
+    else:
+        assert viewer.view_table()["error"]["code"] == "viewer_disabled"
     base = {"manifest_sha256": digest, "outpoint": point}
     for app in apps:
         legal = app.request("poker", {**base, "operation": "legal-actions"})
@@ -128,13 +169,21 @@ def opening_raise(apps, terminals, digest, tables):
     return point, raw
 
 
-def finish_hand(terminals):
-    for street in ("Flop", "Turn", "River"):
+def reach_final_check(terminals, viewer):
+    for street, count in (("Flop", 3), ("Turn", 4), ("River", 5)):
         for actor in (1, 0):
             terminal = terminals[actor]
             terminal.expect(rf"{street} \| Board [2-9TJQKA][CDHS].*\| Next action by seat {actor}")
             terminal.expect(r"Your action \(check\)")
+            if viewer is not None and actor == 1:
+                public_view(viewer, street.lower(), count, actor)
+            if street == "River" and actor == 0:
+                return
             terminal.enter("check")
+
+
+def finish_hand(terminals):
+    terminals[0].enter("check")
     receipts = []
     for terminal in terminals:
         settlement = terminal.expect(r"Settlement ([0-9a-f]{64}) \| Confirmed by all 2 seats")[1]
@@ -149,6 +198,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ("output", "host", "components", "package", "crypto"):
         parser.add_argument(argument, type=Path)
+    parser.add_argument("--allow-viewers", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True)
     digest = sha256((args.package / "manifest.json").read_bytes()).hexdigest()
@@ -161,8 +211,15 @@ def main():
         terminals, commitment = terminals_for_room(stack, args, invitation, tables, callbacks)
         apps = [stack.enter_context(Poker9P(args.host, args.components, f"http://{endpoint}/seat"))
                 for endpoint in callbacks]
-        continue_room(apps, digest, commitment, tables)
-        point, raw = opening_raise(apps, terminals, digest, tables)
+        with Poker9P(args.host, args.components, f"http://{callbacks[1]}/viewer", viewer=commitment) as viewer:
+            error = "table_not_ready" if args.allow_viewers else "viewer_disabled"
+            assert viewer.view_table()["error"]["code"] == error
+            check_viewer_namespace(viewer)
+            continue_room(apps, digest, commitment, tables, args.allow_viewers)
+            point, raw = opening_raise(apps, terminals, digest, tables, viewer, args.allow_viewers)
+            reach_final_check(terminals, viewer if args.allow_viewers else None)
+        print("Read-only viewer saw 0/3/4/5 public cards and disconnected before settlement" if args.allow_viewers
+              else "Default-closed room refused viewer access before and during play")
         settlement, payments = finish_hand(terminals)
 
     with gzip.open(tables[0] / "seat-0/public-chain.json.gz", "rt") as archive:

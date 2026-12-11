@@ -32,6 +32,8 @@ class Console:
 
     def confirm_room(self, setup, commitment):
         self.say("Review the public room terms, ordered seats and invitation pins")
+        policy = "allowed" if setup["terms"].get("allow_viewers", False) else "closed"
+        self.say(f"Read-only viewers | {policy}")
         self.say(encode(setup["terms"]).decode())
         for peer in setup["roster"]:
             self.say(f"Seat {peer['seat']} | {peer['endpoint']} {peer['identity_key']} {peer['certificate_sha256']}")

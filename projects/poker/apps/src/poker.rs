@@ -5,6 +5,9 @@ use serde_json::Value;
 #[derive(Deserialize)]
 #[serde(tag = "operation", rename_all = "kebab-case", deny_unknown_fields)]
 enum Request {
+    ViewTable {
+        room_commitment: String,
+    },
     ContinueRoom {
         manifest_sha256: String,
         room_commitment: String,
@@ -28,6 +31,60 @@ enum Request {
     },
 }
 
+fn valid_public_view(view: &Value) -> bool {
+    let Some(fields) = view.as_object() else {
+        return false;
+    };
+    let Some(seats) = fields
+        .get("seat_count")
+        .and_then(Value::as_u64)
+        .filter(|seats| (2..=6).contains(seats))
+    else {
+        return false;
+    };
+    let board_len = match view["street"].as_str() {
+        Some("preflop") => 0,
+        Some("flop") => 3,
+        Some("turn") => 4,
+        Some("river") => 5,
+        _ => return false,
+    };
+    fields.len() == 7
+        && view["sequence"].as_u64().is_some()
+        && view["price"].as_u64().is_some()
+        && fields
+            .get("seat_to_act")
+            .is_some_and(|seat| seat.is_null() || seat.as_u64().is_some_and(|seat| seat < seats))
+        && view["board"].as_array().is_some_and(|board| {
+            board.len() == board_len
+                && board
+                    .iter()
+                    .all(|card| card.as_u64().is_some_and(|card| card < 52))
+        })
+        && view["wagers"].as_array().is_some_and(|wagers| {
+            wagers.len() == seats as usize && wagers.iter().all(|wager| wager.as_u64().is_some())
+        })
+}
+
+fn view_table(
+    request: &Value,
+    room_commitment: &str,
+    host: impl FnOnce(&Value) -> Result<Value, AppError>,
+) -> Result<Value, AppError> {
+    if !lowercase_hash(room_commitment) {
+        return Err(AppError::request("invalid room commitment"));
+    }
+    let response = host(request)?;
+    if response.as_object().is_none_or(|fields| fields.len() != 3)
+        || response["operation"] != "view-table"
+        || response["room_commitment"].as_str() != Some(room_commitment)
+        || !valid_public_view(&response["view"])
+    {
+        return Err(AppError::host("invalid public table snapshot"));
+    }
+    Ok(response)
+}
+
 pub(crate) fn dispatch(
     request: Value,
     host: impl FnOnce(&Value) -> Result<Value, AppError>,
@@ -35,6 +92,9 @@ pub(crate) fn dispatch(
     let decoded: Request = serde_json::from_value(request.clone())
         .map_err(|_| AppError::request("invalid Poker request"))?;
     let (manifest_sha256, valid_context) = match &decoded {
+        Request::ViewTable { room_commitment } => {
+            return view_table(&request, room_commitment, host);
+        }
         Request::ContinueRoom {
             manifest_sha256,
             room_commitment,
@@ -195,6 +255,70 @@ mod tests {
                 panic!("dispatch must reject before calling host")
             })
             .unwrap_err();
+            assert_eq!(error.code, "invalid_request");
+        }
+    }
+
+    fn table_snapshot() -> (Value, Value) {
+        let request = json!({"operation": "view-table", "room_commitment": "ab".repeat(32)});
+        let mut reply = request.clone();
+        reply["view"] = json!({"seat_count": 2, "sequence": 0, "street": "flop",
+            "board": [0, 32, 51], "seat_to_act": null, "price": 0, "wagers": [0, 0]});
+        (request, reply)
+    }
+
+    #[test]
+    fn viewer_rejects_private_or_invalid_snapshots() {
+        let (request, reply) = table_snapshot();
+        assert_eq!(
+            dispatch(request.clone(), |_| Ok(reply.clone())).unwrap(),
+            reply
+        );
+
+        let mut extra = reply.clone();
+        extra["raw_transaction"] = json!("private");
+        assert!(dispatch(request.clone(), |_| Ok(extra)).is_err());
+
+        for (field, invalid) in [
+            ("hole_cards", json!([5, 42])),
+            ("seat_count", json!(7)),
+            ("sequence", json!(-1)),
+            ("street", json!("turn")),
+            ("board", json!([0, 32, 52])),
+            ("seat_to_act", json!(2)),
+            ("price", json!(false)),
+            ("wagers", json!([0, 0, 1])),
+        ] {
+            let mut invalid_reply = reply.clone();
+            invalid_reply["view"][field] = invalid;
+            assert!(
+                dispatch(request.clone(), |_| Ok(invalid_reply)).is_err(),
+                "{field}"
+            );
+        }
+
+        let mut missing = reply.clone();
+        missing["view"]
+            .as_object_mut()
+            .unwrap()
+            .remove("seat_to_act");
+        assert!(dispatch(request.clone(), |_| Ok(missing)).is_err());
+        let mut different_room = reply;
+        different_room["room_commitment"] = json!("cd".repeat(32));
+        assert!(dispatch(request, |_| Ok(different_room)).is_err());
+    }
+
+    #[test]
+    fn viewer_requires_only_a_canonical_room_commitment() {
+        let (request, _) = table_snapshot();
+        for (field, invalid) in [
+            ("seat", json!(0)),
+            ("room_commitment", json!("AB".repeat(32))),
+        ] {
+            let mut invalid_request = request.clone();
+            invalid_request[field] = invalid;
+            let error =
+                dispatch(invalid_request, |_| panic!("invalid request reached host")).unwrap_err();
             assert_eq!(error.code, "invalid_request");
         }
     }

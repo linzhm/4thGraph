@@ -10,6 +10,26 @@
 
 The room is a player-local app entry. Each player retains their keys and unrevealed card material. All seats call `continue-room` for the same live confirmation. The same peers keep their TLS connections and crypto workers and commit the room digest to the hand. The saved receipt supports later verification. [Private rooms](testnet-room.en.md) · [Poker v1 host](poker-v1.en.md)
 
+## Confirm a two-seat room
+
+1. Create one two-seat room and give the other player the same `room.json`. Join with seat numbers `0` and `1` and separate local directories.
+2. Exchange the `invitations/<seat>.json` files as prompted. Check the other player's endpoint, public identity key and TLS certificate fingerprint through a separate trusted channel. Enter the values you verified.
+3. Both terminals compare the seat order, rules, network checkpoint, contract manifest and viewer policy. Each player enters `confirm <digest>` with the same displayed digest.
+4. Each player calls `continue-room` in their local `/apps/poker/request` with that confirmation digest and the same Poker manifest digest.
+
+## Read-only viewers
+
+Rooms are closed to viewers by default. Use `demo.py room-create --allow-viewers` or set `"allow_viewers": true` in the Room App's `create-invite` request. Both seats commit to this policy as part of confirmation.
+
+After the hand is ready, a separate `/apps/poker-viewer/table` export shows the verified street, public board, acting seat and public wagers. This entry serves live snapshots. It grants no access to private cards, showdown history, invitation data, the player request files or wallet powers. The example runs on the approved seat host. `callback` is its loopback endpoint, and an observer gets the separate Plan 9 export.
+
+```sh
+PYTHONPATH=src python3 projects/poker/peer/plan9_poker.py \
+  "$mosaic_host" workspace/poker-apps "http://$callback/viewer" --viewer "$room_commitment"
+```
+
+PokerStars offers observation in some table modes. Seat Me disables live observation of specific cash tables. The Home Games privacy switch controls club discovery and joining. Extra mucked-card hand histories are limited to players dealt into the hand. [Cash table observation](https://www.pokerstars.com/poker/learn/lesson/playing-the-wrong-tables/) · [Seat Me](https://www.pokerstars.com/help/articles/seat-me-introduction/) · [Home Games release notes](https://www.pokerstars.com/poker/learn/news/latest-pokerstars-release-notes-wednesday-21-june-2023/) · [Mucked cards](https://www.pokerstars.com/help/articles/hh-mucked-cards-rule/)
+
 `mosaic-poker-9p` exposes two dynamic files through the native MOSAIC 9P server. Write one JSON request and read the response by offset on the same read/write fid. The WASI Preview 2 host invokes the live player process through its fixed loopback `/seat` callback. App messages are limited to 16 KiB. The existing player process handles larger proof transactions. MOSAIC Wallet, MCAP and public Testnet remain separate acceptance steps. [Underlying MOSAIC WASI host](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/services/wasi-http/README.md) · [#407](https://github.com/linzhm/4thGraph/issues/407)
 
 ## Build and run
@@ -41,7 +61,7 @@ PYTHONPATH=src python3 projects/poker/peer/check_plan9.py workspace/poker-apps/c
   workspace/poker-apps/contract "$crypto"
 ```
 
-The check creates a room through its 9P file, opens two independent player terminals and continues through the Poker App. It submits the opening raise through the app, completes the streets in the same player terminals and independently replays the settlement. Each seat explicitly selects the synthetic chain with `room-join --hosted-fixture 127.0.0.1:PORT`.
+The check creates a room through its 9P file, opens two independent player terminals and continues through the Poker App. It submits the opening raise through the app, completes the streets in the same player terminals and independently replays the settlement. Each seat explicitly selects the synthetic chain with `room-join --hosted-fixture 127.0.0.1:PORT`. Use a fresh output directory and add `--allow-viewers` to check a separate read-only client and the public board on each street.
 
 Use `plan9_poker.py` to call a running seat's 9P file. Set `room_commitment` to the current confirmation digest, `manifest_pin` to the contract manifest digest and `callback` to the configured seat-local loopback endpoint.
 

@@ -16,6 +16,13 @@ fn has_fields(value: &Value, fields: &[&str]) -> bool {
     })
 }
 
+fn has_room_fields(value: &Value, fields: &[&str]) -> bool {
+    value.as_object().is_some_and(|object| {
+        object.len() == fields.len() + usize::from(object.contains_key("allow_viewers"))
+            && fields.iter().all(|field| object.contains_key(*field))
+    })
+}
+
 fn lower_hex(value: &Value, length: usize) -> Option<&str> {
     let encoded = value.as_str()?;
     (encoded.len() == length
@@ -33,6 +40,7 @@ fn seat_count(value: &Value) -> Option<usize> {
 #[derive(PartialEq, Eq)]
 struct PlanPin<'a> {
     seats: usize,
+    allow_viewers: bool,
     checkpoint_height: u32,
     checkpoint_hash: &'a str,
     manifest_sha256: &'a str,
@@ -40,6 +48,7 @@ struct PlanPin<'a> {
 
 fn plan_pin<'a>(
     seats: usize,
+    allow_viewers: bool,
     height: &Value,
     hash: &'a Value,
     manifest: &'a Value,
@@ -52,6 +61,7 @@ fn plan_pin<'a>(
         && checkpoint_hash.as_bytes().iter().any(|byte| *byte != b'0'))
     .then_some(PlanPin {
         seats,
+        allow_viewers,
         checkpoint_height,
         checkpoint_hash,
         manifest_sha256,
@@ -89,7 +99,7 @@ fn public_rules(rules: &Value) -> bool {
 }
 
 fn public_plan(terms: &Value) -> Option<PlanPin<'_>> {
-    if !has_fields(
+    if !has_room_fields(
         terms,
         &[
             "schema",
@@ -106,6 +116,11 @@ fn public_plan(terms: &Value) -> Option<PlanPin<'_>> {
     {
         return None;
     }
+    let allow_viewers = match terms.get("allow_viewers") {
+        None => false,
+        Some(Value::Bool(true)) => true,
+        _ => return None,
+    };
     lower_hex(&terms["room_code"], 32)?;
     let order = terms["seat_order"].as_array()?;
     if !(2..=6).contains(&order.len())
@@ -131,6 +146,7 @@ fn public_plan(terms: &Value) -> Option<PlanPin<'_>> {
     }
     plan_pin(
         order.len(),
+        allow_viewers,
         &checkpoint["height"],
         &checkpoint["hash"],
         &contract["manifest_sha256"],
@@ -183,7 +199,7 @@ fn create_invite(
     request: &Value,
     host: impl FnOnce(&Value) -> Result<Value, AppError>,
 ) -> Result<Value, AppError> {
-    if !has_fields(
+    if !has_room_fields(
         request,
         &[
             "operation",
@@ -194,13 +210,19 @@ fn create_invite(
         ],
     ) {
         return Err(AppError::request(
-            "create-invite requires exactly the public room pins and seat count",
+            "create-invite requires the public room pins and seat count with optional allow_viewers",
         ));
     }
+    let allow_viewers = match request.get("allow_viewers") {
+        None => false,
+        Some(Value::Bool(allowed)) => *allowed,
+        _ => return Err(AppError::request("allow_viewers must be a boolean")),
+    };
     let seats = seat_count(&request["seats"])
         .ok_or_else(|| AppError::request("room requires two to six seats"))?;
     let expected = plan_pin(
         seats,
+        allow_viewers,
         &request["checkpoint_height"],
         &request["checkpoint_hash"],
         &request["manifest_sha256"],
@@ -252,10 +274,12 @@ fn room_status(
             "confirmed room evidence differs from its commitment",
         ));
     }
-    Ok(
-        json!({"status": "room_confirmed", "commitment": commitment, "seat_count": plan.seats,
-              "funding_authorized": false}),
-    )
+    let mut status = json!({"status": "room_confirmed", "commitment": commitment,
+                            "seat_count": plan.seats, "funding_authorized": false});
+    if plan.allow_viewers {
+        status["allow_viewers"] = Value::Bool(true);
+    }
+    Ok(status)
 }
 
 pub fn dispatch(
@@ -294,8 +318,8 @@ mod tests {
         ])
     }
 
-    fn receipt(roster: Value) -> (Value, Value) {
-        let setup = json!({"terms": plan(), "roster": roster});
+    fn receipt(terms: Value, roster: Value) -> (Value, Value) {
+        let setup = json!({"terms": terms, "roster": roster});
         let commitment = format!("{:x}", Sha256::digest(serde_json::to_vec(&setup).unwrap()));
         (
             json!({"operation": "room-status", "room_commitment": commitment}),
@@ -306,7 +330,7 @@ mod tests {
 
     #[test]
     fn status_rejects_digest_or_roster_changes_and_exposes_no_roster() {
-        let (request, response) = receipt(roster());
+        let (request, response) = receipt(plan(), roster());
         let result = dispatch(request.clone(), |approved| {
             assert_eq!(approved, &request);
             Ok(response.clone())
@@ -324,7 +348,7 @@ mod tests {
 
         let mut duplicate = roster();
         duplicate[1]["endpoint"] = duplicate[0]["endpoint"].clone();
-        let (request, response) = receipt(duplicate);
+        let (request, response) = receipt(plan(), duplicate);
         assert!(dispatch(request, |_| Ok(response)).is_err());
     }
 
@@ -349,5 +373,49 @@ mod tests {
         let mut extra = request;
         extra["fee"] = json!(0);
         assert!(dispatch(extra, |_| panic!("invalid request reached host")).is_err());
+    }
+
+    #[test]
+    fn viewer_policy_is_optional_but_bound_to_the_canonical_commitment() {
+        let (private_request, _) = receipt(plan(), roster());
+        let mut public_terms = plan();
+        public_terms["allow_viewers"] = json!(true);
+        let (public_request, mut public_response) = receipt(public_terms, roster());
+        assert_ne!(
+            private_request["room_commitment"],
+            public_request["room_commitment"]
+        );
+        let status = dispatch(public_request.clone(), |_| Ok(public_response.clone())).unwrap();
+        assert_eq!(status["allow_viewers"], true);
+
+        public_response["terms"]
+            .as_object_mut()
+            .unwrap()
+            .remove("allow_viewers");
+        assert!(dispatch(public_request, |_| Ok(public_response)).is_err());
+    }
+
+    #[test]
+    fn invite_rejects_non_boolean_policy_and_mismatched_terms() {
+        let mut request = json!({"operation": "create-invite", "seats": 2, "checkpoint_height": 1800000,
+                                 "checkpoint_hash": "ab".repeat(32), "manifest_sha256": "cd".repeat(32)});
+        let private = json!({"status": "invitation_created", "terms": plan()});
+        let mut public = private.clone();
+        public["terms"]["allow_viewers"] = json!(true);
+        request["allow_viewers"] = json!(true);
+        assert!(dispatch(request.clone(), |_| Ok(private.clone())).is_err());
+        assert_eq!(
+            dispatch(request.clone(), |_| Ok(public.clone())).unwrap(),
+            public
+        );
+
+        request["allow_viewers"] = json!(false);
+        let mut noncanonical = private.clone();
+        noncanonical["terms"]["allow_viewers"] = json!(false);
+        assert!(dispatch(request.clone(), |_| Ok(noncanonical)).is_err());
+        assert!(dispatch(request.clone(), |_| Ok(private)).is_ok());
+
+        request["allow_viewers"] = json!("true");
+        assert!(dispatch(request, |_| panic!("invalid request reached host")).is_err());
     }
 }

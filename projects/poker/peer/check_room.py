@@ -30,10 +30,13 @@ def check_room(root, seats, crypto, package, manifest, result, *, invitation=Non
         subprocess.run([*DEMO, "room-create", room, "--seats", str(seats), "--checkpoint-height", "1800000",
                         "--checkpoint-hash", "01" * 32, "--poker-manifest-sha256", manifest], check=True)
     rooms = [room] * seats
-    if result == "checkpoint_mismatch":
+    if result in ("checkpoint_mismatch", "viewer_mismatch"):
         changed = read_room(room)
-        changed["network"]["checkpoint"]["height"] += 1
-        rooms[1] = root / "different-checkpoint.json"
+        if result == "checkpoint_mismatch":
+            changed["network"]["checkpoint"]["height"] += 1
+        else:
+            changed["allow_viewers"] = True
+        rooms[1] = root / "different-terms.json"
         rooms[1].write_bytes(encode(changed))
 
     with socket.socket() as reservation:
@@ -55,7 +58,7 @@ def check_room(root, seats, crypto, package, manifest, result, *, invitation=Non
                     terminal.enter(pins[peer])
 
         receipts = [table / f"seat-{seat}/room-ready.json" for seat, table in enumerate(tables)]
-        if result == "checkpoint_mismatch":
+        if result in ("checkpoint_mismatch", "viewer_mismatch"):
             for terminal in terminals:
                 terminal.expect("peers disagree on room_terms")
         else:
@@ -103,7 +106,7 @@ def main():
     manifest = sha256((args.package / "manifest.json").read_bytes()).hexdigest()
     for seats in range(2, 7):
         check_room(args.output / f"confirmed-{seats}", seats, args.crypto, args.package, manifest, "confirmed")
-    for outcome in ("declined", "checkpoint_mismatch"):
+    for outcome in ("declined", "checkpoint_mismatch", "viewer_mismatch"):
         check_room(args.output / f"{outcome}-2", 2, args.crypto, args.package, manifest, outcome)
 
     wrong = read_room(args.output / "confirmed-2/room.json")

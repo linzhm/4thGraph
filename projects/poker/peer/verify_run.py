@@ -14,7 +14,7 @@ from fourthgraph.bsv.transaction import Transaction
 
 from funded import fixture_funding
 from mesh import SEATS, _check_roster, _endpoint, _fingerprint, encode, require
-from room import _terms as room_terms
+from room import validate_room_terms
 
 
 HERE = Path(__file__).resolve().parent
@@ -34,14 +34,10 @@ def verify_room_receipts(workspaces, terms, invites):
     roster = [{"seat": invite["seat"], "endpoint": "{}:{}".format(*_endpoint(invite)),
                "identity_key": invite["identity"], "certificate_sha256": _fingerprint(invite)} for invite in invites]
     receipt = read_json(workspaces[0] / "seat-0/room-ready.json")
-    confirmed_terms = receipt["terms"]
-    checkpoint = confirmed_terms["network"]["checkpoint"]
-    expected_terms = room_terms(confirmed_terms["room_code"], seats, checkpoint["height"], checkpoint["hash"],
-                                confirmed_terms["poker_contract"]["manifest_sha256"])
-    require(encode(confirmed_terms) == encode(expected_terms) and
-            all(confirmed_terms[key] == terms[key] for key in ("seat_order", "profile", "poker_contract")),
+    confirmed_terms = validate_room_terms(receipt["terms"])
+    require(all(confirmed_terms[key] == terms[key] for key in ("seat_order", "profile", "poker_contract")),
             "confirmed room terms differ from the game invitation")
-    setup = {"terms": expected_terms, "roster": roster}
+    setup = {"terms": confirmed_terms, "roster": roster}
     commitment = sha256(encode(setup)).hexdigest()
     require(terms.get("room_commitment") == commitment, "room commitment differs from the game invitation")
     expected_receipt = encode({"status": "room_confirmed", "commitment": commitment, **setup})

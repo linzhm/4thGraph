@@ -43,6 +43,7 @@ fn write_body(body: OutgoingBody, raw: &[u8]) -> Result<(), AppError> {
 }
 
 fn send_host(authority: &str, path: &str, value: &Value) -> Result<Value, AppError> {
+    let table_view = value["operation"] == "view-table";
     let raw = serde_json::to_vec(value).map_err(|_| AppError::request("invalid JSON request"))?;
     if raw.len() > BODY_LIMIT {
         return Err(AppError::new("body_too_large", "JSON body exceeds 16 KiB"));
@@ -76,6 +77,25 @@ fn send_host(authority: &str, path: &str, value: &Value) -> Result<Value, AppErr
     let value = read_json(response.consume().map_err(|_| error())?)
         .map_err(|_| AppError::host("invalid seat-local host JSON response"))?;
     if status != 200 {
+        if table_view {
+            // Viewer responses expose public error codes and fixed messages.
+            let (code, message) =
+                match (status, value.pointer("/error/code").and_then(Value::as_str)) {
+                    (403, Some(code @ "viewer_disabled")) => (code, "Room viewing is disabled"),
+                    (404, Some(code @ "room_absent")) => {
+                        (code, "No confirmed room matches the commitment")
+                    }
+                    (404, Some(code @ "table_not_ready")) => {
+                        (code, "The public table is not ready")
+                    }
+                    _ => return Err(AppError::host("seat-local host rejected request")),
+                };
+            return Err(AppError {
+                code: code.into(),
+                message: message.into(),
+                status,
+            });
+        }
         if let Some(code) = value.pointer("/error/code").and_then(Value::as_str)
             && let Some(message) = value.pointer("/error/message").and_then(Value::as_str)
             && matches!(
