@@ -1,6 +1,7 @@
 """Verify the shared secp256k1 kernels against independent arithmetic references."""
 
 import os
+from pathlib import Path
 from random import Random
 import unittest
 
@@ -153,6 +154,29 @@ class Secp256k1LibraryTests(unittest.TestCase):
                     self.check_kernel(single, prefix, coordinates, twice)
                     self.check_kernel(single + single, prefix, coordinates, four)
                     self.check_kernel(pair, prefix, coordinates, four)
+
+    def test_poker_indexed_joint_multiply(self):
+        file = Path(__file__).resolve().parents[1] / "projects/poker/forth/reveal-indexed-multiply.fth"
+        code = ScriptBuilder.from_file(file, optimize=True).emit("reveal-joint-indexed", b"")
+        rng = Random(405)
+        cases = [(0, 0), (0, 1), (1, 0), (1, 1), (13, 170), (ORDER - 1, ORDER - 2), (1 << 255, 1 << 254)]
+        cases.extend((rng.randrange(ORDER), rng.randrange(ORDER)) for _ in range(12))
+        prefix = [encode_num(FIELD), b"caller data"]
+        for a, b in ((1, 1), (1, ORDER - 1), (17, 42)):
+            left, right = generator_multiple(a), generator_multiple(b)
+            for s, t in cases:
+                with self.subTest(a=a, b=b, s=s, t=t):
+                    expected = generator_multiple(a * s + b * t)
+                    stack = prefix + [encode_num(value) for value in (*left, *right, s, t)]
+                    output, alt = evaluate(SAVE_ALT + code, stack)
+                    self.assertEqual((output[:-3], alt), (prefix, [ALT_MARKER]))
+                    x, y, z = (decode_num(item) % FIELD for item in output[-3:])
+                    if expected is None:
+                        self.assertEqual((x, z), (0, 0))
+                        self.assertNotEqual(y, 0)
+                    else:
+                        inverse = pow(z, -1, FIELD)
+                        self.assertEqual((x * inverse % FIELD, y * inverse % FIELD), expected)
 
     def test_glv_split_rounding_and_magnitude_bounds(self):
         self.assertEqual(LATTICE_A ** 2 + LATTICE_A * LATTICE_B + LATTICE_B ** 2, ORDER)

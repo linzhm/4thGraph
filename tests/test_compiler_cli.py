@@ -113,6 +113,20 @@ class CompilerCliTests(unittest.TestCase):
             result = build(BuildRequest(source, entry="item", kind="script-builder"))
             self.assertEqual(result["artifact"]["script_hex"], "52")
 
+    def test_script_builder_exposes_optimization_profile_to_forth(self):
+        with TemporaryDirectory() as temporary:
+            source = Path(temporary) / "profile.fth"
+            source.write_text("""
+: lock ( -- script )
+    bsv-empty op-dup op-swap bsv-optimize? if bsv-compact-stack then ;
+""")
+            args = ["build", str(source), "--kind", "script-builder", "--entry", "lock"]
+            for flags, expected in (([], "767c"), (["--optimize", "auto"], "76")):
+                with self.subTest(flags=flags):
+                    status, result = invoke(args + flags)
+                    self.assertEqual(status, 0)
+                    self.assertEqual(result["artifact"]["script_hex"], expected)
+
     def test_script_builder_compacts_only_the_selected_forth_fragment(self):
         with TemporaryDirectory() as temporary:
             source = Path(temporary) / "fragments.fth"

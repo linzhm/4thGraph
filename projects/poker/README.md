@@ -16,7 +16,7 @@ Poker is an unreleased multiplayer mental poker client with BSV contract settlem
 
 ## Algorithm and execution
 
-The first playable profile is a six-seat no-limit Hold'em cash table. The client covers lobby, seating, buy-in, private play, verified settlement, hand history, and cash-out. [Product requirements](docs/product.en.md)
+The first playable profile is a six-max no-limit Texas Hold'em cash game. The client covers the lobby, seating, buy-in, private play, verified settlement, hand history, and cash-out. [Product requirements](docs/product.en.md) · [Hold'em terminology](CONTEXT.md)
 
 4thGraph implements and replays the spending constraints and proof verification. [Contract scope and reference baseline](docs/spec.en.md)
 

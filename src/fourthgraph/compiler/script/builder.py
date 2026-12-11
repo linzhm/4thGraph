@@ -176,7 +176,8 @@ class ScriptBuilder(SourceCompiler):
         self.formula_stack_plans = {} if trace_formulas else None
         self.formulas = {}
         self.formula_ir = {}
-        super().__init__(source, vocabulary=SCRIPT_WORDS | (vocabulary or {}), backend=WALLET_BACKEND,
+        profile_words = {"bsv-optimize?": build_word("", "cell", lambda: -int(bool(self.optimize)))}
+        super().__init__(source, vocabulary=SCRIPT_WORDS | profile_words | (vocabulary or {}), backend=WALLET_BACKEND,
                          source_path=source_path, bindings=bindings)
 
     @classmethod
