@@ -47,16 +47,19 @@ bytes-param: flop-shard-index 1 ;
 
 : flop-commitment-prefix ( -- bytes ) bytes-hex 000000000000000067006a4c63 ;
 
-: poker-assert-shard-output ( script bytes cell cell cell -- script ) { code prefix prefix-size size offset }
-    ( Bundle digest, serialized outputs, ancestry, fee outpoint, preimage -> ancestry, fee, preimage. )
-    code op-dup poker-preimage-check
-    op-3 op-pick op-size size bsv-num op-sub op-split op-nip
+: poker-assert-authenticated-shard-output ( script bytes cell cell cell -- script ) { code prefix prefix-size size offset }
+    ( Bundle digest, serialized outputs, ancestry, fee outpoint, authenticated preimage -> ancestry, fee, preimage. )
+    code op-3 op-pick op-size size bsv-num op-sub op-split op-nip
     op-dup 0 prefix-size poker-read-bytes prefix bsv-push op-equalverify
     offset 32 poker-read-bytes 5 script-pick-depth op-equalverify
     op-3 op-pick op-hash256
     op-over op-size 52 bsv-num op-sub op-split op-nip pels-assert-all
     12 32 poker-read-bytes op-equalverify
     op-4 op-roll op-drop op-3 op-roll op-drop ;
+
+: poker-assert-shard-output ( script bytes cell cell cell -- script ) { code prefix prefix-size size offset }
+    code op-dup poker-preimage-check
+    prefix prefix-size size offset poker-assert-authenticated-shard-output ;
 
 : flop-assert-shard-output ( script -- script )
     flop-commitment-prefix 13 112 16 shard-card 32 * + poker-assert-shard-output ;

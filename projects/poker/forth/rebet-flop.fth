@@ -49,10 +49,9 @@ REQUIRE sibling-flop.fth
     op-swap bytes-hex 4c64 bsv-push op-swap op-cat
     bytes-hex ab bsv-push op-cat op-swap op-cat flop-serialize-output ;
 
-bsv-effect: preflop-rebet-code -- script ;
-: preflop-rebet-code
+: preflop-rebet-with-description ( script script -- script ) { code expand }
     ( Preimage, fee outpoint, target, signature, optional description, locked state. )
-    bsv-empty op-depth op-6 op-numequal op-if
+    code op-depth op-6 op-numequal op-if
         op-swap op-toaltstack
     op-else
         op-depth op-5 op-numequalverify op-0 op-toaltstack
@@ -61,11 +60,15 @@ bsv-effect: preflop-rebet-code -- script ;
     op-3 op-pick poker-preimage-check poker-check-game-and-fee
     rebet-next-state
     op-dup 33 1 poker-read-bytes script-le-unsigned op-2 op-numequal op-if
-        op-fromaltstack flop-expand-output-description flop-write-prepared-state
+        op-fromaltstack expand bsv-cat-code flop-write-prepared-state
     op-else
         op-fromaltstack op-0 op-equalverify rebet-continuing-output
     op-endif
     op-hash256 flop-assert-output-hash op-1 ;
+
+bsv-effect: preflop-rebet-code -- script ;
+: preflop-rebet-code
+    bsv-empty bsv-empty flop-expand-output-description preflop-rebet-with-description ;
 
 bsv-effect: preflop-rebet-lock -- script ;
 : preflop-rebet-lock

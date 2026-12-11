@@ -269,6 +269,47 @@ The indexed setup and inverse scaling enlarge the literal fragments in the showd
 
 The comparison validates all 50 accepted and 13 rejected cases against the previous fixture. Every accepted public-card and hole-card proof bundle is byte-identical. The board, hole cards, seat payments, fees and negative verdicts match. The indexed standalone reveal harness also accepts the same proof vectors and rejects the same mutations. Arithmetic checks compare 57 combinations with independent affine secp256k1 arithmetic, including equal and opposite bases, infinity, high scalar bits and caller stack preservation. [Indexed receipt and comparison](indexed-showdown.json) · [Indexed transactions and parents](indexed-showdown.raw.json.gz)
 
+## Standalone CHECKSIG reveal client
+
+The [Forth WASM client](../../forth/reveal-checksig-action.fth) takes the original 33-byte token and 98-byte DLEQ proof. It decodes the Arkworks points, checks both proof equations, and computes the point coordinates and multiplication packets used by the [BSV Script lock](../../forth/reveal-checksig-deferred.fth). The lock generates the DER signatures it checks. Two signatures with different fixed nonces bind the supplied digest to the spend and rule out the sign ambiguity of a single signature. The Poker authorization signatures and the funded street transitions live in the existing game contracts.
+
+Both WASM exports take `(request, length, output, capacity)` and return the bytes written, or zero on rejection. The caller obtains `input_base` from `abi.json` and places the output region after the request. A statement is `context[32] || public key[33] || C1[33]`. The original proof is `token[33] || A[33] || B[33] || response[32]`.
+
+| Export | Request | Result |
+| --- | --- | --- |
+| `reveal-witness` | Statement, original proof, serialized `SIGHASH_ALL\|FORKID` preimage | Unlocking script for the proof input |
+| `reveal-spend` | Outpoint (36 B), previous amount (8 B), output amount (8 B), sequence (4 B), locktime (4 B), scriptCode length (4 B), output-script length (4 B), statement, original proof, scriptCode, output script | Version-2 transaction spending a single proof output with one payment output |
+
+Integers in the request use little endian. The client reads scriptCode from the compiled lock after the executed `OP_CODESEPARATOR`. The exports use scratch memory per WASM instance and operate on public proof data. The prototype tries offsets 1 through 127 and rejects a transaction digest whose residue modulo the group order is zero. To retry, the caller can rebuild the transaction using a field it is free to vary. The existing verifier can still be selected before funding an output. The standalone client covers proof spends. Integration into the game and sibling proof outputs is a separate acceptance step.
+
+The standalone replay builds the WASM and lock once, reloads those artifacts, and constructs transactions and witnesses without recompilation during the spend. It compares each transaction and witness byte-for-byte with the independent reference and passes the WASM-built spends to chain-gang. The measured proof lock is 45,304 bytes and its unlocking script is 5,101 bytes with 32 signature checks on the ordinary nonzero proof path.
+
+```sh
+PYTHONPATH=.:src uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_checksig_wasm_spend.py "$fixture_bin" "$fixture_dir/checksig"
+```
+
+## Funded CHECKSIG Flop
+
+The [CHECKSIG Flop profile](../../forth/checksig-flop.fth) keeps the original RaiseTo and Call state checks. The closing Call expands the committed output description to publish the game output at index 0 and the six proof outputs at indices 1–6. The [WASM entries](../../forth/checksig-flop-action.fth) expand that descriptor and, once the transaction is known, build the three proof bundles and the three auxiliary packets for each proof input. The proof locks each validate three shares. Both inputs for a card require the same bundle commitment and the same clear card, and check that the board and all seven sibling inputs match the actual signed transaction.
+
+The single-raise and two-re-raise paths both passed offline with chain-gang. The replay accepted 20 transactions and rejected 18 synthetic test cases. Each accepted Flop verified 18 decryption proofs. The replay regenerated all six auxiliary witnesses for every Flop mutation. chain-gang rejected the wrong game output, swapped proof indices, a proof from another genuine closing Call, both kinds of card mismatch, and an independently corrupted proof on each of the six proof inputs. The ordinary rebet replay still matches the archived receipts and raw transactions byte-for-byte.
+
+In the full re-raise path, the closing Call is 951,456 bytes and Flop is 91,595 bytes. The maximum combined locking and unlocking script for an accepted input is 151,454 bytes. The sum from Fund through Flop is 1,102,154 bytes. This evidence covers the closing Call and Flop and ends at the Flop output.
+
+```sh
+PYTHONPATH=.:src uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_checksig_flop.py "$fixture_bin" "$fixture_dir/checksig-flop" "$fixture_dir/checksig-flop/receipt.json"
+```
+
+### WIP — 3A single-proof Flop
+
+The optional `--single-proof` argument selects the [mixed Flop layout](../../forth/checksig-single-flop.fth). It uses CHECKSIG for the first decryption proof and the existing verifier for the other 17. In this replay the compiler stops while building `flop-single-checksig-lock`. It rejects the zero-signature loop bounds in `flop-checksig-guard` for the legacy lanes. The single-proof Flop and its rejection checks remain pending.
+
 ## Reproduce
 
 Use Rust 1.94.1, Python 3.14, Wasmtime 39.0.0, and chain-gang 0.13.2 at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root with cached dependencies, build and compare at the supplied BSV post-Genesis and post-Chronicle heights. The runner prints CLI wall time including process launch. Timing is excluded from the deterministic receipts. Regtest is unnecessary for these checks.
