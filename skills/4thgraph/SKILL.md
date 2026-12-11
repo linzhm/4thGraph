@@ -1,11 +1,11 @@
 ---
 name: 4thgraph
-description: Develop and tune 4thGraph contracts from high-level Forth. Select reproducible Script and proof-backed CPN candidates, run fixed fixtures, and preserve validation and artifact hashes. Use for PELS, BSV Script, and multi-transaction UTXO workflows.
+description: Build BSV smart contracts and Bitcoin Script applications from Forth with the 4thg compiler. Use for locking scripts, supported WebAssembly builds, PELS, and multi-transaction UTXO workflows.
 ---
 
 # 4thGraph
 
-Use 4thGraph to turn a Forth word into a Script fragment or a workflow into locking scripts and a symbolic transaction plan. Return the actual build outputs and explain the constraints that affected their compilation.
+Use the 4thg compiler to turn a Forth word into Bitcoin Script or compile a supported workflow to locking scripts and a symbolic transaction plan. Use the WASM target for supported application modules. Return the build outputs and explain the contract rules that shaped them.
 
 ## Before you write Forth
 

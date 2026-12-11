@@ -4,7 +4,7 @@
 
 > **在比特币上构建应用，让状态随交易延续。**
 
-4thGraph 是面向 BSV 的开源 Forth 合约语言和工具链。你可以用它构建代币支付、链上域名和多方协作流程，定义每笔交易做什么，以及下一笔交易如何使用它的输出。
+4thGraph 是面向 BSV 智能合约的开源 Forth 工具链。命令行编译器 `4thg` 将合约规则编译为比特币脚本，也能将受支持的 Forth 代码编译为 WebAssembly。你可以用它构建代币支付、链上域名和多方协作流程，让状态在交易之间延续。
 
 **[构建第一个合约](#start-with-agent)** · [探索项目](#project-index) · [Foundry](#foundry) · [开发文档](docs/README.zh-CN.md)
 
