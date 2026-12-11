@@ -1,0 +1,18 @@
+[package]
+name = "poker-reveal-stark-exp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+k256 = { version = "=0.13.4", default-features = false, features = ["arithmetic"] }
+risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["std"] }
+
+[target.'cfg(not(target_os = "zkvm"))'.dependencies]
+bincode = "=1.3.3"
+risc0-binfmt = "=3.0.6"
+risc0-zkos-v1compat = "=2.2.3"
+risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["client", "disable-dev-mode"] }
+
+[target.'cfg(target_os = "zkvm")'.dependencies]
+risc0-bigint2 = { version = "=1.4.14", features = ["unstable"] }

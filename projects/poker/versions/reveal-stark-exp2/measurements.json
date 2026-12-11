@@ -1,0 +1,29 @@
+{
+  "platform": "MacBookPro18,2 arm64 macOS 27.2.1; official r0vm 3.1.0 CPU",
+  "image_id": "1b979fd3212b8ce58bf1fd7673aeab45b91238cc642a9c5f0488fb1d7c072bfa",
+  "program_bytes": 343780,
+  "program_sha256": "3f51f4c2e6b2a93e356deae1f8cf6621d5b3129d05bc036193503640f20d006d",
+  "native_slot_shard_lock_bytes": 677206,
+  "native_slot_shard_witness_bytes": 9440,
+  "composite": {
+    "bytes": 3940104,
+    "seal_bytes": 3936520,
+    "segments": 14,
+    "user_cycles": 13625559,
+    "total_cycles": 14680064,
+    "segment_limit_po2": 20,
+    "prove_ms": 1711189.475,
+    "verify_ms": 219.63
+  },
+  "succinct": {
+    "bytes": 224086,
+    "seal_bytes": 222668,
+    "compress_ms": 303344.848,
+    "verify_ms": 13.123,
+    "prove_and_compress_ms": 2014534.323
+  },
+  "byte_budgets_before_verifier_and_transaction_overhead": {
+    "versus_native_shard_lock_plus_witness": 462560,
+    "versus_fixture_per_input_target": 275914
+  }
+}

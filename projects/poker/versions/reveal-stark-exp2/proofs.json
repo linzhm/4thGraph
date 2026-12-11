@@ -1,0 +1,46 @@
+{
+  "r0vm": "3.1.0",
+  "program_sha256": "3f51f4c2e6b2a93e356deae1f8cf6621d5b3129d05bc036193503640f20d006d",
+  "rv32im_positive": {
+    "archived": {
+      "cycles": 13625559,
+      "statement_sha256": "54e9b4ead09a78cc02574475b0058363098a6cf011aabcc546b9d237b2942ea2"
+    },
+    "independent-nonce": {
+      "cycles": 13639973,
+      "statement_sha256": "550089c7d66da9b4d588c6449fd9d6cb73bead96a89849ffb2043a67e294670c"
+    }
+  },
+  "rv32im_negative": {
+    "wrong-card": "claimed card does not open ciphertext",
+    "other-slot": "invalid first DLEQ equation",
+    "missing-seat": "wrong reveal request length",
+    "repeated-seat": "invalid first DLEQ equation",
+    "changed-response": "invalid first DLEQ equation",
+    "noncanonical-response": "noncanonical response",
+    "changed-y": "invalid t_c1 point"
+  },
+  "fresh_execution_with_arbitrary_output_commitment": "accepted",
+  "reprove_with_changed_response": "rejected before receipt generation",
+  "receipts": {
+    "composite": {
+      "receipt_bytes": 3940104,
+      "receipt_sha256": "7cea6cf35ed0acb853eba81c060afaa8892e49b95731195e21c74ea68803e573"
+    },
+    "succinct": {
+      "receipt_bytes": 224086,
+      "receipt_sha256": "c2fc4cac9659a60324b532d9af14801d195b3a5cef250dc6b3510dd1aead085b"
+    }
+  },
+  "receipt_negative": {
+    "wrong-txid": "public journal differs from the expected Forth statement",
+    "wrong-vout": "public journal differs from the expected Forth statement",
+    "wrong-deck": "public journal differs from the expected Forth statement",
+    "wrong-slot": "public journal differs from the expected Forth statement",
+    "changed-hashOutputs": "public journal differs from the expected Forth statement",
+    "changed-card": "public journal differs from the expected Forth statement",
+    "changed-bundle-digest": "public journal differs from the expected Forth statement",
+    "tampered-journal-with-matching-expected-statement": "ClaimDigestMismatch",
+    "trailing-receipt-byte": "bytes remaining"
+  }
+}
