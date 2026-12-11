@@ -63,6 +63,29 @@ PYTHONPATH=src python3 projects/poker/peer/check_plan9.py workspace/poker-apps/c
 
 复跑入口经真实 9P 文件开房、在两个独立终端核验席位，然后通过 Poker App 接续、私发和提交第一笔加注。其余动作由同一场会话的终端完成，结算后独立回放 Script。每席用 `room-join --hosted-fixture 127.0.0.1:PORT` 显式选入合成模式。换一个输出目录并追加 `--allow-viewers`，同时验证第三个只读客户端和逐街公共牌。
 
+## Plan 9 交互客户端
+
+手动启动合成环境时，用 `demo.py room-create` 先准备双方共用的房间文件，再分别用 `room-join --hosted-fixture 127.0.0.1:PORT` 启动两席，各用一个端口。在本席旁另开终端运行原生客户端，`callback` 取本席的回环地址。`--terminal-rw` 只为这次启动授予继承的终端输入和输出，宿主将它交给原生客户端作为 Plan 9 描述符。
+
+```sh
+"$mosaic_host" --root workspace/poker-apps --target "http://$callback/seat" \
+  --interactive --terminal-rw
+```
+
+输入 `help` 查看命令。`create` 调用 Room 应用。双方在席位终端完成房间确认后，用同一个房间摘要执行 `status` 和 `continue`。`state` 查看可用动作，`act` 通过 Poker 应用提交第一笔加注，其余下注街按席位终端提示完成。观战使用 `/viewer` 回调并加 `--viewer ROOM_COMMITMENT`，输入 `watch` 刷新公开桌况。
+
+测试先启动本地 Room 回调，通过 `create` 建房后再启动两席。用新的输出目录在伪终端运行同一组交互命令，并回放合成牌局。
+
+```sh
+PYTHONPATH=src python3 projects/poker/peer/check_plan9_interactive.py \
+  workspace/poker-apps/check-interactive "$mosaic_host" workspace/poker-apps \
+  workspace/poker-apps/contract "$crypto"
+```
+
+交互示例使用相同的合成席位和 TLS 固定开发路径。接入 MOSAIC 时，每席的 Poker 公钥要绑定到该对等方的实时 MWKD/MCHP 会话。Hosted Plan 9 仍需要由 Node 提供已认证的 Poker 通道和相应的应用 Profile。 [MCHP 源文件](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/documents/shared/protocols/btp-family/sources/mchp-channel.md) · [#407](https://github.com/linzhm/4thGraph/issues/407)
+
+## 直接调用请求文件
+
 可用 `plan9_poker.py` 直接调用已启动席位上的 9P 文件。`room_commitment` 取本次确认的摘要，`manifest_pin` 取合约清单摘要，`callback` 取本席配置的回环端点。
 
 ```sh

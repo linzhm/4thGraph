@@ -63,6 +63,29 @@ PYTHONPATH=src python3 projects/poker/peer/check_plan9.py workspace/poker-apps/c
 
 The check creates a room through its 9P file, opens two independent player terminals and continues through the Poker App. It submits the opening raise through the app, completes the streets in the same player terminals and independently replays the settlement. Each seat explicitly selects the synthetic chain with `room-join --hosted-fixture 127.0.0.1:PORT`. Use a fresh output directory and add `--allow-viewers` to check a separate read-only client and the public board on each street.
 
+## Interactive Plan 9 client
+
+For a manual fixture session, use `demo.py room-create` to prepare the shared room file, then start each seat with `room-join --hosted-fixture 127.0.0.1:PORT` and a different port. Run the native client in a terminal next to the local seat. Set `callback` to that seat's callback address. `--terminal-rw` grants this launch the inherited terminal input and output, presented to the native client as a Plan 9 descriptor.
+
+```sh
+"$mosaic_host" --root workspace/poker-apps --target "http://$callback/seat" \
+  --interactive --terminal-rw
+```
+
+Type `help` for commands. `create` calls the Room app. Both players use `status` and `continue` with the same confirmation digest after they confirm the room in their seat terminals. `state` reads available actions and `act` submits the opening raise through the Poker app. Follow the seat prompts for the remaining betting streets. A viewer runs the same command with the `/viewer` callback and `--viewer ROOM_COMMITMENT`, then types `watch` to refresh the public view.
+
+The test starts a local Room callback for `create` before starting either seat. Drive the same commands in pseudo-terminals and replay the synthetic hand with a fresh output directory.
+
+```sh
+PYTHONPATH=src python3 projects/poker/peer/check_plan9_interactive.py \
+  workspace/poker-apps/check-interactive "$mosaic_host" workspace/poker-apps \
+  workspace/poker-apps/contract "$crypto"
+```
+
+The interactive example uses the same synthetic seats and pinned TLS development path as the 9P check. The intended MOSAIC integration binds each Poker seat and actor key to its live MWKD/MCHP session. Hosted Plan 9 still needs a Node-provided authenticated Poker channel and application profile for that integration. [MCHP source](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/documents/shared/protocols/btp-family/sources/mchp-channel.md) · [#407](https://github.com/linzhm/4thGraph/issues/407)
+
+## Invoke a request file directly
+
 Use `plan9_poker.py` to call a running seat's 9P file. Set `room_commitment` to the current confirmation digest, `manifest_pin` to the contract manifest digest and `callback` to the configured seat-local loopback endpoint.
 
 ```sh
