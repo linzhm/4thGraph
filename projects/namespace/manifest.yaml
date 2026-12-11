@@ -20,6 +20,10 @@ entry_points:
   description:
     en: Build the fixed-gate WASM bundle for direct-pay OPEN, BID and SETTLE.
     zh-CN: 构建固定结算门槛的直付 OPEN、BID 和 SETTLE WASM 包。
+- name: reference/verify_direct_fixed_auction_matrix.py
+  description:
+    en: Mine the 1, 8 and 32 participant trials, verify every input with chain-gang and measure the transactions.
+    zh-CN: 挖出 1、8、32 名参与者的竞价，用 chain-gang 核验全部输入并计量交易。
 - name: reference/verify_character_path_wasm_node.py
   description:
     en: Check Path WASM witnesses on an isolated BSV node with explicit previous outputs.

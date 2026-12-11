@@ -396,6 +396,46 @@ Lease and winning record were then verified in a separate
 The node run used the fixed gate. The confirmation-relative window remains in
 [YNS #26](https://github.com/linzhm/YNS/issues/26).
 
+## Measure 1, 8 and 32 participants
+
+Run three isolated BSV regtest auctions with the same approved WASM package
+and winning Zone commitment. The opening bidder counts as a participant.
+Every subsequent distinct bidder raises the actual predecessor quote by
+its minimum increment and uses a separate funding output. A public fixture
+sponsor supplies all funding. With one participant, SETTLE consumes the
+initial pair. The runner sets an absolute gate after the last bid and
+replays every actual input using the pinned chain-gang.
+
+```sh
+uv run --no-project --python 3.12 --with-requirements tools/requirements-chronicle.txt \
+  --with cryptography==50.0.0 --with ecdsa==0.19.1 python \
+  projects/namespace/reference/verify_direct_fixed_auction_matrix.py /tmp/yns-auction-matrix \
+  --auction-wasm-manifest /tmp/yns-direct-fixed-package/manifest.json \
+  --auction-wasm-sha256 MANIFEST_SHA256 \
+  --winner-zone-root ZONE_ROOT_HEX
+```
+
+Each trial saves its node receipt, funding coinbase, confirmed events as
+NDJSON, and a separate settlement-view file with complete creation-block
+coverage. The files are independently digested for offline replay. The
+standard evidence exporter and online resolver apply their existing bounds.
+
+The receipt counts every signed transaction, separates covenant scriptSigs
+from the sponsor scriptSig, and sums the raw history. The following run
+used BSV v1.2.3 with the fixture's raised node limits.
+
+| Participants | BID spends | Last BID | All BID transactions | SETTLE |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | — | 0 B | 78,763 B |
+| 8 | 7 | 154,623 B | 1,080,340 B | 78,763 B |
+| 32 | 31 | 156,928 B | 4,820,107 B | 78,762 B |
+
+Both SETTLE covenant witnesses are 38,349 B in all three runs. The sponsor
+scriptSig accounts for the one-byte difference. Each BID carries the
+current table and its payout calculation, so the sum of all BID bytes
+grows with both round count and the earlier distinct participants.
+Cold proof cost is tracked in [YNS #8](https://github.com/linzhm/YNS/issues/8).
+
 ## Source and boundaries
 
 `forth/direct-fixed-experiment/source-snapshot.json` records SHA-256 of 16

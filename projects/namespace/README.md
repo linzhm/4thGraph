@@ -15,6 +15,7 @@ Namespace maintains the YNS transaction contracts and WASM adapters in 4thGraph.
 | `reference/verify_direct_fixed_delivery_node.py` | Mine the Path, OPEN, minimum 1/16 BID and Lease delivery. Export replay evidence and a separate node view. |
 | `reference/build_character_path.py` | Build the character Path WASM bundle with the fixture's exact Free output. |
 | `reference/build_direct_fixed.py` | Build the fixed-gate WASM bundle for direct-pay OPEN, BID and SETTLE. |
+| `reference/verify_direct_fixed_auction_matrix.py` | Mine the 1, 8 and 32 participant trials, verify every input with chain-gang and measure the transactions. |
 | `reference/verify_character_path_wasm_node.py` | Check Path WASM witnesses on an isolated BSV node with explicit previous outputs. |
 | `reference/verify_direct_fixed_wasm_node.py` | Check direct-pay BID WASM witnesses against archived inputs on an isolated BSV node. |
 | `reference/namespace_project/direct_fixed_bid.py` | Prepare a frozen direct-pay BID candidate and its funding digest in Python. |

@@ -15,6 +15,7 @@ Namespace 在 4thGraph 中维护 YNS 的交易合约和 WASM 适配器。直付�
 | `reference/verify_direct_fixed_delivery_node.py` | 挖出字符 Path、OPEN、最低 1/16 BID 和 Lease 交付，并分别导出回放证据和节点视图。 |
 | `reference/build_character_path.py` | 构建字符 Path WASM 包，绑定夹具指定的完整 Free 输出。 |
 | `reference/build_direct_fixed.py` | 构建固定结算门槛的直付 OPEN、BID 和 SETTLE WASM 包。 |
+| `reference/verify_direct_fixed_auction_matrix.py` | 挖出 1、8、32 名参与者的竞价，用 chain-gang 核验全部输入并计量交易。 |
 | `reference/verify_character_path_wasm_node.py` | 在隔离 BSV 节点上用明确给定的前序输出检查 Path WASM 见证。 |
 | `reference/verify_direct_fixed_wasm_node.py` | 在隔离 BSV 节点上用归档输入检查直付 BID WASM 见证。 |
 | `reference/namespace_project/direct_fixed_bid.py` | 用 Python 准备冻结的直付 BID 候选交易及资金签名摘要。 |
