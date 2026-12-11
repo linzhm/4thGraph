@@ -82,6 +82,33 @@ chain-gang accepts all 12 Fund, Showdown-ready, Showdown and Settle transactions
 
 The replay authenticates the openings against a jointly signed snapshot. Connecting it to the six-seat mental-poker deal and river requires the existing proof and funded-state machinery. The [shared hand rules](../../docs/spec.en.md#shared-holdem-hand-rules) expose chip accounting for other Hold’em formats. Tournament blind progression, elimination and prize rules belong to an event controller.
 
+## Transaction byte breakdown
+
+These measurements decode the signed transactions from the six-proof-input layout with an opening raise to 5,873 sat and the separate three-seat cash showdown. Each row measures a complete transaction. Parent locking scripts count only when included in the measured transaction, for example inside a witness preimage. The two replays start from different Fund outputs.
+
+| Transaction | Bytes | Main contributors |
+| --- | ---: | --- |
+| Six-seat Fund | 267 | 207-byte six-signature funding lock |
+| Activate | 2,524,346 | Six proof output locks totaling 2,518,328 bytes. Each directly verifies three decryption proofs and binds its slot and seats. |
+| Each preflop RaiseTo or Call | 11,071–11,072 | The witness preimage includes 5,290 bytes of current locking code, and the successor lock is another 5,290 bytes. Last Call is 11,072 bytes. |
+| Flop | 503,387 | 465,402 bytes of ancestry data across seven inputs, 14,837 bytes of authenticated preimages, 11,976 bytes of serialized output copies across six proof inputs, 8,178 bytes of card proof bundles, 1,976 output script bytes and 1,018 remaining bytes. |
+| Each flop Check | 4,228–4,230 | The previous and next game locks are 1,873 bytes each. The current lock is in the witness preimage. |
+| Three-seat Fund / Showdown-ready | 271 / 2,826 | Initial funding and approval of a snapshot with the public board, hole-card commitments and cash terms. |
+| Showdown | 198,725 | The 97,805-byte settlement template is in the witness, and the 97,849-byte successor script includes the same template plus the state prefix. Three salted openings total 102 bytes. |
+| Settle | 1,554 | The witness preimage uses a 1,052-byte guard after `OP_CODESEPARATOR`. Three payment scripts total 75 bytes. The referenced 97,849-byte lock is executed from Showdown's output. |
+
+The Flop lineage is the 32-byte Activate transaction hash plus six signed ancestor transactions and their four-byte lengths. The 66,486 bytes appear once in the main game input and once in each proof input. This is 92.45% of the transaction. The six proof inputs spend sibling outputs of Activate while the game input spends the last Call; the lineage proves the connection between those UTXOs. Any replacement must enforce both sides of that connection and prevent an early spend of the proof outputs. Creating the proof outputs alongside a later game output could use the common transaction ID as a link; that design still needs a compact way to commit the verifier outputs and to fund their creation. [Signed flop transactions](sharded-flop.raw.json.gz)
+
+The large payload at Showdown consists of two copies of the settlement program. This design supplies its bytes to hash the exact successor and also places those bytes in the successor output. It can be compared to a design that checks the showdown rank once and commits a compact table of ranks, contributions and payees for the pot transitions. The size comparison requires measuring where that design first publishes the rank verifier, the size of every successor and witness, and any additional fees. [Signed showdown transactions](cash-showdown.raw.json.gz)
+
+## One-pot settlement step
+
+The [Forth WASM step](../../forth/pot-step.fth) reuses the showdown allocator's pot size, ranking and split functions. A step consumes a contribution ledger, verified ranks, the button and the previous contribution cap. It chooses the smallest higher cap and distributes only the chips between those two caps. Folded seats still fund each layer up to their contributions. Tied winners divide the layer, and any odd chips go to those winners in clockwise order from the button. A layer with only one contributor is an uncalled amount returned to that seat. Balances never committed to a pot stay outside the layer calculation.
+
+In the original vector the main pot pays A 303 and carries 400 into the side pot, which pays B. C's 200 stay outside both pots. The other vectors cover two successive side pots, folded chips, a tie with an odd chip and an uncalled 50-chip excess. Each step conserves chips and advances to the next cap. The step is exercised as a WASM accounting transition.
+
+An atomic settlement can apply these steps in one spend and aggregate payments by seat. A transaction per pot can use the same transition and pay each tier separately, with one continuation output for the undistributed value. In that layout, a covenant would authenticate the showdown state in its current UTXO, force the next cap and exact remaining value, and retain the same rank and payee commitments. The per-pot BSV path still needs its own evidence for skipping pools, replaying a paid pool, changing eligibility and funding a continuation with a separate fee input.
+
 ## Reproduce
 
 Use Rust 1.94.1, Python 3.14, Wasmtime 39.0.0, and chain-gang 0.13.2 at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root with cached dependencies, build and compare at the supplied BSV post-Genesis and post-Chronicle heights. The runner prints CLI wall time including process launch. Timing is excluded from the deterministic receipts. Regtest is unnecessary for these checks.
@@ -129,6 +156,10 @@ cmp "$fixture_dir/sharded-flop.raw.json.gz" projects/poker/versions/tx-actions-v
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
+uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_pot_step.py "$fixture_dir"
 ```
 
 ## 简体中文
@@ -142,3 +173,7 @@ cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-
 边池向量由 Forth WASM 判定牌力、分池并构造结算交易。A 赢主池 303 聪，B 赢边池 400 聪，C 保留未投入的 200 聪。BSV 锁从已承诺的摊牌排名及投入金额独立推导并核验付款输出。完整牌局仍须把已验证的摊牌状态接进结算锁。
 
 新的现金桌回放先由三席签署摊牌就绪状态，再花费实际出点亮出底牌，随后由结算锁从公共牌和已验证的底牌重算牌力与分池。除既有向量外，还覆盖 B 独赢两池、B 与 C 平分并分配奇数筹码、零余额席跳过付款。锦标赛可共用单手筹码分配，赛事层另行处理盲注级别、淘汰与奖金。
+
+交易体积主要出在三个位置。激活放入六个证明锁，合计 2,518,328 字节。翻牌的 503,387 字节里，465,402 字节是同一段祖先交易重复七次，实际证明包是 8,178 字节。摊牌的 198,725 字节里，约 98 kB 的结算程序同时出现在见证和后继锁，最终付款交易为 1,554 字节。[字节明细](#transaction-byte-breakdown)
+
+逐池原型每步只算当前投入层。全下牌手只能争夺自己投入达到该层上限的池。弃牌者的已投入筹码仍进入相应池，并列第一时平分，奇数筹码按按钮位分配，只有一个贡献者的未跟注部分单独退回。WASM 已回放两个连续边池和这些边界。沿用原子支付或逐池创建实际 UTXO 都可使用同一分层逻辑，后者还需验证后继出点和总交易成本。[逐池规则](#one-pot-settlement-step)
