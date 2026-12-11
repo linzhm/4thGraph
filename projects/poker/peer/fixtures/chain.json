@@ -1,0 +1,7 @@
+{
+  "schema": "poker-406-chain-fixture/1",
+  "confirmation": "next-height-after-local-script-and-peer-agreement",
+  "source_height": 1000,
+  "activation_height": 2,
+  "funding_source": "0200000001c160c1b255c9bb04444aef0dac4daad9fb85d6f6b1d5fbd93493a77a7f989b420000000000ffffffff01c0cd170000000000015100000000"
+}

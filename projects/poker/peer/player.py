@@ -1,0 +1,265 @@
+"""One six-seat Poker client with local Rust cryptography and an independent WASM host."""
+
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+from time import monotonic
+
+from fourthgraph.bsv.script import push
+from fourthgraph.bsv.transaction import Input, Output, Transaction, preimage_all
+
+from mesh import Mesh, SEATS, encode, require
+from funded import (FEE, STAKE, FixtureChain, compile_table, compiler_inputs, complete_action, complete_fee,
+                    fund_candidate, outpoint, payee, signed_push, wire)
+from poker_v1 import Action, Move, PokerV1, Share
+
+
+class Crypto:
+    def __init__(self, binary, seat):
+        self.process = subprocess.Popen([str(binary), str(seat)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        text=True, encoding="utf-8")
+
+    def ask(self, op, **fields):
+        self.process.stdin.write(json.dumps({"op": op, **fields}) + "\n")
+        self.process.stdin.flush()
+        line = self.process.stdout.readline()
+        require(bool(line), f"local crypto exited during {op}")
+        result = json.loads(line)
+        require("ok" in result, f"local crypto {op}: {result.get('error')}")
+        return result["ok"]
+
+    def close(self):
+        self.process.stdin.close()
+        self.process.wait(timeout=5)
+        self.process.stdout.close()
+
+
+def log(event, **data):
+    print(json.dumps({"event": event, **data}, separators=(",", ":")), flush=True)
+
+
+def agree_invite(mesh, chain):
+    roster = [{"identity_key": invite["identity"], "payout_script": payee(invite["identity"]).hex()}
+              for invite in mesh.invites]
+    seats = [item["seat"] for item in mesh.invites]
+    terms = {"profile": "poker-406-six-v1", "player_count": len(roster), "seat_order": seats,
+             "roster": roster, "funding_source": chain.source.txid()}
+    table = sha256(encode({"terms": terms, "invites": mesh.invites})).hexdigest()
+    # Seat 0 initiates the invitation. Every other peer verifies and confirms the exact ordered roster.
+    expected = {**terms, "table": table}
+    invite = mesh.broadcast("direct_table_invitation", 0, expected)
+    require(invite == expected, "invitation differs from the pinned table")
+    mesh.agree("seat_confirmation", sha256(encode(invite)).hexdigest())
+    log("seated", table=table, player_count=terms["player_count"], seat_order=seats,
+        peer_count=len(mesh.peers), tls="1.3", identity=roster[mesh.seat]["identity_key"])
+    return invite
+
+
+def shuffle(mesh, crypto, chain, directory, invite, cli):
+    table, roster = invite["table"], invite["roster"]
+    common = compiler_inputs(roster)
+    fund = fund_candidate(cli, chain.source, common)
+    chain.confirm(mesh, "fund", fund, (chain.source,), chain.validate_setup(fund, chain.source))
+    log("fund_confirmed", outpoint=outpoint(fund).text())
+    nonce = sha256(bytes.fromhex(table) + fund.txid_wire()).hexdigest()
+    start = crypto.ask("register", roster=roster, fund=fund.txid(), table=table, nonce=nonce)
+    own = start["registration"]
+    messages = mesh.exchange("key_registration", lambda _: own)
+    registrations = [own if seat == mesh.seat else messages[seat] for seat in range(SEATS)]
+    count = crypto.ask("start", registrations=registrations)
+    log("keys_verified", count=count)
+    steps = []
+    for seat in range(SEATS):
+        proposal = crypto.ask("propose") if seat == mesh.seat else None
+        step = mesh.broadcast(f"shuffle/{seat}", seat, proposal)
+        require(crypto.ask("apply", step=step) == seat, "wrong shuffler verified")
+        steps.append(step)
+        log("shuffle_verified", shuffler=seat, ciphertext_hash=sha256(bytes.fromhex(step["encrypted_deck"])).hexdigest())
+    material = crypto.ask("prepare")
+    require(material["hand_id"] == start["hand_id"], "deck belongs to another hand")
+    transcript = encode({"registrations": registrations, "shuffles": steps, "hand_id": material["hand_id"],
+                         "terms": material["terms"], "deck": material["deck"], "invitation": invite})
+    public_hash = sha256(transcript).hexdigest()
+    mesh.agree("verified_transcript", public_hash)
+    (directory / "public-transcript.json").write_bytes(transcript)
+    log("deck_verified", shuffles=len(steps), deck=material["deck"], transcript_sha256=public_hash)
+    material["initial"] = start["initial"]
+    return fund, compile_table(cli, material, common, roster)
+
+
+def activate(mesh, chain, crypto, fund, compiled):
+    draft = Transaction((Input(fund.txid_wire(), 0),), (Output(STAKE, compiled.activation),))
+    mesh.agree("activation_candidate", draft.txid())
+    own = signed_push(crypto, preimage_all(draft, 0, fund.outputs[0].value, fund.outputs[0].script)).hex()
+    others = mesh.exchange("activation_signature", lambda _: own)
+    witness = b"\x00" + b"".join(bytes.fromhex(own if seat == mesh.seat else others[seat]) for seat in range(SEATS))
+    activation = draft.with_script(0, witness)
+    chain.confirm(mesh, "activate", activation, (fund,), chain.validate_setup(activation, fund))
+    log("activate_confirmed", outpoint=outpoint(activation).text())
+    return activation
+
+
+def private_deal(mesh, crypto, game):
+    selected = wire(game.outpoint)
+
+    def for_owner(peer):
+        return {"outpoint": selected, "recipient": peer, "shares": crypto.ask("send_hole", outpoint=selected, recipient=peer)}
+
+    messages = mesh.exchange("private_hole_shares", for_owner)
+    packets = []
+    for sender, item in messages.items():
+        require(item["outpoint"] == selected and item["recipient"] == mesh.seat and len(item["shares"]) == 2 and
+                all(share["sender"] == sender for share in item["shares"]), "private packet does not match its channel")
+        packets.extend(item["shares"])
+    result = crypto.ask("receive_holes", outpoint=selected, packets=packets)
+    require(result == {"verified_hole_cards": 2, "received_private_shares": 10}, "incomplete local private deal")
+    mesh.agree("deal_complete", selected)
+    log("private_deal_verified", **result, outpoint=game.outpoint.text())
+
+
+def choose_action(mesh, game, legal, opening_total):
+    actor = legal.seat if legal.seat is not None else 0  # Seat 0 sponsors the unsigned settlement covenant.
+    proposal = None
+    if actor == mesh.seat:
+        # This strategy runs only in the seat entitled to act on the verified game output.
+        move = next(move for move in (Move.CALL, Move.CHECK, Move.RAISE_TO, Move.REVEAL_BOARD, Move.SETTLE)
+                    if move in legal.moves)
+        proposal = {"move": move.value, "total": opening_total if move == Move.RAISE_TO else None,
+                    "outpoint": wire(game.outpoint)}
+    remote = mesh.broadcast(f"action/{game.outpoint.text()}", actor, proposal)
+    action = Action(Move(remote["move"]), legal.seat, remote["total"])
+    require(remote["outpoint"] == wire(game.outpoint) and action.move in legal.moves, "unexpected action proposal")
+    if action.move == Move.RAISE_TO:
+        require(type(action.total) is int and legal.raise_to[0] <= action.total <= legal.raise_to[1], "outside legal raise range")
+    else:
+        require(action.total is None, "unexpected total")
+    return action, actor
+
+
+def public_openings(mesh, crypto, game, legal, action, table, ready_at):
+    if action.move not in (Move.REVEAL_BOARD, Move.SETTLE):
+        return ()
+    selected = wire(game.outpoint)
+    showdown = action.move == Move.SETTLE
+    if showdown:
+        own = crypto.ask("showdown", outpoint=selected)
+    else:
+        own = crypto.ask("release_board", outpoint=selected, street=game.state.street + 1, slots=legal.reveal_slots)
+    envelope = {"outpoint": selected, "shares": own}
+    others = mesh.exchange(f"open/{selected}", lambda _: envelope)
+    result = []
+    for player, message in {mesh.seat: envelope, **others}.items():
+        require(message["outpoint"] == selected, "open packet references a different game output")
+        if showdown:
+            slots = {opening.slot for opening in table.holes if opening.recipient == player}
+            expected = {(slot, seat) for slot in slots for seat in range(SEATS)}
+        else:
+            expected = {(slot, player) for slot in legal.reveal_slots}
+        shares = message["shares"]
+        require(len(shares) == len(expected) and {(item["slot"], item["sender"]) for item in shares} == expected,
+                "public opening envelope does not match the peer and allotted slots")
+        result.extend(Share(table.hand_id, table.deck, game.outpoint, item["slot"], item["sender"],
+                            bytes.fromhex(item["proof"])) for item in shares)
+    log("public_shares_received", street=game.state.street + 1, showdown=showdown, shares=len(result),
+        outpoint=game.outpoint.text(), wait_ms=round((monotonic() - ready_at) * 1000, 3))
+    return tuple(result)
+
+
+def verify_action(mesh, chain, host, game, label, candidate, completed, parents):
+    context = chain.arguments(completed, parents)
+    result = host.verify_completed(game, candidate, completed.serialize(), **context)
+    chain.confirm(mesh, label, completed, parents, result.script_receipt)
+    return result
+
+
+def prepare_proofs(mesh, chain, crypto, host, game, actor, roster):
+    script = bytes.fromhex(roster[actor]["payout_script"])
+    initial = chain.grant_fee(game.outpoint, "proofs", FEE, script)
+    preview = host.prepare_proofs(game, game.outpoint, initial)
+    reserve = sum(out.value for out in Transaction.parse(preview.unsigned).outputs)
+    funding = chain.grant_fee(game.outpoint, "proofs", FEE + reserve, script)
+    candidate = host.prepare_proofs(game, game.outpoint, funding)
+    raw = None
+    if actor == mesh.seat:
+        raw = complete_fee(Transaction.parse(candidate.unsigned), candidate, crypto,
+                           roster[actor]["identity_key"]).serialize().hex()
+    completed = Transaction.parse(bytes.fromhex(mesh.broadcast(f"proof_funding/{wire(game.outpoint)}", actor, raw)))
+    verify_action(mesh, chain, host, game, "prepare_proofs", candidate, completed, (funding,))
+    return completed
+
+
+def play(mesh, chain, crypto, host, game, compiled, roster, opening_total):
+    for _ in range(40):
+        ready_at = monotonic()
+        legal = host.legal_actions(game, game.outpoint)
+        action, actor = choose_action(mesh, game, legal, opening_total)
+        proofs = None
+        if action.move == Move.SETTLE or (action.move == Move.REVEAL_BOARD and game.state.street > 0):
+            proofs = prepare_proofs(mesh, chain, crypto, host, game, actor, roster)
+        shares = public_openings(mesh, crypto, game, legal, action, compiled.table, ready_at)
+        script = bytes.fromhex(roster[actor]["payout_script"])
+        fee = chain.grant_fee(game.outpoint, "action", FEE, script)
+        candidate = host.build_candidate(game, game.outpoint, action, fee, shares=shares, proof_parent=proofs)
+        reserve = sum(out.value for out in Transaction.parse(candidate.unsigned).outputs) - STAKE
+        require(reserve >= 0, "candidate lost game funds")
+        if reserve:
+            fee = chain.grant_fee(game.outpoint, "action", FEE + reserve, script)
+            candidate = host.build_candidate(game, game.outpoint, action, fee, shares=shares, proof_parent=proofs)
+        raw = None
+        if actor == mesh.seat:
+            completed = complete_action(candidate, action, game, proofs, compiled, crypto, roster[actor]["identity_key"])
+            raw = completed.serialize().hex()
+        completed = Transaction.parse(bytes.fromhex(mesh.broadcast(f"signed_action/{wire(game.outpoint)}", actor, raw)))
+        parents = (game.transaction, fee) if proofs is None else (game.transaction, fee, proofs)
+        result = verify_action(mesh, chain, host, game, action.move.value, candidate, completed, parents)
+        if result.successor is None:
+            payouts = [{"sats": item.value, "script": item.script.hex()} for item in result.payouts]
+            terminal = {"game_outpoint": game.outpoint.text(), "settlement": completed.txid(), "payments": payouts,
+                        "board": list(game.state.board), "verified_spends": len(chain.events)}
+            mesh.agree("terminal_result", terminal)
+            log("settlement_verified", **terminal)
+            return terminal
+        game = host.observe(completed, result.successor)
+        require(game.state == candidate.successor, "selected successor differs from the WASM state")
+        log("action_verified", move=action.move.value, actor=action.seat, seq=game.state.sequence,
+            outpoint=game.outpoint.text(), street=int(game.state.street), board=game.state.board)
+    raise RuntimeError("hand did not reach settlement")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("seat", type=int, choices=range(SEATS))
+    parser.add_argument("workspace", type=Path)
+    parser.add_argument("crypto", type=Path)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("fixture", type=Path)
+    parser.add_argument("--all-in", action="store_true", help="local opening strategy wagers the full stack")
+    parser.add_argument("--4thg", default="4thg", dest="cli")
+    args = parser.parse_args()
+    directory = args.workspace / f"seat-{args.seat}"
+    directory.mkdir(mode=0o700)
+    crypto = Crypto(args.crypto, args.seat)
+    mesh = None
+    try:
+        chain = FixtureChain(json.loads(args.fixture.read_bytes()))
+        identity = crypto.ask("identity")
+        mesh = Mesh(args.seat, directory, args.workspace / "invitations", identity)
+        invite = agree_invite(mesh, chain)
+        fund, compiled = shuffle(mesh, crypto, chain, directory, invite, args.cli)
+        activation = activate(mesh, chain, crypto, fund, compiled)
+        host = PokerV1(args.package, compiled.table)
+        game = host.observe(activation, outpoint(activation))
+        private_deal(mesh, crypto, game)
+        terminal = play(mesh, chain, crypto, host, game, compiled, invite["roster"], 10_000 if args.all_in else 5_873)
+        chain.save(directory / "public-chain.json.gz")
+        (directory / "result.json").write_bytes(encode(terminal) + b"\n")
+    finally:
+        if mesh is not None:
+            mesh.close()
+        crypto.close()
+
+
+if __name__ == "__main__":
+    main()

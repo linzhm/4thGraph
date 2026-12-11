@@ -1,0 +1,65 @@
+"""Launch six local players with a public chain fixture and collect their public results."""
+
+import argparse
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+from time import monotonic, sleep
+
+
+HERE = Path(__file__).resolve().parent
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("workspace", type=Path)
+    parser.add_argument("crypto", type=Path)
+    parser.add_argument("package", type=Path)
+    parser.add_argument("--fixture", type=Path, default=HERE / "fixtures/chain.json")
+    parser.add_argument("--all-in", action="store_true", help="launch the players with the all-in strategy")
+    args = parser.parse_args()
+    workspace = args.workspace.resolve()
+    workspace.mkdir(mode=0o700, parents=True)
+    (workspace / "invitations").mkdir(mode=0o700)
+    deadline = monotonic() + 240
+    with ExitStack() as files:
+        processes = []
+        try:
+            for seat in range(6):
+                stdout = files.enter_context((workspace / f"seat-{seat}.jsonl").open("w"))
+                stderr = files.enter_context((workspace / f"seat-{seat}.err").open("w"))
+                process = subprocess.Popen([sys.executable, str(HERE / "player.py"), str(seat), str(workspace),
+                                            str(args.crypto.resolve()), str(args.package.resolve()), str(args.fixture.resolve()),
+                                            *(["--all-in"] if args.all_in else [])],
+                                           stdout=stdout, stderr=stderr, start_new_session=True)
+                processes.append(process)
+            while True:
+                states = [process.poll() for process in processes]
+                failures = [(seat, status) for seat, status in enumerate(states) if status not in (None, 0)]
+                if failures:
+                    raise RuntimeError(f"players failed {failures}, see public logs in {workspace}")
+                if all(status == 0 for status in states):
+                    break
+                if monotonic() >= deadline:
+                    raise TimeoutError(f"players did not finish, see public logs in {workspace}")
+                sleep(0.05)
+        finally:
+            for process in processes:
+                if process.poll() is None:
+                    os.killpg(process.pid, signal.SIGTERM)
+            for process in processes:
+                process.wait(timeout=10)
+    results = [json.loads((workspace / f"seat-{seat}/result.json").read_bytes()) for seat in range(6)]
+    if any(result != results[0] for result in results):
+        raise RuntimeError("six peers reported different verified terminal results")
+    summary = {"player_pids": [process.pid for process in processes], "players_agreed": len(results), **results[0]}
+    (workspace / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()
