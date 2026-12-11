@@ -16,7 +16,7 @@ from fourthgraph.replay.workflow import TestKeys
 from projects.coloroot.contract.foundry_management import management_adapter, management_pin
 from projects.coloroot.protocol.managed import ManagedSettlementPolicy, open_managed_token
 from projects.coloroot.protocol.profile import parse_outpoint
-from shared.token_foundry import AcceptedOutput, PrepareReceipt, enqueue_received_receipt
+from shared.token_foundry import AcceptedOutput, PrepareReceipt, PROJECT_ABI
 
 from lineage_foundry import IncomingReceiptMaterial, ManagedReceiptExpectation, encode_receipt_packet, receipt_adapter, receipt_pin
 from lineage_inclusion import verify_lineage_inclusion
@@ -128,9 +128,10 @@ def reproduce(args):
         return result
 
     with ThreadPoolExecutor(max_workers=1) as executor:
-        plan, future = enqueue_received_receipt(acceptance, accepted, executor=executor, prepare=prepare)
-        if plan != PrepareReceipt(accepted, references) or future is None:
-            raise ValueError("incoming output did not schedule a detached proof job")
+        plan = acceptance.prepare_received_output(accepted)
+        if not isinstance(plan, PrepareReceipt) or plan.input_refs != references:
+            raise ValueError("incoming output did not produce the expected detached receipt plan")
+        future = executor.submit(prepare, plan)
         if not start.wait(timeout=10):
             if future.done():
                 future.result()
@@ -157,7 +158,7 @@ def reproduce(args):
         })
         if first["candidate"] == revised["candidate"] or not accepted_ns < events["actual_receipt_job_started_ns"] < constructed_ns:
             raise ValueError("receipt work did not precede construction of the next spend")
-        result = {"outpoint": accepted.outpoint, "plan_refs": list(plan.input_refs),
+        result = {"outpoint": accepted.outpoint, "plan_refs": list(plan.input_refs), "foundry_project_abi": PROJECT_ABI,
                   "accepted_ns": accepted_ns, **events, "later_spend_constructed_ns": constructed_ns,
                   "acceptance_header_height": acceptance_height, "inclusion_height": height,
                   "current_inclusion_at_acceptance": inclusion_ref is not None,

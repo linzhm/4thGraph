@@ -1,6 +1,6 @@
 # Coloroot 协议接入
 
-[English](sdk.en.md) · [协议](spec.zh-CN.md) · [STAS 实测](stas-comparison.zh-CN.md)
+[English](sdk.en.md) · [协议](spec.zh-CN.md) · [Foundry 与 Charter 对齐](foundry-charter-alignment.zh-CN.md) · [STAS 实测](stas-comparison.zh-CN.md)
 
 Coloroot 与 SPV Token 使用相同的目录和产品接口。`forth/` 放合约源文件，`protocol/` 定义 Token 状态及本机策略下的读取规则，`acceptance/` 提供可执行的验收，`versions/` 与 `docs/` 发布证据和协议文档。两个协议各自定义发行、守恒和持有人约束，使用同一 Foundry SDK 及 4thGraph 项目 WASM ABI。共用签名、钱包、出证调度和双协议演示在 Token Foundry 开发。 [Token 状态](../protocol/token.py) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
 
@@ -27,7 +27,7 @@ CR04 原生适配器在本地批准的配置和 Script 摘要匹配后注册 `fr
 
 同一批准的 CR04 配置也提供 `issue` 和 `transfer` 的准备及组装。发行签名角色为 `issuer` 和 `sponsor`。普通花费按实际输入顺序返回 `holder-0`、可选的 `holder-1`、`sponsor` 和 `verifier`。这两种路径返回有序的全部代币后继出点。收款使用独立批准的递归 guest 和链尖，验真后可通过 Foundry 收据规划立即复用该精确出点的已验证收据。 [同配置复验](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts)
 
-钱包在持久化收款验收后立即调用 `enqueue_received_receipt`。收到定稿交易并验真实际前序收据后即可启动当前出点的后台续证。当前交易的区块包含可以随后核对，通过后再发布已确认凭证。已有验真收据可直接复用。下一笔的收款人、金额、普通赞助和手续费可以随后决定和修改。该笔花费的 Groth16 结算证明绑定它自己的实际候选交易。 [收款后立即出证验收](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
+钱包在持久化收款验收后立即调用 `Adapter.prepare_received_output`。收到定稿交易并验真实际前序收据后，宿主可依据 `PrepareReceipt` 启动当前出点的后台续证。当前交易的区块包含可以随后核对，通过后再发布已确认凭证。已有验真收据可直接复用。下一笔的收款人、金额、普通赞助和手续费可以随后决定和修改。该笔花费的 Groth16 结算证明绑定它自己的实际候选交易。 [收款后立即出证验收](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
 
 ## SDK 模型对照
 
