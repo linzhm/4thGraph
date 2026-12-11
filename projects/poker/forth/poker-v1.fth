@@ -2,6 +2,7 @@ REQUIRE live-showdown-action.fth
 REQUIRE board-release-exp.fth
 REQUIRE reveal-checksig-witness.fth
 
+: poker-contract-id ( -- id ) 1347373906 ;  \ ASCII POKR as a big-endian integer.
 : poker-version ( -- version ) 1 ;
 
 \ Return the action mask and the full-raise bounds for an observed v1 state.
@@ -95,6 +96,7 @@ create poker-open-statement 98 allot
 export poker-configure
 export poker-initial
 export poker-wager
+export poker-contract-id
 export poker-version
 export poker-actions
 export poker-open

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from struct import pack, unpack
 
-from wasmtime import Instance, Module, Store
+from wasmtime import Func, Instance, Module, Store
 
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
 from fourthgraph.bsv.transaction import Input, Outpoint, Output, Transaction, hash256, preimage_all
@@ -15,12 +15,31 @@ from fourthgraph.compiler.wasm import MODULE_ABI, PAGE_BYTES
 
 
 VERSION = 1
+CONTRACT_ID = 0x504F4B52
 PROFILE = b"poker-ziffle-secp256k1-six-v1"
 SEATS = 6
 _WITNESS = 227
 _PROOF = 131
 _SEAT_STAKE = 260_000
 _MAX_BYTES = 16 * 1024 * 1024
+_ACTION_EXPORTS = {
+    "poker-configure": 1,
+    "poker-actions": 3,
+    "poker-initial": 2,
+    "emit-cached-board-share": 3,
+    "poker-open": 2,
+    "prepare-turn-proofs": 2,
+    "prepare-showdown-proofs": 2,
+    "close-rebet": 2,
+    "poker-wager": 2,
+    "check-rebet-flop": 2,
+    "check-turn": 2,
+    "check-river": 2,
+    "reveal-rebet-flop": 2,
+    "reveal-turn": 2,
+    "reveal-final-river": 2,
+    "settle-live-showdown": 2,
+}
 
 
 def board_slots(seat_count):
@@ -209,9 +228,14 @@ def _context(table, opening, seat, street):
 
 
 class _Wasm:
-    def __init__(self, package, seat_count=SEATS):
+    def __init__(self, package, seat_count=SEATS, *, strict=False, manifest_sha256=None):
         try:
-            manifest = json.loads((package / "manifest.json").read_bytes())
+            manifest_bytes = (package / "manifest.json").read_bytes()
+            self.manifest_sha256 = sha256(manifest_bytes).hexdigest()
+            if manifest_sha256 is not None and (not isinstance(manifest_sha256, str)
+                                                or manifest_sha256.lower() != self.manifest_sha256):
+                raise ValueError("Poker package manifest SHA-256 mismatch")
+            manifest = json.loads(manifest_bytes)
             if manifest["schema"] != "4thgraph.forth-wasm-package/1":
                 raise ValueError("unsupported Forth WASM package")
             wasm = (package / "contract.wasm").read_bytes()
@@ -230,8 +254,16 @@ class _Wasm:
             self.base = memory["input_base"]
             if not 0 < self.base <= memory["initial_bytes"] == self.memory.data_len(self.store):
                 raise ValueError("invalid WASM memory layout")
+            if strict:
+                self._require_exports(abi, {"poker-contract-id": 0, "poker-version": 0})
+                if self._call("poker-contract-id") != CONTRACT_ID:
+                    raise ValueError("unsupported Poker contract identity")
             if self._call("poker-version") != VERSION:
                 raise ValueError("unsupported Poker WASM version")
+            if strict:
+                self._require_exports(abi, _ACTION_EXPORTS)
+                if "close-rebet-paired" in self.exports:
+                    self._require_exports(abi, {"close-rebet-paired": 2})
             if "poker-configure" in self.exports:
                 if self._call("poker-configure", seat_count) != 1:
                     raise ValueError("unsupported Poker table size")
@@ -239,6 +271,23 @@ class _Wasm:
                 raise ValueError("the legacy Poker module is limited to six seats")
         except Exception as error:
             raise PokerError(Rejection.HOST_FAILURE, f"cannot load Poker WASM v1: {error}") from error
+
+    def _require_exports(self, abi, required):
+        declared = {}
+        for entry in abi["exports"]:
+            name = entry["name"]
+            if name in declared:
+                raise ValueError(f"duplicate Poker ABI export: {name}")
+            declared[name] = entry
+        for name, count in required.items():
+            entry, function = declared.get(name), self.exports.get(name)
+            if entry is None or not isinstance(function, Func):
+                raise ValueError(f"missing Poker ABI export: {name}")
+            signature = function.type(self.store)
+            declared_arity = len(entry["inputs"]), len(entry["outputs"])
+            actual_types = tuple(map(str, signature.params)), tuple(map(str, signature.results))
+            if declared_arity != (count, 1) or actual_types != (("i64",) * count, ("i64",)):
+                raise ValueError(f"invalid Poker ABI signature: {name}")
 
     def _call(self, entry, *args):
         return self.exports[entry](self.store, *args)
@@ -283,23 +332,66 @@ class _Wasm:
                 self.memory.write(self.store, bytes(out + capacity - self.base), self.base)
 
 
-def initial_state(package: Path, seats: int, hand_id: bytes) -> bytes:
-    """Build the opening game snapshot from the same Forth module used for play."""
-    _checked(len(hand_id) == 32, Rejection.INVALID_STATE, "invalid hand ID")
-    state = _Wasm(package, seats).bytes("poker-initial", hand_id, 100)
+def _opening_state(wasm, hand_id):
+    state = wasm.bytes("poker-initial", hand_id, 100)
     _checked(len(state) == 100, Rejection.HOST_FAILURE, "missing Forth opening snapshot")
     return state
 
 
+def initial_state(package: Path, seats: int, hand_id: bytes) -> bytes:
+    """Build the opening game snapshot from a compatible Poker WASM package."""
+    _checked(len(hand_id) == 32, Rejection.INVALID_STATE, "invalid hand ID")
+    return _opening_state(_Wasm(package, seats), hand_id)
+
+
 def require_paired_windows(package: Path, seats: int) -> None:
-    _checked("close-rebet-paired" in _Wasm(package, seats).exports, Rejection.HOST_FAILURE,
+    _require_paired_windows(_Wasm(package, seats))
+
+
+def _require_paired_windows(wasm):
+    _checked("close-rebet-paired" in wasm.exports, Rejection.HOST_FAILURE,
              "paired windows require the paired Poker WASM package")
+
+
+class PokerContractV1:
+    """Load a versioned standalone Poker package for one roster size."""
+
+    version = VERSION
+
+    def __init__(self, package: Path, seats: int, *, manifest_sha256: str | None = None):
+        _checked(type(seats) is int and 2 <= seats <= SEATS, Rejection.INVALID_STATE, "unsupported Poker table size")
+        self._package = Path(package).resolve()
+        self._seats = seats
+        self._wasm = _Wasm(self._package, seats, strict=True, manifest_sha256=manifest_sha256)
+
+    @property
+    def manifest_sha256(self):
+        return self._wasm.manifest_sha256
+
+    @property
+    def identity(self):
+        return {"contract": "4thgraph.poker", "version": self.version, "manifest_sha256": self.manifest_sha256}
+
+    def initial_state(self, hand_id: bytes) -> bytes:
+        _checked(len(hand_id) == 32, Rejection.INVALID_STATE, "invalid hand ID")
+        return _opening_state(self._wasm, hand_id)
+
+    def require_paired_windows(self) -> None:
+        _require_paired_windows(self._wasm)
+
+    def bind(self, table: Table) -> "PokerV1":
+        """Give an authenticated table its own instance of this pinned package."""
+        return PokerV1(self, table)
+
+    def _instantiate(self, seats):
+        _checked(seats == self._seats, Rejection.INVALID_STATE, "table seat count does not match the Poker package loader")
+        return _Wasm(self._package, seats, strict=True, manifest_sha256=self.manifest_sha256)
 
 
 class PokerV1:
     """The application supplies an authenticated table and one local observation per call."""
 
-    def __init__(self, package: Path, table: Table):
+    def __init__(self, package: Path | PokerContractV1, table: Table):
         self.table = table
         self.seats = len(table.keys)
         self.stake = self.seats * _SEAT_STAKE
@@ -318,10 +410,9 @@ class PokerV1:
                  and tuple(map(len, (table.turn_proofs, table.river_proofs, table.showdown_proofs))) == (2, 2, 4 * self.seats),
                  Rejection.INVALID_STATE, "invalid active table profile")
         _checked(table.flop_repetitions in (128, 256), Rejection.INVALID_STATE, "invalid proof repetition count")
-        self._wasm = _Wasm(package, self.seats)
+        self._wasm = package._instantiate(self.seats) if isinstance(package, PokerContractV1) else _Wasm(package, self.seats)
         if table.flop_repetitions == 128:
-            _checked("close-rebet-paired" in self._wasm.exports, Rejection.HOST_FAILURE,
-                     "paired windows require the paired Poker WASM package")
+            _require_paired_windows(self._wasm)
 
     @property
     def version(self):

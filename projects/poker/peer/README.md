@@ -51,6 +51,8 @@ python projects/poker/peer/check_demo.py workspace/poker-demo/smoke \
   workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm
 ```
 
+Use `--poker-manifest-sha256 SHA256` with `demo.py join`, `demo.py direct` or `run.py` to open a versioned Poker package. Use the SHA-256 of the approved build's `manifest.json`. Each seat checks the artifacts, runtime identity and version before it starts the crypto worker, then confirms the same package identity as part of the table invitation. The original commands also support the legacy package path. [Poker v1 package and host calls](../docs/poker-v1.en.md)
+
 ## Exchange invitations on a private network
 
 The demo passed on one Linux host using two loopback addresses on the same port and separate record directories. It also completed a two-host Tailnet hand between macOS arm64 and Linux x86_64. Both clients verified the same settlement and payouts, and all 17 spends passed independent offline Script replay. Node admission remains unverified.
@@ -159,6 +161,8 @@ The same WASM package initializes the button-zero opening state and handles all 
 ## 两到六席直连牌局
 
 按[双终端演示](#play-a-hand-in-two-terminals)构建一次，在两边分别用 `demo.py join` 加入。`demo.py create --seats` 支持 2–6 席。双人普通局里，0 号席输入 `raise_to 5873`，1 号席输入 `call`。之后每条街按提示先由 1 号席、再由 0 号席输入 `check`。可先在 0 号席输 `raise_to 1`，观察被拒后继续使用原出点。摊牌前各席终端只显示本席底牌和公共状态。各席核验终局后显示获准公开的底牌、同一终局交易及各席付款。各席的公开记录可用 `verify_run.py` 重放，自动模式入口仍为 `run.py`。
+
+用 `--poker-manifest-sha256 SHA256` 加载[版本化 Poker 包](../docs/poker-v1.zh-CN.md)。SHA-256 来自已核准构建产物的 `manifest.json`。每席先核验包文件、运行时身份和版本，再把包身份纳入桌面确认。此参数适用于 `demo.py join`、`demo.py direct` 和 `run.py`。
 
 跨机时按[私网邀请](#exchange-invitations-on-a-private-network)用 `demo.py direct --listen IPv4:PORT` 启动，各席使用自己的本地目录。在已有的 Tailscale 私网中，两台机器分别使用 `tailscale ip -4` 显示的地址。只交换公开邀请 JSON，并通过能确认对方身份的独立渠道核对对方终端上的地址、身份公钥和证书指纹。各自输入三项核对值后，客户端才监听并建立固定证书的 TLS 直连，确认同桌后进入资金和私发流程。当手所有席位均使用 Tailscale 地址时，客户端在 TLS 内压缩报文，并校验解压后的长度上限。不同地址可用同一端口。已在同机环回和 macOS arm64 到 Linux x86_64 的双机 Tailnet 上各完成一手普通局。双机终局和付款一致，17 笔交易均通过独立离线 Script 重放。节点接纳仍待验收。
 

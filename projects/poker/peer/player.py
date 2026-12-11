@@ -13,7 +13,7 @@ from fourthgraph.bsv.transaction import Input, Output, Transaction, preimage_all
 from mesh import Mesh, SEATS, encode, parse_endpoint, require
 from funded import (FEE, FixtureChain, compile_table, compiler_inputs, complete_action, complete_fee,
                     fund_candidate, outpoint, payee, signed_push, wire)
-from poker_v1 import Action, Move, PokerV1, Share, initial_state, require_paired_windows
+from poker_v1 import Action, Move, PokerContractV1, PokerV1, Share, initial_state, require_paired_windows
 from console import Console
 
 
@@ -55,12 +55,14 @@ def log(event, **data):
     print(json.dumps({"event": event, **data}, separators=(",", ":")), flush=True)
 
 
-def agree_invite(mesh, chain, *, profile=LEGACY_PROFILE):
+def agree_invite(mesh, chain, *, profile=LEGACY_PROFILE, contract=None):
     roster = [{"identity_key": invite["identity"], "payout_script": payee(invite["identity"]).hex()}
               for invite in mesh.invites]
     seats = [item["seat"] for item in mesh.invites]
     terms = {"profile": profile, "player_count": len(roster), "seat_order": seats,
              "roster": roster, "funding_source": chain.source.txid()}
+    if contract is not None:
+        terms["poker_contract"] = contract
     table = sha256(encode({"terms": terms, "invites": mesh.invites})).hexdigest()
     # Seat 0 initiates the invitation. Every other peer verifies and confirms the exact ordered roster.
     expected = {**terms, "table": table}
@@ -101,7 +103,10 @@ def shuffle(mesh, crypto, chain, directory, invite, package, cli):
     mesh.agree("verified_transcript", public_hash)
     (directory / "public-transcript.json").write_bytes(transcript)
     log("deck_verified", shuffles=len(steps), deck=material["deck"], transcript_sha256=public_hash)
-    material["initial_state"] = initial_state(package, seats, bytes.fromhex(material["hand_id"]))
+    hand_id = bytes.fromhex(material["hand_id"])
+    material["initial_state"] = (
+        package.initial_state(hand_id) if isinstance(package, PokerContractV1) else initial_state(package, seats, hand_id)
+    )
     return fund, compile_table(cli, material, common, roster, proof_lockfile=PROOF_LOCKFILES[invite["profile"]])
 
 
@@ -278,6 +283,7 @@ def main():
     mode.add_argument("--all-in", action="store_true", help="local opening strategy wagers the full stack")
     mode.add_argument("--interactive", action="store_true", help="read this seat's betting actions from its terminal")
     parser.add_argument("--listen", type=parse_endpoint, help="private IPv4:port with manually confirmed invitations")
+    parser.add_argument("--poker-manifest-sha256", help="require Poker v1 identity and this compiler package manifest hash")
     compilation = parser.add_mutually_exclusive_group()
     compilation.add_argument("--indexed-loop", dest="profile", action="store_const", const=INDEXED_PROFILE,
                              help="use the indexed Script proof loops for this table")
@@ -292,8 +298,15 @@ def main():
     args = parser.parse_args()
     require(args.seat < args.seats, "seat outside active roster")
     require(args.listen is None or args.interactive, "direct invitations require an interactive terminal")
+    contract = None
+    if args.poker_manifest_sha256 is not None:
+        args.package = PokerContractV1(args.package, args.seats, manifest_sha256=args.poker_manifest_sha256)
+        contract = args.package
     if args.profile == PAIRED_WINDOWS_PROFILE:
-        require_paired_windows(args.package, args.seats)
+        if contract is None:
+            require_paired_windows(args.package, args.seats)
+        else:
+            contract.require_paired_windows()
     console = Console(args.seat) if args.interactive else None
     directory = args.workspace / f"seat-{args.seat}"
     directory.mkdir(mode=0o700)
@@ -305,12 +318,13 @@ def main():
         if console is not None and args.listen is None:
             console.say(f"Seat {args.seat} | Waiting for {args.seats - 1} peers on loopback")
         mesh = Mesh(args.seat, args.seats, directory, args.workspace / "invitations", identity, args.listen, console)
-        invite = agree_invite(mesh, chain, profile=args.profile)
+        terms = {"contract": contract.identity} if contract else {}
+        invite = agree_invite(mesh, chain, profile=args.profile, **terms)
         if console is not None:
             console.say("Verifying the shuffle and preparing the funded hand")
         fund, compiled = shuffle(mesh, crypto, chain, directory, invite, args.package, args.cli)
         activation = activate(mesh, chain, crypto, fund, compiled)
-        host = PokerV1(args.package, compiled.table)
+        host = contract.bind(compiled.table) if contract else PokerV1(args.package, compiled.table)
         game = host.observe(activation, outpoint(activation))
         private_deal(mesh, crypto, game)
         if console is not None:

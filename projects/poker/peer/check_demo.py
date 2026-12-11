@@ -113,10 +113,13 @@ def main():
     parser.add_argument("crypto", type=Path)
     parser.add_argument("package", type=Path)
     parser.add_argument("--direct", action="store_true", help="use separate record directories and manual invitations")
+    parser.add_argument("--poker-manifest-sha256", help="require Poker v1 identity and this compiler package manifest hash")
     profiles = parser.add_mutually_exclusive_group()
     for flag in ("--indexed-loop", "--compact-ranking", "--compact-lanes", "--paired-windows"):
         profiles.add_argument(flag, dest="compilation", action="store_const", const=(flag,), default=())
     args = parser.parse_args()
+    package_options = () if args.poker_manifest_sha256 is None else ("--poker-manifest-sha256", args.poker_manifest_sha256)
+    direct_options = args.compilation + package_options
     demo = [sys.executable, str(HERE / "demo.py")]
     if args.direct:
         args.table.mkdir(parents=True)
@@ -126,12 +129,13 @@ def main():
         tables = [args.table] * 2
     with ExitStack() as stack:
         if args.direct:
-            (first, second), pins = direct_terminals(stack, demo, tables, args.crypto, args.package, args.compilation)
+            (first, second), pins = direct_terminals(stack, demo, tables, args.crypto, args.package, direct_options)
             # Confirm the dialing seat first so it can wait while the listener operator finishes.
             second.enter(" ".join(pins[0]))
             first.enter(" ".join(pins[1]))
         else:
-            first, second = [SeatTerminal(stack, [*demo, "join", args.table, str(seat), args.crypto, args.package])
+            first, second = [SeatTerminal(stack, [*demo, "join", args.table, str(seat), args.crypto, args.package,
+                                                  *package_options])
                              for seat in range(2)]
         own = [terminal.expect(rf"Your hole cards \(seat {seat}\) \| ([2-9TJQKA][CDHS] [2-9TJQKA][CDHS])\r?\n")[1]
                for seat, terminal in enumerate((first, second))]
@@ -176,7 +180,7 @@ def main():
     print("Illegal raise rejected at the same outpoint; each terminal saw only its own cards before showdown.")
     if args.direct:
         print("Both loopback IPs used the same port with independent record directories.")
-        check_rejected_invites(demo, args.table, args.crypto, args.package, args.compilation)
+        check_rejected_invites(demo, args.table, args.crypto, args.package, direct_options)
 
 
 if __name__ == "__main__":

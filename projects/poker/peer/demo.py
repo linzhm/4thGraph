@@ -34,6 +34,7 @@ def main():
         client.add_argument("seat", type=int)
         client.add_argument("crypto", type=Path)
         client.add_argument("package", type=Path)
+        client.add_argument("--poker-manifest-sha256", help="require Poker v1 identity and this compiler package manifest hash")
     direct.add_argument("--listen", type=parse_endpoint, required=True, metavar="IPv4:PORT")
     direct.add_argument("--seats", type=int, choices=range(2, SEATS + 1), default=2)
     for entry in (create, direct):
@@ -66,6 +67,8 @@ def main():
         initialize_table(args.table, seats, proof_compilation)
     if proof_compilation:
         player_options.append(f"--{proof_compilation}")
+    if args.poker_manifest_sha256 is not None:
+        player_options.extend(("--poker-manifest-sha256", args.poker_manifest_sha256))
     command = [sys.executable, str(HERE / "player.py"), str(args.seat), str(args.table), str(args.crypto),
                str(args.package), str(HERE / "fixtures/chain.json"), "--seats", str(seats), "--interactive", *player_options]
     with (args.table / f"seat-{args.seat}.jsonl").open("x") as public_log:

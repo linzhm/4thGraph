@@ -22,6 +22,7 @@ def main():
     parser.add_argument("--fixture", type=Path, default=HERE / "fixtures/chain.json")
     parser.add_argument("--seats", type=int, choices=range(2, 7), default=6)
     parser.add_argument("--all-in", action="store_true", help="launch the players with the all-in strategy")
+    parser.add_argument("--poker-manifest-sha256", help="require Poker v1 identity and this compiler package manifest hash")
     compilation = parser.add_mutually_exclusive_group()
     compilation.add_argument("--indexed-loop", dest="proof_compilation", action="store_const", const="--indexed-loop",
                              help="use indexed Script proof loops")
@@ -40,6 +41,8 @@ def main():
         player_options.append("--all-in")
     if args.proof_compilation:
         player_options.append(args.proof_compilation)
+    if args.poker_manifest_sha256 is not None:
+        player_options.extend(("--poker-manifest-sha256", args.poker_manifest_sha256))
     deadline = monotonic() + 240
     with ExitStack() as files:
         processes = []
