@@ -1,5 +1,6 @@
 REQUIRE poker-spend.fth
 REQUIRE stdlib/script-fragments.fth
+REQUIRE holdem-ranking-profile.fth
 
 \ Cards use the same suit-major 0–51 encoding as showdown.fth. The Script
 \ rank has different bytes from the WASM rank, with the same total ordering.
@@ -17,8 +18,15 @@ REQUIRE stdlib/script-fragments.fth
 : rank-count-add ( script cell -- script ) { code location }
     ( hand current-histogram -> hand updated-histogram )
     code op-over location rank-card 13 bsv-num op-mod
-    rank-weight-table bsv-push op-swap op-5 op-mul op-split op-nip
-    op-5 op-split op-drop op-bin2num op-add ;
+    holdem-compact-ranking? if
+        \ Place bit k = 3 * rank at big-endian offset 32 - k + 2 * (k mod 8).
+        \ BIN2NUM then reads the five bytes as the original little-endian weight.
+        op-3 op-mul op-dup op-8 op-mod op-dup op-add op-swap op-sub 32 bsv-num op-add
+        bytes-hex 0000000001 bsv-push op-swap op-lshift op-bin2num
+    else
+        rank-weight-table bsv-push op-swap op-5 op-mul op-split op-nip
+        op-5 op-split op-drop op-bin2num
+    then op-add ;
 
 : rank-flush-add ( script cell -- script ) { code location }
     ( hand histogram first-suit flush-flag -> hand histogram first-suit updated-flag )
@@ -38,8 +46,15 @@ REQUIRE stdlib/script-fragments.fth
 : rank-priority-add ( script cell -- script ) { code rank }
     \ A bucket stores a rank mask and the number of ranks at that multiplicity.
     code op-over 1 rank 3 * lshift bsv-num op-div op-8 op-mod
-    count-weight-table bsv-push op-swap 7 bsv-num op-mul op-split op-nip
-    7 bsv-num op-split op-drop op-bin2num
+    holdem-compact-ranking? if
+        \ Count c places its weight in little-endian byte 2 * (c - 1).
+        \ At c = 0 the shift clears the seven-byte mask.
+        op-16 op-mul 64 bsv-num op-swap op-sub
+        bytes-hex 00000000000001 bsv-push op-swap op-lshift op-bin2num
+    else
+        count-weight-table bsv-push op-swap 7 bsv-num op-mul op-split op-nip
+        7 bsv-num op-split op-drop op-bin2num
+    then
     8192 1 rank lshift + bsv-num op-mul op-add ;
 
 : rank-priority ( script -- script )
@@ -91,9 +106,16 @@ REQUIRE stdlib/script-fragments.fth
 : rank-omit-first ( script cell -- script ) { code first }
     code 7 0 do first i < if op-over first i rank-five op-nip op-max then loop ;
 
-: rank-best-seven ( script -- script )
+: rank-best-seven-body ( script -- script )
     ( Seven canonical card bytes -> best five-card score. )
     op-0 6 0 do i rank-omit-first loop op-nip ;
+
+: rank-best-seven ( script -- script )
+    holdem-compact-ranking? if
+        bsv-empty rank-best-seven-body bsv-compact-stack bsv-cat-code
+    else
+        rank-best-seven-body
+    then ;
 
 : hold-em-distinct-from ( script cell -- script ) { code first }
     code 11 0 do first i < if

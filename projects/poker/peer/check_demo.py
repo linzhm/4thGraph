@@ -71,13 +71,14 @@ def public_events(table, seat):
     return [json.loads(line) for line in (table / f"seat-{seat}.jsonl").read_text().splitlines()]
 
 
-def direct_terminals(stack, demo, tables, crypto, package, duplicate=False):
+def direct_terminals(stack, demo, tables, crypto, package, compilation=(), duplicate=False):
     with socket.socket() as first, socket.socket() as second:
         first.bind(("127.0.0.1", 0))
         port = first.getsockname()[1]
         second.bind(("127.0.0.2", port))
     endpoints = [f"127.0.0.1:{port}", f"127.0.0.{1 if duplicate else 2}:{port}"]
-    terminals = [SeatTerminal(stack, [*demo, "direct", table, str(seat), crypto, package, "--listen", endpoints[seat]])
+    terminals = [SeatTerminal(stack, [*demo, "direct", table, str(seat), crypto, package,
+                                     "--listen", endpoints[seat], *compilation])
                  for seat, table in enumerate(tables)]
     pins = [terminal.expect(r"Share separately with peers \| ([0-9.:]+ [0-9a-f]{66} [0-9a-f]{64})")[1].split()
             for terminal in terminals]
@@ -88,11 +89,12 @@ def direct_terminals(stack, demo, tables, crypto, package, duplicate=False):
     return terminals, pins
 
 
-def check_rejected_invites(demo, root, crypto, package):
+def check_rejected_invites(demo, root, crypto, package, compilation):
     for scenario, error in (("mismatch", "invitation pin mismatch"), ("duplicate", "duplicate invited endpoint")):
         tables = [root / scenario / str(seat) for seat in range(2)]
         with ExitStack() as stack:
-            terminals, pins = direct_terminals(stack, demo, tables, crypto, package, duplicate=scenario == "duplicate")
+            terminals, pins = direct_terminals(stack, demo, tables, crypto, package, compilation,
+                                               duplicate=scenario == "duplicate")
             if scenario == "mismatch":
                 pins[0][1], pins[1][2] = "02" + "00" * 32, "00" * 32
             for seat, terminal in enumerate(terminals):
@@ -111,17 +113,20 @@ def main():
     parser.add_argument("crypto", type=Path)
     parser.add_argument("package", type=Path)
     parser.add_argument("--direct", action="store_true", help="use separate record directories and manual invitations")
+    profiles = parser.add_mutually_exclusive_group()
+    for flag in ("--indexed-loop", "--compact-ranking", "--compact-lanes"):
+        profiles.add_argument(flag, dest="compilation", action="store_const", const=(flag,), default=())
     args = parser.parse_args()
     demo = [sys.executable, str(HERE / "demo.py")]
     if args.direct:
         args.table.mkdir(parents=True)
         tables = [args.table / "direct" / str(seat) for seat in range(2)]
     else:
-        subprocess.run([*demo, "create", args.table, "--seats", "2"], check=True)
+        subprocess.run([*demo, "create", args.table, "--seats", "2", *args.compilation], check=True)
         tables = [args.table] * 2
     with ExitStack() as stack:
         if args.direct:
-            (first, second), pins = direct_terminals(stack, demo, tables, args.crypto, args.package)
+            (first, second), pins = direct_terminals(stack, demo, tables, args.crypto, args.package, args.compilation)
             # Confirm the dialing seat first so it can wait while the listener operator finishes.
             second.enter(" ".join(pins[0]))
             first.enter(" ".join(pins[1]))
@@ -171,7 +176,7 @@ def main():
     print("Illegal raise rejected at the same outpoint; each terminal saw only its own cards before showdown.")
     if args.direct:
         print("Both loopback IPs used the same port with independent record directories.")
-        check_rejected_invites(demo, args.table, args.crypto, args.package)
+        check_rejected_invites(demo, args.table, args.crypto, args.package, args.compilation)
 
 
 if __name__ == "__main__":

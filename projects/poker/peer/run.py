@@ -22,10 +22,22 @@ def main():
     parser.add_argument("--fixture", type=Path, default=HERE / "fixtures/chain.json")
     parser.add_argument("--seats", type=int, choices=range(2, 7), default=6)
     parser.add_argument("--all-in", action="store_true", help="launch the players with the all-in strategy")
+    compilation = parser.add_mutually_exclusive_group()
+    compilation.add_argument("--indexed-loop", dest="proof_compilation", action="store_const", const="--indexed-loop",
+                             help="use indexed Script proof loops")
+    compilation.add_argument("--compact-ranking", dest="proof_compilation", action="store_const", const="--compact-ranking",
+                             help="use indexed proof loops and compact showdown rankings")
+    compilation.add_argument("--compact-lanes", dest="proof_compilation", action="store_const", const="--compact-lanes",
+                             help="also share card reconstruction across proof lanes")
     args = parser.parse_args()
     workspace = args.workspace.resolve()
     workspace.mkdir(mode=0o700, parents=True)
     (workspace / "invitations").mkdir(mode=0o700)
+    player_options = []
+    if args.all_in:
+        player_options.append("--all-in")
+    if args.proof_compilation:
+        player_options.append(args.proof_compilation)
     deadline = monotonic() + 240
     with ExitStack() as files:
         processes = []
@@ -35,7 +47,7 @@ def main():
                 stderr = files.enter_context((workspace / f"seat-{seat}.err").open("w"))
                 process = subprocess.Popen([sys.executable, str(HERE / "player.py"), str(seat), str(workspace),
                                             str(args.crypto.resolve()), str(args.package.resolve()), str(args.fixture.resolve()),
-                                            "--seats", str(args.seats), *(["--all-in"] if args.all_in else [])],
+                                            "--seats", str(args.seats), *player_options],
                                            stdout=stdout, stderr=stderr, start_new_session=True)
                 processes.append(process)
             while True:

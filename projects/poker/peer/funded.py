@@ -18,7 +18,7 @@ from mesh import require
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PROJECT / "host"), str(PROJECT / "reference")]
 from poker_v1 import Move, Opening, Phase, Table, board_slots
-from check_live_showdown import LOCK, showdown_templates
+from check_live_showdown import LOCK, showdown_defaults, showdown_templates
 from check_river import compile_river_layout
 from check_signed_private_spends import FEE, SIGNED_SEQUENCE, compile_forth
 from check_turn import compile_board_proofs
@@ -67,15 +67,22 @@ class CompiledTable:
     hole_descriptions: bytes
 
 
-def compile_table(cli, material, bindings, roster):
+def compile_table(cli, material, bindings, roster, *, proof_lockfile=None):
     """Supply public inputs to the original Forth compiler, with no fixture planner."""
     payees = tuple(bytes.fromhex(item["payout_script"]) for item in roster)
+    source = LOCK.with_name(proof_lockfile) if proof_lockfile else None
+    proof_options = {"lockfile": source} if source else {}
+    if source:
+        bindings = {**bindings, **showdown_defaults(payees)}
     showdown, river_betting, showdown_code, payment_guard, hole_bodies, hole_guards, hole_desc, _ = (
-        showdown_templates(cli, bindings, material, payees, LOCK))
+        showdown_templates(cli, bindings, material, payees, source or LOCK))
     _, _, (turn_slot,), (river_slot,) = board_slots(len(roster))
-    turn_bodies, turn_guards, turn_desc, _ = compile_board_proofs(cli, bindings, material, material["turn_statement"], turn_slot, 2)
-    river_bodies, river_guards, river_desc, _ = compile_board_proofs(cli, bindings, material, material["river_statement"], river_slot, 3)
-    layout, turn_betting, river_wait = compile_river_layout(cli, bindings, material, turn_desc, river_desc, showdown=showdown)
+    turn_bodies, turn_guards, turn_desc, _ = compile_board_proofs(
+        cli, bindings, material, material["turn_statement"], turn_slot, 2, **proof_options)
+    river_bodies, river_guards, river_desc, _ = compile_board_proofs(
+        cli, bindings, material, material["river_statement"], river_slot, 3, **proof_options)
+    layout, turn_betting, river_wait = compile_river_layout(
+        cli, bindings, material, turn_desc, river_desc, showdown=showdown, source=source)
     activation, _, flop_code, atom, desc, _, flop_guards = layout
     statements = (*material["statements"], material["turn_statement"], material["river_statement"])
     board = tuple(Opening(item["slot"], bytes.fromhex(item["ciphertext"])) for item in statements)

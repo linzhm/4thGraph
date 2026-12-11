@@ -1,7 +1,7 @@
 """Independently replay a completed run's public transaction trace with chain-gang."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 import gzip
 from hashlib import sha256
 import json
@@ -78,7 +78,7 @@ def verify_observers(workspaces, summary):
     return transcript, sha256(anchor).hexdigest(), waits, orders[0]
 
 
-def verify_transactions(workspaces, fixture, summary, transcript, order):
+def verify_transactions(workspaces, fixture, summary, transcript, order, sat_per_kb=None):
     seats = transcript["invitation"]["player_count"]
     def chain(seat):
         with gzip.open(workspaces[seat] / f"seat-{seat}/public-chain.json.gz", "rt") as file:
@@ -114,6 +114,7 @@ def verify_transactions(workspaces, fixture, summary, transcript, order):
     order.update(button=0, small_blind=small, big_blind=big)
     spends = set()
     heights = {}
+    size_by_action = defaultdict(Counter)
     for height, event in enumerate(events, fixture["source_height"] + 1):
         receipt = event["receipt"]
         tx = txs[receipt["txid"]]
@@ -122,12 +123,19 @@ def verify_transactions(workspaces, fixture, summary, transcript, order):
         spends.update(inputs)
         parents = [history[txid] for txid in receipt["parent_txids"]]
         utxo_heights = [heights.get(item.txid, fixture["source_height"]) for item in tx.inputs]
-        checked = validate_spend({"schema": REQUEST_SCHEMA, "transaction_hex": tx.serialize().hex(), "parents": parents,
+        raw = tx.serialize()
+        checked = validate_spend({"schema": REQUEST_SCHEMA, "transaction_hex": raw.hex(), "parents": parents,
                                   "utxo_heights": utxo_heights, "spend_height": height,
                                   "activation_height": fixture["activation_height"]})
         require(checked["status"] == "accepted" and json.loads(encode(checked)) == receipt,
                 f"independent chain-gang replay differs at {event['label']}")
         heights[tx.txid_wire()] = height
+        if sat_per_kb is not None:
+            size_by_action[event["label"]].update(
+                count=1, bytes=len(raw), estimated_fee_sat=(len(raw) * sat_per_kb + 999) // 1000,
+                locking_script_bytes=sum(len(out.script) for out in tx.outputs),
+                unlocking_script_bytes=sum(len(item.script) for item in tx.inputs),
+            )
     settled = txs[summary["settlement"]]
     require(events[-1]["label"] == "settle" and events[-1]["receipt"]["txid"] == settled.txid() and
             len(settled.inputs) == 2 + 4 * seats and len(settled.outputs) == seats + 1 and
@@ -137,7 +145,7 @@ def verify_transactions(workspaces, fixture, summary, transcript, order):
             {item["script"] for item in payment_outputs} == {item["payout_script"] for item in transcript["invitation"]["roster"]},
             "wrong funded recipients or amounts")
     require(len(events) == summary["verified_spends"], "incorrect spend count")
-    return Counter(event["label"] for event in events), events[-1]["receipt"]["engine"]
+    return Counter(event["label"] for event in events), events[-1]["receipt"]["engine"], size_by_action
 
 
 def main():
@@ -145,7 +153,10 @@ def main():
     parser.add_argument("workspace", type=Path)
     parser.add_argument("--seat-dir", action="append", type=Path, help="offline records per seat, in seat order")
     parser.add_argument("--fixture", type=Path, default=HERE / "fixtures/chain.json")
+    parser.add_argument("--sat-per-kb", type=int, help="report serialized sizes and estimate fees per 1,000 bytes")
     args = parser.parse_args()
+    if args.sat_per_kb is not None and args.sat_per_kb < 0:
+        parser.error("--sat-per-kb must be nonnegative")
     work = args.workspace
     table = work / "table.json"
     if args.seat_dir:
@@ -166,10 +177,16 @@ def main():
         require(type(seats) is int and 2 <= seats <= SEATS, "invalid observed table size")
         workspaces = [work] * seats
     transcript, transcript_hash, waits, order = verify_observers(workspaces, summary)
-    counts, engine = verify_transactions(workspaces, read_json(args.fixture), summary, transcript, order)
+    counts, engine, size_by_action = verify_transactions(workspaces, read_json(args.fixture), summary, transcript, order,
+                                                       args.sat_per_kb)
     result = {**summary, "hand_id": transcript["hand_id"], "deck": transcript["deck"],
               "transcript_sha256": transcript_hash, "public_share_wait_ms": waits, "action_order": order,
               "independent_chain_gang": engine, "spend_counts": dict(counts)}
+    if args.sat_per_kb is not None:
+        totals = Counter()
+        for size in size_by_action.values():
+            totals.update(size)
+        result["size_report"] = {"sat_per_kb": args.sat_per_kb, "by_action": size_by_action, "totals": totals}
     work.mkdir(parents=True, exist_ok=True)
     (work / "verified.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))

@@ -205,22 +205,58 @@ def compare_curve_loop(receipt, paths, round_bytes):
     return {"round_bytes": {"before": 213, "indexed": round_bytes}, "path_savings_bytes": savings}
 
 
+def reject_unpaired_proofs(wasm, receipt, tx, signed, waiting, sponsor, proof, bundles, payees, data, guard, guards,
+                           height):
+    parents = [(waiting, height - 2), (sponsor, 1000), (proof, height - 1)]
+    missing = replace(tx, inputs=(*tx.inputs[:2], *tx.inputs[3:]))
+    missing = sign_settlement(missing, waiting, sponsor, proof, data, bundles, guard, guards)
+    receipt.check("reject/missing-card-lane", missing, parents, height, expected="rejected", diagnostic=SCRIPT_EQUAL)
+
+    witness_data = signed.inputs[3].script
+    suffix = push(bundles[0])
+    check(witness_data.endswith(suffix), "unexpected companion bundle")
+    altered = bundles[0][:-1] + bytes([bundles[0][-1] ^ 1])
+    receipt.check("reject/different-companion-bundle", signed.with_script(3, witness_data[:-len(suffix)] + push(altered)),
+                  parents, height, expected="rejected", diagnostic=SCRIPT_EQUAL)
+
+    # Corrupt a companion-lane response while leaving the point used for reconstruction intact.
+    invalid = bytearray(bundles[0])
+    invalid[((SEATS + 1) // 2) * 227 + 99] ^= 1
+    changed_bundles = [bytes(invalid), *bundles[1:]]
+    changed = settlement_candidate(wasm, waiting, sponsor, proof, changed_bundles, payees)
+    changed = sign_settlement(changed, waiting, sponsor, proof, data, changed_bundles, guard, guards)
+    receipt.check("reject/invalid-companion-share", changed, parents, height,
+                  expected="rejected", diagnostic=SCRIPT_NUMERIC)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("planner", type=Path)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("receipt", type=Path)
     parser.add_argument("--4thg", default="4thg", dest="cli")
-    parser.add_argument("--indexed-loop", action="store_true", help="select the indexed scaled point loop")
+    profiles = parser.add_mutually_exclusive_group()
+    profiles.add_argument("--indexed-loop", action="store_true", help="select the indexed scaled point loop")
+    profiles.add_argument("--compact-ranking", action="store_true", help="also compact the showdown ranking")
+    profiles.add_argument("--compact-lanes", action="store_true", help="also share card reconstruction between lanes")
     args = parser.parse_args()
     args.workspace.mkdir(parents=True, exist_ok=True)
     code = compile_action_wasm(args.cli, PROJECT / "forth" / "live-showdown-action.fth", args.workspace)
     wasm = RebetWasm(code)
     receipt = Receipt(args.cli)
+    lane_receipt = Receipt(args.cli) if args.compact_lanes else None
     planner = args.planner.resolve()
     fund, keys, common, plan = funded_setup(receipt, planner)
     payees = tuple(map(p2pkh, keys))
-    indexed_source = LOCK.with_name("indexed-live-showdown-lock.fth") if args.indexed_loop else None
+    indexed_source = None
+    variant = ""
+    for enabled, filename, name in (
+        (args.indexed_loop, "indexed-live-showdown-lock.fth", "indexed-loop"),
+        (args.compact_ranking, "indexed-compact-ranking-lock.fth", "compact-ranking"),
+        (args.compact_lanes, "indexed-compact-lanes-lock.fth", "compact-lanes"),
+    ):
+        if enabled:
+            indexed_source, variant = LOCK.with_name(filename), name
     if indexed_source:
         common = {**common, **showdown_defaults(payees)}
     templates, river_betting, showdown, settlement_guard, bodies, guards, descriptions, round_bytes = showdown_templates(
@@ -262,6 +298,9 @@ def main():
         if total == 5873:
             reject_settlement(wasm, receipt, tx, waiting, early, sponsor, proof, bundles, payees, packed,
                               settlement_guard, guards, height + 2, other)
+            if lane_receipt is not None:
+                reject_unpaired_proofs(wasm, lane_receipt, tx, signed, waiting, sponsor, proof, bundles, payees,
+                                       packed, settlement_guard, guards, height + 2)
         else:
             other = (proof, height + 1)
         stage = receipt.cases[f"{label}/settlement"]
@@ -285,18 +324,22 @@ def main():
     accepted = [row for row in receipt.cases.values() if row["status"] == "accepted"]
     largest = max(max(*row["input_lock_bytes"], *row["witness_bytes"]) for row in accepted)
     check(largest < POLICY_BYTES, "per-script byte budget exceeded")
-    raw = gzip.compress(json.dumps(receipt.raw, sort_keys=True, separators=(",", ":")).encode(), compresslevel=9, mtime=0)
+    raw_transactions = receipt.raw if lane_receipt is None else {**receipt.raw, **lane_receipt.raw}
+    raw = gzip.compress(json.dumps(raw_transactions, sort_keys=True, separators=(",", ":")).encode(), compresslevel=9,
+                        mtime=0)
     args.receipt.with_suffix(".raw.json.gz").write_bytes(raw)
     report = {"issue": 405, "profile": "funded-live-showdown-v1", "paths": paths,
               "showdown_code_bytes": len(showdown), "proof_description_bytes": len(packed),
               "maximum_individual_input_script_bytes": largest, "cases": receipt.cases,
               "wasm_sha256": sha256(code).hexdigest(), "raw_sha256": sha256(raw).hexdigest()}
-    if args.indexed_loop:
-        report["profile"] = "funded-live-showdown-indexed-loop-v1"
+    if indexed_source:
+        report["profile"] = f"funded-live-showdown-{variant}-v1"
         report["curve_loop_comparison"] = compare_curve_loop(receipt, paths, round_bytes)
+    if lane_receipt is not None:
+        report["companion_lane_rejections"] = lane_receipt.cases
     args.receipt.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(paths))
-    if args.indexed_loop:
+    if indexed_source:
         print(json.dumps(report["curve_loop_comparison"]))
 
 

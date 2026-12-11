@@ -12,10 +12,13 @@ from mesh import SEATS, parse_endpoint, require
 HERE = Path(__file__).resolve().parent
 
 
-def initialize_table(table, seats):
+def initialize_table(table, seats, proof_compilation=None):
     table.mkdir(mode=0o700, parents=True)
     (table / "invitations").mkdir(mode=0o700)
-    (table / "table.json").write_text(json.dumps({"seats": seats}) + "\n")
+    settings = {"seats": seats}
+    if proof_compilation is not None:
+        settings["proof_compilation"] = proof_compilation
+    (table / "table.json").write_text(json.dumps(settings) + "\n")
 
 
 def main():
@@ -33,23 +36,35 @@ def main():
         client.add_argument("package", type=Path)
     direct.add_argument("--listen", type=parse_endpoint, required=True, metavar="IPv4:PORT")
     direct.add_argument("--seats", type=int, choices=range(2, SEATS + 1), default=2)
+    for entry in (create, direct):
+        compilation = entry.add_mutually_exclusive_group()
+        compilation.add_argument("--indexed-loop", dest="proof_compilation", action="store_const", const="indexed-loop",
+                                 help="use indexed Script proof loops")
+        compilation.add_argument("--compact-ranking", dest="proof_compilation", action="store_const", const="compact-ranking",
+                                 help="use indexed proof loops and compact showdown rankings")
+        compilation.add_argument("--compact-lanes", dest="proof_compilation", action="store_const", const="compact-lanes",
+                                 help="also share card reconstruction across proof lanes")
     args = parser.parse_args()
     if args.command == "create":
-        initialize_table(args.table, args.seats)
+        initialize_table(args.table, args.seats, args.proof_compilation)
         print(f"Created {args.seats}-seat table at {args.table.resolve()}")
         return 0
-    listen = []
+    player_options = []
     if args.command == "direct":
-        seats = args.seats
+        seats, proof_compilation = args.seats, args.proof_compilation
         host, port = args.listen
-        listen = ["--listen", f"{host}:{port}"]
+        player_options = ["--listen", f"{host}:{port}"]
     else:
-        seats = json.loads((args.table / "table.json").read_bytes())["seats"]
+        settings = json.loads((args.table / "table.json").read_bytes())
+        seats, proof_compilation = settings["seats"], settings.get("proof_compilation")
     require(type(seats) is int and 2 <= seats <= SEATS and 0 <= args.seat < seats, "seat outside the active table")
-    if listen:
-        initialize_table(args.table, seats)
+    require(proof_compilation in (None, "indexed-loop", "compact-ranking", "compact-lanes"), "unknown table proof compilation")
+    if args.command == "direct":
+        initialize_table(args.table, seats, proof_compilation)
+    if proof_compilation:
+        player_options.append(f"--{proof_compilation}")
     command = [sys.executable, str(HERE / "player.py"), str(args.seat), str(args.table), str(args.crypto),
-               str(args.package), str(HERE / "fixtures/chain.json"), "--seats", str(seats), "--interactive", *listen]
+               str(args.package), str(HERE / "fixtures/chain.json"), "--seats", str(seats), "--interactive", *player_options]
     with (args.table / f"seat-{args.seat}.jsonl").open("x") as public_log:
         return subprocess.run(command, stdout=public_log).returncode
 

@@ -97,8 +97,29 @@ bsv-effect: flop-shard-guard -- script ;
 
 : flop-shard-card ( script cell cell -- script ) shard-width flop-shard-card-window ;
 
+: flop-verify-lane-share ( script cell cell -- script ) { code card seat }
+    ( Keep the field and original bundle for the next share. )
+    code op-dup seat 227 * 227 reveal-part
+    flop-contexts card 192 * seat 32 * + 32 bytes-slice
+    reveal-board-keys seat 33 * 33 bytes-slice
+    reveal-board-keys-xy seat 64 * 32 bytes-slice
+    reveal-board-keys-xy seat 64 * 32 + 32 bytes-slice
+    flop-cipher-points card 161 * 33 bytes-slice
+    flop-cipher-points card 161 * 33 + 32 bytes-slice
+    flop-cipher-points card 161 * 65 + 32 bytes-slice
+    reveal-check op-drop ;
+
 : poker-lane-width ( -- cell ) poker-table-seats 1+ 2 / ;
-: poker-lane-card ( script cell cell -- script ) poker-lane-width * poker-lane-width flop-shard-card-window ;
+: poker-lane-card ( script cell cell -- script ) { code card lane }
+    poker-share-only-lane? lane 1 = and if
+        ( Both lanes are mandatory inputs and bind the same bundle digest in the authenticated outputs. )
+        code op-depth op-1 op-numequalverify op-size poker-table-seats 227 * 1+ bsv-num op-numequalverify
+        secp256k1-field op-swap
+        poker-table-seats poker-lane-width do card i flop-verify-lane-share loop
+        op-nip op-sha256
+    else
+        code card lane poker-lane-width * poker-lane-width flop-shard-card-window
+    then ;
 : poker-lane-runs ( cell -- cell )
     if poker-table-seats poker-lane-width - else poker-lane-width then 2 * ;
 

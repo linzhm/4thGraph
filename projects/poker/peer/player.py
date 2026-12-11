@@ -17,6 +17,18 @@ from poker_v1 import Action, Move, PokerV1, Share, initial_state
 from console import Console
 
 
+LEGACY_PROFILE = "poker-406-table-v1"
+INDEXED_PROFILE = "poker-406-table-v1-indexed-loop"
+COMPACT_RANKING_PROFILE = "poker-406-table-v1-compact-ranking"
+COMPACT_LANES_PROFILE = "poker-406-table-v1-compact-lanes"
+PROOF_LOCKFILES = {
+    LEGACY_PROFILE: None,
+    INDEXED_PROFILE: "indexed-live-showdown-lock.fth",
+    COMPACT_RANKING_PROFILE: "indexed-compact-ranking-lock.fth",
+    COMPACT_LANES_PROFILE: "indexed-compact-lanes-lock.fth",
+}
+
+
 class Crypto:
     def __init__(self, binary, seat):
         self.process = subprocess.Popen([str(binary), str(seat)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -41,11 +53,11 @@ def log(event, **data):
     print(json.dumps({"event": event, **data}, separators=(",", ":")), flush=True)
 
 
-def agree_invite(mesh, chain):
+def agree_invite(mesh, chain, *, profile=LEGACY_PROFILE):
     roster = [{"identity_key": invite["identity"], "payout_script": payee(invite["identity"]).hex()}
               for invite in mesh.invites]
     seats = [item["seat"] for item in mesh.invites]
-    terms = {"profile": "poker-406-table-v1", "player_count": len(roster), "seat_order": seats,
+    terms = {"profile": profile, "player_count": len(roster), "seat_order": seats,
              "roster": roster, "funding_source": chain.source.txid()}
     table = sha256(encode({"terms": terms, "invites": mesh.invites})).hexdigest()
     # Seat 0 initiates the invitation. Every other peer verifies and confirms the exact ordered roster.
@@ -88,7 +100,7 @@ def shuffle(mesh, crypto, chain, directory, invite, package, cli):
     (directory / "public-transcript.json").write_bytes(transcript)
     log("deck_verified", shuffles=len(steps), deck=material["deck"], transcript_sha256=public_hash)
     material["initial_state"] = initial_state(package, seats, bytes.fromhex(material["hand_id"]))
-    return fund, compile_table(cli, material, common, roster)
+    return fund, compile_table(cli, material, common, roster, proof_lockfile=PROOF_LOCKFILES[invite["profile"]])
 
 
 def activate(mesh, chain, crypto, fund, compiled):
@@ -264,6 +276,14 @@ def main():
     mode.add_argument("--all-in", action="store_true", help="local opening strategy wagers the full stack")
     mode.add_argument("--interactive", action="store_true", help="read this seat's betting actions from its terminal")
     parser.add_argument("--listen", type=parse_endpoint, help="private IPv4:port with manually confirmed invitations")
+    compilation = parser.add_mutually_exclusive_group()
+    compilation.add_argument("--indexed-loop", dest="profile", action="store_const", const=INDEXED_PROFILE,
+                             help="use the indexed Script proof loops for this table")
+    compilation.add_argument("--compact-ranking", dest="profile", action="store_const", const=COMPACT_RANKING_PROFILE,
+                             help="use indexed proof loops and compact showdown rankings")
+    compilation.add_argument("--compact-lanes", dest="profile", action="store_const", const=COMPACT_LANES_PROFILE,
+                             help="also share card reconstruction across proof lanes")
+    parser.set_defaults(profile=LEGACY_PROFILE)
     parser.add_argument("--4thg", default="4thg", dest="cli")
     args = parser.parse_args()
     require(args.seat < args.seats, "seat outside active roster")
@@ -279,7 +299,7 @@ def main():
         if console is not None and args.listen is None:
             console.say(f"Seat {args.seat} | Waiting for {args.seats - 1} peers on loopback")
         mesh = Mesh(args.seat, args.seats, directory, args.workspace / "invitations", identity, args.listen, console)
-        invite = agree_invite(mesh, chain)
+        invite = agree_invite(mesh, chain, profile=args.profile)
         if console is not None:
             console.say("Verifying the shuffle and preparing the funded hand")
         fund, compiled = shuffle(mesh, crypto, chain, directory, invite, args.package, args.cli)
