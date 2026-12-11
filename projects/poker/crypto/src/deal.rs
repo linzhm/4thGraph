@@ -48,6 +48,7 @@ pub enum Phase {
     PrivateDeal,
     Betting(Street),
     BoardReveal(Street),
+    Showdown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -205,6 +206,35 @@ impl PreparedHand {
         {
             return Err(Error::Release);
         }
+        self.verified_owned_hole(owner, slot, others, rng).map(|(card, _)| card)
+    }
+
+    /// Release the owner's share only for an authenticated showdown state.
+    pub fn show_owned_hole(
+        &self,
+        owner: &LocalKey,
+        slot: u8,
+        others: &[HoleShare],
+        view: &impl ActivationView,
+        rng: &mut (impl RngCore + CryptoRng),
+    ) -> Result<(u8, Share), Error> {
+        let state = self.protected(view)?;
+        if state.phase != Phase::Showdown
+            || !self.hole_slots(owner.seat)?.contains(&slot)
+            || state.exited_at[usize::from(owner.seat)].is_some()
+        {
+            return Err(Error::Release);
+        }
+        self.verified_owned_hole(owner, slot, others, rng)
+    }
+
+    fn verified_owned_hole(
+        &self,
+        owner: &LocalKey,
+        slot: u8,
+        others: &[HoleShare],
+        rng: &mut (impl RngCore + CryptoRng),
+    ) -> Result<(u8, Share), Error> {
         if others.len() != SEATS - 1 {
             return Err(Error::ShareSet);
         }
@@ -218,7 +248,7 @@ impl PreparedHand {
         }
         let own = self.make_share(owner, slot, purpose, rng)?;
         self.insert_token(&mut tokens, &own, slot, purpose)?;
-        self.open_card(slot, tokens)
+        self.open_card(slot, tokens).map(|card| (card, own))
     }
 
     pub fn release_board_share(

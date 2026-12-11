@@ -234,6 +234,25 @@ An atomic settlement can apply these steps in one spend and aggregate payments b
 
 chain-gang accepts 15 transactions and rejects seven variants. Amount transfers that conserve total value, edited recipient scripts, reordered outputs, a changed card, a forged preimage, a payment to a folded seat and a refund redirected to another seat all fail. The six-seat consecutive-side-pot fixture has a 130,432-byte settlement lock and spends it in a 1,639-byte transaction. All five fixtures start from independently funded snapshots approved by all participating seats. The settlement lock verifies the cards against that approval. Deriving those approvals and cards from the actual river outpoint, final betting state and hole-card proofs remains open. [Receipt](closed-pot-settlement.json) · [Signed transactions and parents](closed-pot-settlement.raw.json.gz)
 
+## Funded six-seat showdown and payment
+
+The [live showdown replay](../../reference/check_live_showdown.py) starts at Fund and settles the same six-seat hand in two branches. With 5,873 sat matched per seat, the branch ends river betting with six actual Checks and opens from BTN's last Check output. With 10,000 sat matched per seat, the all-in branch skips the remaining betting and opens from River's actual output. Only the final Check or the all-in River installs the committed showdown lock. The legacy River profile remains available as an independent byte-for-byte fixture.
+
+Each of the 12 hole cards binds its allotted deck slot and recipient. In the reference deal, the recipient obtains five private-deal shares and publishes the owner's sixth share at the verified showdown state. Turn and River keep their existing proof relation. A separately funded transaction publishes 24 proof outputs, each scoped to the actual showdown game outpoint and validating three decryption proofs. Settlement reconstructs the exact proof parent with the committed descriptions, spends the game and all 24 proof outputs, and binds every card bundle to the exact settlement outputs. No further six-signature handoff is needed for these spends.
+
+In this equal-stack, equal-contribution profile, the actual final wager fixes one contested pot. Forth WASM reuses round-close accounting and per-pot allocation, then builds one BSV transaction containing all six payments. Script reads the matched wager from the game state, independently ranks all six hands once, divides the pot among winners and checks the exact amounts and destinations. Each seat's 250,000 sat fixture bond is returned separately in its final accounting. CO wins both branches with a jack-high straight. All other seats receive 254,127 sat in the checked-through hand and 250,000 sat in the all-in hand. CO receives 289,365 and 310,000 sat respectively.
+
+| Signed transaction bytes | River checks through | All-in skips betting |
+| --- | ---: | ---: |
+| Fund the 24 hole-card proof outputs | 8,132,127 | 8,132,127 |
+| Showdown and single payment | 367,127 | 367,128 |
+| **From showdown-ready game outpoint through payment** | **8,499,254** | **8,499,255** |
+| **Fund through payment** | **12,654,266** | **12,981,121** |
+
+The showdown code is 206,081 bytes and the 24 compressed proof descriptions plus their length fields total 279,506 bytes. The largest accepted individual input script is 338,824 bytes. The proof-funding transaction publishes executable scripts and the settlement proof inputs carry copies of the exact payment outputs. In the all-in route the River proof inputs also carry the serialized River outputs with the showdown lock, accounting for the larger end-to-end path. Fee-funding parents are excluded from these sums.
+
+chain-gang accepts 50 transactions and rejects 13 candidates. Rejections include a changed amount or recipient, a tampered or misplaced hole proof, spending before river betting closes, proof inputs from the other branch, and replacing the committed showdown lock. The Rust fixture supplies the existing privacy proof material. WASM and Script enforce the funded hand and payment. The independent side-pot fixture covers unequal contributions, ties, folds and uncalled returns. Live postflop wagers other than Check, live Fold and side pots, missing-share/default recovery and node admission are outside this native replay. [Offline receipt](live-showdown.json) · [Signed transactions and parents](live-showdown.raw.json.gz)
+
 ## Reproduce
 
 Use Rust 1.94.1, Python 3.14, Wasmtime 39.0.0, and chain-gang 0.13.2 at `74676b9c002c452e7f21a9ed9265f4972bef03f6`. From the repository root with cached dependencies, build and compare at the supplied BSV post-Genesis and post-Chronicle heights. The runner prints CLI wall time including process launch. Timing is excluded from the deterministic receipts. Regtest is unnecessary for these checks.
@@ -284,6 +303,10 @@ uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_river.py "$fixture_bin" "$fixture_dir" "$fixture_dir/river.json"
 uv run --offline --no-project --python 3.14 --with-editable . \
+  --with-requirements tools/requirements-linear-wasm.txt \
+  --with-requirements tools/requirements-chronicle.txt \
+  python projects/poker/reference/check_live_showdown.py "$fixture_bin" "$fixture_dir" "$fixture_dir/live-showdown.json"
+uv run --offline --no-project --python 3.14 --with-editable . \
   --with-requirements tools/requirements-chronicle.txt \
   python projects/poker/reference/check_reveal_script.py "$fixture_bin" "$fixture_dir/reveal-optimized.json" --optimize
 uv run --offline --no-project --python 3.14 --with-editable . \
@@ -319,6 +342,8 @@ cmp "$fixture_dir/turn.json" projects/poker/versions/tx-actions-v1/turn.json
 cmp "$fixture_dir/turn.raw.json.gz" projects/poker/versions/tx-actions-v1/turn.raw.json.gz
 cmp "$fixture_dir/river.json" projects/poker/versions/tx-actions-v1/river.json
 cmp "$fixture_dir/river.raw.json.gz" projects/poker/versions/tx-actions-v1/river.raw.json.gz
+cmp "$fixture_dir/live-showdown.json" projects/poker/versions/tx-actions-v1/live-showdown.json
+cmp "$fixture_dir/live-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/live-showdown.raw.json.gz
 cmp "$fixture_dir/forth-side-pot.json" projects/poker/versions/tx-actions-v1/forth-side-pot.json
 cmp "$fixture_dir/cash-showdown.json" projects/poker/versions/tx-actions-v1/cash-showdown.json
 cmp "$fixture_dir/cash-showdown.raw.json.gz" projects/poker/versions/tx-actions-v1/cash-showdown.raw.json.gz
@@ -360,3 +385,5 @@ uv run --offline --no-project --python 3.14 --with-editable . \
 逐池原型每步只算当前投入层。全下牌手只能争夺自己投入达到该层上限的池。弃牌者的已投入筹码仍进入相应池，并列第一时平分，奇数筹码按按钮位分配，只有一个贡献者的未跟注部分单独退回。WASM 已回放两个连续边池和这些边界。沿用原子支付或逐池创建实际 UTXO 都可使用同一分层逻辑，后者还需验证后继出点和总交易成本。[逐池规则](#one-pot-settlement-step)
 
 下注轮结束定池与单笔结算的回放已覆盖五组独立签署的快照，包含原始 303 / 400 / 200、连续边池、平局和奇数筹码、后续弃牌以及未跟注退回。六席河牌出点、最终下注状态和底牌证明仍需接到该入口。[逐池判胜与单笔付款](#round-close-pots-and-single-settlement-payment)
+
+六席同额投入的原生路径已从实际河牌资金出点走到单笔付款，覆盖河牌圈过牌收尾和全下跳过下注。24 个分片共验证 12 张底牌的 72 份解密证明。Script 重算六席牌力，核验主池付款、未投入余额和担保返还。现有不等额投入的边池用例继续独立验收。[六席摊牌回放](#funded-six-seat-showdown-and-payment)

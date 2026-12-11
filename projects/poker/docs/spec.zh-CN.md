@@ -36,7 +36,9 @@ WASM 准备候选，钱包对确切交易签名，Forth 编译得到的 BSV Scri
 
 [带资金的河牌回放](../versions/tx-actions-v1/README.md#funded-river-reveal)覆盖转牌圈六次过牌和全下跳过下注。河牌消费实际的等待河牌出点，用两个证明输出合计验证第五张公共牌的六份解密证明，并生成承诺五张已验证公共牌的后继。
 
-[带资金的现金桌摊牌回放](../versions/tx-actions-v1/README.md#funded-cash-showdown)把公共牌和各席经承诺验证的底牌绑定到实际摊牌出点。结算锁从牌面重算三席牌力、按投入分池，并独立核验付款输出。回放从三席共同签署的摊牌就绪状态开始，六席完整发牌及河牌到摊牌的衔接仍需接入。
+[六席实际资金摊牌](../versions/tx-actions-v1/README.md#funded-six-seat-showdown-and-payment)花费最后一次河牌圈过牌或全下 River 的确切游戏出点。Script 验证 12 张底牌对应本手牌堆与分配牌位，从实际等额投入重算主池，并在一笔交易核验各席收款和担保返还。边池和不等额投入仍使用独立签署快照验收。
+
+[带资金的现金桌摊牌回放](../versions/tx-actions-v1/README.md#funded-cash-showdown)把公共牌和各席经承诺验证的底牌绑定到实际摊牌出点。结算锁从牌面重算三席牌力、按投入分池，并独立核验付款输出。回放从三席共同签署的摊牌就绪状态开始。
 
 ## 超时验收
 

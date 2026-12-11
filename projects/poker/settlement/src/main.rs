@@ -42,6 +42,7 @@ struct FundedFlop {
     board_outpoint: Option<String>,
     turn_outpoint: Option<String>,
     river_outpoint: Option<String>,
+    showdown_outpoint: Option<String>,
 }
 
 struct Current(Option<ProtectedState>);
@@ -410,12 +411,20 @@ fn export_funded_flop(
     });
     let (turn_statement, turn) = export_single_board(fixture, Street::Turn, 17, 220, request.turn_outpoint);
     let (river_statement, river) = export_single_board(fixture, Street::River, 19, 221, request.river_outpoint);
+    let hole_statements: Vec<_> = (0..SEATS as u8).flat_map(|seat| {
+        fixture.hand.hole_slots(seat).unwrap().map(|slot| {
+            let start = 66 * usize::from(slot);
+            serde_json::json!({"seat": seat, "slot": slot, "ciphertext": hex::encode(&fixture.deck_wire[start..start + 66])})
+        })
+    }).collect();
+    let showdown = request.showdown_outpoint.map(|outpoint| export_showdown(fixture, outpoint));
+
     println!(
         "{}",
         serde_json::json!({"hand_id": hand.hand_id(), "initial": initial, "transitions": transitions,
         "terms": hex::encode(binding.terms), "deck": hex::encode(binding.deck), "public_keys": fixture.public_keys,
         "card_encodings": canonical_card_table(), "statements": statements, "reveals": proofs, "turn_statement": turn_statement, "turn": turn,
-        "river_statement": river_statement, "river": river})
+        "river_statement": river_statement, "river": river, "hole_statements": hole_statements, "showdown": showdown})
     );
 }
 
@@ -447,6 +456,41 @@ fn export_single_board(
         serde_json::json!({"outpoint": outpoint, "card": card, "shares": encoded})
     });
     (statement, reveal)
+}
+
+fn export_showdown(fixture: &PreparedFixture, outpoint: String) -> serde_json::Value {
+    let binding = fixture.hand.activation_binding();
+    let showdown = ProtectedState {
+        binding,
+        outpoint: wire_outpoint(&outpoint),
+        phase: poker_privacy::Phase::Showdown,
+        fold_actor: None,
+        exited_at: [None; SEATS],
+    };
+    let private = Current(Some(ProtectedState {
+        phase: poker_privacy::Phase::PrivateDeal,
+        ..showdown
+    }));
+    let view = Current(Some(showdown));
+    let mut rng = StdRng::from_seed([222; 32]);
+    let mut cards = Vec::new();
+    for (seat, owner) in fixture.local.iter().enumerate() {
+        for slot in fixture.hand.hole_slots(seat as u8).unwrap() {
+            let others = fixture.local.iter().enumerate().filter(|(i, _)| *i != seat)
+                .map(|(_, local)| fixture.hand.release_hole_share(local, seat as u8, slot, &private, &mut rng).unwrap())
+                .collect::<Vec<_>>();
+            assert!(matches!(fixture.hand.show_owned_hole(owner, slot, &others, &private, &mut rng), Err(Error::Release)));
+            let (card, own) = fixture.hand.show_owned_hole(owner, slot, &others, &view, &mut rng).unwrap();
+            let mut shares: Vec<_> = others.into_iter().map(|packet| packet.share).collect();
+            shares.push(own);
+            shares.sort_by_key(|share| share.sender);
+            let encoded = shares.iter().map(|share| serde_json::json!({
+                "sender": share.sender, "token": hex::encode(&share.token), "proof": hex::encode(&share.proof),
+            })).collect::<Vec<_>>();
+            cards.push(serde_json::json!({"seat": seat, "slot": slot, "card": card, "shares": encoded}));
+        }
+    }
+    serde_json::json!({"outpoint": outpoint, "cards": cards})
 }
 
 fn main() {

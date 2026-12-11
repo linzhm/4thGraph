@@ -29,15 +29,25 @@ LOCK = PROJECT / "forth" / "turn-lock.fth"
 TURN_SLOT = 17
 
 
+def board_proof_bindings(common, plan, statement, street, *, recipient=None):
+    params = bindings(plan, statement, street=street, recipient=recipient)
+    fields = ("reveal-c1", "reveal-c1-x", "reveal-c1-y", "reveal-c2-x", "reveal-c2-y")
+    return {**common, **params, "flop-contexts": params["reveal-board-contexts"] + bytes(384),
+            "flop-cipher-points": b"".join(params[field] for field in fields) + bytes(322),
+            "flop-shard-width": b"\x03", "flop-shard-index": b"\x00", "turn-lane": b"\x00",
+            "flop-deck": bytes.fromhex(plan["deck"]), "flop-template-hash": bytes(32),
+            "flop-output-description-hash": bytes(32), "turn-proof-descriptions": bytes(64)}
+
+
+def proof_description(body, atom):
+    parts = body.split(atom * 256)
+    check(len(parts) == 7, "expected six joint-multiplication runs")
+    return b"".join(struct.pack("<I", len(part)) + part for part in parts)
+
+
 def compile_board_proofs(compiler, common, plan, statement, slot, street):
     check(statement["slot"] == slot, ("unexpected board slot", slot, statement["slot"]))
-    params = bindings(plan, statement, street=street)
-    fields = ("reveal-c1", "reveal-c1-x", "reveal-c1-y", "reveal-c2-x", "reveal-c2-y")
-    scope = {**common, **params, "flop-contexts": params["reveal-board-contexts"] + bytes(384),
-             "flop-cipher-points": b"".join(params[field] for field in fields) + bytes(322),
-             "flop-shard-width": b"\x03", "flop-shard-index": b"\x00", "turn-lane": b"\x00",
-             "flop-deck": bytes.fromhex(plan["deck"]), "flop-template-hash": bytes(32),
-             "flop-output-description-hash": bytes(32), "turn-proof-descriptions": bytes(64)}
+    scope = board_proof_bindings(common, plan, statement, street)
     atom = compile_forth(compiler, LOCK, "flop-repeated-atom", scope, optimize=True)
     bodies, guards, descriptions = [], [], []
     for lane in range(2):
@@ -45,9 +55,7 @@ def compile_board_proofs(compiler, common, plan, statement, slot, street):
         body = compile_forth(compiler, LOCK, "turn-proof-code", bind, optimize=True)
         guard = compile_forth(compiler, LOCK, "turn-proof-guard", bind, optimize=True)
         check(body.endswith(b"\xab" + guard), "wrong proof scriptCode")
-        parts = body.split(atom * 256)
-        check(len(parts) == 7, "expected six joint-multiplication runs")
-        descriptions.append(b"".join(struct.pack("<I", len(part)) + part for part in parts))
+        descriptions.append(proof_description(body, atom))
         bodies.append(body)
         guards.append(guard)
     terminal = compile_forth(compiler, LOCK, "turn-handoff-code", scope, optimize=True)
@@ -76,11 +84,11 @@ def proof_funding(wasm, receipt, label, waiting, height, bodies, *, street="turn
     return signed, seed
 
 
-def board_candidate(wasm, waiting, sponsor, proof_parent, bundle, terminal, *, street=2, allow_rejection=False):
+def board_candidate(wasm, waiting, sponsor, proof_parent, bundle, terminal, *, street=2, entry=None, allow_rejection=False):
     inputs = bet_inputs(waiting, sponsor) + tuple(Input(proof_parent.txid_wire(), i) for i in range(2))
     state = waiting.outputs[0].script[2:139 + street]
     request = b"".join(item.outpoint() for item in inputs) + state + bundle + struct.pack("<Q", len(terminal)) + terminal
-    entry = "reveal-turn" if street == 2 else "reveal-river"
+    entry = entry or ("reveal-turn" if street == 2 else "reveal-river")
     raw = wasm.large_transaction(entry, request, len(terminal) + 512, allow_rejection=allow_rejection)
     if not raw:
         return None

@@ -30,10 +30,10 @@ bsv-effect: turn-proof-code -- script ;
     op-fromaltstack bytes-hex 24 bsv-push op-swap op-cat op-swap op-cat
     op-size pels-script-size op-swap op-cat 1000 8 cell>le-bytes bsv-push op-swap op-cat ;
 
-: turn-assert-inputs ( script -- script )
+: board-assert-inputs ( script cell -- script ) { code count }
     ( Fee outpoint, reconstructed proof-parent hash, authenticated preimage -> preimage. )
-    op-2 op-pick op-size 36 bsv-num op-numequalverify op-drop
-    op-dup 68 36 poker-read-bytes op-3 op-pick op-3 op-pick 2 0 poker-ordered-inputs
+    code op-2 op-pick op-size 36 bsv-num op-numequalverify op-drop
+    op-dup 68 36 poker-read-bytes op-3 op-pick op-3 op-pick count 0 poker-ordered-inputs
     op-over 4 32 poker-read-bytes op-equalverify op-nip op-nip ;
 
 bsv-effect: turn-handoff-code -- script ;
@@ -64,13 +64,13 @@ bsv-effect: turn-handoff-code -- script ;
     bytes-hex 4c8c bsv-push op-swap op-cat turn-handoff-code script>bytes bsv-push op-cat
     board-assert-successor ;
 
-: turn-assert-proof-prefix ( script -- script )
+: board-assert-proof-prefix ( script cell -- script ) { code outputs }
     ( Exactly one input with a one-byte script length, then exactly two outputs. )
-    op-dup 0 5 poker-read-bytes bytes-hex 0200000001 bsv-push op-equalverify
+    code op-dup 0 5 poker-read-bytes bytes-hex 0200000001 bsv-push op-equalverify
     op-dup 41 1 poker-read-bytes script-le-unsigned
     op-dup 253 bsv-num op-lessthan op-verify
     47 bsv-num op-add op-over op-size op-nip op-numequalverify
-    op-dup op-size op-5 op-sub op-split op-nip bytes-hex ffffffff02 bsv-push op-equalverify ;
+    op-dup op-size op-5 op-sub op-split op-nip bytes-hex ffffffff outputs 1 cell>le-bytes bytes-cat bsv-push op-equalverify ;
 
 : board-authenticate-reveal ( script cell bytes -- script ) { code street descriptions }
     ( Fee outpoint, proof-parent prefix, two descriptions, card+digest, preimage, signature, state. )
@@ -81,9 +81,9 @@ bsv-effect: turn-handoff-code -- script ;
     op-dup 68 36 poker-read-bytes op-rot op-toaltstack op-swap op-toaltstack
     op-rot op-over descriptions 0 32 bytes-slice board-prepared-output op-toaltstack
     descriptions 32 32 bytes-slice board-prepared-output op-fromaltstack op-swap op-cat
-    op-swap turn-assert-proof-prefix op-swap op-cat
+    op-swap 2 board-assert-proof-prefix op-swap op-cat
     bytes-hex 00000000 bsv-push op-cat op-hash256 op-fromaltstack
-    turn-assert-inputs op-fromaltstack op-fromaltstack ;
+    2 board-assert-inputs op-fromaltstack op-fromaltstack ;
 
 : turn-reveal-spend ( script -- script )
     1 turn-proof-descriptions board-authenticate-reveal turn-assert-successor ;

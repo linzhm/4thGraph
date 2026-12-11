@@ -35,13 +35,17 @@ def description_hashes(descriptions):
     return b"".join(sha256(data).digest() for data in descriptions)
 
 
-def compile_river_layout(cli, common, plan, turn_descriptions, river_descriptions):
+def compile_river_layout(cli, common, plan, turn_descriptions, river_descriptions, *, showdown=None):
     scope = {**common, **proof_parameters(plan), "turn-proof-descriptions": description_hashes(turn_descriptions),
              "river-proof-descriptions": description_hashes(river_descriptions),
              "river-wait-hash": bytes(32), "turn-betting-hash": bytes(32), "turn-lane": b"\0",
              "flop-template-hash": bytes(32),
              "flop-output-description-hash": bytes(32), "flop-shard-width": b"\x03", "flop-shard-index": b"\0"}
-    river_wait = compile_forth(cli, LOCK, "river-wait-code", scope, optimize=True)
+    if showdown:
+        lockfile = PROJECT / "forth" / "live-showdown-lock.fth"
+        river_wait = compile_forth(cli, lockfile, "showdown-enabled-river-wait", {**scope, **showdown}, optimize=True)
+    else:
+        river_wait = compile_forth(cli, LOCK, "river-wait-code", scope, optimize=True)
     scope["river-wait-hash"] = sha256(river_wait).digest()
     turn_betting = compile_forth(cli, LOCK, "turn-check-code", scope, optimize=True)
     bindings = {"river-proof-descriptions": scope["river-proof-descriptions"],
@@ -51,53 +55,86 @@ def compile_river_layout(cli, common, plan, turn_descriptions, river_description
     return layout, turn_betting, river_wait
 
 
-def check_candidate(wasm, parent, sponsor, template, *, allow_rejection=False):
+def check_candidate(wasm, parent, sponsor, template, *, entry="check-turn", allow_rejection=False):
     lock = parent.outputs[0].script
     request = wire_inputs(parent, sponsor) + struct.pack("<Q", len(lock)) + lock
     request += struct.pack("<Q", len(template)) + template
-    return wasm.large_transaction("check-turn", request, len(lock) + len(template) + 256,
+    return wasm.large_transaction(entry, request, len(lock) + len(template) + 256,
                                   allow_rejection=allow_rejection)
 
 
-def sign_turn_check(tx, parent, sponsor, actor, template):
+def sign_board_check(tx, parent, sponsor, actor, template):
     signed = sign_check(tx, parent.outputs[0].script, sponsor, actor, [])
     return signed.with_script(0, signed.inputs[0].script + push(template)) if template else signed
 
 
-def replay_turn_checks(wasm, receipt, parent, height, keys, label, river_wait):
+def replay_board_checks(wasm, receipt, parent, height, keys, label, wait_code, *, street=2):
+    name = "turn" if street == 2 else "river"
+    entry = f"check-{name}"
+    state_end = 140 + street
     sizes = []
     for index, actor in enumerate((1, 2, 3, 4, 5, 0), 1):
         prior = parent.outputs[0].script
-        state = prior[2:142]
-        check(state[133:136] == bytes([2, 1, actor]), "unexpected Turn Check actor")
+        state = prior[2:state_end]
+        check(state[133:136] == bytes([street, 1, actor]), (name, "unexpected Check actor"))
         closing = index == SEATS
-        template = river_wait if closing else b""
-        sponsor = fees(f"{label}/{index}-turn-check")
-        candidate = Transaction.parse(check_candidate(wasm, parent, sponsor, template))
-        metadata = bytes([state[132] + 1, 2, 2 if closing else 1, 1 if closing else (actor + 1) % SEATS])
+        template = wait_code if closing else b""
+        sponsor = fees(f"{label}/{index}-{name}-check")
+        candidate = Transaction.parse(check_candidate(wasm, parent, sponsor, template, entry=entry))
+        metadata = bytes([state[132] + 1, street, 2 if closing else 1, 1 if closing else (actor + 1) % SEATS])
         payload = state[:132] + metadata + state[136:]
-        lock = push(payload) + (river_wait if closing else prior[142:])
+        lock = push(payload) + (wait_code if closing else prior[state_end:])
         expected = Transaction(bet_inputs(parent, sponsor), (Output(STAKE, lock),))
-        check(candidate == expected, "Forth WASM Turn Check differs from expected state")
-        signed = sign_turn_check(candidate, parent, sponsor, keys[actor], template)
+        check(candidate == expected, (name, index, "Forth WASM Check differs from expected state"))
+        signed = sign_board_check(candidate, parent, sponsor, keys[actor], template)
         parents = [(parent, height), (sponsor, 1000)]
-        receipt.check(f"{label}/turn-check/{index}", signed, parents, height + 1)
+        receipt.check(f"{label}/{name}-check/{index}", signed, parents, height + 1)
         sizes.append(len(signed.serialize()))
         if index == 1:
-            wrong = sign_turn_check(candidate, parent, sponsor, keys[2], b"")
-            receipt.check("reject/turn-check-out-of-turn", wrong, parents, height + 1,
+            wrong = sign_board_check(candidate, parent, sponsor, keys[2], b"")
+            receipt.check(f"reject/{name}-check-out-of-turn", wrong, parents, height + 1,
                           expected="rejected", diagnostic=SCRIPT_SIGNATURE)
         if closing:
             early = parent
-            replacement = river_wait + b"\x61"
-            wrong = Transaction.parse(check_candidate(wasm, parent, sponsor, replacement))
-            wrong = sign_turn_check(wrong, parent, sponsor, keys[actor], replacement)
-            receipt.check("reject/closing-check-substituted-river-lock", wrong, parents, height + 1,
+            replacement = wait_code + b"\x61"
+            wrong = Transaction.parse(check_candidate(wasm, parent, sponsor, replacement, entry=entry))
+            wrong = sign_board_check(wrong, parent, sponsor, keys[actor], replacement)
+            next_phase = "river" if street == 2 else "showdown"
+            receipt.check(f"reject/closing-check-substituted-{next_phase}-lock", wrong, parents, height + 1,
                           expected="rejected", diagnostic=SCRIPT_EQUAL)
         parent, height = signed, height + 1
-    check(not check_candidate(wasm, parent, fees("after-turn-check"), b"", allow_rejection=True),
-          "WASM should stop Checks after closing the Turn round")
+    check(not check_candidate(wasm, parent, fees(f"after-{name}-check"), b"", entry=entry, allow_rejection=True),
+          (name, "WASM accepted an additional Check after closing the round"))
     return parent, height, early, sizes
+
+
+def play_to_river(wasm, receipt, planner, fund, keys, plan, layout, activation, label, total, actions,
+                  turn_proofs, turn_betting, river_wait):
+    turn_bodies, turn_guards, turn_descriptions, _terminal = turn_proofs
+    early = None
+    waiting, height, _close, _early, _bundles = wait_for_turn(
+        wasm, receipt, planner, fund, keys, plan, layout, activation, label, total, actions)
+    turn_bundle = release_board(planner, fund, keys, plan, waiting, total, "turn")
+    turn_proof, _seed = proof_funding(wasm, receipt, label, waiting, height + 1, turn_bodies)
+    sponsor = fees(f"{label}/turn")
+    successor = river_wait if total == 10_000 else turn_betting
+    tx = board_candidate(wasm, waiting, sponsor, turn_proof, turn_bundle, successor)
+    parents = [(waiting, height), (sponsor, 1000), (turn_proof, height + 1)]
+    turn = sign_board_reveal(tx, waiting, sponsor, turn_proof, keys[1], turn_bundle, turn_descriptions, turn_guards,
+                     successor_code=successor)
+    receipt.check(f"{label}/turn", turn, parents, height + 2)
+    if total == 10_000:
+        wrong = board_candidate(wasm, waiting, sponsor, turn_proof, turn_bundle, turn_betting)
+        signed_wrong = sign_board_reveal(wrong, waiting, sponsor, turn_proof, keys[1], turn_bundle, turn_descriptions,
+                                 turn_guards, successor_code=turn_betting)
+        receipt.check("reject/all-in-turn-entered-betting", signed_wrong, parents, height + 2,
+                      expected="rejected", diagnostic=SCRIPT_EQUAL)
+    waiting, height = turn, height + 2
+    sizes = []
+    if total != 10_000:
+        waiting, height, early, sizes = replay_board_checks(wasm, receipt, turn, height, keys, label, river_wait)
+    check(waiting.outputs[0].script[135:138] == b"\x02\x02\x01", "not waiting for River")
+    return waiting, height, early, sizes, turn_bundle
 
 
 def main():
@@ -113,36 +150,17 @@ def main():
     receipt = Receipt(args.cli)
     planner = args.planner.resolve()
     fund, keys, common, plan = funded_setup(receipt, planner)
-    turn_bodies, turn_guards, turn_descriptions, _terminal = compile_board_proofs(
-        args.cli, common, plan, plan["turn_statement"], TURN_SLOT, 2)
+    turn_proofs = compile_board_proofs(args.cli, common, plan, plan["turn_statement"], TURN_SLOT, 2)
+    turn_descriptions = turn_proofs[2]
     river_bodies, river_guards, river_descriptions, terminal = compile_board_proofs(
         args.cli, common, plan, plan["river_statement"], RIVER_SLOT, 3)
     layout, turn_betting, river_wait = compile_river_layout(args.cli, common, plan, turn_descriptions, river_descriptions)
     activation, branches = activate_branches(receipt, fund, keys, plan, layout)
     paths = {}
     for label, total, actions in branches:
-        waiting, height, _close, _early, _bundles = wait_for_turn(
-            wasm, receipt, planner, fund, keys, plan, layout, activation, label, total, actions)
-        turn_bundle = release_board(planner, fund, keys, plan, waiting, total, "turn")
-        turn_proof, _seed = proof_funding(wasm, receipt, label, waiting, height + 1, turn_bodies)
-        sponsor = fees(f"{label}/turn")
-        successor = river_wait if total == 10_000 else turn_betting
-        tx = board_candidate(wasm, waiting, sponsor, turn_proof, turn_bundle, successor)
-        parents = [(waiting, height), (sponsor, 1000), (turn_proof, height + 1)]
-        turn = sign_board_reveal(tx, waiting, sponsor, turn_proof, keys[1], turn_bundle, turn_descriptions, turn_guards,
-                         successor_code=successor)
-        receipt.check(f"{label}/turn", turn, parents, height + 2)
-        if total == 10_000:
-            wrong = board_candidate(wasm, waiting, sponsor, turn_proof, turn_bundle, turn_betting)
-            signed_wrong = sign_board_reveal(wrong, waiting, sponsor, turn_proof, keys[1], turn_bundle, turn_descriptions,
-                                     turn_guards, successor_code=turn_betting)
-            receipt.check("reject/all-in-turn-entered-betting", signed_wrong, parents, height + 2,
-                          expected="rejected", diagnostic=SCRIPT_EQUAL)
-        waiting, height = turn, height + 2
-        sizes = []
-        if total != 10_000:
-            waiting, height, early, sizes = replay_turn_checks(wasm, receipt, turn, height, keys, label, river_wait)
-        check(waiting.outputs[0].script[135:138] == b"\x02\x02\x01", "not waiting for River")
+        waiting, height, early, sizes, turn_bundle = play_to_river(
+            wasm, receipt, planner, fund, keys, plan, layout, activation, label, total, actions,
+            turn_proofs, turn_betting, river_wait)
         bundle = release_board(planner, fund, keys, plan, waiting, total, "river")
         proof, seed = proof_funding(wasm, receipt, label, waiting, height + 1, river_bodies, street="river")
         sponsor = fees(f"{label}/river")
