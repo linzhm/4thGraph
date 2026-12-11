@@ -12,7 +12,7 @@ from fourthgraph.bsv.script import push, script_operations
 from fourthgraph.bsv.transaction import Input, Output, Transaction, preimage_all
 
 from check_dynamic_raise import compile_action_wasm
-from check_flop_template_compression import pack_description
+from check_flop_template_compression import pack_description, proof_repetitions
 from check_funded_flop import FlopWasm, chunks, fees, planner_request, proof_parameters, replay_checks
 from check_preflop_actions import NEXT_ACTOR, SEQ, STATE_END, STATE_START, WAGERS, bet_inputs, sign_bet, state_bytes
 from check_reveal_script import SCRIPT_NUMERIC
@@ -64,7 +64,8 @@ def compile_layout(compiler, common, plan, *, rebet=False, turn_descriptions=Non
         locks.append(Output(PROOF_OUTPUT_SATS, lock))
         guards.append(guard)
     stake = struct.unpack_from("<Q", common["preflop-amount-sequence"])[0]
-    description = pack_description((Output(stake, push(bytes(100)) + game), *locks), atom, 6 * len(plan["public_keys"]))
+    description = pack_description((Output(stake, push(bytes(100)) + game), *locks), atom, 6 * len(plan["public_keys"]),
+                                   repetitions=proof_repetitions(source))
     initial = plan.get("initial_state")
     if initial is None:
         initial = state_bytes(bytes.fromhex(plan["hand_id"]), plan["initial"])

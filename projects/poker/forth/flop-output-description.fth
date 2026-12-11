@@ -4,7 +4,7 @@ bytes-param: flop-output-description-hash 32 ;
 
 bsv-effect: flop-repeated-atom -- script ;
 : flop-repeated-atom
-    bsv-empty bsv-optimize? if
+    bsv-empty bsv-optimize? poker-proof-doublings 7 = or if
         reveal-optimized-round
     else
         reveal-joint-bit
@@ -24,7 +24,7 @@ bsv-effect: flop-repeated-atom -- script ;
     code op-dup op-sha256 digest bsv-push op-equalverify
     op-0 op-swap
     flop-repeated-atom script>bytes bsv-push
-    bsv-empty op-dup op-cat 8 script-append-repeated op-toaltstack
+    bsv-empty op-dup op-cat poker-proof-doublings script-append-repeated op-toaltstack
     bsv-empty flop-append-template-run runs script-append-repeated
     flop-append-literal op-0 op-equalverify op-fromaltstack op-drop ;
 

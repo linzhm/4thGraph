@@ -13,7 +13,7 @@ from fourthgraph.bsv.transaction import Input, Output, Transaction, preimage_all
 from mesh import Mesh, SEATS, encode, parse_endpoint, require
 from funded import (FEE, FixtureChain, compile_table, compiler_inputs, complete_action, complete_fee,
                     fund_candidate, outpoint, payee, signed_push, wire)
-from poker_v1 import Action, Move, PokerV1, Share, initial_state
+from poker_v1 import Action, Move, PokerV1, Share, initial_state, require_paired_windows
 from console import Console
 
 
@@ -21,11 +21,13 @@ LEGACY_PROFILE = "poker-406-table-v1"
 INDEXED_PROFILE = "poker-406-table-v1-indexed-loop"
 COMPACT_RANKING_PROFILE = "poker-406-table-v1-compact-ranking"
 COMPACT_LANES_PROFILE = "poker-406-table-v1-compact-lanes"
+PAIRED_WINDOWS_PROFILE = "poker-406-table-v1-paired-windows"
 PROOF_LOCKFILES = {
     LEGACY_PROFILE: None,
     INDEXED_PROFILE: "indexed-live-showdown-lock.fth",
     COMPACT_RANKING_PROFILE: "indexed-compact-ranking-lock.fth",
     COMPACT_LANES_PROFILE: "indexed-compact-lanes-lock.fth",
+    PAIRED_WINDOWS_PROFILE: "paired-windows-lock.fth",
 }
 
 
@@ -283,11 +285,15 @@ def main():
                              help="use indexed proof loops and compact showdown rankings")
     compilation.add_argument("--compact-lanes", dest="profile", action="store_const", const=COMPACT_LANES_PROFILE,
                              help="also share card reconstruction across proof lanes")
+    compilation.add_argument("--paired-windows", dest="profile", action="store_const", const=PAIRED_WINDOWS_PROFILE,
+                             help="also group proof arithmetic into two-bit windows")
     parser.set_defaults(profile=LEGACY_PROFILE)
     parser.add_argument("--4thg", default="4thg", dest="cli")
     args = parser.parse_args()
     require(args.seat < args.seats, "seat outside active roster")
     require(args.listen is None or args.interactive, "direct invitations require an interactive terminal")
+    if args.profile == PAIRED_WINDOWS_PROFILE:
+        require_paired_windows(args.package, args.seats)
     console = Console(args.seat) if args.interactive else None
     directory = args.workspace / f"seat-{args.seat}"
     directory.mkdir(mode=0o700)

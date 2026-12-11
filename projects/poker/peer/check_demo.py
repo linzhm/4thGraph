@@ -114,7 +114,7 @@ def main():
     parser.add_argument("package", type=Path)
     parser.add_argument("--direct", action="store_true", help="use separate record directories and manual invitations")
     profiles = parser.add_mutually_exclusive_group()
-    for flag in ("--indexed-loop", "--compact-ranking", "--compact-lanes"):
+    for flag in ("--indexed-loop", "--compact-ranking", "--compact-lanes", "--paired-windows"):
         profiles.add_argument(flag, dest="compilation", action="store_const", const=(flag,), default=())
     args = parser.parse_args()
     demo = [sys.executable, str(HERE / "demo.py")]

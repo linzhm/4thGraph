@@ -69,33 +69,29 @@ REQUIRE closed-pots.fth
 
 \ Proof-funding request: fee and game outpoints, u64 body sizes, followed by the bodies.
 : showdown-proof-head ( -- offset ) poker-proof-count 8 * 72 + ;
-: showdown-proof-overhead ( -- bytes ) poker-proof-count 50 * 51 + ;
 
-: showdown-proof-length ( request -- length ) { request | total size -- }
-    poker-proof-count 0 do
-        request 72 + i 8 * + @ to size
-        size 65536 < size 37 + turn-script-limit >= or if 0 exit then
-        size total + to total
-    loop total ;
-
-: write-showdown-proof-funding ( request output bodies -- length ) { request output bodies | source target size length -- }
-    bodies showdown-proof-overhead + to length
+: write-showdown-proof-funding ( request output length -- length ) { request output length | source target size -- }
     output length erase
     2 output c! 1 output 4 + c! request output 5 + 36 move
     4294967295 output 42 + turn-u32! poker-proof-count output 46 + c!
     request showdown-proof-head + to source output 47 + to target
     poker-proof-count 0 do
         request 72 + i 8 * + @ to size
-        request 36 + source size target write-turn-proof-output
-        source size + to source target size 50 + + to target
+        request 36 + source size target write-turn-proof-output to target
+        source size + to source
     loop length ;
 
-: prepare-showdown-proofs ( request output -- length ) { request output | bodies -- }
+: prepare-showdown-proofs ( request output -- length ) { request output | bodies length size -- }
     request input-base < request memory-size showdown-proof-head - > or if 0 exit then
-    request showdown-proof-length to bodies
-    bodies 0= request showdown-proof-head + bodies + memory-size > or if 0 exit then
-    output request showdown-proof-head + bodies + < output memory-size bodies - showdown-proof-overhead - > or if 0 exit then
-    request output bodies write-showdown-proof-funding ;
+    51 to length
+    poker-proof-count 0 do
+        request 72 + i 8 * + @ to size
+        size turn-proof-body? 0= if 0 exit then
+        size bodies + to bodies size turn-proof-output-size length + to length
+    loop
+    request showdown-proof-head + bodies + memory-size > if 0 exit then
+    output request showdown-proof-head + bodies + < output memory-size length - > or if 0 exit then
+    request output length write-showdown-proof-funding ;
 
 \ Settlement input: ordered outpoints, river state, opened holes and bundle digests, payees.
 : showdown-inputs ( -- count ) poker-proof-count 2 + ;

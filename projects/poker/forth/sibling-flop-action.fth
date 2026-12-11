@@ -15,19 +15,23 @@ REQUIRE sharded-flop-action.fth
     cursor 4 + size + end > target size + limit > or if -1 exit then
     cursor 4 + target size move size ;
 
-: call-copy-run ( atom size target -- ) { atom size target -- }
+: call-copy-run-sized ( atom size target doublings -- ) { atom size target doublings -- }
     atom target size move
-    8 0 do
+    doublings 0 do
         target target size + size move size 2* to size
     loop ;
 
-: call-expand-outputs ( atom size cursor end target limit -- ok ) { atom size cursor end target limit -- }
+: call-copy-run ( atom size target -- ) 8 call-copy-run-sized ;
+
+: call-expand-outputs ( atom size cursor end target limit doublings -- ok )
+    { atom size cursor end target limit doublings | run-bytes -- }
+    size doublings lshift to run-bytes
     call-prepare-literals 0 do
         cursor end target limit call-copy-literal dup 0< if drop 0 exit then
         dup cursor + 4 + to cursor target + to target
         i call-prepare-literals 1- < if
-            target size 256 * + limit > if 0 exit then
-            atom size target call-copy-run target size 256 * + to target
+            target run-bytes + limit > if 0 exit then
+            atom size target doublings call-copy-run-sized target run-bytes + to target
         then
     loop
     cursor end = target limit = and ;
@@ -39,7 +43,7 @@ REQUIRE sharded-flop-action.fth
     request call-prepare-head + atom-size request call-prepare-head + atom-size +
     request call-prepare-head + atom-size + description-size +
     output output-start + output output-start + serialized +
-    call-expand-outputs 0= if 0 exit then
+    8 call-expand-outputs 0= if 0 exit then
     request 72 + output 101 + 100 move
     request 116 + @ output 101 + set-next-state
     output output-start + serialized + 4 erase

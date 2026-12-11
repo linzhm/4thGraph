@@ -123,6 +123,7 @@ class Table:
     turn_proofs: tuple[bytes, ...]
     river_proofs: tuple[bytes, ...]
     showdown_proofs: tuple[bytes, ...]
+    flop_repetitions: int = 256
 
 
 @dataclass(frozen=True)
@@ -290,6 +291,11 @@ def initial_state(package: Path, seats: int, hand_id: bytes) -> bytes:
     return state
 
 
+def require_paired_windows(package: Path, seats: int) -> None:
+    _checked("close-rebet-paired" in _Wasm(package, seats).exports, Rejection.HOST_FAILURE,
+             "paired windows require the paired Poker WASM package")
+
+
 class PokerV1:
     """The application supplies an authenticated table and one local observation per call."""
 
@@ -311,7 +317,11 @@ class PokerV1:
                  and all(0 <= item.slot < 52 and len(item.ciphertext) == 66 for item in (*table.board, *table.holes))
                  and tuple(map(len, (table.turn_proofs, table.river_proofs, table.showdown_proofs))) == (2, 2, 4 * self.seats),
                  Rejection.INVALID_STATE, "invalid active table profile")
+        _checked(table.flop_repetitions in (128, 256), Rejection.INVALID_STATE, "invalid proof repetition count")
         self._wasm = _Wasm(package, self.seats)
+        if table.flop_repetitions == 128:
+            _checked("close-rebet-paired" in self._wasm.exports, Rejection.HOST_FAILURE,
+                     "paired windows require the paired Poker WASM package")
 
     @property
     def version(self):
@@ -467,8 +477,9 @@ class PokerV1:
             if action.move == Move.CALL and closing:
                 data += state + pack("<QQ", len(table.flop_atom), len(table.flop_outputs))
                 data += table.flop_atom + table.flop_outputs
-                expanded = len(table.flop_outputs) + self.seats * 6 * 256 * len(table.flop_atom)
-                tx = self._build("close-rebet", data, expanded + 256)
+                expanded = len(table.flop_outputs) + self.seats * 6 * table.flop_repetitions * len(table.flop_atom)
+                entry = "close-rebet-paired" if table.flop_repetitions == 128 else "close-rebet"
+                tx = self._build(entry, data, expanded + 256)
             else:
                 data += pack("<Q", len(script)) + script
                 tx = self._build("poker-wager", pack("<Q", total) + data, len(data) + 512)

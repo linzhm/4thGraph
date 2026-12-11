@@ -18,6 +18,7 @@ from mesh import require
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PROJECT / "host"), str(PROJECT / "reference")]
 from poker_v1 import Move, Opening, Phase, Table, board_slots
+from check_flop_template_compression import proof_repetitions
 from check_live_showdown import LOCK, showdown_defaults, showdown_templates
 from check_river import compile_river_layout
 from check_signed_private_spends import FEE, SIGNED_SEQUENCE, compile_forth
@@ -91,7 +92,7 @@ def compile_table(cli, material, bindings, roster, *, proof_lockfile=None):
     table = Table(bytes.fromhex(material["hand_id"]), bytes.fromhex(material["deck"]), bytes.fromhex(material["terms"]),
                   tuple(map(bytes.fromhex, material["public_keys"])), tuple(map(bytes.fromhex, material["card_encodings"])),
                   board, holes, payees, atom, desc, flop_code, turn_betting, river_wait, river_betting, showdown_code,
-                  turn_bodies, river_bodies, tuple(hole_bodies))
+                  turn_bodies, river_bodies, tuple(hole_bodies), flop_repetitions=proof_repetitions(source))
     return CompiledTable(table, activation, (flop_guards, turn_guards, river_guards), (turn_desc, river_desc),
                          payment_guard, tuple(hole_guards), b"".join(pack("<I", len(part)) + part for part in hole_desc))
 

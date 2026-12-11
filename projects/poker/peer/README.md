@@ -104,6 +104,8 @@ The default uses the original Script templates. Select one cumulative 4thg compi
 
 The samples count serialized spends from Fund through settlement. They exclude synthetic funding sources and peer traffic. Fresh deals and signatures can change the byte count slightly. The fee estimate rounds each spend up to a whole satoshi at 1 kB = 1,000 bytes. The public offline fixture retains its own fees. These compilation profiles have offline Script replay evidence. Node admission remains unverified.
 
+The optional `--paired-windows` profile computes the same two proof equations using 128 two-bit steps. The matching WASM package supplies the closing-call expander for this profile. On a matched synthetic two-seat deal, `--compact-lanes` used 2,030,855 bytes and `--paired-windows` used 1,545,865 bytes. The four proof-output transactions saved 515,351 bytes. Larger reconstruction literals increased the other thirteen spends by 30,361 bytes.
+
 ```sh
 python projects/poker/peer/run.py workspace/poker-demo/compact-hand \
   workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm \
@@ -112,6 +114,17 @@ python projects/poker/peer/verify_run.py workspace/poker-demo/compact-hand --sat
 python projects/poker/peer/check_demo.py workspace/poker-demo/compact-direct \
   workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm \
   --direct --compact-lanes
+```
+
+```sh
+4thg build projects/poker/forth/poker-v1-paired-windows.fth --kind wasm \
+  --output workspace/poker-demo/wasm-paired
+python projects/poker/peer/check_demo.py workspace/poker-demo/paired-direct \
+  workspace/poker-demo/target/release/poker-peer-crypto workspace/poker-demo/wasm-paired \
+  --direct --paired-windows
+python projects/poker/peer/verify_run.py workspace/poker-demo/paired-direct \
+  --seat-dir workspace/poker-demo/paired-direct/direct/0 \
+  --seat-dir workspace/poker-demo/paired-direct/direct/1 --sat-per-kb 100
 ```
 
 ## Reproduce
@@ -149,7 +162,7 @@ The same WASM package initializes the button-zero opening state and handles all 
 
 跨机时按[私网邀请](#exchange-invitations-on-a-private-network)用 `demo.py direct --listen IPv4:PORT` 启动，各席使用自己的本地目录。在已有的 Tailscale 私网中，两台机器分别使用 `tailscale ip -4` 显示的地址。只交换公开邀请 JSON，并通过能确认对方身份的独立渠道核对对方终端上的地址、身份公钥和证书指纹。各自输入三项核对值后，客户端才监听并建立固定证书的 TLS 直连，确认同桌后进入资金和私发流程。当手所有席位均使用 Tailscale 地址时，客户端在 TLS 内压缩报文，并校验解压后的长度上限。不同地址可用同一端口。已在同机环回和 macOS arm64 到 Linux x86_64 的双机 Tailnet 上各完成一手普通局。双机终局和付款一致，17 笔交易均通过独立离线 Script 重放。节点接纳仍待验收。
 
-[交易大小对照](#compare-serialized-transaction-sizes)列出三轮 4thg 编译压缩。默认使用原有模板。要启用完整压缩，在 `demo.py create` 或双方的 `demo.py direct` 加 `--compact-lanes`。各席在入金前确认同一编译选项。重放时加 `verify_run.py --sat-per-kb 100`，可以同时查看逐类交易大小和费用估算。双人样本从 Fund 到结算共 17 笔，累计少 475,890 字节。估算按每 1,000 字节 100 sat 并逐笔取整，合成夹具的实际费用照旧。压缩版已通过离线 Script 重放，节点接纳仍待验收。
+[交易大小对照](#compare-serialized-transaction-sizes)列出 4thg 编译选项。默认使用原有模板。选择 `--paired-windows` 时，各席都要使用上面单独构建的 WASM 包，并在入金前确认同一选项。同一批合成牌面和动作在 `--compact-lanes` 与双位窗口版本分别重放了 17 笔，整手从 2,030,855 降到 1,545,865 字节。重放时加 `verify_run.py --sat-per-kb 100` 可查看逐类大小和费用估算。估算按每 1,000 字节 100 sat 并逐笔取整。双位窗口已通过离线 Script 重放，节点接纳仍待验收。
 
 启动器只启动所选人数的客户端、提供公开的合成链事件夹具并收集公开记录。每个客户端自己创建身份密钥、TLS 密钥和 #404 解密密钥。供本席调用的 Rust 子进程持有身份私钥、解密秘密、收到的私发份额和本席牌面。每对玩家用公开引导材料固定对端证书，然后建立一条双向认证 TLS 1.3 连接，默认使用环回地址。0 号席直接发送桌面邀请，各席确认同一邀请。手牌 ID 绑定 Fund 出点和桌面 ID，桌面 ID 承诺参与人数和有序席位。
 

@@ -52,32 +52,35 @@ REQUIRE sibling-flop-action.fth
     request input-base < request memory-size request-head - > or if 0 exit then
     total request output request 72 + @ rebet-with-length ;
 
-: write-rebet-close ( request output atom-size description-size serialized -- size )
-    { request output atom-size description-size serialized -- }
+: write-rebet-close ( request output atom-size description-size serialized doublings -- size )
+    { request output atom-size description-size serialized doublings -- }
     request output 0 write-bet-header
     7 output 87 + c!
     request call-prepare-head + atom-size request call-prepare-head + atom-size +
     request call-prepare-head + atom-size + description-size +
     output output-start + output output-start + serialized +
-    call-expand-outputs 0= if 0 exit then
+    doublings call-expand-outputs 0= if 0 exit then
     request 116 + @ request 72 + output 101 + write-rebet-state
     output output-start + serialized + 4 erase
     output-start serialized + 4 + ;
 
-: rebet-close-sized ( request output atom-size description-size -- size )
-    { request output atom-size description-size | serialized -- }
+: rebet-close-sized ( request output atom-size description-size doublings -- size )
+    { request output atom-size description-size doublings | serialized -- }
     atom-size 1 < atom-size 500 > or description-size call-prepare-literals 4 * < or description-size 500000 > or if 0 exit then
     request call-prepare-head + atom-size + description-size + memory-size >
     output request call-prepare-head + atom-size + description-size + < or if 0 exit then
-    description-size call-prepare-literals 4 * - atom-size call-prepare-literals 1- * 256 * + to serialized
+    description-size call-prepare-literals 4 * - atom-size call-prepare-literals 1- * doublings lshift + to serialized
     serialized 113 < output output-start + serialized + 4 + memory-size > or if 0 exit then
-    request output atom-size description-size serialized write-rebet-close ;
+    request output atom-size description-size serialized doublings write-rebet-close ;
 
-: close-rebet ( request output -- size ) { request output -- }
+: close-rebet-with-repetitions ( request output doublings -- size ) { request output doublings -- }
     request input-base < request memory-size call-prepare-head - > or if 0 exit then
     request 116 + @ request 72 + full-bet? 0=
     request 116 + @ request 72 + closes-preflop? 0= or if 0 exit then
-    request output request 172 + @ request 180 + @ rebet-close-sized ;
+    request output request 172 + @ request 180 + @ doublings rebet-close-sized ;
+
+: close-rebet ( request output -- size ) 8 close-rebet-with-repetitions ;
+: close-rebet-paired ( request output -- size ) 7 close-rebet-with-repetitions ;
 
 : write-rebet-flop ( request output state length -- size ) { request output state length -- }
     length 112 < length 65395 >= or

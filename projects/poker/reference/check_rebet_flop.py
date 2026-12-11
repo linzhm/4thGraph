@@ -97,7 +97,8 @@ def play(wasm, receipt, label, actions, activation, layout, keys):
             sponsor = source(f"full raise closing Call reserve {label}", FEE + PROOF_RESERVE, p2pkh(test_key(18)))
             expected = Transaction(bet_inputs(parent, sponsor), (Output(STAKE, push(state) + game), *locks))
             req = wire_inputs(parent, sponsor) + prior + struct.pack("<QQ", len(atom), len(description)) + atom + description
-            raw = wasm.large_transaction("close-rebet", req, len(expected.serialize()))
+            entry = "close-rebet-paired" if "close-rebet-paired" in wasm.exports else "close-rebet"
+            raw = wasm.large_transaction(entry, req, len(expected.serialize()))
             check(not wasm.wager(parent, sponsor, target), "ordinary WASM entry could bypass the closing Call outputs")
             extra = description
         else:

@@ -12,6 +12,7 @@ from fourthgraph.bsv.script import push, script_operations
 from fourthgraph.bsv.transaction import Input, Output, Transaction, preimage_all
 
 from check_dynamic_raise import compile_action_wasm
+from check_flop_template_compression import PAIRED_WINDOWS_LOCK, REPEAT, proof_repetitions
 from check_funded_flop import fees, planner_request
 from check_preflop_actions import bet_inputs
 from check_rebet_flop import RebetWasm
@@ -59,7 +60,8 @@ def showdown_templates(cli, common, plan, payees, lockfile):
             check(body.endswith(b"\xab" + guard), "wrong hole-card verifier suffix")
             bodies.append(body)
             guards.append(guard)
-            descriptions.append(proof_description(body, atom, lane_runs(len(payees), lane)))
+            descriptions.append(proof_description(body, atom, lane_runs(len(payees), lane),
+                                                  repetitions=proof_repetitions(lockfile)))
     scope["showdown-proof-descriptions"] = description_hashes(descriptions).ljust(768, b"\0")
     showdown = compile_forth(cli, lockfile, "live-showdown-code", scope, optimize=True)
     payment = compile_forth(cli, lockfile, "showdown-payment-guard", scope, optimize=True)
@@ -83,6 +85,18 @@ def showdown_funding(wasm, receipt, waiting, bodies, label, height):
     signed = sign_sponsor(unsigned, seed, 0)
     receipt.check(f"{label}/prepare-showdown", signed, [(seed, 1000)], height)
     return signed
+
+
+def check_proof_output_lengths(wasm):
+    funding = Input(b"\x01" * 32, 1)
+    game = Input(b"\x02" * 32, 0).outpoint()
+    for entry, count in (("prepare-turn-proofs", 2), ("prepare-showdown-proofs", PROOFS)):
+        sizes = (65_498, 65_499) + (216,) * (count - 2)
+        bodies = [b"\x51" * size for size in sizes]
+        request = funding.outpoint() + game + struct.pack(f"<{count}Q", *sizes) + b"".join(bodies)
+        tx = Transaction((funding,), tuple(Output(PROOF_OUTPUT_SATS, push(game) + code) for code in bodies))
+        raw = tx.serialize()
+        check(wasm.large_transaction(entry, request, len(raw)) == raw, "noncanonical proof output lengths")
 
 
 def deal_openings(planner, fund, keys, plan, waiting, total):
@@ -169,7 +183,7 @@ def reject_settlement(wasm, receipt, tx, waiting, early, sponsor, proof, bundles
                   expected="rejected", diagnostic=SCRIPT_EQUAL)
 
 
-def compare_curve_loop(receipt, paths, round_bytes):
+def compare_curve_loop(receipt, paths, round_bytes, repetitions=REPEAT):
     archived = json.loads((VERSION / "live-showdown.json").read_bytes())
     raw = (VERSION / "live-showdown.raw.json.gz").read_bytes()
     check(sha256(raw).hexdigest() == archived["raw_sha256"], "wrong showdown baseline transactions")
@@ -201,8 +215,11 @@ def compare_curve_loop(receipt, paths, round_bytes):
                             ("turn_proof_funding_bytes", f"{label}/prepare-turn-proofs"),
                             ("river_proof_funding_bytes", f"{label}/prepare-river-proofs")):
             savings[label][field] = baseline[name]["bytes"] - receipt.cases[name]["bytes"]
-    check(round_bytes < 213, "indexed curve loop must shrink the executable round")
-    return {"round_bytes": {"before": 213, "indexed": round_bytes}, "path_savings_bytes": savings}
+    check(round_bytes * repetitions < 213 * REPEAT, "curve loop must shrink the executable multiplication")
+    comparison = {"round_bytes": {"before": 213, "indexed": round_bytes}, "path_savings_bytes": savings}
+    if repetitions != REPEAT:
+        comparison["repetitions"] = {"before": REPEAT, "current": repetitions}
+    return comparison
 
 
 def reject_unpaired_proofs(wasm, receipt, tx, signed, waiting, sponsor, proof, bundles, payees, data, guard, guards,
@@ -239,12 +256,16 @@ def main():
     profiles.add_argument("--indexed-loop", action="store_true", help="select the indexed scaled point loop")
     profiles.add_argument("--compact-ranking", action="store_true", help="also compact the showdown ranking")
     profiles.add_argument("--compact-lanes", action="store_true", help="also share card reconstruction between lanes")
+    profiles.add_argument("--paired-windows", action="store_true", help="also group proof arithmetic into two-bit windows")
     args = parser.parse_args()
     args.workspace.mkdir(parents=True, exist_ok=True)
-    code = compile_action_wasm(args.cli, PROJECT / "forth" / "live-showdown-action.fth", args.workspace)
+    action = "paired-live-showdown-action.fth" if args.paired_windows else "live-showdown-action.fth"
+    code = compile_action_wasm(args.cli, PROJECT / "forth" / action, args.workspace)
     wasm = RebetWasm(code)
+    if args.paired_windows:
+        check_proof_output_lengths(wasm)
     receipt = Receipt(args.cli)
-    lane_receipt = Receipt(args.cli) if args.compact_lanes else None
+    lane_receipt = Receipt(args.cli) if args.compact_lanes or args.paired_windows else None
     planner = args.planner.resolve()
     fund, keys, common, plan = funded_setup(receipt, planner)
     payees = tuple(map(p2pkh, keys))
@@ -254,6 +275,7 @@ def main():
         (args.indexed_loop, "indexed-live-showdown-lock.fth", "indexed-loop"),
         (args.compact_ranking, "indexed-compact-ranking-lock.fth", "compact-ranking"),
         (args.compact_lanes, "indexed-compact-lanes-lock.fth", "compact-lanes"),
+        (args.paired_windows, PAIRED_WINDOWS_LOCK, "paired-windows"),
     ):
         if enabled:
             indexed_source, variant = LOCK.with_name(filename), name
@@ -334,7 +356,7 @@ def main():
               "wasm_sha256": sha256(code).hexdigest(), "raw_sha256": sha256(raw).hexdigest()}
     if indexed_source:
         report["profile"] = f"funded-live-showdown-{variant}-v1"
-        report["curve_loop_comparison"] = compare_curve_loop(receipt, paths, round_bytes)
+        report["curve_loop_comparison"] = compare_curve_loop(receipt, paths, round_bytes, proof_repetitions(indexed_source))
     if lane_receipt is not None:
         report["companion_lane_rejections"] = lane_receipt.cases
     args.receipt.write_text(json.dumps(report, indent=2) + "\n")

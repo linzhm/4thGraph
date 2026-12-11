@@ -44,6 +44,8 @@ def main():
                                  help="use indexed proof loops and compact showdown rankings")
         compilation.add_argument("--compact-lanes", dest="proof_compilation", action="store_const", const="compact-lanes",
                                  help="also share card reconstruction across proof lanes")
+        compilation.add_argument("--paired-windows", dest="proof_compilation", action="store_const", const="paired-windows",
+                                 help="also group proof arithmetic into two-bit windows")
     args = parser.parse_args()
     if args.command == "create":
         initialize_table(args.table, args.seats, args.proof_compilation)
@@ -58,7 +60,8 @@ def main():
         settings = json.loads((args.table / "table.json").read_bytes())
         seats, proof_compilation = settings["seats"], settings.get("proof_compilation")
     require(type(seats) is int and 2 <= seats <= SEATS and 0 <= args.seat < seats, "seat outside the active table")
-    require(proof_compilation in (None, "indexed-loop", "compact-ranking", "compact-lanes"), "unknown table proof compilation")
+    require(proof_compilation in (None, "indexed-loop", "compact-ranking", "compact-lanes", "paired-windows"),
+            "unknown table proof compilation")
     if args.command == "direct":
         initialize_table(args.table, seats, proof_compilation)
     if proof_compilation:

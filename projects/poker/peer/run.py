@@ -29,6 +29,8 @@ def main():
                              help="use indexed proof loops and compact showdown rankings")
     compilation.add_argument("--compact-lanes", dest="proof_compilation", action="store_const", const="--compact-lanes",
                              help="also share card reconstruction across proof lanes")
+    compilation.add_argument("--paired-windows", dest="proof_compilation", action="store_const", const="--paired-windows",
+                             help="also group proof arithmetic into two-bit windows")
     args = parser.parse_args()
     workspace = args.workspace.resolve()
     workspace.mkdir(mode=0o700, parents=True)

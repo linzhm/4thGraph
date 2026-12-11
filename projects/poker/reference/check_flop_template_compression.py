@@ -26,6 +26,11 @@ VERSION = PROJECT / "versions" / "tx-actions-v1"
 TEMPLATE = PROJECT / "forth" / "flop-template-compression.fth"
 RUN_COPIES = 36
 REPEAT = 256
+PAIRED_WINDOWS_LOCK = "paired-windows-lock.fth"
+
+
+def proof_repetitions(source):
+    return 128 if source is not None and source.name == PAIRED_WINDOWS_LOCK else REPEAT
 
 
 def archived_layout():
@@ -43,14 +48,14 @@ def archived_layout():
     return activate, states
 
 
-def pack_description(outputs, atom, runs=RUN_COPIES):
+def pack_description(outputs, atom, runs=RUN_COPIES, *, repetitions=REPEAT):
     game = outputs[0]
     offset = 8 + len(compact(len(game.script))) + STATE_START
     check(offset == 13, "unexpected state offset")
     zero_state = game.script[:STATE_START] + bytes(100) + game.script[STATE_END:]
     normalized = (replace(game, script=zero_state), *outputs[1:])
     serialized = b"".join(output.serialize() for output in normalized)
-    fragments = serialized.split(atom * REPEAT)
+    fragments = serialized.split(atom * repetitions)
     check(len(fragments) == runs + 1, ("expected one repeat node per joint multiplication", len(fragments)))
     return b"".join(struct.pack("<I", len(fragment)) + fragment for fragment in fragments)
 

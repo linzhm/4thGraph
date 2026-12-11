@@ -1,7 +1,7 @@
 REQUIRE BSV
 REQUIRE stdlib/secp256k1.fth
 REQUIRE reveal-loop-profile.fth
-REQUIRE reveal-indexed-multiply.fth
+REQUIRE reveal-paired-windows.fth
 
 bytes-param: reveal-context 32 ;
 bytes-param: reveal-key 33 ;
@@ -110,13 +110,19 @@ bytes-param: reveal-card-points 3328 ;
     bsv-empty op-2drop 5 script-append-repeated 3 script-restore-items ;
 
 : reveal-optimized-round ( script -- script )
-    reveal-indexed-loop? if reveal-indexed-bit else reveal-joint-table-bit then bsv-compact-stack ;
+    poker-proof-doublings 7 = if reveal-paired-step else
+        reveal-indexed-loop? if reveal-indexed-bit else reveal-joint-table-bit then
+    then bsv-compact-stack ;
 
 : reveal-joint ( script -- script )
-    bsv-optimize? if
-        reveal-indexed-loop? if reveal-joint-indexed else reveal-joint-compact then
+    poker-proof-doublings 7 = if
+        reveal-joint-paired
     else
-        reveal-joint-baseline
+        bsv-optimize? if
+            reveal-indexed-loop? if reveal-joint-indexed else reveal-joint-compact then
+        else
+            reveal-joint-baseline
+        then
     then ;
 
 : reveal-equals ( script -- script )

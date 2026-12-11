@@ -10,26 +10,37 @@ REQUIRE rebet-action.fth
 : turn-u32! ( value target -- ) { value target -- }
     value target turn-u16! value 16 rshift target 2 + turn-u16! ;
 
-: write-turn-proof-output ( waiting code size target -- ) { waiting code size target -- }
-    1000 target !
-    254 target 8 + c!
-    size 37 + target 9 + turn-u32!
-    36 target 13 + c!
-    waiting target 14 + 36 move
-    code target 50 + size move ;
+: turn-proof-body? ( size -- ok )
+    dup 253 37 - >= swap turn-script-limit 37 - < and ;
 
-: prepare-turn-sized ( request output first second -- size ) { request output first second | length -- }
-    first 65536 < second 65536 < or first 37 + turn-script-limit >= or second 37 + turn-script-limit >= or if 0 exit then
+: turn-proof-output-size ( body -- size )
+    dup 37 + 65536 < if 48 else 50 then + ;
+
+: write-turn-proof-output ( waiting code size target -- next ) { waiting code size target | script -- }
+    1000 target !
+    size 37 + 65536 < if
+        253 target 8 + c! size 37 + target 9 + turn-u16!
+        target 11 + to script
+    else
+        254 target 8 + c! size 37 + target 9 + turn-u32!
+        target 13 + to script
+    then
+    36 script c! waiting script 1+ 36 move
+    code script 37 + size move
+    script 37 + size + ;
+
+: prepare-turn-sized ( request output first second -- size ) { request output first second | length target -- }
+    first turn-proof-body? second turn-proof-body? and 0= if 0 exit then
     request turn-proof-head + first + second + memory-size > if 0 exit then
     output request turn-proof-head + first + second + < if 0 exit then
-    first second + 151 + to length
+    first turn-proof-output-size second turn-proof-output-size + 51 + to length
     output memory-size length - > if 0 exit then
     output length erase
     2 output c! 1 output 4 + c!
     request output 5 + 36 move
     4294967295 output 42 + turn-u32! 2 output 46 + c!
-    request 36 + request turn-proof-head + first output 47 + write-turn-proof-output
-    request 36 + request turn-proof-head + first + second output 97 + first + write-turn-proof-output
+    request 36 + request turn-proof-head + first output 47 + write-turn-proof-output to target
+    request 36 + request turn-proof-head + first + second target write-turn-proof-output drop
     length ;
 
 : prepare-turn-proofs ( request output -- size ) { request output -- }
