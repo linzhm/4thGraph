@@ -54,3 +54,18 @@ In this checkout run `python3 apps/poker/check_web.py 17869 --chromium /usr/bin/
 Select **Recheck seat status** in Poker. The page reads `entry-status` even after Lobby detach. While waiting, it shows “Checking seat status…” and hides the old registration and buy-in details. It compares only the public table ID, seat index, seat count, blinds and buy-in with the first pending receipt in this page. A missing or changed entry prompts you to check the lobby. Reloading starts a new comparison.
 
 Matching fields do not verify player identities, contact details, the roster digest or the contract manifest. This check does not register again, update addresses or reconnect peers.
+
+### Compare a new two-seat proposal
+
+On each Player, write `{"operation":"commit-table-v2","table":{…}}` to
+`/apps/poker/request` and read the same fid. Compare the returned
+`4thgraph.poker-room/2` schema and commitment. This local comparison neither
+authenticates players nor admits, seats or funds them. It leaves v1 unchanged.
+
+The preimage is ASCII `4thgraph.poker-room/2`, one NUL byte and compact JSON
+in [Table declaration order](src/table.rs). Use nonzero 32-byte lowercase hex
+for the fresh table ID, rules manifest SHA-256 and call Profile SHA-256,
+positive integer satoshi blinds in ascending order, and two distinct compressed
+secp256k1 action keys in lowercase hex, seat zero first. Verify the actual
+pins and key ownership separately. Do not include addresses or local route IDs.
+The test `ordered_table_only` fixes a public comparison vector.
