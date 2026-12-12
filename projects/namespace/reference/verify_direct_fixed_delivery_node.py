@@ -128,7 +128,8 @@ def allocate_path(rpc, address, policy, path, root, label, *, events, prefix="")
 
 
 def mine_auction(rpc, address, policy, allocated, root, label, *, opener, winner, initial_zone, final_zone,
-                 gate_height, events, prefix="", before_open=None, wasm_auction=None, participants=2):
+                 gate_height, events, prefix="", before_open=None, wasm_auction=None, participants=2,
+                 funding_vout=None):
     quotes = auction_quotes(policy, participants)
     leaders = [opener]
     if participants > 1:
@@ -138,7 +139,8 @@ def mine_auction(rpc, address, policy, allocated, root, label, *, opener, winner
         leaders.append(winner)
     if len(set(leaders)) != participants:
         raise ValueError("fixture auction requires distinct bidders")
-    funding_vout = len(label) + 1
+    if funding_vout is None:
+        funding_vout = len(label) + 1
     build_open = prepare_open if wasm_auction is None else wasm_auction.construct_open
     opening = build_open(
         policy, allocated.serialize(), 0, root.serialize(), funding_vout, bidder=opener,
@@ -220,7 +222,8 @@ class Delivery:
     settled: tx.Transaction
 
 
-def deliver_mo(rpc, version, *, winner_zone_root, events, wasm_auction=None, participants=2):
+def deliver_mo(rpc, version, *, winner_zone_root, events, wasm_auction=None, participants=2,
+               extra_funding=()):
     genesis = rpc("getblockhash", 0)
     profile = json.loads(PROFILE.read_bytes())
     if genesis != profile["chain_id"]:
@@ -240,7 +243,7 @@ def deliver_mo(rpc, version, *, winner_zone_root, events, wasm_auction=None, par
     if raw_block[80:81] != b"\x01":
         raise ValueError("expected a single coinbase transaction at height one")
     coinbase = tx.Transaction.parse(raw_block[81:])
-    root = fund_path(policy, path, coinbase, 0, "mo", participants=participants)
+    root = fund_path(policy, path, coinbase, 0, "mo", participants=participants, extra_funding=extra_funding)
     receipt = [confirm(rpc, address, "root", root, (coinbase,), events=events)]
     allocated, path_rows = allocate_path(rpc, address, policy, path, root, "mo", events=events)
     receipt.extend(path_rows)

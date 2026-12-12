@@ -1,5 +1,6 @@
 """Check direct Lease WASM construction against Python and native BSV."""
 
+from dataclasses import replace
 from decimal import Decimal
 from hashlib import sha256
 import json
@@ -123,6 +124,29 @@ class DirectLeaseWasmTest(unittest.TestCase):
                 actual = lease_state(policy, signed.outputs[0])
                 self.assertEqual((actual.round_id, actual.owner, actual.zone, actual.credits),
                                  (round_id, destination, next_zone, credits))
+
+    def test_release_returns_only_the_committed_free_and_preserves_intent_fields(self):
+        policy, previous, funding, owner, zone = self._fixture()
+        signed = self._parity(policy, previous, funding, 1, action="release",
+                              owner=owner, zone=zone, credits=TERM_FIXTURE, fee=5_000)
+        free = free_output(policy)
+        self.assertEqual(signed.outputs, (free,))
+
+        host = self.wasm.host
+        public = _key(6)[1]
+        candidate = replace(signed, inputs=tuple(replace(item, script=b"") for item in signed.inputs))
+        for outputs, key, status in (
+            ((replace(free, script=free.script + bytes((0x51,))),), public, "InvalidSuccessor"),
+            ((free, free), public, "InvalidSuccessor"),
+            ((free,), _key(8)[1], "InvalidAuthorization"),
+        ):
+            with self.subTest(outputs=len(outputs), owner=key.hex()):
+                altered = replace(candidate, outputs=outputs)
+                request = host.request(previous, altered, 0, "release", key) | {
+                    "previous_tx": previous.serialize().hex(), "funding_tx": funding.serialize().hex(),
+                    "min_fee_sats": 5_000, "max_fee_sats": 5_000,
+                }
+                self.assertEqual(host.call("prepare_spend", request)["status"], status)
 
     def test_prepared_approval_requires_the_current_fee_context(self):
         policy, previous, funding, owner, zone = self._fixture()

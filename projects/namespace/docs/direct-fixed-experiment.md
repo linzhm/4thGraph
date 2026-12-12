@@ -192,8 +192,8 @@ views for independent approval and replay.
 ### Build direct Lease witnesses with WASM
 
 The direct Lease package uses the role-03 locking bytes from the same
-Forth compilation as SETTLE. Its project ABI supports `update`,
-`transfer`, and `renew`. It accepts a frozen candidate, the actual
+Forth compilation as SETTLE. Its project ABI supports `update`, `transfer`,
+`renew` and owner-authorized `release`. It accepts a frozen candidate, the actual
 Lease and sponsor transactions, the current owner public key, and the
 approved fee range. The module derives the two outpoints from those
 transactions and checks the complete successor and payment outputs.
@@ -225,6 +225,29 @@ uv run --offline --no-project --python 3.13 --with-requirements tools/requiremen
 With the pinned chain-gang and Apple Container available, rerun the
 test with `YNS_TEST_DIRECT_LEASE_WASM_NODE=1` to sign, replay and mine a
 renewal on an isolated BSV node.
+
+### Release a Lease and open the next auction
+
+A RELEASE candidate spends output zero of the actual Lease and a distinct
+sponsor outpoint. The holder signs the candidate with ForkID ALL. The witness
+preserves the previous owner, Zone and term credits in its signed intent. The
+only output is the canonical Free committed by the Lease script. Sponsor
+funding pays the fee. The role-03 lock bytes are the same as before. A package
+from before RELEASE support can still construct UPDATE, TRANSFER and RENEW.
+
+Build the auction and Lease packages and approve their manifest digests
+independently of the transaction evidence. Use
+`projects/namespace/reference/verify_direct_fixed_release_node.py --help`
+for the fixture arguments. The runner uses both packages on one isolated BSV
+regtest node with test keys and the existing raised fixture limits. It checks
+that RELEASE consumes the old Lease and creates one confirmed Free, then that
+OPEN consumes this Free and SETTLE delivers a new round at the opening price.
+The evidence export includes the old settlement, released and redelivered
+views. The separate view file gives the YNS verifier its local approval
+inputs. This test covers an owner signature and a fixed settlement height.
+Public expiry recovery and the confirmation-relative auction window remain
+open. [YNS #16](https://github.com/linzhm/YNS/issues/16) ·
+[YNS #26](https://github.com/linzhm/YNS/issues/26)
 
 ### Mine an ordinary delegated child
 

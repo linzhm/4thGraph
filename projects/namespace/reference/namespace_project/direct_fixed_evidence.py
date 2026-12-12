@@ -9,12 +9,14 @@ SCHEMA = "fourthgraph.namespace.direct-fixed-evidence/1"
 VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-view/1"
 LIFECYCLE_SCHEMA = "fourthgraph.namespace.direct-fixed-lifecycle-evidence/1"
 LIFECYCLE_VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-lifecycle-view/1"
+RELEASE_SCHEMA = "fourthgraph.namespace.direct-fixed-release-evidence/1"
+RELEASE_VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-release-view/1"
 DELEGATION_SCHEMA = "fourthgraph.namespace.direct-fixed-delegation-evidence/1"
 DELEGATION_VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-delegation-view/1"
 SIGNED_DELEGATION_SCHEMA = "fourthgraph.namespace.direct-fixed-signed-delegation-evidence/1"
 SIGNED_DELEGATION_VIEW_SCHEMA = "fourthgraph.namespace.direct-fixed-signed-delegation-view/1"
 MAX_BYTES = 2 * 1024 * 1024
-MAX_DELEGATION_BYTES = 4 * 1024 * 1024
+MAX_EXTENDED_BYTES = 4 * 1024 * 1024
 MAX_BLOCKS = 64
 MAX_BLOCK_TRANSACTIONS = 32
 
@@ -119,8 +121,22 @@ def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=Non
         schema, view_schema = LIFECYCLE_SCHEMA, LIFECYCLE_VIEW_SCHEMA
         views["renewed"] = {"target": endpoint["block"], "height": endpoint["height"]}
     views["expiry"] = expiry
+    return _export_single(rpc, path, view_out, genesis, checkpoint, rows, events, views, schema, view_schema)
+
+
+def export_release(rpc, path, view_out, *, genesis, checkpoint, rows, events):
+    phases = {"settlement": "settle", "released": "release", "redelivered": "re_settle"}
+    steps = {row["operation"]: row for row in rows}
+    views = {phase: {"target": steps[name]["block"], "height": steps[name]["height"]}
+             for phase, name in phases.items()}
+    return _export_single(rpc, path, view_out, genesis, checkpoint, rows, events, views,
+                          RELEASE_SCHEMA, RELEASE_VIEW_SCHEMA, max_bytes=MAX_EXTENDED_BYTES)
+
+
+def _export_single(rpc, path, view_out, genesis, checkpoint, rows, events, views, schema, view_schema,
+                   *, max_bytes=MAX_BYTES):
     headers, counts, blocks = _evidence_blocks(rpc, checkpoint=checkpoint, rows=rows, events=events,
-                                               views=views, first_covered_height=settled["height"])
+                                               views=views, first_covered_height=views["settlement"]["height"])
     view = {
         "genesis": genesis,
         "checkpoint": checkpoint,
@@ -132,11 +148,11 @@ def export(rpc, path, *, genesis, checkpoint, rows, events, expiry, view_out=Non
     archive = {
         "schema": schema,
         **view,
-        "lease_outpoint": {"txid": endpoint["txid"], "vout": 0},
+        "lease_outpoint": {"txid": rows[-1]["txid"], "vout": 0},
         "events": events,
         "blocks": blocks,
     }
-    return _write_archive(path, view_out, archive, view, view_schema, MAX_BYTES)
+    return _write_archive(path, view_out, archive, view, view_schema, max_bytes)
 
 
 def export_delegation(rpc, path, view_out, *, genesis, checkpoint, rows, events, views, routes, zones,
@@ -151,4 +167,4 @@ def export_delegation(rpc, path, view_out, *, genesis, checkpoint, rows, events,
                            if signed else (DELEGATION_SCHEMA, DELEGATION_VIEW_SCHEMA))
     archive = {"schema": schema, **view, "routes": routes, "events": events,
                "blocks": blocks, "zones": zones}
-    return _write_archive(path, view_out, archive, view, view_schema, MAX_DELEGATION_BYTES)
+    return _write_archive(path, view_out, archive, view, view_schema, MAX_EXTENDED_BYTES)
