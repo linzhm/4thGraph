@@ -93,7 +93,7 @@ pub(crate) fn dispatch(
     request: Value,
     host: impl FnOnce(&Value) -> Result<Value, AppError>,
 ) -> Result<Value, AppError> {
-    if request["operation"] == "commit-table-v2" {
+    if matches!(request["operation"].as_str(), Some("commit-table-v2" | "prepare-call-v2")) {
         return table::commit(request);
     }
     if request["operation"] == "local-entry" {

@@ -103,7 +103,8 @@ MessageBox 与两个标准输入输出会话停止后，两个新 Launcher 分�
 `cryptography`。LEFT 和 RIGHT 分别指向两份独立、运行期间只读的目录，
 内含同一对当前构建的 Guest 以及对应的 `app.txt` 和 `call.txt`。隔离开发时，
 单独检出[选版器](https://github.com/linzhm/MOSAIC/tree/742da3f3c252a1433933a2d3ea58c8fd9beddb3c/mos/rust/apps/hosted-node/profiles/poker-two-seat)。
-在该副本中将 Profile 的 app.txt 内的 `guest-sha256` 设为 poker-app.wasm
+本次开发选版在 app.txt 设置 `operation=prepare-call-v2`，在 call.txt 设置
+`request=4thgraph.poker-call/1`。再将 app.txt 内的 `guest-sha256` 设为 poker-app.wasm
 的 SHA-256，再将 call.txt 的 `app-sha256` 设为更新后 app.txt 的 SHA-256。
 把两份描述文件复制到两端目录。运行
 `cargo build --manifest-path mos/rust/apps/hosted-node/Cargo.toml --features isolated-poker-selection`，
@@ -124,3 +125,28 @@ PYTHONPATH="$DRIVER/src:$DRIVER/projects/poker/host:$DRIVER/projects/poker/peer"
 此次仅由测试驱动将已核对的名单与桌提案对应。邀请和公开摘要均无法证明
 对端持有行动私钥。选版器只核对本地文件。本项没有提供 Node 主体、已受理
 调用、带注资出点的注册或牌局行动。
+
+### 为 MCAP-C02 准备 App 请求
+
+通过同一 Player 的私有 9P 请求文件写入
+`{"operation":"prepare-call-v2","table":{…},"initiator_seat":0}`，
+从同一 fid 读回。沿用上文的精确桌提案。发起席为 0 或 1。
+[候选编码](src/table.rs)返回小写十六进制的 `request_hex` 与
+`request_sha256`。摘要覆盖 55 个原始字节，不能对十六进制文本或 JSON 外层取摘要。
+
+| 偏移 | 内容 |
+| --- | --- |
+| 0–21 | ASCII `4thgraph.poker-call/1` 后接一个零字节 |
+| 22–53 | v2 桌摘要原始字节，已承诺按席位排列的两把行动公钥 |
+| 54 | 单字节发起席 |
+
+在上文命令末尾加 `--call-only` 可单测这条路径。卸载 Lobby 后，驱动在一端调用
+`propose`，另一端调用 `compare_incoming`。两端各自核对预期的对手行动公钥，
+由自己的 Player 计算请求字节。接收方根据自己所在席位推导发起席。测试在本地
+核对两个方向，验证错公钥、截断、追加、反转席位和换桌都被拒绝。
+
+这是隔离构建的 App 候选编码。测试没有发送 MCAP 报文。Node 仍需将这些字节与
+所选能力及代次、交付模式、App 和调用引用、新 InvocationRef、已认证的 Edge
+及端点绑定。在同一连接中核对私有主体、席位与公钥映射并执行 C07 后，方可
+向 Player 挂载对等资源。请求一致或邮箱公钥都无法证明上述关系。Guest 不接收
+主体资料、会话句柄或付款。

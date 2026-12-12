@@ -111,7 +111,8 @@ Use the Launcher, driver and MessageBox binaries above. Install Python
 directory (LEFT and RIGHT) with the same current guest pair and the matching
 `app.txt` and `call.txt`. For an isolated development build use a separate
 checkout of [the selector](https://github.com/linzhm/MOSAIC/tree/742da3f3c252a1433933a2d3ea58c8fd9beddb3c/mos/rust/apps/hosted-node/profiles/poker-two-seat).
-In that checkout set `guest-sha256` in the profile's app.txt to the SHA-256
+For this new development selection set `operation=prepare-call-v2` in app.txt
+and `request=4thgraph.poker-call/1` in call.txt. Then set `guest-sha256` in the profile's app.txt to the SHA-256
 of poker-app.wasm and `app-sha256` in call.txt to the SHA-256 of the updated
 app.txt. Copy those two descriptors to each directory. Build with
 `cargo build --manifest-path mos/rust/apps/hosted-node/Cargo.toml --features isolated-poker-selection`
@@ -136,3 +137,32 @@ Only the test driver pairs the reviewed roster with this proposal. Neither
 the invitation nor the public commitment proves the peer owns an action key.
 No Node principal, admitted Invocation, funded registration or action is
 provided by this check. The selector only checks local files.
+
+### Prepare the App request for MCAP-C02
+
+On the same private 9P Player request fid, write
+`{"operation":"prepare-call-v2","table":{…},"initiator_seat":0}` and read
+the response. Use the exact table above. Seat 0 or 1 identifies the caller.
+The [candidate codec](src/table.rs) returns lowercase `request_hex` and
+`request_sha256`. Hash the 55 raw bytes, never the hex or the JSON wrapper.
+
+| Offset | Bytes |
+| --- | --- |
+| 0–21 | ASCII `4thgraph.poker-call/1` and one NUL |
+| 22–53 | Raw v2 table commitment including the two ordered action keys |
+| 54 | Initiator seat as one byte |
+
+Append `--call-only` to the command above to focus on this path. After Lobby
+detach the local driver calls `propose` on one Player and `compare_incoming`
+on the other. Each checks its independently expected peer action key and
+computes the bytes on its own Player. The receiver derives the caller seat
+from its own seat. The test compares both directions locally and rejects a
+changed key, truncated or extended bytes, a reversed seat or another table.
+
+This is a proposed App encoding for an isolated build. No MCAP envelope is
+sent. The Node owner still needs to bind these bytes to the selected
+capability and generation, mode, App and call refs, fresh InvocationRef,
+authenticated Edge and endpoints. It must check the private principal to
+seat and key mapping on that same connection and enforce C07 before giving
+the Player a peer mount. Neither a matching request nor a mailbox key
+establishes this. No principal, session handle or payment enters the guest.
