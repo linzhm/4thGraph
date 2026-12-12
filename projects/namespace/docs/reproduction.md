@@ -1,8 +1,8 @@
 # Namespace build and replay
 
-The namespace project uses 4thGraph `5ab83547dbf0ff930943b916a921c0287ef5837a` to build Lease and paired-auction WASM bundles with `4thgraph.project-contract`. The ABI exposes `build_script_pubkey` and `build_script_sig`, with `script_pubkey` and `script_sig` results. It preserves the Lease expiry range check and binds preparation to the actual candidate and previous output. Wallet authorizations are provided externally; included keys are public fixture keys.
+Build the fixed-slot auction and Lease contracts, then replay allocation, bidding, settlement, and Lease owner operations. The reference builds both WASM bundles with 4thGraph `5ab83547dbf0ff930943b916a921c0287ef5837a`. The `4thgraph.project-contract` ABI exposes `build_script_pubkey` and `build_script_sig`, with `script_pubkey` and `script_sig` results. It applies the Lease expiry range check and prepares witnesses for the actual candidate and previous output. An external wallet supplies authorizations. The included keys are public fixtures.
 
-The builder stages the project sources in a temporary checkout of the pinned 4thGraph commit. It builds the Lease template first and binds its code to the paired-auction policy. Output directories must be new or contain the same built artifacts. [Fixture scope and provenance](migration.md).
+The builder stages the project sources in a temporary checkout of the pinned 4thGraph commit. It builds the Lease template first and binds its code to the paired-auction policy, so SETTLE delivers the expected Lease. Output directories must be new or contain the same built artifacts. [Fixture scope and provenance](migration.md)
 
 ## Build
 
@@ -15,9 +15,9 @@ python3 projects/namespace/reference/build.py --fourthgraph "$PWD" \
   "$PWD/workspace/namespace/paired-lease"
 ```
 
-The result reports the SHA-256 digest of each new manifest. The package records the Go version and source digests; a different Go version may change WASM and manifest bytes even when the Script is unchanged. Manifest approval is a caller decision; a digest freshly computed from an untrusted file does not establish approval.
+The result reports the SHA-256 digest of each new manifest. The package records the Go version and source digests. A different Go version may change WASM and manifest bytes while producing the same Script. Use the manifest the caller approved for the intended contract and record its digest for replay.
 
-This is a fixed-slot development fixture. It does not implement the full YNS namespace, prove current chain state, enforce a strict on-chain auction deadline or turn the historical node receipt into a new mined-node result. See the [migration scope](migration.md) and [YNS #42](https://github.com/linzhm/YNS/issues/42).
+These commands build the fixed-slot fixture and use its earliest settlement height. Use the archived replay to reproduce the earlier transaction bytes, the fresh regtest to mine new transactions, and the selected live chain view to determine current name state. The strict on-chain auction deadline and remaining YNS requirements are tracked separately. [Fixture scope](migration.md) · [YNS #42](https://github.com/linzhm/YNS/issues/42)
 
 ## Replay the archived auction
 
@@ -37,11 +37,11 @@ uv run --no-project --python 3.12 \
   --fixture-wallet > workspace/namespace/auction-replay.json
 ```
 
-The fixture wallet re-signs BID funding with public test keys. The replay independently checks supplied parent and transaction bytes, reproduces the policy witnesses and complete historical transaction bytes, rejects a different previous transaction, and runs chain-gang for every input at supplied heights. It is an offline check; receipt hashes and historical node evidence do not independently establish current chain state. The compiled code and published test parameters remain fixed-slot fixtures.
+The fixture wallet re-signs BID funding with public test keys. The offline replay matches the supplied parent and transaction bytes, reconstructs the policy witnesses and complete historical transaction bytes, and requires the recorded previous transaction. It runs chain-gang for every input at the supplied heights. For current chain state, use a selected chain view.
 
 ## Replay synthetic Lease transitions
 
-The checked-in synthetic fixture contains deterministic previously reconstructed transactions, not node confirmations. This test reconstructs `update`, `transfer` and `renew` using the project ABI and compares full transaction and witness bytes; it also tests invalid expiry, parameter, authorization, owner, candidate and successor cases.
+Replay `update`, `transfer` and `renew` with the project ABI and reproduce the full transaction and witness bytes from the deterministic fixture. The replay covers invalid expiry, parameter, authorization, owner, candidate, and successor cases. To exercise node confirmation, use the funded regtest below.
 
 ```sh
 lease="$PWD/workspace/namespace/lease"
@@ -56,7 +56,7 @@ uv run --no-project --python 3.12 \
 
 ## Root, auction and Lease regression fixtures
 
-The offline suite rebuilds 33 reference transactions, checks their Script verdicts and compares full transaction bytes against fixed baseline digests. It includes the late-renewal boundary where the native Script accepts the transaction but the host rule rejects it. It does not establish block inclusion.
+The offline suite reconstructs 33 reference transactions and matches their Script outcomes and full transaction bytes against the fixed baselines. At the late-renewal boundary, native Script accepts the transaction and the host rule rejects it. Use the funded regtest for block inclusion.
 
 ```sh
 uv run --no-project --python 3.12 \
@@ -77,7 +77,7 @@ python3 projects/namespace/reference/verify_node.py \
   > workspace/namespace/node-verify.json
 ```
 
-The optional `--lease-replay` adds the three synthetic Lease transitions; omit it to check the archived auction only. This verifies input Scripts against the supplied prevouts. It does not query actual UTXOs or establish new mining, chain inclusion, finality, or currentness. The node uses the increased script-validation duration declared in the runner; an initial run with the node's default 3 ms limit timed out on the large policy inputs.
+The optional `--lease-replay` adds the three synthetic Lease transitions to the archived auction. This run measures input Script execution against the supplied prevouts. Actual UTXO status, new mining, inclusion, finality, and currentness come from node runs with chain state. The runner increases the script-validation duration because the node's default 3 ms limit timed out on the large policy inputs.
 
 ## Fresh funded regtest lifecycle
 
@@ -96,7 +96,7 @@ uv run --no-project --python 3.12 \
   > workspace/namespace/regtest.json
 ```
 
-The fixture checks Root, allocation, OPEN, two BID transactions, SETTLE, update, transfer, renew, plus mutated-output and signature rejection cases. A late renewal is deliberately mined at expiry: the node accepts it and the reference application rejects it based on confirmation height. This shows the current Script does not enforce a strict renewal deadline. The run is bounded to this fixed regtest policy; it does not establish production wallet integration or full YNS acceptance.
+The fixture covers Root, allocation, OPEN, two BID transactions, SETTLE, update, transfer, and renew. It also tests rejection when outputs or signatures differ from those required by the contract. The runner mines a late renewal at expiry. The node accepts that transaction, and the reference application applies its deadline based on the confirmation height and rejects the renewal. These results apply to the fixed regtest policy. Production wallet integration and full YNS acceptance remain separate work.
 
 ## Python integration
 
@@ -104,4 +104,4 @@ Add this checkout's `projects/namespace/reference` to the Python module search p
 
 `namespace_project.contracts.NamespaceContracts` accepts independently approved pair and Lease manifest paths and SHA-256 digests, plus the chosen Root program and Lease template. It validates that both packages agree with those templates and their fixed policy. Use its lock, recognize, prepare and spend methods on the same unsigned transaction candidate. Its funding signer receives `(parent, candidate, input_index, digest)` and returns a complete scriptSig; the Lease owner signer receives the same arguments and returns DER signature plus `0x41`. Root OPEN similarly receives a funding callback. Callers inspect the candidate and approve signing; private keys are not supplied to the namespace library.
 
-These APIs construct transactions; Script execution and chain inclusion are separate checks. Supply an independent verification callback where available, and verify inclusion and currentness against the selected chain view. The fixture signers under `namespace_project._fixture` use public test keys only.
+Use these APIs to construct transactions. Supply an independent Script verification callback where available, then check inclusion and currentness against the selected chain view. The fixture signers under `namespace_project._fixture` use public test keys only.
