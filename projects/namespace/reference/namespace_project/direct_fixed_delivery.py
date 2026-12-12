@@ -50,17 +50,21 @@ class PreparedOpen(PreparedSpend):
     opening_table: bytes
 
 
-def _previous_transactions(previous_raw, funding_raw, funding_vout):
-    if any(type(raw) is not bytes or not 0 < len(raw) <= MAX_RAW_BYTES
-           for raw in (previous_raw, funding_raw)):
-        raise ValueError("bounded actual previous and funding transaction bytes are required")
-    previous, funding = tx.Transaction.parse(previous_raw), tx.Transaction.parse(funding_raw)
+def _funding_output(funding, funding_vout):
     if type(funding_vout) is not int or not 0 <= funding_vout < len(funding.outputs):
         raise ValueError("invalid funding output index")
     sponsor = funding.outputs[funding_vout]
     if sponsor.value > tx.MAX_MONEY - RESERVE:
         raise ValueError("the selected inputs exceed the money range")
-    return previous, funding, sponsor
+    return sponsor
+
+
+def _previous_transactions(previous_raw, funding_raw, funding_vout):
+    if any(type(raw) is not bytes or not 0 < len(raw) <= MAX_RAW_BYTES
+           for raw in (previous_raw, funding_raw)):
+        raise ValueError("bounded actual previous and funding transaction bytes are required")
+    previous, funding = tx.Transaction.parse(previous_raw), tx.Transaction.parse(funding_raw)
+    return previous, funding, _funding_output(funding, funding_vout)
 
 
 def _fee(value, min_fee_sats, max_fee_sats):

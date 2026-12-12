@@ -7,7 +7,7 @@ import unittest
 
 from namespace_project.direct_fixed_bid import SIGHASH, payments, script, tx
 from namespace_project.direct_fixed_delivery import free_output, prepare_open, prepare_settle
-from namespace_project.direct_fixed_lease import lease_candidate, lease_state, prepare_lease
+from namespace_project.direct_fixed_lease import lease_candidate, lease_candidate_from_prevout, lease_state, prepare_lease
 from namespace_project.direct_fixed_source import GENERATOR, RESERVE, TERM_FIXTURE, compile_source
 
 
@@ -56,6 +56,11 @@ class DirectFixedLeaseTest(unittest.TestCase):
                 self.assertEqual(candidate, lease_candidate(
                     self.policy, self.lease.serialize(), self.funding.serialize(), vout, **fields,
                 ))
+                from_prevout = lease_candidate_from_prevout(
+                    self.policy, self.lease.txid_wire(), 0, self.lease.outputs[0],
+                    self.funding.serialize(), vout, **fields,
+                )
+                self.assertEqual(from_prevout.serialize(), candidate.serialize())
                 self.assertEqual(candidate.inputs, (tx.Input(self.lease.txid_wire(), 0),
                                                      tx.Input(self.funding.txid_wire(), vout)))
                 self.assertEqual((candidate.version, candidate.locktime, prepared.fee_sats), (2, 0, 5_000))
@@ -65,6 +70,22 @@ class DirectFixedLeaseTest(unittest.TestCase):
                 state = lease_state(self.policy, candidate.outputs[0])
                 self.assertEqual((state.round_id, state.owner, state.zone, state.credits),
                                  (original.round_id, owner, zone, credits))
+
+    def test_prevout_reconstruction_requires_exact_lease_shape_and_funding(self):
+        params = dict(lease_txid=self.lease.txid_wire(), lease_vout=0, lease_output=self.lease.outputs[0],
+                      funding_raw=self.funding.serialize(), funding_vout=1, action="update",
+                      owner=self.owner, zone=b"\x44" * 32, credits=TERM_FIXTURE)
+        cases = (
+            ({"lease_txid": bytes(31)}, "transaction ID"),
+            ({"lease_vout": 1}, "output zero"),
+            ({"lease_output": free_output(self.policy)}, "approved direct Lease"),
+            ({"funding_raw": b""}, "bounded actual funding"),
+            ({"funding_vout": 3}, "funding output index"),
+            ({"funding_raw": self.lease.serialize(), "funding_vout": 0}, "funding cannot repeat"),
+        )
+        for overrides, error in cases:
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, error):
+                lease_candidate_from_prevout(self.policy, **(params | overrides))
 
     def test_assemble_binds_both_signers_to_the_same_unsigned_transaction(self):
         prepared = self.prepare()
