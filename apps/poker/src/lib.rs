@@ -1,8 +1,5 @@
 //! Local Poker and Poker Lobby guests for the MOSAIC WASI HTTP host.
 
-#[cfg(feature = "peer-observation")]
-mod observation;
-
 #[cfg(target_arch = "wasm32")]
 mod assets;
 #[cfg(feature = "poker")]
