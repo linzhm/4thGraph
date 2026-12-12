@@ -70,10 +70,12 @@ def validate_room_terms(terms):
 
 def confirm_room(mesh, terms, contract, console):
     order = terms["seat_order"]
-    require([invite["seat"] for invite in mesh.invites] == order and mesh.seat in order and
-            set(mesh.peers) == set(order) - {mesh.seat}, "room requires every invited peer connection")
+    mesh.ready_peers()
+    roster = mesh.public_roster()
+    require([peer["seat"] for peer in roster] == order and list(mesh.seat_order) == order,
+            "room requires the invited seat order")
     require(contract.identity == terms["poker_contract"], "room Poker package identity mismatch")
-    setup = {"terms": terms, "roster": mesh.public_roster()}
+    setup = {"terms": terms, "roster": roster}
     commitment = sha256(encode(setup)).hexdigest()
     mesh.agree("room_terms", commitment)
     console.confirm_room(setup, commitment)

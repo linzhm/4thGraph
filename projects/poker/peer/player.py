@@ -57,9 +57,9 @@ def log(event, **data):
 
 
 def agree_invite(mesh, chain, *, profile=LEGACY_PROFILE, contract=None, room_commitment=None):
-    roster = [{"identity_key": invite["identity"], "payout_script": payee(invite["identity"]).hex()}
-              for invite in mesh.invites]
-    seats = [item["seat"] for item in mesh.invites]
+    roster = [{"identity_key": peer["identity_key"], "payout_script": payee(peer["identity_key"]).hex()}
+              for peer in mesh.public_roster()]
+    seats = list(mesh.seat_order)
     terms = {"profile": profile, "player_count": len(roster), "seat_order": seats,
              "roster": roster, "funding_source": chain.source.txid()}
     if contract is not None:
@@ -69,14 +69,11 @@ def agree_invite(mesh, chain, *, profile=LEGACY_PROFILE, contract=None, room_com
                    "funding_source": terms["funding_source"]}
         mesh.agree("room_handoff", handoff)
         terms.update(handoff)
-    table = sha256(encode({"terms": terms, "invites": mesh.invites})).hexdigest()
     # Seat 0 initiates the invitation. Every other peer verifies and confirms the exact ordered roster.
-    expected = {**terms, "table": table}
+    expected = {**terms, "table": mesh.table_commitment(terms)}
     invite = mesh.broadcast("direct_table_invitation", 0, expected)
     require(invite == expected, "invitation differs from the pinned table")
     mesh.agree("seat_confirmation", sha256(encode(invite)).hexdigest())
-    log("seated", table=table, player_count=terms["player_count"], seat_order=seats,
-        peer_count=len(mesh.peers), tls="1.3", identity=roster[mesh.seat]["identity_key"])
     return invite
 
 
@@ -117,7 +114,7 @@ def shuffle(mesh, crypto, chain, directory, invite, package, cli):
 
 
 def activate(mesh, chain, crypto, fund, compiled):
-    seats = len(mesh.invites)
+    seats = len(mesh.seat_order)
     draft = Transaction((Input(fund.txid_wire(), 0),), (Output(fund.outputs[0].value, compiled.activation),))
     mesh.agree("activation_candidate", draft.txid())
     own = signed_push(crypto, preimage_all(draft, 0, fund.outputs[0].value, fund.outputs[0].script)).hex()
@@ -142,7 +139,7 @@ def private_deal(mesh, crypto, game):
                 all(share["sender"] == sender for share in item["shares"]), "private packet does not match its channel")
         packets.extend(item["shares"])
     result = crypto.ask("receive_holes", outpoint=selected, packets=packets)
-    require(result == {"verified_hole_cards": 2, "received_private_shares": 2 * len(mesh.peers)},
+    require(result == {"verified_hole_cards": 2, "received_private_shares": 2 * (len(mesh.seat_order) - 1)},
             "incomplete local private deal")
     mesh.agree("deal_complete", selected)
     log("private_deal_verified", **result, outpoint=game.outpoint.text())
@@ -365,7 +362,8 @@ def main():
         if room is not None:
             receipt = confirm_room(mesh, room, contract, console)
             (directory / "room-ready.json").write_bytes(encode(receipt) + b"\n")
-            log("room_confirmed", commitment=receipt["commitment"], player_count=args.seats, peer_count=len(mesh.peers))
+            log("room_confirmed", commitment=receipt["commitment"], player_count=args.seats,
+                peer_count=len(mesh.seat_order) - 1)
             if hosted is None:
                 console.say(f"Room confirmed by all {args.seats} seats | Testnet hand pending")
                 return
@@ -375,6 +373,8 @@ def main():
             chain = FixtureChain(json.loads(args.fixture.read_bytes()), args.seats)
         terms = {"contract": contract.identity} if contract else {}
         invite = agree_invite(mesh, chain, profile=args.profile, room_commitment=room_commitment, **terms)
+        log("seated", table=invite["table"], player_count=invite["player_count"], seat_order=invite["seat_order"],
+            peer_count=len(mesh.seat_order) - 1, tls="1.3", identity=invite["roster"][mesh.seat]["identity_key"])
         if console is not None:
             console.say("Verifying the shuffle and preparing the funded hand")
         fund, compiled = shuffle(mesh, crypto, chain, directory, invite, args.package, args.cli)

@@ -9,11 +9,10 @@ from shutil import copyfile
 import socket
 import subprocess
 import sys
-from types import SimpleNamespace
 
 from check_demo import SeatTerminal, public_events
 from mesh import encode
-from room import confirm_room, read_room
+from room import read_room
 
 
 HERE = Path(__file__).resolve().parent
@@ -119,18 +118,6 @@ def main():
     assert failed.returncode != 0 and "unsupported room terms, network, rules or contract" in failed.stderr
     assert not list((table / "invitations").iterdir()) and not public_events(table, 0)
     print("unsupported contract version: rejected before inviting peers")
-
-    terms = read_room(args.output / "confirmed-6/room.json")
-    mesh = SimpleNamespace(seat=0, invites=[{"seat": index} for index in range(6)],
-                           peers={peer: None for peer in range(1, 5)})
-    try:
-        confirm_room(mesh, terms, None, None)
-    except ValueError as error:
-        assert "every invited peer connection" in str(error)
-    else:
-        raise AssertionError("a missing authenticated link did not stop room confirmation")
-    print("missing six-seat link: rejected before any confirmation exchange")
-
 
 if __name__ == "__main__":
     main()

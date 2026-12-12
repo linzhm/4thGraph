@@ -17,8 +17,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from peer_exchange import PeerExchange, SEATS
 
-SEATS = 6
 MAX_FRAME = 24 * 1024 * 1024
 TIMEOUT = 120
 LOOPBACK = "127.0.0.1"
@@ -142,9 +142,9 @@ def _dial(endpoint, local):
             sleep(0.05)
 
 
-class Mesh:
+class Mesh(PeerExchange):
     def __init__(self, seat, seats, directory, public, identity, endpoint=None, console=None):
-        self.seat = seat
+        super().__init__(seat, seats)
         self.peers = {}
         pem, cert_path, key_path = _certificate(seat, directory)
         with socket.socket() as listener:
@@ -209,13 +209,21 @@ class Mesh:
             self.peers[peer] = conn
 
     def close(self):
-        for conn in self.peers.values():
+        peers = self.peers
+        self.peers = {}
+        for conn in peers.values():
             conn.close()
+
+    def connected_seats(self):
+        return self.peers.keys()
 
     def public_roster(self):
         return [{"seat": invite["seat"], "endpoint": "{}:{}".format(*_endpoint(invite)),
                  "identity_key": invite["identity"], "certificate_sha256": _fingerprint(invite)}
                 for invite in self.invites]
+
+    def table_commitment(self, terms):
+        return sha256(encode({"terms": terms, "invites": self.invites})).hexdigest()
 
     def send(self, peer, kind, value):
         data = encode([kind, value])
@@ -240,25 +248,3 @@ class Mesh:
         entry, value = json.loads(data)
         require(entry == kind, f"unexpected message from seat {peer}: expected {kind}")
         return value
-
-    def exchange(self, kind, value_for):
-        messages = {}
-        for peer in sorted(self.peers):
-            if self.seat < peer:
-                self.send(peer, kind, value_for(peer))
-                messages[peer] = self.receive(peer, kind)
-            else:
-                messages[peer] = self.receive(peer, kind)
-                self.send(peer, kind, value_for(peer))
-        return messages
-
-    def broadcast(self, kind, sender, value=None):
-        if sender != self.seat:
-            return self.receive(sender, kind)
-        for peer in self.peers:
-            self.send(peer, kind, value)
-        return value
-
-    def agree(self, kind, value):
-        require(all(item == value for item in self.exchange(kind, lambda _: value).values()),
-                f"peers disagree on {kind}")

@@ -17,6 +17,16 @@ Poker Room 是玩家本地的应用入口。持有密钥和未公开牌料的是
 3. 两端比对席位顺序、房规、网络及检查点、合约清单摘要和观战设置。只有这些内容一致时，两端才会出现相同的 `confirm <摘要>`。每席在自己的终端输入该确认。
 4. 两席分别在本地 `/apps/poker/request` 调用 `continue-room`，传入同一个确认摘要和合约清单摘要。
 
+## 组局与玩家直连
+
+任何人都可以运行 Pokerroom 组局服务。应用可以通过已获准的 MCAP 邀请找到房间，并用 MessageBox 收发邀请、报名和建立直连所需的最少公开引用。邀请码和报名回件不授予对等身份或出资权限。普通远端 MCAP 调用仍按现有准入和资金规则执行。
+
+玩家各自通过 MOSAIC 核验对手，再确认同一份 Poker 规则、WASM 合约清单和有序席位表。开局前，每席都要确认与其余各席的直连。玩家加入并连通后，组局服务就可以离线。私发份额、出招、签名和结算由玩家及其本地能力处理。 [Poker #407](https://github.com/linzhm/4thGraph/issues/407) · [MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330)
+
+本地玩家现在共用一套按席位顺序收发的实现。房间确认、确认后续接以及牌局消息，每轮都先检查本桌所有预定连接。CLI 仍使用原先的固定证书 TLS 适配器，房间摘要和邀请编码保持原样。可用 `PYTHONPATH=src python3 projects/poker/peer/check_peer_exchange.py` 运行定向检查。
+
+普通 MOSAIC 路径需要由 Node 持有的已认证会话、本机获准的 Poker Profile，以及由 Launcher 交给应用私有 Plan 9 名空间的绑定收发能力。当前 v1 夹具回执承诺实际端点和 TLS 证书字段。应用接入 MOSAIC 前，仍需确定已认证绑定在回执中的表示。本机 HTTP 回调、保存的房间回执和 MessageBox 报名回件都无法提供该绑定。 [已发布的 Poker 宿主](https://github.com/linzhm/MOSAIC/blob/ecc5a94fbe463d79f9c84fc6c73ebd4604b210da/mos/rust/apps/poker-9p/src/main.rs#L123-L149) · [#330](https://github.com/linzhm/MOSAIC/issues/330)
+
 ## 只读观战
 
 房间默认关闭观战。建房时可用 `demo.py room-create --allow-viewers`，或在 Room App 的 `create-invite` 请求里传 `"allow_viewers": true`。设置写入双方确认的摘要，两席的设置必须一致。
