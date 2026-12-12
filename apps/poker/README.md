@@ -69,3 +69,37 @@ positive integer satoshi blinds in ascending order, and two distinct compressed
 secp256k1 action keys in lowercase hex, seat zero first. Verify the actual
 pins and key ownership separately. Do not include addresses or local route IDs.
 The test `ordered_table_only` fixes a public comparison vector.
+
+### Two independent Launcher entries
+
+Use the MessageBox dependencies and separate driver checkout from the local
+web check above. Build the web host from MOSAIC `feat/launcher` at
+`1a04cb7552928daa5c214aca4bac316ed5ef266b`. Set DRIVER to the absolute path
+of that 4thGraph driver checkout at `177c7034`. Use absolute paths for the
+binaries and current guest directory. From this repository root run with
+Playwright and Chromium installed in the driver environment.
+
+```sh
+PYTHONPATH="$DRIVER/src:$DRIVER/projects/poker/host:$DRIVER/projects/poker/peer" \
+  python3 apps/poker/check_pending_pair.py "$server" "$mailbox_helper" "$signer" \
+  "$HOST" "$GUESTS" "$DRIVER/workspace/poker-apps/contract" --chromium /usr/bin/chromium
+```
+
+The driver runs the original loopback registration and 9P checks with fresh
+test identities and synthetic contact references. Once MessageBox and both
+stdio sessions stop, two new Launcher processes load their respective local
+records. Separate mobile browser contexts open Home → Poker Lobby → Join.
+Both must report the same advertised table and terms, with distinct pending
+seat indices. Both recheck their receipts after both Lobbies detach.
+
+This covers the pending handoff only. The listing ID is local to matchmaking.
+The v2 comparison above uses a separate proposal. Authenticated seat binding,
+a funded hand, live actions and Player settlement remain open under
+[#407](https://github.com/linzhm/4thGraph/issues/407) and
+[MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330).
+
+This acceptance check is based on the 4thGraph dev guests. The MOSAIC dependency
+is the Launcher revision above, not the MOSAIC dev branch. No experimental
+stream adapter or peer observation build is needed. The two-owner observation
+[experiment](https://github.com/linzhm/MOSAIC/issues/357#issuecomment-7657878468)
+is separate evidence and does not grant either pending Player a session.
