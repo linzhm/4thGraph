@@ -148,6 +148,20 @@ fn invoke(input: IncomingRequest) -> Result<Value, AppError> {
         .consume()
         .map_err(|_| AppError::request("missing JSON body"))?;
     let request = read_json(body)?;
+    #[cfg(feature = "peer-observation")]
+    if request["operation"] == "observe-local-peer" {
+        let mut table = request;
+        table["operation"] = json!("commit-table-v2");
+        let summary = crate::poker::dispatch(table, |_| Err(AppError::host("no callback")))?;
+        crate::observation::observe(
+            summary["commitment"]
+                .as_str()
+                .ok_or_else(|| AppError::host("missing scope"))?,
+            std::io::stdin().lock(),
+            std::io::stdout().lock(),
+        )?;
+        return Ok(summary);
+    }
     if request["operation"] == "web-asset" {
         return crate::assets::asset(&request);
     }

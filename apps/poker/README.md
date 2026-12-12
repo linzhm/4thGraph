@@ -97,3 +97,27 @@ The v2 comparison above uses a separate proposal. Authenticated seat binding,
 a funded hand, live actions and Player settlement remain open under
 [#407](https://github.com/linzhm/4thGraph/issues/407) and
 [MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330).
+
+### Private Player observation (optional)
+
+```sh
+cargo test --locked --offline --manifest-path apps/poker/Cargo.toml --features lobby,peer-observation
+cargo build --locked --offline --release --target wasm32-wasip2 --manifest-path apps/poker/Cargo.toml --no-default-features --features peer-observation
+```
+
+This opt-in Player component needs a trusted local owner with private, bounded
+WASI streams for one invocation. Never inherit a terminal or give these streams
+to the Lobby. Only the owner should submit `observe-local-peer` with the same
+`table` fields as `commit-table-v2`. Keep this operation off browser routes.
+The ordinary web host supplies no such streams.
+
+The guest recomputes the commitment and reads exactly one compressed 33-byte
+secp256k1 endpoint followed by EOF on stdin. It writes the raw 32-byte
+[scoped endpoint label](https://github.com/linzhm/MOSAIC/blob/eac5510b7584555530d37b378d0b1794b6d51709/mos/rust/apps/hosted-node/src/mchp_route.rs#L144-L178)
+on stdout using the commitment bytes as scope. The HTTP result contains only
+the usual table summary. The owner must check success, output length and the
+label against the same active route before discarding both streams.
+
+The test vector covers encoding and malformed inputs. A matching label shows
+which endpoint bytes reached the guest. It confers no identity-to-seat binding,
+MCAP admission, access to remote traffic, signing permission or funding.

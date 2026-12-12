@@ -91,3 +91,23 @@ MessageBox 与两个标准输入输出会话停止后，两个新 Launcher 分�
 已认证的席位绑定、入资、真实行动和各 Player 结算仍由
 [#407](https://github.com/linzhm/4thGraph/issues/407) 与
 [MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330) 跟踪。
+
+### Player 私有输入输出核对（可选）
+
+```sh
+cargo test --locked --offline --manifest-path apps/poker/Cargo.toml --features lobby,peer-observation
+cargo build --locked --offline --release --target wasm32-wasip2 --manifest-path apps/poker/Cargo.toml --no-default-features --features peer-observation
+```
+
+仅受信的本地宿主可为这次调用提供有界的私有 WASI 输入输出。不要继承终端，
+也不要把输入输出交给大厅。宿主使用 `commit-table-v2` 相同的 `table` 字段
+调用 `observe-local-peer`。该操作不应向浏览器开放。普通网页宿主没有这些输入输出。
+
+Guest 重新计算桌摘要，从标准输入读取一把 33 字节压缩 secp256k1 端点公钥并检查
+文件结束。它以桌摘要原始字节为作用域，按
+[MOSAIC 端点指纹算法](https://github.com/linzhm/MOSAIC/blob/eac5510b7584555530d37b378d0b1794b6d51709/mos/rust/apps/hosted-node/src/mchp_route.rs#L144-L178)
+向标准输出写入 32 字节原始结果。HTTP 只返回原有桌摘要。宿主须核对调用成功、
+输出长度及同一活动路由的指纹，随后释放本次私有输入输出。
+
+测试向量覆盖编码和错误输入。指纹匹配只能确认 Guest 收到了对应端点资料，
+不能证明身份与席位绑定，也不授予 MCAP 准入、远程收发、签名或资金权限。

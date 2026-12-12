@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 default = ["poker"]
 poker = ["dep:sha2", "dep:k256"]
 lobby = ["dep:sha2"]
+peer-observation = ["poker"]
 
 [dependencies]
 k256 = { version = "0.13.4", optional = true, default-features = false, features = ["arithmetic"] }
