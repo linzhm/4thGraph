@@ -269,6 +269,18 @@ The indexed setup and inverse scaling enlarge the literal fragments in the showd
 
 The comparison validates all 50 accepted and 13 rejected cases against the previous fixture. Every accepted public-card and hole-card proof bundle is byte-identical. The board, hole cards, seat payments, fees and negative verdicts match. The indexed standalone reveal harness also accepts the same proof vectors and rejects the same mutations. Arithmetic checks compare 57 combinations with independent affine secp256k1 arithmetic, including equal and opposite bases, infinity, high scalar bits and caller stack preservation. [Indexed receipt and comparison](indexed-showdown.json) · [Indexed transactions and parents](indexed-showdown.raw.json.gz)
 
+### Measure fees from the archived transactions
+
+From the repository root, select one accepted terminal case. The reader follows its actual input outpoints through the recorded spends, includes Fund and any proof preparation consumed by the path, and reports the size of the excluded fixture input parents separately. It checks serialized sizes, transaction IDs, outpoints and fees against the receipt. The result records the fixture fees and a separate estimate rounded up per transaction at the given rate.
+
+```sh
+PYTHONPATH=src python3 projects/poker/reference/measure_archived_fees.py \
+  projects/poker/versions/tx-actions-v1/indexed-showdown.json \
+  --terminal check-through/settlement --sat-per-kb 100 --usd-per-bsv 15
+```
+
+The ordinary path is 33 transactions, 10,685,787 bytes and an estimate of 1,068,593 sat ($0.16028895). Use `--terminal all-in/settlement` for the 19-transaction path. These are estimates from an offline archive. Wallet preparation, capital and venue policy are outside this estimate.
+
 ## Standalone CHECKSIG reveal client
 
 The [Forth WASM client](../../forth/reveal-checksig-action.fth) takes the original 33-byte token and 98-byte DLEQ proof. It decodes the Arkworks points, checks both proof equations, and computes the point coordinates and multiplication packets used by the [BSV Script lock](../../forth/reveal-checksig-deferred.fth). The lock generates the DER signatures it checks. Two signatures with different fixed nonces bind the supplied digest to the spend and rule out the sign ambiguity of a single signature. The Poker authorization signatures and the funded street transitions live in the existing game contracts.
