@@ -51,6 +51,6 @@ export function felt(n,phase='',mini=false,pot=0) {
     ${t('底池','Pot')} · ${hand?sat(pot):'—'}`}</div>
   ${Array.from({length:n},(_,i)=>`<div class="seat s${i} ${i===1&&phase==='lost'?'lost':''}">
     <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="11" r="6"/><path d="M5 28a11 10 0 0 1 22 0Z"/></svg>
-    ${mini?'':`<span>${!i?t('我','You'):i===1&&phase==='lost'?t('掉线','Offline'):phase?'P'+(i+1):t('未连接','Offline')}</span>`}</div>`).join('')}
+    ${mini?'':`<span>${!i?t('我','You'):i===1&&phase==='lost'?t('掉线','Offline'):phase?'P'+(i+1):t('待认证','Pending')}</span>`}</div>`).join('')}
   ${hand?'<div class="hole cards">'+cards(['A♠','K♥'])+'</div>':''}</div>`
 }
