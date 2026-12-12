@@ -72,8 +72,21 @@ def check(args, root):
 
     with ExitStack() as stack:
         apps = [stack.enter_context(open_player(i)) for i in range(2)]
-        tests.assertNotEqual(apps[0].process.pid, apps[1].process.pid)
-        print("Both pending Players compared the same proposal after Lobby detach", flush=True)
+        tests.assertNotEqual(apps[0].app.process.pid, apps[1].app.process.pid)
+        # Compare bytes locally. No peer transport or call authorization.
+        for seat in range(2):
+            caller, receiver = apps[seat], apps[1 - seat]
+            raw = caller.propose(peer_action_key=keys[1 - seat])
+            receiver.compare_incoming(raw, peer_action_key=keys[seat])
+            with tests.assertRaisesRegex(ValueError, "different expected peer action key"):
+                receiver.compare_incoming(raw, peer_action_key=keys[1 - seat])
+            for bad in (raw[:-1], raw + b"\\0", raw[:-1] + bytes([1 - seat]),
+                        raw[:-2] + bytes([raw[-2] ^ 1, seat])):
+                with tests.assertRaisesRegex(ValueError, "different incoming call request"):
+                    receiver.compare_incoming(bad, peer_action_key=keys[seat])
+        print("Both caller directions matched. Rejected wrong peer key, length, seat and table.")
+    if args.call_only:
+        return
 
     for error, change in [
         ("different local action key", dict(table=dict(table, action_keys=keys[::-1]))),
@@ -93,5 +106,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("server", "helper", "signer", "host", "left", "right", "package", "inspector"):
         parser.add_argument(arg, type=Path)
+    parser.add_argument("--call-only", action="store_true", help="skip separate roster mismatch tests")
     with TemporaryDirectory() as directory:
         check(parser.parse_args(), Path(directory))
