@@ -2,9 +2,27 @@
 
 [English](README.md) · [4thGraph](../README.zh-CN.md) · [架构](architecture.zh-CN.md) · [Forth 基线](language/README.md)
 
-4thGraph 把 **Forth 规则、UTXO 交易计划和验证策略**放在一条构建流程里。开发者声明状态怎样推进、谁必须授权、哪些阶段可以独立提交。工具链据此生成锁与交易计划，再用可复放的交易数据衡量构建结果。
+`4thg` 是 4thGraph 的编译器和命令行工具，用 Forth 开发 BSV 智能合约。它把花费条件编译成 Bitcoin Script，并规划合约状态如何随交易推进。受支持的 Forth 代码也可编译成 WebAssembly，供钱包和应用接入。[安装 4thg](install.zh-CN.md) · [接入 Script 和 WASM](project-contracts.zh-CN.md)
 
-[为什么选 Forth](#why-forth) · [CPN 交易计划](#cpn) · [验证编译与递归证明](#verification) · [自动构建和测量](#build-and-measure) · [文档索引](#documentation-index)
+[构建并运行合约](#build-a-contract) · [为什么选 Forth](#why-forth) · [规划交易步骤](#cpn) · [花费条件与证明](#verification) · [复放和测量](#build-and-measure) · [文档索引](#documentation-index)
+
+<a name="build-a-contract"></a>
+
+## 构建并运行合约
+
+1. **用 Forth 写合约规则。** 声明每个输出的花费条件、谁有权授权，以及后继输出承载的状态。原生 P2PKH 示例要求收款人花费时提供自己的公钥和签名。[P2PKH 源码](../projects/p2pk-p2pkh-baseline/forth/p2pkh.fth)
+2. **编译锁定脚本。** 给 `4thg build` 传入源码、入口词和所需的固定参数。用公开夹具的 `owner-hash` 构建 P2PKH 时，`artifact.script_hex` 返回 25 字节的锁定脚本。
+3. **组装并签署交易。** 宿主程序把编译后的锁放进入金输出。花费时，宿主用父交易的出点、金额和锁定脚本准备交易，请签名器签名，再组装解锁脚本。[钱包 SDK 快速入门](../sdk/README.zh-CN.md#quickstart)
+4. **在本地复放。** 夹具从合成父交易组装花费，并用公开测试密钥签名。报告包含原始交易，以及有效花费、错误签名和错误公钥的结果。[原生付款复放](../projects/p2pk-p2pkh-baseline/README.zh-CN.md#复现方法)
+
+安装 CLI 和原生付款夹具依赖后，从仓库根目录构建锁并运行复放。
+
+```sh
+payment=projects/p2pk-p2pkh-baseline
+4thg build "$payment/forth/p2pkh.fth" --entry p2pkh \
+  --bind-bytes owner-hash=751e76e8199196d454941c45d1b3a323f1433bd6
+PYTHONPATH=src:. python3 "$payment/reference/script_lab.py"
+```
 
 <a name="why-forth"></a>
 
@@ -13,8 +31,9 @@
 Forth 和 Bitcoin Script 都通过栈传递值。Forth 提供可命名、可组合的词，开发者可以把状态转换和验签规则写成可复用的定义。4thGraph 以 Forth 2012 Core 为语义基线，编译其中适合静态检查的子集。`advance ( u32 -- u32 )` 明确表示输入和输出都是 32 位无符号数。编译器可以检查词的调用、分支汇合和数值范围，再将这些信息用于删去可证明冗余的操作和优化栈搬运。受支持的关系词还可编译为电路约束。[语言规范](language/specification.md) · [计数器源码](../projects/proof-counter/counter.fth)
 
 <a name="cpn"></a>
+<a name="cpn-怎样描述交易"></a>
 
-## CPN 怎样描述交易
+## 规划交易工作流
 
 CPN 是有色 Petri 网（Colored Petri Net）。4thGraph 先从 Forth 声明生成阶段依赖图，再把选定的交易布局编译成 CPN 计划。计划用 `步骤:vout` 引用已有输出。父交易字节确定后，运行器再绑定真实的 `txid:vout` 并准备签名请求。[交易图规范](language/specification.md#交易图)
 
@@ -44,20 +63,22 @@ flowchart LR
 声明超时退款后，正常路径和退款可以竞争同一个输出。节点依据真实 UTXO 集和 Script 决定实际花费能否成立。`--cpn` 从选定计划生成 Mermaid，`--cpn-plan` 导出同一计划的规范编码，构建产物中的 `plan_sha256` 标识这份计划。单次计划描述有限的阶段，持续运行的合约通过后继 UTXO 把状态交给下一次花费。[可执行交易图与示例](toolchain.md#可执行交易图) · [超时退出](toolchain.md#超时退出)
 
 <a name="verification"></a>
+<a name="验证编译与递归零知识证明"></a>
 
-## 验证编译与递归零知识证明
+## 编译花费条件与证明
 
-**交易编译决定在哪笔交易花费哪个输出。验证编译决定用什么证据接受这次花费。** 对于受支持的 `relation:`，验证规划器可以比较直接 Script、公开完整赋值的透明 R1CS，以及使用匹配电路和设置文件的 Groth16。各路径都要约束状态转换和后继输出。证明路径还要把公开信号绑定到实际花费，避免一份正确证明被用于另一组输入或输出。要保护私有数据，还需明确哪些值只进入见证，哪些状态承诺或结果必须公开。[验证路径与构建条件](language/stdlib.zh-CN.md#验证路径) · [Groth16 验证器](groth16-bls12-381.md)
+对于受支持的 `relation:`，开发者可选择花费条件的执行方式。规划器支持直接 Script、公开完整赋值的透明 R1CS，以及使用匹配电路和设置文件的 Groth16。各路径都约束状态转换和后继输出。证明路径还把公开信号绑定到实际花费。使用私密证明时，需明确哪些值留在证明者的见证里，哪些承诺或结果必须公开。[Script 与证明后端](language/stdlib.zh-CN.md#验证路径) · [Groth16 验证器](groth16-bls12-381.md)
 
-递归证明面向**每一步都要验证状态来源、而历史又会不断增长**的应用。已有串行例子让后续花费携带前序交易字节并回查部署根，阶段越多，见证越长。递归方案从可信的初始状态或发行锚开始，由新证明验证前序证明和本次转换，再把前序证明认证的状态绑定到当前输入，并约束下一状态。这让验证者有机会用一份证明检查累积的历史关系，证明成本和链上验证开销仍需针对实际电路测量。交易是否入块、输出是否仍可花费，仍以节点验证的链状态为准。[当前串行验证](language/specification.md#交易声明) · [证明计数器](../projects/proof-counter/README.zh-CN.md)
+递归证明是一种设计思路，适用于历史不断增长、每个新状态仍需说明来源的应用。现有串行示例携带前序交易并回溯到部署根，阶段越多，见证越长。递归方案从可信的初始状态或发行锚开始，每份新证明检查前一份证明和本次转换，把前状态绑定到实际花费的输入，并约束下一状态。这样一份证明就可覆盖累积的历史。生成证明和链上执行的成本取决于实际电路。交易是否入块、输出能否继续花费，以节点的链状态为准。[当前串行验证](language/specification.md#交易声明) · [证明计数器](../projects/proof-counter/README.zh-CN.md)
 
 分阶段 CPN 规划器已能比较受支持的有界工作流布局，以及 Script、透明 R1CS 和 Groth16。通用递归与自动发现切点仍在路线图中。[工作流与验证统一设计](design/README.zh-CN.md) · [路线图](toolchain.md#路线图)
 
 <a name="build-and-measure"></a>
+<a name="自动生成脚手架复放再测量"></a>
 
-## 自动生成脚手架，复放，再测量
+## 复放工作流并测量成本
 
-从同一份合约规则自动生成候选、测试交易和报告，开发者就能用同一组条件比较两次构建。
+用测试交易复放工作流，查看各笔花费的执行结果。需要调优交易布局时，各候选使用相同的规则和测试数据。
 
 1. **构建候选。** 字节码层用 `safe` 或 `stack` 优化词。交易层在受支持的拓扑上枚举可选边界和见证布局，例如融合、拆分以及门阶段是否独立。违反独立提交或签名可用性等约束的候选先排除，理由写入报告。
 2. **按目标排序。** `--search --explain` 给出候选和选择依据。`path-bytes` 按估算的整路字节数排序，`peak-validation` 优先降低单笔最大签名检查数，再比较输入脚本字节数。
@@ -88,8 +109,11 @@ PYTHONPATH=src:. python -m fourthgraph.reporting "$out/search-replay.json" \
 BIP143 三阶段线性工作流可用 `--mode fused-prefix` 合并前两阶段，保留最后阶段的独立授权与花费。前两阶段的授权必须在首笔花费可用，其中任一阶段需要独立提交就会排除融合。此布局适用于无恢复分支的工作流。三阶段默认串行，使用 `--search --explain` 比较布局，并用离线复放验证实际前序和序列化大小。[复跑命令](toolchain.md#可执行交易图)
 
 <a name="agent-tuning-loop"></a>
+<a name="agent-开发与调优循环"></a>
 
-## Agent 开发与调优循环
+## 可选的编译调优
+
+合约跑通后，如需减少 Script 体积、交易字节数或执行开销，可按以下步骤调优。
 
 1. **从高层 Forth 开始。** 写清输出、状态转换、授权和必须拒绝的情况。保存基线 Script，固定编译器、依赖、目标与验收夹具。
 2. **并列列出可复跑的选择。** 源码路径固定编译计划，比较不同 Forth 实现。编译路径固定源码，比较可用 pass 集合和有限次序。交易路径固定业务与签名覆盖，比较合法的交易切割和见证布局。用 `4thgraph experiment capabilities` 查公式夹具和规则，用 `--search --explain` 看交易计划候选。
@@ -194,7 +218,7 @@ python3 -m fourthgraph.workflow.protocol experiment replay workspace/tuning/poin
 
 | 目标 | 文档 |
 | --- | --- |
-| 构建第一个合约 | [用 Agent 开始](../README.zh-CN.md#start-with-agent) · [安装 CLI 和 skill](install.zh-CN.md) · [可运行项目](../projects/README.zh-CN.md) |
+| 构建第一个合约 | [构建并复放一笔付款](#build-a-contract) · [用 Agent 开始](../README.zh-CN.md#start-with-agent) · [安装 CLI 和 skill](install.zh-CN.md) · [可运行项目](../projects/README.zh-CN.md) |
 | 选择、验证和复跑优化候选 | [Agent 开发与调优循环](#agent-tuning-loop) |
 | 用 Forth 写 BSV 合约 | [SDL 规范、语法书和标准库](language/README.md) |
 | 计算或验证有界线性关系 | [线性关系模型](cpn-linear-v1.zh-CN.md) · [Forth 求解与 WASM 证书校验](cpn-linear-q-certificate.zh-CN.md) · [合成交易绑定与离线复放](cpn-synthetic-binding.zh-CN.md) |

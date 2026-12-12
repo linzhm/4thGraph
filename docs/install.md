@@ -2,13 +2,13 @@
 
 [简体中文](install.zh-CN.md) · [Documentation index](README.md)
 
-Install the CLI for direct use from a terminal, CI, or a script. Install the Agent Skill in Codex to give it a workflow for authoring Forth, compiling, and checking the result.
+Use `4thg` to compile Forth contract rules to Bitcoin Script and supported Forth code to WebAssembly. Run it from a terminal, CI, or a script. The Codex skill guides you through writing Forth, building contracts, and replaying test transactions.
 
 ## Standalone executable
 
 The native build packages an executable with its runtime and pinned chain-gang. The manual **Build compiler binaries** workflow targets Ubuntu 22.04 x86_64 and macOS 15 arm64, using the same compiler wheel for both. For a same-repository review branch, the `build-compiler-binaries` label requests a build. Each platform's CI artifact contains a tarball, its checksum and a smoke-test receipt. The macOS trial package uses ad hoc signing.
 
-Check the checksum, extract the archive, and use the executable alongside its `_internal` directory.
+Check the checksum, extract the archive, and run `./4thgraph/4thgraph`. Keep the `_internal` runtime beside the executable. Examples that invoke `4thg` use the [Python-installed command](#cli).
 
 ```sh
 shasum -a 256 -c 4thgraph-*.tar.gz.sha256
@@ -31,7 +31,7 @@ A WASM build request can include `options.script_templates` to publish Script te
 ./4thgraph/4thgraph validate-spend spend.json
 ```
 
-The `validate-spend` request uses schema `4thgraph.spend-request/1`. Supply `transaction_hex`, `parents` as an array of complete parent transaction hex strings, `utxo_heights` in input order, and integer `spend_height` and `activation_height`. Exit codes are 0 for acceptance, 3 for a script or transaction rejection (such as outputs exceeding inputs), 2 for a request error, and 1 for an engine error (including installation or execution failures). The receipt records the supplied heights and the engine's source commit. Use the regtest tools for node admission and confirmation checks.
+Use `validate-spend` to replay a serialized test transaction offline against its supplied parent transactions. The request uses schema `4thgraph.spend-request/1`. Supply `transaction_hex`, `parents` as an array of complete parent transaction hex strings, `utxo_heights` in input order, and integer `spend_height` and `activation_height`. Exit codes are 0 for acceptance, 3 for a script or transaction rejection (such as outputs exceeding inputs), 2 for a request error, and 1 for an engine error (including installation or execution failures). The receipt records the supplied heights and the engine's source commit. Use the regtest tools to exercise node admission and confirmation.
 
 <a name="strip-wasm-names"></a>
 
@@ -96,7 +96,7 @@ export PATH="$HOME/.local/bin:$PATH"
 4thgraph --capabilities
 ```
 
-This installs `4thgraph`, `4thgraph-report`, `4thgraph-circuit`, and `4thgraph-verify` in `~/.local/bin`. Use `--prefix /path/to/prefix` for a different destination. The commands bundle the compiler modules, standard library sources, and shared Python dependencies. Script and Circom source builds run outside the checkout with Python alone. Proof builds that use Circom or snarkjs also need Node.js and npm. Run the installer again from the desired revision to upgrade. To uninstall, remove the four commands from the chosen prefix's `bin` directory.
+This installs `4thg`, `4thgraph`, `4thgraph-report`, `4thgraph-circuit`, and `4thgraph-verify` in `~/.local/bin`. `4thg` and `4thgraph` run the same compiler CLI. Use `--prefix /path/to/prefix` for a different destination. The commands bundle the compiler modules and standard library sources. Script and Circom source builds run outside the checkout with Python alone. Proof builds that use Circom or snarkjs also need Node.js and npm. Run the installer again from the desired revision to upgrade. To uninstall, remove the five commands from the chosen prefix's `bin` directory.
 
 From the repository root, compile the example word and inspect its stack signature, bytecode, and rewrites:
 

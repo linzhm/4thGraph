@@ -2,13 +2,13 @@
 
 [English](install.md) · [文档索引](README.zh-CN.md) · [工具链](toolchain.md)
 
-在终端、CI 或脚本中使用 CLI。将 Agent Skill 装入 Codex 后，可用它编写 Forth、编译和检查构建结果。
+用 `4thg` 将 Forth 合约规则编译为比特币脚本，也可将受支持的 Forth 代码编译为 WebAssembly。它可在终端、CI 或脚本中运行。Codex skill 提供编写 Forth、构建合约和复放测试交易的工作流。
 
 ## 独立可执行文件
 
 手动 **Build compiler binaries** 工作流从同一 wheel 构建 Ubuntu 22.04 x86_64 和 macOS 15 arm64 两个试用包，并随包提供固定版本的 chain-gang。同仓库 PR 上的 `build-compiler-binaries` 标签可以触发构建。每个平台的 CI 产物包含归档、校验和与运行回执。macOS 试用包采用临时签名。
 
-校验下载的归档后解压。在终端、CI 或脚本中调用 `4thgraph/4thgraph`，并保留同目录中的 `_internal` 运行库。
+校验归档后解压，运行 `./4thgraph/4thgraph`，并保留同目录中的 `_internal` 运行库。调用 `4thg` 的示例使用[通过 Python 安装的命令](#cli)。
 
 ```sh
 shasum -a 256 -c 4thgraph-*.tar.gz.sha256
@@ -31,7 +31,7 @@ WASM 构建请求可通过 `options.script_templates` 一并输出 Script 模板
 ./4thgraph/4thgraph validate-spend spend.json
 ```
 
-`validate-spend` 的请求使用 `4thgraph.spend-request/1`。提供 `transaction_hex`、父交易十六进制字符串数组 `parents`、按输入顺序排列的 `utxo_heights`，以及整数 `spend_height` 和 `activation_height`。退出码 0 表示通过，3 表示脚本或交易拒绝（例如输出总额超过输入），2 表示请求错误，1 表示引擎错误（包括安装或执行失败）。回执包含提交的高度和验证引擎的源码版本。入网与确认使用现有 regtest 工具。
+`validate-spend` 使用提供的父交易离线复放已序列化的测试交易。请求使用 `4thgraph.spend-request/1`。提供 `transaction_hex`、父交易十六进制字符串数组 `parents`、按输入顺序排列的 `utxo_heights`，以及整数 `spend_height` 和 `activation_height`。退出码 0 表示通过，3 表示脚本或交易拒绝（例如输出总额超过输入），2 表示请求错误，1 表示引擎错误（包括安装或执行失败）。回执包含提交的高度和验证引擎的源码版本。用 regtest 工具测试节点接纳和确认。
 
 <a name="strip-wasm-names"></a>
 
@@ -92,7 +92,7 @@ export PATH="$HOME/.local/bin:$PATH"
 4thgraph --capabilities
 ```
 
-安装器将 `4thgraph`、`4thgraph-report`、`4thgraph-circuit` 和 `4thgraph-verify` 写入 `~/.local/bin`。用 `--prefix /path/to/prefix` 可指定安装目录。命令打包编译器模块、标准库源码和共享 Python 依赖。只构建 Script 和 Circom 源码时，在仓库外使用 Python 即可。使用 Circom 或 snarkjs 构建证明还需要 Node.js 和 npm。要升级，从所需的仓库提交重跑安装器。要卸载，从所选前缀的 `bin` 移除四个命令。
+安装器将 `4thg`、`4thgraph`、`4thgraph-report`、`4thgraph-circuit` 和 `4thgraph-verify` 写入 `~/.local/bin`。`4thg` 和 `4thgraph` 调用同一个命令行编译器。用 `--prefix /path/to/prefix` 可指定安装目录。命令打包编译器模块和标准库源码。只构建 Script 和 Circom 源码时，在仓库外使用 Python 即可。使用 Circom 或 snarkjs 构建证明还需要 Node.js 和 npm。要升级，从所需的仓库提交重跑安装器。要卸载，从所选前缀的 `bin` 移除这五个命令。
 
 从仓库根目录编译示例词，查看栈签名、字节码和改写记录。
 

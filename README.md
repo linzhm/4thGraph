@@ -4,7 +4,7 @@
 
 > **Build Bitcoin apps whose state carries forward with every transaction.**
 
-4thGraph is an open-source Forth language and toolchain for BSV. Build token payments, on-chain names, and multi-party workflows. Define what each transaction does and what the next one can do with its outputs.
+4thGraph is an open-source Forth toolchain for BSV smart contracts. Its command-line compiler, `4thg`, compiles contract rules to Bitcoin Script and supported Forth code to WebAssembly. Build token payments, on-chain names, and multi-party workflows that carry state from one transaction to the next.
 
 **[Build your first contract](#start-with-agent)** · [Explore projects](#project-index) · [Foundry](#foundry) · [Developer docs](docs/README.md)
 
