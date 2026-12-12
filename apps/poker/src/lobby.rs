@@ -153,6 +153,52 @@ pub(super) fn run(
             submit = super::match_input::candidate(&input["records"], pin)?;
             json!({"table":submit["table"],"registered":2})
         }
+        Some("catalog") if super::has_fields(request, &["operation"]) => {
+            let mut tables = vec![];
+            if !input["records"].is_null() {
+                let matched = super::match_input::candidate(&input["records"], pin)?;
+                tables.push(
+                    json!({"table":matched["table"],"rules":matched["terms"]["rules"],
+                    "seats":2,"registered":2,"matched":true,"owned":false}),
+                );
+            }
+            for table in state.tables.iter().filter(|t| !t.closed) {
+                tables.push(json!({"table":table.table,"rules":table.terms["rules"],"seats":table.seats(),
+                    "registered":table.members.len(),"owned":table.creator==grant.caller,"matched":false}));
+            }
+            json!({"tables":tables,"version":env!("CARGO_PKG_VERSION"),"build":&pin[..8],
+                "can_publish":grant.create && !input["records"].is_null() && state.tables.len()<3})
+        }
+        // New local listings inherit the selected v1 plan and its actual
+        // blinds. Never reuse the match's seats, references or private code.
+        #[cfg(target_arch = "wasm32")]
+        Some("publish") if grant.create && super::has_fields(request, &["operation", "seats"]) => {
+            let seats = super::seat_count(&request["seats"]).ok_or_else(invalid)?;
+            if !matches!(seats, 2 | 6) || state.tables.len() >= 3 {
+                return Err(AppError::request("listing unavailable"));
+            }
+            let mut terms = super::match_input::candidate(&input["records"], pin)?["terms"].take();
+            terms["seat_order"] = json!((0..seats).collect::<Vec<_>>());
+            terms["room_code"] = json!(
+                wasip2::random::random::get_random_bytes(16)
+                    .iter()
+                    .map(|v| format!("{v:02x}"))
+                    .collect::<String>()
+            );
+            super::public_plan(&terms).ok_or_else(invalid)?;
+            state.sequence = state.sequence.checked_add(1).ok_or_else(invalid)?;
+            let table = Table {
+                table: format!("{}-{}", source, state.sequence),
+                creator: grant.caller,
+                terms,
+                poker_wasm_sha256: pin.to_owned(),
+                closed: false,
+                members: vec![],
+            };
+            let public = table.public(source);
+            state.tables.push(table);
+            public
+        }
         Some("list") if super::has_fields(request, &["operation"]) => {
             let tables: Vec<_> = state
                 .tables
