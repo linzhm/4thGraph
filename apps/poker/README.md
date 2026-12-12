@@ -31,3 +31,16 @@ For Linux terminal acceptance, build mosaic-poker-9p at MOSAIC c53d10fb. Set MOS
 ```sh
 python3 "$MOSAIC/mos/rust/apps/poker-9p/tests/terminal_handback.py" "$HOST" "$PWD/workspace/poker-apps"
 ```
+
+## Local web check
+
+Use a disposable single-user environment. Both apps share a trusted loopback origin accessible to local processes. Use the MOSAIC host at cb4d867a with the components built above. In a separate 4thGraph checkout at 177c7034, prepare the Forth package and the [MessageBox driver dependencies](https://github.com/linzhm/4thGraph/blob/177c703496c2e3ff86806bee695f719f2d9e7600/projects/poker/docs/wasm-apps.en.md). Set GUESTS to the absolute workspace/poker-apps directory from **this** build and HOST to the web host binary. Run in that separate checkout.
+
+```sh
+PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_room_mailbox.py \
+  "$server" "$mailbox_helper" "$signer" "$HOST" "$GUESTS" workspace/poker-apps/contract --web-port 17823
+```
+
+Open `/apps/poker-lobby/` on the loopback listener. Joining submits through the private mount and opens `/apps/poker/` pending authentication. The optional guide illustrates actions without executing them. The fixture uses 1,000 / 2,000 sat and 10,000 sat per seat, with no Testnet connection or payment.
+
+In this checkout run `python3 apps/poker/check_web.py 17823` with Playwright and Chromium. This detaches the disposable Lobby. Stop the host with Ctrl+C.
