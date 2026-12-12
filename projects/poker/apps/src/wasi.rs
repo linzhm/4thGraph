@@ -148,6 +148,9 @@ fn invoke(input: IncomingRequest) -> Result<Value, AppError> {
         .consume()
         .map_err(|_| AppError::request("missing JSON body"))?;
     let request = read_json(body)?;
+    if request["operation"] == "web-asset" {
+        return crate::assets::asset(&request);
+    }
     let host = |value: &Value| send_host(&authority, &path, value);
     #[cfg(feature = "poker")]
     return crate::poker::dispatch(request, host);

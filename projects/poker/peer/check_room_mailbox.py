@@ -115,6 +115,13 @@ def check(args, root):
     for seat, result in enumerate(confirmations):
         assert result["status"] == "match_confirmed" and result["roster"] == expected_roster
         assert json.loads(prepared[seat].with_suffix(".match.json").read_bytes()) == result
+    if args.web_port is not None:
+        # Keep only this process's temporary preparation available to the
+        # trusted launcher. No mailbox signer or keys enter the web namespace.
+        subprocess.run([args.host, "--root", args.components, "--target", "http://127.0.0.1:1/seat",
+                        "--lobby-entry", "--lobby-create", "--lobby-match", prepared[0],
+                        "--web", str(args.web_port)], check=True)
+        return {"demo_stopped": True}
     # No mailbox or seat callback is running. Each ordinary stdio launcher
     # receives just the two records approved for its own seat.
     receipts = []
@@ -129,6 +136,7 @@ def check(args, root):
             assert set(joined) == {"table", "registered", "entry"}, joined
             assert joined["registered"] == 2
             expected = {"status": "awaiting_authenticated_peers", "table": joined["table"],
+                        "small_blind": 1000, "big_blind": 2000, "buy_in_per_seat": 10000,
                         "self_seat": seat, "seat_count": 2, "seated": False, "funding_authorized": False}
             assert joined["entry"] == expected
             receipts.append(expected)
@@ -146,6 +154,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ("server", "helper", "signer", "host", "components", "package"):
         parser.add_argument(argument, type=lambda value: Path(value).resolve(strict=True))
+    parser.add_argument("--web-port", type=int, help="open the local application listener after matchmaking")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="poker-lobby-mailbox-") as output:
         result = check(args, Path(output))
