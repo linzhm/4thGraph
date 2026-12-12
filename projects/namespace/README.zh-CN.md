@@ -6,7 +6,7 @@
 
 ## 开发入口
 
-Namespace 在 4thGraph 中维护 YNS 的交易合约和 WASM 适配器。直付竞价 regtest 从经批准的根沿字符 Path 分配名称，经过开拍、加价和结算交付 Lease。
+Namespace 用 Forth 合约和 4thGraph WASM 包在 BSV 上注册和管理 YNS 名称。当前的直付 regtest 覆盖名称分配、竞价、Lease 交付，以及 Zone 更新、转让和续期。
 
 [算法与执行](#算法与执行) · [复现方法](#复现方法)
 
@@ -23,9 +23,13 @@ Namespace 在 4thGraph 中维护 YNS 的交易合约和 WASM 适配器。直付�
 
 ## 算法与执行
 
-字符 Path 消费一个 Path 输出，创建更新后的父路径和子路径。可注册的子路径同时创建规则批准的完整 Free 输出。分支标记让同一父路径的每个字符只分配一次，其他分支仍可继续分配。[字符 Path 和 WASM](docs/character-path-experiment.md)。
+**分配名称。** 花费字符 Path 后更新父路径并创建子路径。同一父路径下每个字符只能分配一次，已分配的同级路径可以独立推进。可注册的子路径同时创建所选规则规定的完整 Free 输出。[字符 Path 和 WASM](docs/character-path-experiment.md)
 
-直付 BID 至少比前一报价 `Q` 增加 `ceil(Q/16)` 聪。它补偿上一位竞价者、分配新增价差，并根据实际输入创建后继配对。regtest 中，SETTLE 交付的 Lease 绑定中标报价的 Zone 根。夹具采用固定的绝对最早结算高度。按实际确认位置计算的公开加价窗口由独立任务跟进。[直付实验](docs/direct-fixed-experiment.md) · [公开加价窗口](https://github.com/linzhm/YNS/issues/26)。
+**竞价取得 Lease。** OPEN 花费 Free 输出并发起直付竞价。BID 至少比上一报价 `Q` 增加 `ceil(Q/16)` 聪，补偿上一位竞价者、分配价差，再根据实际输入创建下一轮的配对输出。SETTLE 向中标者交付 Lease，并记录中标报价的 Zone 根。[直付竞价](docs/direct-fixed-experiment.md)
+
+**确定结算时间。** 直付夹具采用固定的最早结算高度。按交易实际确认高度计算的公开竞价窗口由独立任务跟进。[公开竞价窗口](https://github.com/linzhm/YNS/issues/26)
+
+**管理 Lease。** 当前持有人可用 UPDATE 更新 Zone 根，用 TRANSFER 转让所有权并保留 Zone 和期限额度，或用 RENEW 支付续期款并增加额度。直付生命周期夹具以 SETTLE 确认高度加累计额度计算到期高度。[Lease 持有人操作](docs/direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)
 
 ## 复现方法
 
@@ -37,6 +41,6 @@ YNS 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规则，�
 
 ## 开发和钱包接入
 
-宿主批准清单和规则，冻结候选交易并独立核对签名材料。项目 WASM 通过 4thGraph 项目合约 ABI 生成见证。外部钱包签署经批准的资金摘要及所需的持有人授权。项目附带的密钥公开且只用于测试。[通用宿主的动态状态支持](https://github.com/linzhm/4thGraph/issues/386)。
+宿主选用已批准的清单和规则，冻结候选交易，从该交易推导签名材料并确认与模块返回的结果一致，然后请求签名。项目 WASM 通过 4thGraph 项目合约 ABI 生成合约见证。外部钱包按需提供资金和持有人签名。项目附带公开测试密钥。[通用宿主的变长状态支持](https://github.com/linzhm/4thGraph/issues/386)。
 
-YNS Overlay 服务交付证据。解析器独立于服务商批准命名空间根和链视图，核验实际交付的 Lease 出点，再依据该 Lease 承诺的 Zone 根核验记录。[父域委派和解析](https://github.com/linzhm/YNS/issues/75)。
+通过 YNS Overlay 解析名称。服务商提供交易和记录数据。解析器自行选定命名空间根及链视图，沿交易读取实际交付的 Lease 出点，并依据该 Lease 的 Zone 根核验记录。[父域委派和解析](https://github.com/linzhm/YNS/issues/75)。

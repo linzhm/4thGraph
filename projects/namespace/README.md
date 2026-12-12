@@ -6,7 +6,7 @@
 
 ## Developer resources
 
-Namespace maintains the YNS transaction contracts and WASM adapters in 4thGraph. The direct-pay regtest follows a character Path from the approved root through OPEN, BID and Lease delivery.
+Namespace uses Forth contracts and 4thGraph WASM packages to register and manage YNS names on BSV. The current direct-pay regtest covers name allocation, bidding, Lease delivery, and Zone updates, transfers, and renewals.
 
 [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks)
 
@@ -23,9 +23,13 @@ Namespace maintains the YNS transaction contracts and WASM adapters in 4thGraph.
 
 ## Algorithm and execution
 
-Character Path consumes a Path output and creates updated parent and child outputs. A registrable child also creates the exact Free output approved by the policy. Branch flags let each character be allocated once per parent Path while leaving sibling branches open. [Character Path and WASM](docs/character-path-experiment.md).
+**Allocate a name.** A character Path spend advances the parent and creates a child Path. Each character can be allocated once per parent. Previously allocated sibling Paths can advance independently. A registrable child also creates the exact Free output specified by the selected policy. [Character Path and WASM](docs/character-path-experiment.md)
 
-A direct-pay BID requires at least `ceil(Q/16)` satoshis over the previous quote `Q`. It reimburses the preceding bidder, distributes the increment and creates the successor pair from the actual inputs. SETTLE delivers a Lease whose Zone root comes from the winning bid in the regtest. The fixture uses an absolute earliest settlement height. The confirmation-relative bidding window is tracked separately. [Direct-pay experiment](docs/direct-fixed-experiment.md) · [Public bidding window](https://github.com/linzhm/YNS/issues/26).
+**Bid for the Lease.** OPEN spends the Free output and starts the direct-pay auction. A BID adds at least `ceil(Q/16)` satoshis over the previous quote `Q`, reimburses the previous bidder, distributes the increment, and creates the next auction pair from the actual inputs. SETTLE delivers the Lease to the winner and records the winning bid’s Zone root. [Direct-pay auction](docs/direct-fixed-experiment.md)
+
+**Set the settlement timing.** The direct-pay fixtures use a fixed earliest settlement height. The public bidding window measured from actual confirmation is tracked separately. [Public bidding window](https://github.com/linzhm/YNS/issues/26)
+
+**Manage the Lease.** The current owner can UPDATE the Zone root, TRANSFER ownership while keeping the Zone and credits, or RENEW by paying the renewal amount to add credits. The direct-pay lifecycle fixture measures expiry as the SETTLE confirmation height plus cumulative credits. [Lease owner operations](docs/direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)
 
 ## Reproduce the checks
 
@@ -37,6 +41,6 @@ The [Path guide](docs/character-path-experiment.md#path-wasm-experiment) and [BI
 
 ## Developer and wallet integration
 
-The host approves the manifest and policy, freezes the candidate, and independently checks signing material. The project WASM constructs policy witnesses through the 4thGraph project-contract ABI. The external wallet signs the approved funding digest and any owner authorization. The included wallet keys are public test fixtures. [Common host support for dynamic state](https://github.com/linzhm/4thGraph/issues/386).
+The host selects an approved manifest and policy and freezes the candidate transaction. It derives the signing material from that candidate and matches it to the module’s result before requesting signatures. The project WASM builds contract witnesses through the 4thGraph project-contract ABI. The external wallet supplies funding and owner signatures as required. The included keys are public test fixtures. [Common host support for variable-length state](https://github.com/linzhm/4thGraph/issues/386).
 
-YNS Overlay providers deliver evidence. The resolver approves the namespace root and chain view independently of the provider, verifies the delivered Lease outpoint and checks the record against its Zone root. [Parent delegation and resolution](https://github.com/linzhm/YNS/issues/75).
+Resolve a name through YNS Overlay. The provider supplies the transaction and record data. The resolver selects its namespace root and chain view independently of the provider, follows the delivered Lease outpoint, and verifies the record against that Lease’s Zone root. [Parent delegation and resolution](https://github.com/linzhm/YNS/issues/75).
