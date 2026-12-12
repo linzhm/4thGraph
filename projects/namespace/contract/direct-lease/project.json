@@ -1,0 +1,13 @@
+{
+  "profile": "yns-direct-fixed-lease-experiment",
+  "template_version": "1",
+  "role": "lease",
+  "module": "direct-lease.wasm",
+  "optional_exports": ["build_script_pubkey"],
+  "parameters": [
+    {"name": "round", "offset": 3, "length": 32},
+    {"name": "owner", "offset": 35, "length": 20},
+    {"name": "zone", "offset": 55, "length": 32},
+    {"name": "credits", "offset": 87, "length": 4}
+  ]
+}

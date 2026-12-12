@@ -52,16 +52,21 @@ def _read_child_records(path):
 
 def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
              signed_records=None, transfer_child=False, on_view=None, authorize_child_transfer=None,
-             wasm_auction=None):
+             wasm_auction=None, renew_child=False, authorize_child_renew=None, wasm_lease=None):
     """Run the fixture and optionally present verified exports at each live tip.
 
     Call ``on_view(phase, export)`` synchronously at ``current`` and at the
-    optional ``child_transfer`` phase. ``export(evidence_path, view_path)``
-    writes that prefix while its tip is still selected by the node. The owner
-    callback uses the PreparedLease contract only for the child transfer.
+    optional ``child_transfer`` or ``child_live_renew`` phase.
+    ``export(evidence_path, view_path)`` writes that prefix while its tip is
+    still selected by the node. Each owner callback uses the PreparedLease
+    contract; ``wasm_lease`` selects the builder for the live renewal.
     """
+    if transfer_child and renew_child:
+        raise ValueError("choose either the child transfer or the live child renewal")
     if transfer_child and signed_records is None:
         raise ValueError("the optional child transfer requires signed child records")
+    if renew_child and signed_records is None:
+        raise ValueError("the live child renewal requires signed child records")
     events = {}
     parent_initial = [_record("www", "A", "192.0.2.45")]
     child_records = [_record("api", "A", "192.0.2.47")] if signed_records is None else signed_records
@@ -76,6 +81,8 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
     transition_funding = (TRANSITION_FEE, TRANSITION_FEE, TRANSITION_FEE + RENEW_PAYMENT, TRANSITION_FEE)
     if transfer_child:
         transition_funding += (TRANSITION_FEE,)
+    elif renew_child:
+        transition_funding += (TRANSITION_FEE + RENEW_PAYMENT,)
     child_root = fund_path(parent.policy, parent.path, parent.root, len(parent.root.outputs) - 1, "pay",
                            extra_funding=transition_funding)
     rows.append(confirm(rpc, parent.address, "child_root", child_root, (parent.root,), events=events))
@@ -133,6 +140,7 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
              "renewed": _view(renewal), "current": _view(post_update)}
     zones = {"parent_initial": parent_initial, "parent_active": parent_active,
              "parent_current": parent_current, "child": child_records}
+    live_renewal = None
 
     def routes_at_tip():
         return {
@@ -146,6 +154,7 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
 
     def export_at_tip(routes):
         view_rows, view_events, view_targets = tuple(rows), events.copy(), views.copy()
+        view_renewal = live_renewal
 
         def export_prefix(evidence_path, view_path):
             exported = export_delegation(rpc, evidence_path, view_path, genesis=parent.report["chain"],
@@ -155,6 +164,10 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
                 operations = {"open", "bid", "settle", "child_open", "child_bid", "child_settle"}
                 exported["wasm_auction"] = parent.report["wasm_auction"] | {"domains": ["mo", "pay.mo"]}
                 exported["confirmed"] = [row for row in view_rows if row["operation"] in operations]
+            if view_renewal is not None:
+                exported["holder_renewal"] = view_renewal
+                if wasm_receipt := view_renewal.get("wasm_lease"):
+                    exported["wasm_lease"] = {**wasm_receipt, "confirmed": [view_renewal]}
             return exported
 
         return export_prefix
@@ -171,9 +184,24 @@ def exercise(rpc, version, *, zone_command, child_rules, evidence, view_out,
         views["child_transfer"] = _view(child_transfer)
         if on_view is not None:
             on_view("child_transfer", export_at_tip(routes_at_tip()))
+    elif renew_child:
+        expiry = min(post_update["lease_expiry_height"], renewal["lease_expiry_height"])
+        if post_update["height"] + 1 >= expiry:
+            raise ValueError("the next block is outside the active delegated Lease term")
+        child_endpoint, live_renewal = confirm_transition(
+            rpc, parent.address, parent.policy, child_endpoint, child_root, 11,
+            action="renew", signer=child_winner, settlement_height=settled_child["height"],
+            events=events, prefix="child_live_", owner_signer=authorize_child_renew, wasm_lease=wasm_lease,
+            expected_tip=post_update["block"],
+        )
+        rows.append(live_renewal)
+        views["child_live_renew"] = _view(live_renewal)
+        if on_view is not None:
+            on_view("child_live_renew", export_at_tip(routes_at_tip()))
     parent_expiry = post_update["lease_expiry_height"]
     last_height = rows[-1]["height"]
-    if not last_height < parent_expiry < renewal["lease_expiry_height"]:
+    child_expiry = (live_renewal or renewal)["lease_expiry_height"]
+    if not last_height < parent_expiry < child_expiry:
         raise ValueError("fixture must reach parent expiry while the renewed child is live")
     expiry_tip = mine(rpc, parent.address, parent_expiry - last_height)
     for endpoint in (parent_endpoint, child_endpoint):

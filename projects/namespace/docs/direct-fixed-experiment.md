@@ -186,6 +186,43 @@ The separate `fourthgraph.namespace.direct-fixed-lifecycle-view/1` file
 carries the linked headers, transaction counts, and the same three named
 views for independent approval and replay.
 
+### Build direct Lease witnesses with WASM
+
+The direct Lease package uses the role-03 locking bytes from the same
+Forth compilation as SETTLE. Its project ABI supports `update`,
+`transfer`, and `renew`. It accepts a frozen candidate, the actual
+Lease and sponsor transactions, the current owner public key, and the
+approved fee range. The module derives the two outpoints from those
+transactions and checks the complete successor and payment outputs.
+It returns the owner preimage, both ForkID ALL digests, the actual fee,
+and a context commitment that binds the candidate and fee range. Before
+constructing the witness, it rechecks that material and takes the
+external owner's signature.
+
+Use `DirectLeaseWasm(manifest, approved_sha256).prepare_lease(...)`
+with the existing `prepare_lease` arguments. The host compares the
+candidate, digests and produced witness against the Python reference.
+`prepared.assemble(owner_signer, funding_signer)` calls both signers on
+that candidate. The caller approves the manifest and independently
+checks the predecessor's origin, unspent status and eligibility in
+its selected chain view. The reference node runner confirms a normal
+renewal before the previous expiry. Strict late renewal and public
+reclaim remain tracked in [YNS #9](https://github.com/linzhm/YNS/issues/9).
+
+```sh
+uv run --offline --no-project --python 3.13 --with-requirements tools/requirements-chronicle.txt \
+  --with cryptography==50.0.0 python projects/namespace/reference/build_direct_fixed_lease.py \
+  --fourthgraph . /tmp/yns-direct-lease-package
+
+uv run --offline --no-project --python 3.13 --with-requirements tools/requirements-chronicle.txt \
+  --with cryptography==50.0.0 python -m unittest discover -s projects/namespace/reference \
+  -p 'test_direct_fixed_lease_wasm.py' -v
+```
+
+With the pinned chain-gang and Apple Container available, rerun the
+test with `YNS_TEST_DIRECT_LEASE_WASM_NODE=1` to sign, replay and mine a
+renewal on an isolated BSV node.
+
 ### Mine an ordinary delegated child
 
 The delegated runner confirms two character Paths and direct-pay auctions on
