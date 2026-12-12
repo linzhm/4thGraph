@@ -48,3 +48,9 @@ PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_room_mailbo
 Open `/apps/poker-lobby/` on the loopback listener. Joining submits through the private mount and opens `/apps/poker/` pending authentication. The optional guide illustrates actions without executing them. The fixture uses 1,000 / 2,000 sat and 10,000 sat per seat, with no Testnet connection or payment.
 
 In this checkout run `python3 apps/poker/check_web.py 17869 --chromium /usr/bin/chromium` with Playwright and Chromium. This detaches the disposable Lobby. Stop the host with Ctrl+C.
+
+### Recheck a pending seat
+
+In Poker, select **Recheck seat status**. The page requests only `entry-status`. Poker revalidates its private candidate even after Lobby detach. The open page compares the public table ID, seat index, seat count, blinds and buy-in with its first pending receipt. A missing or changed entry prompts you to check the lobby. Reloading starts a new comparison.
+
+This does not register again or fetch a new address. The confirmed MessageBox roster digest includes each rendezvous reference. Changing a reference needs a trusted update bound to the same identity and table, with a way to distinguish newer updates. Browser connectivity alone cannot establish a peer session.

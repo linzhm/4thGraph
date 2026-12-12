@@ -25,6 +25,8 @@ def main():
                 args.screenshots.mkdir(exist_ok=True, parents=True)
                 page.screenshot(path=args.screenshots / f"{name}.png", full_page=True)
 
+        page.goto(base + "poker/")
+        expect(page.locator("section")).to_contain_text("暂无入局资料")
         page.goto(base + "poker-lobby/")
         expect(page.locator("#join")).to_have_text("加入牌桌 →")
         shot("lobby-zh")
@@ -46,6 +48,38 @@ def main():
         shot("player-en")
         page.click("#lang")
         shot("player-zh")
+
+        def recheck():
+            calls = []
+
+            def record(req):
+                if req.method == "POST":
+                    calls.append((req.url, req.post_data))
+
+            page.on("request", record)
+            with page.expect_response(base + "poker/entry-status") as response:
+                page.click("#check")
+            expect(page.locator("section [role=status]")).to_be_visible()
+            page.remove_listener("request", record)
+            assert calls == [(base + "poker/entry-status", "{}")]
+            receipt = response.value.json()
+            assert receipt["status"] == "awaiting_authenticated_peers"
+            assert receipt["seated"] is False and receipt["funding_authorized"] is False
+            return receipt
+
+        expect(page.locator("#check")).to_contain_text("复核入座状态")
+        original = recheck()
+        expect(page.locator(".s1 span")).to_have_text("待认证")
+        expect(page.locator("section [role=status]")).to_contain_text("无需重新报名")
+        expect(page.locator("#check")).to_be_in_viewport(ratio=1)
+        shot("recheck-zh")
+        page.click("#lang")
+        expect(page.locator("#check")).to_contain_text("Recheck seat status")
+        expect(page.locator("section [role=status]")).to_contain_text("Same table and seat")
+        expect(page.locator("#check")).to_be_in_viewport(ratio=1)
+        expect(page.locator(".s1 span")).to_have_text("Pending")
+        shot("recheck-en")
+        page.click("#lang")
         page.click("#preview")
         expect(page.locator("section")).to_contain_text("10,000 sat")
         expect(page.locator("article")).to_contain_text("1,000 / 2,000 sat")
@@ -68,6 +102,8 @@ def main():
         expect(page.locator("[role=alert]")).to_be_visible()
         page.context.set_offline(False)
         expect(page.locator("ol")).to_contain_text("Not seated")
+        expect(page.locator("section [role=status]")).to_have_count(0)
+        assert recheck() == original
         # Exercise the declared stop action after navigating back to Lobby.
         page.goto(base + "poker-lobby/")
         expect(page.locator("#join")).to_be_enabled()
@@ -78,10 +114,12 @@ def main():
         page.goto(base + "poker/")
         expect(page.locator("ol")).to_contain_text("Not seated")
         assert page.locator("article").inner_text() == table
+        assert recheck() == original
+        expect(page.locator("section [role=status]")).to_contain_text("Contact updates unavailable")
         shot("player-after-detach")
         assert not errors, errors
         browser.close()
-    print("PASS local UI, browser reconnect and pending entry after Lobby detach")
+    print("PASS local UI, browser connectivity and same pending seat recheck after Lobby detach")
 
 
 if __name__ == "__main__":

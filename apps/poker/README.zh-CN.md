@@ -48,3 +48,9 @@ PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_room_mailbo
 从回环端口打开 `/apps/poker-lobby/`。加入时通过私有挂载提交资料并跳转到 `/apps/poker/` 等待认证。玩法教学只展示操作。样例盲注为 1,000 / 2,000 sat，每席买入为 10,000 sat，未连接 Testnet，未付款。
 
 回到本仓库，在装有 Playwright 和 Chromium 的环境运行 `python3 apps/poker/check_web.py 17869 --chromium /usr/bin/chromium`。检查会关闭这次临时启动的大厅。用 Ctrl+C 结束宿主。
+
+### 复核待入座资料
+
+在 Poker 页面选择**复核入座状态**。页面只请求 `entry-status`。即使大厅已关闭，Poker 也会重新校验私有候选资料。当前页面会与首次收到的待入座回执比对桌号、本人座位、人数、盲注和买入金额。资料缺失或变化时，页面会提示回大厅核对。刷新页面后重新开始比对。
+
+复核不会重新报名或获取新地址。已确认的 MessageBox 名单摘要包含每一席的会合引用。换址需要可信地核对同一身份、同一桌以及更新的先后顺序。浏览器恢复联网并不能证明对手已经重新连接。
