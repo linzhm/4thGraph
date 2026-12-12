@@ -4,11 +4,11 @@
 
 | 产物 | 负责什么 | MOSAIC 接入点 |
 | --- | --- | --- |
-| `poker-room-app.wasm` | 创建 2–6 席私密邀请，查看本席的公开房间确认 | MOSAIC Plan 9 文件 `/apps/poker-room/request`。玩家通过现有 Pin/TLS 客户端核验对方并组成全互联。 |
+| `poker-lobby-app.wasm` | 创建 2–6 席私密邀请，查看本席的公开房间确认 | MOSAIC Plan 9 文件 `/apps/poker-lobby/request`。玩家通过现有 Pin/TLS 客户端核验对方并组成全互联。 |
 | `poker-app.wasm` | 接续已确认房间，查询合法动作，预览并提交第一笔加注 | MOSAIC Plan 9 文件 `/apps/poker/request`。候选使用本席在同一场牌局核验的父交易和费用材料。 |
 | Forth 合约包 | 牌局状态机、牌面验证、交易构造及对应的原生 BSV Script | `4thg` 编译 `forth/`，生成含 `contract.wasm`、`abi.json` 和 `manifest.json` 的合约包。本席宿主通过现有 `PokerContractV1` 调用这份核心模块。 |
 
-Poker Room 是玩家本地的应用入口。持有密钥和未公开牌料的是各席的客户端。各席分别调用 `continue-room` 后，原玩家进程沿用同一 TLS 连接和加密 worker，并将全席确认的房间摘要绑定进手牌。保存的回执供事后核验。 [私密房间流程](testnet-room.zh-CN.md) · [Poker v1 合约接口](poker-v1.zh-CN.md)
+Poker Lobby 是玩家本地的应用入口。持有密钥和未公开牌料的是各席的客户端。各席分别调用 `continue-room` 后，原玩家进程沿用同一 TLS 连接和加密 worker，并将全席确认的房间摘要绑定进手牌。保存的回执供事后核验。 [私密房间流程](testnet-room.zh-CN.md) · [Poker v1 合约接口](poker-v1.zh-CN.md)
 
 ## 两席确认同一房间
 
@@ -19,11 +19,11 @@ Poker Room 是玩家本地的应用入口。持有密钥和未公开牌料的是
 
 ## 组局与玩家直连
 
-任何人都可以运行 Pokerroom 组局服务。应用可以通过已获准的 MCAP 邀请找到房间，并用 MessageBox 收发邀请、报名和建立直连所需的最少公开引用。邀请码和报名回件不授予对等身份或出资权限。普通远端 MCAP 调用仍按现有准入和资金规则执行。
+任何人都可以运行 Poker Lobby 组局服务。通过获准的 MCAP 邀请定位房间仍待 Node 接入。现有 MessageBox 用于收发邀请、报名和建立直连所需的最少公开引用。邀请码和报名回件不授予对等身份或出资权限。普通远端 MCAP 调用仍按现有准入和资金规则执行。
 
-大厅使用同一个 Poker Room 应用制品。MOSAIC 可以在同一个实例中挂载发布、浏览和入座能力。已认证的创建者管理自己创建的房间，加入者在别人的房间只操作自己的席位。公开浏览只读展示已发布的牌桌。大厅设计沿用 `/apps/poker-room/request`，在同一个 fid 上提交 `list`、`status`、`create`、`join` 或 `leave` 请求并读回业务结果。
+大厅使用同一个 Poker Lobby 应用制品。MOSAIC 可以在同一个实例中挂载发布、浏览和入座能力。已认证的创建者管理自己创建的房间，加入者在别人的房间只操作自己的席位。公开浏览只读展示已发布的牌桌。大厅设计沿用 `/apps/poker-lobby/request`，在同一个 fid 上提交 `list`、`status`、`create`、`join` 或 `leave` 请求并读回业务结果。
 
-设计中的 `join` 回件是座位凭证，包含房间、席号、已认证的本人身份、房规和 WASM 摘要，以及获准的会合引用。独立 Poker 应用接收这份凭证作为起点。经认证的逐对句柄由 Node 和 Launcher 授予。Room 应用的发布和席位能力留在本应用内。
+Poker Lobby 通过获准的私有挂载把桌设置和候选对等资料直接递交给 Poker。报名回件只含公开桌目信息及本席等待状态。发布权限留在大厅。
 
 玩家各自通过 MOSAIC 核验对手，再确认同一份 Poker 规则、WASM 合约清单和有序席位表。开局前，每席都要确认与其余各席的直连。玩家加入并连通后，组局服务就可以离线。私发份额、出招、签名和结算由玩家及其本地能力处理。 [Poker #407](https://github.com/linzhm/4thGraph/issues/407) · [MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330)
 
@@ -33,14 +33,14 @@ Poker Room 是玩家本地的应用入口。持有密钥和未公开牌料的是
 
 ### 双席 MessageBox 开发验证
 
-`room_lobby.py` 复用现有 Room v1 方案和 MOSAIC 驱动的免费收件箱操作。创建者邀请两个已选定的邮箱身份，每席报名时提交一个合成公开会合引用，再分别核对同一候选席位表摘要。`confirm` 先在本席保存组局记录，再确认收件。测试通过现有 Room WASI 的 `create-invite` 建房。开发命令独立于拟议的大厅 9P 操作。MCAP Poker 邀请和真实对等绑定仍待 MOSAIC 接入口。
+`room_lobby.py` 复用现有 Room v1 方案和 MOSAIC 驱动的免费收件箱操作。创建者邀请两个已选定的邮箱身份，每席报名时提交一个合成公开会合引用，再分别核对同一候选席位表摘要。`confirm` 先在本席保存组局记录，再确认收件。测试通过现有 Lobby WASI 的 `create-invite` 建房。启动器通过私有挂载递交本地组局资料。MCAP Poker 邀请和真实对等绑定仍待 MOSAIC 接入口。
 
-在配套 MOSAIC 工作树构建 Linux 帮助程序和签名代理，并准备[驱动说明](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/drivers/messagebox/README.md)中的固定 Rust MessageBox Server。
+在包含 `poker-match-messagebox` 的 MOSAIC 工作树构建 Linux 帮助程序和签名代理，并准备[驱动说明](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/drivers/messagebox/README.md)中的固定 Rust MessageBox Server。
 
 ```sh
 cargo build --locked --offline -p mosaic-wallet-signer -p mosaic-messagebox-driver \
   --bin mosaic-signing-agent --example poker-match-messagebox
-PYTHONPATH=src python3 projects/poker/peer/check_room_mailbox.py \
+PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_room_mailbox.py \
   "$server" "$mailbox_helper" "$signer" "$mosaic_host" \
   workspace/poker-apps workspace/poker-apps/contract
 ```
@@ -49,7 +49,7 @@ PYTHONPATH=src python3 projects/poker/peer/check_room_mailbox.py \
 
 ## 只读观战
 
-房间默认关闭观战。建房时可用 `demo.py room-create --allow-viewers`，或在 Room App 的 `create-invite` 请求里传 `"allow_viewers": true`。设置写入双方确认的摘要，两席的设置必须一致。
+房间默认关闭观战。建房时可用 `demo.py room-create --allow-viewers`，或在 Lobby App 的 `create-invite` 请求里传 `"allow_viewers": true`。设置写入双方确认的摘要，两席的设置必须一致。
 
 开桌后，观战者读取独立的 `/apps/poker-viewer/table`，看到已核验的街次、公共牌、当前行动席和公开下注状态。这个入口只提供实时牌桌快照。未公开底牌、摊牌记录、邀请码、玩家请求文件及钱包权限都在观战导出范围之外。下例在获准的玩家本机运行，`callback` 是该席的回环端点。分发给观战者的是独立的 Plan 9 导出权限。
 
@@ -70,13 +70,13 @@ PokerStars 的部分桌型支持观战，Seat Me 则关闭指定现金桌的实�
 mkdir -p workspace/poker-apps
 4thg build projects/poker/forth/poker-v1-paired-windows.fth --kind wasm \
   --output workspace/poker-apps/contract
-for guest in poker room; do
+for guest in poker lobby; do
   CARGO_TARGET_DIR="$PWD/workspace/poker-apps/$guest-build" \
     cargo +1.94.1 build --locked --release --target wasm32-wasip2 \
     --manifest-path projects/poker/apps/Cargo.toml --no-default-features --features "$guest"
 done
 cp workspace/poker-apps/poker-build/wasm32-wasip2/release/fourthgraph_poker_app.wasm workspace/poker-apps/poker-app.wasm
-cp workspace/poker-apps/room-build/wasm32-wasip2/release/fourthgraph_poker_app.wasm workspace/poker-apps/poker-room-app.wasm
+cp workspace/poker-apps/lobby-build/wasm32-wasip2/release/fourthgraph_poker_app.wasm workspace/poker-apps/poker-lobby-app.wasm
 ```
 
 在含 `mos/rust/apps/poker-9p` 的 MOSAIC 工作树构建宿主，其基线为 `568712ca4f99c94857b92276b09a3e149c281627`。回到 4thGraph，把 `mosaic_host` 指向生成的可执行文件，`crypto` 指向本地 worker。
@@ -102,9 +102,9 @@ PYTHONPATH=src python3 projects/poker/peer/check_plan9.py workspace/poker-apps/c
   --interactive --terminal-rw
 ```
 
-输入 `help` 查看命令。`create` 调用 Room 应用。双方在席位终端完成房间确认后，用同一个房间摘要执行 `status` 和 `continue`。`state` 查看可用动作，`act` 通过 Poker 应用提交第一笔加注，其余下注街按席位终端提示完成。观战使用 `/viewer` 回调并加 `--viewer ROOM_COMMITMENT`，输入 `watch` 刷新公开桌况。
+输入 `help` 查看命令。`create` 调用 Lobby 应用。双方在席位终端完成房间确认后，用同一个房间摘要执行 `status` 和 `continue`。`state` 查看可用动作，`act` 通过 Poker 应用提交第一笔加注，其余下注街按席位终端提示完成。观战使用 `/viewer` 回调并加 `--viewer ROOM_COMMITMENT`，输入 `watch` 刷新公开桌况。
 
-测试先启动本地 Room 回调，通过 `create` 建房后再启动两席。用新的输出目录在伪终端运行同一组交互命令，并回放合成牌局。
+测试先启动本地 Lobby 回调，通过 `create` 建房后再启动两席。用新的输出目录在伪终端运行同一组交互命令，并回放合成牌局。
 
 ```sh
 PYTHONPATH=src python3 projects/poker/peer/check_plan9_interactive.py \
@@ -125,3 +125,21 @@ PYTHONPATH=src python3 projects/poker/peer/plan9_poker.py \
 ```
 
 私发后可在 Poker 文件用 `legal-actions` 查询当前 `outpoint`。用 `build-candidate` 预览 `move: "raise_to"` 和 `total_sats`，再用 `submit-raise` 发送同一出点、清单摘要、加注总额和未签候选的 `candidate_sha256`。玩家进程重建候选并核对摘要后，才在合成牌局里签署这一步。
+
+## Plan 9 本地大厅
+
+同一个 [Lobby guest](../apps/src/lobby.rs) 通过 `/apps/poker-lobby/request` 执行大厅操作。普通挂载可用 `lobby list` 和 `lobby status TABLE`。启动本地 MOSAIC 客户端时加 `--lobby-create`，可用 `lobby create SEATS HEIGHT BLOCK_HASH MANIFEST_SHA256 [viewers]` 发布，只有原挂载能用 `lobby close TABLE` 撤下自己的桌。公开回件只含大厅来源、桌号、人数、报名数、玩法和观战许可。
+
+宿主在内存保管 guest 快照。16 KiB 限制下本地版本最多保留三桌，每桌 2–6 席。挂载获得该桌的报名许可后，`lobby join TABLE` 按报名顺序登记候选人，满员前可用 `lobby leave TABLE` 撤回。满员后名单固定，只有报名者可用 `lobby handoff TABLE` 取得原始 terms、宿主实际加载的 Poker WASM 摘要、本席序号及有序候选身份和会合引用。满员桌撤下后仍可提取，退出进程会丢失快照。
+
+[本地检查](../peer/check_lobby.py) 使用上文编译的两个 guest、Forth 包和 MOSAIC 客户端。从 4thGraph 根目录运行，按实际路径设置 MOSAIC。
+
+```sh
+PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_lobby.py \
+  "$MOSAIC/target/debug/mosaic-poker-9p" workspace/poker-apps \
+  workspace/poker-apps/contract --mosaic "$MOSAIC"
+```
+
+上述双席 MessageBox 检查使用 `--lobby-entry --lobby-match PREPARED.json` 启动，执行 `lobby join`。宿主同时读取同名的 `PREPARED.match.json`。[大厅 guest](../apps/src/match_input.rs) 核对候选名单摘要与本席准备记录，[Poker guest](../apps/src/entry.rs) 核对实际加载的应用摘要、v1 设置结构、席序、身份与会合引用的唯一性。邮箱身份只表达预期。两份输入均不能证明 Node 会话，本机应用摘要仍需各端共同确认。
+
+测试在启动两名玩家前关闭 MessageBox。两端分别执行 `lobby detach` 后，Poker 的 `entry-status` 仍返回 `awaiting_authenticated_peers`。尚未落座、出牌或出资。同端口的 `/apps/poker-lobby/` 与 `/apps/poker/` 页面仍需 HTTP 宿主提供 App 分发入口，现有 9P 路径可以独立使用。

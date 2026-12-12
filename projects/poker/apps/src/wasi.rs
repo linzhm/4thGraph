@@ -151,7 +151,7 @@ fn invoke(input: IncomingRequest) -> Result<Value, AppError> {
     let host = |value: &Value| send_host(&authority, &path, value);
     #[cfg(feature = "poker")]
     return crate::poker::dispatch(request, host);
-    #[cfg(all(not(feature = "poker"), feature = "room"))]
+    #[cfg(all(not(feature = "poker"), feature = "lobby"))]
     return crate::room::dispatch(request, host);
 }
 

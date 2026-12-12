@@ -1,4 +1,4 @@
-"""Player-local capabilities for the Poker and Poker Room WASM components."""
+"""Player-local capabilities for the Poker and Poker Lobby WASM components."""
 
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer

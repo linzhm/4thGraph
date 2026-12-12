@@ -76,7 +76,7 @@ def create_invite(args, contract):
     if args.allow_viewers:
         request["allow_viewers"] = True
     with seat_http(adapter, []) as endpoint, Poker9P(args.host, args.components, f"http://{endpoint}/seat") as app:
-        result = app.request("poker-room", request)
+        result = app.request("poker-lobby", request)
     assert result["status"] == "invitation_created", result
     plan = invites / f"{result['terms']['room_code']}.json"
     assert read_room(plan) == result["terms"]
@@ -90,7 +90,7 @@ def continue_room(apps, digest, commitment, tables, allow_viewers):
     if allow_viewers:
         confirmed["allow_viewers"] = True
     for app in apps:
-        assert app.request("poker-room", {"operation": "room-status", "room_commitment": commitment}) == confirmed
+        assert app.request("poker-lobby", {"operation": "room-status", "room_commitment": commitment}) == confirmed
     rejected = apps[0].request("poker", {**request, "room_commitment": "01" * 32})
     assert rejected["error"]["code"] == "room_absent", rejected
     receipts = [table / f"seat-{seat}/room-ready.json" for seat, table in enumerate(tables)]
@@ -118,7 +118,7 @@ def public_view(viewer, street, board_size, actor):
 
 
 def check_viewer_namespace(viewer):
-    for fid, app in enumerate(("poker-room", "poker"), 3):
+    for fid, app in enumerate(("poker-lobby", "poker"), 3):
         names = ("apps", app, "request")
         walked = viewer.exchange(110, pack("<IIH", 1, fid, len(names)) + b"".join(map(wire_string, names)))
         assert unpack_from("<H", walked)[0] < len(names)

@@ -1,9 +1,10 @@
-//! Local Poker and Poker Room guests for the MOSAIC WASI HTTP host.
+//! Local Poker and Poker Lobby guests for the MOSAIC WASI HTTP host.
 
 #[cfg(feature = "poker")]
 mod poker;
-#[cfg(feature = "room")]
+#[cfg(feature = "lobby")]
 mod room;
+mod terms;
 #[cfg(target_arch = "wasm32")]
 mod wasi;
 
@@ -45,7 +46,7 @@ pub(crate) fn lowercase_hash(value: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-#[cfg(all(target_arch = "wasm32", not(any(feature = "poker", feature = "room"))))]
-compile_error!("select the poker or room app for a WASI build");
-#[cfg(all(target_arch = "wasm32", feature = "poker", feature = "room"))]
-compile_error!("build the poker and room apps as separate WASI components");
+#[cfg(all(target_arch = "wasm32", not(any(feature = "poker", feature = "lobby"))))]
+compile_error!("select the poker or lobby app for a WASI build");
+#[cfg(all(target_arch = "wasm32", feature = "poker", feature = "lobby"))]
+compile_error!("build the poker and lobby apps as separate WASI components");

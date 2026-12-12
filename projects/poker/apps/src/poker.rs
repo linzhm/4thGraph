@@ -1,4 +1,6 @@
 use crate::{AppError, lowercase_hash};
+#[path = "entry.rs"]
+mod entry;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -89,6 +91,9 @@ pub(crate) fn dispatch(
     request: Value,
     host: impl FnOnce(&Value) -> Result<Value, AppError>,
 ) -> Result<Value, AppError> {
+    if request["operation"] == "local-entry" {
+        return entry::receive(&request);
+    }
     let decoded: Request = serde_json::from_value(request.clone())
         .map_err(|_| AppError::request("invalid Poker request"))?;
     let (manifest_sha256, valid_context) = match &decoded {

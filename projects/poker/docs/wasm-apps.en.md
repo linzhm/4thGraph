@@ -4,7 +4,7 @@
 
 | Artifact | Responsibility | MOSAIC entry |
 | --- | --- | --- |
-| `poker-room-app.wasm` | Create private invitations for two to six seats and check this seat's public room confirmation | MOSAIC Plan 9 file `/apps/poker-room/request`. The existing pinned TLS client authenticates each seat and connects the full mesh. |
+| `poker-lobby-app.wasm` | Create private invitations for two to six seats and check this seat's public room confirmation | MOSAIC Plan 9 file `/apps/poker-lobby/request`. The existing pinned TLS client authenticates each seat and connects the full mesh. |
 | `poker-app.wasm` | Continue a confirmed room, read legal moves, preview and submit the opening raise | MOSAIC Plan 9 file `/apps/poker/request`. The host supplies this seat's verified parent and fee material from the same hand. |
 | Forth contract package | Poker state transitions, card verification, transaction construction and the corresponding native BSV Script | `4thg` compiles the `forth/` sources into `contract.wasm`, `abi.json` and `manifest.json`. The local host calls the core module through the existing `PokerContractV1`. |
 
@@ -19,11 +19,11 @@ The room is a player-local app entry. Each player retains their keys and unrevea
 
 ## Matchmaking and direct peer sessions
 
-Anyone can operate a Pokerroom matchmaking service. The app can discover the room through its approved MCAP invitation. Use MessageBox to exchange invitations, join requests and the public references players need to arrange their direct links. An invitation or join response carries no peer authentication or authority to fund the table. An ordinary remote MCAP call still follows the existing admission and funding rules.
+Anyone can operate a Poker Lobby matchmaking service. Discovery through approved MCAP invitations still requires Node integration. Use MessageBox to exchange invitations, join requests and the public references players need to arrange their direct links. An invitation or join response carries no peer authentication or authority to fund the table. An ordinary remote MCAP call still follows the existing admission and funding rules.
 
-The lobby uses one Poker Room application artifact. MOSAIC can mount publishing, browsing and seat capabilities in the same instance. An authenticated creator manages their own rooms. A participant can operate only their own seat in a room created by someone else. Public browsing is a read-only projection of published tables. The intended operations are `list`, `status`, `create`, `join` and `leave` through `/apps/poker-room/request`, using one fid for the request and result.
+The lobby uses one Poker Lobby application artifact. MOSAIC can mount publishing, browsing and seat capabilities in the same instance. An authenticated creator manages their own rooms. A participant can operate only their own seat in a room created by someone else. Public browsing is a read-only projection of published tables. The intended operations are `list`, `status`, `create`, `join` and `leave` through `/apps/poker-lobby/request`, using one fid for the request and result.
 
-The proposed `join` result carries a seat credential for the room, seat, authenticated participant, rule and WASM digests, and approved rendezvous reference. The independent Poker app uses it as the starting context. Node and Launcher grant the authenticated per-peer handles. Any publishing or seat capabilities remain with the Poker Room app.
+With a granted private mount, Poker Lobby submits the settings and candidate peers directly to Poker. The public join reply contains only a table reference, count and pending status. The Lobby's publishing capability stays local.
 
 Each player uses MOSAIC to authenticate the other seats, then compares the Poker rules, WASM contract manifest and ordered roster. Every seat requires a direct link to every other confirmed seat before the hand can start. The matchmaking service can go offline once the players have joined and connected. Private shares, actions, signing and settlement stay with the players and their local capabilities. [Poker #407](https://github.com/linzhm/4thGraph/issues/407) · [MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330)
 
@@ -33,14 +33,14 @@ The ordinary MOSAIC path still requires a Node-owned authenticated session, a lo
 
 ### Two-seat MessageBox development check
 
-`room_lobby.py` uses the existing Room v1 plan and the MOSAIC driver's fixed free inbox operations. The organizer invites two selected mailbox identities. Each seat registers a synthetic public rendezvous reference. Each reviews and confirms the same prospective roster digest. `confirm` persists the local match record before acknowledging the mailbox item. The lobby check uses the existing Room WASI `create-invite` operation. The development commands are separate from the proposed lobby 9P operations. MCAP Poker invitations and live peer binding await their MOSAIC entry points.
+`room_lobby.py` uses the existing Room v1 plan and the MOSAIC driver's fixed free inbox operations. The organizer invites two selected mailbox identities. Each seat registers a synthetic public rendezvous reference. Each reviews and confirms the same prospective roster digest. `confirm` persists the local match record before acknowledging the mailbox item. The lobby check uses the existing Lobby WASI `create-invite` operation. The launcher consumes the two local records through the private admission mount. MCAP Poker invitations and live peer binding await their MOSAIC entry points.
 
-Build the Linux helper and signer in the matching MOSAIC checkout. Supply the pinned local Rust MessageBox Server described in the [driver scope](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/drivers/messagebox/README.md).
+Build the Linux helper and signer in the MOSAIC checkout containing `poker-match-messagebox`. Supply the pinned local Rust MessageBox Server described in the [driver scope](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/drivers/messagebox/README.md).
 
 ```sh
 cargo build --locked --offline -p mosaic-wallet-signer -p mosaic-messagebox-driver \
   --bin mosaic-signing-agent --example poker-match-messagebox
-PYTHONPATH=src python3 projects/poker/peer/check_room_mailbox.py \
+PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_room_mailbox.py \
   "$server" "$mailbox_helper" "$signer" "$mosaic_host" \
   workspace/poker-apps workspace/poker-apps/contract
 ```
@@ -49,7 +49,7 @@ Run the second command from 4thGraph. The check creates temporary synthetic iden
 
 ## Read-only viewers
 
-Rooms are closed to viewers by default. Use `demo.py room-create --allow-viewers` or set `"allow_viewers": true` in the Room App's `create-invite` request. Both seats commit to this policy as part of confirmation.
+Rooms are closed to viewers by default. Use `demo.py room-create --allow-viewers` or set `"allow_viewers": true` in the Lobby App's `create-invite` request. Both seats commit to this policy as part of confirmation.
 
 After the hand is ready, a separate `/apps/poker-viewer/table` export shows the verified street, public board, acting seat and public wagers. This entry serves live snapshots. It grants no access to private cards, showdown history, invitation data, the player request files or wallet powers. The example runs on the approved seat host. `callback` is its loopback endpoint, and an observer gets the separate Plan 9 export.
 
@@ -70,13 +70,13 @@ Prepare 4thg, Python and the local crypto worker using the [Demo setup](../peer/
 mkdir -p workspace/poker-apps
 4thg build projects/poker/forth/poker-v1-paired-windows.fth --kind wasm \
   --output workspace/poker-apps/contract
-for guest in poker room; do
+for guest in poker lobby; do
   CARGO_TARGET_DIR="$PWD/workspace/poker-apps/$guest-build" \
     cargo +1.94.1 build --locked --release --target wasm32-wasip2 \
     --manifest-path projects/poker/apps/Cargo.toml --no-default-features --features "$guest"
 done
 cp workspace/poker-apps/poker-build/wasm32-wasip2/release/fourthgraph_poker_app.wasm workspace/poker-apps/poker-app.wasm
-cp workspace/poker-apps/room-build/wasm32-wasip2/release/fourthgraph_poker_app.wasm workspace/poker-apps/poker-room-app.wasm
+cp workspace/poker-apps/lobby-build/wasm32-wasip2/release/fourthgraph_poker_app.wasm workspace/poker-apps/poker-lobby-app.wasm
 ```
 
 Build the host from the MOSAIC worktree containing `mos/rust/apps/poker-9p`, based on `568712ca4f99c94857b92276b09a3e149c281627`. Back in 4thGraph, set `mosaic_host` to its executable and `crypto` to the local worker.
@@ -102,9 +102,9 @@ For a manual fixture session, use `demo.py room-create` to prepare the shared ro
   --interactive --terminal-rw
 ```
 
-Type `help` for commands. `create` calls the Room app. Both players use `status` and `continue` with the same confirmation digest after they confirm the room in their seat terminals. `state` reads available actions and `act` submits the opening raise through the Poker app. Follow the seat prompts for the remaining betting streets. A viewer runs the same command with the `/viewer` callback and `--viewer ROOM_COMMITMENT`, then types `watch` to refresh the public view.
+Type `help` for commands. `create` calls the Lobby app. Both players use `status` and `continue` with the same confirmation digest after they confirm the room in their seat terminals. `state` reads available actions and `act` submits the opening raise through the Poker app. Follow the seat prompts for the remaining betting streets. A viewer runs the same command with the `/viewer` callback and `--viewer ROOM_COMMITMENT`, then types `watch` to refresh the public view.
 
-The test starts a local Room callback for `create` before starting either seat. Drive the same commands in pseudo-terminals and replay the synthetic hand with a fresh output directory.
+The test starts a local Lobby callback for `create` before starting either seat. Drive the same commands in pseudo-terminals and replay the synthetic hand with a fresh output directory.
 
 ```sh
 PYTHONPATH=src python3 projects/poker/peer/check_plan9_interactive.py \
@@ -125,3 +125,21 @@ PYTHONPATH=src python3 projects/poker/peer/plan9_poker.py \
 ```
 
 After the private deal, call `legal-actions` with the current `outpoint`. Preview `move: "raise_to"` and `total_sats` with `build-candidate`. Call `submit-raise` with the same outpoint, manifest digest, raise total and the unsigned candidate's `candidate_sha256`. The player rebuilds the candidate and checks its digest before signing in the synthetic hand.
+
+## Local Plan 9 lobby
+
+One [Lobby guest](../apps/src/lobby.rs) handles lobby operations on `/apps/poker-lobby/request`. Use `lobby list` or `lobby status TABLE` on a public mount. With `--lobby-create`, use `lobby create SEATS HEIGHT BLOCK_HASH MANIFEST_SHA256 [viewers]` to publish. Only the creating mount can withdraw its table with `lobby close TABLE`. Public replies contain the source, table ID, capacity, registration count, game and viewer policy.
+
+The host retains the guest snapshot in memory. This local version keeps up to three tables of 2–6 seats within the 16 KiB limit. With a table admission, `lobby join TABLE` registers in arrival order. Use `lobby leave TABLE` before capacity is reached. At capacity the candidate order freezes. Only registered mounts can use `lobby handoff TABLE` to get the original terms, the loaded Poker WASM digest, their index and ordered expected identities and rendezvous references. Withdrawal preserves complete handoffs until process exit.
+
+Run the [local check](../peer/check_lobby.py) from the 4thGraph root with the two guests, Forth package and MOSAIC client built above. Set MOSAIC to your checkout.
+
+```sh
+PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_lobby.py \
+  "$MOSAIC/target/debug/mosaic-poker-9p" workspace/poker-apps \
+  workspace/poker-apps/contract --mosaic "$MOSAIC"
+```
+
+For the two-seat MessageBox check above, launch with `--lobby-entry --lobby-match PREPARED.json` and run `lobby join`. The host also reads the companion `PREPARED.match.json` as local input. The [Lobby guest](../apps/src/match_input.rs) checks the ordered offer digest and this seat's preparation. The [Poker guest](../apps/src/entry.rs) checks the loaded app pin, v1 plan shape, seat order and unique candidate keys and references. Mailbox identities are expectations only. Neither input proves a Node session. The loaded app digest is local and still requires peer agreement.
+
+The check stops MessageBox before launching both players. It runs `lobby detach` in each process, then checks `entry-status` on Poker. The result remains `awaiting_authenticated_peers`. No seating, game action or funding occurs. The intended same-listener pages `/apps/poker-lobby/` and `/apps/poker/` require an App routing facility in the HTTP host. The 9P paths above work independently.
