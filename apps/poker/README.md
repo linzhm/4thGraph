@@ -51,6 +51,6 @@ In this checkout run `python3 apps/poker/check_web.py 17869 --chromium /usr/bin/
 
 ### Recheck a pending seat
 
-In Poker, select **Recheck seat status**. The page requests only `entry-status`. Poker revalidates its private candidate even after Lobby detach. The open page compares the public table ID, seat index, seat count, blinds and buy-in with its first pending receipt. A missing or changed entry prompts you to check the lobby. Reloading starts a new comparison.
+Select **Recheck seat status** in Poker. The page reads `entry-status` even after Lobby detach. While waiting, it shows “Checking seat status…” and hides the old registration and buy-in details. It compares only the public table ID, seat index, seat count, blinds and buy-in with the first pending receipt in this page. A missing or changed entry prompts you to check the lobby. Reloading starts a new comparison.
 
-This does not register again or fetch a new address. The confirmed MessageBox roster digest includes each rendezvous reference. Changing a reference needs a trusted update bound to the same identity and table, with a way to distinguish newer updates. Browser connectivity alone cannot establish a peer session.
+Matching fields do not verify player identities, contact details, the roster digest or the contract manifest. This check does not register again, update addresses or reconnect peers.

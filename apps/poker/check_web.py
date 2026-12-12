@@ -103,6 +103,30 @@ def main():
         page.context.set_offline(False)
         expect(page.locator("ol")).to_contain_text("Not seated")
         expect(page.locator("section [role=status]")).to_have_count(0)
+
+        # Fail one manual request, then hold the real retry reply for inspection.
+        endpoint = base + "poker/entry-status"
+        page.route(endpoint, lambda route: route.abort(), times=1)
+        page.click("#check")
+        expect(page.locator("[role=alert]")).to_be_visible()
+        pending = []
+
+        def delay_reply(route):
+            response = route.fetch()
+            pending.append((page.locator("#check").is_disabled(),
+                            page.locator("section").inner_text()))
+            route.fulfill(response=response)
+
+        page.route(endpoint, delay_reply, times=1)
+        with page.expect_response(endpoint) as retry:
+            page.click("#check")
+        assert retry.value.json() == original
+        assert len(pending) == 1
+        disabled, text = pending[0]
+        assert disabled and "Checking seat" in text, pending
+        assert "Registered" not in text and "Funds & buy-in" not in text, pending
+        expect(page.locator("ol")).to_contain_text("Not seated")
+        expect(page.locator("section [role=status]")).to_contain_text("Same table and seat")
         assert recheck() == original
         # Exercise the declared stop action after navigating back to Lobby.
         page.goto(base + "poker-lobby/")

@@ -11,7 +11,7 @@ function status() {
   if(result==='failed') return error()
   if(result==='changed') return `<p role="alert">${t('桌号、座位或金额已变，请回大厅核对。','Table, seat or stakes changed. Check the lobby.')}</p>`
   if(result==='missing') return `<p role="alert">${t('本机已找不到原桌资料，请回大厅核对。','The original entry is no longer available. Check the lobby.')}</p>`
-  if(busy && !entry) return '<p>'+t('正在读取本地状态…','Checking local status…')+'</p>'
+  if(busy) return '<p role="status">'+t('正在核对入座状态…','Checking seat status…')+'</p>'
   if(entry?.status!=='awaiting_authenticated_peers')
     return '<p>'+t('暂无入局资料，请先在大厅加入。','No entry yet. Join from the lobby first.')+'</p>'
   return `<h2>${t('入座进度','Seat status')}</h2>
@@ -20,7 +20,7 @@ function status() {
     <li>○　${t('未入座','Not seated')}</li></ol>`
 }
 function details() {
-  if(!entry || (result && result!=='pending')) return ''
+  if(busy || !entry || (result && result!=='pending')) return ''
   return `
     ${result==='pending'?`<p role="status">${t('本机桌号和座位一致，无需重新报名。暂时无法更新对手的连接信息。','Same table and seat. No need to sign up again. Contact updates unavailable.')}</p>`:''}
     <details><summary>${t('资金与买入','Funds & buy-in')}</summary>${funds(entry.buy_in_per_seat)}</details>`
