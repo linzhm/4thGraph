@@ -157,6 +157,17 @@ Zone and credits while changing the owner. RENEW preserves the owner and
 Zone, pays 2,000 sat to the first fixture payee, and adds 10 credits. The
 receipt expresses expiry as the original SETTLE height plus cumulative credits.
 
+A verifier that already has an authenticated Lease output can call
+`lease_candidate_from_prevout` in
+[`direct_fixed_lease.py`](../reference/namespace_project/direct_fixed_lease.py).
+Pass the predecessor's 32-byte wire-order txid, output index zero, exact
+output, and the actual funding transaction and its output index. The
+function reconstructs the unsigned UPDATE, TRANSFER or RENEW candidate.
+The verifier supplies the proven outpoint-to-output binding and checks
+funding ancestry, Script execution, and applicable Lease timing on its
+selected chain. Wallets use `prepare_lease` with the actual previous and
+funding transactions for both signing callbacks.
+
 | Transition | Confirmation height | Transaction bytes | Fee (sat) | Credits |
 | --- | ---: | ---: | ---: | ---: |
 | UPDATE | 114 | 4,097 | 25,000 | 20 |
