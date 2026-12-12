@@ -34,13 +34,17 @@ python3 "$MOSAIC/mos/rust/apps/poker-9p/tests/terminal_handback.py" "$HOST" "$PW
 
 ## 本地网页检查
 
-只在隔离的单用户环境运行。两页共用可信的回环来源，本机进程均可访问。使用 MOSAIC cb4d867a 的宿主及上面构建的组件。在另一个 4thGraph 目录检出 177c7034，准备 Forth 合约包和 [MessageBox 驱动依赖](https://github.com/linzhm/4thGraph/blob/177c703496c2e3ff86806bee695f719f2d9e7600/projects/poker/docs/wasm-apps.zh-CN.md)。将 GUESTS 设为**本次构建**的 workspace/poker-apps 绝对路径，HOST 指向网页宿主程序。在该独立目录运行以下命令。
+只在隔离的单用户环境运行。两页共用可信的回环来源，本机进程均可访问。
+
+在 MOSAIC `c118d3ea27d3b1711597c3a0daa3aff994feee78` 运行 `cargo +1.94.1 build --locked -p mosaic-poker-9p` 构建网页宿主 `mosaic-poker-9p`。该合并提交与实测宿主 `4cb475a89e718b6b860832a94ed55c123b2a8dde` 的源码树完全一致，包含断开连接时释放请求描述符的修复。回环检查使用 MessageBox 服务端 `c43f8da0`，辅助程序和签名程序从 MOSAIC `211adab7` 单独构建。
+
+在另一个 4thGraph 目录检出 177c7034，准备 Forth 合约包和 [MessageBox 驱动依赖](https://github.com/linzhm/4thGraph/blob/177c703496c2e3ff86806bee695f719f2d9e7600/projects/poker/docs/wasm-apps.zh-CN.md)。将 GUESTS 设为**本次构建**的 workspace/poker-apps 绝对路径，HOST 指向网页宿主程序。在该独立目录运行以下命令。
 
 ```sh
 PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_room_mailbox.py \
-  "$server" "$mailbox_helper" "$signer" "$HOST" "$GUESTS" workspace/poker-apps/contract --web-port 17823
+  "$server" "$mailbox_helper" "$signer" "$HOST" "$GUESTS" workspace/poker-apps/contract --web-port 17869
 ```
 
 从回环端口打开 `/apps/poker-lobby/`。加入时通过私有挂载提交资料并跳转到 `/apps/poker/` 等待认证。玩法教学只展示操作。样例盲注为 1,000 / 2,000 sat，每席买入为 10,000 sat，未连接 Testnet，未付款。
 
-回到本仓库，在装有 Playwright 和 Chromium 的环境运行 `python3 apps/poker/check_web.py 17823`。检查会关闭这次临时启动的大厅。用 Ctrl+C 结束宿主。
+回到本仓库，在装有 Playwright 和 Chromium 的环境运行 `python3 apps/poker/check_web.py 17869 --chromium /usr/bin/chromium`。检查会关闭这次临时启动的大厅。用 Ctrl+C 结束宿主。
