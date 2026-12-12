@@ -67,3 +67,27 @@ SHA-256 原文依次为 ASCII `4thgraph.poker-room/2`、单个零字节和按
 两把不同的压缩 secp256k1 行动公钥按席位从零开始排列，使用小写十六进制。
 实际选版及公钥归属需另行核实。地址和本地路由标识不得加入。
 `ordered_table_only` 测试固定了公开比对向量。
+
+### 两个独立 Launcher 的入桌检查
+
+使用上文的 MessageBox 依赖和独立的 4thGraph 驱动工作区。宿主从 MOSAIC
+`feat/launcher` 的 `1a04cb7552928daa5c214aca4bac316ed5ef266b` 构建。
+将 DRIVER 设为驱动工作区 `177c7034` 的绝对路径。各二进制及本次构建的
+Guest 目录也使用绝对路径。在装有 Playwright 和 Chromium 的驱动环境里，
+从本仓库根目录执行以下命令。
+
+```sh
+PYTHONPATH="$DRIVER/src:$DRIVER/projects/poker/host:$DRIVER/projects/poker/peer" \
+  python3 apps/poker/check_pending_pair.py "$server" "$mailbox_helper" "$signer" \
+  "$HOST" "$GUESTS" "$DRIVER/workspace/poker-apps/contract" --chromium /usr/bin/chromium
+```
+
+驱动用新建测试身份和合成会合引用，运行原有本机回环报名及 9P 检查。
+MessageBox 与两个标准输入输出会话停止后，两个新 Launcher 分别加载各自的本地记录。
+两个独立的手机浏览器环境从首页进入大厅，点击加入。两边看到的台号和桌规必须一致，
+候选席位分别为 0 和 1。两个大厅均卸载后，两边再各自复核原有回执。
+
+验收到待认证交接为止。组局台号只用于本地列表，上文 v2 比对使用单独的提案。
+已认证的席位绑定、入资、真实行动和各 Player 结算仍由
+[#407](https://github.com/linzhm/4thGraph/issues/407) 与
+[MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330) 跟踪。
