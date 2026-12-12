@@ -66,6 +66,8 @@ fn validate(request: &Value) -> Option<Value> {
     }
     Some(
         json!({"status":"awaiting_authenticated_peers","table":table,
+                "small_blind":terms["rules"]["small_blind"],"big_blind":terms["rules"]["big_blind"],
+                "buy_in_per_seat":terms["rules"]["buy_in_per_seat"],
                 "self_seat":own,"seat_count":seats,"seated":false,"funding_authorized":false}),
     )
 }

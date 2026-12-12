@@ -143,3 +143,24 @@ PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_lobby.py \
 上述双席 MessageBox 检查使用 `--lobby-entry --lobby-match PREPARED.json` 启动，执行 `lobby join`。宿主同时读取同名的 `PREPARED.match.json`。[大厅 guest](../apps/src/match_input.rs) 核对候选名单摘要与本席准备记录，[Poker guest](../apps/src/entry.rs) 核对实际加载的应用摘要、v1 设置结构、席序、身份与会合引用的唯一性。邮箱身份只表达预期。两份输入均不能证明 Node 会话，本机应用摘要仍需各端共同确认。
 
 测试在启动两名玩家前关闭 MessageBox。两端分别执行 `lobby detach` 后，Poker 的 `entry-status` 仍返回 `awaiting_authenticated_peers`。尚未落座、出牌或出资。同端口的 `/apps/poker-lobby/` 与 `/apps/poker/` 页面仍需 HTTP 宿主提供 App 分发入口，现有 9P 路径可以独立使用。
+
+## 本地双语网页演示
+
+给上面的 `check_room_mailbox.py` 命令追加 `--web-port 17823`。在同一台机器打开
+`http://127.0.0.1:17823/apps/poker-lobby/`。两个组件均需重新构建，宿主需支持
+`--web`。只在隔离的单用户开发环境运行，两页共用可信来源，任何本机进程都可能调用本地端口。
+`Ctrl+C` 结束进程，应用内的临时桌和待入座资料随之清除。
+
+- 脚本先走真实的双席回环组局，停掉 MessageBox 后，以第一席打开大厅。浏览器只展示已确认的报名结果。
+  点击加入牌桌通过私有挂载递交，转到 `/apps/poker/`，地址不带资料。显示原方案的 1,000 / 2,000 sat
+  和每席 10,000 sat 买入。两名玩家尚未建立已认证的 Node 会话，不能入座。
+- 创建本地桌可选 2 或 6 席，继承已有方案的金额，独立生成桌码。新桌没有报名者，只有创建者可以关闭。
+  浏览器不提供邀请和确认权限。两页仅持久化语言偏好。
+- Poker 的「玩法教学」从 1,000 / 2,000 测试 sat 开始，默认 5 BB 即每席 10,000 测试 sat。此为本地开发档，未连接 Testnet。
+  可切换买入倍数和人数。教学只切换示意页面，不执行下注、重连或结算。
+  大厅底池抽水为 0，服务费、矿工费、钱包和交易引用待接入。没有总费率或真实支付结果。
+
+可选验收需要 Python Playwright 与 Chromium。在另一次可丢弃的演示上运行
+`python3 projects/poker/peer/check_web.py 17823 --screenshots workspace/screens`。
+支持用 `--chromium PATH` 指定现有浏览器。验收会创建和关闭六席桌，检查手机和桌面布局、
+语言保持、浏览器断网重读，并卸载大厅后再次确认 Poker 保留同一份待入座状态。

@@ -1,5 +1,7 @@
 //! Local Poker and Poker Lobby guests for the MOSAIC WASI HTTP host.
 
+#[cfg(target_arch = "wasm32")]
+mod assets;
 #[cfg(feature = "poker")]
 mod poker;
 #[cfg(feature = "lobby")]
