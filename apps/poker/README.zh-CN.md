@@ -54,3 +54,16 @@ PYTHONPATH=src:projects/poker/host python3 projects/poker/peer/check_room_mailbo
 在 Poker 页面选择**复核入座状态**。即使大厅已关闭，页面仍可读取 `entry-status`。等待回包时显示“正在核对入座状态…”，暂时隐藏上次的报名状态和买入详情。页面仅与首次收到的待入座回执比对公开的桌号、本人座位、人数、盲注和买入金额。资料缺失或变化时，页面会提示回大厅核对。刷新页面后重新开始比对。
 
 这些字段一致不能证明玩家身份、联系方式、名单摘要或合约清单一致。复核不会重新报名、更新地址或重连对手。
+
+### 核对新建双席桌提案
+
+双方各自向 Player 的 `/apps/poker/request` 写入
+`{"operation":"commit-table-v2","table":{…}}`，从同一 fid 读回并比对
+`4thgraph.poker-room/2` 版本和摘要。此操作只供本地核对，不鉴权、准入、入座或划款。旧 v1 不变。
+
+SHA-256 原文依次为 ASCII `4thgraph.poker-room/2`、单个零字节和按
+[Table 声明顺序](src/table.rs)编码的紧凑 JSON。新桌 ID、规则清单和调用 Profile
+的 SHA-256 均使用非零 32 字节小写十六进制值。大小盲以递增正整数 sat 表示。
+两把不同的压缩 secp256k1 行动公钥按席位从零开始排列，使用小写十六进制。
+实际选版及公钥归属需另行核实。地址和本地路由标识不得加入。
+`ordered_table_only` 测试固定了公开比对向量。

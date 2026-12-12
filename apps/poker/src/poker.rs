@@ -1,3 +1,5 @@
+#[path = "table.rs"]
+mod table;
 use crate::{AppError, lowercase_hash};
 #[path = "entry.rs"]
 mod entry;
@@ -91,6 +93,9 @@ pub(crate) fn dispatch(
     request: Value,
     host: impl FnOnce(&Value) -> Result<Value, AppError>,
 ) -> Result<Value, AppError> {
+    if request["operation"] == "commit-table-v2" {
+        return table::commit(request);
+    }
     if request["operation"] == "local-entry" {
         return entry::receive(&request);
     }
