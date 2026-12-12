@@ -21,11 +21,31 @@ Poker Room 是玩家本地的应用入口。持有密钥和未公开牌料的是
 
 任何人都可以运行 Pokerroom 组局服务。应用可以通过已获准的 MCAP 邀请找到房间，并用 MessageBox 收发邀请、报名和建立直连所需的最少公开引用。邀请码和报名回件不授予对等身份或出资权限。普通远端 MCAP 调用仍按现有准入和资金规则执行。
 
+大厅使用同一个 Poker Room 应用制品。MOSAIC 可以在同一个实例中挂载发布、浏览和入座能力。已认证的创建者管理自己创建的房间，加入者在别人的房间只操作自己的席位。公开浏览只读展示已发布的牌桌。大厅设计沿用 `/apps/poker-room/request`，在同一个 fid 上提交 `list`、`status`、`create`、`join` 或 `leave` 请求并读回业务结果。
+
+设计中的 `join` 回件是座位凭证，包含房间、席号、已认证的本人身份、房规和 WASM 摘要，以及获准的会合引用。独立 Poker 应用接收这份凭证作为起点。经认证的逐对句柄由 Node 和 Launcher 授予。Room 应用的发布和席位能力留在本应用内。
+
 玩家各自通过 MOSAIC 核验对手，再确认同一份 Poker 规则、WASM 合约清单和有序席位表。开局前，每席都要确认与其余各席的直连。玩家加入并连通后，组局服务就可以离线。私发份额、出招、签名和结算由玩家及其本地能力处理。 [Poker #407](https://github.com/linzhm/4thGraph/issues/407) · [MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330)
 
 本地玩家现在共用一套按席位顺序收发的实现。房间确认、确认后续接以及牌局消息，每轮都先检查本桌所有预定连接。CLI 仍使用原先的固定证书 TLS 适配器，房间摘要和邀请编码保持原样。可用 `PYTHONPATH=src python3 projects/poker/peer/check_peer_exchange.py` 运行定向检查。
 
 普通 MOSAIC 路径需要由 Node 持有的已认证会话、本机获准的 Poker Profile，以及由 Launcher 交给应用私有 Plan 9 名空间的绑定收发能力。当前 v1 夹具回执承诺实际端点和 TLS 证书字段。应用接入 MOSAIC 前，仍需确定已认证绑定在回执中的表示。本机 HTTP 回调、保存的房间回执和 MessageBox 报名回件都无法提供该绑定。 [已发布的 Poker 宿主](https://github.com/linzhm/MOSAIC/blob/ecc5a94fbe463d79f9c84fc6c73ebd4604b210da/mos/rust/apps/poker-9p/src/main.rs#L123-L149) · [#330](https://github.com/linzhm/MOSAIC/issues/330)
+
+### 双席 MessageBox 开发验证
+
+`room_lobby.py` 复用现有 Room v1 方案和 MOSAIC 驱动的免费收件箱操作。创建者邀请两个已选定的邮箱身份，每席报名时提交一个合成公开会合引用，再分别核对同一候选席位表摘要。`confirm` 先在本席保存组局记录，再确认收件。测试通过现有 Room WASI 的 `create-invite` 建房。开发命令独立于拟议的大厅 9P 操作。MCAP Poker 邀请和真实对等绑定仍待 MOSAIC 接入口。
+
+在配套 MOSAIC 工作树构建 Linux 帮助程序和签名代理，并准备[驱动说明](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/drivers/messagebox/README.md)中的固定 Rust MessageBox Server。
+
+```sh
+cargo build --locked --offline -p mosaic-wallet-signer -p mosaic-messagebox-driver \
+  --bin mosaic-signing-agent --example poker-match-messagebox
+PYTHONPATH=src python3 projects/poker/peer/check_room_mailbox.py \
+  "$server" "$mailbox_helper" "$signer" "$mosaic_host" \
+  workspace/poker-apps workspace/poker-apps/contract
+```
+
+第二条命令在 4thGraph 中运行。测试给服务端、创建者和两个席位分别创建临时合成身份，启动独立的回环 MessageBox 服务，退出后清理私有状态。`room_lobby.py --help` 列出各开发命令。产出的回执仅确认组局。最后一次 ACK 失败时，本地组局记录仍保留，收件箱清理待完成。
 
 ## 只读观战
 

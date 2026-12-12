@@ -21,11 +21,31 @@ The room is a player-local app entry. Each player retains their keys and unrevea
 
 Anyone can operate a Pokerroom matchmaking service. The app can discover the room through its approved MCAP invitation. Use MessageBox to exchange invitations, join requests and the public references players need to arrange their direct links. An invitation or join response carries no peer authentication or authority to fund the table. An ordinary remote MCAP call still follows the existing admission and funding rules.
 
+The lobby uses one Poker Room application artifact. MOSAIC can mount publishing, browsing and seat capabilities in the same instance. An authenticated creator manages their own rooms. A participant can operate only their own seat in a room created by someone else. Public browsing is a read-only projection of published tables. The intended operations are `list`, `status`, `create`, `join` and `leave` through `/apps/poker-room/request`, using one fid for the request and result.
+
+The proposed `join` result carries a seat credential for the room, seat, authenticated participant, rule and WASM digests, and approved rendezvous reference. The independent Poker app uses it as the starting context. Node and Launcher grant the authenticated per-peer handles. Any publishing or seat capabilities remain with the Poker Room app.
+
 Each player uses MOSAIC to authenticate the other seats, then compares the Poker rules, WASM contract manifest and ordered roster. Every seat requires a direct link to every other confirmed seat before the hand can start. The matchmaking service can go offline once the players have joined and connected. Private shares, actions, signing and settlement stay with the players and their local capabilities. [Poker #407](https://github.com/linzhm/4thGraph/issues/407) · [MOSAIC #330](https://github.com/linzhm/MOSAIC/issues/330)
 
 The local player now uses one ordered exchange implementation for room confirmation and game messages. Each exchange checks the full configured roster, including the confirmation after both players have reviewed the room. The pinned TLS adapter supplies the connections in the existing CLI. Its room digest and invitation encoding are unchanged. Run the focused check with `PYTHONPATH=src python3 projects/poker/peer/check_peer_exchange.py`.
 
 The ordinary MOSAIC path still requires a Node-owned authenticated session, a locally accepted Poker Profile and bound send/receive capabilities in the app's private Plan 9 namespace. The current v1 fixture receipt commits to real endpoint and TLS certificate fields. An authenticated MOSAIC binding needs an agreed representation before the app can consume it. The local HTTP callback, saved room receipt and MessageBox join response cannot supply that binding. [Published Poker host](https://github.com/linzhm/MOSAIC/blob/ecc5a94fbe463d79f9c84fc6c73ebd4604b210da/mos/rust/apps/poker-9p/src/main.rs#L123-L149) · [#330](https://github.com/linzhm/MOSAIC/issues/330)
+
+### Two-seat MessageBox development check
+
+`room_lobby.py` uses the existing Room v1 plan and the MOSAIC driver's fixed free inbox operations. The organizer invites two selected mailbox identities. Each seat registers a synthetic public rendezvous reference. Each reviews and confirms the same prospective roster digest. `confirm` persists the local match record before acknowledging the mailbox item. The lobby check uses the existing Room WASI `create-invite` operation. The development commands are separate from the proposed lobby 9P operations. MCAP Poker invitations and live peer binding await their MOSAIC entry points.
+
+Build the Linux helper and signer in the matching MOSAIC checkout. Supply the pinned local Rust MessageBox Server described in the [driver scope](https://github.com/linzhm/MOSAIC/blob/568712ca4f99c94857b92276b09a3e149c281627/mos/rust/drivers/messagebox/README.md).
+
+```sh
+cargo build --locked --offline -p mosaic-wallet-signer -p mosaic-messagebox-driver \
+  --bin mosaic-signing-agent --example poker-match-messagebox
+PYTHONPATH=src python3 projects/poker/peer/check_room_mailbox.py \
+  "$server" "$mailbox_helper" "$signer" "$mosaic_host" \
+  workspace/poker-apps workspace/poker-apps/contract
+```
+
+Run the second command from 4thGraph. The check creates temporary synthetic identities for the server, creator and two seats. It exercises a fresh loopback MessageBox service and removes its private state after stopping it. `room_lobby.py --help` lists the individual development commands. The resulting receipt confirms matchmaking only. If the final ACK fails, the local match record stays and inbox cleanup remains pending.
 
 ## Read-only viewers
 
