@@ -103,3 +103,36 @@ is the Launcher revision above, not the MOSAIC dev branch. No experimental
 stream adapter or peer observation build is needed. The two-owner observation
 [experiment](https://github.com/linzhm/MOSAIC/issues/357#issuecomment-7657878468)
 is separate evidence and does not grant either pending Player a session.
+
+### Compare a proposal in both pending Players
+
+Use the Launcher, driver and MessageBox binaries above. Install Python
+`cryptography` in the driver environment. Give each side its own immutable
+directory (LEFT and RIGHT) with the same current guest pair and the matching
+`app.txt` and `call.txt`. For an isolated development build use a separate
+checkout of [the selector](https://github.com/linzhm/MOSAIC/tree/742da3f3c252a1433933a2d3ea58c8fd9beddb3c/mos/rust/apps/hosted-node/profiles/poker-two-seat).
+In that checkout set `guest-sha256` in the profile's app.txt to the SHA-256
+of poker-app.wasm and `app-sha256` in call.txt to the SHA-256 of the updated
+app.txt. Copy those two descriptors to each directory. Build with
+`cargo build --manifest-path mos/rust/apps/hosted-node/Cargo.toml --features isolated-poker-selection`
+and set INSPECTOR to that mosaic-hosted-node executable. Use only new test
+invitations. Do not replace an existing deployment's selection.
+
+```sh
+PYTHONPATH="$DRIVER/src:$DRIVER/projects/poker/host:$DRIVER/projects/poker/peer" \
+  python3 apps/poker/check_proposal.py "$server" "$mailbox_helper" "$signer" \
+  "$HOST" "$LEFT" "$RIGHT" "$DRIVER/workspace/poker-apps/contract" "$INSPECTOR"
+```
+
+The test creates a fresh local invitation and synthetic contact references.
+Each side reviews its MessageBox roster before confirming it. The driver
+supplies an independent local seat, mailbox, disposable action public key
+and expected v2 commitment to [the comparison](pending_proposal.py).
+Each Launcher joins via 9P, detaches Lobby and checks the proposal in that
+same pending Player. The test rejects changed roster, mailbox, key order,
+manifest, blinds, Profile and table ID.
+
+Only the test driver pairs the reviewed roster with this proposal. Neither
+the invitation nor the public commitment proves the peer owns an action key.
+No Node principal, admitted Invocation, funded registration or action is
+provided by this check. The selector only checks local files.

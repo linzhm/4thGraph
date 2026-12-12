@@ -96,3 +96,31 @@ MessageBox 与两个标准输入输出会话停止后，两个新 Launcher 分�
 提交。MOSAIC dev 尚未包含该启动入口。此检查无需实验流适配器或对端观测构建。
 [双端观测实验](https://github.com/linzhm/MOSAIC/issues/357#issuecomment-7657878468)
 单独留证，不能为待认证的 Player 授予会话。
+
+### 在两端待认证的 Player 中核对桌提案
+
+沿用上文的 Launcher、驱动和 MessageBox 程序。驱动环境需安装 Python
+`cryptography`。LEFT 和 RIGHT 分别指向两份独立、运行期间只读的目录，
+内含同一对当前构建的 Guest 以及对应的 `app.txt` 和 `call.txt`。隔离开发时，
+单独检出[选版器](https://github.com/linzhm/MOSAIC/tree/742da3f3c252a1433933a2d3ea58c8fd9beddb3c/mos/rust/apps/hosted-node/profiles/poker-two-seat)。
+在该副本中将 Profile 的 app.txt 内的 `guest-sha256` 设为 poker-app.wasm
+的 SHA-256，再将 call.txt 的 `app-sha256` 设为更新后 app.txt 的 SHA-256。
+把两份描述文件复制到两端目录。运行
+`cargo build --manifest-path mos/rust/apps/hosted-node/Cargo.toml --features isolated-poker-selection`，
+将 INSPECTOR 指向生成的 mosaic-hosted-node。只用新测试邀请，勿替换既有部署的选版。
+
+```sh
+PYTHONPATH="$DRIVER/src:$DRIVER/projects/poker/host:$DRIVER/projects/poker/peer" \
+  python3 apps/poker/check_proposal.py "$server" "$mailbox_helper" "$signer" \
+  "$HOST" "$LEFT" "$RIGHT" "$DRIVER/workspace/poker-apps/contract" "$INSPECTOR"
+```
+
+测试创建新本地邀请，使用合成会合引用。双方各自核对并确认 MessageBox
+名单。驱动向[核对程序](pending_proposal.py)分别提供独立预期的席位、邮箱、
+一次性测试行动公钥和 v2 桌摘要。每端经 9P 加入，卸载 Lobby 后继续在同一
+待认证 Player 中核对提案。用例分别验证名单、邮箱、公钥顺序、规则清单、
+盲注、Profile 或桌 ID 变化时拒绝继续。
+
+此次仅由测试驱动将已核对的名单与桌提案对应。邀请和公开摘要均无法证明
+对端持有行动私钥。选版器只核对本地文件。本项没有提供 Node 主体、已受理
+调用、带注资出点的注册或牌局行动。
