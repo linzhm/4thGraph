@@ -16,7 +16,7 @@ function render() {
   document.title=t('牌桌大厅','Poker Lobby')
   const tables = (catalog?.tables||[]).filter(x=>!filter||x.seats===filter)
   const current=collapse?null:tables.find(x=>x.table===selected)||tables[0]
-  main.innerHTML=`<div class="title"><h1>${document.title}</h1><small>● ${t('本地演示','Local demo')}</small></div>
+  main.innerHTML=`<div class="title"><h1>${document.title}</h1></div>
     ${failed?error():''}<div class="columns"><article>
     <nav>${[0,2,6].map(n=>`<button data-filter="${n}" aria-pressed="${filter===n}">${n?seats(n):t('全部','All')}</button>`).join('')}</nav>
     ${tables.map((x,i)=>`<div class="listing ${x===current?'selected':''}">
@@ -24,7 +24,7 @@ function render() {
       <span>${seats(x.seats)} · ${x.registered}/${x.seats}<br><small>${sat(x.rules.small_blind).replace(' sat','')} / ${sat(x.rules.big_blind)}</small></span>
       <label>${x.matched?t('已报名','Registered'):t('等候中','Waiting')}</label> ${x===current?'−':'+'}</button>
       ${x===current?detail(x):''}</div>`).join('')||`<p>${busy?t('读取中…','Loading…'):t('暂无牌桌','No tables here')}</p>`}
-    ${catalog?.can_publish?`<details><summary>＋ ${t('创建本地牌桌','Create local table')}</summary>
+    ${catalog?.can_publish?`<details><summary>＋ ${t('创建牌桌','Create table')}</summary>
       <div class="buttons">${[2,6].map(n=>`<button data-publish="${n}">${seats(n)}</button>`).join('')}</div></details>`:''}
     <button id="reload">${refresh()}</button> <a href="../poker/">Poker →</a>
     </article></div>`
