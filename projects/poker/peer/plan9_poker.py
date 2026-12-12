@@ -67,7 +67,7 @@ class Poker9P:
         return data
 
     def request(self, app, payload):
-        if self.viewer is not None or app not in ("poker-room", "poker"):
+        if self.viewer is not None or app not in ("poker-lobby", "poker"):
             raise ValueError("unknown Poker App")
         raw = encode(payload)
         if len(raw) > 16 * 1024:
@@ -114,7 +114,7 @@ def main():
     parser.add_argument("host", type=Path)
     parser.add_argument("root", type=Path)
     parser.add_argument("target")
-    parser.add_argument("app", choices=("poker-room", "poker"), nargs="?")
+    parser.add_argument("app", choices=("poker-lobby", "poker"), nargs="?")
     parser.add_argument("request", type=json.loads, nargs="?")
     parser.add_argument("--viewer", metavar="ROOM_COMMITMENT", help="read the permitted public table view")
     args = parser.parse_args()

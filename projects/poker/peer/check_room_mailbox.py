@@ -1,7 +1,7 @@
-"""Run the Room app and two independent lobby clients with a real local MessageBox."""
+"""Run the Lobby app and two independent lobby clients with a real local MessageBox."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 import json
 import os
@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from check_plan9 import PokerContractV1, create_invite
+from plan9_poker import Poker9P
 
 
 def run(argv, *, reject=None):
@@ -79,7 +80,7 @@ def check(args, root):
                         *rest], reject=reject)
 
         invoke("creator", "invite", "--room", room, *players)
-        print("Room WASM created a plan and its creator invited both seats through MessageBox", flush=True)
+        print("Lobby WASM created a plan and its creator invited both seats through MessageBox", flush=True)
         invoke("seat0", "publish-roster", "--room", room, *players, reject="no completed local invitation")
         invoke("creator", "publish-roster", "--room", room, *players,
                reject="expected one authenticated registration per seat")
@@ -114,15 +115,39 @@ def check(args, root):
     for seat, result in enumerate(confirmations):
         assert result["status"] == "match_confirmed" and result["roster"] == expected_roster
         assert json.loads(prepared[seat].with_suffix(".match.json").read_bytes()) == result
-    return {"room_code": room_code, "roster_sha256": roster_digest, "confirmed_seats": 2,
-            "messagebox_stopped": True}
+    # No mailbox or seat callback is running. Each ordinary stdio launcher
+    # receives just the two records approved for its own seat.
+    receipts = []
+    with ExitStack() as stack:
+        clients = []
+        for seat, local in enumerate(prepared):
+            launcher = Poker9P(args.host, args.components, "http://127.0.0.1:1/seat")
+            launcher.command.extend(["--lobby-entry", "--lobby-match", str(local)])
+            app = stack.enter_context(launcher)
+            clients.append(app)
+            joined = app.request("poker-lobby", {"operation": "join"})
+            assert set(joined) == {"table", "registered", "entry"}, joined
+            assert joined["registered"] == 2
+            expected = {"status": "awaiting_authenticated_peers", "table": joined["table"],
+                        "self_seat": seat, "seat_count": 2, "seated": False, "funding_authorized": False}
+            assert joined["entry"] == expected
+            receipts.append(expected)
+        for app in clients:
+            assert app.request("poker-lobby", {"operation": "detach"}) == {"detached": True}
+            assert app.request("poker-lobby", {"operation": "list"})["error"]["code"] == "lobby_detached"
+        for app, expected in zip(clients, receipts, strict=True):
+            assert app.request("poker", {"operation": "entry-status"}) == expected
+    assert receipts[0]["table"] == receipts[1]["table"]
+    return {"pending_poker_entries": len(receipts), "room_code": room_code,
+            "roster_sha256": roster_digest, "confirmed_seats": 2, "messagebox_stopped": True,
+            "lobbies_detached": True}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for argument in ("server", "helper", "signer", "host", "components", "package"):
         parser.add_argument(argument, type=lambda value: Path(value).resolve(strict=True))
     args = parser.parse_args()
-    with TemporaryDirectory(prefix="poker-room-mailbox-") as output:
+    with TemporaryDirectory(prefix="poker-lobby-mailbox-") as output:
         result = check(args, Path(output))
     print(json.dumps(result, sort_keys=True))
 

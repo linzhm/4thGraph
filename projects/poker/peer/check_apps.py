@@ -118,7 +118,7 @@ def preflop(contract):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for parameter in ("output", "mosaic", "poker_component", "room_component", "package", "crypto"):
+    for parameter in ("output", "mosaic", "poker_component", "lobby_component", "package", "crypto"):
         parser.add_argument(parameter, type=Path)
     parser.add_argument("--room-seats", type=int, choices=range(2, 7), default=2)
     args = parser.parse_args()
@@ -126,7 +126,7 @@ def main():
     mount = args.output / "mount"
     mount.mkdir()
     copyfile(args.poker_component, mount / "poker-app.wasm")
-    copyfile(args.room_component, mount / "poker-room-app.wasm")
+    copyfile(args.lobby_component, mount / "poker-lobby-app.wasm")
     digest = sha256((args.package / "manifest.json").read_bytes()).hexdigest()
     contract = PokerContractV1(args.package, 2, manifest_sha256=digest)
     contract.require_paired_windows()
@@ -146,24 +146,24 @@ def main():
         def invoke_app(component, request):
             return invoke(args.mosaic, mount, component, endpoint, request)
 
-        room_app = "poker-room-app.wasm"
+        lobby_app = "poker-lobby-app.wasm"
         poker_app = "poker-app.wasm"
         invite = {"operation": "create-invite", "seats": args.room_seats, "checkpoint_height": 1_800_000,
                   "checkpoint_hash": "01" * 32, "manifest_sha256": digest}
-        status, created = invoke_app(room_app, invite)
+        status, created = invoke_app(lobby_app, invite)
         assert status == 200 and created["status"] == "invitation_created", (status, created)
         room_file = invites / f"{created['terms']['room_code']}.json"
         assert read_room(room_file) == created["terms"] and calls == [invite]
-        status, _ = invoke_app(room_app, {**invite, "unexpected": "synthetic"})
+        status, _ = invoke_app(lobby_app, {**invite, "unexpected": "synthetic"})
         assert status == 400 and calls == [invite]
 
         check_room(peers, args.room_seats, args.crypto, args.package, digest, "confirmed", invitation=room_file)
         confirmation = json.loads(receipt.read_bytes())
         room_status = {"operation": "room-status", "room_commitment": confirmation["commitment"]}
-        status, result = invoke_app(room_app, room_status)
+        status, result = invoke_app(lobby_app, room_status)
         assert status == 200 and result == {"status": "room_confirmed", "commitment": confirmation["commitment"],
                                            "seat_count": args.room_seats, "funding_authorized": False}, (status, result)
-        print(f"Poker Room component: created room plan, all {args.room_seats} terminals confirmed, app read public receipt")
+        print(f"Poker Lobby component: created room plan, all {args.room_seats} terminals confirmed, app read public receipt")
 
         query = {"operation": "legal-actions", "manifest_sha256": digest, "outpoint": point.text()}
         status, legal = invoke_app(poker_app, query)
