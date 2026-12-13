@@ -1,6 +1,6 @@
 # 4thGraph
 
-A Forth compiler for BSV Script and multi-transaction workflows.
+4thg 是 4thGraph 的 Forth 编译器和命令行工具，用于构建 BSV 智能合约和 Bitcoin Script 应用。它将合约的花费条件编译成 Script，为受支持的工作流生成交易计划，并可将受支持的 Forth 入口编译为 WASM 模块。
 
 当前构建版本为 **v0.2.7**。编译与复放产物可写入 `workspace/build/`。运行 `bash tools/setup-workspaces.sh` 初始化。
 
@@ -8,7 +8,7 @@ A Forth compiler for BSV Script and multi-transaction workflows.
 
 同一份 Forth 源码可以生成融合版和拆分版。示例计算 `a = 2x`、`b = y + 1`，两支结果和汇合的和都按 `u32` 表示。回绕后的和小于 20 时走复核，其余走结算。两种后继各锁给一个配置的公钥。编译器以 Forth 2012 Core 为语义基线，`+` 使用 64 位 cell，`u32+` 固定按 32 位回绕。 [示例源码](../projects/workflow-examples/example.fth) · [语言与 BSV 扩展规范](language/specification.md)
 
-可独立安装 `4thgraph` CLI 和 Codex 的 `$4thgraph` skill。Skill 包含 Forth 编写、编译优化和复放证据检查的工作流。 [安装说明](install.md)
+通过 Python 安装 CLI 后，可用 `4thg` 或 `4thgraph` 运行同一套命令。Codex 的 `$4thgraph` skill 另行安装，用于编写 Forth、构建合约和复放示例交易。[安装说明](install.zh-CN.md)
 
 ## 复放与编译
 
