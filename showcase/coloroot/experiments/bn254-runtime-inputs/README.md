@@ -16,7 +16,7 @@ uses an already populated Go module cache and makes no package requests.
 The recorded run used Go 1.26.6 and the pinned Rúnar Go-SDK v1.2.21.
 
 ```sh
-PYTHONPATH=src python3 -B projects/coloroot/experiments/bn254-runtime-inputs/audit.py \
+PYTHONPATH=src python3 -B showcase/coloroot/experiments/bn254-runtime-inputs/audit.py \
   --runar "/path/to/runar" --go "/path/to/go"
 ```
 
@@ -45,7 +45,7 @@ unchanged and emits no deployment artifact. [Upstream runtime MSM emitter](https
 Use the same checkout and toolchain with timed runs enabled.
 
 ```sh
-PYTHONPATH=src python3 -B projects/coloroot/experiments/bn254-runtime-inputs/audit.py \
+PYTHONPATH=src python3 -B showcase/coloroot/experiments/bn254-runtime-inputs/audit.py \
   --runar "/path/to/runar" --go "/path/to/go" --samples 7
 ```
 

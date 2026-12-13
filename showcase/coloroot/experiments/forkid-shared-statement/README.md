@@ -51,7 +51,7 @@ module cache. The harness uses gnark v0.11.0, gnark-crypto v0.14.0 and
 Go-SDK v1.2.21. From the 4thGraph root:
 
 ```sh
-experiment=projects/coloroot/experiments/forkid-shared-statement
+experiment=showcase/coloroot/experiments/forkid-shared-statement
 PYTHONPATH=src python3 -B "$experiment/audit.py" \
   --runar /path/to/runar --go /path/to/go \
   --replay "$experiment/evidence.json"
