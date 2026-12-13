@@ -140,6 +140,52 @@ medians were 343.89, 345.84 and 349.19 ms for the preferred lock and 377.60,
 379.09 and 376.80 ms for the lower-stack lock.
 [Plans, retained variants, and measured evidence](../versions/unreleased-compression-passes.json)
 
+### Shared verifier fixture
+
+The replay uses the fixture helper and `validate-spend` from #452 at
+`b2d4f734f199022bd4d0c6c9a5a90f245fc825f1` in a separate worktree.
+It checks the shared Cargo lock SHA-256
+`b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`
+and compares Chain-gang 0.13.2 (`74676b9c002c452e7f21a9ed9265f4972bef03f6`)
+with 0.14.0 (`a984c80ccdf40d7c33a3323725d22dec6f1c261f`).
+Both engines consume each identical `4thgraph.spend-request/1` file.
+Run from the repository root after preparing the pinned dependency
+caches. Use a fresh output directory for each run.
+[Shared fixture instructions](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+
+```sh
+out="$PWD/workspace/halo2-shared-replay"
+shared="$out/tool-source"
+pin=b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+mkdir -p "$out"
+git cat-file -e "${pin}^{commit}" || git fetch origin "$pin"
+git worktree add --detach "$shared" "$pin"
+uv venv --offline --python 3.14 "$out/legacy-venv"
+uv pip install --offline --python "$out/legacy-venv/bin/python" -r tools/requirements-chronicle.txt
+PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
+  --with-requirements "$shared/tools/requirements-verifier-replay.txt" python \
+  projects/halo2-pasta-ipa/reference/shared_replay.py --shared-root "$shared" \
+  --legacy-python "$out/legacy-venv/bin/python" --output "$out/requests" > "$out/receipt.json"
+```
+
+The template supplies prevout height 120, spending height 121 and
+Chronicle activation height 200 for the post-Genesis replay. The separate
+Chronicle control changes only the offline activation height to 119.
+The original Halo2 locks and unlocks match their previously recorded
+SHA-256 fingerprints. The template changes the synthetic parent and
+spend to use 2,000,000 sat and a 609 sat fee. Each lock, unlock, parent
+and spend is 446,758, 1,155, 446,822 and 1,218 bytes, respectively.
+The full-input replay covers raw Script. ABI v1 assembly for Pasta is
+still unsupported.
+
+At each era, both Chain-gang versions and the local evaluator accepted
+three matching cases and rejected three cross-statement cases. The
+matching local Script peaks are 1,027 main-stack items, one alternate-stack
+item and 1,028 simultaneous items. Chain-gang timings are five interleaved
+serial subprocess samples per case, including CLI startup and JSON I/O.
+The replay uses supplied synthetic prevouts and measures no node admission
+or inclusion. [Request fingerprints and engine receipts](../versions/unreleased-shared-replay.json)
+
 ## Acceptance and limits
 
 The matrix exercises both matching and cross-statement cases through the

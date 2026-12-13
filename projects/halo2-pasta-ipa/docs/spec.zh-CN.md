@@ -110,6 +110,44 @@ PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/compare_passes.py --
 343.89、345.84、349.19 ms，以及 377.60、379.09、376.80 ms。
 [候选、保留方案与实测记录](../versions/unreleased-compression-passes.json)
 
+### 共享验证器夹具
+
+复放在独立工作树使用 #452 的 `b2d4f734f199022bd4d0c6c9a5a90f245fc825f1`
+中的共享夹具和 `validate-spend`。脚本核对共享 Cargo 锁文件 SHA-256
+`b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`，
+并用 Chain-gang 0.13.2（`74676b9c002c452e7f21a9ed9265f4972bef03f6`）
+与 0.14.0（`a984c80ccdf40d7c33a3323725d22dec6f1c261f`）读取完全相同的
+`4thgraph.spend-request/1`。准备好固定版本的依赖缓存后，在仓库根目录运行。
+每次运行使用新的输出目录。[共享夹具说明](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+
+```sh
+out="$PWD/workspace/halo2-shared-replay"
+shared="$out/tool-source"
+pin=b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+mkdir -p "$out"
+git cat-file -e "${pin}^{commit}" || git fetch origin "$pin"
+git worktree add --detach "$shared" "$pin"
+uv venv --offline --python 3.14 "$out/legacy-venv"
+uv pip install --offline --python "$out/legacy-venv/bin/python" -r tools/requirements-chronicle.txt
+PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
+  --with-requirements "$shared/tools/requirements-verifier-replay.txt" python \
+  projects/halo2-pasta-ipa/reference/shared_replay.py --shared-root "$shared" \
+  --legacy-python "$out/legacy-venv/bin/python" --output "$out/requests" > "$out/receipt.json"
+```
+
+模板的前序输出高度为 120，花费高度为 121，Genesis 样例的 Chronicle 激活高度
+为 200。另做 Chronicle 对照，仅将离线激活高度设为 119。原 Halo2 锁和解锁的
+SHA-256 指纹全部吻合。共享模板构造的合成前序输出为 2,000,000 sat，花费手续费
+为 609 sat。每份锁、解锁、合成前序交易和花费交易分别为 446,758、1,155、
+446,822 和 1,218 字节。完整输入复放使用原始 Script。当前 Pasta 配置尚无 ABI v1
+组装入口。
+
+两种时代中，两个 Chain-gang 版本和本地解释器均接受三项匹配、拒绝三项跨声明组合。
+匹配用例的本地解释器主栈峰值 1,027 项，备用栈 1 项，同时合计峰值 1,028 项。
+每种 Chain-gang 每个用例串行交错测量五次，耗时含子进程启动和 JSON 读写。
+该复放使用传入的合成前序输出，节点入池及入块未测。
+[请求指纹与引擎回执](../versions/unreleased-shared-replay.json)
+
 ## 验收与限制
 
 矩阵通过已支持入口检查匹配与跨声明组合。公开量为 9 的两份证明也用于性能对照。
