@@ -1,0 +1,73 @@
+"""Assemble the compact zeta fixture from immutable local Git objects, without fetching."""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+ARCHIVE = "edbe4cba7c094c494f17e4828453fb8c499a254d"
+PROJECT = Path("projects/sp1-core-verifier")
+REFERENCE = Path(__file__).resolve().parent
+ROOT = REFERENCE.parents[2]
+OFFLINE_GIT = {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
+FILES = (
+    "forth/core-prefix.fth",
+    "forth/poseidon2.fth",
+    "forth/quotient-transcript.fth",
+    "forth/round-constants.fth",
+    "forth/zeta-transcript.fth",
+    "reference/measure_pass_matrix.py",
+    "reference/measure_quotient.py",
+    "reference/verify.py",
+    "tests/test_zeta.py",
+    "versions/v0.1.0/fibonacci.core",
+    "versions/v0.1.0/profile.json",
+    "versions/v0.2.0/chip-order.json",
+    "versions/v0.2.0/host-oracle.json",
+    "versions/v0.4.0/independent-host-oracle.json",
+    "versions/v0.5.0/host-zeta.json",
+    "versions/v0.5.0/shared-replay.json",
+)
+
+
+def git_blob(path):
+    return subprocess.check_output(
+        ["git", "-C", str(ROOT), "cat-file", "blob", f"{ARCHIVE}:{PROJECT / path}"],
+        env=OFFLINE_GIT,
+    )
+
+
+def assemble(output):
+    if output.exists():
+        raise FileExistsError(f"output already exists: {output}")
+    if subprocess.run(
+        ["git", "-C", str(ROOT), "cat-file", "-e", f"{ARCHIVE}^{{commit}}"],
+        env=OFFLINE_GIT, capture_output=True,
+    ).returncode:
+        raise ValueError(
+            f"requires archive {ARCHIVE}; retrieve refs/pull/457/head through normal repository access",
+        )
+    with TemporaryDirectory(prefix="4thgraph-sp1-zeta-") as directory:
+        assembly = Path(directory)
+        source = assembly / PROJECT
+        for path in FILES:
+            destination = source / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(git_blob(path))
+        patch = REFERENCE.parent / "patches/compact-zeta.patch"
+        subprocess.run(["git", "apply", "--no-index", "--unidiff-zero", str(patch)], cwd=assembly, check=True)
+        shutil.copy2(REFERENCE / "measure_zeta_layouts.py", source / "reference")
+        shutil.copytree(REFERENCE / "evidence", source / "reference/evidence")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        # Refuse to replace another directory, including one created while assembling.
+        output.mkdir()
+        for entry in assembly.iterdir():
+            shutil.move(entry, output)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    assemble(parser.parse_args().output.resolve())

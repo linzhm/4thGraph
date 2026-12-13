@@ -1,0 +1,531 @@
+{
+  "scope": "pinned zeta offline replay; not a full proof verifier",
+  "projection_model": "linear unshared full-rate blocks; excludes PCS verification and final sample/pad",
+  "candidate_masks": [
+    15,
+    31,
+    47,
+    63,
+    79,
+    95,
+    111,
+    127,
+    255
+  ],
+  "differential_full_permutation_vectors": 4,
+  "layouts": {
+    "15": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 924751,
+          "lock_sha256": "9c514b43bea35a78e91b748e30626d9dd8e425ab5c8a868875791f288c866b09",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 11399,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 924815,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 927133,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 924751,
+          "lock_sha256": "7756c03c32af574c89ad3f02074ded0a75c7a539ff50f6232466115ea2f26b99",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 11399,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 924815,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 927133,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "8b8d95e9a107e858c4436ab06b1b3158b09207f4aeb99a9c970d7f8889aef385",
+      "pcs_absorption_projection_bytes": {
+        "n10": 17953425,
+        "n11": 17953425
+      }
+    },
+    "31": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 911497,
+          "lock_sha256": "638b22b54166dea67e23504c00a00902c50f15df73d7a090e2af12bbc0dd9ad5",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 11117,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 911561,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 913879,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 911497,
+          "lock_sha256": "d10cfb91ba250f137fcbf13c14100ff0c957a248bf64aed1dba147aadf526aa1",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 11117,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 911561,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 913879,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "87cb2a6f047cef937b9f18fa86f1dd0263379f71efc356fe728102dfd1e334fc",
+      "pcs_absorption_projection_bytes": {
+        "n10": 17509275,
+        "n11": 17509275
+      }
+    },
+    "47": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 913753,
+          "lock_sha256": "95158edafab5ee43055c9e6be6a312f9c2b449b370b59c0bab31194918ce71b8",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 11165,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 913817,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 916135,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 913753,
+          "lock_sha256": "22b84839595b13a9eebb6ee0dfe3770b9038997a0a9dbe4016ad4013562a56ab",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 11165,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 913817,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 916135,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "766e6208207553f419850f6e90cdc9f0ac713424ac53c35bcacd946403fc192a",
+      "pcs_absorption_projection_bytes": {
+        "n10": 17584875,
+        "n11": 17584875
+      }
+    },
+    "63": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 900499,
+          "lock_sha256": "b5034735b437cfb23f0d651f83d18e5937ad15fee896be107d9f7f4844bc6383",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 10883,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 900563,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 902881,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 900499,
+          "lock_sha256": "fdc677a967aad428a33472d36fa1cc16892781d9bd0cc0acd06ab607cadccbf9",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 10883,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 900563,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 902881,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "a89c7380facb01ecdefef62faea03fd17945670d374d6fb11fd48d3391b01077",
+      "pcs_absorption_projection_bytes": {
+        "n10": 17140725,
+        "n11": 17140725
+      }
+    },
+    "79": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 910463,
+          "lock_sha256": "935c3071a82cbf596df0c0260515cbe64070138b5479c33abbe6326b7817d164",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 11095,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 910527,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 912845,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 910463,
+          "lock_sha256": "4b01463b052cce292aa5ebc5084a2a013809951894be485b84a736a57d6902ad",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 11095,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 910527,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 912845,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "ce32295e8452456bfd6b4ac4c83398c6541c16aaac7d3ad28bf1a7235223efda",
+      "pcs_absorption_projection_bytes": {
+        "n10": 17474625,
+        "n11": 17474625
+      }
+    },
+    "95": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 897209,
+          "lock_sha256": "a3b105714789b21e14c60e1f0bc63e13e3700dae1a2f2f46841d799f8cfa65fa",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 10813,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 897273,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 899591,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 897209,
+          "lock_sha256": "bc7502625e1ba27490e5b35b7b3d4624eb879afaffa4979a8b9db26581d6860d",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 10813,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 897273,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 899591,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "6e70b5dc3db0152b82040914fd6165dfbca90657f73812cd7851c4487ba5bd13",
+      "pcs_absorption_projection_bytes": {
+        "n10": 17030475,
+        "n11": 17030475
+      }
+    },
+    "111": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 899465,
+          "lock_sha256": "a5bc7610fae4dcef70d839d0ee7ee5c0e1c9133a1f8031b118d7ddb8c84f26be",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 10861,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 899529,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 901847,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 899465,
+          "lock_sha256": "47cbdc6ab654e3d2c1d047ede432ceaa1f6ea5f7326b244220950b4a2e883750",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 10861,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 899529,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 901847,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "19394c8925dadf941df76882c711a8aec7c7bb1a72a0b011f8aeecf04f0196eb",
+      "pcs_absorption_projection_bytes": {
+        "n10": 17106075,
+        "n11": 17106075
+      }
+    },
+    "127": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 886211,
+          "lock_sha256": "b13fee73cc103b6f70bd5190a08543d7c4032abfb9a8c9ec513ed17eee877c10",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 10579,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 886275,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 888593,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 886211,
+          "lock_sha256": "f9d0d3cae6eec4dd53e4108800e22ba64c5b5fe917c5b7c630c5a5e99f8f78c4",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 10579,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 886275,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 888593,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "66ca5d4e5b8042012bcf5bc3bc365a8fc1f6e97e5e7a4ad6d8ba2181929e2946",
+      "pcs_absorption_projection_bytes": {
+        "n10": 16661925,
+        "n11": 16661925
+      }
+    },
+    "255": {
+      "cases": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 774931,
+          "lock_sha256": "9bdd5970178a25551df7c5ab91b1d1552114831d778dcc6e5a593117629dceb3",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 10579,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 774995,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 777313,
+          "swapped_statement_rejected": true
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 39,
+            "combined_payload_bytes": 4528
+          },
+          "lock_bytes": 774931,
+          "lock_sha256": "99893b94051e416a6e3f0c8bcbd8c823b295979b070b534a20f2753e1fc24c84",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 10579,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 774995,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 777313,
+          "swapped_statement_rejected": true
+        }
+      },
+      "emitted_rate_block_sha256": "66ca5d4e5b8042012bcf5bc3bc365a8fc1f6e97e5e7a4ad6d8ba2181929e2946",
+      "pcs_absorption_projection_bytes": {
+        "n10": 16661925,
+        "n11": 16661925
+      }
+    }
+  }
+}

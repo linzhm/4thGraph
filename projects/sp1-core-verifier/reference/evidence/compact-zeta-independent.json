@@ -1,0 +1,81 @@
+{
+  "scope": "fixed one-shard Core zeta checkpoint only; no node, wallet, signing, mining or network",
+  "candidate_mask": 255,
+  "native_sdk_commit": "2a51f3dd370e4c5f74d04dfd89359a13a7e93f99",
+  "native": {
+    "n10": {
+      "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+      "exact_archived_zeta_export": true
+    },
+    "n11": {
+      "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3",
+      "exact_archived_zeta_export": true
+    }
+  },
+  "chain_gang": {
+    "n10-with-n10": {
+      "request_sha256": "82097b2d32284f5f6f0af97d1c3b1559992ff5ee26ec496e7cd01ec782887408",
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "status": "accepted",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
+      "spend_height": 121,
+      "activation_height": 200,
+      "utxo_heights": [
+        120
+      ]
+    },
+    "n10-with-n11": {
+      "request_sha256": "301a94f953786c08fdd8ad0dd0df825ee32237cddee5808377a4700a03bc451b",
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "status": "rejected",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
+      "spend_height": 121,
+      "activation_height": 200,
+      "utxo_heights": [
+        120
+      ]
+    },
+    "n11-with-n10": {
+      "request_sha256": "6ad12c624dc6f0192bfc2a629aca8896aa5b855081444afaea917541283b0b35",
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "status": "rejected",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
+      "spend_height": 121,
+      "activation_height": 200,
+      "utxo_heights": [
+        120
+      ]
+    },
+    "n11-with-n11": {
+      "request_sha256": "f63b165730110d3051c79481459369a72b6bdaef94d8ed9bf555f175a7afe0ee",
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "status": "accepted",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
+      "spend_height": 121,
+      "activation_height": 200,
+      "utxo_heights": [
+        120
+      ]
+    }
+  }
+}

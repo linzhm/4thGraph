@@ -1,0 +1,131 @@
+diff --git a/projects/sp1-core-verifier/forth/core-prefix.fth b/projects/sp1-core-verifier/forth/core-prefix.fth
+index b8dd193..913279c 100644
+--- a/projects/sp1-core-verifier/forth/core-prefix.fth
++++ b/projects/sp1-core-verifier/forth/core-prefix.fth
+@@ -47,2 +47,2 @@ REQUIRE poseidon2.fth
+-: sp1-core-prefix-state ( script bytes -- script )
+-    { code vk-preamble }
++: sp1-core-prefix-state-with-passes ( script bytes cell -- script )
++    { code vk-preamble passes }
+@@ -51 +51 @@ REQUIRE poseidon2.fth
+-    bsv-empty sp1-absorb-block 26 script-append-repeated
++    bsv-empty passes sp1-absorb-block-with-passes 26 script-append-repeated
+@@ -53,0 +54,2 @@ REQUIRE poseidon2.fth
++: sp1-core-prefix-state ( script bytes -- script ) 0 sp1-core-prefix-state-with-passes ;
++
+diff --git a/projects/sp1-core-verifier/forth/poseidon2.fth b/projects/sp1-core-verifier/forth/poseidon2.fth
+index 7ee8773..55bcadd 100644
+--- a/projects/sp1-core-verifier/forth/poseidon2.fth
++++ b/projects/sp1-core-verifier/forth/poseidon2.fth
+@@ -15 +15,13 @@ REQUIRE round-constants.fth
+-: sp1-pow-seven ( script cell -- script ) swap sp1-seventh-power swap sp1-field-reduce ;
++( Form x^3 and x^4 from one square, then multiply. )
++: sp1-seventh-power-short ( script -- script )
++    op-dup op-dup op-mul op-tuck op-mul op-swap op-dup op-mul op-mul
++;
++
++: sp1-seventh-power-with-passes ( script cell -- script )
++    16 and if sp1-seventh-power-short else sp1-seventh-power then
++;
++
++: sp1-pow-seven-with-passes ( script cell cell -- script )
++    { code reduced passes }
++    code passes sp1-seventh-power-with-passes reduced sp1-field-reduce
++;
+@@ -53,0 +66,14 @@ REQUIRE round-constants.fth
++( Each row = its block sum + the current lane + twice the next lane. )
++: sp1-m4-append-block-sum ( script cell -- script )
++    { code block }
++    code 15 block 3 * - script-pick-depth
++    4 1 do 16 block 3 * - i - script-pick-depth op-add loop
++;
++
++: sp1-m4-row-from-block-sums ( script cell -- script )
++    { code row }
++    code 19 row - script-pick-depth
++    20 row 1 sp1-m4-column - script-pick-depth op-dup op-add op-add
++    4 row 4 / - script-pick-depth op-add
++;
++
+@@ -56 +82,7 @@ REQUIRE round-constants.fth
+-    code 16 0 do 15 i - sp1-m4-row op-toaltstack loop sp1-poseidon-restore-state
++    code passes 32 and if
++        4 0 do i sp1-m4-append-block-sum loop
++        16 0 do 15 i - sp1-m4-row-from-block-sums op-toaltstack loop
++        2 script-drop-pairs
++    else
++        16 0 do 15 i - sp1-m4-row op-toaltstack loop
++    then sp1-poseidon-restore-state
+@@ -76 +108,5 @@ REQUIRE round-constants.fth
+-        i passes sp1-sbox-modulus + script-pick-depth
++        passes 64 and if
++            passes sp1-sbox-modulus if op-swap then
++        else
++            i passes sp1-sbox-modulus + script-pick-depth
++        then
+@@ -78 +114 @@ REQUIRE round-constants.fth
+-        passes 2 and if sp1-seventh-power else passes 1 and sp1-pow-seven then
++        passes 2 and if passes sp1-seventh-power-with-passes else passes 1 and passes sp1-pow-seven-with-passes then
+@@ -82 +118,2 @@ REQUIRE round-constants.fth
+-    sp1-poseidon-restore-state passes sp1-external-mix
++    passes 64 and if 16 script-restore-items else sp1-poseidon-restore-state then
++    passes sp1-external-mix
+@@ -110 +147 @@ REQUIRE round-constants.fth
+-    passes 2 and if sp1-seventh-power else 0 sp1-pow-seven then
++    passes 2 and if passes sp1-seventh-power-with-passes else 0 passes sp1-pow-seven-with-passes then
+@@ -120 +157,2 @@ REQUIRE round-constants.fth
+-( factored internal Montgomery sum, and external column-sum scheduling. )
++( factored internal Montgomery sum, external column-sum scheduling, )
++( shorter S-box, shared M4 block sums, and consuming full-round inputs. )
+diff --git a/projects/sp1-core-verifier/forth/zeta-transcript.fth b/projects/sp1-core-verifier/forth/zeta-transcript.fth
+index a3a0fa5..f6bd6be 100644
+--- a/projects/sp1-core-verifier/forth/zeta-transcript.fth
++++ b/projects/sp1-core-verifier/forth/zeta-transcript.fth
+@@ -39 +39 @@ REQUIRE quotient-transcript.fth
+-    vk-preamble sp1-core-prefix-state
++    vk-preamble passes 128 and if passes else 0 then sp1-core-prefix-state-with-passes
+diff --git a/projects/sp1-core-verifier/reference/verify.py b/projects/sp1-core-verifier/reference/verify.py
+index 527761f..35c3f6a 100644
+--- a/projects/sp1-core-verifier/reference/verify.py
++++ b/projects/sp1-core-verifier/reference/verify.py
+@@ -28 +28,2 @@ RAW_PUBLIC_SIZE = 12
+-PASS_FLAGS = {"shared-modulus": 1, "deferred-sbox": 2, "bounded-linear": 4, "stack-schedule": 8}
++PASS_FLAGS = {"shared-modulus": 1, "deferred-sbox": 2, "bounded-linear": 4, "stack-schedule": 8,
++              "short-sbox": 16, "block-sum-m4": 32, "consume-full-round": 64, "compact-prefix": 128}
+@@ -309,0 +311,2 @@ def main():
++    if "compact-prefix" in args.passes and not args.zeta:
++        parser.error("compact-prefix requires --zeta")
+diff --git a/projects/sp1-core-verifier/tests/test_zeta.py b/projects/sp1-core-verifier/tests/test_zeta.py
+index faf2106..30b40e2 100644
+--- a/projects/sp1-core-verifier/tests/test_zeta.py
++++ b/projects/sp1-core-verifier/tests/test_zeta.py
+@@ -8 +8 @@ from fourthgraph.bsv.evaluate import ScriptError, evaluate
+-from fourthgraph.bsv.script import push
++from fourthgraph.bsv.script import encode_num, push
+@@ -14,0 +15 @@ from verify import (
++    PROJECT,
+@@ -83,0 +85,24 @@ class CoreZetaTests(TestCase):
++
++
++    def test_consuming_full_round_preserves_all_lanes_with_or_without_shared_modulus(self):
++        original = self.builder.emit("sp1-core-permute-with-passes", b"", 0)
++        stack = [b"unchanged", *map(encode_num, [MODULUS - 1 - i for i in range(16)])]
++        expected = evaluate(original, stack)
++        for mask in (64, 65, 66, 67, 255):
++            with self.subTest(mask=mask):
++                variant = self.builder.emit("sp1-core-permute-with-passes", b"", mask)
++                self.assertEqual(evaluate(variant, stack), expected)
++
++    def test_compact_zeta_replays_both_statements_without_witness_drift(self):
++        path = PROJECT / "reference/evidence/compact-zeta-layouts.json"
++        cases = json.loads(path.read_bytes())["layouts"]["255"]["cases"]
++        for name, other in (("n10", "n11"), ("n11", "n10")):
++            with self.subTest(statement=name):
++                packet, args = self.inputs[name]
++                lock = emit_zeta(self.builder, args, 255)
++                measured = measure_zeta(self.builder, lock, packet, args, 255)
++                self.assertEqual(measured, {key: cases[name][key] for key in measured})
++                baseline = self.record["zeta_measurements"][f"mask15-{name}"]
++                self.assertEqual(measured["unlock_sha256"], baseline["unlock_sha256"])
++                self.assertLess(measured["lock_bytes"], baseline["lock_bytes"])
++                self.assertFalse(script_verdict(lock, push(self.inputs[other][0])))
