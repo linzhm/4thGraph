@@ -1,0 +1,117 @@
+{
+  "node": {
+    "version": "Bitcoin SV version v1.2.3",
+    "binary_sha256": "70b36ab04b1bdd5712e58cf43957e21f6d02dd890f0cce6d0acae16e97783610",
+    "image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+    "flags": [
+      "-regtest",
+      "-server",
+      "-datadir=/data",
+      "-rpcbind=127.0.0.1",
+      "-disablewallet",
+      "-txindex=1",
+      "-persistmempool=0",
+      "-dbcache=64",
+      "-listen=0",
+      "-connect=0",
+      "-dnsseed=0",
+      "-discover=0",
+      "-minminingtxfee=0.000005",
+      "-genesisactivationheight=1",
+      "-chronicleactivationheight=2",
+      "-excessiveblocksize=1000000000",
+      "-maxstackmemoryusageconsensus=100000000",
+      "-printtoconsole"
+    ],
+    "network": "regtest",
+    "container": "mosaic-poker-regtest-c3fb24e53a"
+  },
+  "profile": "poker-timing-relative-sequence-control-v1",
+  "expected_response_blocks": 5,
+  "observed_response_blocks": 0,
+  "coinbase": {
+    "raw": "02000000010000000000000000000000000000000000000000000000000000000000000000ffffffff03510101ffffffff0100f2052a010000001976a9149b7a7d468a37ca689ffc7008e8a394c32c6fa85188ac00000000",
+    "txid": "67e8c49ab95804f4c2b0e71fb0f6d5634704b45773dbe16183d21e2b8de40745",
+    "block": "5246490d4ddef0a3a8d9e8493fcd2c272b80dc5511acc1d7996e963b65949bf5"
+  },
+  "cases": {
+    "same_block_parent": {
+      "txid": "62ec9b3e37b30cbd982c58e30a4811fb826051e5901dd5d695001e125e24c321",
+      "raw": "02000000014507e48d2b1ed28361e1db7357b4044763d5f6b01fe7b0c2f40458b99ac4e867000000006b483045022100c380da096862586f1051fe54408ac99c5ca751645d7cc4308ee27b0511e8942402206ecdbe1eeb058e8d53d1fb2a98d6a63ee2f365442cdc1e348f83514361c6ff494121031a2984e0634de1ca0049d44a40f1671dceba1e729c5779a282a6123617cfb7bbffffffff03905f0100000000001976a9149b7a7d468a37ca689ffc7008e8a394c32c6fa85188ac905f0100000000001976a9149b7a7d468a37ca689ffc7008e8a394c32c6fa85188ac102b032a010000001976a9149b7a7d468a37ca689ffc7008e8a394c32c6fa85188ac00000000",
+      "bytes": 260,
+      "locktime": 0,
+      "sequence": 4294967295,
+      "rpc_ok": true,
+      "response": "62ec9b3e37b30cbd982c58e30a4811fb826051e5901dd5d695001e125e24c321",
+      "rpc_ms": 245.127,
+      "submission_height": 101,
+      "height": 102,
+      "block": "1ac628ce85e99c71ab57e746978daa943213bd769be6d032326a497078a7dfd3",
+      "merkle_root": "d6e92a824b1d81c080e4888f0af82a81760e7f47b229259d9fcd41af5c56b46e"
+    },
+    "same_block_sequence_five_child": {
+      "txid": "b1f3ea84077bbe6e7317f185d9a8fc1cb745e0abd24ac4ca6e2a3a0107a578a3",
+      "raw": "020000000121c3245e121e0095d6d51d90e5516082fb11480ae3582c98bd0cb3373e9bec62000000006b483045022100aa06df6b496d04202cb385a13cf7cd5bbfc7e529b50372c947a8d379b25d66a30220467ca55434ade7e41b0301b2752f9a638cf360226895dddcde6430f9504b5cc84121031a2984e0634de1ca0049d44a40f1671dceba1e729c5779a282a6123617cfb7bb0500000001f04f0100000000001976a914479b1c50712fa716abdf91a7fdf9d85996cf4c6d88ac00000000",
+      "bytes": 192,
+      "locktime": 0,
+      "sequence": 5,
+      "rpc_ok": true,
+      "response": "b1f3ea84077bbe6e7317f185d9a8fc1cb745e0abd24ac4ca6e2a3a0107a578a3",
+      "rpc_ms": 299.519,
+      "submission_height": 101,
+      "height": 102,
+      "block": "1ac628ce85e99c71ab57e746978daa943213bd769be6d032326a497078a7dfd3",
+      "merkle_root": "d6e92a824b1d81c080e4888f0af82a81760e7f47b229259d9fcd41af5c56b46e"
+    },
+    "response": {
+      "txid": "85296e0f792b524eb542a2a70e5d6d45d70d9a5d3af553ef07065762efebac38",
+      "raw": "020000000121c3245e121e0095d6d51d90e5516082fb11480ae3582c98bd0cb3373e9bec62010000006b48304502210096a5be2894d2cab2477b1fe024562e21bedda5db93c6cdfdcbfbfb4bc17ba958022007353c9ce772afac042d610f8b89c3d9f3c53a10f5329cfdf0acb539e8e309904121031a2984e0634de1ca0049d44a40f1671dceba1e729c5779a282a6123617cfb7bbffffffff01c0570100000000001976a914479b1c50712fa716abdf91a7fdf9d85996cf4c6d88ac00000000",
+      "bytes": 192,
+      "locktime": 0,
+      "sequence": 4294967295,
+      "rpc_ok": true,
+      "response": "85296e0f792b524eb542a2a70e5d6d45d70d9a5d3af553ef07065762efebac38",
+      "rpc_ms": 131.633,
+      "submission_height": 102,
+      "height": 103,
+      "block": "5f8c5f0a1ebf4eb02a3249b20becad917f5756e257fdd2e039895004f019ead5",
+      "merkle_root": "43b84ea91312e74c8619f5ce0351c17f43d4c1e9687f55fdbce629f9192dea0f"
+    },
+    "competing_default": {
+      "txid": "445e6aa87d52027d968448160716762ce3cec93c52b57b2ec4b8f00da4180a5a",
+      "raw": "020000000121c3245e121e0095d6d51d90e5516082fb11480ae3582c98bd0cb3373e9bec62010000006b483045022100d02886134eeecbaaed47188fcde6b2b5b2021c3e19db42d31937cb25bfc0cd5b0220579af105bd875e05921640d5d50e1378dd9b81b8661fff38ecfa191cda2ecc194121031a2984e0634de1ca0049d44a40f1671dceba1e729c5779a282a6123617cfb7bb0500000001d8530100000000001976a9149b7a7d468a37ca689ffc7008e8a394c32c6fa85188ac00000000",
+      "bytes": 192,
+      "locktime": 0,
+      "sequence": 5,
+      "rpc_ok": false,
+      "response": "error code: -26\nerror message:\n258: txn-mempool-conflict",
+      "rpc_ms": 258.79,
+      "submission_height": 102
+    },
+    "response_reconfirmed": {
+      "txid": "85296e0f792b524eb542a2a70e5d6d45d70d9a5d3af553ef07065762efebac38",
+      "raw": "020000000121c3245e121e0095d6d51d90e5516082fb11480ae3582c98bd0cb3373e9bec62010000006b48304502210096a5be2894d2cab2477b1fe024562e21bedda5db93c6cdfdcbfbfb4bc17ba958022007353c9ce772afac042d610f8b89c3d9f3c53a10f5329cfdf0acb539e8e309904121031a2984e0634de1ca0049d44a40f1671dceba1e729c5779a282a6123617cfb7bbffffffff01c0570100000000001976a914479b1c50712fa716abdf91a7fdf9d85996cf4c6d88ac00000000",
+      "bytes": 192,
+      "locktime": 0,
+      "sequence": 4294967295,
+      "rpc_ok": true,
+      "response": "85296e0f792b524eb542a2a70e5d6d45d70d9a5d3af553ef07065762efebac38",
+      "rpc_ms": 131.633,
+      "submission_height": 102,
+      "height": 103,
+      "block": "48337c4de6a69f418f19ff89e812d555d5d95313691494fb22d4138927b2a758",
+      "merkle_root": "43b84ea91312e74c8619f5ce0351c17f43d4c1e9687f55fdbce629f9192dea0f"
+    }
+  },
+  "reorg": {
+    "spent_before": null,
+    "restored": {
+      "tip": "1ac628ce85e99c71ab57e746978daa943213bd769be6d032326a497078a7dfd3",
+      "confirmations": 1,
+      "satoshis": 90000
+    },
+    "spent_after": null
+  },
+  "result": "relative-window-failed",
+  "source_sha256": "240a0da55fb1720bf07947786bc9a37ef1f2879e49b72b1c426dcf18d770c906"
+}
