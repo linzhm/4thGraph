@@ -87,6 +87,9 @@
       "first_challenge_u32": 1034213469,
       "baseline": {
         "witness_bytes": 2188,
+        "parent_tx_bytes": 2347262,
+        "spend_tx_bytes": 2251,
+        "total_tx_bytes": 2349513,
         "peak_stack": {
           "main_items": 70,
           "alt_items": 27,
@@ -95,6 +98,9 @@
       },
       "deferred": {
         "witness_bytes": 2188,
+        "parent_tx_bytes": 1979198,
+        "spend_tx_bytes": 2251,
+        "total_tx_bytes": 1981449,
         "peak_stack": {
           "main_items": 70,
           "alt_items": 27,
@@ -107,6 +113,9 @@
       "first_challenge_u32": 32053389,
       "baseline": {
         "witness_bytes": 2188,
+        "parent_tx_bytes": 2347262,
+        "spend_tx_bytes": 2251,
+        "total_tx_bytes": 2349513,
         "peak_stack": {
           "main_items": 70,
           "alt_items": 27,
@@ -115,6 +124,9 @@
       },
       "deferred": {
         "witness_bytes": 2188,
+        "parent_tx_bytes": 1979198,
+        "spend_tx_bytes": 2251,
+        "total_tx_bytes": 1981449,
         "peak_stack": {
           "main_items": 70,
           "alt_items": 27,

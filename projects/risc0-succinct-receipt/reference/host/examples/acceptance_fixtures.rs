@@ -1,7 +1,7 @@
-// Synthetic parser and algebra controls. Proof generation is outside this example.
+// Receipt encoding, statement binding, and synthetic parser and algebra controls.
 use std::{env, fs, path::Path};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use fourthgraph_risc0_receipt::read_receipt;
 use hex::FromHex;
 use risc0_circuit_recursion::{CircuitImpl, CIRCUIT};
@@ -13,7 +13,7 @@ use risc0_zkp::{
 };
 use risc0_zkvm::{
     sha::{Digest, Digestible},
-    FakeReceipt, InnerReceipt, Receipt, ReceiptClaim,
+    FakeReceipt, InnerReceipt, Receipt, ReceiptClaim, SuccinctReceiptVerifierParameters,
 };
 
 fn write_words(path: &Path, words: impl IntoIterator<Item = u32>) -> Result<()> {
@@ -24,6 +24,48 @@ fn write_words(path: &Path, words: impl IntoIterator<Item = u32>) -> Result<()> 
 
 fn write_receipt(path: &Path, receipt: &Receipt) -> Result<()> {
     fs::write(path, bincode::serialize(receipt)?)?;
+    Ok(())
+}
+
+fn write_statement_controls(
+    directory: &Path,
+    sources: [&Path; 2],
+    receipts: [&Receipt; 2],
+) -> Result<()> {
+    let parameters = SuccinctReceiptVerifierParameters::default();
+    let encoded = bincode::serialize(&parameters)?;
+    let decoded: SuccinctReceiptVerifierParameters = bincode::deserialize(&encoded)?;
+    ensure!(
+        bincode::serialize(&decoded)? == encoded,
+        "verifier parameters changed after decoding"
+    );
+    let parameters_digest = decoded.digest();
+    println!("verifier-parameters-digest={parameters_digest}");
+    println!("verifier-control-root={}", decoded.control_root);
+    println!("verifier-parameters-bytes={}", encoded.len());
+
+    for (index, (source, receipt)) in sources.into_iter().zip(receipts).enumerate() {
+        let encoded = bincode::serialize(receipt)?;
+        ensure!(
+            encoded == fs::read(source)?,
+            "receipt encoding changed after decoding"
+        );
+        ensure!(
+            receipt.inner.succinct()?.verifier_parameters == parameters_digest,
+            "receipt references different verifier parameters"
+        );
+        println!("receipt-{index}-bytes={}", encoded.len());
+
+        let other_journal = &receipts[1 - index].journal.bytes;
+        ensure!(
+            &receipt.journal.bytes != other_journal,
+            "expected two distinct journals"
+        );
+        write_receipt(
+            &directory.join(format!("crossed-journal-{index}.receipt")),
+            &Receipt::new(receipt.inner.clone(), other_journal.clone()),
+        )?;
+    }
     Ok(())
 }
 
@@ -105,12 +147,15 @@ fn write_transcript_controls(directory: &Path, seal: &[u32]) -> Result<()> {
 
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let [source, image_id, directory] = args.as_slice() else {
-        bail!("usage: acceptance_fixtures RECEIPT IMAGE_ID EXISTING_OUTPUT_DIRECTORY");
+    let [first, second, image_id, directory] = args.as_slice() else {
+        bail!("usage: acceptance_fixtures RECEIPT_A RECEIPT_B IMAGE_ID EXISTING_OUTPUT_DIRECTORY");
     };
     let directory = Path::new(directory);
     let image_id = Digest::from_hex(image_id.to_str().context("expected an image ID in hex")?)?;
-    let receipt = read_receipt(Path::new(source))?;
+    let sources = [Path::new(first), Path::new(second)];
+    let receipt = read_receipt(sources[0])?;
+    let other = read_receipt(sources[1])?;
+    write_statement_controls(directory, sources, [&receipt, &other])?;
     let seal = &receipt.inner.succinct()?.seal;
     write_profile_controls(directory, &receipt, image_id)?;
     write_claim_controls(directory, seal, image_id)?;

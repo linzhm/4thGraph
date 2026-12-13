@@ -10,11 +10,12 @@ from tempfile import TemporaryDirectory
 
 from fourthgraph.benchmark.validation import chain_verdict
 from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
-from fourthgraph.bsv.script import asm, number, push
+from fourthgraph.bsv.script import asm, number, push, script_operations
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 
 from first_challenge_replay import GLOBALS_BYTES, INPUT_BYTES, TOP_ROW_BYTES, sdk_reference
 from replay import PROJECT, ROOT, VERSION, digest, local_verdict, read_pinned
+from sbox_pass import comparison_fixture, serialized_sizes
 from transcript_replay import PRIME, reference as commitment_reference
 
 EVIDENCE = VERSION / "acceptance-matrix.json"
@@ -76,15 +77,37 @@ def expect_rejected(command, diagnostic):
 
 
 def script_case(lock, inputs, accepted=True):
+    parent, spend = script_fixture(lock, inputs)
+    return script_verdict(parent, spend, accepted)
+
+
+def script_fixture(lock, inputs):
     unlock = b"".join(map(push, inputs))
     parent = Transaction(
         (Input(sha256(b"risc0 acceptance replay").digest(), 0),),
         (Output(0, lock),),
     )
     spend = Transaction((Input(parent.txid_wire(), 0, unlock),), (Output(0, number(1)),))
+    return parent, spend
+
+
+def script_verdict(parent, spend, accepted):
+    lock, unlock = parent.outputs[0].script, spend.inputs[0].script
     if local_verdict(lock, unlock) != accepted or chain_verdict(spend, (parent,)) != accepted:
         raise ValueError(f"local Script engines did not both {'accept' if accepted else 'reject'}")
     return "accepted" if accepted else "rejected"
+
+
+def roundtrip_script(parent, spend, inputs):
+    lock = parent.outputs[0].script
+    parent = Transaction.parse(parent.serialize())
+    spend = Transaction.parse(spend.serialize())
+    prevout = spend.inputs[0]
+    if parent.outputs[0].script != lock or prevout.txid != parent.txid_wire() or prevout.vout != 0:
+        raise ValueError("decoded spend does not reference the exact compiled lock")
+    if tuple(script_operations(prevout.script)) != tuple(map(push, inputs)):
+        raise ValueError("decoded witness differs from the expected ordered pushes")
+    return {"verdict": script_verdict(parent, spend, True), **serialized_sizes(parent, spend, prevout.script)}
 
 
 def archive_sources():
@@ -95,10 +118,10 @@ def archive_sources():
     return ARCHIVED_HEAD
 
 
-def check_archived_statement(sdk, fixture, host_row, transcript_row, challenge_row, candidate_rows):
+def check_archived_statement(sdk, fixture, host_row, transcript_row, challenge_row, candidate_rows, sdk_input):
     if host_row["journal_hex"] != fixture["journal_hex"] or challenge_row["receipt"] != fixture["receipt"]:
         raise ValueError("archived proof evidence points at a different statement")
-    row, prefix = sdk_reference(sdk, fixture, transcript_row)
+    row, prefix = sdk_input
     globals_bytes, commitment, _ = commitment_reference(sdk, fixture, host_row)
     if prefix[:GLOBALS_BYTES] != globals_bytes or digest(globals_bytes[:128]) != host_row["seal_globals_sha256"]:
         raise ValueError("the archived host claim and SDK reference use different seal bytes")
@@ -169,6 +192,46 @@ def host_boundaries(rows, host, sdk, directory, receipt, image_id, journal):
                    lambda a=command_args, p=path, e=error: expect_rejected([sdk, *a, p], e))
 
 
+def check_parameter_encoding(fields, profile):
+    if fields["verifier-parameters-digest"] != profile["parameters_digest"] or fields["verifier-control-root"] != profile["control_root"]:
+        raise ValueError("encoded SDK parameters differ from the pinned profile")
+    return {**profile, "encoded_bytes": int(fields["verifier-parameters-bytes"])}
+
+
+def check_receipt_encoding(fields, index, archived):
+    if int(fields[f"receipt-{index}-bytes"]) != archived["receipt_bytes"]:
+        raise ValueError("round-tripped SDK receipt width differs from the archive")
+    return archived["receipt_bytes"]
+
+
+def crossed_statements(rows, directory, host, image_id, receipts, sdk_inputs, claim_locks, challenge_lock):
+    for index, receipt in enumerate(receipts):
+        other = receipts[1 - index]
+        name = f"{Path(receipt['receipt']).stem}-with-{Path(other['receipt']).stem}"
+        journal = bytes.fromhex(other["journal_hex"])
+        receipt_path = directory / f"crossed-journal-{index}.receipt"
+        record(rows, f"host/claim/{name}", "genuine proof with the other genuine journal",
+               lambda: expect_rejected([host, "verify", receipt_path, image_id, other["journal_hex"]],
+                                       "claim digest does not match the expected digest"))
+
+        _, prefix = sdk_inputs[index]
+        record(rows, f"claim/{name}", "genuine seal globals with the other genuine journal", lambda:
+               script_case(claim_locks[1 - index], [journal, prefix[:128]], False))
+
+        row, _ = sdk_inputs[1 - index]
+        other_value = int(row["first_challenge_u32"]).to_bytes(4, "little")
+        record(rows, f"challenge/07/{name}", "genuine seal prefix with the other SDK challenge", lambda:
+               script_case(challenge_lock, [other_value, prefix], False))
+
+
+def check_pass1_wire(archived, prefix, value, locks):
+    sizes = {label: serialized_sizes(*comparison_fixture(lock, prefix, value)) for label, lock in locks.items()}
+    for label, measured in sizes.items():
+        if any(archived[label][key] != count for key, count in measured.items()):
+            raise ValueError(f"S-box pass {label} transaction count differs from the archive")
+    return sizes
+
+
 def claim_boundaries(rows, directory, image_id):
     for size in (0, 64, 65):
         journal = bytes(range(size))
@@ -237,19 +300,26 @@ def run(host, sdk, fixtures):
     transcript = json.loads((VERSION / "transcript-measurements.json").read_text())
     challenge = json.loads((VERSION / "first-challenge-measurements.json").read_text())
     matrix = json.loads((VERSION / "optimization-matrix.json").read_text())["candidates"]
+    pass1 = json.loads((VERSION / "sbox-pass-measurements.json").read_text())
 
     record(rows, "archive/host-and-sdk-source-identity", "archived", archive_sources)
     read_pinned("guest.elf", statements["guest_elf_sha256"])
     image_id = statements["image_id"]
+    receipts = statements["receipts"]
+    sdk_inputs = []
+    claim_locks = []
     for fixture, claim, entry, verdict in zip(
-        statements["receipts"], claims["statements"], transcript["statements"], challenge["statements"], strict=True,
+        receipts, claims["statements"], transcript["statements"], challenge["statements"], strict=True,
     ):
+        sdk_input = sdk_reference(sdk, fixture, entry)
+        sdk_inputs.append(sdk_input)
         record(rows, f"archive/{fixture['receipt']}", "archive and SDK readback",
-               lambda f=fixture, a=claim, b=entry, c=verdict: check_archived_statement(sdk, f, a, b, c, matrix))
+               lambda: check_archived_statement(sdk, fixture, claim, entry, verdict, matrix, sdk_input))
         journal = bytes.fromhex(fixture["journal_hex"])
         bindings = (("image-id", image_id), ("journal-sha256", digest(journal)))
-        record(rows, f"compiler/claim/{fixture['receipt']}", "archived artifact identity", lambda b=bindings, a=claim:
-               digest(checked_script("claim.fth", "check-claim-output", a["lock_sha256"], b)))
+        lock = checked_script("claim.fth", "check-claim-output", claim["lock_sha256"], bindings)
+        claim_locks.append(lock)
+        record(rows, f"compiler/claim/{fixture['receipt']}", "archived artifact identity", lambda: digest(lock))
     binding_boundaries(rows, bindings)
 
     commitment_lock = checked_script("transcript.fth", "check-transcript-commitment", transcript["lock_sha256"])
@@ -268,15 +338,37 @@ def run(host, sdk, fixtures):
         record(rows, f"compiler/alias/{suffix[1:]}", "fresh", lambda s=suffix, m=mask: digest(
             checked_script("first-challenge.fth", f"check-first-transcript-challenge{s}", digest(locks[m])),
         ))
+    pass1_locks = {"baseline": legacy, "deferred": locks["00"]}
+    for label, lock in pass1_locks.items():
+        if digest(lock) != pass1["attribution"][label]["lock_sha256"]:
+            raise ValueError(f"S-box pass {label} lock differs from its archive")
 
     with TemporaryDirectory(prefix="risc0-acceptance-") as temp:
         directory = Path(temp)
-        demo = statements["receipts"][0]
-        path = read_pinned(demo["receipt"], demo["receipt_sha256"])
+        paths = [read_pinned(receipt["receipt"], receipt["receipt_sha256"]) for receipt in receipts]
         fields = dict(line.split("=", 1) for line in subprocess.check_output(
-            [fixtures, path, image_id, directory], text=True, timeout=15,
+            [fixtures, *paths, image_id, directory], text=True, timeout=15,
         ).splitlines())
-        host_boundaries(rows, host, sdk, directory, path, image_id, demo["journal_hex"])
+        record(rows, "sdk/profile/parameter-bincode-roundtrip", "pinned SDK encoding",
+               lambda: check_parameter_encoding(fields, statements["verifier_profile"]))
+        for index, (receipt, claim, (fields_row, prefix), archived) in enumerate(zip(
+            receipts, claims["statements"], sdk_inputs, pass1["statements"], strict=True,
+        )):
+            name = receipt["receipt"]
+            record(rows, f"sdk/receipt-bincode-roundtrip/{name}", "genuine SDK bincode encoding",
+                   lambda: check_receipt_encoding(fields, index, claim))
+            journal = bytes.fromhex(receipt["journal_hex"])
+            claim_inputs = [journal, prefix[:128]]
+            record(rows, f"wire/claim/{name}", "genuine statement in offline transactions", lambda:
+                   roundtrip_script(*script_fixture(claim_locks[index], claim_inputs), claim_inputs))
+            value = int(fields_row["first_challenge_u32"])
+            parent, spend, _ = comparison_fixture(locks["07"], prefix, value)
+            record(rows, f"wire/challenge/07/{name}", "genuine prefix in offline transactions", lambda:
+                   roundtrip_script(parent, spend, [value.to_bytes(4, "little"), prefix]))
+            record(rows, f"wire/sbox-pass/{name}", "original lock and witness serialization", lambda:
+                   check_pass1_wire(archived, prefix, value, pass1_locks))
+        crossed_statements(rows, directory, host, image_id, receipts, sdk_inputs, claim_locks, locks["07"])
+        host_boundaries(rows, host, sdk, directory, paths[0], image_id, receipts[0]["journal_hex"])
         claim_boundaries(rows, directory, image_id)
         transcript_boundaries(rows, directory, fields, commitment_lock, checkpoint, locks)
 

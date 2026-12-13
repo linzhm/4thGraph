@@ -48,14 +48,15 @@ Script 将输入转换为普通 BabyBear 余数，依序用三个数据块覆盖
 
 ## 复现
 
-在仓库根目录构建宿主参考程序，并使用标准 4thGraph 编译入口复放两份存档收据。安装 [tools/requirements-chronicle.txt](../../../tools/requirements-chronicle.txt) 中固定的本地 chain-gang 后，添加 `--native` 运行独立的完整输入复放。
+在仓库根目录使用已有的 Rust 1.94.1 工具链，以及 Cargo 锁文件对应的缓存依赖。记录的验收环境使用 Python 3.14.10 和 `tools/requirements-chronicle.txt` 所固定提交的 chain-gang 0.13.2。以下命令复用带哈希的两份存档收据和确定性的 SDK 测试辅助程序。[Cargo 锁文件](../reference/host/Cargo.lock) · [chain-gang 固定版本](../../../tools/requirements-chronicle.txt) · [夹具和配置固定值](../versions/v0.1.0/statements.json)
 
 ```sh
 project=projects/risc0-succinct-receipt
 out=workspace/risc0-446
-cargo build --locked --jobs 2 --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
+cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures \
+  --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
 PYTHONPATH=src:. python3 "$project/reference/replay.py" \
-  --binary "$out/target/debug/fourthgraph-risc0-receipt" --check
+  --binary "$out/target/debug/fourthgraph-risc0-receipt" --native --check
 ```
 
 [单独通过 CLI 编译与在 Apple Silicon 重建访客程序及出证](spec.en.md#reproduce)。两次出证各约 35 秒。每份 223,234 字节的收据包含 222,668 字节的密封。声明绑定锁为 738 字节，带 push 编码的见证为 135 字节。合成花费交易为 196 字节，连同父交易共 996 字节。开发解释器的栈峰值为主栈 5 项、备用栈 0 项、数据合计 234 字节。存档记录两次宿主验收、两次 chain-gang 完整输入验收和相应拒绝用例。BSV 节点验收和 WASM 组装尚未验证。[复放实测](../versions/v0.1.0/measurements.json)
@@ -97,6 +98,8 @@ PYTHONPATH=src:. python3 "$project/reference/sbox_pass.py" \
 
 比较对每份收据、每个版本取三次运行的时间中位数，另用一次带统计的开发解释器运行记录峰值栈。chain-gang 仅在内存使用零值合成输入。比较范围限于本段 Script，节点策略和其余验证阶段尚未覆盖。
 
+两份收据各自的花费交易均序列化为 2,251 字节。基线父交易与花费合计 2,349,513 字节，延后取模版本合计 1,981,449 字节。验收矩阵使用原锁哈希和密封前缀复核这些尺寸。[首轮尺寸、峰值栈与耗时](../versions/v0.1.0/sbox-pass-measurements.json)
+
 ### 对照第二轮优化矩阵
 
 矩阵唯一的基线是 `c6ff33f4` 的 1,979,134 字节首轮产物。八个候选均保留首轮延后 S-box 取模。[first-challenge-matrix.fth](../first-challenge-matrix.fth) 接收一个字节的 `optimization-mask`。00 为基线，01 为模数复用，02 为外部线性层延后归约，04 为 M4 栈和常量调度。组合取对应位的并集。
@@ -113,7 +116,7 @@ PYTHONPATH=src:. python3 "$project/reference/optimization_matrix.py" \
   --work-dir "$out/pass2-matrix" --jobs 2 --native --check
 ```
 
-八个掩码均通过复放。按此次尺寸、峰值栈和时间结果，非支配版本为 04、05、06、07。线性层延后归约会省掉部分原取模点，因此与模数复用组合时重叠 24,192 字节。最小锁为 **1,722,742 字节**。仓库已有的独立 BSV Node 1.2.3 默认策略复放曾拒绝 926,403 字节的锁，这一片段仍比该参照大 796,339 字节。本轮只提供离线证据。[已有默认策略拒绝记录](../../../docs/chronicle-regression.md#ml-dsa-44)
+八个掩码均通过复放。按此次尺寸、峰值栈和时间结果，非支配版本为 04、05、06、07，00、01、02、03 留在存档供对照。线性层延后归约会省掉部分原取模点，因此与模数复用组合时重叠 24,192 字节。最小锁为 **1,722,742 字节**，见证 2,188 字节，花费交易 2,251 字节，父交易与花费合计 1,725,057 字节。仓库已有的独立 BSV Node 1.2.3 默认策略复放曾拒绝 926,403 字节的锁，这一片段仍比该参照大 796,339 字节。本项目锁的 BSV Node 策略结果尚未实测。[已有默认策略拒绝记录](../../../docs/chronicle-regression.md#ml-dsa-44)
 
 ## 验收门槛
 
@@ -121,19 +124,21 @@ PYTHONPATH=src:. python3 "$project/reference/optimization_matrix.py" \
 
 | 入口或边界 | 覆盖范围 |
 | --- | --- |
-| 宿主完整简洁收据 | 两份真实 SDK 存档收据通过固定映像 ID 及确切日志的完整证明验证。新增测试覆盖映像及日志编码、64 字节日志和 512 KiB 文件上限，以及错误套件、验证参数和 fake 收据类型的拒绝。 |
-| 声明 Script | 见证先压日志，再压 128 字节原始全局量。用 SDK 合成声明摘要覆盖 0 和 64 字节日志，验证即使声明一致，65 字节日志仍被拒绝。布局和长度检查属于声明比较阶段。 |
+| 宿主完整简洁收据 | 两份真实 SDK 存档收据通过固定映像 ID 及确切日志的完整证明验证。保留任一收据的原始内层证明，配上另一份真实日志时，SDK 在声明摘要比较处拒绝。测试还覆盖映像及日志编码、64 字节日志和 512 KiB 文件上限，以及错误套件、验证参数和 fake 收据类型的拒绝。 |
+| 收据和公开验证参数 | 两份 RISC Zero 3.1.0 收据经 bincode 解码再编码后逐字节一致。SDK 验证参数往返后对照存档的参数摘要和控制根。 |
+| 声明 Script | 见证先压日志，再压 128 字节原始全局量。锁与日志匹配但换用另一份收据的全局量时，两个引擎均拒绝。用 SDK 合成声明摘要覆盖 0 和 64 字节日志，验证即使声明一致，65 字节日志仍被拒绝。 |
 | 全局量承诺和检查点 | 摘要入口接受 132 字节规范前缀和 0 至 24 的原始指数。新增摘要和检查点均使用 SDK 参考计算，并覆盖最大的规范 BabyBear 字。 |
-| 首个 challenge Script | 比较入口先压入四字节小端预期 challenge，再压入 2,180 字节前缀。原收据对应 SDK 取样和两个顶层根。重建时核对八种优化产物，八种及原比较锁均复放指数 4 和 24 的 SDK 合成样例，另用优化组合覆盖错误尺寸和范围。 |
+| 首个 challenge Script | 比较入口先压入四字节小端预期 challenge，再压入 2,180 字节前缀。原收据对应 SDK 取样和两个顶层根。掩码 07 在任一前缀搭配另一份 SDK challenge 时拒绝。八种优化产物和原比较锁均复放指数 4 和 24 的 SDK 合成样例，并检查布局和范围边界。 |
+| Script 交易编码 | 两份真实声明的声明锁和掩码 07 challenge 锁均通过 4thGraph 标准交易编解码往返。测试核对前序交易引用的已编译锁以及见证的压栈内容和顺序，再用两个本地引擎复放解码后的输入。 |
 | ScriptBuilder ABI | 声明的两个绑定均为 32 字节，优化掩码为一字节 00–07。保留位、错误宽度及缺失绑定在构建时拒绝。合法产物重现原锁哈希。 |
 | project-contract ABI v1 和 WASM | 阻塞。需要有完整验证器组装包、明确槽位和端到端组装复放。 |
 | 完整 STARK Script 和 BSV 节点 | 完整 Script 阻塞，节点未验。尚需完成后续取样、控制包含性、Merkle 和商多项式开封、AIR 与 FRI，再用两份真实收据复放完整 Script，并在原默认策略下进行独立节点验收。 |
 
 合成前缀和摘要用于算术及编码验收。证明认证由完整宿主验证器或后续完整 Script 验证器承担。实现范围内各项均通过且无失效存档后，即达到当前切片门槛。两份真实收据的完整 Script 和默认节点端到端证据到齐后，才达到完整 profile 的评审门槛。[逐项状态和证据](../versions/v0.1.0/acceptance-matrix.json)
 
+分层覆盖参考上游验证器的正常正例、公开声明错配和编码往返设计。夹具和证明检查沿用 RISC Zero 配置。[gnark 电路断言](https://github.com/Consensys/gnark/blob/master/test/assert_checkcircuit.go) · [Plonky3 公开值测试](https://github.com/Plonky3/Plonky3/blob/main/uni-stark/tests/fib_air.rs) · [固定版本的 RISC Zero Receipt API](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkvm/src/receipt.rs)
+
 ```sh
-cargo build --offline --locked --jobs 2 --bins --example acceptance_fixtures \
-  --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
 PYTHONPATH=src:. python3 "$project/reference/acceptance.py" \
   --host "$out/target/debug/fourthgraph-risc0-receipt" \
   --sdk "$out/target/debug/risc0-transcript-reference" \

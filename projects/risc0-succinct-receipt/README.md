@@ -28,7 +28,7 @@ The host authenticates the complete native STARK. Script recomputes the tagged S
 Use Rust 1.94.1 and Python 3.11 or later from the repository root. Receipt replay uses the archived fixtures and the checked-in Cargo lockfile.
 
 ```sh
-cargo build --offline --locked --jobs 2 --bins --example acceptance_fixtures --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
+cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
 PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/acceptance.py --host workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --sdk workspace/risc0-446/target/debug/risc0-transcript-reference --fixtures workspace/risc0-446/target/debug/examples/acceptance_fixtures --check
 ```
 

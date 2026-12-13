@@ -48,14 +48,15 @@ Both receipts matched at the post-globals checkpoint and at the first official s
 
 ## Reproduce
 
-From the repository root, build the host reference and replay both archived receipts through the regular 4thGraph compiler. Add `--native` to the replay command with the pinned local chain-gang dependency installed from [tools/requirements-chronicle.txt](../../../tools/requirements-chronicle.txt).
+From the repository root, use an existing Rust 1.94.1 toolchain and cached dependencies from the Cargo lockfile. The recorded acceptance run uses Python 3.14.10 and chain-gang 0.13.2 at the commit pinned in `tools/requirements-chronicle.txt`. The following replays use the two hashed release receipts and the deterministic SDK test helper. [Cargo lockfile](../reference/host/Cargo.lock) · [Chain-gang pin](../../../tools/requirements-chronicle.txt) · [Fixture and profile pins](../versions/v0.1.0/statements.json)
 
 ```sh
 project=projects/risc0-succinct-receipt
 out=workspace/risc0-446
-cargo build --locked --jobs 2 --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
+cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures \
+  --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
 PYTHONPATH=src:. python3 "$project/reference/replay.py" \
-  --binary "$out/target/debug/fourthgraph-risc0-receipt" --check
+  --binary "$out/target/debug/fourthgraph-risc0-receipt" --native --check
 ```
 
 To compile the `demo` statement on its own, run the following.
@@ -129,6 +130,8 @@ PYTHONPATH=src:. python3 "$project/reference/sbox_pass.py" \
 
 The comparison reports the median of three runs per receipt and variant, and the peak stack in a separate instrumented development run. Chain-gang runs in memory on zero-valued synthetic inputs. Node policy and the rest of the verifier remain outside the comparison.
 
+For each receipt, the spend transaction serializes to 2,251 bytes. The baseline parent and spend total 2,349,513 bytes. The deferred version totals 1,981,449 bytes. The acceptance matrix checks these sizes using the original lock hashes and seal prefixes. [First-pass size, stack and timing data](../versions/v0.1.0/sbox-pass-measurements.json)
+
 ### Compare the second-pass matrix
 
 The only comparison baseline is the 1,979,134-byte first-pass artifact from `c6ff33f4`. Its earlier deferred S-box stays active in all eight variants. [first-challenge-matrix.fth](../first-challenge-matrix.fth) takes a one-byte `optimization-mask`. Use 00 for the baseline, 01 for the modulus cache, 02 for deferred external reductions, 04 for the compact M4 schedule, or the bitwise union for a combination.
@@ -145,7 +148,7 @@ PYTHONPATH=src:. python3 "$project/reference/optimization_matrix.py" \
   --work-dir "$out/pass2-matrix" --jobs 2 --native --check
 ```
 
-All eight masks passed. The recorded size, stack and latency frontier is 04, 05, 06 and 07. Modulus caching and linear deferral overlap by 24,192 bytes because a deferred external normalization leaves no modulus fetch to optimize. The smallest lock is **1,722,742 bytes**. It is still 796,339 bytes larger than the 926,403-byte lock previously rejected by default policy in the repository's separate BSV Node 1.2.3 replay. That historical size is a reference point for the remaining gap. The current slice has offline evidence only. [Recorded default-policy rejection](../../../docs/chronicle-regression.md#ml-dsa-44)
+All eight masks passed. The recorded size, stack and latency frontier is 04, 05, 06 and 07. The archive retains 00, 01, 02 and 03 for comparison. Modulus caching and linear deferral overlap by 24,192 bytes because a deferred external normalization leaves no modulus fetch to optimize. The smallest lock is **1,722,742 bytes**, with a 2,188-byte witness, a 2,251-byte spend and 1,725,057 bytes for the parent and spend together. This lock is 796,339 bytes larger than the 926,403-byte lock rejected in the repository's separate BSV Node 1.2.3 default-policy replay. BSV Node policy for this RISC Zero lock remains unmeasured. [Recorded default-policy rejection](../../../docs/chronicle-regression.md#ml-dsa-44)
 
 ## Acceptance gates
 
@@ -153,19 +156,21 @@ Run the [acceptance matrix](../reference/acceptance.py) from the repository root
 
 | Entry or boundary | Coverage |
 | --- | --- |
-| Full succinct receipt on the host | The two archived genuine SDK receipts prove the pinned image ID and exact journals. Fresh tests cover image and journal encoding, the 64-byte journal and 512 KiB file limits, and rejection of a different suite, verifier-parameter pin, or fake receipt type. |
-| Claim Script | The stack holds the journal beneath 128 raw globals bytes. Synthetic SDK claim digests cover journals of 0 and 64 bytes, and a matching 65-byte claim is rejected. The tests distinguish byte length and witness order from claim authentication. |
+| Full succinct receipt on the host | The two archived genuine SDK receipts prove the pinned image ID and exact journals. Pairing either unchanged inner proof with the other genuine journal reaches the SDK claim digest comparison and is rejected. Tests also cover image and journal encoding, the 64-byte journal and 512 KiB receipt limits, and rejection of a different suite, verifier-parameter pin, or fake receipt type. |
+| Receipt and public verifier parameters | Both RISC Zero 3.1.0 receipts reproduce their exact bincode bytes after decoding. The SDK parameters round-trip with the recorded parameter digest and control root. |
+| Claim Script | The stack holds the journal beneath 128 raw globals bytes. Both engines reject the other receipt's globals when the lock and journal agree. Synthetic SDK claim digests cover journals of 0 and 64 bytes, and a matching 65-byte claim is rejected. |
 | Globals commitment and checkpoint | The digest accepts a 132-byte canonical prefix and a raw exponent from 0 through 24. The fresh digest and checkpoint checks use the SDK oracle and include the largest canonical BabyBear word. |
-| First-challenge Script | The comparison takes the expected four-byte little-endian challenge beneath the 2,180-byte prefix. The original fixtures reproduce the SDK sample and both top-row roots. The archived eight-variant artifacts are checked at construction. All eight and the legacy lock replay synthetic SDK samples for exponent 4 and 24, with malformed layout and range controls on the selected matrix lock. |
+| First-challenge Script | The comparison takes the expected four-byte little-endian challenge beneath the 2,180-byte prefix. The original fixtures reproduce the SDK sample and both top-row roots. The selected mask 07 rejects either prefix with the other SDK challenge. The eight variants and the legacy lock also replay synthetic SDK samples for exponents 4 and 24, with layout and range controls. |
+| Script transaction encoding | For each genuine statement, the claim and mask 07 challenge checks round-trip through the standard 4thGraph transaction codec. The tests check the referenced compiled lock and exact witness push order, then replay the decoded input in both local engines. |
 | ScriptBuilder ABI | The compiler accepts the two exact 32-byte claim bindings and one-byte optimization masks 00–07. Reserved mask bits, bad widths and missing bindings fail at build time. The valid lock hashes reproduce the archived artifacts. |
 | Project-contract ABI v1 and WASM | Blocked. A complete verifier assembly package with declared slots and end-to-end assembly replay is required. |
 | Complete STARK Script and BSV node | Blocked for full Script verification and untested on a node. Remaining work includes later Fiat–Shamir samples, control inclusion, Merkle and quotient openings, AIR and FRI on the full seal. Both genuine receipts must then replay through the complete Script and an independent node under unchanged default policy. |
 
-Synthetic prefixes and claim digests exercise the algebra and encoding. Proof authentication remains the job of the full host verifier or a future complete Script verifier. The current milestone is met when all implemented-entry cases pass with no stale evidence. The full-profile review gate stays blocked until the end-to-end Script and node evidence exists for both genuine statements. [Recorded statuses and cases](../versions/v0.1.0/acceptance-matrix.json)
+Synthetic prefixes and claim digests exercise the algebra and encoding. Proof authentication remains the job of the full host verifier or a future complete Script verifier. The current milestone is met when all implemented-entry cases pass with no stale evidence. The full-profile review gate stays blocked until both genuine statements have end-to-end Script and default-node evidence. [Recorded statuses and cases](../versions/v0.1.0/acceptance-matrix.json)
+
+The layered checks follow ordinary positive, public-statement mismatch and encoding regressions in upstream verifier suites. The fixtures and proof checks remain specific to RISC Zero. [gnark circuit assertions](https://github.com/Consensys/gnark/blob/master/test/assert_checkcircuit.go) · [Plonky3 public-value tests](https://github.com/Plonky3/Plonky3/blob/main/uni-stark/tests/fib_air.rs) · [Pinned RISC Zero Receipt API](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkvm/src/receipt.rs)
 
 ```sh
-cargo build --offline --locked --jobs 2 --bins --example acceptance_fixtures \
-  --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
 PYTHONPATH=src:. python3 "$project/reference/acceptance.py" \
   --host "$out/target/debug/fourthgraph-risc0-receipt" \
   --sdk "$out/target/debug/risc0-transcript-reference" \

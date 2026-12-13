@@ -3,6 +3,10 @@
   "image_id": "b5620171e6b25c980f7c8abec8237256c3f60f171cd3b376485890fadcf8832d",
   "guest_elf_sha256": "4e8fe537683066305dcfc9576fee2093d25a6da6b8451b54d6918ef796584c90",
   "guest_program_sha256": "374d5ec86398124da3f30815e02d3805d75eeeffe01e36db262aed2b50af6191",
+  "verifier_profile": {
+    "parameters_digest": "f57f355f816d73b9c94cf5c63baa6c70a45fff10cfe3f298a9c2508dc4a06ae8",
+    "control_root": "e6feef13db7aed4a731c7b0852de1f5c89b137726073f625d05333184d3a551d"
+  },
   "prover": {
     "version": "3.1.0",
     "source_commit": "22c5fb90522cb4d9427d4af6c05e747d20be2b7f",

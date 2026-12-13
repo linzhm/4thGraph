@@ -138,6 +138,16 @@ def comparison_fixture(lock, prefix, challenge):
     return parent, spend, unlock
 
 
+def serialized_sizes(parent, spend, unlock):
+    parent_bytes, spend_bytes = len(parent.serialize()), len(spend.serialize())
+    return {
+        "witness_bytes": len(unlock),
+        "parent_tx_bytes": parent_bytes,
+        "spend_tx_bytes": spend_bytes,
+        "total_tx_bytes": parent_bytes + spend_bytes,
+    }
+
+
 def measure(lock, prefix, challenge, native, samples):
     parent, spend, unlock = comparison_fixture(lock, prefix, challenge)
     ok, milliseconds = timed(lambda: local_verdict(lock, unlock), samples)
@@ -152,7 +162,7 @@ def measure(lock, prefix, challenge, native, samples):
 
     peaks = stack_profile(lock, unlock)
     return {
-        "witness_bytes": len(unlock),
+        **serialized_sizes(parent, spend, unlock),
         "peak_stack": {field: peaks[field] for field in ("main_items", "alt_items", "combined_payload_bytes")},
     }, metrics
 

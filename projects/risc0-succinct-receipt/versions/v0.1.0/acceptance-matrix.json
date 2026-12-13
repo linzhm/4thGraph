@@ -195,6 +195,150 @@
       "detail": "d41e62277b0acd29dd5d9eca644ead5aea349d83626d5f2c134dafea6bb1a5bb"
     },
     {
+      "case": "sdk/profile/parameter-bincode-roundtrip",
+      "status": "pass",
+      "basis": "pinned SDK encoding",
+      "detail": {
+        "parameters_digest": "f57f355f816d73b9c94cf5c63baa6c70a45fff10cfe3f298a9c2508dc4a06ae8",
+        "control_root": "e6feef13db7aed4a731c7b0852de1f5c89b137726073f625d05333184d3a551d",
+        "encoded_bytes": 65
+      }
+    },
+    {
+      "case": "sdk/receipt-bincode-roundtrip/demo.receipt",
+      "status": "pass",
+      "basis": "genuine SDK bincode encoding",
+      "detail": 223234
+    },
+    {
+      "case": "wire/claim/demo.receipt",
+      "status": "pass",
+      "basis": "genuine statement in offline transactions",
+      "detail": {
+        "verdict": "accepted",
+        "witness_bytes": 135,
+        "parent_tx_bytes": 800,
+        "spend_tx_bytes": 196,
+        "total_tx_bytes": 996
+      }
+    },
+    {
+      "case": "wire/challenge/07/demo.receipt",
+      "status": "pass",
+      "basis": "genuine prefix in offline transactions",
+      "detail": {
+        "verdict": "accepted",
+        "witness_bytes": 2188,
+        "parent_tx_bytes": 1722806,
+        "spend_tx_bytes": 2251,
+        "total_tx_bytes": 1725057
+      }
+    },
+    {
+      "case": "wire/sbox-pass/demo.receipt",
+      "status": "pass",
+      "basis": "original lock and witness serialization",
+      "detail": {
+        "baseline": {
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 2347262,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 2349513
+        },
+        "deferred": {
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1979198,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1981449
+        }
+      }
+    },
+    {
+      "case": "sdk/receipt-bincode-roundtrip/test.receipt",
+      "status": "pass",
+      "basis": "genuine SDK bincode encoding",
+      "detail": 223234
+    },
+    {
+      "case": "wire/claim/test.receipt",
+      "status": "pass",
+      "basis": "genuine statement in offline transactions",
+      "detail": {
+        "verdict": "accepted",
+        "witness_bytes": 135,
+        "parent_tx_bytes": 800,
+        "spend_tx_bytes": 196,
+        "total_tx_bytes": 996
+      }
+    },
+    {
+      "case": "wire/challenge/07/test.receipt",
+      "status": "pass",
+      "basis": "genuine prefix in offline transactions",
+      "detail": {
+        "verdict": "accepted",
+        "witness_bytes": 2188,
+        "parent_tx_bytes": 1722806,
+        "spend_tx_bytes": 2251,
+        "total_tx_bytes": 1725057
+      }
+    },
+    {
+      "case": "wire/sbox-pass/test.receipt",
+      "status": "pass",
+      "basis": "original lock and witness serialization",
+      "detail": {
+        "baseline": {
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 2347262,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 2349513
+        },
+        "deferred": {
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1979198,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1981449
+        }
+      }
+    },
+    {
+      "case": "host/claim/demo-with-test",
+      "status": "pass",
+      "basis": "genuine proof with the other genuine journal",
+      "detail": "claim digest does not match the expected digest"
+    },
+    {
+      "case": "claim/demo-with-test",
+      "status": "pass",
+      "basis": "genuine seal globals with the other genuine journal",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/07/demo-with-test",
+      "status": "pass",
+      "basis": "genuine seal prefix with the other SDK challenge",
+      "detail": "rejected"
+    },
+    {
+      "case": "host/claim/test-with-demo",
+      "status": "pass",
+      "basis": "genuine proof with the other genuine journal",
+      "detail": "claim digest does not match the expected digest"
+    },
+    {
+      "case": "claim/test-with-demo",
+      "status": "pass",
+      "basis": "genuine seal globals with the other genuine journal",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/07/test-with-demo",
+      "status": "pass",
+      "basis": "genuine seal prefix with the other SDK challenge",
+      "detail": "rejected"
+    },
+    {
       "case": "host/cli/short-image-id",
       "status": "pass",
       "basis": "fresh",
