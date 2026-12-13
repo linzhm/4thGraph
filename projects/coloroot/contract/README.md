@@ -19,16 +19,22 @@ python -m fourthgraph.cli project-contract build coloroot ./compiled-cr03
 
 这个版本提供 `build_lock` 和 `recognize`。花费入口返回 `UnsupportedPath`。独立验收另带归档发行交易原文，用它比对完整 `TxOut`。收款溯源继续使用独立的证明验收。
 
-## 当前 Foundry 构建和验收
+## 现行 ABI 的 Go 构件
 
-从同一个工作树加载 Coloroot、4thGraph 和 Foundry SDK。构建使用 [4thGraph #459](https://github.com/linzhm/4thGraph/pull/459) 的平台源码 `5313c0f32353050288880e4e6152aefca4d51bd1` 和 Go 1.25.14。Coloroot 用 [项目编译入口](../protocol/forth.py) 向 4thGraph 提供三个 Forth 原语，发行描述与 Go reactor 位于 [foundry-v1](foundry-v1)。打包前核对历史 CR03 锁的精确 SHA-256。
+可以直接复用清单和模块摘要均与下表匹配的获批 Go 包。若需复建，使用干净的历史检出 `6702b6242eabd2258e166cee3731967f33fe8337` 和 Linux Go 1.25.14。该提交的四个受保护路径与平台基线 `5313c0f32353050288880e4e6152aefca4d51bd1` 一致。当前验收工作树的 `src` 和 `sdk/go` 已变化，Go 构建器会拒绝从该工作树复建。 [#465 构建记录](https://github.com/linzhm/4thGraph/pull/465)
+
+取得上述两个提交后，创建独立工作树。将 `CR03_CURRENT` 设为该工作树之外的输出目录。
 
 ```sh
-PYTHONPATH=src:. python -B projects/coloroot/contract/build_foundry_v1.py \
+git worktree add --detach ../coloroot-cr03-go 6702b6242eabd2258e166cee3731967f33fe8337
+cd ../coloroot-cr03-go
+git diff --exit-code 5313c0f32353050288880e4e6152aefca4d51bd1 -- \
+  tools/build_project_contract.py sdk/go src shared/token_foundry.py
+PYTHONPATH=src:. python3 -B projects/coloroot/contract/build_foundry_v1.py \
   --output "$CR03_CURRENT"
 ```
 
-两个包目录分开保存。两次同环境构建得出以下本地批准值。
+打包时核对历史 CR03 锁摘要。从输出目录独立核对清单和模块的 SHA-256，再使用该包。下表记录已批准的 Linux 构件摘要；Go 构建环境会写入清单，换环境后需重新核对清单摘要。 [#247 摘要记录](https://github.com/linzhm/4thGraph/issues/247#issuecomment-7675535914)
 
 | 当前构件 | SHA-256 |
 | --- | --- |
@@ -37,7 +43,7 @@ PYTHONPATH=src:. python -B projects/coloroot/contract/build_foundry_v1.py \
 | 原 Forth template.script | `ee3a9d7af150471e93e8454dbb3c529503fdfe432dcf8ec78d47168231e8f7ed` |
 | 独立 CR03 发行用例 JSON | `289a00fef2501aea59ec67f2072a55055fde0994cf2cf56499c7cb27fde8da82` |
 
-双协议复验使用 `charter/dev@7c5a07f1fd88e94d98b27e783152ace9198f42f6` 的 Two-Slot 归档和原生适配器。独立发行用例包含原 `transaction_hex`、批准的 `params.holder`、预期的 `recognize` 对象。加载器先验证用例摘要、原交易 ID 和完整 TxOut，然后通过当前 SDK 调用两个适配器。
+原 Charter／Coloroot 对照入口也执行 Go 平台源码检查，须从上述历史工作树运行。它使用 `charter/dev@7c5a07f1fd88e94d98b27e783152ace9198f42f6` 的 Two-Slot 归档和原生适配器。独立发行用例包含原 `transaction_hex`、批准的 `params.holder`、预期的 `recognize` 对象。加载器先验证用例摘要、原交易 ID 和完整 TxOut，然后通过当前 SDK 调用两个适配器。
 
 ```sh
 charter_project="$CHARTER/projects/spv-token"
@@ -61,6 +67,6 @@ PYTHONPATH=src:. python3 -B projects/coloroot/contract/build_foundry_rust.py \
   --output "$CR03_RUST"
 ```
 
-需已安装相匹配的 Rust 编译器与 `wasm32-wasip1` 目标；可用 `--rust-toolchain` 显式选择。Rust 构建在当前检出版本上使用离线 Cargo 和已提交的锁文件，清单记录启用的 Rust guest 与 SDK 源文件摘要，并强制比对历史 CR03 锁脚本的确切摘要。构建产物只是候选，加载时仍须分别显式批准 Rust 清单和模块的摘要。历史 Go 构建的整平台版本校验及已批准制品不变；不会自动切换或回退。
+需已安装相匹配的 Rust 编译器与 `wasm32-wasip1` 目标；可用 `--rust-toolchain` 显式选择。Rust 构建在当前检出版本上使用离线 Cargo 和已提交的锁文件，清单记录启用的 Rust guest 与 SDK 源文件摘要，并强制比对历史 CR03 锁脚本的确切摘要。构建产物须经独立审核。
 
-[离线双实现对照](../acceptance/foundry_rust_parity.py) 接受两份制品清单及各自批准的清单／模块摘要。它经同一个 Foundry 适配器和标准宿主核对两把公开持有人公钥的锁字节与识别结果，以及普通不匹配、点编码、金额边界和无花费路径。两套 guest 还对照 Git 中的 CR03 原始发行输出，先恢复并核对上表独立用例的原摘要，再分别核对实际构锁与识别。报告的 `archived_issuance` 记录精确出点、完整 TxOut 摘要和两套 guest 的结果。收款证明、逐输入 Script 和区块包含分别验收。
+[离线 Go／Rust 对照](../acceptance/foundry_rust_parity.py) 在当前验收工作树运行。它直接加载两份包，分别核对已批准的清单和模块摘要及 ABI；Go 的源码检查在复建时执行。Go 包可来自上述历史工作树或已有获批存档。Rust 候选须先获得独立批准，才能参加归档用例对照。对照经同一个 Foundry 适配器和标准宿主核对两把公开持有人公钥的锁字节与识别结果，以及普通不匹配、点编码、金额边界和无花费路径。两套 guest 还对照 Git 中的 CR03 原始发行输出，先恢复并核对上表独立用例的原摘要，再分别核对实际构锁与识别。报告的 `archived_issuance` 记录精确出点、完整 TxOut 摘要和两套 guest 的结果。收款证明、逐输入 Script 和区块包含分别验收。
