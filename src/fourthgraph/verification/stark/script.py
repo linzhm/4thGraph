@@ -282,6 +282,9 @@ class Script:
 
         assert self.packet.offset == self.profile.witness_size
 
+    def entry_forth(self):
+        return f"bsv-empty {self.profile.witness_size} bsv-empty stark-assertions verify-proof"
+
     def generate(self, public):
         """Produce the complete Forth source for the selected public statement."""
         self.build_graph(public)
@@ -292,6 +295,6 @@ class Script:
             f"( Generated {self.profile.name} STARK verifier, plan {self.plan}. )\n"
             f"{self.source.read_text(encoding='utf-8')}\n{checks}\n"
             ": stark-lock ( -- script )\n"
-            f"    bsv-empty {self.profile.witness_size} bsv-empty stark-assertions verify-proof\n"
+            f"    {self.entry_forth()}\n"
             ";\n"
         )

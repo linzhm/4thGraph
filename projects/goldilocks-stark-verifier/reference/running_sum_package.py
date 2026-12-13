@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from indexed_merkle import indexed_lock
+
 from fourthgraph.bsv.artifacts import script_listing
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
@@ -23,6 +25,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parents[1]
 PROFILE = GOLDILOCKS_RUNNING_SUM
 PACKAGE_PROFILE = "goldilocks-running-sum-v1"
+INDEXED_PROFILE = "goldilocks-running-sum-indexed-v1"
 SLOT = "stark-proof-packet"
 PATHS = {"verify": {"mode": 0x41, "script_code_offset": 0, "signatures": 0, "authorizations": [SLOT]}}
 
@@ -38,21 +41,22 @@ def compile_lock(public):
     return ScriptBuilder(forth, source_path=source).emit("stark-lock")
 
 
-def describe_template(public, lock):
+def describe_template(public, lock, profile=PACKAGE_PROFILE):
     return {
-        "profile": PACKAGE_PROFILE,
+        "profile": profile,
         "transcript_domain": PROFILE.domain.decode("ascii"),
         "public_inputs": [{"name": name, "codec": "goldilocks-le64", "value": str(value)}
                           for name, value in zip(PROFILE.public_names, public, strict=True)],
         "script_era": "genesis",
         "lock_sha256": digest(lock),
-        "authorization_slots": [{"index": 0, "name": SLOT, "bytes": PROFILE.witness_size,
-                                 "codec": "goldilocks-running-sum-packet-v1"}],
+        "authorization_slots": ([{"index": 0, "name": SLOT, "codec": "goldilocks-running-sum-indexed-packet-v1"}]
+                                if profile == INDEXED_PROFILE else [{"index": 0, "name": SLOT, "bytes": PROFILE.witness_size,
+                                 "codec": "goldilocks-running-sum-packet-v1"}]),
     }
 
 
-def build(public, output, go):
-    lock = compile_lock(public)
+def build(public, output, go, profile=PACKAGE_PROFILE):
+    lock = (indexed_lock(public, PROJECT / "verifier.fth") if profile == INDEXED_PROFILE else compile_lock(public))
     public_bytes = b"".join(map(PROFILE.encode, public))
     output = output.resolve()
     if output.exists():
@@ -65,7 +69,7 @@ def build(public, output, go):
         script = bundle / "template.script"
         script.write_bytes(lock)
         descriptor = bundle / "template.json"
-        write_json(descriptor, describe_template(public, lock))
+        write_json(descriptor, describe_template(public, lock, profile))
         template = describe(descriptor)
         listing = bundle / "template.asm"
         with listing.open("w", encoding="utf-8") as out:
@@ -74,7 +78,7 @@ def build(public, output, go):
         cases = bundle / "cases.json"
         write_json(cases, {"public": list(map(str, public)), "path": "verify"})
 
-        source = PROJECT / "contract/main.go"
+        source = PROJECT / ("contract/indexed/main.go" if profile == INDEXED_PROFILE else "contract/main.go")
         shutil.copyfile(source, work / "main.go")
         shutil.copyfile(script, work / script.name)
         (work / "public-inputs.bin").write_bytes(public_bytes)
@@ -88,7 +92,7 @@ def build(public, output, go):
 
         manifest = bundle / "manifest.json"
         write_json(manifest, {
-            "abi": ABI, "approval": "test-only", "profile": PACKAGE_PROFILE,
+            "abi": ABI, "approval": "test-only", "profile": profile,
             "script_era": "genesis", "template_version": template["sha256"], "template": template,
             "parameters": [], "optional_exports": ["build_script_pubkey"], "paths": PATHS,
             "script": describe(script), "module": describe(module), "listing": describe(listing),
@@ -182,6 +186,7 @@ def main():
     builder = commands.add_parser("build")
     builder.add_argument("--public", nargs=3, type=int, required=True, metavar=("STEP", "INITIAL", "RESULT"))
     builder.add_argument("--output", type=Path, required=True)
+    builder.add_argument("--profile", choices=(PACKAGE_PROFILE, INDEXED_PROFILE), default=PACKAGE_PROFILE)
     builder.add_argument("--go", default=os.environ.get("GO", "go"))
     checker = commands.add_parser("replay")
     checker.add_argument("--manifest", type=Path, required=True)
@@ -189,7 +194,7 @@ def main():
     checker.add_argument("--fixture", type=Path, required=True)
     args = parser.parse_args()
     try:
-        result = (build(args.public, args.output, args.go) if args.command == "build"
+        result = (build(args.public, args.output, args.go, args.profile) if args.command == "build"
                   else replay(args.manifest, args.approved_sha256, args.fixture))
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"running-sum package: {error}\n")
