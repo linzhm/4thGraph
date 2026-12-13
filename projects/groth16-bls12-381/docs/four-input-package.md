@@ -28,6 +28,7 @@ The matrix covers the fixed-key, unsigned Chronicle test package. Use `--replay`
 | Cross proof 1 with statement 2 and its matching folded VK point | WASM assembles the well-framed packet. Script rejects the proof and statement combination. | Passed. The standalone replay exits 3 with a Script rejection. |
 | Truncate the authorization, reuse stale preparation, or change a lock byte | The ABI returns `InvalidWitnessEncoding`, `CandidateMismatch` and `NoMatch`, respectively. | Passed. |
 | Verify both archived proofs independently | snarkjs 0.7.5 accepts both with the pinned VK using the separate commands below. | Passed for both archived JSON files. |
+| Generate fresh proofs under the same test VK | The exported VK matches the fixture byte for byte before proving. The original WASM package and pinned Chain-gang accept both matching spends, and Script rejects the crossed statement. | Passed for both original ordered statements using freshly generated proofs. [Fresh replay](#fresh-proving-under-the-pinned-test-vk) |
 
 On the recorded Go 1.25.14 Darwin/arm64 build, compare the generated manifest with the receipt's package pin. The manifest includes the Go version and build platform, so keep those fixed for this byte comparison.
 
@@ -51,7 +52,6 @@ The fixed four-input offline stage passes when the package bytes match the pin, 
 
 | Open acceptance item | Evidence needed |
 | --- | --- |
-| Fresh proof and prover interoperability | Obtain an approved Groth16 proving key and witness generator for the exact circuit and pinned VK. The repository and available project build artifacts contained the archived proofs and no matching approved proving key. |
 | Node verification and regtest mining | The three `verifyscript` calls timed out under the measured default budget. Complete Node verdicts, admission and mining remain outstanding. |
 | Five-input WASM acceptance | A separately scoped acceptance record must show WASM build, recognition and assembly followed by complete Script replay. The five-input Script layout comparison is evidence for the Script replays. |
 
@@ -130,9 +130,29 @@ The Node reported `maxstdtxvalidationduration = 3` ms, `maxnonstdtxvalidationdur
 
 The measured blocker is a complete Script verdict under the default Node execution budget. The two matching cases must return `ok` and the crossed case must return a Script error on the normal path before this stage passes. The fixture stayed at height zero with zero peers and an empty mempool. Admission and mining were outside this read-only run.
 
-### Fresh proving checkpoint
+### Fresh proving under the pinned test VK
 
-The approved VK is pinned at SHA-256 `f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40`. To exercise fresh interoperation under this same lock, obtain the approved matching snarkjs `.zkey` and the circuit's witness generator or its reproducible build inputs. Export the VK from that key and match it to the fixture, record the artifact digests, and use a fresh, distinct valid statement through independent verification, WASM assembly and complete Script replay. The archived-proof verdicts above remain the available prover evidence for this pinned VK.
+The current circuit, both test inputs, both published public vectors and the VK match the original four-input fixture at `b8f37bab9cb91bedbd46e71e27ad2bc4a84cd85c` byte for byte. The replay follows that revision's initial test-key recipe with Circom 2.2.3, snarkjs 0.7.6 and the public Cardano `pot23_final_16.ptau`, SHA-256 `64085232624af7faf4c5dc7dd0e02ba161c0be74ee1763106c2dca230c5d42dd`. It generates proofs for the two published synthetic inputs. [Original recipe](https://github.com/linzhm/4thGraph/blob/b8f37bab9cb91bedbd46e71e27ad2bc4a84cd85c/projects/groth16-bls12-381/docs/four-input-v1.md#regenerate-the-neutral-proof-vectors) · [Public phase-one parameters](https://github.com/p0tion-tools/cardano-ppot#prepared-and-truncated-files)
+
+Use the pinned #452 checkout and the original four-input replay directory from the [shared replay commands](#shared-fixture-and-chain-gang-comparison). Set `PTAU` to the absolute path of the published parameter file and `SNARKJS_CLI` to the installed snarkjs 0.7.6 `build/cli.cjs`. From the project checkout root:
+
+```sh
+PROJECT_TREE=$PWD
+SHARED="$PROJECT_TREE/workspace/shared-452-b2d4f734"
+REPLAY_DIR="$PROJECT_TREE/workspace/bls381-four-input"
+(
+  cd "$SHARED" || exit 1
+  PYTHONPATH=src:. uv run --offline --no-project --python 3.14 \
+    --with-requirements tools/requirements-verifier-replay.txt \
+    python "$PROJECT_TREE/projects/groth16-bls12-381/reference/replay_four_input_fresh.py" \
+    --replay-dir "$REPLAY_DIR" --ptau "$PTAU" --snarkjs-cli "$SNARKJS_CLI" \
+    --output "$PROJECT_TREE/workspace/bls381-four-input-fresh"
+)
+```
+
+The runner checks the fixture and phase-one hashes, builds the BLS12-381 R1CS and witness generator, then regenerates the initial test-only proving key. The exported four-input VK must equal the pinned JSON bytes before any witness or proof generation. Its SHA-256 was `f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40`. The randomized proofs each differ from the archive and preserve their ordered public vector. Each proof passed a separate `snarkjs groth16 verify` invocation.
+
+The run reused the approved WASM package and 282,273 B lock. Its two fresh witnesses matched the reference host encoding, each measuring 1,316 B in a 1,379 B synthetic spend. Chain-gang 0.14.0 accepted both and rejected the first fresh proof paired with the second statement and its matching folded VK point. This is offline interoperability for the fixed synthetic profile. The earlier default Node timeout receipt remains a separate result. The reproduced initial key is a test-only setup. [Fresh replay receipt](../versions/four-input-v1-fresh-replay.json)
 
 ### Authorization encoding
 
@@ -185,12 +205,14 @@ PYTHONPATH=src python3 projects/groth16-bls12-381/reference/compare_layouts.py \
 | 授权截短、沿用过期准备数据、改动锁字节 | ABI 分别返回预期的 `InvalidWitnessEncoding`、`CandidateMismatch` 和 `NoMatch`。 |
 | 归档证明独立校验 | snarkjs 0.7.5 接受两份归档 JSON 证明。 |
 
-四输入固定 VK 离线阶段以包字节匹配、两笔 WASM 组装的完整花费通过独立 Script 回放、普通错配用例在预期阶段被拒绝为门槛。宿主见证比较确认编码等价，交易回放确认 Script 判定。新出证需使用与固定 VK 匹配的电路及出证产物，并记录独立 prover 的版本、产物摘要和完整回放。节点阶段分别记录批准规则下的 `verifyscript`、入池和 regtest 入块。五输入尚缺 WASM 构锁、识别、组装至 Script 的整段验收。 [回放回执](../versions/four-input-v1-replay.json)
+四输入固定 VK 离线阶段以包字节匹配、两笔 WASM 组装的完整花费通过独立 Script 回放、普通错配用例在预期阶段被拒绝为门槛。宿主见证比较确认编码等价，交易回放确认 Script 判定。此次也已按原测试设置补齐两份新证明的离线互通。节点阶段分别记录批准规则下的 `verifyscript`、入池和 regtest 入块。五输入尚缺 WASM 构锁、识别、组装至 Script 的整段验收。 [回放回执](../versions/four-input-v1-replay.json)
 
 补充编码回归复用原回放的 `$REPORT`，用上面的 `check_four_input_encodings.py` 命令运行。两笔归档交易经 ABI v1 WASM 重组后逐字节一致。宿主编码器核对 LE128 和 Fr 边界及输入数量，Forth 链接器在发码前拒绝错误 VK 摘要，WASM 拒绝未批准的模板 ID 和多出的公开输入槽。互换前两个槽并重算折叠 VK 点后，WASM 正常组装，固定 chain-gang 拒绝该声明与原证明的组合。两笔正例的 Script 和 snarkjs 判定沿用已有回执。各边界值的结果只用于编码验收。 [编码回执](../versions/four-input-v1-encoding-checks.json)
 
 共用夹具对照使用 #452 的固定工作树。两笔归档证明及错配对照由原 WASM 在同一合成上一输出下重新组装，两个引擎收到完全相同的请求字节。创建和花费高度仍为 120、121，激活高度设为 119，以满足该锁在创建时启用 Chronicle 的要求。Chain-gang 0.13.2 与 0.14.0 均接受两个匹配例并在 Script 层拒绝错配例。锁、见证、父交易和花费交易分别为 282,273、1,316、282,337 和 1,379 字节。栈峰值来自本地开发求值器，计时为包含 Python 启动、解析和回放的单次 CLI 墙钟时间。节点预算、入池和入块未测。 [共用夹具复现命令](#shared-fixture-and-chain-gang-comparison) · [对照回执](../versions/four-input-v1-shared-replay.json)
 
-独立运行的 BSV Node 1.2.3 使用同三份请求、显式 Chronicle 标志 `3997710` 和默认 3 ms 每脚本预算。两个匹配例和错配例分别在 4、3、3 ms 被中止，均未得到 Script 判定。节点全程为零高度、零连接和空交易池，未测试入池或入块。新出证仍需经过批准、与固定 VK 对应的 `.zkey` 和见证生成产物。本次沿用归档证明。 [节点复跑命令](#default-bsv-node-replay) · [节点回执](../versions/four-input-v1-node-replay.json)
+独立运行的 BSV Node 1.2.3 使用同三份归档请求、显式 Chronicle 标志 `3997710` 和默认 3 ms 每脚本预算。两个匹配例和错配例分别在 4、3、3 ms 被中止，均未得到 Script 判定。节点全程为零高度、零连接和空交易池，未测试入池或入块。本轮新出证未重跑节点。 [节点复跑命令](#default-bsv-node-replay) · [节点回执](../versions/four-input-v1-node-replay.json)
+
+新出证按 #240 的原始说明，使用 Circom 2.2.3、snarkjs 0.7.6 和经 SHA-256 核对的公开 Cardano 参数重建初始测试出证密钥。导出的四输入 VK 与固定文件逐字节一致后才开始出证。两个新证明保留各自的公开输入顺序并通过 snarkjs 独立验证。原 ABI v1 WASM 包组装两份见证，Chain-gang 0.14.0 接受两个匹配例并在 Script 层拒绝错配。整个复验复用原锁及固定 VK，范围为合成测试。 [新出证复跑命令](#fresh-proving-under-the-pinned-test-vk) · [新出证回执](../versions/four-input-v1-fresh-replay.json)
 
 两份归档证明均通过 snarkjs 0.7.5 独立验证。本次回放沿用测试设置，未验证仪式记录，因此该设置是安全性声明最薄弱的假设。两次本地构建与原四输入包逐字节一致。每笔锁为 282,273 字节，scriptSig 为 1,316 字节，合成部署交易为 282,337 字节，花费交易为 1,379 字节，合计 283,716 字节。开发求值器测得主栈最多 610 项，备用栈最多 2 项，合计有效载荷最高 35,891 字节。初始离线回执记录验证与辅助编码耗时。v0.13.0 的 nChain 对照和 v0.14.0 的布局对照使用独立的五输入夹具。 [回放回执](../versions/four-input-v1-replay.json) · [历史对照](verification.zh-CN.md#nchain-与-scrypt-对照)

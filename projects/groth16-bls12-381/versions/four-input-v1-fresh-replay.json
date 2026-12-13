@@ -1,0 +1,172 @@
+{
+  "approval": "test-only",
+  "cases": {
+    "case-1": {
+      "fee_satoshis": 690,
+      "lock_bytes": 282273,
+      "parent_bytes": 282337,
+      "request": {
+        "bytes": 567611,
+        "file": "case-1.spend.json",
+        "sha256": "23f7b533dcf75ecaf83510f7cb52e718de02a75fb4b7c8ca9c257243556de053"
+      },
+      "result": {
+        "activation_height": 119,
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "0d99ff38fb60764884fd50087d9ecef0c4e0482c48bbfea8e5530d72477d3159"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "accepted",
+        "txid": "97d66944dd4060a31c83b8cad6091639491b04206ccd5529fe76844ff4f95dd6",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "spend_bytes": 1379,
+      "stack_peak": {
+        "alt_items": 2,
+        "combined_payload_bytes": 35866,
+        "main_items": 610,
+        "source": "development evaluator; native CHECKSIG modeled as true"
+      },
+      "unlock_bytes": 1316,
+      "validate_spend_subprocess_wall_ms": 282.345,
+      "wasm_witness": "byte-identical"
+    },
+    "case-2": {
+      "fee_satoshis": 690,
+      "lock_bytes": 282273,
+      "parent_bytes": 282337,
+      "request": {
+        "bytes": 567611,
+        "file": "case-2.spend.json",
+        "sha256": "6866f9f7c8082e694de3377d23bf0ddf9357764299a1b6d3ac03667703b44221"
+      },
+      "result": {
+        "activation_height": 119,
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "0d99ff38fb60764884fd50087d9ecef0c4e0482c48bbfea8e5530d72477d3159"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "accepted",
+        "txid": "84cff00a3916e62cb4070bacf0aad435f5dc8d499563759d38e2ca33fc5afe7e",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "spend_bytes": 1379,
+      "stack_peak": {
+        "alt_items": 2,
+        "combined_payload_bytes": 35867,
+        "main_items": 610,
+        "source": "development evaluator; native CHECKSIG modeled as true"
+      },
+      "unlock_bytes": 1316,
+      "validate_spend_subprocess_wall_ms": 171.407,
+      "wasm_witness": "byte-identical"
+    },
+    "crossed-statement": {
+      "fee_satoshis": 690,
+      "lock_bytes": 282273,
+      "parent_bytes": 282337,
+      "request": {
+        "bytes": 567611,
+        "file": "crossed-statement.spend.json",
+        "sha256": "685c0d7b6f938494231fbcc4ddcb13fd2ea4552485d07a5ae8d3c6e0db3ff150"
+      },
+      "result": {
+        "activation_height": 119,
+        "diagnostic": "Error evaluating the script `OP_VERIFY failed`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "0d99ff38fb60764884fd50087d9ecef0c4e0482c48bbfea8e5530d72477d3159"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "86605c3e84e12c91a84dd4406f169c8352cd149f1a5316bf22072cbd3c7953b6",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "spend_bytes": 1379,
+      "stack_peak": null,
+      "unlock_bytes": 1316,
+      "validate_spend_subprocess_wall_ms": 174.177,
+      "wasm_witness": "byte-identical"
+    }
+  },
+  "circom": "2.2.3",
+  "circuit_r1cs": {
+    "bytes": 720,
+    "file": "relations.r1cs",
+    "sha256": "5e8e414f3f934e65f8962e58fae39dcfb3ff2794c2a05053488c2e6815abe335"
+  },
+  "exported_vk": {
+    "bytes": 4850,
+    "file": "verification-key.json",
+    "sha256": "f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40"
+  },
+  "five_input_wasm": "not_run",
+  "fixture_sha256": {
+    "case-1.input.json": "7a3b36ca98813f42621a0214408e31819a2b027f47d4a59be8108354e54e926b",
+    "case-1.public.json": "cb46628fbddf167433843c79772d955120045bd61d24d2f33e166239b2e8d918",
+    "case-2.input.json": "1693c07f43f4deec0b0cbaa2debdbc654a5e917f1068811efb685d0c24e7293a",
+    "case-2.public.json": "297c06228f32a78f803abdf91c7dbe699ca07da5c4607c7a9021734a861a1269",
+    "relations.circom": "d18432e0810e2a32dceeaae281a37c889660b301908d3246e9924547321cc775",
+    "verification-key.json": "f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40"
+  },
+  "fresh_proofs": {
+    "case-1": {
+      "bytes": 1111,
+      "file": "case-1.proof.json",
+      "sha256": "9b7ebcdd0491a45d643d623075f01040d4bea23a6e523ad05bbaaecad3b5778b"
+    },
+    "case-2": {
+      "bytes": 1115,
+      "file": "case-2.proof.json",
+      "sha256": "7b1ec6c91cd765b16ad0eb777f1ed86708c864c6c4f2c8e3e774ea2b7cb58d38"
+    }
+  },
+  "lock_sha256": "50bb526714dc2df0f9f3316cfd8e70bdb387a36d140eca0169e1765cfd4e7adf",
+  "native_prover_verification": {
+    "case-1": "accepted",
+    "case-2": "accepted"
+  },
+  "node": "not_run",
+  "original_fixture_commit": "b8f37bab9cb91bedbd46e71e27ad2bc4a84cd85c",
+  "package_manifest_sha256": "17a1eae6b42c68ea4d4e0d47a5a2af402c7447b16116cf07498c3a7eea159d2d",
+  "proving_key": {
+    "bytes": 6728,
+    "file": "test-only.zkey",
+    "sha256": "e35d6458b257be6ee2cb72e6af5d79b51f58f505f4d881fc0c3007ad7e1954b1"
+  },
+  "ptau_sha256": "64085232624af7faf4c5dc7dd0e02ba161c0be74ee1763106c2dca230c5d42dd",
+  "shared_commit": "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1",
+  "snarkjs": "0.7.6",
+  "vk_match": "byte-identical",
+  "witness_generator": {
+    "bytes": 34677,
+    "file": "relations.wasm",
+    "sha256": "2f4b4599d6b501b3dc4356aa38e907721258f05670fc612f5e2ae0e2031d686d"
+  }
+}
