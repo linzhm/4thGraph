@@ -53,6 +53,7 @@ const en = [
   "Check the model", "Explore candidates", "Verify model and workflow", "Open the report",
   "Copy", "Copied", "Copy failed. Select the command and copy it manually.",
   "verify-model checks lowering provenance. Proofs, transaction execution, and chain state require separate verification.",
+  "Synthetic chain-gang replay · BSV Node not run",
 ];
 const zh = [
   "比较 CPN 路径", "候选", "可构建", "已淘汰", "已复放", "全部", "搜索路径…", "CPN 图",
@@ -105,6 +106,7 @@ const zh = [
   "检查模型", "探索候选", "核对模型与工作流", "打开报告",
   "复制", "已复制", "复制失败，请选中命令后手动复制。",
   "verify-model 核对降级来源。证明、交易执行及链状态需要分别验证。",
+  "chain-gang 合成复放 · 未运行 BSV Node",
 ];
 let lang = "en";
 let filter = "all";
@@ -380,7 +382,8 @@ function renderReplay() {
   if (!state) return;
   const header = element("div", undefined, "replay-header");
   const title = element("div");
-  title.append(element("h3", label(107)), element("p", label(108), "hint"));
+  const synthetic = model.packages[selected]?.receipt?.evidence_scope === "synthetic";
+  title.append(element("h3", label(107)), element("p", label(synthetic ? 196 : 108), "hint"));
   const controls = element("div", undefined, "replay-controls");
   const previous = draftButton(label(109), () => { replayIndex--; activeNode = null; render(); });
   previous.disabled = replayIndex < 0;
@@ -1237,7 +1240,11 @@ function renderInspector() {
     metrics.append(entry);
   }
   panel.append(metrics);
-  if (pkg.receipt) panel.append(element("p", label(21) + (pkg.checks.length ? " · " + label(27) + " " + pkg.checks.length : ""), "hint"));
+  if (pkg.receipt) {
+    const synthetic = pkg.receipt.evidence_scope === "synthetic";
+    panel.append(element("p", label(synthetic ? 196 : 21) +
+      (pkg.checks.length ? " · " + label(27) + " " + pkg.checks.length : ""), "hint"));
+  }
   if (row.exclusions?.length) {
     panel.append(description(label(25), row.exclusions.map(item => [item.code, [item.stage, item.message].filter(Boolean).join(" · ")])));
   }

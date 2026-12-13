@@ -1,0 +1,29 @@
+{
+  "adapted": {
+    "exit_pair.fth": "67b0d40cd77747c3278ca15da40b1a17db90a981e5c55aa5f0c37bebefe01953"
+  },
+  "original": {
+    "auction_weights.fth": "dfd329c883c2b87531070f387e8a27a860916f37f5be93914e5f4eedf6c5a009",
+    "confirmation_lease.fth": "d93306f5872577c22652d9e2d00120f10812df6645a32b8707fc48393a6b3d3d",
+    "direct_auction.fth": "1c544a66b6875901389ccfc4a9fa5149b4cf791c374eee3c47e963dfcef9af14",
+    "direct_auction_weights.fth": "798fbaa0b571a380cfc96a7e2eb0e573c848ecbb520362e7516f1b4e6de039f3",
+    "direct_fixed_delivery.fth": "b0eb4e94c72c5a65a9614c33072312028e0b7bc1c1696503e5fd3b75d74fa476",
+    "direct_prepaid_auction.fth": "13feb3e565e5d2151f7491264c455900027dc2c288354f70349f4bd437aedc5e",
+    "direct_split_credit_lease.fth": "bd962cda89c514d4778767c9d28f9c513eb724922d35db75e489151fad6a4a16",
+    "direct_split_lease.fth": "c04ad66cb78866ce201d1efb64a72a3ac3465134421f2694cb6bd59484822694",
+    "exit_pair.fth": "6796e1b52e8c10de3762170d1037dcf7d9a4fcf31f3f9d928b93e6b293b75338",
+    "incremental_auction.fth": "a24402cbc835281f7c5b4eb66e98e02729c692b0849214603c818da9f37071ab",
+    "lifecycle.fth": "0ce847e95290eca0d64d82d213604946c84d24b4555fcb5e78b3b176feab5d7c",
+    "paid_transfer.fth": "4fedd0b42155c1f42028e55b9c2f66f2065416d56f8d3d34cc13547ed2f689ab",
+    "paired.fth": "f6f10f7bb203b3276b2d2dfc4bbd3c2ef23a2178acce2e800c2146adaf59251f",
+    "rolling_settlement.fth": "0a3a76cd4b0320b9546ae356b2ff70ea4d29a56a50d303a111d999f7b753d8fe",
+    "settlement.fth": "ec31a58fdaab5ea99ecaf12b142a1dae926a3e8166b3cca7c1b15c793a6711fd",
+    "weighted_auction.fth": "43d2275063b7f35640a6de0dbfa8af47c8d5df41b333c919c71e52497328c744"
+  },
+  "reused": {
+    "paired.fth": "../paired.fth",
+    "settlement.fth": "../settlement.fth"
+  },
+  "snapshot_manifest_sha256": "299f27522d7d90e5ac2a49cdf25e0aac8281930e822847731ce55334de02a862",
+  "source": "locally untracked YNS experiment snapshot; no source commit asserted"
+}

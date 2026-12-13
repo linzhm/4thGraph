@@ -1,0 +1,12 @@
+{
+  "outpoint": "bb521709a368dcddebe7deb051d204739a1088f68f4379a7f1c21bf6d1f4f452:0",
+  "colored_sats": 10000,
+  "owner_key": "029161e487c96291e13bb1617803ca688e0cd30f89d92071bc55e55faac43287c2",
+  "settlement_proof": "verified",
+  "verification_key_sha256": "f0c762d90ebbde4ca7614269e4ca9904b424f8a92c720bfb41b01f084afbc8fe",
+  "proof_scope": "current-spend-view",
+  "companion_witness": "verified",
+  "complete_input_script": "not_run",
+  "recursive_provenance": "not_run",
+  "inclusion": "unknown"
+}

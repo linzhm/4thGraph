@@ -1,0 +1,188 @@
+{
+  "baseline": {
+    "artifact_sha256": "d384d3aa54f635098b939832346c74ed59577514812551dfe029d54d369dc8ae",
+    "bsv_node": "not run",
+    "candidate": "path/direct",
+    "chain_gang": {
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+      "version": "0.13.2"
+    },
+    "compiler_version": "0.2.7",
+    "controls": {
+      "reordered_outputs": "rejected"
+    },
+    "measured_path_bytes": 1399,
+    "plan_sha256": "35523d2806384bab31854f268e4e5be5ac77d7bb5f31e2ed5698dd8340db487b",
+    "source_sha256": "c655d034f58986f257c1da9f6642136b1ebf9d075b061889875b0cc1c362016f",
+    "start": {
+      "evidence_scope": "synthetic",
+      "ordered_utxos": [
+        {
+          "locking_script_hex": "2103fcfb38f3438e6965b7046d777f3b80a8c428ab969d4d38847e2820fdae2662b3ac",
+          "outpoint": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44:0",
+          "role": "deployment-funder",
+          "satoshis": 1030000
+        }
+      ],
+      "parent": {
+        "raw": "020000000114655cedca21658568a4d03b62aa22366d085c108b164e39136d7643ec6aff650000000000ffffffff0170b70f0000000000232103fcfb38f3438e6965b7046d777f3b80a8c428ab969d4d38847e2820fdae2662b3ac00000000",
+        "txid": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44"
+      },
+      "policy": {
+        "current_u32": 19,
+        "deployment_fee_satoshis": 10000,
+        "sighash": "41",
+        "stage_authorizers": {
+          "advance": "operator",
+          "decide": "bob"
+        },
+        "target": "both",
+        "workflow_fee_satoshis": {
+          "review": 20000,
+          "settle": 20000
+        }
+      },
+      "schema_version": 1,
+      "validation_context": {
+        "activation_height": 2,
+        "spend_height": 4,
+        "utxo_heights": [
+          3
+        ]
+      }
+    },
+    "start_id": "eacc14c1a102a14b6f895de9ed8e6b5efa22d3d202f9eb9ae5ebce8d5c94a062",
+    "transaction_order": [
+      "deploy",
+      "fused"
+    ],
+    "transactions": {
+      "deploy": {
+        "bytes": 1051,
+        "chain_gang": true,
+        "inputs": [
+          {
+            "lock_bytes": 35,
+            "prevout": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44:0",
+            "witness_bytes": 72
+          }
+        ],
+        "txid": "69b9b66ba631bd360fce38d7deb28b8e6600eca5dd0c97be3c4ae11b442be6fe"
+      },
+      "fused": {
+        "bytes": 348,
+        "chain_gang": true,
+        "inputs": [
+          {
+            "lock_bytes": 917,
+            "prevout": "69b9b66ba631bd360fce38d7deb28b8e6600eca5dd0c97be3c4ae11b442be6fe:0",
+            "witness_bytes": 203
+          }
+        ],
+        "txid": "308404f52cb69d9237432ffe18f02015b4e06a08ab97310b08cedf725deaf7ae"
+      }
+    }
+  },
+  "candidate": {
+    "artifact_sha256": "d0f29c20e592fe0bc882163012e0597887017a6e7258e17393f073a144512114",
+    "bsv_node": "not run",
+    "candidate": "path/handoff",
+    "chain_gang": {
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+      "version": "0.13.2"
+    },
+    "compiler_version": "0.2.7",
+    "controls": {
+      "reordered_outputs": "rejected"
+    },
+    "measured_path_bytes": 4352,
+    "plan_sha256": "450e654778cad2604957f29e5e7906820fb6988cddcc22447d40694024f6adcb",
+    "source_sha256": "c655d034f58986f257c1da9f6642136b1ebf9d075b061889875b0cc1c362016f",
+    "start": {
+      "evidence_scope": "synthetic",
+      "ordered_utxos": [
+        {
+          "locking_script_hex": "2103fcfb38f3438e6965b7046d777f3b80a8c428ab969d4d38847e2820fdae2662b3ac",
+          "outpoint": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44:0",
+          "role": "deployment-funder",
+          "satoshis": 1030000
+        }
+      ],
+      "parent": {
+        "raw": "020000000114655cedca21658568a4d03b62aa22366d085c108b164e39136d7643ec6aff650000000000ffffffff0170b70f0000000000232103fcfb38f3438e6965b7046d777f3b80a8c428ab969d4d38847e2820fdae2662b3ac00000000",
+        "txid": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44"
+      },
+      "policy": {
+        "current_u32": 19,
+        "deployment_fee_satoshis": 10000,
+        "sighash": "41",
+        "stage_authorizers": {
+          "advance": "operator",
+          "decide": "bob"
+        },
+        "target": "both",
+        "workflow_fee_satoshis": {
+          "review": 20000,
+          "settle": 20000
+        }
+      },
+      "schema_version": 1,
+      "validation_context": {
+        "activation_height": 2,
+        "spend_height": 4,
+        "utxo_heights": [
+          3
+        ]
+      }
+    },
+    "start_id": "eacc14c1a102a14b6f895de9ed8e6b5efa22d3d202f9eb9ae5ebce8d5c94a062",
+    "transaction_order": [
+      "deploy",
+      "advance",
+      "decide"
+    ],
+    "transactions": {
+      "advance": {
+        "bytes": 1133,
+        "chain_gang": true,
+        "inputs": [
+          {
+            "lock_bytes": 1671,
+            "prevout": "a6c9908c31d7c80213f814b805294f6762cd10b6eba60f2f25dcfeb352a6bbd8:0",
+            "witness_bytes": 130
+          }
+        ],
+        "txid": "01b7098f8cecf7fd0d8cfb2c3306fb695a3780afd03366d2dca8ad625d6152d4"
+      },
+      "decide": {
+        "bytes": 1413,
+        "chain_gang": true,
+        "inputs": [
+          {
+            "lock_bytes": 941,
+            "prevout": "01b7098f8cecf7fd0d8cfb2c3306fb695a3780afd03366d2dca8ad625d6152d4:0",
+            "witness_bytes": 1266
+          }
+        ],
+        "txid": "4a1162667864ef911f4891ac4d3e7d6742e0bc194f4cb0655f3a20a287f5580a"
+      },
+      "deploy": {
+        "bytes": 1806,
+        "chain_gang": true,
+        "inputs": [
+          {
+            "lock_bytes": 35,
+            "prevout": "3ce2a93071fa4a789ef55ac6745909e1b3b0f1c5e4f72d8790bff32234541a44:0",
+            "witness_bytes": 73
+          }
+        ],
+        "txid": "a6c9908c31d7c80213f814b805294f6762cd10b6eba60f2f25dcfeb352a6bbd8"
+      }
+    }
+  },
+  "expected_start_id": "eacc14c1a102a14b6f895de9ed8e6b5efa22d3d202f9eb9ae5ebce8d5c94a062",
+  "measured_path_delta_bytes": 2953,
+  "reasons": [],
+  "schema_version": 1,
+  "status": "comparable"
+}

@@ -1,0 +1,70 @@
+{
+  "schema": "4thgraph.spv-token.demo-profile/1",
+  "policy": {
+    "asset_id": "998b8f8f1fa8b246fbdf8091e0f02c388aba50a2d2640bedf18b21bf76dc3d5d",
+    "version": "demo-70-v1",
+    "deployment": "synthetic-offline",
+    "issuer": "issuer",
+    "issuance_rights": [30, 40],
+    "max_units": 70,
+    "holder_actions": ["split", "transfer", "merge", "burn"],
+    "disabled_actions": ["freeze", "unfreeze", "clawback", "reserve-release", "policy-update"],
+    "proof": {
+      "profile": "demo-70-bls12-381-groth16-receipt-v1",
+      "carrier": "detached-recipient-receipt",
+      "public_inputs": ["policy_hash_hi128", "policy_hash_lo128", "receipt_hash_hi128", "receipt_hash_lo128"],
+      "encoding": "Unsigned big-endian 128-bit limbs of each SHA-256 digest, upper half first",
+      "receipt_hash_domain": "4thgraph/spv-token/demo-70/receipt/v1",
+      "receipt_hash_domain_terminator": "00",
+      "receipt_hash_fields": ["payment_txid_display_bytes32", "selected_vout_u32be", "serialized_output_sha256_bytes32"]
+    }
+  },
+  "proof_artifacts": {
+    "status": "blocked",
+    "circuit_sha256": null,
+    "proving_parameters_sha256": null,
+    "verifier_build_sha256": null,
+    "verification_key_sha256": null
+  },
+  "bootstrap_vout": ["genesis-anchor", "native-fee-merge", "native-fee-transfer"],
+  "coins": {
+    "genesis-anchor": {"kind": "genesis", "holder": "issuer", "units": 0, "satoshis": 10000},
+    "native-fee-merge": {"kind": "native-fee", "holder": "fee-sponsor", "units": 0, "satoshis": 500},
+    "native-fee-transfer": {"kind": "native-fee", "holder": "fee-sponsor", "units": 0, "satoshis": 1500},
+    "mint-right-a": {"kind": "issuance-right", "holder": "issuer", "units": 30, "satoshis": 4000},
+    "mint-right-b": {"kind": "issuance-right", "holder": "issuer", "units": 40, "satoshis": 4000},
+    "mint-a": {"kind": "token", "holder": "alice", "units": 30, "satoshis": 3000},
+    "mint-b": {"kind": "token", "holder": "bob", "units": 40, "satoshis": 3000},
+    "split-a": {"kind": "token", "holder": "alice", "units": 18, "satoshis": 1000},
+    "split-a-change": {"kind": "token", "holder": "alice", "units": 12, "satoshis": 1000},
+    "split-b": {"kind": "token", "holder": "bob", "units": 27, "satoshis": 1000},
+    "split-b-change": {"kind": "token", "holder": "bob", "units": 13, "satoshis": 1000},
+    "transferred-a": {"kind": "token", "holder": "carol", "units": 18, "satoshis": 900},
+    "transferred-b": {"kind": "token", "holder": "dave", "units": 27, "satoshis": 900},
+    "r1": {"kind": "token", "holder": "r1", "units": 40, "satoshis": 1000},
+    "merge-change": {"kind": "token", "holder": "carol", "units": 5, "satoshis": 1000},
+    "r2": {"kind": "token", "holder": "r2", "units": 39, "satoshis": 1000},
+    "r1-change": {"kind": "token", "holder": "r1", "units": 1, "satoshis": 1000},
+    "r2-no-change": {"kind": "token", "holder": "r2", "units": 40, "satoshis": 900},
+    "r2-burn-change": {"kind": "token", "holder": "r2", "units": 30, "satoshis": 800},
+    "burn-9": {"kind": "burn-receipt", "units": 9, "satoshis": 0},
+    "burn-30": {"kind": "burn-receipt", "units": 30, "satoshis": 0}
+  },
+  "steps": [
+    {"id": "genesis", "action": "genesis", "vin": ["genesis-anchor"], "vout": ["mint-right-a", "mint-right-b"]},
+    {"id": "mint-a", "action": "mint", "vin": ["mint-right-a"], "vout": ["mint-a"]},
+    {"id": "mint-b", "action": "mint", "vin": ["mint-right-b"], "vout": ["mint-b"]},
+    {"id": "split-a", "action": "split", "vin": ["mint-a"], "vout": ["split-a", "split-a-change"]},
+    {"id": "split-b", "action": "split", "vin": ["mint-b"], "vout": ["split-b", "split-b-change"]},
+    {"id": "pre-merge-a", "action": "transfer", "vin": ["split-a"], "vout": ["transferred-a"]},
+    {"id": "pre-merge-b", "action": "transfer", "vin": ["split-b"], "vout": ["transferred-b"]},
+    {"id": "merge", "action": "merge", "vin": ["transferred-a", "transferred-b", "native-fee-merge"], "vout": ["r1", "merge-change"]},
+    {"id": "transfer", "action": "transfer", "vin": ["r1", "native-fee-transfer"], "vout": ["r2", "r1-change"]},
+    {"id": "partial-burn", "action": "burn", "vin": ["r2"], "vout": ["r2-burn-change", "burn-9"]},
+    {"id": "full-burn", "action": "burn", "vin": ["r2-burn-change"], "vout": ["burn-30"]}
+  ],
+  "alternate": {
+    "after": "merge",
+    "step": {"id": "transfer-no-change", "action": "transfer", "vin": ["r1"], "vout": ["r2-no-change"]}
+  }
+}

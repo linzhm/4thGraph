@@ -5,7 +5,7 @@ from hashlib import sha256
 from importlib.resources import files
 
 from fourthgraph.compiler.source import SourceCompiler, Tokens
-from fourthgraph.reporting import control_passed, positive_passed, transaction_from_record
+from fourthgraph.reporting import cpn_receipt_scope, cpn_recorded_verdict, transaction_from_record
 from fourthgraph.stdlib import LIBRARIES, read_library
 from fourthgraph.workflow.proof_planner import planned_build
 from fourthgraph.workflow.workflow_contract import state_fields
@@ -85,8 +85,8 @@ def export_workbench(report_file, receipt_files, *, output, title, selected=None
         packages[identity] = {"plan": plan.encode().decode("ascii")}
     for file in receipt_files:
         receipt = json.loads(file.read_bytes())
-        if receipt.get("schema_version") != 1:
-            raise ValueError(f"{file.name}: expected a version 1 CPN receipt")
+        scope = cpn_receipt_scope(receipt)
+        node_observed = scope == "regtest"
         identity, plan = planned_build(receipt["build"], original=original)
         if "receipt" in packages.get(identity, {}):
             raise ValueError(f"duplicate receipt for {identity}")
@@ -97,12 +97,13 @@ def export_workbench(report_file, receipt_files, *, output, title, selected=None
                  for tx in receipt["build"]["transaction_graph"]["transactions"]}
         recorded = {}
         for row in rows:
-            tx = transaction_from_record(row)
-            if not positive_passed(row):
-                raise ValueError(f"{file.name}: missing recorded validation and mining evidence")
+            tx = transaction_from_record(row, node_observed=node_observed)
+            if not cpn_recorded_verdict(row, scope):
+                raise ValueError(f"{file.name}: missing recorded {scope} evidence")
             step = row.get("step", "deploy")
             recorded[step] = {
-                "txid": tx.txid(), "bytes": len(tx.serialize()), "height": row["bsv_node"]["height"],
+                "txid": tx.txid(), "bytes": len(tx.serialize()),
+                "height": row["bsv_node"]["height"] if node_observed else None,
                 "inputs": row["previous"],
                 "outputs": [{"outpoint": f"{tx.txid()}:{slot}", "satoshis": item.value, "script_bytes": len(item.script),
                              **carried_state(item, kind, step, receipt["build"])}
@@ -111,7 +112,7 @@ def export_workbench(report_file, receipt_files, *, output, title, selected=None
         total = sum(row["bytes"] for row in rows)
         if receipt["measured_path_bytes"] != total:
             raise ValueError(f"{file.name}: incorrect measured path bytes")
-        checks = [name for name, row in receipt["rejections"].items() if control_passed(name, row)]
+        checks = [name for name, row in receipt["rejections"].items() if cpn_recorded_verdict(row, scope, control=name)]
         packages[identity] = {"plan": plan.encode().decode("ascii"), "receipt": receipt, "bytes": total,
                               "checks": checks, "transactions": recorded}
 
