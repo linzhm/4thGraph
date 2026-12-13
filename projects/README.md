@@ -26,14 +26,16 @@
 
 The project table above lists published baselines. For profile assumptions and selection criteria, see the [verifier selection guide](https://github.com/linzhm/4thGraph/issues/450). Track proof/statement interoperability, WASM assembly, complete Script execution, default Node admission and block inclusion separately.
 
-| Review track | Scope and remaining work |
+| Integrated on dev | Offline scope and remaining work |
 | --- | --- |
 | [Shared offline fixture #474](https://github.com/linzhm/4thGraph/pull/474) | Transaction/request compatibility only; not verifier or node acceptance. |
-| [BLS12-381 four-input #454](https://github.com/linzhm/4thGraph/pull/454) | Fixed test VK, new proofs and offline WASM/Script replay. Node verdict and funded admission remain open. |
+| [BLS12-381 four-input #454](https://github.com/linzhm/4thGraph/pull/454) | Fixed four-input test VK and offline WASM/Script replay. Node verdict and funded admission remain open. |
 | [Goldilocks running-sum #452](https://github.com/linzhm/4thGraph/pull/452) | Original bounded profile; Indexed is a separate historical experiment. Node admission remains open. |
 | [Halo2/Pallas IPA #455](https://github.com/linzhm/4thGraph/pull/455) | Fixed-profile offline replay only; general circuits and Node acceptance are not established. |
 
 The [RISC Zero direct Script](https://github.com/linzhm/4thGraph/pull/453), [Stwo BLAKE2s](https://github.com/linzhm/4thGraph/pull/456), and [SP1 Core direct Script](https://github.com/linzhm/4thGraph/pull/457) experiments are archived research, not current verifier packages.
+
+Active research drafts: [Stwo shared authentication #475](https://github.com/linzhm/4thGraph/pull/475), [RISC Zero lowering #476](https://github.com/linzhm/4thGraph/pull/476), and [SP1 zeta lowering #477](https://github.com/linzhm/4thGraph/pull/477). None is a complete on-chain verifier.
 
 ## Payments and signing schemes
 
