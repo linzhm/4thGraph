@@ -16,9 +16,11 @@ export SCRIPT_LAB_SDK_PROJECT="$project"
 export SCRIPT_LAB_SDK_PYTHON="${SCRIPT_LAB_SDK_PYTHON:-$(command -v python)}"
 export SCRIPT_LAB_SDK_BRIDGE="$PWD/sdk/python/bridge.py"
 export SCRIPT_LAB_SDK_VECTOR="$scratch/vectors.json"
+export SCRIPT_LAB_SDK_ARITY_BRIDGE="$PWD/sdk/tests/arity_bridge.py"
+"$SCRIPT_LAB_SDK_PYTHON" -m unittest sdk.tests.test_wallet_bridge
 "$SCRIPT_LAB_SDK_PYTHON" sdk/tests/wallet_vectors.py "$project" "$SCRIPT_LAB_SDK_VECTOR"
-node --test sdk/tests/wallet.ts
-(cd sdk/go && go test -count=1 -run TestWalletReplay -v)
+node --test sdk/tests/wallet.ts sdk/tests/wallet_bridge.ts
+(cd sdk/go && go test -count=1 -run 'TestWallet(Replay|SignerArity)' -v)
 
 cp -R sdk/rust/{Cargo.toml,src,tests} "$scratch/"
 cargo test --manifest-path "$scratch/Cargo.toml" --test wallet

@@ -7,6 +7,12 @@ import subprocess
 import sys
 
 
+def _signing_arguments(value):
+    if not isinstance(value, list) or len(value) not in (1, 2):
+        raise ValueError("invalid signing request arguments")
+    return value
+
+
 class Client:
     def __init__(self, project: str, *, python: str = sys.executable, bridge: Path | None = None):
         self._project = project
@@ -39,7 +45,7 @@ class Client:
         return self._call("recognize", options)
 
     def _sign(self, request, signer: Callable[..., bytes]) -> bytes:
-        arguments = self._call("prepare", request)
+        arguments = _signing_arguments(self._call("prepare", request))
         signature = signer(*(bytes.fromhex(value) for value in arguments))
         if not isinstance(signature, bytes):
             raise TypeError("the signer must return bytes")
@@ -134,7 +140,7 @@ class WalletClient:
         if history_path is not None:
             request["historyPath"] = str(history_path)
         prepared = self._bridge._call("prepareWallet", request)
-        arguments = prepared["arguments"]
+        arguments = _signing_arguments(prepared.get("arguments"))
         payload, *aux = (bytes.fromhex(value) for value in arguments)
         signing_request = SigningRequest(prepared["algorithm"], prepared["payloadKind"],
                                         prepared["signatureFormat"], prepared["sighash"],

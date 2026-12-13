@@ -136,6 +136,9 @@ func (c *Client) sign(ctx context.Context, options any, signer Signer) (string, 
 	if err := c.call(ctx, "prepare", request, nil, "", &arguments); err != nil {
 		return "", err
 	}
+	if len(arguments) < 1 || len(arguments) > 2 {
+		return "", errors.New("invalid signing request arguments")
+	}
 	bytes := make([][]byte, len(arguments))
 	for index, argument := range arguments {
 		value, err := hex.DecodeString(argument)

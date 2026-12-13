@@ -139,7 +139,11 @@ impl LocalClient {
         signer: impl FnOnce(&[Vec<u8>]) -> Result<Vec<u8>>,
     ) -> Result<String> {
         let snapshot = serde_json::to_value(options)?;
-        let arguments: Vec<String> = self.call("prepare", &snapshot, None)?;
+        let arguments: Option<Vec<String>> = self.call("prepare", &snapshot, None)?;
+        let arguments = arguments.unwrap_or_default();
+        if !(1..=2).contains(&arguments.len()) {
+            return Err(io::Error::other("invalid signing request arguments").into());
+        }
         let decoded = arguments
             .iter()
             .map(hex::decode)
@@ -310,6 +314,7 @@ impl WalletClient {
         struct Prepared {
             #[serde(flatten)]
             request: SigningRequest,
+            #[serde(default)]
             arguments: Vec<String>,
         }
 
