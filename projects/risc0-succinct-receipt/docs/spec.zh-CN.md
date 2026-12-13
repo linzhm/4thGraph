@@ -118,6 +118,33 @@ PYTHONPATH=src:. python3 "$project/reference/optimization_matrix.py" \
 
 八个掩码均通过复放。按此次尺寸、峰值栈和时间结果，非支配版本为 04、05、06、07，00、01、02、03 留在存档供对照。线性层延后归约会省掉部分原取模点，因此与模数复用组合时重叠 24,192 字节。最小锁为 **1,722,742 字节**，见证 2,188 字节，花费交易 2,251 字节，父交易与花费合计 1,725,057 字节。仓库已有的独立 BSV Node 1.2.3 默认策略复放曾拒绝 926,403 字节的锁，这一片段仍比该参照大 796,339 字节。本项目锁的 BSV Node 策略结果尚未实测。[已有默认策略拒绝记录](../../../docs/chronicle-regression.md#ml-dsa-44)
 
+### 共用验证器夹具
+
+共用复放使用 #452 在 `b2d4f734f199022bd4d0c6c9a5a90f245fc825f1` 的模板和 `validate-spend` 适配器。两版引擎读取相同的 `4thgraph.spend-request/1` 文件，返回 `4thgraph.spend-validation/1` 判定。合成父交易输出为 2,000,000 sat，创建和花费高度为 120 和 121，Chronicle 激活高度为 200。Chain-gang 在给定的 Chronicle 激活前规则下检查输入。[共用夹具、0.14.0 源码和锁文件固定值](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+
+对两份原收据逐一核对已归档的锁哈希，再从 SDK 读出的密封字节组装原见证。声明错配交换两份完整的有效见证。challenge 入口使用同一个锁，因此错配保留各自的预期 SDK challenge，再换成另一份收据的完整 2,180 字节密封前缀。开发解释器及 Chain-gang 0.13.2、0.14.0 对每段的两个匹配和两个普通错配均给出相同判定。[请求哈希和判定](../versions/v0.1.0/shared-fixture-replay.json)
+
+| Script 片段 | 锁 B | 解锁 B | 花费 B | 父交易加花费 B | 合成手续费 sat | 主栈 / 备用栈峰值项数 | 栈数据峰值 B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 声明绑定 | 738 | 135 | 196 | 996 | 98 | 5 / 0 | 234 |
+| 首个 challenge，掩码 07 | 1,722,742 | 2,188 | 2,251 | 1,725,057 | 1,126 | 71 / 27 | 2,449 |
+
+峰值栈取自开发解释器的匹配执行。耗时按用例串行采样一次，本地使用 Script 执行墙钟，两版 Chain-gang 使用包含启动和请求解析的 CLI 子进程墙钟。复放覆盖给定 prevout 的两个 Script 片段。完整 STARK Script、节点策略、内存池接纳和入块仍待验证。
+
+完成上文的 SDK 构建后，将 `old_python` 指向已具备旧版 Chain-gang 固定依赖的 Python 环境。独立检出共用夹具一次，再从缓存运行复放。[旧版 Chain-gang 固定依赖](../../../tools/requirements-chronicle.txt)
+
+```sh
+out="$PWD/workspace/risc0-446"
+shared="$out/shared-452"
+old_python="$out/python/bin/python"
+git worktree add --detach "$shared" b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
+  --with-requirements "$shared/tools/requirements-verifier-replay.txt" \
+  python "$project/reference/shared_fixture_replay.py" --fixture "$shared" \
+  --sdk "$out/target/debug/risc0-transcript-reference" \
+  --old-python "$old_python" --output "$out/shared-requests" --check
+```
+
 ## 验收门槛
 
 在仓库根目录运行[验收矩阵](../reference/acceptance.py)，使用已有的固定 chain-gang 本地引擎。矩阵核对锁定源码、收据和编译后 Script 的哈希，再复用原来完整宿主证明和性能复放的存档。两份原收据的承诺、检查点和 challenge 由固定 SDK 重新读回。若某项哈希变化，先重跑受影响的宿主或 Script 复放，再更新对应证据。

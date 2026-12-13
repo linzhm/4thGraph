@@ -150,6 +150,33 @@ PYTHONPATH=src:. python3 "$project/reference/optimization_matrix.py" \
 
 All eight masks passed. The recorded size, stack and latency frontier is 04, 05, 06 and 07. The archive retains 00, 01, 02 and 03 for comparison. Modulus caching and linear deferral overlap by 24,192 bytes because a deferred external normalization leaves no modulus fetch to optimize. The smallest lock is **1,722,742 bytes**, with a 2,188-byte witness, a 2,251-byte spend and 1,725,057 bytes for the parent and spend together. This lock is 796,339 bytes larger than the 926,403-byte lock rejected in the repository's separate BSV Node 1.2.3 default-policy replay. BSV Node policy for this RISC Zero lock remains unmeasured. [Recorded default-policy rejection](../../../docs/chronicle-regression.md#ml-dsa-44)
 
+### Shared verifier fixture
+
+The shared replay uses the template and `validate-spend` adapter from #452 at `b2d4f734f199022bd4d0c6c9a5a90f245fc825f1`. Both engines receive the same `4thgraph.spend-request/1` files and report `4thgraph.spend-validation/1` verdicts. The synthetic parent output is 2,000,000 sat. The creation and spend heights are 120 and 121 with Chronicle activation set to 200. Chain-gang therefore checks the supplied inputs under pre-Chronicle rules. [Shared fixture and 0.14.0 source and lockfile pins](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+
+For each of the two original receipts, the runner checks the archived lock hash, then constructs the original witness from SDK seal bytes. The claim controls exchange the complete valid witnesses. The challenge entry uses a common lock, so each control retains its expected SDK challenge and substitutes the other receipt's complete 2,180-byte seal prefix. The development evaluator and Chain-gang 0.13.2 and 0.14.0 agree on both matches and both ordinary mismatches in each slice. [Request hashes and verdicts](../versions/v0.1.0/shared-fixture-replay.json)
+
+| Script slice | Lock B | Unlock B | Spend B | Parent + spend B | Synthetic fee sat | Peak main / alt items | Peak payload B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Claim binding | 738 | 135 | 196 | 996 | 98 | 5 / 0 | 234 |
+| First challenge, mask 07 | 1,722,742 | 2,188 | 2,251 | 1,725,057 | 1,126 | 71 / 27 | 2,449 |
+
+Peak stacks are measured by the development evaluator on matching inputs. The archive records one serial wall-clock sample per case for local Script execution and for each full Chain-gang CLI subprocess, including startup and request parsing. The replay covers the two Script slices with supplied prevouts. Full STARK Script verification, Node policy, mempool admission and block inclusion remain open.
+
+After the SDK build above, use an existing Python environment with the earlier chain-gang pin for `old_python`. Create the detached fixture checkout once, then run the replay using the cached dependencies. [Earlier Chain-gang pin](../../../tools/requirements-chronicle.txt)
+
+```sh
+out="$PWD/workspace/risc0-446"
+shared="$out/shared-452"
+old_python="$out/python/bin/python"
+git worktree add --detach "$shared" b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
+  --with-requirements "$shared/tools/requirements-verifier-replay.txt" \
+  python "$project/reference/shared_fixture_replay.py" --fixture "$shared" \
+  --sdk "$out/target/debug/risc0-transcript-reference" \
+  --old-python "$old_python" --output "$out/shared-requests" --check
+```
+
 ## Acceptance gates
 
 Run the [acceptance matrix](../reference/acceptance.py) from the repository root with the pinned local chain-gang engine already installed. It reuses the archived full host proofs and prior benchmark evidence after checking the locked source, receipt, and compiled Script identities. It reads back the SDK commitment, checkpoint and challenge for each original receipt. If an identity no longer matches, rerun the affected host or Script replay and update its evidence before reusing it.
