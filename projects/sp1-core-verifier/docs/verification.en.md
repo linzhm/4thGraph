@@ -114,6 +114,36 @@ The suite uses the archived SDK export for the independently generated receipt. 
 
 The test structure follows the layered assignments and serialization checks in gnark, the explicit public values in Plonky3's Fibonacci AIR, and the separate program identity and journal check in RISC Zero. The implemented checks use this project's SP1 profile and fixtures. [gnark](https://github.com/Consensys/gnark/blob/master/test/assert_checkcircuit.go) · [Plonky3](https://github.com/Plonky3/Plonky3/blob/main/uni-stark/tests/fib_air.rs) · [RISC Zero](https://github.com/risc0/risc0/blob/main/risc0/zkvm/src/receipt.rs)
 
+## Shared verifier fixture
+
+The shared replay depends on the tools from 4thGraph #452 at `b2d4f734f199022bd4d0c6c9a5a90f245fc825f1`. The detached checkout supplies `synthetic_spend`, `replay_request`, `4thgraph.spend-request/1` and the unchanged `validate-spend` implementation. Each request is used byte-for-byte with Chain-gang 0.13.2 at `74676b9c002c452e7f21a9ed9265f4972bef03f6` and 0.14.0 at `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. The tracked 0.14.0 Cargo lock SHA-256 is `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`. The installed 0.14.0 extension matched the published arm64 wheel from that lock. [Shared instructions](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture) · [Cargo lock](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/tools/chain-gang/0.14.0/Cargo.lock) · [0.13.2 source](https://github.com/linzhm/chain-gang/commit/74676b9c002c452e7f21a9ed9265f4972bef03f6) · [0.14.0 source](https://github.com/linzhm/chain-gang/commit/a984c80ccdf40d7c33a3323725d22dec6f1c261f)
+
+The original `n=10` and independently SDK-verified `n=11` receipts supply the same public inputs, lock and witness bytes as the alpha regression. The adapter checks both archived hashes for masks 1 and 15. The parent spends a placeholder and provides the shared synthetic 2,000,000 sat prevout. The fee is 1,143 synthetic sat. The shared heights are output 120, spend 121 and Chronicle activation 200. Chain-gang applies Genesis rules with the pre-Chronicle context and its consensus-only flag. 4thGraph and both Chain-gang versions accepted all four matching spends and rejected all four exchanged witnesses. The Chain-gang rejection diagnostic was `OP_EQUALVERIFY operands are not equal`. The spend executes a complete input whose verifier scope stops at `alpha`, with the receipt binding supplied by the earlier SDK export. Real BSV Node policy, admission and ABI v1 remain unverified. [Adapter](../reference/shared_replay.py) · [Recorded matrix](../versions/v0.4.0/shared-replay.json)
+
+| Layout | Lock B | Unlock B | Parent B | Spend B | Pair B | Local peak main / alt / combined items |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mask 1 | 995,328 | 2,223 | 995,392 | 2,286 | 997,678 | 27 / 17 / 38 |
+| Mask 15 | 911,516 | 2,223 | 911,580 | 2,286 | 913,866 | 27 / 17 / 39 |
+
+Matching spends reached a 4,464 B peak combined stack payload in the local evaluator. The record holds three serial samples per case, alternating the order of the Chain-gang versions. Local timing covers uninstrumented Script evaluation. Chain-gang timing covers the CLI subprocess, request parsing, transaction reconstruction and validation. The matrix measures matching local medians of 659.428–729.601 ms and matching Chain-gang medians of 188.935–197.084 ms on arm64 macOS. [Individual samples and receipts](../versions/v0.4.0/shared-replay.json)
+
+Use two existing Python environments with the exact VCS pins in the detached checkout's `tools/requirements-chronicle.txt` and `tools/requirements-verifier-replay.txt`. The commands use the archived SDK input exports to reproduce the exact Script packets. Add `--independent-receipt PATH` if the original `n=11` binary is available and its source digest should also be checked. Keep the output directory new on each run.
+
+```sh
+framework="$PWD/workspace/shared-replay-452/framework"
+mkdir -p "$(dirname "$framework")"
+git worktree add --detach "$framework" b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+export PYTHONPATH="$framework/src"
+old=/absolute/path/to/cached-chain-gang-0.13.2/bin/python
+new=/absolute/path/to/cached-chain-gang-0.14.0/bin/python
+out=workspace/shared-replay-452
+"$new" projects/sp1-core-verifier/reference/shared_replay.py \
+  --framework "$framework" --old-python "$old" --new-python "$new" \
+  --output "$out/requests" > "$out/matrix.json"
+"$new" -m fourthgraph.cli validate-spend \
+  --engine-commit a984c80ccdf40d7c33a3323725d22dec6f1c261f "$out/requests/mask15-n10-with-n10.json"
+```
+
 ## Reproduce the checks
 
 From the repository root, replay the archived component using Python 3.11 or later and the existing 4thGraph compiler.

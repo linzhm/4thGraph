@@ -3,7 +3,7 @@
   "previous": "0.3.0",
   "artifacts": [],
   "fixtures": [],
-  "evidence": ["pass-matrix.json", "script-replay.json", "independent-host-oracle.json", "acceptance.json", "encoding-roundtrip.json"],
+  "evidence": ["pass-matrix.json", "script-replay.json", "independent-host-oracle.json", "acceptance.json", "encoding-roundtrip.json", "shared-replay.json"],
   "shared_data": [
     "versions/v0.1.0/fibonacci.core",
     "versions/v0.1.0/profile.json",

@@ -114,6 +114,36 @@ PYTHONPATH=src:projects/sp1-core-verifier/reference \
 
 用例结构参考 gnark 的分层断言和序列化检查、Plonky3 Fibonacci AIR 的明确公开输入以及 RISC Zero 对程序身份和 journal 的绑定检查。实际验证使用本项目的 SP1 profile 和夹具。 [gnark](https://github.com/Consensys/gnark/blob/master/test/assert_checkcircuit.go) · [Plonky3](https://github.com/Plonky3/Plonky3/blob/main/uni-stark/tests/fib_air.rs) · [RISC Zero](https://github.com/risc0/risc0/blob/main/risc0/zkvm/src/receipt.rs)
 
+## 共用验证器夹具
+
+共用复放依赖 4thGraph #452 固定提交 `b2d4f734f199022bd4d0c6c9a5a90f245fc825f1` 的工具。独立工作树提供 `synthetic_spend`、`replay_request`、`4thgraph.spend-request/1` 和现有的 `validate-spend`。每份请求使用原样字节在两版 Chain-gang 执行，0.13.2 固定到 `74676b9c002c452e7f21a9ed9265f4972bef03f6`，0.14.0 固定到 `a984c80ccdf40d7c33a3323725d22dec6f1c261f`。归档的 0.14.0 Cargo 锁文件 SHA-256 为 `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`。实测安装的 0.14.0 扩展与该锁文件构建的 arm64 wheel 一致。 [共用复跑说明](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture) · [Cargo 锁文件](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/tools/chain-gang/0.14.0/Cargo.lock) · [0.13.2 源码](https://github.com/linzhm/chain-gang/commit/74676b9c002c452e7f21a9ed9265f4972bef03f6) · [0.14.0 源码](https://github.com/linzhm/chain-gang/commit/a984c80ccdf40d7c33a3323725d22dec6f1c261f)
+
+两份经 SDK 验证的原始 `n=10` 与独立 `n=11` receipt 沿用原有公开输入、锁脚本与见证，适配入口会核对掩码 1 和 15 的归档摘要。前序交易引用占位输入，使用共用的 2,000,000 sat 合成 prevout，费用为 1,143 合成 sat。输出创建、花费及 Chronicle 激活高度分别为 120、121、200。Chain-gang 在 post-Genesis、pre-Chronicle 的离线上下文使用仅共识模式。4thGraph 和两版 Chain-gang 均接受四笔匹配花费、拒绝四笔交换见证的花费。Chain-gang 的拒绝诊断均为 `OP_EQUALVERIFY operands are not equal`。完整输入的 Script 验证范围截至 `alpha`，见证与 receipt 的关联来自既有 SDK 导出。真实 BSV Node 策略、准入和 ABI v1 仍未验收。 [适配入口](../reference/shared_replay.py) · [实测记录](../versions/v0.4.0/shared-replay.json)
+
+| 布局 | 锁 B | 解锁 B | 前序交易 B | 花费交易 B | 两笔合计 B | 本地主栈／备用栈／合计峰值项数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 掩码 1 | 995,328 | 2,223 | 995,392 | 2,286 | 997,678 | 27／17／38 |
+| 掩码 15 | 911,516 | 2,223 | 911,580 | 2,286 | 913,866 | 27／17／39 |
+
+本地匹配交易的两栈合计载荷峰值为 4,464 B。每个用例串行采三次样，交错两版 Chain-gang 的调用顺序。本地计时仅含无插桩的 Script 执行。Chain-gang 计时为 CLI 子进程墙钟时间，包含读取请求、重建交易和验证。arm64 macOS 上匹配用例的本地中位数为 659.428–729.601 ms，两版 Chain-gang 为 188.935–197.084 ms。 [逐个样本及收据](../versions/v0.4.0/shared-replay.json)
+
+使用两个现成的 Python 环境，分别匹配独立工作树下 `tools/requirements-chronicle.txt` 和 `tools/requirements-verifier-replay.txt` 的 VCS 固定版本。复跑入口用归档 SDK 导出重建原 Script 数据包。若手头有原 `n=11` receipt，可传 `--independent-receipt PATH` 一并核对其摘要。每次运行使用新的输出目录。
+
+```sh
+framework="$PWD/workspace/shared-replay-452/framework"
+mkdir -p "$(dirname "$framework")"
+git worktree add --detach "$framework" b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+export PYTHONPATH="$framework/src"
+old=/absolute/path/to/cached-chain-gang-0.13.2/bin/python
+new=/absolute/path/to/cached-chain-gang-0.14.0/bin/python
+out=workspace/shared-replay-452
+"$new" projects/sp1-core-verifier/reference/shared_replay.py \
+  --framework "$framework" --old-python "$old" --new-python "$new" \
+  --output "$out/requests" > "$out/matrix.json"
+"$new" -m fourthgraph.cli validate-spend \
+  --engine-commit a984c80ccdf40d7c33a3323725d22dec6f1c261f "$out/requests/mask15-n10-with-n10.json"
+```
+
 ## 复现测试
 
 在仓库根目录使用 Python 3.11 或更高版本和现有的 4thGraph 编译器，复放归档组件。
