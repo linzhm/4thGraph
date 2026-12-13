@@ -32,18 +32,24 @@ Each project page describes the release's proof profile, supported statements, a
 
 The independent selection reference compares public-input and transaction binding, security assumptions, setup, and recursion or wrapper layers. It sets an end-to-end design target of at least 128 bits of classical security for long-lived assets. BN254 remains an interoperability baseline. Use each project's replay evidence to assess what its implementation covers. [Verifier selection reference (#450)](https://github.com/linzhm/4thGraph/issues/450)
 
+### Verifier acceptance and budgets
+
+- Pin the prover, profile, verification key or program identity, and public-input encoding in a reproducible project runbook. Use existing 4thGraph entry points to cover two independent valid statements, crossed statements, encoding and assembly round trips, and applicable input and identity boundaries. Record host or SDK verification and partial or complete offline Script replay separately. Fill coverage gaps first.
+- For a complete Script candidate, record node execution, default mempool admission, and block inclusion separately. Capture node version, submission path and effective policy, actual prevout and transaction eras, lock, unlock and serialized transaction bytes, peak stack, repeated timings and method, `IsStandardTx` and `AreInputsStandard` evidence, and observed priority and budget. Mark missing evidence unknown. The default `verifyscript` timeout is diagnostic. Partial Script costs describe only the measured stages.
+- For final submission, compare multiple optimization passes after the test gaps are covered. Use the same baseline and fixtures for individual passes and combinations. Record size, stack and time, including trials with no improvement. [Test design and BSV node budget (#450)](https://github.com/linzhm/4thGraph/issues/450)
+
 ### Verifier work in progress
 
-Follow these issues for changes under `projects/` that are pending acceptance. Each issue tracks the scope and evidence for its own profile. [Reusable proof verifiers (#444)](https://github.com/linzhm/4thGraph/issues/444)
+Goldilocks and Halo2 are the first candidates for measuring default mempool admission. Default admission and block inclusion are unknown for all six drafts. Node Script results are unknown unless stated. [Reusable proof verifiers (#444)](https://github.com/linzhm/4thGraph/issues/444)
 
-| Profile | Work being tracked |
+| Profile | Evidence and current scope |
 | --- | --- |
-| BLS12-381 Groth16 | Extend the existing verifier profile and its WASM witness assembly. [Track #166](https://github.com/linzhm/4thGraph/issues/166) |
-| Plonky3 / Goldilocks FRI | Draft evidence for the bounded running-sum AIR covers two statements, native proof verification, ABI v1 witness assembly, and complete offline Script replay. Node acceptance is pending. [Track #449](https://github.com/linzhm/4thGraph/issues/449) · [Draft #452](https://github.com/linzhm/4thGraph/pull/452) |
-| Stwo / M31 Circle STARK | Pin a Stwo profile and evaluate its Circle-specific verification path. [Track #445](https://github.com/linzhm/4thGraph/issues/445) |
-| Halo2 / Pasta IPA | Pin an IPA-based Halo2 profile and evaluate full statement verification. [Track #448](https://github.com/linzhm/4thGraph/issues/448) |
-| RISC Zero native STARK receipt | Draft evidence covers two succinct receipts verified on the host, plus claim binding and the first Fiat–Shamir challenge in offline Script. Complete receipt verification in Script is pending. [Track #446](https://github.com/linzhm/4thGraph/issues/446) · [Draft #453](https://github.com/linzhm/4thGraph/pull/453) |
-| SP1 native or recursive STARK receipt | Evaluate a native or compressed receipt profile. Track program identity and public-value binding, transcript checks, and complete Script replay as separate milestones. [Track #447](https://github.com/linzhm/4thGraph/issues/447) |
+| BLS12-381 Groth16 | **Complete offline Script** for two archived four-input Chronicle proofs assembled through ABI v1 WASM. Node execution is unknown for this draft. [Track #166](https://github.com/linzhm/4thGraph/issues/166) · [Draft #454](https://github.com/linzhm/4thGraph/pull/454) |
+| Plonky3 / Goldilocks FRI | **Complete offline Script** and ABI v1 assembly for two bounded running-sum statements. BSV Node 1.2.3 rejected both inputs in a height-zero diagnostic with pre-Genesis flags. Node execution in the intended era is unknown. [Track #449](https://github.com/linzhm/4thGraph/issues/449) · [Draft #452](https://github.com/linzhm/4thGraph/pull/452) |
+| Stwo / M31 Circle STARK | **Host verification and partial Script** for the fixed square AIR. Offline Script checks PCS openings and Circle and line FRI challenges. The builder specializes AIR/OODS and parts of the transcript. [Track #445](https://github.com/linzhm/4thGraph/issues/445) · [Draft #456](https://github.com/linzhm/4thGraph/pull/456) |
+| Halo2 / Pasta IPA | **Complete offline Script** for a fixed Pallas IPA profile across two public values. The draft records Genesis and Chronicle replay. BSV Node execution is unknown. [Track #448](https://github.com/linzhm/4thGraph/issues/448) · [Draft #455](https://github.com/linzhm/4thGraph/pull/455) |
+| RISC Zero native STARK receipt | **Host verification and partial Script** for two succinct receipts. Offline Script covers claim binding through the first Fiat–Shamir challenge. [Track #446](https://github.com/linzhm/4thGraph/issues/446) · [Draft #453](https://github.com/linzhm/4thGraph/pull/453) |
+| SP1 Core STARK receipt | **Host verification and partial Script** for two native Core receipts. Offline Script covers the public statement and transcript through the quotient challenge `alpha`. [Track #447](https://github.com/linzhm/4thGraph/issues/447) · [Draft #457](https://github.com/linzhm/4thGraph/pull/457) |
 
 ## Payments and signing schemes
 
