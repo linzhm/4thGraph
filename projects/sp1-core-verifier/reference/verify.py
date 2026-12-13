@@ -43,13 +43,10 @@ def flip_byte(packet, offset):
     return packet[:offset] + bytes([packet[offset] ^ 1]) + packet[offset + 1:]
 
 
-def prefix_packet(profile, oracle, receipt):
+def _prefix_inputs(profile, oracle):
     for key in ("circuit_version", "elf_sha256", "program_vk_hash_u32", "vk_preamble", "public_values_hex"):
         if oracle[key] != profile[key]:
             raise ValueError(f"fixture has a different {key}")
-    receipt_sha256 = sha256(receipt).hexdigest()
-    if receipt_sha256 != oracle["receipt_sha256"]:
-        raise ValueError("Core receipt SHA-256 differs from the SDK export")
     if oracle["shard_count"] != profile["shard_count"] or not oracle["shard_has_cpu"]:
         raise ValueError("expected one Core CPU shard")
     public = bytes.fromhex(profile["public_values_hex"])
@@ -59,7 +56,19 @@ def prefix_packet(profile, oracle, receipt):
     shard_fields = fields(oracle["shard_public_values"], 176)
     main = fields(oracle["main_commitment"], 8)
     challenges = fields(oracle["lookup_challenge_coefficients"], 8)
-    return public + shard_fields + main, vk_preamble, challenges, receipt_sha256
+    return public + shard_fields + main, vk_preamble, challenges
+
+
+def _check_receipt_digest(oracle, receipt):
+    receipt_sha256 = sha256(receipt).hexdigest()
+    if receipt_sha256 != oracle["receipt_sha256"]:
+        raise ValueError("Core receipt SHA-256 differs from the SDK export")
+    return receipt_sha256
+
+
+def prefix_packet(profile, oracle, receipt):
+    inputs = _prefix_inputs(profile, oracle)
+    return (*inputs, _check_receipt_digest(oracle, receipt))
 
 
 def replay(profile, oracle, receipt):
@@ -132,10 +141,9 @@ def change_field(packet, offset):
     return replace_field(packet, offset, (value + 1) % MODULUS)
 
 
-def quotient_packet(profile, chip_order, oracle, receipt):
-    prefix, vk_preamble, lookup, receipt_sha256 = prefix_packet(profile, oracle, receipt)
-    if receipt_sha256 != profile["receipt_sha256"]:
-        raise ValueError("quotient replay requires the exact archived Core receipt")
+def encode_quotient_export(profile, chip_order, oracle):
+    """Encode SDK-exported fields for Script tests. The caller owns receipt verification."""
+    prefix, vk_preamble, lookup = _prefix_inputs(profile, oracle)
     transcript = oracle["quotient_transcript"]
     chip_sums = transcript["chip_cumulative_sums"]
     if len(chip_sums) != 20 or [row["chip"] for row in chip_sums] != chip_order:
@@ -146,7 +154,15 @@ def quotient_packet(profile, chip_order, oracle, receipt):
                  for row in chip_sums]
     alpha = fields(transcript["alpha_coefficients"], 4)
     packet = prefix + permutation + b"".join(chip_rows)
-    return packet, (prefix[:RAW_PUBLIC_SIZE], vk_preamble, lookup, alpha), receipt_sha256
+    return packet, (prefix[:RAW_PUBLIC_SIZE], vk_preamble, lookup, alpha)
+
+
+def quotient_packet(profile, chip_order, oracle, receipt):
+    packet, args = encode_quotient_export(profile, chip_order, oracle)
+    receipt_sha256 = _check_receipt_digest(oracle, receipt)
+    if receipt_sha256 != profile["receipt_sha256"]:
+        raise ValueError("quotient replay requires the exact archived Core receipt")
+    return packet, args, receipt_sha256
 
 
 def emit_quotient(builder, args, passes):

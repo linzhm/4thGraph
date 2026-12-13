@@ -15,6 +15,7 @@ Compile the SP1 Core public statement and transcript through the quotient challe
 | `Offline Script replay` | [reference/verify.py](reference/verify.py) builds and replays the quotient transcript with independently selectable local passes. |
 | `Upstream CPU replay` | [reference/host.sh](reference/host.sh) verifies the archived native Core receipt and can export the quotient transcript. |
 | `Independent acceptance` | [reference/check_acceptance.py](reference/check_acceptance.py) checks every layout against a distinct SDK-verified fixture. |
+| `Offline regression suite` | [Regression tests](docs/verification.en.md#offline-regression-suite) rebuild both recorded statements across 16 layouts and execute the transaction readback for two layouts. |
 
 ## Algorithm and execution
 

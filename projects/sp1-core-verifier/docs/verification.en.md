@@ -101,6 +101,19 @@ The fixed `n=10` native receipt remains the benchmark fixture. A separate offlin
 | General shard continuity | Unsupported | The fixture and local statements cover a single CPU shard. Multi-shard Core verification has a separate continuity requirement. |
 | Complete Script Core verification and node execution | Blocked | Complete the Script proof stages for the pinned profile, then replay both ordinary receipts and mismatch cases under the default node rules. The smallest `n=10` Script slice already exceeds the default size reference by 411,516 B. Node execution and policy remain unverified. |
 
+## Offline regression suite
+
+The project-local suite uses Python's standard test runner and the existing 4thGraph compiler and evaluator. It rebuilds the 16 layouts for each archived SDK export and checks the recorded lock and witness hashes and synthetic transaction byte counts. For masks 1 and 15, it serializes and parses the zero-value lock and spend transactions, checks the outpoint and single witness push, and executes the parsed Script. It compares the measured stack peaks and four resulting `alpha` coefficients with the records. Each lock rejects the other valid statement's witness. Other checks cover short, long and reordered public values, SDK profile and program key bindings, and the canonical BabyBear boundaries `0`, `p-1` and `p`.
+
+```sh
+PYTHONPATH=src:projects/sp1-core-verifier/reference \
+  python3 -m unittest discover -s projects/sp1-core-verifier/tests -v
+```
+
+The suite uses the archived SDK export for the independently generated receipt. The earlier measured medians, stack and bytes across both rounds, including the six growing ablations and the ineffective stock compactor, are recorded separately. The suite checks consistency against those records without timing shared workloads. [Regression tests](../tests/test_alpha.py) · [Pass one measurements](../versions/v0.3.0/measurement.json) · [Pass two matrix](../versions/v0.4.0/pass-matrix.json)
+
+The test structure follows the layered assignments and serialization checks in gnark, the explicit public values in Plonky3's Fibonacci AIR, and the separate program identity and journal check in RISC Zero. The implemented checks use this project's SP1 profile and fixtures. [gnark](https://github.com/Consensys/gnark/blob/master/test/assert_checkcircuit.go) · [Plonky3](https://github.com/Plonky3/Plonky3/blob/main/uni-stark/tests/fib_air.rs) · [RISC Zero](https://github.com/risc0/risc0/blob/main/risc0/zkvm/src/receipt.rs)
+
 ## Reproduce the checks
 
 From the repository root, replay the archived component using Python 3.11 or later and the existing 4thGraph compiler.
@@ -158,6 +171,24 @@ SP1_HOST_TOOLCHAIN_BIN=/absolute/path/to/installed/rust-1.95.0/bin \
 PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py --quotient \
   --receipt projects/sp1-core-verifier/versions/v0.1.0/fibonacci.core \
   --oracle workspace/sp1-replay/quotient-host.json
+```
+
+### Native receipt encoding roundtrip
+
+The SDK host runner strictly decodes the versioned native receipt with bincode 1.3.3, verifies against the pinned guest key, re-encodes using the SDK's save encoding, then strictly decodes and verifies again. The normalized export through `alpha` must match on readback. The record identifies the source bytes with SHA-256. Map serialization order may vary. Both tested receipts were 1,799,792 bytes before and after encoding. Swapping the expected statements returns a `wrong public values` error in the host runner.
+
+Use an existing `n=11` receipt or generate one with the earlier `prove-acceptance` command. The two modes use installed Rust and Cargo 1.95.0 binaries and build offline with the SDK source at `workspace/sp1-v5.2.4/source`, the checked upstream lock file, the pinned `crates/prover/src/vk_map.bin` and the existing crate cache. A newly generated receipt may have a different digest. [Recorded native results](../versions/v0.4.0/encoding-roundtrip.json)
+
+```sh
+export SP1_HOST_TOOLCHAIN_BIN=/absolute/path/to/installed/rust-1.95.0/bin
+host=projects/sp1-core-verifier/reference/host.sh
+n10=projects/sp1-core-verifier/versions/v0.1.0/fibonacci.core
+n11=workspace/sp1-acceptance/independent.core
+bash "$host" roundtrip "$n10"
+bash "$host" roundtrip-acceptance "$n11"
+# These two commands should each exit with "wrong public values".
+bash "$host" roundtrip-acceptance "$n10"
+bash "$host" roundtrip "$n11"
 ```
 
 ### Earlier fixture reproduction

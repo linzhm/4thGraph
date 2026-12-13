@@ -101,6 +101,19 @@ Script 节省 75,348 字节，降幅为 7.04%。两种布局的序列化见证�
 | 通用分片连续性 | 暂不支持 | 当前夹具和局部陈述覆盖一个 CPU 分片，多分片 Core 有单独的连续性要求。 |
 | 完整 Script Core 验证与节点执行 | 阻塞 | 补齐固定配置的 Script 证明阶段，再用两份普通收据和不匹配夹具按默认规则复验。最短的 `n=10` 局部 Script 已超默认尺寸线 411,516 字节，节点执行与策略仍未验证。 |
 
+## 离线回归
+
+项目使用 Python 标准测试入口和 4thGraph 现有编译器及解释器。回归用两份已归档的 SDK 导出各重编 16 种布局，比对锁脚本、见证摘要和合成交易字节数。在掩码 1 和 15 下，回归把零金额前序交易和花费交易序列化后再解析，校验 outpoint 和单条见证入栈，执行回读的 Script，并比对峰值栈与四个 `alpha` 系数。每把锁均拒绝另一组有效陈述的见证。另测公开输入长度与顺序、SDK profile 和程序验证键绑定、BabyBear 的规范域边界 `0`、`p-1` 和 `p`。
+
+```sh
+PYTHONPATH=src:projects/sp1-core-verifier/reference \
+  python3 -m unittest discover -s projects/sp1-core-verifier/tests -v
+```
+
+独立 receipt 的离线夹具取自归档 SDK 导出。两轮既有测量记录了尺寸、栈、耗时样本和中位数，包含六项体积退化的消融组合与零收益的通用字节码压缩。回归核对记录的一致性，计时沿用原有隔离测量。 [回归测试](../tests/test_alpha.py) · [第一轮测量](../versions/v0.3.0/measurement.json) · [第二轮矩阵](../versions/v0.4.0/pass-matrix.json)
+
+用例结构参考 gnark 的分层断言和序列化检查、Plonky3 Fibonacci AIR 的明确公开输入以及 RISC Zero 对程序身份和 journal 的绑定检查。实际验证使用本项目的 SP1 profile 和夹具。 [gnark](https://github.com/Consensys/gnark/blob/master/test/assert_checkcircuit.go) · [Plonky3](https://github.com/Plonky3/Plonky3/blob/main/uni-stark/tests/fib_air.rs) · [RISC Zero](https://github.com/risc0/risc0/blob/main/risc0/zkvm/src/receipt.rs)
+
 ## 复现测试
 
 在仓库根目录使用 Python 3.11 或更高版本和现有的 4thGraph 编译器，复放归档组件。
@@ -158,6 +171,24 @@ SP1_HOST_TOOLCHAIN_BIN=/absolute/path/to/installed/rust-1.95.0/bin \
 PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py --quotient \
   --receipt projects/sp1-core-verifier/versions/v0.1.0/fibonacci.core \
   --oracle workspace/sp1-replay/quotient-host.json
+```
+
+### 原生 receipt 编码往返
+
+宿主入口用 bincode 1.3.3 严格解码带版本的原生 receipt，按固定客体的验证键验证，用 SDK 保存格式重新编码，并再次严格解码及验证。回读后截至 `alpha` 的规范化导出必须一致。记录用 SHA-256 标识原始字节，映射的序列化顺序可能变化。两份实测 receipt 往返前后均为 1,799,792 B。交换预期陈述时，宿主入口报 `wrong public values`。
+
+可使用已有的 `n=11` receipt 或用上文的 `prove-acceptance` 生成一份。两种往返模式使用已安装的 Rust 和 Cargo 1.95.0 二进制，离线复用 `workspace/sp1-v5.2.4/source` 的 SDK 源码、经检查的上游 lock 文件、固定的 `crates/prover/src/vk_map.bin` 和已有 crate 缓存。新生成 receipt 的摘要可能不同。 [原生验证记录](../versions/v0.4.0/encoding-roundtrip.json)
+
+```sh
+export SP1_HOST_TOOLCHAIN_BIN=/absolute/path/to/installed/rust-1.95.0/bin
+host=projects/sp1-core-verifier/reference/host.sh
+n10=projects/sp1-core-verifier/versions/v0.1.0/fibonacci.core
+n11=workspace/sp1-acceptance/independent.core
+bash "$host" roundtrip "$n10"
+bash "$host" roundtrip-acceptance "$n11"
+# 以下两条各自应报 wrong public values。
+bash "$host" roundtrip-acceptance "$n10"
+bash "$host" roundtrip "$n11"
 ```
 
 ### 早期夹具复现

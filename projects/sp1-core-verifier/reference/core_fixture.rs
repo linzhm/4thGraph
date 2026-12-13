@@ -148,11 +148,19 @@ fn quotient_transcript(
     }))
 }
 
+fn decode_receipt(receipt: &[u8]) -> Result<SP1ProofWithPublicValues> {
+    Ok(bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .reject_trailing_bytes()
+        .with_limit(MAX_PROOF_BYTES)
+        .deserialize(receipt)?)
+}
+
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     ensure!(
         args.len() == 2,
-        "usage: fourthgraph_core_fixture prove|verify|transcript|prove-acceptance RECEIPT"
+        "usage: fourthgraph_core_fixture prove|verify|transcript|prove-acceptance|roundtrip|roundtrip-acceptance RECEIPT"
     );
     ensure!(
         env::var("FRI_QUERIES").is_err(),
@@ -160,16 +168,22 @@ fn main() -> Result<()> {
     );
     let mode = args[0].to_str().context("invalid mode")?;
     ensure!(
-        matches!(mode, "prove" | "verify" | "transcript" | "prove-acceptance"),
+        matches!(
+            mode,
+            "prove" | "verify" | "transcript" | "prove-acceptance" | "roundtrip" | "roundtrip-acceptance"
+        ),
         "invalid mode"
     );
     let path = Path::new(&args[1]);
     let acceptance = mode == "prove-acceptance";
-    let (input, expected_public) = if acceptance {
+    let roundtrip = matches!(mode, "roundtrip" | "roundtrip-acceptance");
+    if acceptance {
         ensure!(
             !path.exists(),
             "use a fresh output path for the acceptance receipt"
         );
+    }
+    let (input, expected_public) = if acceptance || mode == "roundtrip-acceptance" {
         (ACCEPTANCE_INPUT, &ACCEPTANCE_PUBLIC)
     } else {
         (INPUT, &PUBLIC)
@@ -202,21 +216,36 @@ fn main() -> Result<()> {
         "fixture receipt exceeds limit"
     );
     let receipt = fs::read(path)?;
-    let bundle: SP1ProofWithPublicValues = bincode::DefaultOptions::new()
-        .with_fixint_encoding()
-        .reject_trailing_bytes()
-        .with_limit(MAX_PROOF_BYTES)
-        .deserialize(&receipt)?;
+    let bundle = decode_receipt(&receipt)?;
     let (mut derived, challenger) = inspect(&bundle, &vk, expected_public)?;
-    derived["receipt_sha256"] = json!(hex::encode(sha256_hash(&receipt)));
-    derived["guest_instructions"] = json!(execution.total_instruction_count());
     client.verify(&bundle, &vk)?;
-    if mode == "transcript" || acceptance {
+    if mode == "transcript" || acceptance || roundtrip {
         let SP1Proof::Core(shards) = &bundle.proof else {
             anyhow::bail!("expected an SP1 Core proof");
         };
         derived["quotient_transcript"] = quotient_transcript(&shards[0], challenger)?;
     }
+    if roundtrip {
+        // The SDK's save() uses this bincode encoding. Maps may serialize in a
+        // different order, so compare normalized exports and verify the entire proof again.
+        let encoded = bincode::serialize(&bundle)?;
+        let decoded = decode_receipt(&encoded)?;
+        let (mut reread, challenger) = inspect(&decoded, &vk, expected_public)?;
+        let SP1Proof::Core(shards) = &decoded.proof else {
+            anyhow::bail!("expected an SP1 Core proof");
+        };
+        reread["quotient_transcript"] = quotient_transcript(&shards[0], challenger)?;
+        ensure!(reread == derived, "encoding changed the normalized SDK export");
+        client.verify(&decoded, &vk)?;
+        derived["encoding_roundtrip"] = json!({
+            "receipt_bytes": receipt.len(),
+            "reencoded_bytes": encoded.len(),
+            "sdk_verified": true,
+            "normalized_export_equal": true,
+        });
+    }
+    derived["receipt_sha256"] = json!(hex::encode(sha256_hash(&receipt)));
+    derived["guest_instructions"] = json!(execution.total_instruction_count());
     println!("{}", serde_json::to_string_pretty(&derived)?);
     Ok(())
 }

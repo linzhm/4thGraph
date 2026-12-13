@@ -15,6 +15,7 @@
 | `Offline Script replay` | [reference/verify.py](reference/verify.py) 编译并复放 quotient transcript，可独立选择本地优化 pass。 |
 | `Upstream CPU replay` | [reference/host.sh](reference/host.sh) 验证归档的原生 Core 收据，并可导出 quotient transcript。 |
 | `Independent acceptance` | [reference/check_acceptance.py](reference/check_acceptance.py) 用另一份经 SDK 验证的夹具验收每个布局。 |
+| `Offline regression suite` | [离线回归](docs/verification.zh-CN.md#离线回归) 用两组陈述重建 16 种布局，并在两种布局下回读交易并执行 Script。 |
 
 ## 算法与执行
 

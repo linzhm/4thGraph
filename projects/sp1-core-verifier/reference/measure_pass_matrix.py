@@ -60,10 +60,15 @@ def numeric_bounds():
     }
 
 
-def transaction_sizes(lock, witness):
+def fixture_transactions(lock, witness):
     # Offline framing only. A nonexistent outpoint and zero-value outputs avoid funding.
     previous = Transaction((Input(bytes(32), 0),), (Output(0, lock),))
     spend = Transaction((Input(previous.txid_wire(), 0, witness),), (Output(0, number(1)),))
+    return previous, spend
+
+
+def transaction_sizes(lock, witness):
+    previous, spend = fixture_transactions(lock, witness)
     previous_bytes = len(previous.serialize())
     spend_bytes = len(spend.serialize())
     return {"locking_transaction_bytes": previous_bytes, "spending_transaction_bytes": spend_bytes,

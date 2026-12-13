@@ -1,0 +1,40 @@
+{
+  "sdk_version": "5.2.4",
+  "sdk_revision": "2a51f3dd370e4c5f74d04dfd89359a13a7e93f99",
+  "host_rust_and_cargo_version": "1.95.0",
+  "circuit_version": "v5.0.0",
+  "guest_elf_sha256": "d94f7498dd2b15620c88d2437698eb09fee85d27eec8ba1095690194b6fbad83",
+  "program_vk_hash_u32": [
+    1483595038,
+    372702091,
+    795363221,
+    483702417,
+    1729778777,
+    1357613003,
+    1435837275,
+    1272019208
+  ],
+  "encoding": "SDK bincode 1.3.3 fixed integers, little-endian, strict readback",
+  "receipts": {
+    "n10": {
+      "public_values_hex": "0a0000003700000059000000",
+      "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+      "normalized_export_equal": true,
+      "receipt_bytes": 1799792,
+      "reencoded_bytes": 1799792,
+      "sdk_verified": true
+    },
+    "n11": {
+      "public_values_hex": "0b0000005900000090000000",
+      "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3",
+      "normalized_export_equal": true,
+      "receipt_bytes": 1799792,
+      "reencoded_bytes": 1799792,
+      "sdk_verified": true
+    }
+  },
+  "wrong_expected_statement": {
+    "n10-as-n11": "wrong public values",
+    "n11-as-n10": "wrong public values"
+  }
+}
