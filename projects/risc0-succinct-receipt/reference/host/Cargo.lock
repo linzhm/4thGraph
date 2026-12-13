@@ -612,6 +612,7 @@ dependencies = [
  "bincode",
  "hex",
  "risc0-binfmt",
+ "risc0-circuit-recursion",
  "risc0-zkos-v1compat",
  "risc0-zkp",
  "risc0-zkvm",

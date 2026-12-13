@@ -10,7 +10,8 @@
   ],
   "evidence": [
     "measurements.json",
-    "transcript-measurements.json"
+    "transcript-measurements.json",
+    "first-challenge-measurements.json"
   ],
   "integration": "docs/spec.en.md",
   "build": "cargo build --locked --jobs 2 --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target",

@@ -36,7 +36,15 @@ RISC Zero 3.1.0 验证器先提交证明与电路 ID，随后 `read_slice_with_p
 
 Script 将输入转换为普通 BabyBear 余数，依序用三个数据块覆盖吸收区（16、16、1 个字），末块剩余位置补零，各次置换间保留八个容量单元。输出单元 0 至 7 的小端 Montgomery 字。独立 Rust 参考程序调用固定 SDK 的 `ReadIOP` 与 `hash_elem_slice`。两份存档收据的 SDK 与 Script 摘要均逐字节相同。[上游哈希套件](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/core/hash/poseidon2/mod.rs) · [复放证据](../versions/v0.1.0/transcript-measurements.json)
 
-字节比较使用传入的预期承诺及密封前缀，在 transcript 随机数发生器吸收摘要之前结束，与宿主证明验证及公开声明绑定相互独立。Script 尚待复现已初始化的 Fiat–Shamir 状态、递归程序控制包含性、轨迹和商多项式开封、AIR 检查与 FRI。BSV 节点验收尚未验证。
+摘要入口止于随机数发生器吸收之前。下文的独立复放涵盖这次吸收和首次取样所需的其余承诺。
+
+## 第一个 Fiat–Shamir challenge
+
+[first-challenge.fth](../first-challenge.fth) 复现固定 RISC Zero 3.1.0 验证器首次读取的 20 个 mix 元素中的第一个。Script 将每个固定标识的 16 个 ASCII 字节作为 16 个域元素做哈希。从 24 个全零状态单元起，按顺序吸收证明协议摘要、电路摘要以及从 132 字节前缀算出的全局量摘要。每次将八个摘要元素加到状态单元 0 至 7，再做一次置换。独立检查点入口在全局量吸收后读取第一个单元。[上游验证器](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/verify/mod.rs) · [上游随机数发生器](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/core/hash/poseidon2/rng.rs)
+
+首个 challenge 使用已有简洁收据密封的前 **2,180 字节**。132 字节全局量及指数字之后，依次为 code 顶层节点行（字节 132–1155）和 data 顶层节点行（字节 1156–2179）。固定查询数为 50、域大小至少为 64 行时，每行包含 32 个摘要，每个摘要由八个小端 Montgomery u32 字构成。Script 对相邻有序节点做五层折叠，先吸收算出的 code 根，再吸收 data 根，最后以普通小端 u32 返回状态单元 0。宿主参考程序调用固定 SDK 的 `commit_circuit_info`、`read_slice_with_po2`、`verify_group` 和 `read_rng`。比较入口只在最后的相等检查使用预期 challenge。[上游顶层节点计算](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/verify/merkle.rs) · [SDK 参考程序](../reference/host/src/bin/risc0-transcript-reference.rs)
+
+两份收据的全局量吸收检查点及首个官方取样全部吻合。比较 Script 验收匹配输入，并拒绝互换 code 与 data 行或替换全局量等不匹配输入。本步重算 code 和 data 根供 transcript 使用。后续取样、递归程序控制包含性、Merkle 开封、AIR 与 FRI 尚待验证，BSV 节点验收尚未运行。[首个 challenge 证据](../versions/v0.1.0/first-challenge-measurements.json)
 
 ## 复现
 
@@ -62,3 +70,14 @@ PYTHONPATH=src:. python3 "$project/reference/transcript_replay.py" \
 ```
 
 摘要 Script 为 97,304 字节，比较锁为 97,305 字节。每个合成复放的见证为 167 字节，花费交易为 228 字节，父交易为 97,369 字节。两个入口均可确定性重建。开发解释器和 chain-gang 均验收两份夹具，各自拒绝合计 14 个比较用例。[实测和用例](../versions/v0.1.0/transcript-measurements.json)
+
+### 复放首个 challenge
+
+沿用相同锁定的 SDK 构建。若已有固定版本的 chain-gang，`--native` 会使用零值合成输入做独立离线复放。
+
+```sh
+PYTHONPATH=src:. python3 "$project/reference/first_challenge_replay.py" \
+  --binary "$out/target/debug/risc0-transcript-reference" --native --check
+```
+
+完全展开的比较锁为 2,347,198 字节，带 push 编码的见证为 2,188 字节。2,180 字节输入全部来自已有密封。[实测](../versions/v0.1.0/first-challenge-measurements.json)

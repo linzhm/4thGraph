@@ -36,7 +36,15 @@ The RISC Zero 3.1.0 verifier first commits the protocol and circuit identifiers.
 
 The Script converts the input words to ordinary BabyBear residues for arithmetic. It overwrites the rate cells for each of the three blocks (16, 16, and 1 word), zero-fills the final rate block and retains the eight capacity cells between permutations. It emits cells 0 through 7 as little-endian Montgomery words. The separate Rust reference calls the pinned SDK's `ReadIOP` and `hash_elem_slice`. Both archived receipts produced identical digest bytes in the SDK and Script. [Upstream hash suite](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/core/hash/poseidon2/mod.rs) · [Replay evidence](../versions/v0.1.0/transcript-measurements.json)
 
-The byte comparison uses the supplied expected commitment and the seal prefix. It ends before the transcript RNG absorbs the digest and is independent of host proof verification and claim-output binding. Script verification of the seeded Fiat–Shamir state, recursion program control inclusion, trace and quotient openings, AIR checks, and FRI remains open. BSV node acceptance is unverified.
+The byte comparison uses the supplied expected commitment and the seal prefix. The digest entry ends before the transcript RNG absorbs it. The separate challenge replay below covers this absorption and the commitments needed for the first sample.
+
+## First Fiat–Shamir challenge
+
+[first-challenge.fth](../first-challenge.fth) follows the pinned RISC Zero 3.1.0 verifier through the first element of its initial 20-element mix. It hashes the 16 ASCII bytes of each fixed identifier as 16 field elements. Starting with 24 zero cells, it absorbs the protocol digest, circuit digest and the computed 132-byte-prefix digest in that order. Each absorption adds eight digest elements to state cells 0 through 7 and permutes the state. A separate checkpoint entry reads the first lane after the globals absorption. [Upstream verifier](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/verify/mod.rs) · [Upstream RNG](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/core/hash/poseidon2/rng.rs)
+
+The full challenge input is the first **2,180 bytes** of the existing succinct seal. The 132-byte globals and exponent prefix is followed by the code top row (bytes 132–1155) and the data top row (bytes 1156–2179). With 50 queries and a domain of at least 64 rows, each top row contains 32 digests of eight little-endian Montgomery u32 words. Script folds each row in ordered sibling pairs over five levels. It absorbs the computed code root and then the computed data root and returns cell 0 as an ordinary little-endian u32. The reference calls the SDK's `commit_circuit_info`, `read_slice_with_po2`, `verify_group` and `read_rng` methods. In the comparison entry, the expected challenge is used only by the final equality check. [Upstream top-row reconstruction](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/verify/merkle.rs) · [SDK reference](../reference/host/src/bin/risc0-transcript-reference.rs)
+
+Both receipts matched at the post-globals checkpoint and at the first official sample. The comparison Script accepts the matching transcript inputs and rejects mismatches, including swapping the code and data top rows or replacing the globals. Code and data root reconstruction here supplies the transcript commitments. Recursion program control inclusion, Merkle openings, AIR, FRI, and later Fiat–Shamir sampling remain outside this replay. Node acceptance is untested. [First-challenge evidence](../versions/v0.1.0/first-challenge-measurements.json)
 
 ## Reproduce
 
@@ -94,3 +102,14 @@ PYTHONPATH=src:. python3 "$project/reference/transcript_replay.py" \
 ```
 
 The digest Script is 97,304 bytes and the comparison lock is 97,305 bytes. Each synthetic replay has a 167-byte witness and a 228-byte spend, with a 97,369-byte parent. Both entries rebuild deterministically. The evaluator and chain-gang each accepted both fixtures and rejected 14 comparison cases across them. [Measurements and cases](../versions/v0.1.0/transcript-measurements.json)
+
+### Replay the first challenge
+
+Use the same locked, pre-existing SDK build. The optional `--native` flag runs the comparison Script in the already installed pinned chain-gang engine with zero-valued synthetic inputs.
+
+```sh
+PYTHONPATH=src:. python3 "$project/reference/first_challenge_replay.py" \
+  --binary "$out/target/debug/risc0-transcript-reference" --native --check
+```
+
+The fully unrolled comparison lock is 2,347,198 bytes and the push-framed witness is 2,188 bytes. The 2,180-byte payload consists entirely of existing seal material. [Measurements](../versions/v0.1.0/first-challenge-measurements.json)

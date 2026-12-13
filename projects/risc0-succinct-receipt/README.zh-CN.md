@@ -15,6 +15,7 @@
 | `fourthgraph-risc0-receipt verify` | 对照预期访客程序映像 ID 和确切的日志字节验证 v3.1.0 简洁收据。 |
 | `check-claim-output` | 从 Forth 编译公开输出检查，绑定映像 ID 和日志哈希。 |
 | `transcript-commitment` | 在 Script 中从 132 字节密封前缀计算收据的首个 Poseidon2 transcript 摘要。 |
+| `first-transcript-challenge` | 在 Script 中吸收全局量摘要和重算的两个轨迹根，再推导官方 mix 的第一个元素。 |
 
 ## 算法与执行
 
@@ -32,3 +33,5 @@ PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --b
 两份中立收据均通过宿主验证，各自的完整声明绑定 Script 均通过 chain-gang 离线复放。每次复放的锁脚本为 738 字节，见证为 135 字节。[夹具](versions/v0.1.0/statements.json) · [实测](versions/v0.1.0/measurements.json)
 
 用两份收据的 132 字节前缀在 Script 中复现官方 Poseidon2 承诺。[承诺复放](versions/v0.1.0/transcript-measurements.json)
+
+两份收据的首个 Fiat–Shamir challenge 在 Script 和固定 SDK 中一致。[首个 challenge 回放](versions/v0.1.0/first-challenge-measurements.json)

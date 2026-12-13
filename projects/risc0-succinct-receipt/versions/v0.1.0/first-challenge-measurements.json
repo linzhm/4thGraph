@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "scope": "first element of the recursion verifier's initial mix",
+  "transcript_input_bytes": 2180,
+  "top_row_bytes": 1024,
+  "checkpoint_script_bytes": 259093,
+  "checkpoint_script_sha256": "c9388ebbaa4b7d781948a39bc37db487e185b42ff4db565fb8e4f03795c6c0f6",
+  "challenge_script_bytes": 2347197,
+  "challenge_script_sha256": "1b3a6eaae0bad55745e539b34d4915d77d0ca2949f11bbc7a3ae7467bc171476",
+  "comparison_lock_bytes": 2347198,
+  "comparison_lock_sha256": "6d38f6cc4467f6af96042f11660131faf64f2459ef10367658749f0e9728b4dc",
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "statements": [
+    {
+      "receipt": "demo.receipt",
+      "transcript_prefix_sha256": "c105db4b018aa4f6039678e307e8229a1a160ff14a4448211857f765d0ce3758",
+      "trace_po2": 18,
+      "code_root_hex": "9e9f8e566a45f36125dc976bd667261b7a9b7437a8f92149c423e263c53e6e6c",
+      "data_root_hex": "17f7cd466bc5691414b6973e86ac4f1ad4c414182c37c501e5ae4e07fb04c95b",
+      "globals_lane_u32": 1991080647,
+      "first_challenge_u32": 1034213469,
+      "first_challenge_le_hex": "5dd8a43d",
+      "witness_bytes": 2188,
+      "changed_transcript_cases": [
+        "swapped-code-and-data-rows",
+        "different-globals"
+      ],
+      "rejected_transcript_cases": [
+        "truncated-data-row",
+        "noncanonical-code-word"
+      ]
+    },
+    {
+      "receipt": "test.receipt",
+      "transcript_prefix_sha256": "b1c116c13cc2cc904b4ad990ccdeb91367469437ae40405e4a7fa1c466554150",
+      "trace_po2": 18,
+      "code_root_hex": "9e9f8e566a45f36125dc976bd667261b7a9b7437a8f92149c423e263c53e6e6c",
+      "data_root_hex": "edf43059cd404841d5a8ac69325b650bb856c13322617d03b272652aed8a402c",
+      "globals_lane_u32": 1678511568,
+      "first_challenge_u32": 32053389,
+      "first_challenge_le_hex": "8d18e901",
+      "witness_bytes": 2188,
+      "changed_transcript_cases": [
+        "swapped-code-and-data-rows",
+        "different-globals"
+      ],
+      "rejected_transcript_cases": [
+        "truncated-data-row",
+        "noncanonical-code-word"
+      ]
+    }
+  ],
+  "timings_ms": [
+    {
+      "receipt": "demo.receipt",
+      "development_script_ms": 1271.205
+    },
+    {
+      "receipt": "test.receipt",
+      "development_script_ms": 1267.075
+    }
+  ]
+}

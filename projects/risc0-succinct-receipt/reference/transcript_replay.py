@@ -19,9 +19,9 @@ EVIDENCE = VERSION / "transcript-measurements.json"
 PRIME = 2013265921
 
 
-def build(entry):
+def build(entry, source=PROJECT / "transcript.fth"):
     result = subprocess.check_output(
-        [sys.executable, "-m", "fourthgraph.cli", "build", str(PROJECT / "transcript.fth"),
+        [sys.executable, "-m", "fourthgraph.cli", "build", str(source),
          "--kind", "script-builder", "--entry", entry],
         cwd=ROOT, text=True, timeout=15,
     )

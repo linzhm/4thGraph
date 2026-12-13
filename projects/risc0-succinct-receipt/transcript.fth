@@ -101,6 +101,11 @@ REQUIRE ./forth/poseidon2-constants.fth
 : append-rate-before-capacity ( script -- script )
     bsv-empty 23 bsv-num op-roll 8 script-append-repeated ;
 
+( Runtime stack: 24 field cells -- eight packed Montgomery u32 words. )
+: append-poseidon-digest ( script -- script )
+    8 script-drop-pairs op-0
+    8 0 do op-swap append-montgomery-u32 op-swap op-cat loop ;
+
 ( Emit the digest passed to ReadIOP::commit for the 33-word receipt seal prefix. )
 ( Runtime stack: raw-seal-prefix -- commitment-bytes. )
 : transcript-commitment ( -- script )
@@ -112,8 +117,7 @@ REQUIRE ./forth/poseidon2-constants.fth
     ( Check the raw trace exponent, then convert the same word for hashing. )
     op-dup 24 bsv-num op-lessthanorequal op-verify append-from-montgomery
     15 0 do op-0 loop append-rate-before-capacity append-poseidon2-permutation
-    8 script-drop-pairs op-0
-    8 0 do op-swap append-montgomery-u32 op-swap op-cat loop ;
+    append-poseidon-digest ;
 
 ( Runtime stack: expected-commitment raw-seal-prefix -- true. )
 : check-transcript-commitment ( -- script )
