@@ -124,7 +124,11 @@ fn tree_metrics(name: &str, leaves: &BTreeSet<usize>, depth: u32, observed: usiz
     })
 }
 
-fn measure(seed: u32, offset: u32) -> Result<Value, Box<dyn std::error::Error>> {
+fn measure(
+    seed: u32,
+    offset: u32,
+    export_frontier: bool,
+) -> Result<Value, Box<dyn std::error::Error>> {
     let config = PcsConfig {
         pow_bits: POW_BITS,
         fri_config: FriConfig::new(0, LOG_BLOWUP, QUERIES, 1),
@@ -239,6 +243,25 @@ fn measure(seed: u32, offset: u32) -> Result<Value, Box<dyn std::error::Error>> 
             "upper_siblings": siblings,
         },
     });
+    if export_frontier {
+        let opened = positions
+            .iter()
+            .flat_map(|i| {
+                let left = *i & !1;
+                [left, left + 1]
+            })
+            .collect::<BTreeSet<_>>();
+        assert_eq!(opened.len(), first_aux.all_values[0].len());
+        report["first_layer_frontier"] = json!({
+            "query_positions": positions,
+            "rows": opened.iter().map(|i| {
+                [json!(i), json!(first_aux.all_values[0][i].to_m31_array().map(|x| x.0))]
+            }).collect::<Vec<_>>(),
+            "root": proof.fri_proof.first_layer.commitment.to_string(),
+            "hash_witness": proof.fri_proof.first_layer.decommitment.hash_witness.iter()
+                .map(|digest| digest.to_string()).collect::<Vec<_>>(),
+        });
+    }
     for counter in [
         "independent_path_hashes",
         "native_frontier_hashes",
@@ -253,10 +276,16 @@ fn measure(seed: u32, offset: u32) -> Result<Value, Box<dyn std::error::Error>> 
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    if std::env::args_os().len() != 1 {
-        return Err("fixed benchmark accepts no arguments".into());
-    }
-    let cases = [measure(1, 7)?, measure(2, 11)?];
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    let export_frontier = match args.as_slice() {
+        [] => false,
+        [mode] if mode == "--frontier" => true,
+        _ => return Err("expected no arguments or --frontier".into()),
+    };
+    let cases = [
+        measure(1, 7, export_frontier)?,
+        measure(2, 11, export_frontier)?,
+    ];
     assert_ne!(cases[0]["trace_root"], cases[1]["trace_root"]);
     println!(
         "{}",

@@ -15,6 +15,10 @@ entry_points:
     description:
       en: Build and replay shared and independent first-layer paths against the same native roots.
       zh-CN: 对同一组原生根构建并回放共享和独立的首层认证路径。
+  - name: reference/compare_frontier.py
+    description:
+      en: Replay all unique first-layer openings with a native frontier and an independent-path baseline.
+      zh-CN: 对全部不同的首层开封复验原生前沿与独立路径基线。
 sections:
   algorithm:
     en:
@@ -23,6 +27,8 @@ sections:
       - 用独立的原生 AIR 证明，对比同根的两条普通 Merkle 路径与一条共享父节点路径。
   reproduction:
     en:
+      - See [first-layer batch replay](docs/frontier.en.md) for all unique leaf openings.
       - See [multiquery measurements](docs/multiquery.en.md) for fixed inputs, commands, and exact scope.
     zh-CN:
+      - 见[首层批量复验](docs/frontier.zh-CN.md)，覆盖全部不同的叶子开封。
       - 固定输入、命令及确切范围见[多查询实测](docs/multiquery.zh-CN.md)。

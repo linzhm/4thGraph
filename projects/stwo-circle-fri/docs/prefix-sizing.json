@@ -1,0 +1,34 @@
+{
+  "cases": [
+    {
+      "case": 0,
+      "last_fitting_peak_main_items": 49,
+      "last_fitting_sorted_prefix": {
+        "leaves": 8,
+        "lock_bytes": 489310,
+        "unlock_bytes": 547
+      },
+      "next_prefix": {
+        "leaves": 10,
+        "lock_bytes": 629989,
+        "unlock_bytes": 707
+      }
+    },
+    {
+      "case": 1,
+      "last_fitting_peak_main_items": 47,
+      "last_fitting_sorted_prefix": {
+        "leaves": 6,
+        "lock_bytes": 495449,
+        "unlock_bytes": 643
+      },
+      "next_prefix": {
+        "leaves": 8,
+        "lock_bytes": 617766,
+        "unlock_bytes": 771
+      }
+    }
+  ],
+  "lock_budget_bytes": 500000,
+  "scope": "sorted-prefix sizing only"
+}
