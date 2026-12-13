@@ -22,13 +22,15 @@ var templateScript abi.Bytes
 var templateJSON []byte
 
 const (
-	prefixSize = 132
-	roundEnd   = 35
-	ownerEnd   = 55
-	zoneEnd    = 87
-	creditsEnd = 91
-	maxMoney   = 2_100_000_000_000_000
-	finalSeq   = 0xffffffff
+	prefixSize     = 132
+	roundEnd       = 35
+	ownerEnd       = 55
+	zoneEnd        = 87
+	creditsEnd     = 91
+	freeHashOffset = 99
+	releaseAction  = 3
+	maxMoney       = 2_100_000_000_000_000
+	finalSeq       = 0xffffffff
 )
 
 type policy struct {
@@ -202,6 +204,8 @@ func operation(path string) (byte, bool) {
 		return 1, true
 	case "renew":
 		return 2, true
+	case "release":
+		return releaseAction, true
 	default:
 		return 0, false
 	}
@@ -220,8 +224,10 @@ func (p policy) permits(action byte, old, next []byte) bool {
 		return sameOwner && !sameZone && before == after
 	case 1:
 		return !sameOwner && sameZone && before == after
-	default:
+	case 2:
 		return sameOwner && sameZone && after == before+uint64(p.Increment)
+	default:
+		return false
 	}
 }
 
@@ -248,7 +254,7 @@ func (p policy) run(r request, op string) result {
 	}
 	action, known := operation(r.Path)
 	if !known {
-		return fail("UnsupportedPath", "expected update, transfer or renew")
+		return fail("UnsupportedPath", "expected update, transfer, renew or release")
 	}
 	t := r.Transaction
 	if r.Index != 0 || !unsignedLease(t) || !bytes.Equal(t.Inputs[0].Outpoint, r.Prevout.Outpoint) {
@@ -278,7 +284,7 @@ func (p policy) run(r request, op string) result {
 		fee -= p.Price
 	}
 	if len(t.Outputs) != outputCount || t.Outputs[0].Amount != p.Amount ||
-		!p.permits(action, previous.Lock, t.Outputs[0].Lock) {
+		(action != releaseAction && !p.permits(action, previous.Lock, t.Outputs[0].Lock)) {
 		return fail("InvalidSuccessor", "successor differs from the permitted direct Lease transition")
 	}
 	if r.MinFee == 0 || fee < r.MinFee || fee > r.MaxFee {
@@ -287,6 +293,14 @@ func (p policy) run(r request, op string) result {
 	prepared, err := abi.AllPreimage(r.Request, templateScript[prefixSize:])
 	if err != nil {
 		return fail("CandidateMismatch", err.Error())
+	}
+	if action == releaseAction {
+		// ForkID ALL ends with hashOutputs, locktime and sighash type.
+		// The released output must match the Free committed by the Lease lock.
+		end := len(prepared.Preimage) - 8
+		if !bytes.Equal(prepared.Preimage[end-32:end], previous.Lock[freeHashOffset:prefixSize-1]) {
+			return fail("InvalidSuccessor", "release must return the committed Free output")
+		}
 	}
 	sponsor := r.Request
 	sponsor.Index = 1
@@ -310,8 +324,11 @@ func (p policy) run(r request, op string) result {
 	if len(r.Authorizations) != 1 || !ownerSignature(r.Authorizations[0]) {
 		return fail("InvalidAuthorization", "expected one external owner signature with ForkID ALL")
 	}
-	successor := t.Outputs[0].Lock
-	intent := append([]byte{action}, successor[roundEnd:creditsEnd]...)
+	fields := t.Outputs[0].Lock
+	if action == releaseAction {
+		fields = previous.Lock
+	}
+	intent := append([]byte{action}, fields[roundEnd:creditsEnd]...)
 	intent = append(intent, r.Pubkey...)
 	intent = append(intent, r.Authorizations[0]...)
 	witness := abi.Push(fundingOutpoint)

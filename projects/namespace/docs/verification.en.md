@@ -1,0 +1,80 @@
+# Developer verification
+
+[简体中文](verification.zh-CN.md) · [Namespace](../README.md)
+
+| Entry point | Purpose |
+| --- | --- |
+| `reference/verify_direct_fixed_delivery_node.py` | Mine the Path, OPEN, minimum 1/16 BID and Lease delivery. Export replay evidence and a separate node view. |
+| `reference/build_character_path.py` | Build the character Path WASM bundle with the fixture's exact Free output. |
+| `reference/build_direct_fixed.py` | Build the fixed-gate WASM bundle for direct-pay OPEN, BID and SETTLE. |
+| `reference/build_direct_fixed_lease.py` | Build the direct Lease WASM bundle for UPDATE, TRANSFER and RENEW. |
+| `reference/verify_direct_fixed_auction_matrix.py` | Mine the 1, 8 and 32 participant trials, verify every input with chain-gang and measure the transactions. |
+| `reference/verify_character_path_wasm_node.py` | Check Path WASM witnesses on an isolated BSV node with explicit previous outputs. |
+| `reference/verify_direct_fixed_wasm_node.py` | Check direct-pay BID WASM witnesses against archived inputs on an isolated BSV node. |
+| `reference/namespace_project/direct_fixed_bid.py` | Prepare a frozen direct-pay BID candidate and its funding digest in Python. |
+
+## Algorithm and execution
+
+**Allocate a name.** A character Path spend advances the parent and creates a child Path. Each character can be allocated once per parent. Previously allocated sibling Paths can advance independently. A registrable child also creates the exact Free output specified by the selected policy. [Character Path and WASM](character-path-experiment.md)
+
+**Bid for the Lease.** OPEN spends the Free output and starts the direct-pay auction. A BID adds at least `ceil(Q/16)` satoshis over the previous quote `Q`, reimburses the previous bidder, distributes the increment, and creates the next auction pair from the actual inputs. SETTLE delivers the Lease to the winner and records the winning bid’s Zone root. [Direct-pay auction](direct-fixed-experiment.md)
+
+**Set the settlement timing.** The direct-pay fixtures use a fixed earliest settlement height. The public bidding window measured from actual confirmation is tracked separately.
+
+**Manage the Lease.** The current owner can UPDATE the Zone root, TRANSFER ownership while keeping the Zone and credits, or RENEW by paying the renewal amount to add credits. The direct-pay lifecycle fixture measures expiry as the SETTLE confirmation height plus cumulative credits. [Lease owner operations](direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)
+
+## Reproduce the checks
+
+Give the node runner the winning Zone root. The exporter writes confirmed transactions, inclusion proofs and complete block coverage through the lease expiry, with headers and targets in a separate node-view file. [Export replay inputs](direct-fixed-experiment.md#export-replay-inputs-for-a-real-zone-commitment).
+
+The Namespace regtest reuses the export through the shared Overlay resolver with the fixed direct-pay profile. It verifies the `www.mo` record at delivery, reuses a same-view cache and switches from a stale provider to a mirror to verify expiry. [Namespace online replay and measurements](../resolver/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay).
+
+The [Path guide](character-path-experiment.md#path-wasm-experiment) and [BID guide](direct-fixed-experiment.md#project-wasm-bid-adapter) give WASM build and node script-check commands. The [direct-pay guide](direct-fixed-experiment.md#project-wasm-settle-adapter) mines OPEN, BID and SETTLE with WASM witnesses from one package. The [direct Lease guide](direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm) describes the owner operations and external signing. The [fixed-slot reference guide](reproduction.md) covers separate archived auction and Lease fixtures.
+
+## Developer and wallet integration
+
+The host selects an approved manifest and policy and freezes the candidate transaction. It derives the signing material from that candidate and matches it to the module’s result before requesting signatures. The project WASM builds contract witnesses through the 4thGraph project-contract ABI. The external wallet supplies funding and owner signatures as required. The included keys are public test fixtures. [Common host support for variable-length state](https://github.com/linzhm/4thGraph/issues/386).
+
+Resolve a name through Namespace Overlay. The provider supplies the transaction and record data. The resolver selects its namespace root and chain view independently of the provider, follows the delivered Lease outpoint, and verifies the record against that Lease’s Zone root.
+
+## Hosted lookup acceptance criteria
+
+[MOSAIC #385](https://github.com/linzhm/MOSAIC/pull/385) · In the synthetic snapshot, edge.pay.mo yields 192.0.2.87 at height 110.
+
+For a synthetic acceptance check, keep the selected heads fixed and accept only
+the matching proven record. With missing proof, a previous generation or an
+expired authority, return no usable address. With a valid address alone, report
+the peer as unverified. These are acceptance criteria for consumers.
+
+## Integrated Namespace developer checkout
+
+The contracts and builders live here. The [resolver](../resolver/README.md)
+includes the [auction replay](../resolver/fourthgraph/namespace/auction.html),
+[Hosted lookup](../resolver/scripts/namespace-host/README.md) and
+[delivery history](../resolver/docs/direct-fixed-zone-replay.md).
+Run resolver commands from `projects/namespace/resolver`. Historical wire
+domains, proof image identifiers, Python imports and environment variables
+remain pinned. The five-file source preview still describes the earlier
+snapshot. It does not ship this integration.
+
+Namespace imports canonical `fourthgraph.workflow.project_contract` directly
+from this checkout. It uses the same `4thgraph.project-contract` ABI as packager
+commit `5ab83547dbf0ff930943b916a921c0287ef5837a`, now in `dev` history and
+shared across all consumers. Keep that Git object available for the isolated
+builder, which compiles the current contract sources. Run from the root with
+Go, Node, uv and Rust. The first test prepares an unsigned owner RELEASE and
+compares its sole Free output, fee and digests with the reference. It does not
+sign or establish node acceptance.
+
+```sh
+PYTHONPATH=src:projects/namespace/reference \
+uv run --no-project --python 3.13 --with-requirements tools/requirements-chronicle.txt \
+  --with cryptography==50.0.0 --with ecdsa==0.19.1 python -m unittest \
+  test_direct_fixed_lease_wasm.DirectLeaseWasmTest.test_unsigned_release
+cd projects/namespace/resolver
+cargo test --locked --lib
+cargo build --locked
+echo '{"command":"demo"}' | python3 python/namespace.py
+```
+
+[Reward SRS sizing](reward-proof.md#plonk-capacity) · [STARK transport](stark-transfer.md)

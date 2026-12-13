@@ -111,7 +111,7 @@ let signed_hex = wallet.sign_payment(
 ```go
 import sdk "github.com/linzhm/4thGraph/sdk/go"
 
-wallet := sdk.NewWallet("p2pk-p2pkh-baseline", config, "")
+wallet := sdk.NewWallet("p2pk-p2pkh-baseline", config, nil)
 prevout, err := wallet.PrevoutFromFunding(ctx, fundingHex, vout)
 if err != nil {
     return err

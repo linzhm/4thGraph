@@ -8,7 +8,7 @@ from .direct_fixed_delivery import MAX_RAW_BYTES, _fee, _funding_output, _previo
 from .direct_fixed_source import RESERVE, DirectFixedSource
 
 
-OPERATIONS = {"update": 0, "transfer": 1, "renew": 2}
+OPERATIONS = {"update": 0, "transfer": 1, "renew": 2, "release": 3}
 MAX_CREDITS = 100_000_000
 RENEWAL_CREDITS = 10
 RENEWAL_PRICE = 2_000
@@ -50,7 +50,8 @@ def _candidate(policy, lease_txid, old_output, funding, funding_vout, action, ow
     elif action == "transfer":
         valid = owner_changed and not zone_changed and credits == old.credits
     else:
-        valid = not owner_changed and not zone_changed and credits == old.credits + RENEWAL_CREDITS
+        increment = RENEWAL_CREDITS if action == "renew" else 0
+        valid = not owner_changed and not zone_changed and credits == old.credits + increment
     if not valid:
         raise ValueError("successor fields do not match the selected Lease operation")
 
@@ -60,9 +61,11 @@ def _candidate(policy, lease_txid, old_output, funding, funding_vout, action, ow
         raise ValueError("funding cannot repeat the Lease input")
 
     fields = owner + zone + credits.to_bytes(4, "little")
-    previous_lock = old_output.script
-    successor = tx.Output(RESERVE, previous_lock[:35] + fields + previous_lock[91:])
-    outputs = (successor,)
+    if action == "release":
+        outputs = (free_output(policy),)
+    else:
+        previous_lock = old_output.script
+        outputs = (tx.Output(RESERVE, previous_lock[:35] + fields + previous_lock[91:]),)
     if action == "renew":
         outputs += (tx.Output(RENEWAL_PRICE, payments.p2pkh_lock(policy.prefix_payees[0])),)
     fee = _fee(funding.outputs[funding_vout].value - sum(output.value for output in outputs[1:]),

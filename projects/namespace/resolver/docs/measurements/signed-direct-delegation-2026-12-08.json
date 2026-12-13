@@ -1,0 +1,423 @@
+{
+  "status": "pass",
+  "scope": "Signed child Zone resolution and transfer on a BSV v1.2.3 direct-pay regtest delegation",
+  "query": {
+    "name": "api.pay.mo",
+    "kind": "A"
+  },
+  "code": {
+    "yns_tested_head": "101766ff4ccaa770564629bae7ee957afb4b9f8d",
+    "fourthgraph_producer_head": "b4ef557c0a7039c721e9b7504beb29311f653081",
+    "fourthgraph_producer_merge": "aa969b9314467796a7506f32691ce4baddb3d989",
+    "fourthgraph_verifier_head": "8b124dbce0c6089e69d60ffbd0261e5f682e918b"
+  },
+  "archive": {
+    "evidence.json": {
+      "bytes": 3653623,
+      "sha256": "fc0e8c70f4934de605a1993159ec0957eab1002c13dcd1de956fc0bdbcb3d431"
+    },
+    "view.json": {
+      "bytes": 8213,
+      "sha256": "353f2079e5421db28dafac5608f6783f8c673880836bcee1072d760de3abf535"
+    },
+    "receipt.json": {
+      "bytes": 18146,
+      "sha256": "17b087cf2f276f0335ded7bb7dbe7c64f7cb64d340115f31db564feaec3d19e6"
+    },
+    "child-records.json": {
+      "bytes": 361,
+      "sha256": "ca97314fd82b8a5fb8e48aeb421ca54bc4de368cf44e423f25645ce63620099e"
+    }
+  },
+  "zone_wasm_manifest_sha256": "de46428eeb53b68af0179282f629bf0e5ce706617a70346437b582d739a956d6",
+  "observed": {
+    "views": {
+      "settlement": {
+        "target": "2188466d52f5b75d599552c4c0bb89b6fbef6b4ee933309ad63ea1e20f1152c8",
+        "height": 112
+      },
+      "delegated": {
+        "target": "55391ca2f8a212e3313518fd3cea11be1a386eab9736f561a16739bd0dcc4047",
+        "height": 122
+      },
+      "renewed": {
+        "target": "721dbc84055444ee7897d3a9d6063437ddabc3d038ac0a0153273a9a2def6b88",
+        "height": 124
+      },
+      "current": {
+        "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+        "height": 125
+      },
+      "child_transfer": {
+        "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+        "height": 126
+      },
+      "expiry": {
+        "target": "6c559da029500052ff4ec40725d147c98106bd23884878edfd0e0ac112d4188c",
+        "height": 132
+      }
+    },
+    "observed": {
+      "first": {
+        "answer": {
+          "status": "record",
+          "name": "api.pay.mo",
+          "kind": "A",
+          "value": "192.0.2.48",
+          "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+          "height": 125,
+          "control_outpoint": "750ea5781e5a3fbc15996ac6eb382a41042ad7b814129e630092c5177df0fc7d:0",
+          "sequence": 1,
+          "snapshot_digest": "167394c208c72870cb86658078ec559c8ec4f6d26789fe1ab973d5272b11fa43",
+          "not_after": 1020,
+          "ttl": 15,
+          "ns_source": "configured",
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "status": "verified",
+              "bytes": 91085
+            },
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "bytes": 2364,
+              "status": "verified",
+              "sequence": 1
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "route",
+            "domain": "mo",
+            "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+            "request_bytes": 267,
+            "response_bytes": 91085,
+            "decoded_bytes": 106343
+          },
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+            "request_bytes": 241,
+            "response_bytes": 2364,
+            "decoded_bytes": 5677
+          }
+        ]
+      },
+      "warm": {
+        "answer": {
+          "status": "record",
+          "name": "api.pay.mo",
+          "kind": "A",
+          "value": "192.0.2.48",
+          "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+          "height": 125,
+          "control_outpoint": "750ea5781e5a3fbc15996ac6eb382a41042ad7b814129e630092c5177df0fc7d:0",
+          "sequence": 1,
+          "snapshot_digest": "167394c208c72870cb86658078ec559c8ec4f6d26789fe1ab973d5272b11fa43",
+          "not_after": 1020,
+          "ttl": 15,
+          "ns_source": "cache",
+          "sources": []
+        },
+        "requests": []
+      },
+      "refresh": {
+        "answer": {
+          "status": "record",
+          "name": "api.pay.mo",
+          "kind": "A",
+          "value": "192.0.2.49",
+          "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+          "height": 125,
+          "control_outpoint": "750ea5781e5a3fbc15996ac6eb382a41042ad7b814129e630092c5177df0fc7d:0",
+          "sequence": 2,
+          "snapshot_digest": "f511f86d8e2224a70c6bc44eee107a7ee418e627a1dd28d330a5126420bdfacc",
+          "not_after": 1020,
+          "ttl": 15,
+          "ns_source": "configured",
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "bytes": 2363,
+              "status": "verified",
+              "sequence": 2
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+            "request_bytes": 241,
+            "response_bytes": 2363,
+            "decoded_bytes": 5677
+          }
+        ]
+      },
+      "rollback": {
+        "answer": {
+          "status": "rollback",
+          "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+          "height": 125,
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "bytes": 2364,
+              "status": "verified",
+              "sequence": 1
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+            "request_bytes": 241,
+            "response_bytes": 2364,
+            "decoded_bytes": 5677
+          },
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+            "request_bytes": 241,
+            "response_bytes": 2364,
+            "decoded_bytes": 5677
+          }
+        ]
+      },
+      "conflict": {
+        "answer": {
+          "status": "conflict",
+          "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+          "height": 125,
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "bytes": 2362,
+              "status": "verified",
+              "sequence": 2
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+            "request_bytes": 241,
+            "response_bytes": 2362,
+            "decoded_bytes": 5677
+          }
+        ]
+      },
+      "conflicted_warm": {
+        "answer": {
+          "status": "conflict",
+          "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+          "height": 125,
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "bytes": 2362,
+              "status": "verified",
+              "sequence": 2
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173",
+            "request_bytes": 241,
+            "response_bytes": 2362,
+            "decoded_bytes": 5677
+          }
+        ]
+      },
+      "old_holder": {
+        "answer": {
+          "status": "evidence_unavailable",
+          "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+          "height": 126,
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "status": "verified",
+              "bytes": 92404
+            },
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "bytes": 2354,
+              "status": "unavailable",
+              "reason": "authorization signer is not the authenticated holder"
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "route",
+            "domain": "mo",
+            "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+            "request_bytes": 267,
+            "response_bytes": 92404,
+            "decoded_bytes": 107377
+          },
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+            "request_bytes": 241,
+            "response_bytes": 2354,
+            "decoded_bytes": 5644
+          }
+        ]
+      },
+      "missing_packet": {
+        "answer": {
+          "status": "evidence_unavailable",
+          "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+          "height": 126,
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "status": "unavailable",
+              "reason": "Overlay does not have evidence for the requested view and key"
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+            "request_bytes": 241,
+            "response_bytes": 7,
+            "decoded_bytes": 7
+          }
+        ]
+      },
+      "new_holder": {
+        "answer": {
+          "status": "record",
+          "name": "api.pay.mo",
+          "kind": "A",
+          "value": "192.0.2.50",
+          "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+          "height": 126,
+          "control_outpoint": "b4eb37d7a7105bcb36134da0791529b2a82c444be092d13f8f91773ae33e4856:0",
+          "sequence": 1,
+          "snapshot_digest": "60b47b126caef6991e24070e6c0faa70978914495909ef4aefe5a93255743ffc",
+          "not_after": 1020,
+          "ttl": 15,
+          "ns_source": "configured",
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "bytes": 2356,
+              "status": "verified",
+              "sequence": 1
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+            "request_bytes": 241,
+            "response_bytes": 2356,
+            "decoded_bytes": 5644
+          }
+        ]
+      },
+      "utc_deadline": {
+        "answer": {
+          "status": "evidence_unavailable",
+          "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+          "height": 126,
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "status": "verified",
+              "bytes": 92404
+            },
+            {
+              "origin": "https://old.yns.test",
+              "discovery": "configured",
+              "bytes": 2356,
+              "status": "unavailable",
+              "reason": "expired"
+            }
+          ]
+        },
+        "requests": [
+          {
+            "operation": "route",
+            "domain": "mo",
+            "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+            "request_bytes": 267,
+            "response_bytes": 92404,
+            "decoded_bytes": 107377
+          },
+          {
+            "operation": "record",
+            "domain": "pay.mo",
+            "target": "238caabcd68d18f6a683152813dbf14601b831491da512c7481cf7abb1d59cae",
+            "request_bytes": 241,
+            "response_bytes": 2356,
+            "decoded_bytes": 5644
+          }
+        ]
+      },
+      "parent_expiry": {
+        "answer": {
+          "name": "api.pay.mo",
+          "kind": "A",
+          "target": "6c559da029500052ff4ec40725d147c98106bd23884878edfd0e0ac112d4188c",
+          "height": 132,
+          "status": "expired",
+          "ttl": 0,
+          "ns_source": "configured",
+          "sources": [
+            {
+              "origin": "https://old.yns.test",
+              "status": "verified",
+              "bytes": 93475
+            }
+          ],
+          "control_outpoint": "b4eb37d7a7105bcb36134da0791529b2a82c444be092d13f8f91773ae33e4856:0"
+        },
+        "requests": [
+          {
+            "operation": "route",
+            "domain": "mo",
+            "target": "6c559da029500052ff4ec40725d147c98106bd23884878edfd0e0ac112d4188c",
+            "request_bytes": 267,
+            "response_bytes": 93475,
+            "decoded_bytes": 108040
+          }
+        ]
+      }
+    }
+  },
+  "accounting": [
+    "HTTP body sizes over loopback with an already approved branch and verifier.",
+    "The cold query fetches route and signed record; a same-view refresh fetches only the record.",
+    "Signed packet wire sizes can vary with the encoded signatures.",
+    "UTC values are fixed test inputs. H132 parent expiry is evaluated in the selected BSV view."
+  ]
+}

@@ -1,0 +1,19 @@
+[package]
+name = "namespace-app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+namespace-reference = { path = "../.." }
+mos-kernel = { path = "../../target/namespace-app/mos/rust/kernel" }
+mos-host-fs = { path = "../../target/namespace-app/mos/rust/drivers/host-fs" }
+anyhow = "1"
+bytes = "1"
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", features = ["macros", "rt", "net", "time"] }
+serde_json = "1"
+tempfile = "3"
+sha2 = "0.10"

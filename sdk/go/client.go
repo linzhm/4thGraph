@@ -97,20 +97,20 @@ func (c *Client) call(ctx context.Context, operation string, options any, argume
 	return json.Unmarshal(reply.Result, result)
 }
 
-func (c *Client) Lock(ctx context.Context, publicKey, profile string) (string, error) {
+func (c *Client) Lock(ctx context.Context, publicKey string, profile *string) (string, error) {
 	request := map[string]string{"publicKey": publicKey}
-	if profile != "" {
-		request["profile"] = profile
+	if profile != nil {
+		request["profile"] = *profile
 	}
 	var script string
 	err := c.call(ctx, "lock", request, nil, "", &script)
 	return script, err
 }
 
-func (c *Client) Recognize(ctx context.Context, script, publicKey string) (*Recognition, error) {
+func (c *Client) Recognize(ctx context.Context, script string, publicKey *string) (*Recognition, error) {
 	request := map[string]string{"script": script}
-	if publicKey != "" {
-		request["publicKey"] = publicKey
+	if publicKey != nil {
+		request["publicKey"] = *publicKey
 	}
 	var result *Recognition
 	err := c.call(ctx, "recognize", request, nil, "", &result)
@@ -135,6 +135,9 @@ func (c *Client) sign(ctx context.Context, options any, signer Signer) (string, 
 	var arguments []string
 	if err := c.call(ctx, "prepare", request, nil, "", &arguments); err != nil {
 		return "", err
+	}
+	if len(arguments) < 1 || len(arguments) > 2 {
+		return "", errors.New("invalid signing request arguments")
 	}
 	bytes := make([][]byte, len(arguments))
 	for index, argument := range arguments {
@@ -169,16 +172,16 @@ type Prevout struct {
 }
 
 type LockRequest struct {
-	PublicKey    string `json:"publicKey,omitempty"`
-	OwnerHash160 string `json:"ownerHash160,omitempty"`
-	OwnerSHA256  string `json:"ownerSha256,omitempty"`
-	ValueSats    string `json:"valueSats,omitempty"`
+	PublicKey    *string `json:"publicKey,omitempty"`
+	OwnerHash160 *string `json:"ownerHash160,omitempty"`
+	OwnerSHA256  *string `json:"ownerSha256,omitempty"`
+	ValueSats    *string `json:"valueSats,omitempty"`
 }
 
 type RecognizeRequest struct {
-	Script    string `json:"script"`
-	PublicKey string `json:"publicKey,omitempty"`
-	ValueSats string `json:"valueSats,omitempty"`
+	Script    string  `json:"script"`
+	PublicKey *string `json:"publicKey,omitempty"`
+	ValueSats *string `json:"valueSats,omitempty"`
 }
 
 type WalletRecognition struct {
@@ -235,11 +238,16 @@ type WalletSigner func(SigningRequest) ([]byte, error)
 
 type WalletClient struct {
 	bridge   *Client
-	template string
+	template *string
 }
 
-func NewWallet(project string, config Config, template string) *WalletClient {
-	return &WalletClient{bridge: New(project, config), template: template}
+func NewWallet(project string, config Config, template *string) *WalletClient {
+	wallet := &WalletClient{bridge: New(project, config)}
+	if template != nil {
+		value := *template
+		wallet.template = &value
+	}
+	return wallet
 }
 
 func (c *WalletClient) PrevoutFromFunding(ctx context.Context, funding string, vout uint32) (Prevout, error) {
@@ -255,7 +263,7 @@ func (c *WalletClient) PrevoutFromFunding(ctx context.Context, funding string, v
 func (c *WalletClient) CreateLock(ctx context.Context, request LockRequest) (string, error) {
 	options := struct {
 		LockRequest
-		Template string `json:"template,omitempty"`
+		Template *string `json:"template,omitempty"`
 	}{request, c.template}
 	var result string
 	err := c.bridge.call(ctx, "createLock", options, nil, "", &result)

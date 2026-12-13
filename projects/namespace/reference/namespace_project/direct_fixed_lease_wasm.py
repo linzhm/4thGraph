@@ -14,6 +14,7 @@ from .direct_fixed_source import RESERVE
 
 project_contract = load_fourthgraph("fourthgraph.workflow.project_contract")
 PATHS = {path: {"mode": SIGHASH, "signatures": 1, "script_code_offset": 132} for path in OPERATIONS}
+LEGACY_PATHS = {path: rule for path, rule in PATHS.items() if path != "release"}
 CONTEXT_DOMAIN = b"YNS/direct-lease-wasm/1\x00"
 
 
@@ -71,19 +72,22 @@ class DirectLeaseWasm:
         self.host = project_contract.ProjectContract(Path(manifest), digest)
         package = self.host.package
         if (package.get("profile") != "yns-direct-fixed-lease-experiment" or package.get("role") != "lease"
-                or package.get("paths") != PATHS):
+                or package.get("paths") not in (PATHS, LEGACY_PATHS)):
             raise ValueError("unexpected direct Lease project policy")
 
     def prepare_lease(self, policy, previous_raw, funding_raw, funding_vout, *, action, owner, zone, credits,
                       owner_public_key, min_fee_sats, max_fee_sats):
         """Freeze the same candidate and signer callbacks as the Python Lease builder."""
+        paths = self.host.package["paths"]
+        if action == "release" and action not in paths:
+            raise ValueError("approved Lease WASM package does not support RELEASE")
         reference = prepare_lease(
             policy, previous_raw, funding_raw, funding_vout, action=action, owner=owner, zone=zone, credits=credits,
             owner_public_key=owner_public_key, min_fee_sats=min_fee_sats, max_fee_sats=max_fee_sats,
         )
         manifest_policy = self.host.package["forth_inputs"].get("settlement_policy")
         expected_policy = {
-            "paths": PATHS, "lease_amount": RESERVE, "renewal_price": RENEWAL_PRICE,
+            "paths": paths, "lease_amount": RESERVE, "renewal_price": RENEWAL_PRICE,
             "renewal_credits": RENEWAL_CREDITS, "renewal_recipient": policy.prefix_payees[0].hex(),
             "max_credits": MAX_CREDITS, "max_raw_bytes": MAX_RAW_BYTES,
         }
