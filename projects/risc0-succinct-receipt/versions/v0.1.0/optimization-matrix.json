@@ -1,0 +1,844 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "c6ff33f4c55b82e45cfb8b0af22f4c1c44202cca",
+  "lock_input_boundary": "first challenge from the unchanged 2180-byte raw seal prefix",
+  "scriptnum_bounds_bytes": {
+    "ordinary_sbox": 29,
+    "sbox_after_deferred_external_layer": 34,
+    "external_layer": 5,
+    "internal_layer": 8
+  },
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "candidates": {
+    "00": {
+      "passes": [],
+      "status": "verified",
+      "attribution": {
+        "lock_bytes": 1979134,
+        "lock_sha256": "e96ac45bc2950a13f63fd2092cf100e4c31fcd4419e52a4922414071d0ebd0ed",
+        "permutation_count": 72,
+        "permutation_bytes": 26910,
+        "permutation_bytes_total": 1937520,
+        "permutations_in_each_root_fold": 31,
+        "root_fold_ranges": {
+          "code": {
+            "start": 218212,
+            "end": 1071332,
+            "bytes": 853120,
+            "sha256": "9d549207287c29c2b31a93c1d8640301e366add435b359ff7a86f2ece85d2409"
+          },
+          "data": {
+            "start": 1098666,
+            "end": 1951786,
+            "bytes": 853120,
+            "sha256": "9d549207287c29c2b31a93c1d8640301e366add435b359ff7a86f2ece85d2409"
+          }
+        },
+        "bytes_outside_both_root_folds": 272894,
+        "byte_roles": {
+          "other_opcodes": 349180,
+          "other_pushes": 352384,
+          "stack_opcodes": 610246,
+          "modulus_pushes": 349325,
+          "mod_opcodes": 68801,
+          "stack_index_pushes": 249198
+        }
+      },
+      "statements": [
+        {
+          "receipt": "demo.receipt",
+          "first_challenge_u32": 1034213469,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1979198,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1981449,
+          "peak_stack": {
+            "main_items": 70,
+            "alt_items": 27,
+            "combined_payload_bytes": 2422
+          }
+        },
+        {
+          "receipt": "test.receipt",
+          "first_challenge_u32": 32053389,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1979198,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1981449,
+          "peak_stack": {
+            "main_items": 70,
+            "alt_items": 27,
+            "combined_payload_bytes": 2422
+          }
+        }
+      ],
+      "bytes_saved": 0
+    },
+    "01": {
+      "passes": [
+        "cached_modulus"
+      ],
+      "status": "verified",
+      "attribution": {
+        "lock_bytes": 1848886,
+        "lock_sha256": "d41e62277b0acd29dd5d9eca644ead5aea349d83626d5f2c134dafea6bb1a5bb",
+        "permutation_count": 72,
+        "permutation_bytes": 25101,
+        "permutation_bytes_total": 1807272,
+        "permutations_in_each_root_fold": 31,
+        "root_fold_ranges": {
+          "code": {
+            "start": 203740,
+            "end": 1000781,
+            "bytes": 797041,
+            "sha256": "c0f6d0d8af4e931f22755cab2afa60df4dea8273ae534a84940eff01e16e6bc5"
+          },
+          "data": {
+            "start": 1026306,
+            "end": 1823347,
+            "bytes": 797041,
+            "sha256": "c0f6d0d8af4e931f22755cab2afa60df4dea8273ae534a84940eff01e16e6bc5"
+          }
+        },
+        "bytes_outside_both_root_folds": 254804,
+        "byte_roles": {
+          "other_opcodes": 349180,
+          "other_pushes": 352384,
+          "stack_opcodes": 681022,
+          "modulus_pushes": 13805,
+          "mod_opcodes": 68801,
+          "stack_index_pushes": 383694
+        },
+        "modulus_fetch_validation": {
+          "cache_boundary_bytes": 57,
+          "fetches_by_depth": {
+            "24": 21,
+            "25": 192,
+            "26": 504,
+            "29": 216
+          }
+        }
+      },
+      "statements": [
+        {
+          "receipt": "demo.receipt",
+          "first_challenge_u32": 1034213469,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1848950,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1851201,
+          "peak_stack": {
+            "main_items": 71,
+            "alt_items": 27,
+            "combined_payload_bytes": 2426
+          }
+        },
+        {
+          "receipt": "test.receipt",
+          "first_challenge_u32": 32053389,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1848950,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1851201,
+          "peak_stack": {
+            "main_items": 71,
+            "alt_items": 27,
+            "combined_payload_bytes": 2426
+          }
+        }
+      ],
+      "bytes_saved": 130248
+    },
+    "02": {
+      "passes": [
+        "deferred_external_reduction"
+      ],
+      "status": "verified",
+      "attribution": {
+        "lock_bytes": 1906558,
+        "lock_sha256": "7383187767eae5fdfd313c010033805787fb441ba024e4776d5fa8b64fb6fbb2",
+        "permutation_count": 72,
+        "permutation_bytes": 25902,
+        "permutation_bytes_total": 1864944,
+        "permutations_in_each_root_fold": 31,
+        "root_fold_ranges": {
+          "code": {
+            "start": 210148,
+            "end": 1032020,
+            "bytes": 821872,
+            "sha256": "03b222658cd15a4f80828ba843316f182a352be870db82c86d35dffd6c9c5ca7"
+          },
+          "data": {
+            "start": 1058346,
+            "end": 1880218,
+            "bytes": 821872,
+            "sha256": "03b222658cd15a4f80828ba843316f182a352be870db82c86d35dffd6c9c5ca7"
+          }
+        },
+        "bytes_outside_both_root_folds": 262814,
+        "byte_roles": {
+          "other_opcodes": 349180,
+          "other_pushes": 352384,
+          "stack_opcodes": 610246,
+          "modulus_pushes": 288845,
+          "mod_opcodes": 56705,
+          "stack_index_pushes": 249198
+        }
+      },
+      "statements": [
+        {
+          "receipt": "demo.receipt",
+          "first_challenge_u32": 1034213469,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1906622,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1908873,
+          "peak_stack": {
+            "main_items": 70,
+            "alt_items": 27,
+            "combined_payload_bytes": 2445
+          }
+        },
+        {
+          "receipt": "test.receipt",
+          "first_challenge_u32": 32053389,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1906622,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1908873,
+          "peak_stack": {
+            "main_items": 70,
+            "alt_items": 27,
+            "combined_payload_bytes": 2445
+          }
+        }
+      ],
+      "bytes_saved": 72576
+    },
+    "03": {
+      "passes": [
+        "cached_modulus",
+        "deferred_external_reduction"
+      ],
+      "status": "verified",
+      "attribution": {
+        "lock_bytes": 1800502,
+        "lock_sha256": "b7449c8dc2c75c0537db0dedb979ca1b155352e3b0d3684ac59502d5ecd20a24",
+        "permutation_count": 72,
+        "permutation_bytes": 24429,
+        "permutation_bytes_total": 1758888,
+        "permutations_in_each_root_fold": 31,
+        "root_fold_ranges": {
+          "code": {
+            "start": 198364,
+            "end": 974573,
+            "bytes": 776209,
+            "sha256": "7337c030fd196d3b37ac6bb23b4ccb98b8493a2604546b19b0403aaed73a392c"
+          },
+          "data": {
+            "start": 999426,
+            "end": 1775635,
+            "bytes": 776209,
+            "sha256": "7337c030fd196d3b37ac6bb23b4ccb98b8493a2604546b19b0403aaed73a392c"
+          }
+        },
+        "bytes_outside_both_root_folds": 248084,
+        "byte_roles": {
+          "other_opcodes": 349180,
+          "other_pushes": 352384,
+          "stack_opcodes": 668926,
+          "modulus_pushes": 13805,
+          "mod_opcodes": 56705,
+          "stack_index_pushes": 359502
+        }
+      },
+      "statements": [
+        {
+          "receipt": "demo.receipt",
+          "first_challenge_u32": 1034213469,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1800566,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1802817,
+          "peak_stack": {
+            "main_items": 71,
+            "alt_items": 27,
+            "combined_payload_bytes": 2449
+          }
+        },
+        {
+          "receipt": "test.receipt",
+          "first_challenge_u32": 32053389,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1800566,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1802817,
+          "peak_stack": {
+            "main_items": 71,
+            "alt_items": 27,
+            "combined_payload_bytes": 2449
+          }
+        }
+      ],
+      "bytes_saved": 178632
+    },
+    "04": {
+      "passes": [
+        "compact_m4_schedule"
+      ],
+      "status": "verified",
+      "attribution": {
+        "lock_bytes": 1901374,
+        "lock_sha256": "bb7f057f06b8879e0f90cb29bea6331f7278b61305eb29e6bc75617c7f1ba877",
+        "permutation_count": 72,
+        "permutation_bytes": 25830,
+        "permutation_bytes_total": 1859760,
+        "permutations_in_each_root_fold": 31,
+        "root_fold_ranges": {
+          "code": {
+            "start": 209572,
+            "end": 1029212,
+            "bytes": 819640,
+            "sha256": "a847f4a89d436b7297eb01761febdea802767d51518ad752e8a1c746f5783dc8"
+          },
+          "data": {
+            "start": 1055466,
+            "end": 1875106,
+            "bytes": 819640,
+            "sha256": "a847f4a89d436b7297eb01761febdea802767d51518ad752e8a1c746f5783dc8"
+          }
+        },
+        "bytes_outside_both_root_folds": 262094,
+        "byte_roles": {
+          "other_opcodes": 310300,
+          "other_pushes": 313504,
+          "stack_opcodes": 610246,
+          "modulus_pushes": 349325,
+          "mod_opcodes": 68801,
+          "stack_index_pushes": 249198
+        }
+      },
+      "statements": [
+        {
+          "receipt": "demo.receipt",
+          "first_challenge_u32": 1034213469,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1901438,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1903689,
+          "peak_stack": {
+            "main_items": 70,
+            "alt_items": 27,
+            "combined_payload_bytes": 2422
+          }
+        },
+        {
+          "receipt": "test.receipt",
+          "first_challenge_u32": 32053389,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1901438,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1903689,
+          "peak_stack": {
+            "main_items": 70,
+            "alt_items": 27,
+            "combined_payload_bytes": 2422
+          }
+        }
+      ],
+      "bytes_saved": 77760
+    },
+    "05": {
+      "passes": [
+        "cached_modulus",
+        "compact_m4_schedule"
+      ],
+      "status": "verified",
+      "attribution": {
+        "lock_bytes": 1771126,
+        "lock_sha256": "3c866a98fa99721337b59a29bcbd66abe025ed7f2815696f5a089729fee91d50",
+        "permutation_count": 72,
+        "permutation_bytes": 24021,
+        "permutation_bytes_total": 1729512,
+        "permutations_in_each_root_fold": 31,
+        "root_fold_ranges": {
+          "code": {
+            "start": 195100,
+            "end": 958661,
+            "bytes": 763561,
+            "sha256": "53774511b7d5835d264206ee76387a995b4ec205b8f87ba1e8b4628a2570b528"
+          },
+          "data": {
+            "start": 983106,
+            "end": 1746667,
+            "bytes": 763561,
+            "sha256": "53774511b7d5835d264206ee76387a995b4ec205b8f87ba1e8b4628a2570b528"
+          }
+        },
+        "bytes_outside_both_root_folds": 244004,
+        "byte_roles": {
+          "other_opcodes": 310300,
+          "other_pushes": 313504,
+          "stack_opcodes": 681022,
+          "modulus_pushes": 13805,
+          "mod_opcodes": 68801,
+          "stack_index_pushes": 383694
+        }
+      },
+      "statements": [
+        {
+          "receipt": "demo.receipt",
+          "first_challenge_u32": 1034213469,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1771190,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1773441,
+          "peak_stack": {
+            "main_items": 71,
+            "alt_items": 27,
+            "combined_payload_bytes": 2426
+          }
+        },
+        {
+          "receipt": "test.receipt",
+          "first_challenge_u32": 32053389,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1771190,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1773441,
+          "peak_stack": {
+            "main_items": 71,
+            "alt_items": 27,
+            "combined_payload_bytes": 2426
+          }
+        }
+      ],
+      "bytes_saved": 208008
+    },
+    "06": {
+      "passes": [
+        "deferred_external_reduction",
+        "compact_m4_schedule"
+      ],
+      "status": "verified",
+      "attribution": {
+        "lock_bytes": 1828798,
+        "lock_sha256": "1247660a48f84c47151961c07d6a5b658d5a89c1b27982b2258012a008f1aab4",
+        "permutation_count": 72,
+        "permutation_bytes": 24822,
+        "permutation_bytes_total": 1787184,
+        "permutations_in_each_root_fold": 31,
+        "root_fold_ranges": {
+          "code": {
+            "start": 201508,
+            "end": 989900,
+            "bytes": 788392,
+            "sha256": "a1ed8820b798d2f1490dddf3137eee5b90e9491383082ff86ce8545f06c75a85"
+          },
+          "data": {
+            "start": 1015146,
+            "end": 1803538,
+            "bytes": 788392,
+            "sha256": "a1ed8820b798d2f1490dddf3137eee5b90e9491383082ff86ce8545f06c75a85"
+          }
+        },
+        "bytes_outside_both_root_folds": 252014,
+        "byte_roles": {
+          "other_opcodes": 310300,
+          "other_pushes": 313504,
+          "stack_opcodes": 610246,
+          "modulus_pushes": 288845,
+          "mod_opcodes": 56705,
+          "stack_index_pushes": 249198
+        }
+      },
+      "statements": [
+        {
+          "receipt": "demo.receipt",
+          "first_challenge_u32": 1034213469,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1828862,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1831113,
+          "peak_stack": {
+            "main_items": 70,
+            "alt_items": 27,
+            "combined_payload_bytes": 2445
+          }
+        },
+        {
+          "receipt": "test.receipt",
+          "first_challenge_u32": 32053389,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1828862,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1831113,
+          "peak_stack": {
+            "main_items": 70,
+            "alt_items": 27,
+            "combined_payload_bytes": 2445
+          }
+        }
+      ],
+      "bytes_saved": 150336
+    },
+    "07": {
+      "passes": [
+        "cached_modulus",
+        "deferred_external_reduction",
+        "compact_m4_schedule"
+      ],
+      "status": "verified",
+      "attribution": {
+        "lock_bytes": 1722742,
+        "lock_sha256": "9c5cb1daf5d418e5619e076863f5ba88df2e981157ce3281476dade4b18c9bdf",
+        "permutation_count": 72,
+        "permutation_bytes": 23349,
+        "permutation_bytes_total": 1681128,
+        "permutations_in_each_root_fold": 31,
+        "root_fold_ranges": {
+          "code": {
+            "start": 189724,
+            "end": 932453,
+            "bytes": 742729,
+            "sha256": "0e90cb8dafb8a70ec24f2af43dbee1313a82fba6124439f9daa013e8eaaf084c"
+          },
+          "data": {
+            "start": 956226,
+            "end": 1698955,
+            "bytes": 742729,
+            "sha256": "0e90cb8dafb8a70ec24f2af43dbee1313a82fba6124439f9daa013e8eaaf084c"
+          }
+        },
+        "bytes_outside_both_root_folds": 237284,
+        "byte_roles": {
+          "other_opcodes": 310300,
+          "other_pushes": 313504,
+          "stack_opcodes": 668926,
+          "modulus_pushes": 13805,
+          "mod_opcodes": 56705,
+          "stack_index_pushes": 359502
+        }
+      },
+      "statements": [
+        {
+          "receipt": "demo.receipt",
+          "first_challenge_u32": 1034213469,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1722806,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1725057,
+          "peak_stack": {
+            "main_items": 71,
+            "alt_items": 27,
+            "combined_payload_bytes": 2449
+          }
+        },
+        {
+          "receipt": "test.receipt",
+          "first_challenge_u32": 32053389,
+          "witness_bytes": 2188,
+          "parent_tx_bytes": 1722806,
+          "spend_tx_bytes": 2251,
+          "total_tx_bytes": 1725057,
+          "peak_stack": {
+            "main_items": 71,
+            "alt_items": 27,
+            "combined_payload_bytes": 2449
+          }
+        }
+      ],
+      "bytes_saved": 256392
+    }
+  },
+  "resource_pareto_masks": [
+    "04",
+    "05",
+    "06",
+    "07"
+  ],
+  "interaction_bytes_vs_sum_of_single_passes": {
+    "03": -24192,
+    "05": 0,
+    "06": 0,
+    "07": -24192
+  },
+  "timings_ms": {
+    "samples_per_median": 3,
+    "sequence": [
+      [
+        [
+          "00",
+          "demo.receipt"
+        ],
+        [
+          "00",
+          "test.receipt"
+        ],
+        [
+          "01",
+          "demo.receipt"
+        ],
+        [
+          "01",
+          "test.receipt"
+        ],
+        [
+          "02",
+          "demo.receipt"
+        ],
+        [
+          "02",
+          "test.receipt"
+        ],
+        [
+          "03",
+          "demo.receipt"
+        ],
+        [
+          "03",
+          "test.receipt"
+        ],
+        [
+          "04",
+          "demo.receipt"
+        ],
+        [
+          "04",
+          "test.receipt"
+        ],
+        [
+          "05",
+          "demo.receipt"
+        ],
+        [
+          "05",
+          "test.receipt"
+        ],
+        [
+          "06",
+          "demo.receipt"
+        ],
+        [
+          "06",
+          "test.receipt"
+        ],
+        [
+          "07",
+          "demo.receipt"
+        ],
+        [
+          "07",
+          "test.receipt"
+        ]
+      ],
+      [
+        [
+          "02",
+          "demo.receipt"
+        ],
+        [
+          "01",
+          "test.receipt"
+        ],
+        [
+          "01",
+          "demo.receipt"
+        ],
+        [
+          "00",
+          "test.receipt"
+        ],
+        [
+          "00",
+          "demo.receipt"
+        ],
+        [
+          "07",
+          "test.receipt"
+        ],
+        [
+          "07",
+          "demo.receipt"
+        ],
+        [
+          "06",
+          "test.receipt"
+        ],
+        [
+          "06",
+          "demo.receipt"
+        ],
+        [
+          "05",
+          "test.receipt"
+        ],
+        [
+          "05",
+          "demo.receipt"
+        ],
+        [
+          "04",
+          "test.receipt"
+        ],
+        [
+          "04",
+          "demo.receipt"
+        ],
+        [
+          "03",
+          "test.receipt"
+        ],
+        [
+          "03",
+          "demo.receipt"
+        ],
+        [
+          "02",
+          "test.receipt"
+        ]
+      ],
+      [
+        [
+          "05",
+          "demo.receipt"
+        ],
+        [
+          "05",
+          "test.receipt"
+        ],
+        [
+          "06",
+          "demo.receipt"
+        ],
+        [
+          "06",
+          "test.receipt"
+        ],
+        [
+          "07",
+          "demo.receipt"
+        ],
+        [
+          "07",
+          "test.receipt"
+        ],
+        [
+          "00",
+          "demo.receipt"
+        ],
+        [
+          "00",
+          "test.receipt"
+        ],
+        [
+          "01",
+          "demo.receipt"
+        ],
+        [
+          "01",
+          "test.receipt"
+        ],
+        [
+          "02",
+          "demo.receipt"
+        ],
+        [
+          "02",
+          "test.receipt"
+        ],
+        [
+          "03",
+          "demo.receipt"
+        ],
+        [
+          "03",
+          "test.receipt"
+        ],
+        [
+          "04",
+          "demo.receipt"
+        ],
+        [
+          "04",
+          "test.receipt"
+        ]
+      ]
+    ],
+    "medians": {
+      "00/demo.receipt": {
+        "development_script_ms": 1297.189,
+        "chain_gang_input_ms": 71.17
+      },
+      "00/test.receipt": {
+        "development_script_ms": 1277.045,
+        "chain_gang_input_ms": 74.406
+      },
+      "01/demo.receipt": {
+        "development_script_ms": 1282.771,
+        "chain_gang_input_ms": 76.578
+      },
+      "01/test.receipt": {
+        "development_script_ms": 1284.065,
+        "chain_gang_input_ms": 75.208
+      },
+      "02/demo.receipt": {
+        "development_script_ms": 1226.158,
+        "chain_gang_input_ms": 70.744
+      },
+      "02/test.receipt": {
+        "development_script_ms": 1208.98,
+        "chain_gang_input_ms": 69.331
+      },
+      "03/demo.receipt": {
+        "development_script_ms": 1208.387,
+        "chain_gang_input_ms": 71.556
+      },
+      "03/test.receipt": {
+        "development_script_ms": 1212.16,
+        "chain_gang_input_ms": 71.222
+      },
+      "04/demo.receipt": {
+        "development_script_ms": 1106.121,
+        "chain_gang_input_ms": 66.349
+      },
+      "04/test.receipt": {
+        "development_script_ms": 1109.958,
+        "chain_gang_input_ms": 66.331
+      },
+      "05/demo.receipt": {
+        "development_script_ms": 1137.838,
+        "chain_gang_input_ms": 68.778
+      },
+      "05/test.receipt": {
+        "development_script_ms": 1135.16,
+        "chain_gang_input_ms": 68.978
+      },
+      "06/demo.receipt": {
+        "development_script_ms": 1081.406,
+        "chain_gang_input_ms": 65.641
+      },
+      "06/test.receipt": {
+        "development_script_ms": 1078.998,
+        "chain_gang_input_ms": 65.247
+      },
+      "07/demo.receipt": {
+        "development_script_ms": 1107.848,
+        "chain_gang_input_ms": 67.23
+      },
+      "07/test.receipt": {
+        "development_script_ms": 1111.212,
+        "chain_gang_input_ms": 67.486
+      }
+    },
+    "observed_pareto_masks": [
+      "04",
+      "05",
+      "06",
+      "07"
+    ]
+  }
+}

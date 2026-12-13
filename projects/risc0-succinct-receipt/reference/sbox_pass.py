@@ -128,18 +128,23 @@ def compile_pass():
     )
 
 
-def measure(lock, prefix, challenge, native, samples):
+def comparison_fixture(lock, prefix, challenge):
     unlock = push(challenge.to_bytes(4, "little")) + push(prefix)
+    parent = Transaction(
+        (Input(sha256(b"risc0 first challenge replay").digest(), 0),),
+        (Output(0, lock),),
+    )
+    spend = Transaction((Input(parent.txid_wire(), 0, unlock),), (Output(0, number(1)),))
+    return parent, spend, unlock
+
+
+def measure(lock, prefix, challenge, native, samples):
+    parent, spend, unlock = comparison_fixture(lock, prefix, challenge)
     ok, milliseconds = timed(lambda: local_verdict(lock, unlock), samples)
     if not ok:
         raise ValueError("Script output differs from the pinned SDK challenge")
     metrics = {"development_script_median_ms": round(milliseconds, 3)}
     if native:
-        parent = Transaction(
-            (Input(sha256(b"risc0 first challenge replay").digest(), 0),),
-            (Output(0, lock),),
-        )
-        spend = Transaction((Input(parent.txid_wire(), 0, unlock),), (Output(0, number(1)),))
         ok, milliseconds = timed(lambda: chain_verdict(spend, (parent,)), samples)
         if not ok:
             raise ValueError("independent chain-gang replay rejected the ordinary input")

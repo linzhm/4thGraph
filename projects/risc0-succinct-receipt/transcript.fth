@@ -18,10 +18,13 @@ REQUIRE ./forth/poseidon2-constants.fth
 
 ( The round sum satisfies 0 <= x <= 2p - 2. )
 ( The same x^7 addition chain needs at most 29 signed ScriptNum bytes. )
-: deferred-sbox ( -- script )
-    bsv-empty op-dup op-dup op-mul
+: append-sbox-power ( script -- script )
     op-dup op-dup op-mul
-    op-mul append-babybear-multiply ;
+    op-dup op-dup op-mul
+    op-mul op-mul ;
+
+: deferred-sbox ( -- script )
+    bsv-empty append-sbox-power append-babybear-reduce ;
 
 : append-round-sbox ( script cell script -- script )
     { code constant sbox -- }
@@ -40,16 +43,20 @@ REQUIRE ./forth/poseidon2-constants.fth
 ( External linear layer: M4 on six consecutive blocks, then add column sums. )
 : poseidon-m4 ( -- bytes ) bytes-hex 05070103040601010103050701010406 ;
 
-: append-m4-row ( script cell -- script )
-    { code row -- }
-    code op-0
+: append-m4-row ( script cell cell -- script )
+    { code row compact -- }
+    code compact 0= if op-0 then
     4 0 do
-        24 row 4 / 4 * i + - script-pick-depth
-        poseidon-m4 row 4 mod 4 * i + bytes-index bsv-num op-mul op-add
+        compact 0= i 0> or if 24 else 23 then
+        row 4 / 4 * i + - script-pick-depth
+        poseidon-m4 row 4 mod 4 * i + bytes-index
+        dup 1 = compact and if drop else bsv-num op-mul then
+        compact 0= i 0> or if op-add then
     loop op-toaltstack ;
 
-: append-m4 ( script -- script )
-    24 0 do 23 i - append-m4-row loop
+: append-m4 ( script cell -- script )
+    { code compact -- }
+    code 24 0 do 23 i - compact append-m4-row loop
     12 script-drop-pairs 24 script-restore-items ;
 
 : append-external-column-sum ( script cell -- script )
@@ -57,13 +64,14 @@ REQUIRE ./forth/poseidon2-constants.fth
     code op-0
     6 0 do 24 i 4 * - script-pick-depth op-add loop ;
 
-: append-external-layer ( script -- script )
-    append-m4
+: append-external-layer ( script script cell -- script )
+    { code reduce compact -- }
+    code compact append-m4
     4 0 do i append-external-column-sum loop
     24 0 do
         4 i + script-pick-depth
         4 23 i - 4 mod - script-pick-depth
-        op-add append-babybear-reduce op-toaltstack
+        op-add reduce bsv-cat-code op-toaltstack
     loop
     14 script-drop-pairs 24 script-restore-items ;
 
@@ -75,21 +83,57 @@ REQUIRE ./forth/poseidon2-constants.fth
     bsv-empty op-swap op-toaltstack 23 script-append-repeated
     23 script-restore-items ;
 
-: append-internal-layer ( script -- script )
-    op-0 24 0 do i 1 + script-pick-depth op-add loop
+: append-internal-layer ( script script -- script )
+    { code reduce -- }
+    code op-0 24 0 do i 1 + script-pick-depth op-add loop
     24 0 do
         i 1 + script-pick-depth
         poseidon-internal-diagonal 23 i - poseidon-u32-at bsv-num op-mul
-        op-over op-add append-babybear-reduce op-toaltstack
+        op-over op-add reduce bsv-cat-code op-toaltstack
     loop
     op-drop 12 script-drop-pairs 24 script-restore-items ;
 
+( Defer the external reduction only when the next round applies a full S-box. )
+: append-poseidon2-rounds ( script script script script script cell cell -- script )
+    { code full-sbox partial-sbox external-reduce internal-reduce defer-linear compact -- }
+    code defer-linear if bsv-empty else external-reduce then compact append-external-layer
+    4 0 do
+        i full-sbox append-full-sboxes
+        defer-linear i 3 < and if bsv-empty else external-reduce then compact append-external-layer
+    loop
+    21 0 do i partial-sbox append-partial-sbox internal-reduce append-internal-layer loop
+    8 4 do
+        i full-sbox append-full-sboxes
+        defer-linear i 7 < and if bsv-empty else external-reduce then compact append-external-layer
+    loop ;
+
 : poseidon2-permutation ( script -- script )
     { sbox -- }
-    bsv-empty append-external-layer
-    4 0 do i sbox append-full-sboxes append-external-layer loop
-    21 0 do i sbox append-partial-sbox append-internal-layer loop
-    8 4 do i sbox append-full-sboxes append-external-layer loop ;
+    bsv-empty sbox sbox bsv-empty append-babybear-reduce dup 0 0 append-poseidon2-rounds ;
+
+: append-cached-reduce ( script cell -- script )
+    script-pick-depth op-mod ;
+
+( Runtime stack at entry and exit: 24 field cells in state order. )
+( Insert p below the state and count cells above p at each reduction. )
+: cached-modulus-permutation-options ( cell cell -- script )
+    { defer-linear compact -- }
+    bsv-empty bsv-empty op-toaltstack 24 script-append-repeated
+    babybear-prime bsv-num 24 script-restore-items
+    bsv-empty append-sbox-power 25 append-cached-reduce
+    bsv-empty append-sbox-power 24 append-cached-reduce
+    bsv-empty 29 append-cached-reduce
+    bsv-empty 26 append-cached-reduce
+    defer-linear compact append-poseidon2-rounds
+    24 bsv-num op-roll op-drop ;
+
+: cached-modulus-permutation ( -- script )
+    0 0 cached-modulus-permutation-options ;
+
+: deferred-permutation-options ( cell cell -- script )
+    { defer-linear compact -- }
+    bsv-empty deferred-sbox dup bsv-empty append-babybear-reduce dup
+    defer-linear compact append-poseidon2-rounds ;
 
 : append-from-montgomery ( script -- script )
     943718400 bsv-num append-babybear-multiply ;

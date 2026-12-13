@@ -27,6 +27,10 @@ entry_points:
     description:
       en: Compare the first challenge using the smaller Script with deferred S-box reduction.
       zh-CN: 用延后 S-box 取模的较小 Script 比较首个 challenge。
+  - name: check-first-transcript-challenge-matrix
+    description:
+      en: Compile the second-pass combinations from a one-byte optimization mask.
+      zh-CN: 根据一个字节的优化掩码编译第二轮组合。
 setup:
   en:
     - Use Rust 1.94.1 and Python 3.11 or later from the repository root. Receipt replay uses the archived fixtures and the checked-in Cargo lockfile.
@@ -44,8 +48,10 @@ sections:
       - The 132-byte prefixes of both receipts produce the official Poseidon2 commitment in Script. [Commitment replay](versions/v0.1.0/transcript-measurements.json)
       - Script and the pinned SDK agree on the first Fiat–Shamir challenge of both receipts. [Challenge replay](versions/v0.1.0/first-challenge-measurements.json)
       - One S-box pass reduces the first-challenge lock by 368,064 bytes across the same two fixtures. [Byte attribution and replay](versions/v0.1.0/sbox-pass-measurements.json)
+      - The eight-way second-pass matrix reaches 1,722,742 lock bytes with both original receipts and unchanged witness framing. [Second-pass matrix](versions/v0.1.0/optimization-matrix.json)
     zh-CN:
       - 两份中立收据均通过宿主验证，各自的完整声明绑定 Script 均通过 chain-gang 离线复放。每次复放的锁脚本为 738 字节，见证为 135 字节。[夹具](versions/v0.1.0/statements.json) · [实测](versions/v0.1.0/measurements.json)
       - 用两份收据的 132 字节前缀在 Script 中复现官方 Poseidon2 承诺。[承诺复放](versions/v0.1.0/transcript-measurements.json)
       - 两份收据的首个 Fiat–Shamir challenge 在 Script 和固定 SDK 中一致。[首个 challenge 回放](versions/v0.1.0/first-challenge-measurements.json)
       - 首轮 S-box 优化在同两份夹具上将首个 challenge 的锁缩小 368,064 字节。[字节归因和复放](versions/v0.1.0/sbox-pass-measurements.json)
+      - 第二轮八种组合中最小的锁为 1,722,742 字节，使用原两份收据和相同见证编码。[第二轮矩阵](versions/v0.1.0/optimization-matrix.json)

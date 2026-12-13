@@ -17,6 +17,7 @@ Verify a pinned Poseidon2 STARK receipt on the host and replay the receipt's pub
 | `transcript-commitment` | Compute the first receipt-specific Poseidon2 transcript digest from the 132-byte seal prefix in Script. |
 | `first-transcript-challenge` | Absorb the globals digest and both computed trace roots, then derive the first official mix element in Script. |
 | `check-first-transcript-challenge-deferred` | Compare the first challenge using the smaller Script with deferred S-box reduction. |
+| `check-first-transcript-challenge-matrix` | Compile the second-pass combinations from a one-byte optimization mask. |
 
 ## Algorithm and execution
 
@@ -38,3 +39,5 @@ The 132-byte prefixes of both receipts produce the official Poseidon2 commitment
 Script and the pinned SDK agree on the first Fiat–Shamir challenge of both receipts. [Challenge replay](versions/v0.1.0/first-challenge-measurements.json)
 
 One S-box pass reduces the first-challenge lock by 368,064 bytes across the same two fixtures. [Byte attribution and replay](versions/v0.1.0/sbox-pass-measurements.json)
+
+The eight-way second-pass matrix reaches 1,722,742 lock bytes with both original receipts and unchanged witness framing. [Second-pass matrix](versions/v0.1.0/optimization-matrix.json)

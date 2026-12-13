@@ -12,7 +12,8 @@
     "measurements.json",
     "transcript-measurements.json",
     "first-challenge-measurements.json",
-    "sbox-pass-measurements.json"
+    "sbox-pass-measurements.json",
+    "optimization-matrix.json"
   ],
   "integration": "docs/spec.en.md",
   "build": "cargo build --locked --jobs 2 --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target",

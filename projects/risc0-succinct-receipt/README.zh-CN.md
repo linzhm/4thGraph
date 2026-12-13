@@ -17,6 +17,7 @@
 | `transcript-commitment` | 在 Script 中从 132 字节密封前缀计算收据的首个 Poseidon2 transcript 摘要。 |
 | `first-transcript-challenge` | 在 Script 中吸收全局量摘要和重算的两个轨迹根，再推导官方 mix 的第一个元素。 |
 | `check-first-transcript-challenge-deferred` | 用延后 S-box 取模的较小 Script 比较首个 challenge。 |
+| `check-first-transcript-challenge-matrix` | 根据一个字节的优化掩码编译第二轮组合。 |
 
 ## 算法与执行
 
@@ -38,3 +39,5 @@ PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --b
 两份收据的首个 Fiat–Shamir challenge 在 Script 和固定 SDK 中一致。[首个 challenge 回放](versions/v0.1.0/first-challenge-measurements.json)
 
 首轮 S-box 优化在同两份夹具上将首个 challenge 的锁缩小 368,064 字节。[字节归因和复放](versions/v0.1.0/sbox-pass-measurements.json)
+
+第二轮八种组合中最小的锁为 1,722,742 字节，使用原两份收据和相同见证编码。[第二轮矩阵](versions/v0.1.0/optimization-matrix.json)

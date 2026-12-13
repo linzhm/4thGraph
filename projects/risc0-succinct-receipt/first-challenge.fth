@@ -79,9 +79,15 @@ REQUIRE ./transcript.fth
 : first-transcript-challenge-deferred ( -- script )
     bsv-empty deferred-sbox poseidon2-permutation append-first-transcript-challenge ;
 
+: first-transcript-challenge-cached-modulus ( -- script )
+    bsv-empty cached-modulus-permutation append-first-transcript-challenge ;
+
 ( Runtime stack: expected-challenge raw-seal-through-data-top-row -- true. )
 : check-first-transcript-challenge ( -- script )
     first-transcript-challenge op-equal ;
 
 : check-first-transcript-challenge-deferred ( -- script )
     first-transcript-challenge-deferred op-equal ;
+
+: check-first-transcript-challenge-cached-modulus ( -- script )
+    first-transcript-challenge-cached-modulus op-equal ;

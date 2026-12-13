@@ -128,3 +128,21 @@ PYTHONPATH=src:. python3 "$project/reference/sbox_pass.py" \
 ```
 
 The comparison reports the median of three runs per receipt and variant, and the peak stack in a separate instrumented development run. Chain-gang runs in memory on zero-valued synthetic inputs. Node policy and the rest of the verifier remain outside the comparison.
+
+### Compare the second-pass matrix
+
+The only comparison baseline is the 1,979,134-byte first-pass artifact from `c6ff33f4`. Its earlier deferred S-box stays active in all eight variants. [first-challenge-matrix.fth](../first-challenge-matrix.fth) takes a one-byte `optimization-mask`. Use 00 for the baseline, 01 for the modulus cache, 02 for deferred external reductions, 04 for the compact M4 schedule, or the bitwise union for a combination.
+
+- The modulus cache installs BabyBear `p` below 24 state cells. Its depth before each reduction is 24 after replacing cell 0 in a partial S-box, 25 for a full S-box result over the old state, 26 for an internal row with its sum, and 29 for an external row with four column sums. The cache is removed at exit. The cache-only permutation substitutes three-byte depth pushes and picks for five-byte literals at 933 reductions, less 57 bytes of cache setup and teardown. Reversing those substitutions gives the baseline permutation byte for byte.
+- Deferred external reduction applies to the seven external layers immediately followed by a full S-box. Every cell is reduced by that S-box before the next linear layer. The biggest external representative is `112(p - 1)`. Adding a round constant puts at most `113(p - 1)` into the seventh power, whose encoded ScriptNum is at most 34 bytes. The external layers before the partial-round chain and at output still reduce their cells. The internal row sum plus weighted cell fits in eight bytes. These bounds use the existing arithmetic rules.
+- The compact M4 schedule starts each row with its first product and copies the selected cell for unit coefficients. This removes the push of an initial zero and the addition to zero, and removes multiplication by one. The matrix coefficients, row order and output values are identical.
+
+Two workers compile and check candidates in distinct directories. Each comparison uses both original receipts, reconstructs both Merkle roots from the seal, and checks the first challenge against the existing pinned SDK. The benchmark starts after those workers exit and uses three serialized, interleaved repetitions per receipt and variant. Chain-gang uses zero-valued synthetic transactions in memory. The archive records all variants, their arithmetic bounds, peak stacks, serialized sizes, medians and non-dominated masks. [Matrix evidence](../versions/v0.1.0/optimization-matrix.json)
+
+```sh
+PYTHONPATH=src:. python3 "$project/reference/optimization_matrix.py" \
+  --binary "$out/target/debug/risc0-transcript-reference" \
+  --work-dir "$out/pass2-matrix" --jobs 2 --native --check
+```
+
+All eight masks passed. The recorded size, stack and latency frontier is 04, 05, 06 and 07. Modulus caching and linear deferral overlap by 24,192 bytes because a deferred external normalization leaves no modulus fetch to optimize. The smallest lock is **1,722,742 bytes**. It is still 796,339 bytes larger than the 926,403-byte lock previously rejected by default policy in the repository's separate BSV Node 1.2.3 replay. That historical size is a reference point for the remaining gap. The current slice has offline evidence only. [Recorded default-policy rejection](../../../docs/chronicle-regression.md#ml-dsa-44)
