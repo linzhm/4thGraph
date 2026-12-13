@@ -10,7 +10,7 @@ from ._origin import load_fourthgraph
 
 artifacts = load_fourthgraph("fourthgraph.bsv.artifacts")
 transaction = load_fourthgraph("fourthgraph.bsv.transaction")
-project_contract = load_fourthgraph("fourthgraph.workflow.project_contract")
+project_contract = load_fourthgraph("fourthgraph.workflow.public_contract")
 
 ProjectContract = project_contract.ProjectContract
 ContractError = project_contract.ContractError

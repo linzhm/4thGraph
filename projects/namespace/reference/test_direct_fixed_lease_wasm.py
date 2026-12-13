@@ -125,6 +125,20 @@ class DirectLeaseWasmTest(unittest.TestCase):
                 self.assertEqual((actual.round_id, actual.owner, actual.zone, actual.credits),
                                  (round_id, destination, next_zone, credits))
 
+    def test_unsigned_release(self):
+        policy, previous, funding, owner, zone = self._fixture()
+        inputs = (policy, previous.serialize(), funding.serialize(), 1)
+        fields = dict(action="release", owner=owner, zone=zone, credits=TERM_FIXTURE,
+                      owner_public_key=_key(6)[1], min_fee_sats=5_000, max_fee_sats=5_000)
+        prepared = self.wasm.prepare_lease(*inputs, **fields)
+        reference = prepare_lease(*inputs, **fields)
+        self.assertEqual(prepared.transaction.serialize(), reference.transaction.serialize())
+        self.assertEqual(prepared.transaction.outputs, (free_output(policy),))
+        self.assertEqual(prepared.fee_sats, 5_000)
+        self.assertEqual(prepared.owner_digest, reference.owner_digest)
+        self.assertEqual(prepared.funding_digest, reference.funding_digest)
+        self.assertTrue(all(not item.script for item in prepared.transaction.inputs))
+
     def test_release_returns_only_the_committed_free_and_preserves_intent_fields(self):
         policy, previous, funding, owner, zone = self._fixture()
         signed = self._parity(policy, previous, funding, 1, action="release",

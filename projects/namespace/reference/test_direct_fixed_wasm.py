@@ -11,7 +11,7 @@ from namespace_project.direct_fixed_delivery import free_output, prepare_open, p
 from namespace_project.direct_fixed_source import compile_source
 from namespace_project.direct_fixed_wasm import DirectAuctionWasm
 from verify_direct_fixed_bid_node import load_fixture, PROFILE
-from fourthgraph.workflow.project_contract import wire_tx
+from fourthgraph.workflow.public_contract import wire_tx
 
 
 class DirectAuctionWasmTest(unittest.TestCase):

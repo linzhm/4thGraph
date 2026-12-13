@@ -57,16 +57,20 @@ domains, proof image identifiers, Python imports and environment variables
 remain pinned. The five-file source preview still describes the earlier
 snapshot. It does not ship this integration.
 
-The shared dev host uses an earlier contract ABI. For the direct-pay
-tests run the following from the repository root with full history
-including main at `5155f462`, Go, Node, uv and the pinned packager.
-The helper checks out the matching host in a disposable local clone and
-overlays only the committed Namespace directory. It leaves the shared
-runtime and working tree unchanged. The optional node test stays disabled.
+Namespace imports `fourthgraph.workflow.public_contract` from this checkout.
+The Python and WASI host files match the public ABI in packager commit
+`5ab83547dbf0ff930943b916a921c0287ef5837a`. Other dev consumers keep
+their existing module. There is no ABI retry. Keep that Git object available
+for the isolated builder, which compiles the current contract sources.
+Run from the root with Go, Node, uv and Rust. The first test prepares
+an unsigned owner RELEASE and compares its sole Free output, fee and
+digests with the reference. It does not sign or establish node acceptance.
 
 ```sh
+PYTHONPATH=src:projects/namespace/reference \
 uv run --no-project --python 3.13 --with-requirements tools/requirements-chronicle.txt \
-  --with cryptography==50.0.0 --with ecdsa==0.19.1 sh projects/namespace/reference/check_dev_host.sh
+  --with cryptography==50.0.0 --with ecdsa==0.19.1 python -m unittest \
+  test_direct_fixed_lease_wasm.DirectLeaseWasmTest.test_unsigned_release
 cd projects/namespace/resolver
 cargo test --locked --lib
 cargo build --locked

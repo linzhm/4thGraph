@@ -12,7 +12,7 @@ from .direct_fixed_lease import MAX_CREDITS, OPERATIONS, RENEWAL_CREDITS, RENEWA
 from .direct_fixed_source import RESERVE
 
 
-project_contract = load_fourthgraph("fourthgraph.workflow.project_contract")
+project_contract = load_fourthgraph("fourthgraph.workflow.public_contract")
 PATHS = {path: {"mode": SIGHASH, "signatures": 1, "script_code_offset": 132} for path in OPERATIONS}
 LEGACY_PATHS = {path: rule for path, rule in PATHS.items() if path != "release"}
 CONTEXT_DOMAIN = b"YNS/direct-lease-wasm/1\x00"
