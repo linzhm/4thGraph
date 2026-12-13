@@ -175,8 +175,7 @@ The original Halo2 locks and unlocks match their previously recorded
 SHA-256 fingerprints. The template changes the synthetic parent and
 spend to use 2,000,000 sat and a 609 sat fee. Each lock, unlock, parent
 and spend is 446,758, 1,155, 446,822 and 1,218 bytes, respectively.
-The full-input replay covers raw Script. ABI v1 assembly for Pasta is
-still unsupported.
+This comparison uses the original raw Script build.
 
 At each era, both Chain-gang versions and the local evaluator accepted
 three matching cases and rejected three cross-statement cases. The
@@ -185,6 +184,47 @@ item and 1,028 simultaneous items. Chain-gang timings are five interleaved
 serial subprocess samples per case, including CLI startup and JSON I/O.
 The replay uses supplied synthetic prevouts and measures no node admission
 or inclusion. [Request fingerprints and engine receipts](../versions/unreleased-shared-replay.json)
+
+### Project-contract ABI v1
+
+The package builder produces one locally approved, fixed-output WASI
+package for each of the public statements 9 and 16. Its descriptor pins the
+canonical 32-byte little-endian public scalar, parameters, verification key
+and exact lock. Each constructor uses the original Forth/Script build and
+has zero mutable template slots. Recognition returns that scalar for the
+approved lock. The unsigned `verify` path prepares against the actual
+parent and candidate and assembles one 1,152-byte packet into the canonical
+data push. Full proof checking and public-statement binding take place in
+the complete Script. [Project-contract ABI](../../../docs/project-contracts.md)
+
+Use the same pinned shared checkout and cache as above, with Go supporting
+`go:wasmexport` and Node.js with WASI. Choose a fresh output directory.
+
+```sh
+out="$PWD/workspace/halo2-abi-replay"
+PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
+  --with-requirements "$shared/tools/requirements-verifier-replay.txt" python \
+  projects/halo2-pasta-ipa/reference/abi_matrix.py --shared-root "$shared" --output "$out"
+```
+
+The matrix invokes `project-contract build-script-sig` and
+`verify-script-sig` for all six combinations. It also constructs both
+locks through WASI, checks recognition and checks that each package
+rejects the other valid statement's lock. All six assembled unlocks are
+byte-identical to the original witness pushes. The complete local Script
+and Chain-gang 0.14.0 each accept the three matching cases and reject the
+three ordinary cross-statement cases at the shared Genesis and Chronicle
+heights. The lock remains 446,758 B and the serialized unlock 1,155 B.
+Each host WASM module measured 5,194,114 B with Go 1.27.4.
+[Matrix code](../reference/abi_matrix.py) · [Acceptance receipt](../versions/unreleased-abi-v1.json)
+
+A standalone package for one statement can be built with
+`PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/contract_package.py --public 9 --output workspace/halo2-package-9`.
+This produces a test-only manifest and prints its SHA-256 for explicit local
+approval. For a funded node replay, the shared isolated regtest fixture must
+supply confirmed, unspent outputs containing these exact two Halo2 locks.
+Those outpoints and their outputs must be read back before constructing
+the candidates. [Shared funded fixture plan](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#funded-default-regtest-plan)
 
 ## Acceptance and limits
 
@@ -258,7 +298,3 @@ regtest snapshot with funded synthetic outputs under the applicable era,
 and an ordinary fee-paying spend using the same lock and proof. A
 mainnet-policy conclusion would require separate evidence.
 [Node RPC responses and settings](../versions/unreleased-bsv-node-1.2.3.json) · [Regtest activation parameters](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/chainparams.cpp)
-
-The current proof build emits raw Script. Project-contract ABI v1 assembly
-requires a Pasta verifier-package route. The pinned 4thGraph base exposes a
-source linker for BLS12-381. [ABI issue](https://github.com/linzhm/4thGraph/issues/205)

@@ -190,7 +190,10 @@ def run_matrix(directory, *, chain_gang):
             "live_replay_in_this_matrix": "not_run",
             "recorded_evidence": json.loads((EVIDENCE / "unreleased-bsv-node-1.2.3.json").read_text(encoding="utf-8")),
         },
-        "project_contract_abi": "unsupported",
+        "project_contract_abi": {
+            "live_replay_in_this_matrix": "not_run",
+            "recorded_v1_evidence": "versions/unreleased-abi-v1.json",
+        },
     }
 
 

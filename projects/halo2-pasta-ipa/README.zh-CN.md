@@ -14,6 +14,7 @@
 | --- | --- |
 | `reference/verify.py` | 在宿主验证原始证明、复放完整锁定脚本，或构建绑定公开声明的锁和见证。 |
 | `reference/matrix.py` | 用同一固定验证密钥检查两条公开声明，覆盖构建和验证入口及完整输入复放。 |
+| `reference/contract_package.py` | 为公开量 9 或 16 构建仅用于测试的 project-contract ABI v1 包。 |
 | `verifier.fth` | 使用可复用的 Pallas 点运算和 BLAKE2b 字运算组装证明锁。 |
 
 ## 算法与执行

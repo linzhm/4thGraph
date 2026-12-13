@@ -14,6 +14,7 @@ Verify an original Zcash Halo2 proof for a one-row public square relation in BSV
 | --- | --- |
 | `reference/verify.py` | Verify a raw proof on the host, replay the complete lock, or build a statement-specific lock and witness. |
 | `reference/matrix.py` | Exercise the build and verify CLI and replay complete inputs for two public values under one fixed VK. |
+| `reference/contract_package.py` | Build the test-only project-contract ABI v1 package for public value 9 or 16. |
 | `verifier.fth` | Assemble the proof lock with reusable Pallas point kernels and BLAKE2b word operations. |
 
 ## Algorithm and execution

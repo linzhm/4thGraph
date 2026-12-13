@@ -15,6 +15,10 @@ entry_points:
     description:
       en: Exercise the build and verify CLI and replay complete inputs for two public values under one fixed VK.
       zh-CN: 用同一固定验证密钥检查两条公开声明，覆盖构建和验证入口及完整输入复放。
+  - name: reference/contract_package.py
+    description:
+      en: Build the test-only project-contract ABI v1 package for public value 9 or 16.
+      zh-CN: 为公开量 9 或 16 构建仅用于测试的 project-contract ABI v1 包。
   - name: verifier.fth
     description:
       en: Assemble the proof lock with reusable Pallas point kernels and BLAKE2b word operations.

@@ -139,14 +139,43 @@ PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
 为 200。另做 Chronicle 对照，仅将离线激活高度设为 119。原 Halo2 锁和解锁的
 SHA-256 指纹全部吻合。共享模板构造的合成前序输出为 2,000,000 sat，花费手续费
 为 609 sat。每份锁、解锁、合成前序交易和花费交易分别为 446,758、1,155、
-446,822 和 1,218 字节。完整输入复放使用原始 Script。当前 Pasta 配置尚无 ABI v1
-组装入口。
+446,822 和 1,218 字节。此轮对照使用原始 Script 构建。
 
 两种时代中，两个 Chain-gang 版本和本地解释器均接受三项匹配、拒绝三项跨声明组合。
 匹配用例的本地解释器主栈峰值 1,027 项，备用栈 1 项，同时合计峰值 1,028 项。
 每种 Chain-gang 每个用例串行交错测量五次，耗时含子进程启动和 JSON 读写。
 该复放使用传入的合成前序输出，节点入池及入块未测。
 [请求指纹与引擎回执](../versions/unreleased-shared-replay.json)
+
+### Project-contract ABI v1
+
+构建器为公开声明 9 和 16 各生成一个可本地批准的固定输出 WASI 包。模板描述固定
+32 字节小端公开标量、参数、验证密钥及完整锁。构造入口使用原 Forth/Script 构建，
+没有可变模板字段。识别入口为通过批准的锁返回对应公开标量。无签名的 `verify`
+路径按实际前序输出与候选交易准备数据，把一个 1,152 字节见证包组装成规范推入。
+完整证明验证与公开声明绑定仍由完整 Script 执行。[Project-contract ABI](../../../docs/project-contracts.zh-CN.md)
+
+沿用上节固定的共享工作树和依赖缓存，使用支持 `go:wasmexport` 的 Go 与支持 WASI
+的 Node.js。选用新的输出目录。
+
+```sh
+out="$PWD/workspace/halo2-abi-replay"
+PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
+  --with-requirements "$shared/tools/requirements-verifier-replay.txt" python \
+  projects/halo2-pasta-ipa/reference/abi_matrix.py --shared-root "$shared" --output "$out"
+```
+
+矩阵对六组组合调用 `project-contract build-script-sig` 和 `verify-script-sig`。
+它还通过 WASI 构造两个锁，检查识别结果并确认两个包各自拒绝另一条有效声明的锁。
+六组组装后的解锁脚本均与原见证推入逐字节一致。完整本地 Script 和 Chain-gang
+0.14.0 在共享 Genesis 与 Chronicle 高度下各接受三项匹配、拒绝三项跨声明组合。
+锁定脚本仍为 446,758 B，序列化解锁为 1,155 B。用 Go 1.27.4 实测每个宿主
+WASM 模块为 5,194,114 B。[矩阵代码](../reference/abi_matrix.py) · [验收回执](../versions/unreleased-abi-v1.json)
+
+可单独运行 `PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/contract_package.py --public 9 --output workspace/halo2-package-9`
+生成测试包。命令输出清单的 SHA-256 供本地显式批准。节点验收需要共享的隔离 regtest
+夹具提供两项已确认、未花费且包含这两个精确 Halo2 锁的输出。构建候选花费前需回读
+outpoint 和输出内容。[共享已注资夹具计划](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#funded-default-regtest-plan)
 
 ## 验收与限制
 
@@ -208,6 +237,3 @@ normal，源码将单项批次派给同步验证，关闭计时取消。不能�
 激活高度 10,000 和 15,000。后续验收需要已有、合法、隔离的 regtest 快照，
 其中适用时代已有合成资金输出，再用同一锁和证明构造按默认费率付费的普通花费。
 主网策略需另行取证。[节点 RPC 原始结果与设置](../versions/unreleased-bsv-node-1.2.3.json) · [regtest 激活参数](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/chainparams.cpp)
-
-当前构建输出原始 Script。通过 project-contract ABI v1 组装仍需 Pasta verifier package 接入。
-固定的 4thGraph 基线提供 BLS12-381 的源码链接入口。[ABI issue](https://github.com/linzhm/4thGraph/issues/205)
