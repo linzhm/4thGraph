@@ -4,6 +4,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 
 from fourthgraph.bsv.script import push, script_operations
@@ -12,13 +13,13 @@ from fourthgraph.bsv.transaction import Transaction
 from fourthgraph.compiler.verifier_link import Groth16Link
 from fourthgraph.verification.bls12381.field import R
 from fourthgraph.verification.bls12381.verifier import (
-    fold_msm, input_sources, public_packet, public_signals, read_key, read_proof,
+    fold_msm, public_packet, public_signals, read_key, read_proof,
 )
-from fourthgraph.workflow.project_contract import ProjectContract, checked_file
+from fourthgraph.workflow.project_contract import checked_file
 
 from four_input_package import (
     AFFINE_BYTES, CONTEXT, FIELD_BYTES, FIXTURE, PROJECT, PROOF_BYTES, PUBLIC_BYTES,
-    SOURCES, TEST_LOCK_SHA256, TEST_VK_SHA256, assemble, describe, replay, require, write,
+    TEST_VK_SHA256, assemble, open_approved_package, replay, require, write,
 )
 
 BASELINE = PROJECT / "reference/evidence/four-input-v1/four-input-v1-replay.json"
@@ -46,9 +47,8 @@ def check_scalars(sources):
         expect_rejection("noncanonical", public_signals, json.dumps([value]))
 
 
-def check_key_pin(directory, output, descriptor):
+def check_key_pin(directory, output):
     config_path = directory / "source/link.json"
-    require(describe(config_path)["sha256"] == descriptor["configuration_sha256"], "Forth link pin differs")
     config = json.loads(config_path.read_bytes())
     with TemporaryDirectory(dir=output) as work:
         wrong_pin = Path(work) / "link.json"
@@ -85,27 +85,21 @@ def check_round_trip(directory, host, sources, row, case):
     return parent, draft, packet, signals
 
 
-def check_package(directory, output):
+def check_package(build_dir, replay_dir, output, approved_sha256):
     baseline = json.loads(BASELINE.read_bytes())
-    manifest = directory / "package/manifest.json"
-    host = ProjectContract(manifest, baseline["package_manifest_sha256"])
-    descriptor = json.loads(checked_file(manifest.parent, host.package["template"]).read_bytes())
-    key_file = FIXTURE / "verification-key.json"
-    require(
-        describe(key_file)["sha256"] == descriptor["verification_key_sha256"] == TEST_VK_SHA256
-        and descriptor["public_inputs"] == SOURCES and descriptor["script_sha256"] == TEST_LOCK_SHA256,
-        "the approved descriptor differs from the fixed key, public slots or lock",
-    )
-    sources = input_sources(json.dumps(SOURCES))
-    key = read_key(key_file.read_bytes())
+    host, linked, _ = open_approved_package(build_dir, approved_sha256)
+    bundle = build_dir / "package"
+    sources = linked.inputs
+    key = read_key((FIXTURE / "verification-key.json").read_bytes())
+    output.mkdir(parents=True)
     check_scalars(sources)
-    check_key_pin(directory, output, descriptor)
-    profile = baseline["profile"] + "@" + baseline["template_version"]
+    check_key_pin(build_dir, output)
+    profile = host.package["profile"] + "@" + host.package["template_version"]
     wrong_profile = host.call("build_script_pubkey", {"template": profile + "-other", "params": {}})
     require(wrong_profile["status"] == "UnknownTemplate", "WASM accepted an unapproved template ID")
 
-    cases = json.loads(checked_file(manifest.parent, host.package["fixtures"]).read_bytes())
-    first, _ = [check_round_trip(directory, host, sources, row, case)
+    cases = json.loads(checked_file(bundle, host.package["fixtures"]).read_bytes())
+    first, _ = [check_round_trip(replay_dir, host, sources, row, case)
                 for row, case in zip(baseline["spends"], cases, strict=True)]
     parent, draft, packet, signals = first
     public = public_packet(sources, signals)
@@ -147,16 +141,18 @@ def check_package(directory, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-dir", type=Path, required=True)
+    parser.add_argument("--approved-sha256", required=True)
     parser.add_argument("--replay-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        args.output.mkdir()
-        report = check_package(args.replay_dir.resolve(), args.output.resolve())
+        report = check_package(args.build_dir.resolve(), args.replay_dir.resolve(),
+                               args.output.resolve(), args.approved_sha256)
         path = args.output / "encoding-checks.json"
         write(path, report)
         print(path)
-    except (KeyError, OSError, RuntimeError, ValueError) as error:
+    except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"four-input encoding checks failed: {error}\n")
 
 

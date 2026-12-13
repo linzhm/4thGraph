@@ -17,18 +17,20 @@ from fourthgraph.bsv.artifacts import script_listing
 from fourthgraph.bsv.script import asm, push, script_operations
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
 from fourthgraph.bsv.transaction import Input, Output, Transaction
+from fourthgraph.compiler.verifier_link import Groth16Link
 from fourthgraph.verification.bls12381.build import ArithmeticPlan, ForthVerifier
 from fourthgraph.verification.bls12381.field import read_fp2_source
 from fourthgraph.verification.bls12381.verifier import (
     AFFINE_BYTES, FIELD_BYTES, G1_PREIMAGE_BYTES, PACKET_BYTES, input_sources, public_packet, public_signals,
 )
-from fourthgraph.workflow.project_contract import ABI, ContractError, ProjectContract
+from fourthgraph.workflow.project_contract import ABI, ContractError, ProjectContract, checked_file
 
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parents[1]
 FIXTURE = PROJECT / "fixtures/four-input-v1"
 PROFILE = "groth16-bls12-381-four-input-cofactor-test-v1"
 TEST_VK_SHA256 = "f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40"
+TEST_TEMPLATE_SHA256 = "d6e32da292ee4254e482cf57b727cff3149fcb692e223f9027963d77fafca54d"
 TEST_LOCK_SHA256 = "50bb526714dc2df0f9f3316cfd8e70bdb387a36d140eca0169e1765cfd4e7adf"
 SOURCES = [{"bits": 128}] * 4
 PLAN = {
@@ -89,7 +91,7 @@ def link_source(output):
             "compiled lock differs from the linked verifier")
     require(artifact["script_sha256"] == TEST_LOCK_SHA256, "changed lock bytes require a new test profile")
     write(output / "source-link-receipt.json", linked)
-    return lock, details, verifier
+    return lock, details
 
 
 def compile_reactor(bundle, lock_file, template_id, go):
@@ -109,7 +111,7 @@ def compile_reactor(bundle, lock_file, template_id, go):
 
 
 def build(output, go, cases):
-    lock, link, verifier = link_source(output)
+    lock, link = link_source(output)
     bundle = output / "package"
     bundle.mkdir()
     script = bundle / "template.script"
@@ -123,6 +125,7 @@ def build(output, go, cases):
     }
     write(descriptor, plan)
     template_id = describe(descriptor)["sha256"]
+    require(template_id == TEST_TEMPLATE_SHA256, "changed template descriptor requires a new test profile")
     module = compile_reactor(bundle, script, template_id, go)
     listing = bundle / "template.asm"
     with listing.open("w", encoding="utf-8") as stream:
@@ -140,7 +143,32 @@ def build(output, go, cases):
         "template": describe(descriptor), "fixtures": describe(case_file),
         "go_version": subprocess.check_output([go, "version"], text=True).strip(),
     })
-    return manifest, verifier
+    return manifest
+
+
+def open_approved_package(directory, approved_sha256):
+    """Open an explicitly approved WASM bundle and verify the fixed verifier profile."""
+    require(len(approved_sha256) == 64 and all(c in "0123456789abcdef" for c in approved_sha256),
+            "--approved-sha256 must be a lowercase SHA-256 digest")
+    manifest = directory / "package/manifest.json"
+    host = ProjectContract(manifest, approved_sha256)
+    require(host.package["profile"] == PROFILE and host.package["approval"] == "test-only"
+            and host.package["script_era"] == "chronicle"
+            and host.package["script"]["sha256"] == TEST_LOCK_SHA256
+            and host.package["template_version"] == host.package["template"]["sha256"] == TEST_TEMPLATE_SHA256,
+            "approved manifest differs from the fixed test profile")
+
+    descriptor = json.loads(checked_file(manifest.parent, host.package["template"]).read_bytes())
+    configuration = directory / "source/link.json"
+    require(describe(configuration)["sha256"] == descriptor["configuration_sha256"],
+            "Forth link pin differs")
+    linked = Groth16Link(configuration)
+    require(linked.key_digest == descriptor["verification_key_sha256"] == TEST_VK_SHA256
+            and linked.public_inputs == descriptor["public_inputs"] == SOURCES,
+            "Forth link uses a different verification key or public layout")
+    lock = host.build_script_pubkey(f"{PROFILE}@{TEST_TEMPLATE_SHA256}", {})
+    require(sha256(lock).hexdigest() == TEST_LOCK_SHA256, "WASM lock differs from the pinned Script")
+    return host, linked, lock
 
 
 def authorization(verifier, sources, case):
@@ -242,36 +270,44 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--go", default=os.environ.get("GO", "go"))
-    parser.add_argument("--replay", action="store_true", help="assemble both spends and replay with pinned chain-gang")
+    parser.add_argument("--replay", action="store_true", help="replay a separately approved build with pinned Chain-gang")
+    parser.add_argument("--build-dir", type=Path, help="existing candidate build directory")
+    parser.add_argument("--approved-sha256", help="externally approved package manifest digest")
     args = parser.parse_args()
+    if args.replay and (args.build_dir is None or args.approved_sha256 is None):
+        parser.error("--replay requires --build-dir and --approved-sha256")
+    if not args.replay and (args.build_dir is not None or args.approved_sha256 is not None):
+        parser.error("--build-dir and --approved-sha256 require --replay")
     output = args.output.resolve()
 
     try:
-        cases = [
-            {"public": json.loads((FIXTURE / f"case-{i}.public.json").read_bytes()),
-             "proof": json.loads((FIXTURE / f"case-{i}.proof.json").read_bytes())} for i in (1, 2)
-        ]
-        output.mkdir()
-        manifest, verifier = build(output, args.go, cases)
-        pin = describe(manifest)["sha256"]
-        host = ProjectContract(manifest, pin)
-        identity = host.package["profile"] + "@" + host.package["template_version"]
-        lock = host.build_script_pubkey(identity, {})
-        report = output / "build-report.json"
         summary = {
-            "approval": "test-only", "abi": ABI, "fixture_count": len(cases),
-            "package_manifest_sha256": pin, "verification_key_sha256": TEST_VK_SHA256,
-            "script_bytes": len(lock), "script_sha256": sha256(lock).hexdigest(),
-            "build_script_pubkey": "byte-identical",
+            "approval": "test-only", "abi": ABI, "verification_key_sha256": TEST_VK_SHA256,
+            "script_sha256": TEST_LOCK_SHA256,
         }
-        write(report, {**summary, "proof_verification": "not_run", "script_replay": "not_run"})
         if args.replay:
-            bundled_cases = json.loads((manifest.parent / host.package["fixtures"]["file"]).read_bytes())
-            evidence = verify_cases(output, host, lock, verifier, bundled_cases)
+            directory = args.build_dir.resolve()
+            host, linked, lock = open_approved_package(directory, args.approved_sha256)
+            bundled_cases = json.loads(checked_file(directory / "package", host.package["fixtures"]).read_bytes())
+            output.mkdir(parents=True)
+            evidence = verify_cases(output, host, lock, linked.verifier, bundled_cases)
             report = output / "replay-report.json"
-            write(report, {**summary, **evidence, "template_version": host.package["template_version"],
+            write(report, {**summary, **evidence, "package_manifest_sha256": host.digest,
+                           "fixture_count": len(bundled_cases), "script_bytes": len(lock),
+                           "build_script_pubkey": "byte-identical", "template_version": host.package["template_version"],
                            "module": host.package["module"], "circuit": describe(FIXTURE / "relations.circom"),
                            "script_era": "chronicle", "node_verifyscript": "not_run", "regtest_mining": "not_run"})
+        else:
+            cases = [
+                {"public": json.loads((FIXTURE / f"case-{i}.public.json").read_bytes()),
+                 "proof": json.loads((FIXTURE / f"case-{i}.proof.json").read_bytes())} for i in (1, 2)
+            ]
+            output.mkdir(parents=True)
+            manifest = build(output, args.go, cases)
+            report = output / "build-report.json"
+            write(report, {**summary, "package_manifest_sha256": describe(manifest)["sha256"],
+                           "fixture_count": len(cases), "script_bytes": describe(manifest.parent / "template.script")["bytes"],
+                           "build_script_pubkey": "not_run", "proof_verification": "not_run", "script_replay": "not_run"})
         print(report)
     except (KeyError, OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"four-input package check failed: {error}\n")

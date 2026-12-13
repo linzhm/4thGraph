@@ -7,15 +7,13 @@ from pathlib import Path
 import subprocess
 
 from fourthgraph.benchmark.verifier_fixture import synthetic_spend
-from fourthgraph.bsv.engine import chain_metadata
 from fourthgraph.bsv.script import push
-from fourthgraph.compiler.verifier_link import Groth16Link
 from fourthgraph.verification.bls12381.verifier import public_signals, read_key, read_proof
-from fourthgraph.workflow.project_contract import ProjectContract, checked_file
 
-from check_four_input_encodings import BASELINE
-from four_input_package import AFFINE_BYTES, FIXTURE, TEST_VK_SHA256, authorization, describe, require, write
-from replay_shared_fixture import ENGINES, SHARED_COMMIT, replay_case, shared_checkout
+from four_input_package import (
+    AFFINE_BYTES, FIXTURE, TEST_VK_SHA256, authorization, describe, open_approved_package, require, write,
+)
+from replay_shared_fixture import pinned_engine, replay_case
 
 
 ORIGINAL_SOURCE = "b8f37bab9cb91bedbd46e71e27ad2bc4a84cd85c"
@@ -28,7 +26,6 @@ FIXTURE_DIGESTS = {
     "case-1.public.json": "cb46628fbddf167433843c79772d955120045bd61d24d2f33e166239b2e8d918",
     "case-2.public.json": "297c06228f32a78f803abdf91c7dbe699ca07da5c4607c7a9021734a861a1269",
 }
-ENGINE_VERSION = "0.14.0"
 
 
 def build_test_key(output, ptau, circom, snarkjs):
@@ -40,7 +37,7 @@ def build_test_key(output, ptau, circom, snarkjs):
             "use the installed Circom 2.2.3")
     package = json.loads((snarkjs.parent.parent / "package.json").read_bytes())
     require(package["name"] == "snarkjs" and package["version"] == "0.7.6", "use installed snarkjs 0.7.6")
-    output.mkdir()
+    output.mkdir(parents=True)
     subprocess.run([circom, FIXTURE / "relations.circom", "--prime", "bls12381", "--r1cs", "--wasm",
                     "--O1", "-o", output], check=True, timeout=30)
     zkey = output / "test-only.zkey"
@@ -70,20 +67,9 @@ def prove_case(output, name, snarkjs, zkey, vk):
     return {"proof": json.loads(proof.read_bytes()), "public": json.loads(public.read_bytes())}
 
 
-def run(output, directory, ptau, circom, snarkjs):
-    checkout = shared_checkout()
-    engine = chain_metadata()
-    require(engine == {"version": ENGINE_VERSION, "commit": ENGINES[ENGINE_VERSION]},
-            "use the pinned Chain-gang 0.14.0 environment")
-    baseline = json.loads(BASELINE.read_bytes())
-    manifest = directory / "package/manifest.json"
-    host = ProjectContract(manifest, baseline["package_manifest_sha256"])
-    descriptor = json.loads(checked_file(manifest.parent, host.package["template"]).read_bytes())
-    configuration = directory / "source/link.json"
-    require(describe(configuration)["sha256"] == descriptor["configuration_sha256"], "Forth link pin differs")
-    linked = Groth16Link(configuration)
-    require(linked.key_digest == TEST_VK_SHA256, "Forth link uses a different verification key")
-    lock = host.build_script_pubkey(f'{baseline["profile"]}@{baseline["template_version"]}', {})
+def run(output, build_dir, approved_sha256, ptau, circom, snarkjs):
+    engine = pinned_engine()
+    host, linked, lock = open_approved_package(build_dir, approved_sha256)
 
     zkey, vk = build_test_key(output, ptau, circom, snarkjs)
     names = ("case-1", "case-2")
@@ -96,11 +82,11 @@ def run(output, directory, ptau, circom, snarkjs):
     parent, candidate = synthetic_spend(lock, max_unlock_bytes=max(map(len, (witness1, witness2, crossed))))
     require(host.recognize(parent, 0)["status"] == "Match", "WASM did not recognize the shared prevout")
     cases = {
-        name: replay_case(output, checkout, host, parent, candidate, engine, name, packets[name][2], "accepted")
+        name: replay_case(output, host, parent, candidate, engine, name, packets[name][2], "accepted")
         for name in names
     }
     cases["crossed-statement"] = replay_case(
-        output, checkout, host, parent, candidate, engine, "crossed-statement", crossed, "rejected",
+        output, host, parent, candidate, engine, "crossed-statement", crossed, "rejected",
     )
     return {
         "approval": "test-only", "original_fixture_commit": ORIGINAL_SOURCE, "fixture_sha256": FIXTURE_DIGESTS,
@@ -111,20 +97,21 @@ def run(output, directory, ptau, circom, snarkjs):
         "fresh_proofs": {name: describe(output / f"{name}.proof.json") for name in names},
         "native_prover_verification": {name: "accepted" for name in names},
         "package_manifest_sha256": host.digest, "lock_sha256": host.package["script"]["sha256"],
-        "shared_commit": SHARED_COMMIT, "cases": cases, "node": "not_run", "five_input_wasm": "not_run",
+        "engine": engine, "cases": cases, "node": "not_run", "five_input_wasm": "not_run",
     }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--replay-dir", type=Path, required=True)
+    parser.add_argument("--build-dir", type=Path, required=True)
+    parser.add_argument("--approved-sha256", required=True)
     parser.add_argument("--ptau", type=Path, required=True)
     parser.add_argument("--snarkjs-cli", type=Path, required=True)
     parser.add_argument("--circom", default="circom")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        result = run(args.output.resolve(), args.replay_dir.resolve(), args.ptau.resolve(),
+        result = run(args.output.resolve(), args.build_dir.resolve(), args.approved_sha256, args.ptau.resolve(),
                      args.circom, args.snarkjs_cli.resolve())
         path = args.output / "fresh-replay.json"
         write(path, result)
