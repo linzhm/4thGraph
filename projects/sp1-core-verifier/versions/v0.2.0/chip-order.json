@@ -1,0 +1,22 @@
+[
+  "Program",
+  "Global",
+  "MemoryGlobalFinalize",
+  "MemoryGlobalInit",
+  "Byte",
+  "Cpu",
+  "AddSub",
+  "Lt",
+  "Auipc",
+  "Bitwise",
+  "Branch",
+  "DivRem",
+  "Jump",
+  "MemoryInstrs",
+  "MemoryLocal",
+  "Mul",
+  "ShiftLeft",
+  "ShiftRight",
+  "SyscallCore",
+  "SyscallInstrs"
+]

@@ -1,0 +1,17 @@
+{
+  "version": "0.4.0",
+  "previous": "0.3.0",
+  "artifacts": [],
+  "fixtures": [],
+  "evidence": ["pass-matrix.json", "script-replay.json", "independent-host-oracle.json", "acceptance.json"],
+  "shared_data": [
+    "versions/v0.1.0/fibonacci.core",
+    "versions/v0.1.0/profile.json",
+    "versions/v0.2.0/chip-order.json",
+    "versions/v0.2.0/host-oracle.json",
+    "versions/v0.3.0/script-replay.json"
+  ],
+  "integration": "docs/verification.en.md#second-pass-matrix",
+  "build": "PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py --quotient --shared-modulus --pass deferred-sbox --pass bounded-linear --pass stack-schedule",
+  "verify": "PYTHONPATH=src python3 projects/sp1-core-verifier/reference/measure_pass_matrix.py --output workspace/sp1-pass-matrix --jobs 3"
+}

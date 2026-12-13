@@ -1,0 +1,32 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: SP1 Core verifier components
+  zh-CN: SP1 Core 验证组件
+summary:
+  en: Compile the SP1 Core public statement and transcript through the quotient challenge to BSV Script for a pinned Fibonacci guest. The upstream CPU SDK verifies the accompanying Core receipt.
+  zh-CN: 将固定 Fibonacci 客体的 SP1 Core 公开陈述与截至 quotient 挑战的 transcript编译为 BSV Script。随附的 Core 收据由上游 CPU SDK 验证。
+entry_points:
+  - name: Offline Script replay
+    description:
+      en: '[reference/verify.py](reference/verify.py) builds and replays the quotient transcript with independently selectable local passes.'
+      zh-CN: '[reference/verify.py](reference/verify.py) 编译并复放 quotient transcript，可独立选择本地优化 pass。'
+  - name: Upstream CPU replay
+    description:
+      en: '[reference/host.sh](reference/host.sh) verifies the archived native Core receipt and can export the quotient transcript.'
+      zh-CN: '[reference/host.sh](reference/host.sh) 验证归档的原生 Core 收据，并可导出 quotient transcript。'
+  - name: Independent acceptance
+    description:
+      en: '[reference/check_acceptance.py](reference/check_acceptance.py) checks every layout against a distinct SDK-verified fixture.'
+      zh-CN: '[reference/check_acceptance.py](reference/check_acceptance.py) 用另一份经 SDK 验证的夹具验收每个布局。'
+sections:
+  algorithm:
+    en:
+      - '[Verification profile and boundary](docs/verification.en.md) specifies the exact ELF, public statement, packet and challenge schedule.'
+    zh-CN:
+      - '[验证配置与边界](docs/verification.zh-CN.md) 固定 ELF、公开陈述、数据包和挑战顺序。'
+  reproduction:
+    en:
+      - '[Reproduce the checks](docs/verification.en.md#reproduce-the-checks) with the existing compiler and the pinned optional upstream host dependency.'
+    zh-CN:
+      - '使用现有编译器及固定的可选上游宿主依赖[复现测试](docs/verification.zh-CN.md#复现测试)。'

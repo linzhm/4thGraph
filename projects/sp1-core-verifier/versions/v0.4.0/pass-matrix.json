@@ -1,0 +1,1051 @@
+{
+  "stage": "offline development evaluator through alpha",
+  "baseline_commit": "c9325beb27525465e3a970182f6217adf2dd636d",
+  "baseline_mask": 1,
+  "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+  "script_policy_reference_bytes": 500000,
+  "numeric_bounds": {
+    "field_modulus": 2013265921,
+    "sbox_exponent": 7,
+    "montgomery_inverse": 943718400,
+    "sbox_input_max": 4026531840,
+    "existing_genesis_scriptnum_bytes": 750000,
+    "integer_upper_bounds": {
+      "seventh_power": "17160026869113338538136089335693958065019814196303554349629440000000",
+      "external_mix": "600600940418966848834763126749288532275693496870624402237030400000000",
+      "internal_mix_without_factor_pass": "32603297602530880086738791912927686075342842695815132455663351431318469701711953920000",
+      "internal_mix_with_factor_pass": "34547697281870185096252008981628085322213536046150135946976716180686813265920"
+    },
+    "signed_scriptnum_bytes": {
+      "seventh_power": 29,
+      "external_mix": 29,
+      "internal_mix_without_factor_pass": 36,
+      "internal_mix_with_factor_pass": 32
+    }
+  },
+  "stock_compaction_bytes_saved_per_baseline_absorb_block": 0,
+  "validation_workers": 3,
+  "timing_environment": "CPython 3.14.10 on Darwin arm64",
+  "smallest_verified_mask": 15,
+  "structural_pareto_masks": [
+    6,
+    7,
+    15
+  ],
+  "observed_timing_pareto_masks": [
+    4,
+    6,
+    7,
+    14,
+    15
+  ],
+  "candidates": [
+    {
+      "mask": 0,
+      "passes": [],
+      "status": "verified_offline",
+      "script_bytes": 1070676,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 14689,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 285430,
+        "modulus_literals": 113390,
+        "other_literals": 117392,
+        "remaining_opcodes": 159482
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 37,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "1e946d2eebb771d09a6eb00147e2f2335223ddfbc4ee59752a2f8a755df3a82c",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 1070740,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 1073026,
+      "script_bytes_over_500_kb": 570676,
+      "delta_vs_accepted_lock_bytes": 75348,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          730.605,
+          731.114,
+          756.22,
+          728.733,
+          714.479
+        ],
+        "median": 730.605
+      }
+    },
+    {
+      "mask": 1,
+      "passes": [
+        "shared-modulus"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 995328,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 13051,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 313582,
+        "modulus_literals": 9890,
+        "other_literals": 117392,
+        "remaining_opcodes": 159482
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 38,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "a1ed8cae8622dbb8e72dbba049b0780743b9488109722e1435640a5a9d50631b",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 995392,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 997678,
+      "script_bytes_over_500_kb": 495328,
+      "delta_vs_accepted_lock_bytes": 0,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          732.765,
+          728.731,
+          729.781,
+          730.501,
+          717.386
+        ],
+        "median": 729.781
+      }
+    },
+    {
+      "mask": 2,
+      "passes": [
+        "deferred-sbox"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 1031760,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 13843,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 285430,
+        "modulus_literals": 80960,
+        "other_literals": 117392,
+        "remaining_opcodes": 152996
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 37,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "c96d3cb5682a081b046178ed4d7fa0f33b67ab75aa64e344fbb482ad95cb8bd3",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 1031824,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 1034110,
+      "script_bytes_over_500_kb": 531760,
+      "delta_vs_accepted_lock_bytes": 36432,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          720.903,
+          727.748,
+          726.26,
+          729.529,
+          714.729
+        ],
+        "median": 726.26
+      }
+    },
+    {
+      "mask": 3,
+      "passes": [
+        "shared-modulus",
+        "deferred-sbox"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 977388,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 12661,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 306958,
+        "modulus_literals": 5060,
+        "other_literals": 117392,
+        "remaining_opcodes": 152996
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 38,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "fe85715b52c5e5b872f825a6c5ec21e39ca02192eb397c68c0ca96ed271267e6",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 977452,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 979738,
+      "script_bytes_over_500_kb": 477388,
+      "delta_vs_accepted_lock_bytes": -17940,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          725.286,
+          729.358,
+          729.776,
+          726.388,
+          730.236
+        ],
+        "median": 729.358
+      }
+    },
+    {
+      "mask": 4,
+      "passes": [
+        "bounded-linear"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 1044962,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 14130,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 285430,
+        "modulus_literals": 116380,
+        "other_literals": 97060,
+        "remaining_opcodes": 151110
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 37,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "e4eac80384a747458c081c41e5ce3bb6a59b1174210f5932027faa53e125531f",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 1045026,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 1047312,
+      "script_bytes_over_500_kb": 544962,
+      "delta_vs_accepted_lock_bytes": 49634,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          706.748,
+          707.194,
+          707.754,
+          698.414,
+          689.481
+        ],
+        "median": 706.748
+      }
+    },
+    {
+      "mask": 5,
+      "passes": [
+        "shared-modulus",
+        "bounded-linear"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 969614,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 12492,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 313582,
+        "modulus_literals": 12880,
+        "other_literals": 97060,
+        "remaining_opcodes": 151110
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 38,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "7c77fdca01a13db2ddc231f8e9d5ce6f1e9e587c6efeab179eb08040ab95db56",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 969678,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 971964,
+      "script_bytes_over_500_kb": 469614,
+      "delta_vs_accepted_lock_bytes": -25714,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          707.841,
+          757.416,
+          716.444,
+          700.333,
+          692.609
+        ],
+        "median": 707.841
+      }
+    },
+    {
+      "mask": 6,
+      "passes": [
+        "deferred-sbox",
+        "bounded-linear"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 1006046,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 13284,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 285430,
+        "modulus_literals": 83950,
+        "other_literals": 97060,
+        "remaining_opcodes": 144624
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 37,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "5779679043877ba451145023cbb8da048401a4ceb7c82cf0e82e4c50cc2a5157",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 1006110,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 1008396,
+      "script_bytes_over_500_kb": 506046,
+      "delta_vs_accepted_lock_bytes": 10718,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          697.48,
+          744.662,
+          710.628,
+          706.858,
+          683.731
+        ],
+        "median": 706.858
+      }
+    },
+    {
+      "mask": 7,
+      "passes": [
+        "shared-modulus",
+        "deferred-sbox",
+        "bounded-linear"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 951674,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 12102,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 306958,
+        "modulus_literals": 8050,
+        "other_literals": 97060,
+        "remaining_opcodes": 144624
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 38,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "c5d3e88e506e6aa9d5411a7853724697c6242a647e2a7778d7b5fd934be54c83",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 951738,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 954024,
+      "script_bytes_over_500_kb": 451674,
+      "delta_vs_accepted_lock_bytes": -43654,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          706.15,
+          705.905,
+          709.799,
+          689.653,
+          687.225
+        ],
+        "median": 705.905
+      }
+    },
+    {
+      "mask": 8,
+      "passes": [
+        "stack-schedule"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 1032174,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 13852,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 261832,
+        "modulus_literals": 113390,
+        "other_literals": 117392,
+        "remaining_opcodes": 144578
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 38,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "4f349b5d499919b7950d20ef76b3d58a6cbc74390e73e72b7c2c5d1b297d1046",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 1032238,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 1034524,
+      "script_bytes_over_500_kb": 532174,
+      "delta_vs_accepted_lock_bytes": 36846,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          687.09,
+          684.068,
+          686.71,
+          677.497,
+          687.25
+        ],
+        "median": 686.71
+      }
+    },
+    {
+      "mask": 9,
+      "passes": [
+        "shared-modulus",
+        "stack-schedule"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 955170,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 12178,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 288328,
+        "modulus_literals": 9890,
+        "other_literals": 117392,
+        "remaining_opcodes": 144578
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 39,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "6facce7e49e85075a72a474dc9d2d83c88540e537cd8c58d07c0eedf31deb38c",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 955234,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 957520,
+      "script_bytes_over_500_kb": 455170,
+      "delta_vs_accepted_lock_bytes": -40158,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          687.268,
+          687.642,
+          680.351,
+          693.312,
+          677.215
+        ],
+        "median": 687.268
+      }
+    },
+    {
+      "mask": 10,
+      "passes": [
+        "deferred-sbox",
+        "stack-schedule"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 993258,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 13006,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 261832,
+        "modulus_literals": 80960,
+        "other_literals": 117392,
+        "remaining_opcodes": 138092
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 38,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "10655758d4ab1fe62bb278d2e365508b4a9f13fb0ef365b55b1ecf23fc80fd01",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 993322,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 995608,
+      "script_bytes_over_500_kb": 493258,
+      "delta_vs_accepted_lock_bytes": -2070,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          679.237,
+          679.835,
+          711.127,
+          670.314,
+          662.98
+        ],
+        "median": 679.237
+      }
+    },
+    {
+      "mask": 11,
+      "passes": [
+        "shared-modulus",
+        "deferred-sbox",
+        "stack-schedule"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 937230,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 11788,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 281704,
+        "modulus_literals": 5060,
+        "other_literals": 117392,
+        "remaining_opcodes": 138092
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 39,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "4f624a635a3cedda3fad7a14f8e7a75de24db4e35973731ab41fd629afdfc83d",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 937294,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 939580,
+      "script_bytes_over_500_kb": 437230,
+      "delta_vs_accepted_lock_bytes": -58098,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          682.438,
+          680.26,
+          713.519,
+          910.167,
+          664.701
+        ],
+        "median": 682.438
+      }
+    },
+    {
+      "mask": 12,
+      "passes": [
+        "bounded-linear",
+        "stack-schedule"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 1006460,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 13293,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 261832,
+        "modulus_literals": 116380,
+        "other_literals": 97060,
+        "remaining_opcodes": 136206
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 38,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "6bc7459a1b9b48bc4d46275f162893549ec7b6d95790c8ad820fac72dad8c438",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 1006524,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 1008810,
+      "script_bytes_over_500_kb": 506460,
+      "delta_vs_accepted_lock_bytes": 11132,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          662.545,
+          662.463,
+          692.852,
+          666.363,
+          648.056
+        ],
+        "median": 662.545
+      }
+    },
+    {
+      "mask": 13,
+      "passes": [
+        "shared-modulus",
+        "bounded-linear",
+        "stack-schedule"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 929456,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 11619,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 288328,
+        "modulus_literals": 12880,
+        "other_literals": 97060,
+        "remaining_opcodes": 136206
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 39,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "65339876f8f4066b12060acd7e4db9470172f859a125d4aeae153cc3903f0442",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 929520,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 931806,
+      "script_bytes_over_500_kb": 429456,
+      "delta_vs_accepted_lock_bytes": -65872,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          665.535,
+          666.701,
+          692.406,
+          661.986,
+          648.913
+        ],
+        "median": 665.535
+      }
+    },
+    {
+      "mask": 14,
+      "passes": [
+        "deferred-sbox",
+        "bounded-linear",
+        "stack-schedule"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 967544,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 12447,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 261832,
+        "modulus_literals": 83950,
+        "other_literals": 97060,
+        "remaining_opcodes": 129720
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 38,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "37d27068a88631365bba62fb94392755c031e60e2e44ae04542ca2ecb2812e51",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 967608,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 969894,
+      "script_bytes_over_500_kb": 467544,
+      "delta_vs_accepted_lock_bytes": -27784,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          656.033,
+          656.933,
+          686.077,
+          647.632,
+          641.956
+        ],
+        "median": 656.033
+      }
+    },
+    {
+      "mask": 15,
+      "passes": [
+        "shared-modulus",
+        "deferred-sbox",
+        "bounded-linear",
+        "stack-schedule"
+      ],
+      "status": "verified_offline",
+      "script_bytes": 911516,
+      "serialized_witness_bytes": 2223,
+      "permutation_bytes_per_block": 11229,
+      "tail_permutation_bytes": {
+        "stack_moves_and_depths": 281704,
+        "modulus_literals": 8050,
+        "other_literals": 97060,
+        "remaining_opcodes": 129720
+      },
+      "tail_canonical_decode_bytes": 5888,
+      "tail_absorb_stack_bytes": 1932,
+      "alpha_sampling_and_comparison_bytes": 40,
+      "statement_and_lookup_prefix_bytes": 387122,
+      "alpha_coefficients": [
+        1053106505,
+        1256827175,
+        641145903,
+        1649956161
+      ],
+      "peak_stack": {
+        "main_items": 27,
+        "alt_items": 17,
+        "combined_items": 39,
+        "combined_payload_bytes": 4464
+      },
+      "script_sha256": "bd3c3d69140b1dbbe592041ce021ab1367033b6f8ef21e24124c636224054e7a",
+      "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+      "locking_transaction_bytes": 911580,
+      "spending_transaction_bytes": 2286,
+      "transaction_pair_bytes": 913866,
+      "script_bytes_over_500_kb": 411516,
+      "delta_vs_accepted_lock_bytes": -83812,
+      "full_permutation_differential_vectors": 4,
+      "verdicts": {
+        "pinned_core_quotient_transcript": true,
+        "different_expected_lookup": false,
+        "different_permutation_commitment": false,
+        "different_local_cumulative_sum": false,
+        "different_global_x_cumulative_sum": false,
+        "different_final_global_y_limb": false,
+        "noncanonical_final_global_y_limb": false,
+        "swapped_chip_records": false,
+        "truncated_tail": false,
+        "trailing_tail_field": false
+      },
+      "offline_replay_ms": {
+        "samples": [
+          656.401,
+          657.571,
+          679.658,
+          646.976,
+          646.758
+        ],
+        "median": 656.401
+      }
+    }
+  ]
+}

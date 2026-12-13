@@ -1,0 +1,10 @@
+{
+  "version": "0.1.0",
+  "previous": null,
+  "artifacts": [],
+  "fixtures": ["fibonacci.core", "fibonacci.elf", "profile.json"],
+  "evidence": ["host-oracle.json", "script-replay.json"],
+  "integration": "docs/verification.en.md",
+  "build": "PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py",
+  "verify": "bash projects/sp1-core-verifier/reference/host.sh verify projects/sp1-core-verifier/versions/v0.1.0/fibonacci.core"
+}

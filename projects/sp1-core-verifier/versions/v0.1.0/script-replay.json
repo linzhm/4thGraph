@@ -1,0 +1,32 @@
+{
+  "stage": "offline Script replay of statement and first two lookup challenges",
+  "receipt_bytes": 1799792,
+  "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+  "public_values_hex": "0a0000003700000059000000",
+  "shard_count": 1,
+  "prefix_script_bytes": 387129,
+  "prefix_script_sha256": "38a539b7563ed53aa6d934b99ccd26738745551dbe7d95b98dc880a974813582",
+  "prefix_witness_bytes": 751,
+  "prefix_witness_sha256": "3fb864a2a17cee6ff4e7b79eebcbb59e6a2b49331064c48e458c1f1ff49cd69c",
+  "verdicts": {
+    "pinned_core_prefix": true,
+    "different_program_commitment": false,
+    "different_public_values": false,
+    "different_digest_byte": false,
+    "digest_limb_above_byte_range": false,
+    "nonzero_deferred_proof_digest": false,
+    "different_initial_pc": false,
+    "nonzero_terminal_pc": false,
+    "nonzero_exit_code": false,
+    "different_shard_index": false,
+    "different_execution_shard_index": false,
+    "nonzero_previous_init_address": false,
+    "nonzero_previous_finalize_address": false,
+    "different_transcript_address_bit": false,
+    "different_main_commitment": false,
+    "noncanonical_main_commitment": false,
+    "short_packet": false,
+    "trailing_packet_byte": false,
+    "extra_stack_item": false
+  }
+}

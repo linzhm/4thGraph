@@ -1,0 +1,106 @@
+{
+  "stage": "offline development evaluator through alpha",
+  "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+  "tail_permutations": 46,
+  "full_permutation_differential_vectors": 4,
+  "tail_witness_data_bytes": 1472,
+  "witness_push_header_bytes": 3,
+  "timing_environment": "CPython 3.14.10 on Darwin arm64",
+  "literal_modulus": {
+    "script_bytes": 1070676,
+    "serialized_witness_bytes": 2223,
+    "permutation_bytes_per_block": 14689,
+    "tail_permutation_bytes": {
+      "stack_moves_and_depths": 285430,
+      "modulus_literals": 113390,
+      "other_literals": 117392,
+      "remaining_opcodes": 159482
+    },
+    "tail_canonical_decode_bytes": 5888,
+    "tail_absorb_stack_bytes": 1932,
+    "alpha_sampling_and_comparison_bytes": 40,
+    "statement_and_lookup_prefix_bytes": 387122,
+    "alpha_coefficients": [
+      1053106505,
+      1256827175,
+      641145903,
+      1649956161
+    ],
+    "peak_stack": {
+      "main_items": 27,
+      "alt_items": 17,
+      "combined_items": 37,
+      "combined_payload_bytes": 4464
+    },
+    "offline_replay_ms": {
+      "samples": [
+        722.561,
+        734.365,
+        727.696,
+        711.395,
+        711.279
+      ],
+      "median": 722.561
+    }
+  },
+  "shared_modulus": {
+    "script_bytes": 995328,
+    "serialized_witness_bytes": 2223,
+    "permutation_bytes_per_block": 13051,
+    "tail_permutation_bytes": {
+      "stack_moves_and_depths": 313582,
+      "modulus_literals": 9890,
+      "other_literals": 117392,
+      "remaining_opcodes": 159482
+    },
+    "tail_canonical_decode_bytes": 5888,
+    "tail_absorb_stack_bytes": 1932,
+    "alpha_sampling_and_comparison_bytes": 40,
+    "statement_and_lookup_prefix_bytes": 387122,
+    "alpha_coefficients": [
+      1053106505,
+      1256827175,
+      641145903,
+      1649956161
+    ],
+    "peak_stack": {
+      "main_items": 27,
+      "alt_items": 17,
+      "combined_items": 38,
+      "combined_payload_bytes": 4464
+    },
+    "offline_replay_ms": {
+      "samples": [
+        721.572,
+        721.591,
+        724.546,
+        713.449,
+        710.548
+      ],
+      "median": 721.572
+    }
+  },
+  "script_bytes_saved": 75348,
+  "repeated_timing": {
+    "literal_modulus": {
+      "samples": [
+        704.063,
+        709.71,
+        701.583,
+        697.834,
+        699.44
+      ],
+      "median": 701.583
+    },
+    "shared_modulus": {
+      "samples": [
+        701.93,
+        714.726,
+        702.984,
+        717.06,
+        695.756
+      ],
+      "median": 702.984
+    }
+  }
+}

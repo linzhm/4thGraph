@@ -1,0 +1,29 @@
+{
+  "stage": "offline Script replay through the SP1 Core quotient challenge alpha",
+  "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+  "public_values_hex": "0a0000003700000059000000",
+  "chip_count": 20,
+  "observed_tail_fields": 368,
+  "alpha_coefficients": [
+    1053106505,
+    1256827175,
+    641145903,
+    1649956161
+  ],
+  "script_bytes": 911516,
+  "script_sha256": "bd3c3d69140b1dbbe592041ce021ab1367033b6f8ef21e24124c636224054e7a",
+  "witness_bytes": 2223,
+  "witness_sha256": "091308db1a864d8636855bcb826da1a6afd41fe8a311e65ad291613a7959f3e6",
+  "verdicts": {
+    "pinned_core_quotient_transcript": true,
+    "different_expected_lookup": false,
+    "different_permutation_commitment": false,
+    "different_local_cumulative_sum": false,
+    "different_global_x_cumulative_sum": false,
+    "different_final_global_y_limb": false,
+    "noncanonical_final_global_y_limb": false,
+    "swapped_chip_records": false,
+    "truncated_tail": false,
+    "trailing_tail_field": false
+  }
+}

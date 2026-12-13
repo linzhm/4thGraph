@@ -1,0 +1,11 @@
+{
+  "version": "0.2.0",
+  "previous": "0.1.0",
+  "artifacts": [],
+  "fixtures": ["chip-order.json"],
+  "evidence": ["host-oracle.json", "script-replay.json"],
+  "shared_data": ["versions/v0.1.0/fibonacci.core", "versions/v0.1.0/fibonacci.elf", "versions/v0.1.0/profile.json"],
+  "integration": "docs/verification.en.md#through-the-quotient-challenge",
+  "build": "PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py --quotient",
+  "verify": "SP1_HOST_TOOLCHAIN_BIN=/absolute/path/to/installed/rust-1.95.0/bin bash projects/sp1-core-verifier/reference/host.sh transcript projects/sp1-core-verifier/versions/v0.1.0/fibonacci.core"
+}
