@@ -84,7 +84,7 @@ def main(argv):
     commands.add_parser("plan", help="build and compare staged Script and proof candidates")
     commands.add_parser("tune", help="compare compiler lowering profiles across the same candidate plans")
     commands.add_parser("tune-model", help="lower a logical CPN and explore transaction and proof candidates")
-    commands.add_parser("replay", help="fund, validate and mine a fixed candidate on loopback regtest")
+    commands.add_parser("replay", help="replay a fixed candidate on loopback regtest or with synthetic funding")
     commands.add_parser("test-keys", help="print the deterministic regtest fixture public keys")
     check = commands.add_parser("check-model", help="validate and explore a logical CPN model")
     check.add_argument("model", type=Path)
@@ -112,6 +112,8 @@ def main(argv):
     verify.add_argument("receipt", type=Path)
     verify.add_argument("--report", type=Path, help="compare against the original planning or tuning report")
     verify.add_argument("--candidate", help="require this exact candidate identity")
+    verify.add_argument("--compare-start", type=Path, metavar="RECEIPT", help="compare two independently verified receipt starts")
+    verify.add_argument("--starting-fixture", type=Path, help="require this exact starting fixture for comparison")
     workbench = commands.add_parser("workbench", help="export an interactive, offline CPN graph")
     workbench.add_argument("report", type=Path)
     workbench.add_argument("--receipt", type=Path, action="append", default=[])
@@ -240,10 +242,20 @@ def main(argv):
             print(args.output)
             return
         else:
-            from fourthgraph.replay.cpn_receipt import verify_replay
+            from fourthgraph.replay.cpn_receipt import compare_replay_starts, verify_replay
 
             original = json.loads(args.report.read_bytes()) if args.report else None
-            report = verify_replay(json.loads(args.receipt.read_bytes()), original=original, selected=args.candidate)
+            receipt = json.loads(args.receipt.read_bytes())
+            if args.compare_start:
+                from fourthgraph.replay.cpn_start import load_starting_fixture
+
+                fixture = load_starting_fixture(args.starting_fixture) if args.starting_fixture else None
+                other = json.loads(args.compare_start.read_bytes())
+                report = compare_replay_starts(receipt, other, fixture=fixture, original=original, selected=args.candidate)
+            else:
+                if args.starting_fixture:
+                    cli.error("--starting-fixture requires --compare-start")
+                report = verify_replay(receipt, original=original, selected=args.candidate)
     except (ImportError, IndexError, KeyError, OSError, TypeError, ValueError) as error:
         cli.error(str(error))
     print(json.dumps(report, indent=2, sort_keys=True))

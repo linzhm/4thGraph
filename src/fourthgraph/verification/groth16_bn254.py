@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
 from tempfile import TemporaryDirectory
 
 from fourthgraph.compiler.script.peephole import compact_stack_moves
@@ -30,6 +31,10 @@ RUNAR_FILES = (
     "compilers/go/codegen/bn254_groth16.go",
     "compilers/go/compiler/groth16_wa.go",
 )
+RUNAR_EXTENSION_FILES = (
+    "compact_groth16.go", "compact_groth16_test.go", "forth_groth16.go",
+    "forth_liveness.go", "forth_liveness_test.go", "forth_fp12_rename_test.go",
+)
 COMPACT_SUBGROUP = "projective-naf"
 COMPACT_MODULO_THRESHOLD = 64
 
@@ -44,19 +49,30 @@ def checked(command, *, cwd=None, env=None, stdin=None):
 @contextmanager
 def runar_overlay(repository):
     repository = Path(repository).resolve()
-    revision = checked(["git", "rev-parse", "HEAD"], cwd=repository).strip()
-    if revision != RUNAR_REVISION or checked(["git", "status", "--porcelain", "-uno"], cwd=repository).strip():
-        raise ValueError(f"expected an unmodified Rúnar checkout at {RUNAR_REVISION}")
-    # Apply the verifier extension to copies of pinned source files.
-    # Go overlays use those copies without editing the caller's checkout.
+    git_env = {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"}
+    revision = checked(["git", "rev-parse", "HEAD"], cwd=repository, env=git_env).strip()
+    if revision != RUNAR_REVISION:
+        raise ValueError(f"expected a Rúnar checkout at {RUNAR_REVISION}")
+    # The checkout locates the pinned Git object only. Go must not see the
+    # caller's working tree, including ignored or untracked module files.
     with TemporaryDirectory(prefix="4thgraph-runar-overlay-") as temporary:
-        directory = Path(temporary)
+        staging = Path(temporary)
+        archive = staging / "runar.tar"
+        checked(["git", "archive", "--format=tar", "-o", str(archive), RUNAR_REVISION],
+                cwd=repository, env=git_env)
+        snapshot = staging / "source"
+        snapshot.mkdir()
+        with tarfile.open(archive, "r:") as bundle:
+            bundle.extractall(snapshot, filter="data")
+
+        # Apply only the packaged extension via an overlay on the snapshot.
+        directory = staging / "overlay"
         files = {}
         for name in RUNAR_FILES:
             path = directory / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes((repository / name).read_bytes())
-            files[str(repository / name)] = str(path)
+            path.write_bytes((snapshot / name).read_bytes())
+            files[str(snapshot / name)] = str(path)
         checked(["git", "apply", "--unidiff-zero", str(RUNAR_EXTENSION / "compact_groth16.patch")], cwd=directory)
         compact = directory / "compilers/go/codegen/compact_groth16.go"
         compact.write_bytes((RUNAR_EXTENSION / compact.name).read_bytes())
@@ -65,13 +81,15 @@ def runar_overlay(repository):
         forth.write_bytes((RUNAR_EXTENSION / forth.name).read_bytes())
         checked(["git", "apply", "--unidiff-zero", str(RUNAR_EXTENSION / "forth_liveness.patch")], cwd=directory)
         checked(["git", "apply", "--unidiff-zero", str(RUNAR_EXTENSION / "forth_fp12_rename.patch")], cwd=directory)
-        for extension in RUNAR_EXTENSION.glob("*.go"):
-            patched = compact.parent / extension.name
-            files[str(repository / "compilers/go/codegen" / extension.name)] = str(
-                patched if patched.exists() else extension)
+        for name in RUNAR_EXTENSION_FILES:
+            patched = compact.parent / name
+            files[str(snapshot / "compilers/go/codegen" / name)] = str(
+                patched if patched.exists() else RUNAR_EXTENSION / name)
         overlay = directory / "overlay.json"
         overlay.write_text(json.dumps({"Replace": files}), encoding="utf-8")
-        yield overlay, repository / "compilers/go", {**os.environ, "GOWORK": str(repository / "go.work")}
+        yield overlay, snapshot / "compilers/go", {
+            **os.environ, "GOWORK": str(snapshot / "go.work"), "GOENV": "off", "GOFLAGS": "",
+        }
 
 
 def build_adapter(repository, output, *, go="go"):

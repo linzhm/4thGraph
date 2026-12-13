@@ -4,14 +4,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from hashlib import sha256
 import json
+import os
 import re
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
+from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.transaction import Output, Transaction
 from fourthgraph.compiler.source import CompileError, SourceCompiler
 from fourthgraph.replay.cpn_receipt import _check_scripts
 from fourthgraph.replay.workflow import TestKeys
+from fourthgraph.reporting import output_matches, transaction_from_record
 from fourthgraph.verification.circuit_backend import emit_stage_circuit
 from fourthgraph.verification.lineage import lineage_statement
 from fourthgraph.workflow.cpn_workbench import carried_state, export_designer, export_workbench
@@ -26,7 +31,7 @@ class ReceiptScriptTests(unittest.TestCase):
         tx = Transaction((), ())
         with patch("fourthgraph.replay.cpn_receipt.validate_at_heights") as validate:
             validate.side_effect = ValueError("Error evaluating the script `OP_VERIFY failed`")
-            self.assertTrue(_check_scripts(tx, [], {}, expected=False))
+            self.assertEqual(_check_scripts(tx, [], {}, expected=False), str(validate.side_effect))
             with self.assertRaisesRegex(ValueError, "chain-gang rejected"):
                 _check_scripts(tx, [], {}, expected=True)
             for error in (RuntimeError("engine unavailable"), ValueError("invalid context")):
@@ -37,6 +42,184 @@ class ReceiptScriptTests(unittest.TestCase):
             validate.side_effect = None
             with self.assertRaisesRegex(ValueError, "chain-gang accepted control"):
                 _check_scripts(tx, [], {}, expected=False)
+
+
+class SyntheticReplayTests(unittest.TestCase):
+    def test_counter_demo_replays_both_carriers_and_the_policy_control(self):
+        if chain_metadata()["commit"] != CONTEXT_PIN:
+            self.skipTest("requires the pinned chain-gang build")
+        root = SOURCE.parents[2]
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+            result = subprocess.run(["bash", "tools/cpn_demo.sh", "--synthetic", directory], cwd=root,
+                                    env={**os.environ, "CPN_PYTHON": sys.executable},
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            def read(name):
+                return json.loads((out / f"{name}.json").read_bytes())
+
+            direct, handoff, atomic = (read(f"{name}-receipt") for name in ("direct", "handoff", "atomic-direct"))
+            self.assertEqual((out / "workflow.fth").read_bytes(), SOURCE.read_bytes())
+            for name, receipt in zip(("direct", "handoff", "atomic-direct"), (direct, handoff, atomic), strict=True):
+                self.assertEqual(receipt["evidence_scope"], "synthetic")
+                verified = read(f"{name}-verified")
+                self.assertEqual(verified["bsv_node"], "not run")
+                self.assertEqual(verified["controls"], {"reordered_outputs": "rejected"})
+                terminal = transaction_from_record(receipt["spends"][-1], node_observed=False)
+                self.assertTrue(output_matches(terminal.outputs[0], receipt["build"]["terminal_outputs"]["settle"]))
+                self.assertEqual(carried_state(terminal.outputs[1], "receipt", "", receipt["build"])["state_u32"], 20)
+
+            (advance, decide) = handoff["spends"]
+            state_tx = transaction_from_record(advance, node_observed=False)
+            self.assertEqual(decide["previous"], [f"{state_tx.txid()}:0"])
+            self.assertEqual(carried_state(state_tx.outputs[0], "state", "advance", handoff["build"])["state_u32"], 20)
+            self.assertEqual([row["step"] for row in direct["spends"]], ["fused"])
+            for field in ("plan_sha256", "transaction_graph", "word_builds"):
+                self.assertEqual(direct["build"][field], atomic["build"][field])
+            self.assertNotEqual(direct["build"]["artifact_sha256"], atomic["build"]["artifact_sha256"])
+            self.assertEqual(direct["spends"][0]["raw"], atomic["spends"][0]["raw"])
+            excluded = atomic["build"]["schedule_explanation"]["candidates"]["path/handoff"]
+            self.assertFalse(excluded["eligible"])
+            self.assertEqual(excluded["exclusions"][0]["code"], "atomicity_required")
+
+    def test_fixed_start_demo_checks_both_replayed_states_before_comparing_bytes(self):
+        if chain_metadata()["commit"] != CONTEXT_PIN:
+            self.skipTest("requires the pinned chain-gang build")
+        root = SOURCE.parents[2]
+        env = {**os.environ, "CPN_PYTHON": sys.executable, "PYTHONPATH": str(root / "src")}
+        with TemporaryDirectory() as directory:
+            out = Path(directory)
+
+            def run(*command):
+                return subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=30)
+
+            result = run("bash", "tools/cpn_demo.sh", "--fixed-start", directory)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            comparison = json.loads((out / "comparison.json").read_bytes())
+            self.assertEqual(comparison["status"], "comparable")
+            left, right = comparison["baseline"], comparison["candidate"]
+            self.assertEqual(left["start_id"], comparison["expected_start_id"])
+            self.assertEqual(left["start_id"], right["start_id"])
+            self.assertEqual(left["start"], json.loads((out / "starting-fixture.json").read_bytes()))
+            self.assertEqual(right["transaction_order"], ["deploy", "advance", "decide"])
+            self.assertEqual(comparison["measured_path_delta_bytes"],
+                             right["measured_path_bytes"] - left["measured_path_bytes"])
+
+            def compare(other, fixture=out / "starting-fixture.json"):
+                result = run(sys.executable, "-m", "fourthgraph.workflow.protocol", "cpn", "verify",
+                             str(out / "direct-receipt.json"), "--report", str(out / "report.json"),
+                             "--compare-start", str(other),
+                             "--starting-fixture", str(fixture))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["status"], "not_comparable")
+                self.assertNotIn("measured_path_delta_bytes", report)
+                return report
+
+            # The same transactions still validate after this post-activation height shift.
+            # Their starting rule contexts differ despite the identical prevout bytes.
+            handoff = json.loads((out / "handoff-receipt.json").read_bytes())
+            handoff["bootstrap"]["height"] += 1
+            for row in (handoff["deployment"], *handoff["spends"], *handoff["rejections"].values()):
+                context = row["validation_context"]
+                context["spend_height"] += 1
+                context["utxo_heights"] = [height + 1 for height in context["utxo_heights"]]
+            shifted = out / "shifted-context.json"
+            shifted.write_text(json.dumps(handoff))
+            shifted_report = compare(shifted)
+            self.assertEqual(shifted_report["reasons"], ["starting_state_mismatch", "starting_fixture_mismatch"])
+            shifted_fixture = out / "shifted-starting-fixture.json"
+            shifted_fixture.write_text(json.dumps(shifted_report["candidate"]["start"]))
+            self.assertEqual(compare(out / "handoff-receipt.json", shifted_fixture)["reasons"],
+                             ["starting_fixture_mismatch"])
+            self.assertEqual(compare(out / "atomic-direct-receipt.json")["reasons"], ["workload_or_policy_mismatch"])
+            self.check_decision_views(run, out, shifted)
+
+            modified = left["start"]
+            modified["ordered_utxos"][0]["satoshis"] += 1
+            wrong_fixture = out / "wrong-amount.json"
+            wrong_fixture.write_text(json.dumps(modified))
+            malformed = run(sys.executable, "-m", "fourthgraph.workflow.protocol", "cpn", "verify",
+                            str(out / "direct-receipt.json"), "--report", str(out / "report.json"),
+                            "--compare-start", str(out / "handoff-receipt.json"),
+                            "--starting-fixture", str(wrong_fixture))
+            self.assertNotEqual(malformed.returncode, 0)
+            self.assertIn("starting fixture inputs do not match their serialized parent outputs", malformed.stderr)
+            self.assertFalse(malformed.stdout)
+            result = run(sys.executable, "-m", "fourthgraph.workflow.protocol", "cpn", "replay",
+                         str(out / "workflow.fth"), "--report", str(out / "report.json"),
+                         "--backend-catalog", str(out / "catalog.json"), "--candidate", "path/direct",
+                         "--synthetic", "--starting-fixture", str(wrong_fixture), "--output", str(out / "invalid.json"))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("starting fixture inputs do not match their serialized parent outputs", result.stderr)
+            self.assertFalse((out / "invalid.json").exists())
+
+    def check_decision_views(self, run, out, shifted):
+        def read(directory):
+            report = json.loads((directory / "decision-report.json").read_bytes())
+            markdown = (directory / "decision-report.md").read_text()
+            return report, {row["candidate"]: row for row in report["rows"]}, markdown
+
+        decision, rows, markdown = read(out / "decision")
+        self.assertEqual(decision["ranked_by_path_bytes"], ["path/direct", "path/handoff"])
+        handoff = rows["path/handoff"]
+        self.assertEqual(handoff["start_id"], decision["starting_fixture"]["start_id"])
+        self.assertEqual(handoff["comparison_status"], "comparable")
+        self.assertEqual(handoff["measured_path_delta_bytes"], 2953)
+        self.assertEqual(handoff["stage_delta_bytes"]["deploy"]["transaction"], 755)
+        self.assertIsNone(handoff["stage_delta_bytes"]["advance"]["transaction"])
+        self.assertIn("[CPN plan](../report.json)", markdown)
+        self.assertIn("[`path/handoff`](../handoff-receipt.json)", markdown)
+        self.assertIn("verified / synthetic | comparable | reordered_outputs rejected | 4352 (+2953)", markdown)
+
+        atomic, rows, markdown = read(out / "atomic-decision")
+        self.assertEqual(atomic["ranked_by_path_bytes"], ["path/direct"])
+        handoff = rows["path/handoff"]
+        self.assertFalse(handoff["eligible"])
+        self.assertEqual(handoff["replay_status"], "not_run")
+        self.assertEqual([row["code"] for row in handoff["exclusions"]], ["atomicity_required"])
+        self.assertIsNone(handoff["measured_path_bytes"])
+        self.assertIn("`path/handoff` | excluded (`atomicity_required`) | not_run | not_run | N/A | N/A", markdown)
+
+        def regenerate(directory, handoff_receipt=None, *, baseline_receipt=out / "direct-receipt.json"):
+            args = [sys.executable, "-m", "fourthgraph.reporting", str(out / "report.json"),
+                    "--output-dir", str(directory), "--starting-fixture", str(out / "starting-fixture.json"),
+                    "--cpn-baseline", "path/direct", "--candidate", "path/handoff", "--receipt", "path/direct",
+                    str(baseline_receipt)]
+            if handoff_receipt is not None:
+                args.extend(["--receipt", "path/handoff", str(handoff_receipt)])
+            process = run(*args)
+            self.assertEqual(process.returncode, 0, process.stderr)
+            return read(directory)
+
+        regenerated = out / "regenerated"
+        regenerate(regenerated, out / "handoff-receipt.json")
+        for filename in ("decision-report.json", "decision-report.md"):
+            self.assertEqual((regenerated / filename).read_bytes(), (out / "decision" / filename).read_bytes())
+
+        cases = [
+            ("shifted", shifted, "verified", "not_comparable", "starting_state_mismatch"),
+            ("foreign", out / "direct-receipt.json", "replay_error", "not_run", "replay_error"),
+            ("absent", None, "not_run", "not_run", "not_run"),
+        ]
+        for label, receipt, replay_status, comparison_status, text in cases:
+            with self.subTest(label=label):
+                report, rows, markdown = regenerate(out / label, receipt)
+                handoff = rows["path/handoff"]
+                self.assertTrue(handoff["eligible"])
+                self.assertEqual(handoff["replay_status"], replay_status)
+                self.assertEqual(handoff["comparison_status"], comparison_status)
+                self.assertIsNone(report["ranked_by_path_bytes"])
+                self.assertIsNone(handoff["measured_path_delta_bytes"])
+                self.assertIn(text, markdown)
+        report, rows, markdown = regenerate(out / "wrong-policy", out / "handoff-receipt.json",
+                                            baseline_receipt=out / "atomic-direct-receipt.json")
+        self.assertEqual(rows["path/direct"]["replay_status"], "replay_error")
+        self.assertIn("original candidate report", rows["path/direct"]["error"])
+        self.assertEqual(rows["path/handoff"]["comparison_reasons"], ["baseline_replay_unavailable"])
+        self.assertIsNone(report["ranked_by_path_bytes"])
+        self.assertIn("baseline_replay_unavailable", markdown)
 
 
 class WorkflowEvidenceTests(unittest.TestCase):

@@ -1,0 +1,84 @@
+{
+  "profile": "public-cards-v1",
+  "hand": "e01",
+  "terms": {
+    "button": 0,
+    "small_blind": 1000,
+    "big_blind": 2000,
+    "buy_ins": [
+      10000,
+      10000,
+      10000,
+      10000,
+      10000,
+      10000
+    ],
+    "bonds": [
+      250000,
+      250000,
+      250000,
+      250000,
+      250000,
+      250000
+    ],
+    "fee_reserves": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "events": [
+    {
+      "seq": 1,
+      "seat": 3,
+      "move": {
+        "action": "all_in"
+      }
+    },
+    {
+      "seq": 2,
+      "seat": 4,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 3,
+      "seat": 5,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 4,
+      "seat": 0,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 5,
+      "seat": 1,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 6,
+      "seat": 2,
+      "move": {
+        "action": "call"
+      }
+    },
+    {
+      "seq": 7,
+      "seat": 1,
+      "move": {
+        "action": "default"
+      }
+    }
+  ]
+}

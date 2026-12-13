@@ -1,0 +1,168 @@
+{
+  "scope": "local Forth quantity predicates",
+  "artifacts": {
+    "issue-units": {
+      "bytes": 16,
+      "sha256": "a44a2f15786be96745a66b4146a38a621974edc8ec26e2430ca4069067bf206f",
+      "script_hex": "767681887651021127a5690210279c8f",
+      "vectors": [
+        {
+          "units": [
+            10000
+          ],
+          "accepted": true
+        },
+        {
+          "units": [
+            10001
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            9999
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            10000.0
+          ],
+          "accepted": false
+        }
+      ]
+    },
+    "transfer-units": {
+      "bytes": 26,
+      "sha256": "9cb39c8867f74ee6be6f94b19507895c339573f6de8e312a5b3999918200e24e",
+      "script_hex": "767681887651021127a56978767681887651021127a569759c8f",
+      "vectors": [
+        {
+          "units": [
+            10000,
+            10000
+          ],
+          "accepted": true
+        },
+        {
+          "units": [
+            6000,
+            6001
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            0,
+            0
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            true,
+            1
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            -1,
+            -1
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            18446744073709551615,
+            18446744073709551615
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            18446744073709551616,
+            18446744073709551616
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            10000
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            10000,
+            10000,
+            1
+          ],
+          "accepted": false
+        }
+      ]
+    },
+    "split-units": {
+      "bytes": 90,
+      "sha256": "55be097c628433e4c2a9ac88037d795818925f3f00ca3eb0291bd9b7838c2d15",
+      "script_hex": "767681887651021127a56978767681887651021127a569755279767681887651021127a56975930900000000000000800093090000000000000000019776009f6309000000000000000001936809000000000000008000949c8f",
+      "vectors": [
+        {
+          "units": [
+            10000,
+            4000,
+            6000
+          ],
+          "accepted": true
+        },
+        {
+          "units": [
+            10000,
+            4000,
+            6001
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            10000,
+            10000,
+            0
+          ],
+          "accepted": false
+        }
+      ]
+    },
+    "merge-units": {
+      "bytes": 93,
+      "sha256": "b3ff70426bd9cce32b5a3b1d7caf66e3cc2c883383996bb24aaf8a101145a4e0",
+      "script_hex": "767681887651021127a56978767681887651021127a569755279767681887651021127a569757b7b930900000000000000800093090000000000000000019776009f6309000000000000000001936809000000000000008000947c9c8f",
+      "vectors": [
+        {
+          "units": [
+            4000,
+            6000,
+            10000
+          ],
+          "accepted": true
+        },
+        {
+          "units": [
+            4000,
+            6000,
+            9999
+          ],
+          "accepted": false
+        },
+        {
+          "units": [
+            6000,
+            6000,
+            10000
+          ],
+          "accepted": false
+        }
+      ]
+    }
+  }
+}

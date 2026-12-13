@@ -4,44 +4,22 @@ title:
   en: Namespace
   zh-CN: 命名空间
 summary:
-  en: A migrated YNS fixed-slot reference for Root, Free, paired BID and SETTLE, and persistent Lease. This is an
-    experimental fixture, not a complete namespace protocol or a released contract.
-  zh-CN: 迁入的 YNS 固定槽位参考夹具，包含 Root、Free、成对 BID 与 SETTLE 及持久 Lease。它是实验夹具，尚非完整命名空间协议或已发布合约。
-entry_points:
-- name: reference/build.py
-  description:
-    en: Build the Lease and paired-auction project packages.
-    zh-CN: 构建 Lease 与成对竞价项目包。
-- name: reference/replay_auction.py
-  description:
-    en: Reconstruct archived BID and SETTLE transactions.
-    zh-CN: 重建归档 BID 和 SETTLE 交易。
-- name: reference/replay_lease.py
-  description:
-    en: Reconstruct synthetic Lease transitions.
-    zh-CN: 重建合成 Lease 转换。
+  en: >-
+    Namespace lets a holder lease a name on BSV and commit to its records.
+    A resolver checks each answer against the current Lease in its own chain view.
+    [Source preview and verification](release/README.md) · Isolated regtest only.
+  zh-CN: >-
+    Namespace 让持有人在 BSV 上租用名称并提交记录承诺。解析器按自己的链视图核对当前 Lease 和每条答复。
+    [源码预览与校验](release/README.zh-CN.md) · 仅适用于隔离 regtest。
+entry_points: []
 sections:
   algorithm:
     en:
-    - The fixture starts from Root and Free, forms a paired credential and bid state, and settles to a persistent
-      Lease. Both policy inputs bind the actual predecessor and ordered successor outputs; the independent funding
-      input needs its own wallet signature. The fixture uses fixed slots and a 10% raise; its rules and height assumptions
-      are not product acceptance.
-    - '[Source provenance, trust boundaries and remaining work](docs/migration.md).'
+    - 'A character Path allocates a name. An auction delivers the Lease. The holder can update records, transfer the Lease or renew it. [Architecture and trust boundaries](release/architecture.md)'
     zh-CN:
-    - 夹具从 Root、Free 创建成对凭证及报价状态，并成交为持久 Lease。两个策略输入绑定实际前驱和有序后继输出，独立资金输入需要钱包单独签名。固定槽位、10% 加价和高度假设不代表产品验收。
-    - '[来源、信任边界与后续工作](docs/migration.md)。'
+    - '字符 Path 分配名称，竞价结算交付 Lease。持有人可更新记录、转让 Lease 或续期。[架构与信任边界](release/architecture.zh-CN.md)'
   reproduction:
     en:
-    - Follow the [build and replay guide](docs/reproduction.md) to verify source bytes, build and replay the archived
-      and synthetic fixtures. No release has been selected.
+    - '[Resolver](resolver/README.md) · [Auction replay](resolver/fourthgraph/namespace/auction.html) · [Developer verification](docs/verification.en.md)'
     zh-CN:
-    - 按[构建与回放指南](docs/reproduction.md)核对源码字节，构建并复放归档与合成夹具。尚未选择发布版本。
-  integration:
-    en:
-    - The host creates a frozen transaction candidate; the project WASM constructs policy witnesses and the wallet
-      signs funding inputs. The included private keys are public deterministic fixture keys. Production signing
-      must use an external signer. Archived confirmation claims and current chain state require independent chain
-      evidence.
-    zh-CN:
-    - 宿主冻结交易候选，项目 WASM 生成策略见证，钱包签署资金输入。包含的私钥是公开确定性的测试密钥；生产签名必须由外部签名器承担。归档确认与当前链状态需要独立链证据。
+    - '[解析器](resolver/README.md) · [拍卖回放](resolver/fourthgraph/namespace/auction.html) · [开发与复验](docs/verification.zh-CN.md)'

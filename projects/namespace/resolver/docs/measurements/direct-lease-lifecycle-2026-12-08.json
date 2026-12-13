@@ -1,0 +1,77 @@
+{
+  "status": "pass",
+  "scope": "Confirmed direct Lease owner transitions and independent YNS resolution in BSV regtest",
+  "code": {
+    "yns_tested_head": "e7a44a3d1732d37d82bf4f938ab5ec793f356fe3",
+    "fourthgraph_tested_head": "8b124dbce0c6089e69d60ffbd0261e5f682e918b",
+    "fourthgraph_merge_commit": "c9a33f72762d87eedf92dea79dbe8bf7f8aebe93"
+  },
+  "archive": {
+    "evidence.json": {
+      "bytes": 1254881,
+      "sha256": "8a308d21b0b86b7b6a71e129f0cffbdefb206e048b45c1587e5b4e1da9b4e5ad"
+    },
+    "view.json": {
+      "bytes": 10213,
+      "sha256": "617bd10bfa5811764c3defb928a6633843967d51eb276a4ef5ee3f7a659530bc"
+    },
+    "receipt.json": {
+      "bytes": 9477,
+      "sha256": "840e9ef215971a46fbb81d2e2ffc41253079560b5c56b41a6538bf39f79df798"
+    }
+  },
+  "view_schema": "fourthgraph.namespace.direct-fixed-lifecycle-view/1",
+  "node": "Bitcoin SV version v1.2.3",
+  "zone_wasm_manifest_sha256": "de46428eeb53b68af0179282f629bf0e5ce706617a70346437b582d739a956d6",
+  "observed": {
+    "renewed": {
+      "lease_outpoint": {
+        "txid": "89cc331f5578a101ade7373c23d4b7418827b29bea34b20a03a05ff78c57ea63",
+        "vout": 0
+      },
+      "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+      "owner_hash": "9652d86bedf43ad264362e6e6eba6eb764508127",
+      "zone_root": "4f454b2508a504e711396b0fc96aa712d986d62cb8aeacc4d6f37713f6bbed06",
+      "expiry_height": 142
+    },
+    "original_expiry": {
+      "height": 132,
+      "target": "1002043e60243fdd3e1bf5be05224d8c902feb5799108550ab9aafd3f12705f0"
+    },
+    "views": {
+      "settlement": {
+        "target": "1ad01b2fb2e7a8eb29000330567dddbc3152fa7563292faed70d562e3d0fabc1",
+        "height": 112
+      },
+      "renewed": {
+        "target": "3a44c4a6653283bd6ee5f550ab4efea297760b2f4a55985072fd80b11020b957",
+        "height": 116
+      },
+      "expiry": {
+        "target": "5b5c2f0b5520a8aad55e9146e2fe5d14a80b7f8136407f41e946cb3f1333545b",
+        "height": 142
+      }
+    },
+    "cold": {
+      "requestBytes": 263,
+      "responseBytes": 44647,
+      "decodedResponseBytes": 53244,
+      "contentEncoding": "gzip"
+    },
+    "warm_requests": 0,
+    "expired": {
+      "requestBytes": 263,
+      "responseBytes": 47457,
+      "decodedResponseBytes": 55906,
+      "contentEncoding": "gzip"
+    },
+    "status": {
+      "delivery": "record",
+      "old_control": "spent",
+      "old_zone": "evidence_unavailable",
+      "original_expiry": "record",
+      "renewed_expiry": "expired"
+    }
+  },
+  "accounting": "HTTP body sizes on loopback with an already approved branch and verifier. Chain acquisition and verifier installation are separate."
+}
