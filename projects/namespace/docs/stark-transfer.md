@@ -25,11 +25,12 @@ This increases costs relative to the ordinary 1,844 B Lease.
 
 ## What the transaction enforces
 
-The runner specializes a pinned copy of the [shared prover](../../plonky3-stark-verifier/reference/prover/src/main.rs)
-in a temporary directory and matches its constraints in a 4thGraph Script
-backend. The [Goldilocks profile](../../goldilocks-stark-verifier/docs/spec.en.md)
-keeps 16 trace rows, 64 FRI queries and four folds. The transcript uses
-a separate Namespace domain with a fixed synthetic round and Zone.
+The runner uses the pinned shared [running-sum AIR](../../plonky3-stark-verifier/reference/prover/src/main.rs)
+directly and changes only its transcript domain in a temporary prover
+copy. The [Goldilocks profile](../../goldilocks-stark-verifier/docs/spec.en.md)
+keeps 16 trace rows, 64 FRI queries and four folds. The Namespace transcript
+still binds the fixed synthetic round and Zone. Neither the existing
+Script gate nor the proof format changes.
 
 The trace starts at (10, 20). Each step keeps the increment and adds it to
 the credit balance. Row 16 ends at 170. This public arithmetic is trivial
@@ -72,6 +73,15 @@ A consumer must still verify the expanded proof against its own statement.
 
 Two local builds produced the same native SHA-256
 `cc7f45e4b6f7a94188fdf86e4814e05f2c9396400cbd45ef4ebf1965f4ca32a6`.
+The pre-merge prover at `9387aef` and the updated pinned prover both
+natively accepted the same credit statement and rejected an altered
+public result before exporting that exact digest. The generated Script
+gate also matched byte for byte (137,922 B). A single wall-clock sample
+per native binary invocation was 415.0 ms and 460.4 ms, respectively,
+including startup, proving, both native checks and proof output. Those
+are not verification-only timings or a speed comparison; compilation,
+Script replay and node activity are not included in the samples.
+
 The sample has 48 distinct indices. Its 71,984 B become 19,264 B by
 coordinate sharing, then 10,656 B after hash reconstruction. This is
 sample-dependent. Both native proof and 73,008 B Script packet round-trip
@@ -126,6 +136,8 @@ without constructing or signing a spend.
 资产交易还须绑定网络、策略、名称代际、确切出点、当前状态、操作和有序后继承诺。出售须同时约束买方交付和卖方收款。借贷须明确排他质押、放款、还款解押与清算规则，处理父域到期、委派终止和质押期间续期。本实验没有选择或实现借贷政策。
 
 ### 路径压缩与安全边界
+
+现行入口直接复用共享 running-sum AIR，只替换 Namespace transcript 域，不增添第二套约束。固定原生证明摘要、73,008 字节见证包和 137,922 字节固定门均未变；未重跑签名、入池或节点。
 
 用上方同一 Python 环境执行 `projects/namespace/reference/measure_stark_paths.py`，不加节点参数。两次离线出证的摘要相同。保留全部 64 次有放回查询，样本命中 48 个不同位置。按树、层和位置共享数据后，71,984 字节降至 19,264 字节，再由完整行或有序子节点重建哈希，降至 10,656 字节。压缩比例随证明变化。解压后原证与 73,008 字节见证包逐字节一致。仍须独立验原证，当前交易没有缩小。若保留逆元提示，解码逻辑在签名原像和后继锁各计一次，其他长度不变时，新增净脚本须小于 30,664 字节才有收益。还须实测栈与验证延迟。
 
