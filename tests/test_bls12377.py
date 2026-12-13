@@ -1,6 +1,7 @@
 """Targeted checks of the new curve parameters, residue predicate and canonical format."""
 
 from dataclasses import replace
+from hashlib import sha256
 from itertools import chain
 import json
 from pathlib import Path
@@ -10,9 +11,11 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from zipfile import ZipFile
 
 from fourthgraph.bsv.evaluate import ScriptError, evaluate
 from fourthgraph.bsv.script import asm, encode_num
+from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 from fourthgraph.verification.bls12377.build import (
     COMPACT_STACK, FUSED_PUBLIC_FP2_BITS, HOMOGENEOUS_PAIRED, HOMOGENEOUS_ZERO_ROUNDS, JACOBIAN, PUBLIC_COMPACT,
     PUBLIC_FUSED, SOURCE_ORDER, ZERO_ROUND_FP2_BITS, CompactPublicStages377, PublicStages377, Stages377,
@@ -38,20 +41,41 @@ class BLS12377Tests(unittest.TestCase):
         raw = (PROJECT / "versions/v0.1.0/fixture.json").read_bytes()
         cls.fixture = json.loads(raw)["bls12_377"]
 
-    def test_archived_replay_rejects_profile_overrides(self):
+    def test_replay_requires_explicit_bundle_approval(self):
         launcher = PROJECT / "reference/replay_public.py"
         with TemporaryDirectory() as directory:
             output = Path(directory) / "replay"
-            for arguments in (("--fixture", "other.json"), ("--public-plan", "baseline"), ("--legacy",),
-                              ("--approved-manifest-sha256", "00" * 32)):
+            bundle = PROJECT / "versions/v0.6.0/contract-fused"
+            cases = (
+                (("--bundle", str(bundle)), "--bundle and --approved-manifest-sha256 must be supplied together"),
+                (("--approved-manifest-sha256", "00" * 32), "--bundle and --approved-manifest-sha256 must be supplied together"),
+                (("--legacy", "--project-abi"), "not allowed with argument"),
+            )
+            for arguments, diagnostic in cases:
                 with self.subTest(arguments=arguments):
                     result = subprocess.run(
-                        [sys.executable, str(launcher), "--archived-arity", "1", "--output", str(output), *arguments],
+                        [sys.executable, str(launcher), "--output", str(output), *arguments],
                         capture_output=True, text=True, timeout=15,
                     )
                     self.assertEqual(result.returncode, 2, result.stderr)
-                    self.assertIn("fixes the fixture, arithmetic plan and v1 package approval", result.stderr)
+                    self.assertIn(diagnostic, result.stderr)
                     self.assertFalse(output.exists())
+
+    def test_archived_project_abi_is_not_a_canonical_bundle(self):
+        history = PROJECT / "versions/v0.6.0/project-abi-v1"
+        index = json.loads((history / "index.json").read_bytes())
+        with TemporaryDirectory() as directory:
+            manifest = Path(directory) / "manifest.json"
+            for arity in ("1", "5"):
+                with self.subTest(arity=arity):
+                    profile = index["profiles"][arity]
+                    archive = history / profile["archive"]
+                    self.assertEqual(sha256(archive.read_bytes()).hexdigest(), profile["archive_sha256"])
+                    with ZipFile(archive) as bundle:
+                        manifest.write_bytes(bundle.read("manifest.json"))
+                    with self.assertRaises(ContractError) as failure:
+                        ProjectContract(manifest, profile["manifest_sha256"])
+                    self.assertEqual(failure.exception.status, "UnsupportedABI")
 
     @unittest.skipUnless(shutil.which("node"), "requires Node WASI")
     def test_archived_legacy_reactor_requires_the_project_runner(self):
