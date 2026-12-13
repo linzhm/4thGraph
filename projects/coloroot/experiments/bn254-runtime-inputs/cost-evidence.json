@@ -1,0 +1,72 @@
+{
+  "chain_consensus": "not_run",
+  "compiled_stage_bytes": {
+    "fixture_context": 125,
+    "pairing": 755812,
+    "point_and_subgroup_checks": 82015,
+    "public_scalar_range": 190,
+    "return_cleanup": 398,
+    "runtime_g1_msm": 749666
+  },
+  "fixture_script_bytes": 1588206,
+  "fixture_script_sha256": "e0a308e980392c1f63b1acd9dd1b35c435aa22f50f90c452cdea191f7db6aa5f",
+  "fixture_sha256": "d8eee6da5ed5780fb71dc91fa08744d1644ff1db7f53974aafb48bb26c2dd10c",
+  "offline_timing": {
+    "available_cpus": 9,
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "execution_nanoseconds": {
+      "other": [
+        2920260900,
+        2926292440,
+        3204417731,
+        3044414661,
+        3046015957,
+        2959690569,
+        3132045494
+      ],
+      "wrap": [
+        2787013891,
+        3005219944,
+        2914729095,
+        2809042668,
+        2856381165,
+        2816584176,
+        2876193445
+      ]
+    },
+    "go_arch": "amd64",
+    "go_os": "linux",
+    "go_version": "go1.26.6",
+    "gomaxprocs": 1,
+    "order": "alternate the first fixture per round",
+    "samples_per_case": 7,
+    "scope": "complete interpreter.Execute with the original fixture Script and witness",
+    "warmups_per_case": 1
+  },
+  "performance": "offline_interpreter_measured",
+  "public_inputs": {
+    "other": [
+      "20",
+      "1",
+      "19",
+      "1",
+      "2"
+    ],
+    "wrap": [
+      "0",
+      "0",
+      "4294967295",
+      "1",
+      "2"
+    ]
+  },
+  "runar_revision": "dbcc4269f8e0895c4738cf86948b05b7d62a2010",
+  "runtime_msm_and_pairing": {
+    "other": "passed",
+    "wrap": "passed"
+  },
+  "seal_only_continuation": "not_run",
+  "single_offline_fixture_script": "passed",
+  "transaction_binding": "not_run",
+  "vk_sha256": "e1f15882e450f282ca0581e34fad0c8db6754e8531e2a05490e78c395a5ccd0b"
+}
