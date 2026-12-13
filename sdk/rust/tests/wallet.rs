@@ -160,3 +160,60 @@ fn replay() {
         assert_eq!(calls, 2);
     }
 }
+
+#[test]
+fn wallet_signer_arity() {
+    use std::{cell::Cell, path::PathBuf};
+    let config = || Config {
+        python: std::env::var_os("SCRIPT_LAB_SDK_PYTHON")
+            .unwrap_or_else(|| "python3".into())
+            .into(),
+        bridge: std::env::var_os("SCRIPT_LAB_SDK_ARITY_BRIDGE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/arity_bridge.py")
+            }),
+    };
+    for (project, count) in [
+        ("arity-missing", 0),
+        ("arity-0", 0),
+        ("arity-1", 1),
+        ("arity-2", 2),
+        ("arity-3", 0),
+    ] {
+        let calls = Cell::new(0);
+        let legacy_request = serde_json::from_value(serde_json::json!({
+            "funding": "", "index": 0, "publicKey": "", "chronicleActive": false, "transaction": ""
+        }))
+        .unwrap();
+        let wallet_request = serde_json::from_value(serde_json::json!({
+            "prevout": {"txid": "", "vout": 0, "valueSats": "0", "script": ""},
+            "transaction": "", "inputIndex": 0, "publicKey": ""
+        }))
+        .unwrap();
+        let results = [
+            LocalClient::new(project, config()).sign_spend(legacy_request, |args| {
+                calls.set(calls.get() + 1);
+                assert_eq!(args, vec![vec![1]; count]);
+                Ok(vec![2])
+            }),
+            WalletClient::new(project, config(), None).sign_input(wallet_request, |request| {
+                calls.set(calls.get() + 1);
+                assert_eq!(request.payload, vec![1]);
+                assert_eq!(request.user_id, (count == 2).then_some(vec![1]));
+                Ok(vec![2])
+            }),
+        ];
+        for result in results {
+            if count > 0 {
+                assert_eq!(result.unwrap(), "03");
+            } else {
+                assert!(result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("invalid signing request arguments"));
+            }
+        }
+        assert_eq!(calls.get(), if count > 0 { 2 } else { 0 });
+    }
+}
