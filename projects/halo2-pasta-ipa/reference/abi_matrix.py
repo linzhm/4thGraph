@@ -14,7 +14,7 @@ from fourthgraph.workflow.script_sig import BUILD_SCHEMA, REQUEST_SCHEMA, VERIFI
 from contract_package import PATH, PROFILE, build, write_json
 from halo2 import le
 from matrix import EVIDENCE, replay
-from shared_replay import build_inputs, checked_shared_root, digest, run_engine
+from shared_replay import build_inputs, check_engine, digest, run_engine
 from verify import require_verdict
 
 
@@ -96,7 +96,9 @@ def run_matrix(args):
                 if digest(data) != request_pins[name]:
                     raise AssertionError("assembled spend differs from the previous shared replay")
                 request.write_bytes(data)
-                receipt, _ = run_engine(sys.executable, "0.14.0", request, spend, context, expected, args.shared_root)
+                receipt, _ = run_engine(request, spend, context, expected)
+                if receipt["parent_txids"] != [parent.txid()]:
+                    raise AssertionError(f"{name}: wrong parent transaction")
                 engines[era] = {"request_sha256": digest(data), "chain_gang": receipt}
             cases.append({
                 "public": public, "witness_public": witness_public, "fixture": fixture,
@@ -113,13 +115,11 @@ def run_matrix(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--shared-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--go", default="go")
     args = parser.parse_args()
-    args.shared_root = args.shared_root.resolve()
     args.output = args.output.resolve()
-    checked_shared_root(args.shared_root)
+    check_engine()
     args.output.mkdir(parents=True, exist_ok=False)
     print(json.dumps(run_matrix(args), indent=2))
 

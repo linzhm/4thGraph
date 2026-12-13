@@ -130,7 +130,8 @@ the acceptance matrix.
 PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/compare_passes.py --chain-gang --jobs 3
 ```
 
-The command checks the lock fingerprints recorded for public 9. It replays
+The historical binary MSM column is a size checkpoint, not part of the
+equivalent automated replay matrix. The command checks the lock fingerprints recorded for public 9. It replays
 all six statement/proof pairings for the pre-rotation baseline and the 12
 MSM plans. Append `--timing-trials 5` to measure serial, interleaved local
 evaluator medians after the parallel replays finish. The preferred
@@ -140,34 +141,25 @@ and peaks at 426 simultaneous items. Its main and alternate peaks occur at
 different steps. In fixture order 9, 9 and 16, the complete local evaluator
 medians were 343.89, 345.84 and 349.19 ms for the preferred lock and 377.60,
 379.09 and 376.80 ms for the lower-stack lock.
-[Plans, retained variants, and measured evidence](../versions/unreleased-compression-passes.json)
+[Plans, retained variants, and measured evidence](../reference/evidence/unreleased-compression-passes.json)
 
 ### Shared verifier fixture
 
-The replay uses the fixture helper and `validate-spend` from #452 at
-`b2d4f734f199022bd4d0c6c9a5a90f245fc825f1` in a separate worktree.
-It checks the shared Cargo lock SHA-256
-`b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`
-and compares Chain-gang 0.13.2 (`74676b9c002c452e7f21a9ed9265f4972bef03f6`)
-with 0.14.0 (`a984c80ccdf40d7c33a3323725d22dec6f1c261f`).
-Both engines consume each identical `4thgraph.spend-request/1` file.
-Run from the repository root after preparing the pinned dependency
-caches. Use a fresh output directory for each run.
-[Shared fixture instructions](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+The raw replay and ABI matrix depend on the shared synthetic spend helper
+from [#474](https://github.com/linzhm/4thGraph/pull/474). Run from a checkout
+containing this change and #474. The current repository's `validate-spend`
+entry point selects Chain-gang 0.13.2
+(`74676b9c002c452e7f21a9ed9265f4972bef03f6`) from the existing offline
+requirements. No separate framework checkout or engine override is used.
+Set `PY` to a Python executable with that dependency installed according to
+[`tools/requirements-chronicle.txt`](../../../tools/requirements-chronicle.txt).
+Use a fresh output directory for each run.
 
 ```sh
 out="$PWD/workspace/halo2-shared-replay"
-shared="$out/tool-source"
-pin=b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
-mkdir -p "$out"
-git cat-file -e "${pin}^{commit}" || git fetch origin "$pin"
-git worktree add --detach "$shared" "$pin"
-uv venv --offline --python 3.14 "$out/legacy-venv"
-uv pip install --offline --python "$out/legacy-venv/bin/python" -r tools/requirements-chronicle.txt
-PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
-  --with-requirements "$shared/tools/requirements-verifier-replay.txt" python \
-  projects/halo2-pasta-ipa/reference/shared_replay.py --shared-root "$shared" \
-  --legacy-python "$out/legacy-venv/bin/python" --output "$out/requests" > "$out/receipt.json"
+mkdir -p "$(dirname "$out")"
+PYTHONPATH=src:. "$PY" projects/halo2-pasta-ipa/reference/shared_replay.py \
+  --trials 1 --output "$out" > "$out.json"
 ```
 
 The template supplies prevout height 120, spending height 121 and
@@ -179,13 +171,12 @@ spend to use 2,000,000 sat and a 609 sat fee. Each lock, unlock, parent
 and spend is 446,758, 1,155, 446,822 and 1,218 bytes, respectively.
 This comparison uses the original raw Script build.
 
-At each era, both Chain-gang versions and the local evaluator accepted
-three matching cases and rejected three cross-statement cases. The
-matching local Script peaks are 1,027 main-stack items, one alternate-stack
-item and 1,028 simultaneous items. Chain-gang timings are five interleaved
-serial subprocess samples per case, including CLI startup and JSON I/O.
-The replay uses supplied synthetic prevouts and measures no node admission
-or inclusion. [Request fingerprints and engine receipts](../versions/unreleased-shared-replay.json)
+For each era, the supported engine and local evaluator compare three
+matching cases and three cross-statement cases. The matching local Script
+peaks are 1,027 main-stack items, one alternate-stack item and 1,028
+simultaneous items. Optional timing samples include CLI startup and JSON
+I/O. The replay uses supplied synthetic prevouts and measures no node
+admission or inclusion. [Historical dual-engine request fingerprints and receipts](../reference/evidence/unreleased-shared-replay.json)
 
 ### Project-contract ABI v1
 
@@ -199,14 +190,14 @@ parent and candidate and assembles one 1,152-byte packet into the canonical
 data push. Full proof checking and public-statement binding take place in
 the complete Script. [Project-contract ABI](../../../docs/project-contracts.md)
 
-Use the same pinned shared checkout and cache as above, with Go supporting
-`go:wasmexport` and Node.js with WASI. Choose a fresh output directory.
+Use the same pinned Python environment as above, Go supporting
+`go:wasmexport`, and Node.js with WASI. Choose a fresh output directory.
 
 ```sh
 out="$PWD/workspace/halo2-abi-replay"
-PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
-  --with-requirements "$shared/tools/requirements-verifier-replay.txt" python \
-  projects/halo2-pasta-ipa/reference/abi_matrix.py --shared-root "$shared" --output "$out"
+mkdir -p "$(dirname "$out")"
+PYTHONPATH=src:. "$PY" projects/halo2-pasta-ipa/reference/abi_matrix.py \
+  --output "$out" > "$out.json"
 ```
 
 The matrix invokes `project-contract build-script-sig` and
@@ -214,19 +205,21 @@ The matrix invokes `project-contract build-script-sig` and
 locks through WASI, checks recognition and checks that each package
 rejects the other valid statement's lock. All six assembled unlocks are
 byte-identical to the original witness pushes. The complete local Script
-and Chain-gang 0.14.0 each accept the three matching cases and reject the
+and the supported Chain-gang 0.13.2 each accept the three matching cases and reject the
 three ordinary cross-statement cases at the shared Genesis and Chronicle
 heights. The lock remains 446,758 B and the serialized unlock 1,155 B.
-Each host WASM module measured 5,194,114 B with Go 1.27.4.
-[Matrix code](../reference/abi_matrix.py) · [Acceptance receipt](../versions/unreleased-abi-v1.json)
+In the historical ABI run, each host WASM module measured 5,194,114 B with Go 1.27.4.
+[Matrix code](../reference/abi_matrix.py) · [Historical ABI receipt](../reference/evidence/unreleased-abi-v1.json) · [Current dev replay](../reference/evidence/fixed-profile-dev-replay.json).
+The current replay built both modules with Go 1.27.5 (5,197,753 B each),
+whereas the historical package used a different compiler. All 12
+serialized replay requests and their matching local stack measurements
+remained unchanged.
 
 A standalone package for one statement can be built with
 `PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/contract_package.py --public 9 --output workspace/halo2-package-9`.
 This produces a test-only manifest and prints its SHA-256 for explicit local
-approval. For a funded node replay, the shared isolated regtest fixture must
-supply confirmed, unspent outputs containing these exact two Halo2 locks.
-Those outpoints and their outputs must be read back before constructing
-the candidates. [Shared funded fixture plan](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#funded-default-regtest-plan)
+approval. The WASI package and the supplied-prevout replay do not
+demonstrate node admission or block inclusion.
 
 ## Acceptance and limits
 
@@ -299,4 +292,4 @@ The remaining node test needs a legal, already-provisioned isolated
 regtest snapshot with funded synthetic outputs under the applicable era,
 and an ordinary fee-paying spend using the same lock and proof. A
 mainnet-policy conclusion would require separate evidence.
-[Node RPC responses and settings](../versions/unreleased-bsv-node-1.2.3.json) · [Regtest activation parameters](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/chainparams.cpp)
+[Node RPC responses and settings](../reference/evidence/unreleased-bsv-node-1.2.3.json) · [Regtest activation parameters](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/chainparams.cpp)

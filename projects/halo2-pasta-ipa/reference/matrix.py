@@ -26,7 +26,7 @@ from verify import (
 VERIFY = Path(__file__).with_name("verify.py")
 FIXTURES = (FIXTURE, FIXTURE.with_name("square-alternate.json"), FIXTURE.with_name("square-sixteen.json"))
 ERAS = {"Genesis": 5, "Chronicle": 2}
-EVIDENCE = Path(__file__).resolve().parents[1] / "versions"
+EVIDENCE = Path(__file__).with_name("evidence")
 PUBLIC_ERROR = "noncanonical Fq encoding"
 PROFILE_ERROR = "parameters or verification key differ from the pinned profile"
 
@@ -192,7 +192,7 @@ def run_matrix(directory, *, chain_gang):
         },
         "project_contract_abi": {
             "live_replay_in_this_matrix": "not_run",
-            "recorded_v1_evidence": "versions/unreleased-abi-v1.json",
+            "recorded_v1_evidence": "reference/evidence/unreleased-abi-v1.json",
         },
     }
 

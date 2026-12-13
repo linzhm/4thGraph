@@ -103,37 +103,28 @@ done
 PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/compare_passes.py --chain-gang --jobs 3
 ```
 
-命令校验此前记录的公开量 9 锁指纹，并用旋转优化前的基线及 12 个 MSM 方案各重放
+二进制 MSM 一栏是历史尺寸记录，不属于等价自动复放矩阵。命令校验此前记录的公开量 9 锁指纹，并用旋转优化前的基线及 12 个 MSM 方案各重放
 六种声明与证明组合。加上 `--timing-trials 5` 可在并行回放完成后，串行交错测量
 本地解释器耗时中位数。首选 `unit-copy` 为 446,758 字节，主备栈同时峰值 1,028 项。
 低栈档 `unit-copy-batch3` 为 474,434 字节，主备栈同时峰值 426 项，其主栈和备用栈
 各自峰值出现在不同步骤。按夹具 9、9、16 的顺序，完整本地解释器中位数分别为
 343.89、345.84、349.19 ms，以及 377.60、379.09、376.80 ms。
-[候选、保留方案与实测记录](../versions/unreleased-compression-passes.json)
+[候选、保留方案与实测记录](../reference/evidence/unreleased-compression-passes.json)
 
 ### 共享验证器夹具
 
-复放在独立工作树使用 #452 的 `b2d4f734f199022bd4d0c6c9a5a90f245fc825f1`
-中的共享夹具和 `validate-spend`。脚本核对共享 Cargo 锁文件 SHA-256
-`b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`，
-并用 Chain-gang 0.13.2（`74676b9c002c452e7f21a9ed9265f4972bef03f6`）
-与 0.14.0（`a984c80ccdf40d7c33a3323725d22dec6f1c261f`）读取完全相同的
-`4thgraph.spend-request/1`。准备好固定版本的依赖缓存后，在仓库根目录运行。
-每次运行使用新的输出目录。[共享夹具说明](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+原始复放和 ABI 矩阵均依赖 [#474](https://github.com/linzhm/4thGraph/pull/474)
+的共用合成交易夹具。请在包含本改动及 #474 的同一工作树运行。仓库既有
+`validate-spend` 使用固定的 Chain-gang 0.13.2
+（`74676b9c002c452e7f21a9ed9265f4972bef03f6`），不需要另建历史工作树或覆盖引擎。
+将 `PY` 指向按 [`tools/requirements-chronicle.txt`](../../../tools/requirements-chronicle.txt)
+安装了上述依赖的 Python。每次使用新的输出目录。
 
 ```sh
 out="$PWD/workspace/halo2-shared-replay"
-shared="$out/tool-source"
-pin=b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
-mkdir -p "$out"
-git cat-file -e "${pin}^{commit}" || git fetch origin "$pin"
-git worktree add --detach "$shared" "$pin"
-uv venv --offline --python 3.14 "$out/legacy-venv"
-uv pip install --offline --python "$out/legacy-venv/bin/python" -r tools/requirements-chronicle.txt
-PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
-  --with-requirements "$shared/tools/requirements-verifier-replay.txt" python \
-  projects/halo2-pasta-ipa/reference/shared_replay.py --shared-root "$shared" \
-  --legacy-python "$out/legacy-venv/bin/python" --output "$out/requests" > "$out/receipt.json"
+mkdir -p "$(dirname "$out")"
+PYTHONPATH=src:. "$PY" projects/halo2-pasta-ipa/reference/shared_replay.py \
+  --trials 1 --output "$out" > "$out.json"
 ```
 
 模板的前序输出高度为 120，花费高度为 121，Genesis 样例的 Chronicle 激活高度
@@ -142,11 +133,10 @@ SHA-256 指纹全部吻合。共享模板构造的合成前序输出为 2,000,00
 为 609 sat。每份锁、解锁、合成前序交易和花费交易分别为 446,758、1,155、
 446,822 和 1,218 字节。此轮对照使用原始 Script 构建。
 
-两种时代中，两个 Chain-gang 版本和本地解释器均接受三项匹配、拒绝三项跨声明组合。
+在两种时代中，当前固定引擎和本地解释器分别比较三项匹配、三项跨声明组合。
 匹配用例的本地解释器主栈峰值 1,027 项，备用栈 1 项，同时合计峰值 1,028 项。
-每种 Chain-gang 每个用例串行交错测量五次，耗时含子进程启动和 JSON 读写。
-该复放使用传入的合成前序输出，节点入池及入块未测。
-[请求指纹与引擎回执](../versions/unreleased-shared-replay.json)
+可选计时包含子进程启动和 JSON 读写。该复放使用传入的合成前序输出，
+未测节点入池及入块。[历史双引擎请求指纹与回执](../reference/evidence/unreleased-shared-replay.json)
 
 ### Project-contract ABI v1
 
@@ -156,27 +146,28 @@ SHA-256 指纹全部吻合。共享模板构造的合成前序输出为 2,000,00
 路径按实际前序输出与候选交易准备数据，把一个 1,152 字节见证包组装成规范推入。
 完整证明验证与公开声明绑定仍由完整 Script 执行。[Project-contract ABI](../../../docs/project-contracts.zh-CN.md)
 
-沿用上节固定的共享工作树和依赖缓存，使用支持 `go:wasmexport` 的 Go 与支持 WASI
+沿用上节固定的 Python 环境，使用支持 `go:wasmexport` 的 Go 与支持 WASI
 的 Node.js。选用新的输出目录。
 
 ```sh
 out="$PWD/workspace/halo2-abi-replay"
-PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
-  --with-requirements "$shared/tools/requirements-verifier-replay.txt" python \
-  projects/halo2-pasta-ipa/reference/abi_matrix.py --shared-root "$shared" --output "$out"
+mkdir -p "$(dirname "$out")"
+PYTHONPATH=src:. "$PY" projects/halo2-pasta-ipa/reference/abi_matrix.py \
+  --output "$out" > "$out.json"
 ```
 
 矩阵对六组组合调用 `project-contract build-script-sig` 和 `verify-script-sig`。
 它还通过 WASI 构造两个锁，检查识别结果并确认两个包各自拒绝另一条有效声明的锁。
-六组组装后的解锁脚本均与原见证推入逐字节一致。完整本地 Script 和 Chain-gang
-0.14.0 在共享 Genesis 与 Chronicle 高度下各接受三项匹配、拒绝三项跨声明组合。
-锁定脚本仍为 446,758 B，序列化解锁为 1,155 B。用 Go 1.27.4 实测每个宿主
-WASM 模块为 5,194,114 B。[矩阵代码](../reference/abi_matrix.py) · [验收回执](../versions/unreleased-abi-v1.json)
+六组组装后的解锁脚本均与原见证推入逐字节一致。完整本地 Script 和当前固定的 Chain-gang
+0.13.2 在共享 Genesis 与 Chronicle 高度下各接受三项匹配、拒绝三项跨声明组合。
+锁定脚本仍为 446,758 B，序列化解锁为 1,155 B。历史 ABI 回执用 Go 1.27.4 实测每个宿主
+WASM 模块为 5,194,114 B。[矩阵代码](../reference/abi_matrix.py) · [历史 ABI 回执](../reference/evidence/unreleased-abi-v1.json) · [当前 dev 复放](../reference/evidence/fixed-profile-dev-replay.json)。
+本次以 Go 1.27.5 构建两个模块（各 5,197,753 B），历史包使用的是另一版本编译器。
+12 个序列化复放请求及其对应的本地栈测量均保持不变。
 
 可单独运行 `PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/contract_package.py --public 9 --output workspace/halo2-package-9`
-生成测试包。命令输出清单的 SHA-256 供本地显式批准。节点验收需要共享的隔离 regtest
-夹具提供两项已确认、未花费且包含这两个精确 Halo2 锁的输出。构建候选花费前需回读
-outpoint 和输出内容。[共享已注资夹具计划](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#funded-default-regtest-plan)
+生成测试包。命令输出清单的 SHA-256 供本地显式批准。WASI 包与合成前序输出
+复放不证明节点入池或入块。
 
 ## 验收与限制
 
@@ -237,4 +228,4 @@ normal，源码将单项批次派给同步验证，关闭计时取消。不能�
 创世块的区块头最高为 409，低于这个版本 regtest 默认 Genesis 与 Chronicle
 激活高度 10,000 和 15,000。后续验收需要已有、合法、隔离的 regtest 快照，
 其中适用时代已有合成资金输出，再用同一锁和证明构造按默认费率付费的普通花费。
-主网策略需另行取证。[节点 RPC 原始结果与设置](../versions/unreleased-bsv-node-1.2.3.json) · [regtest 激活参数](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/chainparams.cpp)
+主网策略需另行取证。[节点 RPC 原始结果与设置](../reference/evidence/unreleased-bsv-node-1.2.3.json) · [regtest 激活参数](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/chainparams.cpp)
