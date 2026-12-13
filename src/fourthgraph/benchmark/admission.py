@@ -44,10 +44,10 @@ def submit_and_mine(node, tx):
             "blocks_checked": 3}
 
 
-def admission_case(node, template, label, flag, scratch, *, turnover=False):
+def admission_case(node, template, label, flag, scratch, *, turnover=False, spend_fee=SPEND_FEE):
     coins = [template.create(f"{label}/{index}", COIN_VALUE) for index in range(2)]
     if template.deferred:
-        sponsor = native_coin(label + "/sponsor", SPEND_FEE)
+        sponsor = native_coin(label + "/sponsor", spend_fee)
     else:
         sponsor = None
     deposits = [*coins, sponsor] if sponsor else coins
@@ -73,7 +73,7 @@ def admission_case(node, template, label, flag, scratch, *, turnover=False):
         return legs
     if sponsor:
         activation = payment([(tx, 0, coins[0], flag), (tx, 1, coins[1], flag), (tx, 2, sponsor, 0x41)],
-                             [coin.activated for coin in coins], scratch, fee=SPEND_FEE)
+                             [coin.activated for coin in coins], scratch, fee=spend_fee)
         tx = activation.tx
         legs["activation"] = submit_and_mine(node, tx)
         if not legs["activation"]["mined"]:
@@ -81,13 +81,13 @@ def admission_case(node, template, label, flag, scratch, *, turnover=False):
         coins = [coin.activated for coin in coins]
     phases = ("turnover", "exit") if turnover else ("exit",)
     for phase in phases:
-        values = allocations(sum(coin.output.value for coin in coins) - SPEND_FEE, len(coins))
+        values = allocations(sum(coin.output.value for coin in coins) - spend_fee, len(coins))
         create = native_coin if phase == "exit" else template.create
         destinations = [create(f"{label}/{phase}/{index}", value) for index, value in enumerate(values)]
         if phase == "turnover" and template.deferred:
             destinations = [coin.activated for coin in destinations]
         leg = payment([(tx, index, coin, flag) for index, coin in enumerate(coins)],
-                      destinations, scratch, fee=SPEND_FEE)
+                      destinations, scratch, fee=spend_fee)
         legs[phase] = submit_and_mine(node, leg.tx)
         if not legs[phase]["mined"]:
             break
@@ -101,7 +101,10 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--template", help="limit the replay to one project template")
     parser.add_argument("--turnover", action="store_true", help="mine one same-template payment before exit")
+    parser.add_argument("--spend-fee-sats", type=int, default=SPEND_FEE, help="fee per spend in the replay")
     args = parser.parse_args()
+    if not 0 <= args.spend_fee_sats < COIN_VALUE:
+        parser.error("spend fee must be nonnegative and smaller than one fixture deposit")
     profile = os.environ.get("SCRIPT_LAB_REGTEST_PROFILE")
     if profile not in {"default", "raised"}:
         parser.error("run through tools/verify_node.sh --profile default or raised")
@@ -124,7 +127,8 @@ def main():
         for name, template in templates.items():
             for mode in (0x41, 0x61):
                 label = f"{args.project}/{name}/{mode:02x}"
-                cases[label] = admission_case(node, template, label, mode, Path(temp), turnover=args.turnover)
+                cases[label] = admission_case(node, template, label, mode, Path(temp), turnover=args.turnover,
+                                              spend_fee=args.spend_fee_sats)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     dump_json(args.output, {"schema_version": 1, "profile": profile, "bsv_node_version": node.version,
                             "project": args.project, "chain_gang": meta,
@@ -135,7 +139,7 @@ def main():
                                 "genesisactivationheight": 1, "chronicleactivationheight": 2,
                                 "excessiveblocksize": 1_000_000_000, "maxstackmemoryusageconsensus": 100_000_000,
                             },
-                            "minminingtxfee": "0.000005", "spend_fee_sats": SPEND_FEE, "cases": cases})
+                            "minminingtxfee": "0.000005", "spend_fee_sats": args.spend_fee_sats, "cases": cases})
 
 
 if __name__ == "__main__":

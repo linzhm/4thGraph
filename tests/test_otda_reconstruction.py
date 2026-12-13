@@ -1,15 +1,38 @@
-"""Check shared fixed-output dictionaries against signed output ordering."""
+"""Check that OTDA constructors reproduce signed bytes exactly."""
 from dataclasses import replace
 import unittest
 
 from fourthgraph.bsv.evaluate import evaluate
-from fourthgraph.bsv.otda_reconstruction import Reconstruction, push_repeated_bytes, reconstruct_mixed, shorter_reconstruction
+from fourthgraph.bsv.otda_reconstruction import (
+    Reconstruction, push_backreferenced_bytes, push_repeated_bytes, reconstruct_mixed, shorter_reconstruction,
+)
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Output, compact
 
 
 def pattern(parts, widths):
     return Reconstruction(b"".join(push(p) for p in parts), parts, widths)
+
+
+class BackreferenceTests(unittest.TestCase):
+    def test_reuses_nonadjacent_spans_and_preserves_the_stack(self):
+        block = bytes(range(256))
+        data = b"prefix" + block + b"change" + block[17:200] + b"second output" + block + b"trailer"
+        constructor = push_backreferenced_bytes(data)
+        self.assertEqual(evaluate(constructor, [b"outer"]), ([b"outer", data], []))
+        self.assertLess(len(constructor), len(push(data)))
+
+    def test_references_stay_inside_the_reconstructed_prefix(self):
+        for data in (b"x" * 511, bytes(range(15)) * 351 + b"tail"):
+            with self.subTest(size=len(data)):
+                constructor = push_backreferenced_bytes(data)
+                self.assertEqual(evaluate(constructor), ([data], []))
+                self.assertLess(len(constructor), len(push(data)))
+
+    def test_uncompressible_bytes_are_pushed_literally(self):
+        for data in (b"", bytes(range(24)), bytes(range(256))):
+            with self.subTest(size=len(data)):
+                self.assertEqual(push_backreferenced_bytes(data), push(data))
 
 
 class MixedReconstructionTests(unittest.TestCase):

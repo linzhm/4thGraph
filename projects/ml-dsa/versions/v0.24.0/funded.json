@@ -1,0 +1,172 @@
+{
+  "cases": {
+    "ml-dsa/pure-ml-dsa-44/41": {
+      "exit": {
+        "block": "42cc7b0b7c6ba7001fd0685d2e8e60bbd9f1ce4e05dec5473f79681417b52b93",
+        "bytes": 5340,
+        "height": 104,
+        "mempool": true,
+        "mined": true,
+        "txid": "4628c6684be610eb948cf4b21d60ceabb6b3d117d5e0ca8effd3cf293162c8c6"
+      },
+      "funding": {
+        "block": "15d0d939a362a7d14377d305ca5a719c709afff02061d9e10ce3e736983ef89f",
+        "bytes": 304058,
+        "height": 102,
+        "mempool": true,
+        "mined": true,
+        "txid": "98b207a65669387432781a0bb458c524272f82081b2a6fffd41d7cda25b1cebf"
+      },
+      "turnover": {
+        "block": "5e47030ad416463d3bba44f448b99272eddf10ccf71286b6611b0f61f18d7073",
+        "bytes": 309180,
+        "height": 103,
+        "mempool": true,
+        "mined": true,
+        "txid": "1410605963329eae0d54c8857a9aa399609f2d7a00df041e2cd4d10b0d79c919"
+      }
+    },
+    "ml-dsa/pure-ml-dsa-44/61": {
+      "exit": {
+        "block": "09e2d3fa7d778f125c37b6a75abd06296c73f2318f11f9926b30d3bf11b2cd7d",
+        "bytes": 5312,
+        "height": 107,
+        "mempool": true,
+        "mined": true,
+        "txid": "8b7bb23c45c91a818c381f8af24b4eef07dd8eee86ac55ae1ed626e9cb9cc8de"
+      },
+      "funding": {
+        "block": "3df62cd30dba932bb79936f35a17a92275143c228d6ec7b6b799c024a6ad14f8",
+        "bytes": 304099,
+        "height": 105,
+        "mempool": true,
+        "mined": true,
+        "txid": "47aa570521bef7305ede60c8ea73214ea3f545a32a3ddfd657cb74bfde7d6ddb"
+      },
+      "turnover": {
+        "block": "26c949e50b2a3acd4c2e966dd80dd13a3e25b7c9bd8b3b096e9d828d66421514",
+        "bytes": 501243,
+        "height": 106,
+        "mempool": true,
+        "mined": true,
+        "txid": "a23f1b3a06451ad1221867ab4f536aa7c43076b983da7623d9fa5b62b37a1c11"
+      }
+    },
+    "ml-dsa/pure-ml-dsa-65/41": {
+      "exit": {
+        "block": "59ed1fc086ed3df9fce38d2814966c71ea9b9a5cca92b2eba67109d20bcc0713",
+        "bytes": 7118,
+        "height": 110,
+        "mempool": true,
+        "mined": true,
+        "txid": "1e40eff8248289e96a360e87a516e0094b279d2fad3b645f13c08c9852ed3947"
+      },
+      "funding": {
+        "block": "257e052a113d3209a5cddad621d7eec0e9c62db02c27ec753d12743ac4540dc6",
+        "bytes": 342865,
+        "height": 108,
+        "mempool": true,
+        "mined": true,
+        "txid": "a9675a519e9e514aa605a9b058ede65f84495d56397768459e2c71850037ee43"
+      },
+      "turnover": {
+        "block": "3bb4308f71e10cf7d6b102c41f31727c03654deddc8ca66e72556b448d57165d",
+        "bytes": 349730,
+        "height": 109,
+        "mempool": true,
+        "mined": true,
+        "txid": "91f354dd5dcb05f6b40cf7dbe4b3e7fbe74cf06d63e959e09405c16fe61dc939"
+      }
+    },
+    "ml-dsa/pure-ml-dsa-65/61": {
+      "exit": {
+        "block": "1e5f9f4489e7b8a2d442ecc361be32dc418945b2837d7d7906e90df35de88fed",
+        "bytes": 7090,
+        "height": 113,
+        "mempool": true,
+        "mined": true,
+        "txid": "84795a318856e39741b05036159d8e2141e7b8c80f1c0d714b678f1fd1989825"
+      },
+      "funding": {
+        "block": "1af2e3c2e343192ef2db52918fc7be8d99dbe44b50927ad14264982d539ec275",
+        "bytes": 342871,
+        "height": 111,
+        "mempool": true,
+        "mined": true,
+        "txid": "1d7e10c0d8d1f0c6d526241821a4a4ade2f5f7eb39974e7343c6861548352008"
+      },
+      "turnover": {
+        "block": "1e359e51981e580febf61b82203997cc4a776f10fa9cce973e898c99c916f2fe",
+        "bytes": 607003,
+        "height": 112,
+        "mempool": true,
+        "mined": true,
+        "txid": "48850fcb2eeb38bb4288bb15f21640eec1ad58cae2f51c5444d222bf2f769659"
+      }
+    },
+    "ml-dsa/pure-ml-dsa-87/41": {
+      "exit": {
+        "block": "6c45012ca28bd0bf4f8340049bde213da48005a9dd9c1ce0b332226e7907deec",
+        "bytes": 9754,
+        "height": 116,
+        "mempool": true,
+        "mined": true,
+        "txid": "0883823a5d9a8772cf1e93b51337c21660c5393a6d49622bd72c2aec305b6e24"
+      },
+      "funding": {
+        "block": "071971dea4da0ea64e98d8c763cfc53d5ca328a2237741884fc432896c528d0d",
+        "bytes": 436722,
+        "height": 114,
+        "mempool": true,
+        "mined": true,
+        "txid": "a014f19668df55975ca72b406c95af33400e6b51a284a272af23bcbe687d8741"
+      },
+      "turnover": {
+        "block": "02a044898a4e1b8535efa985ded87caff7e49280b82da208a3ed4454402c1235",
+        "bytes": 446228,
+        "height": 115,
+        "mempool": true,
+        "mined": true,
+        "txid": "cbe41acf9589cbfca4c85ff1dc9448838e65bc9e43979e946d6401f46b3cbae4"
+      }
+    },
+    "ml-dsa/pure-ml-dsa-87/61": {
+      "exit": {
+        "block": "05ba2bb00f245c59e939769499a6c47d3c58b17053710a331d88ab1664bb86c4",
+        "bytes": 9722,
+        "height": 119,
+        "mempool": true,
+        "mined": true,
+        "txid": "6c3e08870ef6aa01cd5762c66351b6ceb205073ad38982bc1b8cf918e3f644a1"
+      },
+      "funding": {
+        "block": "67477f2a29ca3a9516c8471ed639387fcf752213e26cfb3c39bb0e5aa9dc0d9d",
+        "bytes": 436735,
+        "height": 117,
+        "mempool": true,
+        "mined": true,
+        "txid": "9ba75894d59d394211b588eb0f763e21ace07c6cd5aa364c8c36514a825ee174"
+      },
+      "turnover": {
+        "block": "4b77ed3fea359ef4405e12f66654b59bfc604d1856598a9785841288a1de1290",
+        "bytes": 817799,
+        "height": 118,
+        "mempool": true,
+        "mined": true,
+        "txid": "d30bffeba1b2e9332c9787d761680fa69514249ea92e6f619f0f3182e9992d0e"
+      }
+    }
+  },
+  "chronicle_height": 2,
+  "genesis_height": 1,
+  "minimum_mining_fee_coins_per_kb": "0.000005",
+  "node": 101020300,
+  "passes_all_18_legs": true,
+  "profile": "default",
+  "spend_fee_sats": 1500000,
+  "build_manifest_sha256": "2437cba74da6ff1f79b6cc45bf7bbb0717b5d3af30db2439be5e037cab71d248",
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  }
+}

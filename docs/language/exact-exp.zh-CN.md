@@ -55,7 +55,7 @@ exact-ln  ( kind n d -- kind n d status )
 
 [计算器](../../projects/workflow-examples/exact-exp/calculator.fth)和[独立调用方](../../projects/workflow-examples/exact-exp/independent.fth)导入同一份库。相应依赖可用时，测试会执行 4thGraph 源码求值、由 chain-gang 复放生成的 Script，以及 Gforth，并检查同一个已编译词换运行时输入；chain-gang 复放不等于真实 BSV 节点测试。运算入口和支持范围仍是固定的。需要授权、交易绑定、规范见证编码或检查预期输出的调用方必须另加约束：这些算术词本身不认证交易，也不验证某个声明。
 
-本库不提供任意表达式、`exp`/`ln` 数值近似计算、电路或指数对数 WASM 产物。目前工具链也没有通用的 Forth 到 WASM 编译后端。编译或模拟也不能证明已部署到网络，或已经过共识节点验证。
+本库不提供任意表达式、`exp`/`ln` 数值近似计算、电路或指数对数 WASM 产物。库中的精确运算使用 Script 目标。编译或模拟也不能证明已部署到网络，或已经过共识节点验证。
 
 从仓库根目录运行针对性测试：
 

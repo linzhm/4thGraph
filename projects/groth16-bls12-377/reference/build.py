@@ -26,10 +26,10 @@ def describe(path):
     return {"file": path.name, "bytes": path.stat().st_size, "sha256": sha256(path.read_bytes()).hexdigest()}
 
 
-def build_bundle(output, script, descriptor, *, abi_v1=False, script_only=False):
-    if abi_v1 and descriptor["profile"] != PUBLIC_PROFILE:
+def build_bundle(output, script, descriptor, *, project_abi=False, script_only=False):
+    if project_abi and descriptor["profile"] != PUBLIC_PROFILE:
         raise ValueError("the project ABI is available for fixed-VK templates")
-    if abi_v1 and script_only:
+    if project_abi and script_only:
         raise ValueError("the project ABI package requires a WASM reactor")
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -52,8 +52,8 @@ def build_bundle(output, script, descriptor, *, abi_v1=False, script_only=False)
             sources = [PROJECT / "contract/main.go"]
             if descriptor["profile"] == PUBLIC_PROFILE:
                 public = PROJECT / "contract/public"
-                sources = [public / "main.go", public / ("v1.go" if abi_v1 else "legacy.go")]
-            if not abi_v1:
+                sources = [public / "main.go", public / ("project.go" if project_abi else "legacy.go")]
+            if not project_abi:
                 sources.append(PROJECT / "contract/legacy_wire.go")
             for path in (lock, template, *sources):
                 shutil.copyfile(path, work / path.name)
@@ -66,7 +66,7 @@ def build_bundle(output, script, descriptor, *, abi_v1=False, script_only=False)
                 wasm_sources={str(path.relative_to(ROOT)): describe(path)["sha256"]
                               for path in [*sources, *sorted((ROOT / "sdk/go/contractabi").glob("*.go"))]},
             )
-        if abi_v1:
+        if project_abi:
             listing = bundle / "template.asm"
             with listing.open("w", encoding="utf-8") as stream:
                 for op in script_listing(script):
@@ -75,10 +75,10 @@ def build_bundle(output, script, descriptor, *, abi_v1=False, script_only=False)
             cases.write_bytes(canonical_json({
                 "proof_profile": descriptor["proof_profile"], "public_arity": descriptor["public_arity"],
                 "public_codec": descriptor["public_codec"], "packet_bytes": descriptor["packet_bytes"],
-                "replay": "reference/replay_public.py --abi-v1",
+                "replay": "reference/replay_public.py --project-abi",
             }) + b"\n")
             manifest.update(abi=PROJECT_ABI, profile=descriptor["profile"], template_version=descriptor["template_id"],
-                            script_era=descriptor["script_era"], parameters=[], optional_exports=["build_lock"],
+                            script_era=descriptor["script_era"], parameters=[], optional_exports=["build_script_pubkey"],
                             paths={"verify": {"mode": 0x41, "script_code_offset": 0, "signatures": 0,
                                                "authorizations": ["groth16-proof-packet"]}},
                             listing=describe(listing), fixtures=describe(cases))
@@ -100,7 +100,7 @@ def main():
     parser.add_argument("--public", type=Path)
     parser.add_argument("--dynamic-public", action="store_true", help="compile a fixed VK with spend-time inputs")
     artifact = parser.add_mutually_exclusive_group()
-    artifact.add_argument("--abi-v1", action="store_true", help="package the fixed VK for the common project ABI")
+    artifact.add_argument("--project-abi", action="store_true", help="package the fixed VK for the common project ABI")
     artifact.add_argument("--script-only", action="store_true", help="compile Script and descriptor without Go or WASM")
     parser.add_argument("--public-plan", choices=PUBLIC_PLANS, help="arithmetic plan for --dynamic-public")
     parser.add_argument("--output", type=Path, required=True)
@@ -116,8 +116,8 @@ def main():
         parser.error("--public is required for a fixed statement or when building a witness")
     if args.public_plan and not args.dynamic_public:
         parser.error("--public-plan requires --dynamic-public")
-    if args.abi_v1 and not args.dynamic_public:
-        parser.error("--abi-v1 requires --dynamic-public")
+    if args.project_abi and not args.dynamic_public:
+        parser.error("--project-abi requires --dynamic-public")
     if args.dynamic_public:
         if args.miller_kernel or args.fp2_kernel or args.stack_schedule != COMPACT_STACK:
             parser.error("--dynamic-public uses the fixed-VK profile's built-in arithmetic plan")
@@ -135,7 +135,7 @@ def main():
                                               miller_kernel=args.miller_kernel or JACOBIAN,
                                               fp2_kernel=args.fp2_kernel or KARATSUBA,
                                               stack_schedule=args.stack_schedule)
-    print(canonical_json(build_bundle(args.output, script, descriptor, abi_v1=args.abi_v1,
+    print(canonical_json(build_bundle(args.output, script, descriptor, project_abi=args.project_abi,
                                       script_only=args.script_only)).decode())
     if packet is not None:
         args.packet_output.write_bytes(packet)

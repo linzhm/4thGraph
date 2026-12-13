@@ -1,0 +1,22 @@
+{
+  "version": "0.3.0",
+  "previous": "0.2.0",
+  "artifacts": [
+    "layout.json",
+    "otda-dictionary.script",
+    "contract/manifest.json",
+    "contract/template.script",
+    "contract/template.asm",
+    "contract/holder.wasm"
+  ],
+  "fixtures": [
+    "contract/cases.json"
+  ],
+  "evidence": [
+    "measurements.json",
+    "contract/receipt.json"
+  ],
+  "integration": "docs/sdk.en.md#quickstart",
+  "build": "4thg build --request projects/p2pkh-p384/contract/build-request.json > workspace/p384-build.json\n4thg project-contract build p2pkh-p384 workspace/p384-v030",
+  "verify": "bash tools/verify_node.sh -- 4thg project-contract build p2pkh-p384 workspace/p384-v030 --verify --with-bsv-node\nbash tools/verify_node.sh -- bash sdk/verify_wallet.sh p2pkh-p384\nPYTHONPATH=projects/p2pkh-p384/reference bash tools/verify_node.sh -- python -m unittest -v test_p384_payment"
+}

@@ -1,0 +1,119 @@
+{
+  "public_testnet": {
+    "lock_bytes": 29584,
+    "article_lock_bytes": 29583,
+    "spend_bytes": 231,
+    "unlock_bytes": 170,
+    "inputs": 1,
+    "outputs": 1,
+    "output_script_hex": "51",
+    "funding_txid": "51c53430fe63108a2a1ddd231253df069fb424cc6f1bb0ee60b4b07792d3579a",
+    "spend_txid": "476611a431172df767a73349522536fa78d63a83b560efbb695b853bf60b4b80",
+    "article": "https://x.com/i/article/2093133411955384320",
+    "chain": "BSV testnet",
+    "sighash": "41",
+    "funding_satoshis": 4600,
+    "output_satoshis": 4500,
+    "matched_generator_points": 32,
+    "matched_public_key_points": 32
+  },
+  "same_public_key_builds": {
+    "standard": {
+      "construction": "signed-comb-3",
+      "public_key_hex": "04f4d667712d8825372cd616b0b1b1a818e5eeb3681dd45c5bdd59fed9f21d5a7deaf92f9d261edec732b1529c1504fdd05cb34cb9c5d25d956ff9f7ffa417bde9",
+      "lock_bytes": 29224,
+      "lock_sha256": "0ed1be279f0f7cf96d9cd9a84870383d6921e8bf137d4d6578874241eb10e198",
+      "otda_constructor_bytes": 4670,
+      "otda_constructor_sha256": "859cae3153213f37673c8da17627fa4ec43a74c5f0589ab7c3255e935c275f0e"
+    },
+    "compact": {
+      "construction": "signed-comb-3",
+      "public_key_hex": "04f4d667712d8825372cd616b0b1b1a818e5eeb3681dd45c5bdd59fed9f21d5a7deaf92f9d261edec732b1529c1504fdd05cb34cb9c5d25d956ff9f7ffa417bde9",
+      "compact_bip143": true,
+      "lock_bytes": 29298,
+      "lock_sha256": "d1827c5da4f16f3c0bd5c11bec9b3f7e1fb28e875dbe97c8b98ed822df5d2f96",
+      "otda_constructor_bytes": 4746,
+      "otda_constructor_sha256": "c2539ee42b7475c05ed2f60dd21a8d56e494cf2da25fa6a132078a90a08b653c"
+    }
+  },
+  "regtest_fixture_build": {
+    "construction": "signed-comb-3",
+    "public_key_hex": "048e533b6fa0bf7b4625bb30667c01fb607ef9f8b8a80fef5b300628703187b2a373eb1dbde03318366d069f83a6f5900053c73633cb041b21c55e1a86c1f400b4",
+    "compact_bip143": true,
+    "lock_bytes": 29283,
+    "lock_sha256": "f0c948a02d93bf05ca543d17467ffc8fa8ec416da3494b2f7d96a2b6b2fb60ae",
+    "otda_constructor_bytes": 4731,
+    "otda_constructor_sha256": "ceb587e6e899201f231c970d357eb3fa56703718e97b45f500b8211a8358d3f7"
+  },
+  "regtest_payments": {
+    "matched-op-true": {
+      "sighash": "41",
+      "spent_satoshis": 4600,
+      "output_satoshis": 4500,
+      "output_lock_bytes": 1,
+      "unlock_bytes": 168,
+      "spend_bytes": 229,
+      "txid": "2fa79df2b1c7aec5d963b3d5eb8c4f6e06c4d1338b6f5b514f4c67ec8645d744",
+      "mined": true,
+      "chain_gang": true,
+      "rejected_by_both_engines": [
+        "changed_locktime",
+        "changed_output_amount",
+        "nonminimal_amount"
+      ]
+    },
+    "compact-turnover": {
+      "sighash": "41",
+      "spent_satoshis": 450000,
+      "output_satoshis": 365000,
+      "output_lock_bytes": 29283,
+      "unlock_bytes": 169,
+      "spend_bytes": 29514,
+      "txid": "d2a44c9f87d282acb89f35dce88c18216d698c960845802de44538d3148a2817",
+      "mined": true,
+      "chain_gang": true,
+      "rejected_by_both_engines": [
+        "changed_locktime",
+        "changed_output_amount",
+        "nonminimal_amount"
+      ]
+    },
+    "ordinary-bip143": {
+      "sighash": "41",
+      "spent_satoshis": 450000,
+      "output_satoshis": 365000,
+      "output_lock_bytes": 29283,
+      "unlock_bytes": 260,
+      "spend_bytes": 29607,
+      "txid": "53a4b61c70e6045ea5119f9d0dd2990b48203a3381e3c1edb6e3f7b2d521cf18",
+      "mined": true,
+      "chain_gang": true,
+      "rejected_by_both_engines": [
+        "changed_locktime",
+        "changed_output_amount"
+      ]
+    },
+    "chronicle-otda-all": {
+      "sighash": "61",
+      "spent_satoshis": 450000,
+      "output_satoshis": 365000,
+      "output_lock_bytes": 29283,
+      "unlock_bytes": 4908,
+      "spend_bytes": 34255,
+      "txid": "47124dbf22a6e259237e3fdb997e76da01b81edc4234a9eb8b2f46bf1e628c59",
+      "mined": true,
+      "chain_gang": true,
+      "rejected_by_both_engines": [
+        "changed_locktime",
+        "changed_output_amount"
+      ]
+    }
+  },
+  "engines": {
+    "bsv_node_version": 101020300,
+    "chain_gang": {
+      "version": "0.13.2",
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+    }
+  }
+}

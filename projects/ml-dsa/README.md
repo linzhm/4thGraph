@@ -1,6 +1,6 @@
 <!-- Generated from manifest.yaml with Copier. -->
 
-# Pure ML-DSA-44 v0.11.0
+# Pure ML-DSA v0.24.0
 
 [简体中文](README.zh-CN.md) · [4thGraph](../../README.md) · [Project index](../README.md) · [Versions](versions/index.json)
 
@@ -8,21 +8,27 @@
 
 **[Wallet SDK quickstart](docs/sdk.en.md#quickstart)** · [Unified wallet SDK](../../sdk/README.md#quickstart)
 
-Make a lock from the raw ML-DSA-44 public key and sign the payment message in Pure mode with an empty context.
+The [v0.24.0 release](versions/v0.24.0/manifest.json) supports ML-DSA-44, ML-DSA-65, and ML-DSA-87. Build the WASM verifier, ABI, and BSV payment templates in one Forth build. The wallet links each public key into a single lock for BIP143 and Chronicle OTDA.
 
-[Protocol](docs/developer.en.md) · [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks) · [Complete transactions and stack measurements](#complete-transactions-and-stack-measurements) · [Measurements data](versions/v0.11.0/measurements.json)
+[Protocol](docs/developer.en.md) · [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks) · [Complete transactions and stack measurements](#complete-transactions-and-stack-measurements) · [Measurements data](versions/v0.24.0/measurements.json)
 
 | Entry point | Purpose |
 | --- | --- |
-| `fips204.verify(public_key, message, signature, context=...)` | Verify a byte message and optional context in Python. |
-| `script.verify_message_script(public_key, message_bytes, context=...)` | Compile the Script verifier. The public key, byte length and context are fixed at generation. The message and signature go on the stack. |
-| `script.locking_script(public_key)` | Bind the same verifier to the current input. It verifies the signature over a 32-byte transaction digest with the empty context. |
+| `4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle` | Build the executable WASM verifier and ABI, plus raw and compressed BSV payment templates and slot offsets for all three parameter sets from Forth. [Forth build package](docs/developer.en.md#forth-package) |
+| `fourthgraph.wallet.ml_dsa.fips204.verify(public_key, message, signature, context=...)` | Verify a byte message and optional context using the Python wallet runtime. |
+| `script.verify_message_script(public_key, message_bytes, context=...)` | Compile a detached Script verifier for offline replay with a fixed public key, message length, and context. [Reference helper](reference/script.py) |
+| `fourthgraph.wallet.ml_dsa.payment_template.locking_script(public_key)` | Fill the public-key operands in the precompiled payment template. Both BIP143 and OTDA use this lock. |
+| `fourthgraph.wallet.ml_dsa.payment_template.recognize_lock(script, expected_key=None)` | Check a complete lock and return the embedded public key and template identity. |
 
 ## Use cases and trade-offs
 
-Evaluate Pure ML-DSA-44 when measuring FIPS 204 signer interoperability or large-script resource limits. A lab can start with the detached conformance vectors and then run the payment wrapper with the same kind of public key and a dedicated payment signer. The wrapper passes a 32-byte payment message to Pure ML-DSA-44 with an empty context. Key and signature validation, transaction binding, and node admission each have their own evidence. [Reproduction steps](#reproduce-the-checks)
+In v0.24.0, the three fixed-key payment locks measure 151,946–218,256 bytes. Two-input, two-output transactions spending and creating these locks measure 309,181–446,227 bytes for BIP143 ALL and 502,296–818,109 bytes for OTDA ALL. [v0.24.0 measurements](docs/developer.en.md#batched-ntt-shake-measurements) · [Compare with `4thg`](../../docs/benchmark.md#compare-builds-and-spends)
 
-The fixed-key payment lock is about 252 kB in the measured fixtures. Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
+The Python wallet runtime handles key-dependent template linking and external signature verification. The lock embeds the original public key, which selects the parameter set. Detached verification accepts a message and optional context. The payment wrapper uses the 32-byte transaction digest as the Pure ML-DSA message and supplies an empty context. The `reference/` directory contains conformance checks, fixtures, and experiments. [Wallet runtime](docs/developer.en.md#sdk) · [Verifier scope](docs/developer.en.md#verification-kernel)
+
+The earlier v0.11.0 release used a fixed-key ML-DSA-44 lock of about 252 kB in its fixture. Use the matching wallet checkout to spend outputs created with older templates. [Archived checkout instructions](docs/developer.en.md#archived-payment-locks)
+
+Evaluate script size, transaction size and validation policy on the target node or miner before choosing this format for a funded workflow. [Funded regtest method](../../docs/benchmark.md#funded-regtest-measurements)
 
 ## Algorithm and execution
 
@@ -39,8 +45,11 @@ dimensions of its 4 × 4 public matrix.
 The verifier checks the signature encoding, response bounds and canonical
 hints. It uses the number-theoretic transform (NTT) for polynomial arithmetic
 and SHAKE256 to recompute the challenge and check it against the encoded one.
-When building a BSV payment lock, the Script compiler precomputes the matrix
-and transformed public-key polynomials for the fixed key. [Script verifier](reference/script.py)
+When building a BSV payment lock, the wallet prepares matrix and public-key
+polynomial coefficients for the fixed key and links them into a compiled template.
+[Script verifier](forth/challenge.fth) · [Payment linker](../../src/fourthgraph/wallet/ml_dsa/payment_template.py)
+
+v0.24.0 batches inverse NTT reduction and reuses one packed SHAKE256 mask bank across the payment hashes. [Implementation](docs/developer.en.md#verification-kernel)
 
 The payment wrapper supports all twelve BIP143 and Chronicle OTDA sighash
 combinations. Unpaired OTDA `SINGLE` uses the companion BIP143 binding.
@@ -51,7 +60,7 @@ approves the transaction intent.
 
 ### Sampling boundary
 
-Python and Script use the same 221-byte SHAKE256 output budget specified by
+For ML-DSA-44, Python and Script use the same 221-byte SHAKE256 output budget specified by
 FIPS 204 Appendix C, Table 3. It includes eight sign bytes and up to 213
 candidate indices for 39 selections. At exhaustion the verifier fails. The
 Script sampler discards its intermediate stack values before failing.
@@ -62,15 +71,15 @@ Script sampler discards its intermediate stack values before failing.
 Run the release commands from the repository root with Python 3.12, OpenSSL 3.5 or later, and the pinned Chronicle SDK dependencies.
 
 ```sh
-python -m pip install -r tools/requirements-chronicle.txt
+python -m pip install -r tools/requirements-chronicle.txt ecdsa
 ```
 
 ```sh
-PYTHONPATH=src:.:projects/ml-dsa/reference python -c 'from benchmark_adapter import components; print(components(None))'
-PYTHONPATH=src:. bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
+4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle
+REGTEST_CHRONICLE_HEIGHT=3 bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference
 ```
 
-The compiler reads [payment-lock.fth](forth/payment-lock.fth) and [challenge.fth](forth/challenge.fth) for the payment and detached verification flows. The host supplies the public key, message length, context and arithmetic kernels.
+Build both Forth targets in one package and check the emitted Script instructions and slot offsets against the shipped wallet templates. [Build command](docs/developer.en.md#forth-package) · [Template check](docs/developer.en.md#payment-templates)
 
 The OpenSSL fixture uses a public test seed and deterministic signing.
 
@@ -152,24 +161,42 @@ The arithmetic and SHAKE scripts are also independently replayable. [Determinist
 
 ## Developer and wallet integration
 
-Use `locking_script(public_key)` to create a compact payment output and retain
-the authenticated 1,312-byte public key. The wallet recognizes and spends
-the eleven earlier generations for that key. Use `locking_script(public_key, legacy=True)`
-to reproduce the original v0.1.0 lock bytes. Before authorizing a payment, verify the
-funding amount, outpoint and confirmations. Call `sign_payment`
-for a single-input payment or `sign_spend` for an already prepared input.
-The callback signs the supplied 32 bytes as the message with Pure ML-DSA-44
-and an empty context. It returns the 2,420-byte standard signature for
-verification and witness assembly. The message verifier can separately test
-variable-length messages and permitted contexts. [Wallet source](reference/payment.py)
+Call `locking_script(public_key)` with the authenticated raw key to generate the canonical lock.
+Verify the funding amount, outpoint, and confirmations before signing. Use `sign_payment` for a
+single-input payment or `sign_spend` for a prepared input. The callback signs the supplied 32 bytes
+in Pure ML-DSA mode with empty context and returns the raw signature for that key's parameter set.
+Use the matching archived release to spend outputs created with earlier templates.
+[Wallet source](../../src/fourthgraph/wallet/ml_dsa/payment.py) · [Version archives](versions/index.json)
 
-Fixed-key script generation can serialize different keys to slightly different
-lengths. In OTDA ALL, each witness carries the full serialized outputs, which
-amplifies the savings from smaller output locks.
+OTDA `ALL` commits to the full serialized outputs in each input. In active Chronicle, transactions with version greater than 1 can use lossless reconstruction to reduce the repeated witness data. [Wallet SDK options](docs/sdk.en.md#otda)
 
 ## Complete transactions and stack measurements
 
-BSV Node 1.2.3 and the pinned chain-gang validate these transactions with supplied prevouts. Sizes are in bytes and follow input and output order. `× n` indicates n equal sizes. The development evaluator lacks the comparison opcodes needed for stack measurements. The two-input, two-output transactions measured 520,616 bytes for BIP143 ALL and 1,551,168 bytes for OTDA ALL in v0.10.0.
+The v0.24.0 measurements cover NTT and SHAKE256, linked locks, and two-input, two-output payments. [Batched NTT and SHAKE measurements](docs/developer.en.md#batched-ntt-shake-measurements)
+
+The v0.23.0 candidate compares packed SHAKE256, linked locks, and two-input, two-output payments. [Packed SHAKE measurements](docs/developer.en.md#packed-shake-measurements)
+
+The v0.22.0 candidate compares grouped NTT operands, linked locks, and two-input, two-output payments. [Packed-column measurements](docs/developer.en.md#packed-column-measurements)
+
+The v0.21.0 candidate compares Forth components, linked locks, and two-input, two-output payments. [Packed verifier measurements](docs/developer.en.md#packed-verifier-measurements)
+
+The v0.20.0 candidate measures the Forth components, linked locks, and two-input, two-output payments. [Forth size measurements](docs/developer.en.md#forth-size-measurements)
+
+The v0.19.0 candidate compares the compacted verifier, linked locks, and two-input, two-output payments. [Stack compaction measurements](docs/developer.en.md#compaction-measurements)
+
+The v0.18.0 candidate compares the high-bit encoder, linked locks, and two-input, two-output payments. [High-bit measurements](docs/developer.en.md#high-bits-measurements)
+
+The v0.17.0 candidate compares NTT and SHAKE256 changes, linked locks, and two-input, two-output payments. [Vector layout measurements](docs/developer.en.md#vector-measurements)
+
+The v0.16.0 candidate measures the packed response checks, linked locks, and two-input, two-output payments. [Response measurements](docs/developer.en.md#response-measurements)
+
+The v0.15.0 candidate compares lock sizes and two-input, two-output payments against v0.14.0. [Compact lock measurements](docs/developer.en.md#compact-lock-measurements)
+
+The v0.14.0 candidate records the linked lock sizes and both `ALL` modes for all three parameter sets. [Candidate measurements](docs/developer.en.md#kernel-measurements)
+
+The v0.13.0 candidate compares literal and reconstructed OTDA ALL witnesses for two-input, two-output fixtures. The complete input tests and funded regtest replay are recorded separately. [Candidate measurements](docs/developer.en.md#otda-measurements)
+
+This table records the v0.11.0 fixtures. BSV Node 1.2.3 and the pinned chain-gang validate these transactions with supplied prevouts. Sizes are in bytes and follow input and output order. `× n` indicates n equal sizes. The development evaluator lacks the comparison opcodes needed for stack measurements. The two-input, two-output transactions measured 520,616 bytes for BIP143 ALL and 1,551,168 bytes for OTDA ALL in v0.10.0.
 
 | Template and mode | Inputs×outputs | Previous locks | Unlocks | New locks | Total | Main / alt items | Stack payload |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -178,7 +205,7 @@ BSV Node 1.2.3 and the pinned chain-gang validate these transactions with suppli
 
 ## Marginal and lifecycle costs
 
-Each marginal cell shows the **change in total bytes (output locks / input unlocks / other bytes)**. Other bytes include values, outpoints, sequence numbers, and CompactSize fields. Previous locks identify the coins being spent and belong to their funding transactions. Both lifecycle totals include native P2PKH funding and exit. The second adds one payment between project outputs.
+This table records the v0.11.0 lifecycle fixtures. Each marginal cell shows the **change in total bytes (output locks / input unlocks / other bytes)**. Other bytes include values, outpoints, sequence numbers, and CompactSize fields. Previous locks identify the coins being spent and belong to their funding transactions. Both lifecycle totals include native P2PKH funding and exit. The second adds one payment between project outputs.
 
 | Template and mode | Added-input shape | Added-input bytes | Added-output shape | Added-output bytes | Fund and exit | One turnover |
 | --- | --- | --- | --- | --- | --- | --- |

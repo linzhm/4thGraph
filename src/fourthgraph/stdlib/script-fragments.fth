@@ -13,6 +13,10 @@ REQUIRE BSV
 : script-drop-pairs ( script cell -- script ) bsv-empty op-2drop swap script-append-repeated ;
 : script-restore-items ( script cell -- script ) bsv-empty op-fromaltstack swap script-append-repeated ;
 
+: script-push-tiled ( script bytes cell -- script )
+    ( Push a seed and concatenate the selected number of copies. )
+    rot rot bsv-push swap bsv-tile-top ;
+
 : script-repeat-mask-code ( script cell -- script )
     ( Each emitted DUP CAT doubles the number of copies of the seed. )
     bsv-empty op-dup op-cat swap script-append-repeated

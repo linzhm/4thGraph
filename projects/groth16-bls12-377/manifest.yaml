@@ -15,6 +15,11 @@ entry_points:
     description:
       en: Rebuild a fixed-statement verifier from v0.1.0 through v0.4.0.
       zh-CN: 重建 v0.1.0 至 v0.4.0 的固定声明验证器。
+setup:
+  en:
+    - Run the archived release commands below from checkout `490a77977643033ca2a400a1860de97e3baae492`. For current source, build and replay a fresh package. [Project contract instructions](docs/verification.en.md#common-project-contract-abi)
+  zh-CN:
+    - 以下归档发布命令使用提交 `490a77977643033ca2a400a1860de97e3baae492` 的源码。使用当前源码时，先重新构建项目包，再回放。[项目合约构建及回放](docs/verification.zh-CN.md#通用项目合约-abi)
 sections:
   algorithm:
     en:
@@ -23,9 +28,9 @@ sections:
       - Script 验证公开输入与固定 IC 点的线性组合，再验证 Groth16 配对等式。编译器与 BLS12-381 共用有符号窗口 MSM，支持融合 γ 线。 [Forth 入口](forth/verifier-public.fth) · [验证说明](docs/verification.zh-CN.md)
   integration:
     en:
-      - 'The common project contract ABI recognizes the exact lock, rebuilds it, binds preparation to the actual spend candidate and assembles the proof packet. Script verifies the proof and its ordered public inputs. [ABI and reproduction](docs/verification.en.md#common-project-contract-abi) · [v1 packages and receipts](versions/v0.6.0/project-abi-v1/index.json) · [Legacy packages](versions/v0.6.0/manifest.json)'
+      - The project contract ABI recognizes the exact lock, builds `scriptPubKey`, binds preparation to the actual spend candidate and constructs a `scriptSig` carrying the proof packet. Script verifies the proof and its ordered public inputs. [Current ABI and reproduction](docs/verification.en.md#common-project-contract-abi) · [Archived project-contract receipts](versions/v0.6.0/project-abi-v1/index.json) · [Groth16 template packages](versions/v0.6.0/manifest.json)
     zh-CN:
-      - '通用项目合约 ABI 识别并重建精确锁字节，将准备材料绑定到实际花费候选，并装配证明包。Script 验证证明和按序排列的公开输入。 [ABI 与复现](docs/verification.zh-CN.md#通用项目合约-abi) · [v1 包与回执](versions/v0.6.0/project-abi-v1/index.json) · [旧包](versions/v0.6.0/manifest.json)'
+      - 通用项目合约 ABI 识别精确的锁字节，构建 `scriptPubKey`，将准备材料绑定到实际花费候选，并构建携带证明包的 `scriptSig`。Script 验证证明和按序排列的公开输入。[当前 ABI 与复现](docs/verification.zh-CN.md#通用项目合约-abi) · [项目合约归档回执](versions/v0.6.0/project-abi-v1/index.json) · [Groth16 模板包](versions/v0.6.0/manifest.json)
   reproduction:
     en:
       - Compile Script and proof packets with Python. Use Node.js to run an approved WASM package and pinned chain-gang for acceptance. Go is used to rebuild WASM from source or optionally generate native gnark fixtures. [Toolchain setup](docs/verification.en.md#reproduce) · [Raw chain-gang acceptance fixture](docs/verification.en.md#raw-chain-gang-acceptance-fixture)

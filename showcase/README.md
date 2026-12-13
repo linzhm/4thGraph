@@ -4,6 +4,7 @@
 | --- | --- |
 | **Native payments** | [P2PK and P2PKH measurements](../projects/p2pk-p2pkh-baseline/README.md) and [Forth builds](../projects/p2pk-p2pkh-baseline/forth/README.md) |
 | **P-256 lock optimization** | P2PKH-R1 v0.8.0 measures 41,114 B per lock, 82,998 B per two-input, two-output BIP143 ALL payment, and 93,612 B per two-input, two-output OTDA ALL payment. [P2PKH-R1 results](../projects/p2pkh-r1/README.md#measured-results) |
+| **Fixed-key P-256 payments** | P2PK-R1 v0.1.0 compiles a 29,209 B lock for the first fixture key and a 59,071 B two-input, two-output BIP143 ALL payment. [P2PK-R1 comparison](../projects/p2pk-r1/README.md#measured-results) |
 | **SM2 lock and reconstruction** | P2PKH-SM2 v1.12.0 measures 94,117 B per lock and 203,820 B for a same-template two-input, two-output OTDA ALL transaction. [Measurements and fee sponsorship](../projects/p2pkh-sm2/README.md#v1120) |
 | **Deferred R1 activation** | [Deferred v0.3.0](../projects/p2pkh-r1-deferred/README.md#4thgraph-forth-comparison) uses a 1,085 B funding lock built with `stack` optimization |
 | **PELS Counter** | [Build and replay](../projects/pels-counter/README.md) covers the funded `0 → 1 → 2` sequence and rejected mutations |

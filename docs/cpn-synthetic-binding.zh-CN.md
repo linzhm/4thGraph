@@ -72,3 +72,14 @@ JSON 哈希采用显示字节序。分支每一层都须包含兄弟节点，奇
 
 退出码 0 表示确认达到阈值，且在给出原件时该槽存在。1 表示门槛未满足，2 表示输入无效。
 此夹具返回两次确认、匹配的 vout 和带归属的未花观察。命令不选链、不做共识验证或实时查询。
+
+## 检查合成 CPN 的起始输入
+
+在仓库根目录检查 [Counter 起始夹具](../projects/proof-counter/fixtures/cpn-fixed-start.json)。
+
+```sh
+fixture=projects/proof-counter/fixtures/cpn-fixed-start.json
+PYTHONPATH=src python3 -m fourthgraph.cli cpn inspect-start "$fixture"
+```
+
+命令核对保存的父交易原件和有序 TxOut，并输出规范化的起始标识。读取已有合成回执时加 `--receipt`，可再用 `--starting-fixture "$fixture"` 对照部署输入、声明的策略与验收高度。对照不符退出 1，输入无效退出 2。检查只读取本地元数据，报告将 Script 回放标为未运行。
