@@ -20,6 +20,23 @@
 | [Plonky3 + SHA-256 FRI STARK verifier](plonky3-stark-verifier/README.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | Verify a native Plonky3 BabyBear proof for a 16-row Fibonacci AIR in BSV Script |
 | [Goldilocks + SHA-256 FRI STARK verifier](goldilocks-stark-verifier/README.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | Verify the 16-row Fibonacci AIR over Goldilocks and its quadratic extension |
 
+<a name="verifier-projects"></a>
+
+## Proof verifiers
+
+The project table above lists published baselines. For profile assumptions and selection criteria, see the [verifier selection guide](https://github.com/linzhm/4thGraph/issues/450). Track proof/statement interoperability, WASM assembly, complete Script execution, default Node admission and block inclusion separately.
+
+| Integrated on dev | Offline scope and remaining work |
+| --- | --- |
+| [Shared offline fixture #474](https://github.com/linzhm/4thGraph/pull/474) | Transaction/request compatibility only; not verifier or node acceptance. |
+| [BLS12-381 four-input #454](https://github.com/linzhm/4thGraph/pull/454) | Fixed four-input test VK and offline WASM/Script replay. Node verdict and funded admission remain open. |
+| [Goldilocks running-sum #452](https://github.com/linzhm/4thGraph/pull/452) | Original bounded profile; Indexed is a separate historical experiment. Node admission remains open. |
+| [Halo2/Pallas IPA #455](https://github.com/linzhm/4thGraph/pull/455) | Fixed-profile offline replay only; general circuits and Node acceptance are not established. |
+
+The [RISC Zero direct Script](https://github.com/linzhm/4thGraph/pull/453), [Stwo BLAKE2s](https://github.com/linzhm/4thGraph/pull/456), and [SP1 Core direct Script](https://github.com/linzhm/4thGraph/pull/457) experiments are archived research, not current verifier packages.
+
+Active research drafts: [Stwo shared authentication #475](https://github.com/linzhm/4thGraph/pull/475), [RISC Zero lowering #476](https://github.com/linzhm/4thGraph/pull/476), and [SP1 zeta lowering #477](https://github.com/linzhm/4thGraph/pull/477). None is a complete on-chain verifier.
+
 ## Payments and signing schemes
 
 | Project | Current version | Build and verify | Wallet integration |

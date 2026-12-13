@@ -20,6 +20,23 @@
 | [Plonky3 + SHA-256 FRI STARK 验证器](plonky3-stark-verifier/README.zh-CN.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | 在 BSV Script 中验证 16 行 Fibonacci AIR 的原生 Plonky3 BabyBear 证明 |
 | [Goldilocks + SHA-256 FRI STARK 验证器](goldilocks-stark-verifier/README.zh-CN.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | 验证 Goldilocks 及其二次扩域上的 16 行 Fibonacci AIR |
 
+<a name="verifier-projects"></a>
+
+## 证明验证器
+
+上表列出已发布基线。配置、安全假设和选型标准参见[验证器选型参考](https://github.com/linzhm/4thGraph/issues/450)。证明与公开声明的互操作、WASM 组装、完整 Script 执行、节点默认入池与入块，应分别记录。
+
+| 已纳入 dev | 离线范围与缺口 |
+| --- | --- |
+| [离线共用夹具 #474](https://github.com/linzhm/4thGraph/pull/474) | 仅确认交易和请求格式一致，不代表验证器或节点验收。 |
+| [BLS12-381 四输入 #454](https://github.com/linzhm/4thGraph/pull/454) | 固定四输入测试 VK 和离线 WASM／Script 回放。仍缺节点判定和有父输出的入池验收。 |
+| [Goldilocks running-sum #452](https://github.com/linzhm/4thGraph/pull/452) | 保留原版有界配置；Indexed 属于独立历史实验。节点入池未验。 |
+| [Halo2／Pallas IPA #455](https://github.com/linzhm/4thGraph/pull/455) | 仅固定配置的离线回放，不代表支持通用电路或已通过节点验收。 |
+
+[RISC Zero Script 直译](https://github.com/linzhm/4thGraph/pull/453)、[Stwo BLAKE2s](https://github.com/linzhm/4thGraph/pull/456)和 [SP1 Core Script 直译](https://github.com/linzhm/4thGraph/pull/457)均已归档为研究，不是当前验证器制品。
+
+在研草稿：[Stwo 共用认证路径 #475](https://github.com/linzhm/4thGraph/pull/475)、[RISC Zero 等价压缩 #476](https://github.com/linzhm/4thGraph/pull/476)、[SP1 zeta 压缩 #477](https://github.com/linzhm/4thGraph/pull/477)。均非完整链上验证器。
+
 ## 付款与签名方案
 
 | 项目 | 当前版本 | 构建与验证 | 钱包接入 |

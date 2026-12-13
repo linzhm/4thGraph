@@ -18,6 +18,7 @@
 | **让代币在钱包间流转** | 转账、找零，再把收到的代币用于下一笔付款。[看看 Charter 如何付款](#two-connected-token-payments) |
 | **构建可管理的链上域名** | 域名持有人可以更新记录、转移所有权、续期。[Namespace](projects/namespace/README.zh-CN.md) |
 | **让多方独立参与、一起结算** | 每个参与方可以独立提交，再把各方的交易接到一起。[多方流程示例](projects/workflow-examples/README.zh-CN.md) |
+| **为合约验证证明** | 对比验证器的配置、测试证据和安全假设。[证明验证器](projects/README.zh-CN.md#verifier-projects) |
 
 <a name="two-connected-token-payments"></a><a name="两笔相连的-token-付款"></a>
 

@@ -18,6 +18,7 @@
 | **Tokens that move between wallets** | Send tokens, make change, and spend received tokens in the next payment. [See Charter in action](#two-connected-token-payments) |
 | **Names with an owner and a lifecycle** | Build names whose owners can update records, transfer ownership, and renew leases. [Namespace](projects/namespace/README.md) |
 | **Workflows across multiple parties** | Let participants contribute independently and bring their transactions together at settlement. [Workflow examples](projects/workflow-examples/README.md) |
+| **Proof verification for contracts** | Compare verifier profiles, their test evidence, and the assumptions they depend on. [Proof verifiers](projects/README.md#verifier-projects) |
 
 <a name="two-connected-token-payments"></a>
 
