@@ -169,25 +169,30 @@ matrix boundaries --fixtures "$out" --packages "$out/abi" \
 
 ### Shared verifier fixture
 
-The shared matrix uses Chain-gang 0.14.0 at exact commit `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. The cached source checkout's generated `Cargo.lock` SHA-256 was `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`. The cached arm64 wheel's SHA-256 was `4c276c56a2fe09377c90d419ab04f5f946afeb43860fa318925cceeaf30c7c0e`. The replay also checks the installed package version and Git provenance in each receipt. [Source commit](https://github.com/linzhm/chain-gang/commit/a984c80ccdf40d7c33a3323725d22dec6f1c261f)
+The shared matrix uses Chain-gang 0.14.0 at exact commit `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. The tracked [Cargo lockfile](../../../tools/chain-gang/0.14.0/Cargo.lock) records the dependency resolution of the build used for replay. Its SHA-256 is `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`. The recorded arm64 wheel's SHA-256 is `4c276c56a2fe09377c90d419ab04f5f946afeb43860fa318925cceeaf30c7c0e`. Each replay checks the installed package version and Git provenance. [Source commit](https://github.com/linzhm/chain-gang/commit/a984c80ccdf40d7c33a3323725d22dec6f1c261f) · [Python VCS pin](../../../tools/requirements-verifier-replay.txt)
 
-Use the existing proof and approved ABI directories above with a Python environment containing that exact VCS build. Select the cached dependency with `tx-engine @ git+https://github.com/linzhm/chain-gang.git@a984c80ccdf40d7c33a3323725d22dec6f1c261f`. The command writes four standard `4thgraph.spend-request/1` files and prints the test receipt with their SHA-256 values.
+Use the proof and approved ABI directories built above. Run in a dependency cache prepared from the tracked Python pin. The matrix writes four `4thgraph.spend-request/1` files for `validate-spend` and prints a summary with their SHA-256 values and individual `4thgraph.spend-validation/1` receipts.
 
 ```sh
 export PYTHONPATH=src:.
 out=workspace/running-sum
-"${ENGINE_PYTHON:-python3}" projects/goldilocks-stark-verifier/reference/running_sum_matrix.py shared \
+replay_python() {
+  uv run --offline --no-project --python 3.14 --with-requirements tools/requirements-verifier-replay.txt python "$@"
+}
+replay_python projects/goldilocks-stark-verifier/reference/running_sum_matrix.py shared \
   --fixtures "$out" --packages "$out/abi" \
   --approved-ordinary-sha256 "$APPROVED_ORDINARY_SHA256" \
   --approved-wrap-sha256 "$APPROVED_WRAP_SHA256" \
   --output "$out/shared" > "$out/shared-receipt.json"
-"${ENGINE_PYTHON:-python3}" -m fourthgraph.cli validate-spend \
+replay_python -m fourthgraph.cli validate-spend \
   --engine-commit a984c80ccdf40d7c33a3323725d22dec6f1c261f "$out/shared/ordinary-with-ordinary.json"
 ```
 
 Other verifier projects can call `synthetic_spend(lock, max_unlock_bytes=...)` with the largest complete witness size of their paired cases, assemble their witness into input 0, and call `replay_request(parent, spend)`. The template uses version 2, a single input and output in each transaction, a 2,000,000 sat synthetic prevout at vout 0, and a fee of 500 sat per decimal kB rounded up for the largest assembled spend in the group. The created output uses `OP_1`. The supplied heights are 120 and 121 with Chronicle at 200. The parent input is a synthetic reference. The fixture tests complete input Script at the supplied heights. [Shared transaction template](../../../src/fourthgraph/benchmark/verifier_fixture.py)
 
 Goldilocks reproduced the ordered public inputs, exact locks and witnesses through ABI v1 and verified all four assembly receipts. Both encoding round-trips passed. 4thGraph Script and Chain-gang accepted both matching spends and rejected both exchanges of valid witnesses. The two locks were 137,670 and 137,678 bytes, each unlock was 73,013 bytes, each complete spend was 73,078 bytes, and the fee was 36,539 sat. The receipt records parent bytes, local matching stack peaks, and subprocess wall time. Non-affine ABI and Node admission remain outside this matrix.
+
+The generated Script lock SHA-256 values are `29240371b41e8be2b26216d6b16142cba6794d32412b62831ef1c189d12f9a63` for `ordinary/lock.bin` and `bc1c3062cb48c67dda5c43713c0ae19003219b22c6b773ecb945aac71883a951` for `wrap/lock.bin`. Both paths are relative to the fixture directory.
 
 ### Existing lowering passes
 

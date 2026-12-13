@@ -102,11 +102,13 @@ PYTHONPATH=src:. python "$project/reference/verify.py" verify \
 
 ### 共用验证器夹具
 
-共用矩阵固定 Chain-gang 0.14.0，源码提交为 `a984c80ccdf40d7c33a3323725d22dec6f1c261f`。缓存源码中生成的 `Cargo.lock` 的 SHA-256 为 `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`，本机 arm64 wheel 的 SHA-256 为 `4c276c56a2fe09377c90d419ab04f5f946afeb43860fa318925cceeaf30c7c0e`。每份回执核对安装版本和 Git 来源。使用相同证明和已批准的 ABI 包，在安装该精确版本的 Python 环境运行 `running_sum_matrix.py shared`，生成四份标准 `4thgraph.spend-request/1` 文件和摘要。 [源码提交](https://github.com/linzhm/chain-gang/commit/a984c80ccdf40d7c33a3323725d22dec6f1c261f) · [复跑命令](spec.en.md#shared-verifier-fixture)
+共用矩阵固定 Chain-gang 0.14.0，源码提交为 `a984c80ccdf40d7c33a3323725d22dec6f1c261f`。仓库保存的 [Cargo 锁文件](../../../tools/chain-gang/0.14.0/Cargo.lock) 对应本次回放构建，SHA-256 为 `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`。实测 arm64 wheel 的 SHA-256 为 `4c276c56a2fe09377c90d419ab04f5f946afeb43860fa318925cceeaf30c7c0e`。每份回执核对安装版本和 Git 来源。使用相同证明和已批准的 ABI 包运行 `running_sum_matrix.py shared`，生成四份可直接交给 `validate-spend` 的 `4thgraph.spend-request/1` 文件。汇总报告保存各请求摘要和 `4thgraph.spend-validation/1` 回执。 [源码提交](https://github.com/linzhm/chain-gang/commit/a984c80ccdf40d7c33a3323725d22dec6f1c261f) · [Python 依赖固定文件](../../../tools/requirements-verifier-replay.txt) · [复跑命令](spec.en.md#shared-verifier-fixture)
 
 其他验证器以同组用例最长完整解锁的字节数调用 `synthetic_spend(lock, max_unlock_bytes=...)`，在输入 0 组装本协议见证，再调用 `replay_request(parent, spend)`。固定交易版本 2，每笔一进一出，父输出索引为 0、金额为 2,000,000 sat，花费的费率按同组最大交易的序列化尺寸以 500 sat/千字节向上取整，目的锁为 `OP_1`。离线上下文的创建、花费和 Chronicle 激活高度固定为 120、121、200。父交易的输入是合成引用。 [共用交易模板](../../../src/fourthgraph/benchmark/verifier_fixture.py)
 
 Goldilocks 两份证明均通过原生证明与 ABI 见证编码往返。四份回执均通过 ABI 组装校验，复现有序公开输入、锁与见证。4thGraph Script 和 Chain-gang 均接受两笔匹配花费，均拒绝两笔互换有效见证的花费。两份锁分别为 137,670、137,678 字节，解锁各 73,013 字节，完整花费各 73,078 字节，费额各 36,539 sat。回执另记录父交易大小、匹配用例的本地栈峰值和回放进程墙钟耗时。非 `affine` ABI 与节点入池仍待验证。
+
+夹具目录中 `ordinary/lock.bin` 的 SHA-256 为 `29240371b41e8be2b26216d6b16142cba6794d32412b62831ef1c189d12f9a63`，`wrap/lock.bin` 的为 `bc1c3062cb48c67dda5c43713c0ae19003219b22c6b773ecb945aac71883a951`。
 
 ### 既有编译 Pass 对照
 
