@@ -1,0 +1,42 @@
+{
+  "original": {
+    "capacity": 399,
+    "fragment": 31236,
+    "fragment_peak_items": 11,
+    "free": 38249,
+    "lock": 38289,
+    "tx_bytes": [
+      115386,
+      153973,
+      154069,
+      154165,
+      154261,
+      154358,
+      154455,
+      154551,
+      78690
+    ],
+    "total": 1273908,
+    "code_sha256": "197c2bdefaad5a468d9c451757a46041367e145ea539f4bdba993ce2d2a54f74"
+  },
+  "compact": {
+    "capacity": 399,
+    "fragment": 21682,
+    "fragment_peak_items": 15,
+    "free": 28695,
+    "lock": 28735,
+    "tx_bytes": [
+      86724,
+      115757,
+      115853,
+      115949,
+      116045,
+      116142,
+      116239,
+      116335,
+      59582
+    ],
+    "total": 958626,
+    "code_sha256": "2c5a3d1e23d82fe34aaeacf32d9dd330888691162712dc08df8b8121e5cde8b4"
+  }
+}
