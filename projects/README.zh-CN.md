@@ -38,6 +38,8 @@
 - 对完整 Script 候选，分别记录节点脚本执行、默认入池和入块。注明节点版本、提交路径和实际策略、真实前序输出和交易的适用时代、锁与解锁脚本及交易序列化字节数、峰值栈、重复耗时和测量方法、`IsStandardTx` 与 `AreInputsStandard` 证据，以及实际优先级和预算。缺少证据标为未知。默认 `verifyscript` 时限用于诊断。局部 Script 的成本只对应实测阶段。
 - 补齐测试缺项后，最终提交须按同一基线与夹具比较多轮优化，分别测单项和组合，记录体积、栈、耗时及无收益的试验。[测试设计与 BSV 节点预算（#450）](https://github.com/linzhm/4thGraph/issues/450)
 
+共用离线夹具用 `synthetic_spend()` 构造交易，用 `replay_request()` 生成交给 `validate-spend` 的 `4thgraph.spend-request/1` 请求。#452 中，4thGraph Script 和固定版本 Chain-gang 0.14.0 均接受了两笔匹配的 Goldilocks 花费，均拒绝了两笔互换有效见证的花费。其余五条路线仍在移植该夹具。[夹具源码](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/src/fourthgraph/benchmark/verifier_fixture.py) · [复跑与结果](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.zh-CN.md#共用验证器夹具) · [Cargo 锁文件](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/tools/chain-gang/0.14.0/Cargo.lock)
+
 ### 验证器开发进度
 
 Goldilocks 和 Halo2 是首批默认入池实测候选。六条草稿的默认入池和入块结果均为未知。节点 Script 执行结果有证据时在下表注明。[通用证明验证器（#444）](https://github.com/linzhm/4thGraph/issues/444)
