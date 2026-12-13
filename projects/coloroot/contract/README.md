@@ -51,3 +51,16 @@ python -B projects/coloroot/acceptance/foundry_v1_templates.py \
 ```
 
 可加 `--legacy-manifest` 检查原包由当前宿主返回 `UnsupportedABI`。当前两套模板适配器只注册构锁和识别；逐输入执行和收款证据各有独立入口。 [协议对齐](../docs/foundry-charter-alignment.zh-CN.md)
+
+## Rust SDK 模板构件（独立制品）
+
+`foundry-v1-rust` 使用现有的 [4thGraph Rust SDK](../../../sdk/docs/project-contract-sdk.zh-CN.md)，只替换 WASI 模块的实现语言。构建仍用同一份 4thGraph Forth 源码、受批准的 CR03 锁摘要和同一持有人参数槽。模块与 Go 版使用同一个标准 ABI，只处理构锁与识别，不提供花费路径。
+
+```sh
+PYTHONPATH=src:. python3 -B projects/coloroot/contract/build_foundry_rust.py \
+  --output "$CR03_RUST"
+```
+
+需已安装相匹配的 Rust 编译器与 `wasm32-wasip1` 目标；可用 `--rust-toolchain` 显式选择。构建使用锁定依赖和离线 Cargo。Rust 制品的模块和清单须按各自摘要显式批准。现有 Go 构件及历史批准摘要不变；不会自动切换或回退。
+
+[离线双实现对照](../acceptance/foundry_rust_parity.py) 接受两份制品清单及各自批准的清单／模块摘要。它经同一个 Foundry 适配器和标准宿主核对两把公开持有人公钥的锁字节与识别结果，以及普通不匹配、点编码、金额边界和无花费路径。使用合成输出，不执行归档证据回放、签署、广播或节点调用。
