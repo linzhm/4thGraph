@@ -36,3 +36,12 @@ The [Path guide](character-path-experiment.md#path-wasm-experiment) and [BID gui
 The host selects an approved manifest and policy and freezes the candidate transaction. It derives the signing material from that candidate and matches it to the module’s result before requesting signatures. The project WASM builds contract witnesses through the 4thGraph project-contract ABI. The external wallet supplies funding and owner signatures as required. The included keys are public test fixtures. [Common host support for variable-length state](https://github.com/linzhm/4thGraph/issues/386).
 
 Resolve a name through YNS Overlay. The provider supplies the transaction and record data. The resolver selects its namespace root and chain view independently of the provider, follows the delivered Lease outpoint, and verifies the record against that Lease’s Zone root. [Parent delegation and resolution](https://github.com/linzhm/YNS/issues/75).
+
+## Hosted lookup acceptance criteria
+
+[MOSAIC #385](https://github.com/linzhm/MOSAIC/pull/385) · In the synthetic snapshot, edge.pay.mo yields 192.0.2.87 at height 110.
+
+For a synthetic acceptance check, keep the selected heads fixed and accept only
+the matching proven record. With missing proof, a previous generation or an
+expired authority, return no usable address. With a valid address alone, report
+the peer as unverified. These are acceptance criteria for consumers.

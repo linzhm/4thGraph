@@ -36,3 +36,9 @@ YNS 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规则，�
 宿主选用已批准的清单和规则，冻结候选交易，从该交易推导签名材料并确认与模块返回的结果一致，然后请求签名。项目 WASM 通过 4thGraph 项目合约 ABI 生成合约见证。外部钱包按需提供资金和持有人签名。项目附带公开测试密钥。[通用宿主的变长状态支持](https://github.com/linzhm/4thGraph/issues/386)。
 
 通过 YNS Overlay 解析名称。服务商提供交易和记录数据。解析器自行选定命名空间根及链视图，沿交易读取实际交付的 Lease 出点，并依据该 Lease 的 Zone 根核验记录。[父域委派和解析](https://github.com/linzhm/YNS/issues/75)。
+
+## Hosted 解析验收条件
+
+[MOSAIC #385](https://github.com/linzhm/MOSAIC/pull/385) · 合成快照中，edge.pay.mo 在高度 110 对应 192.0.2.87。
+
+合成验收时固定选定的父子状态头，只接受证明匹配的记录。缺证、沿用旧代或授权过期时，不返回可用地址。只有有效地址时，对端仍显示未认证。这些是消费方的验收条件。
