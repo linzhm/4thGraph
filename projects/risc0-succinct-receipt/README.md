@@ -1,0 +1,31 @@
+<!-- Generated from manifest.yaml with Copier. -->
+
+# RISC Zero succinct receipt v0.1.0
+
+[简体中文](README.zh-CN.md) · [4thGraph](../../README.md) · [Project index](../README.md) · [Versions](versions/index.json)
+
+## Developer resources
+
+Verify a pinned Poseidon2 STARK receipt on the host and replay the receipt's public claim binding in BSV Script.
+
+[Protocol](docs/spec.en.md) · [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks) · [Measurements data](versions/v0.1.0/measurements.json)
+
+| Entry point | Purpose |
+| --- | --- |
+| `fourthgraph-risc0-receipt verify` | Check a v3.1.0 succinct receipt against an expected guest image ID and exact journal bytes. |
+| `check-claim-output` | Compile the public-output check from Forth with a pinned image ID and journal hash. |
+
+## Algorithm and execution
+
+The host authenticates the complete native STARK. Script recomputes the tagged SHA-256 claim and compares its Montgomery encoding with the recursion seal globals. [Profile, encoding and verification boundary](docs/spec.en.md)
+
+## Reproduce the checks
+
+Use Rust 1.94.1 and Python 3.11 or later from the repository root. Receipt replay uses the archived fixtures and the checked-in Cargo lockfile.
+
+```sh
+cargo build --locked --jobs 2 --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
+PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --binary workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --check
+```
+
+Both neutral receipts pass host verification and their complete claim-binding Scripts pass offline chain-gang replay. Each replay uses a 738-byte lock and a 135-byte witness. [Fixtures](versions/v0.1.0/statements.json) · [Measurements](versions/v0.1.0/measurements.json)

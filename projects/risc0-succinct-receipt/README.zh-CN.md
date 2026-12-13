@@ -1,0 +1,31 @@
+<!-- Generated from manifest.yaml with Copier. -->
+
+# RISC Zero 简洁收据 v0.1.0
+
+[English](README.md) · [4thGraph](../../README.zh-CN.md) · [项目目录](../README.zh-CN.md) · [版本](versions/index.json)
+
+## 开发入口
+
+在宿主上验证固定的 Poseidon2 STARK 收据，并在 BSV Script 中复放收据的公开声明绑定。
+
+[协议](docs/spec.zh-CN.md) · [算法与执行](#算法与执行) · [复现方法](#复现方法) · [实测数据](versions/v0.1.0/measurements.json)
+
+| 入口 | 用途 |
+| --- | --- |
+| `fourthgraph-risc0-receipt verify` | 对照预期访客程序映像 ID 和确切的日志字节验证 v3.1.0 简洁收据。 |
+| `check-claim-output` | 从 Forth 编译公开输出检查，绑定映像 ID 和日志哈希。 |
+
+## 算法与执行
+
+宿主验证完整的原生 STARK。Script 重算带标签的 SHA-256 声明，并将其 Montgomery 编码与递归证明密封的全局输出比较。[配置、编码与验证边界](docs/spec.zh-CN.md)
+
+## 复现方法
+
+在仓库根目录使用 Rust 1.94.1 和 Python 3.11 或更高版本。收据复放使用存档夹具和已纳入版本控制的 Cargo 锁文件。
+
+```sh
+cargo build --locked --jobs 2 --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
+PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --binary workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --check
+```
+
+两份中立收据均通过宿主验证，各自的完整声明绑定 Script 均通过 chain-gang 离线复放。每次复放的锁脚本为 738 字节，见证为 135 字节。[夹具](versions/v0.1.0/statements.json) · [实测](versions/v0.1.0/measurements.json)

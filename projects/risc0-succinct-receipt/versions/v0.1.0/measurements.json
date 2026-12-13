@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "image_id": "b5620171e6b25c980f7c8abec8237256c3f60f171cd3b376485890fadcf8832d",
+  "scope": "host succinct STARK verification and Script claim-output binding",
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "statements": [
+    {
+      "journal_hex": "64656d6f",
+      "receipt_bytes": 223234,
+      "seal_bytes": 222668,
+      "claim_digest": "d68a70cbc2b4fae76cde22811fa84c4132ea552a358b28b2a05e14927ee891dc",
+      "seal_globals_sha256": "60f1cfbcfd4f959fd351370abf0dbe4d0caf33bd9818f1b575dd708dad2e0ac6",
+      "host_rejections": [
+        "changed-image-id",
+        "changed-journal",
+        "truncated-receipt",
+        "trailing-bytes"
+      ],
+      "lock_bytes": 738,
+      "lock_sha256": "a1bcf3bd49a3fb7a8aaebf05818ac64c53394c7c5aedd506699eb32bdc49b8e3",
+      "witness_bytes": 135,
+      "parent_tx_bytes": 800,
+      "spend_tx_bytes": 196,
+      "total_tx_bytes": 996,
+      "peak_stack": {
+        "main_items": 5,
+        "alt_items": 0,
+        "combined_payload_bytes": 234
+      },
+      "script_rejections": [
+        "changed-image-id",
+        "changed-journal",
+        "other-statement",
+        "changed-control-root",
+        "changed-claim-half",
+        "truncated-globals",
+        "oversized-journal"
+      ]
+    },
+    {
+      "journal_hex": "74657374",
+      "receipt_bytes": 223234,
+      "seal_bytes": 222668,
+      "claim_digest": "f9b521ccac821cdaa1c1901d8cea48d5abbb1e6967a66a6d46417876ee7c8a16",
+      "seal_globals_sha256": "84ecc472a32fac022381f42c72bf8446db61929587ad2ca81c0827dc3269da25",
+      "host_rejections": [
+        "changed-image-id",
+        "changed-journal",
+        "truncated-receipt",
+        "trailing-bytes"
+      ],
+      "lock_bytes": 738,
+      "lock_sha256": "eae87fd547473071907f93ddba066ccd22c9401d5d12414442499868c1deee14",
+      "witness_bytes": 135,
+      "parent_tx_bytes": 800,
+      "spend_tx_bytes": 196,
+      "total_tx_bytes": 996,
+      "peak_stack": {
+        "main_items": 5,
+        "alt_items": 0,
+        "combined_payload_bytes": 234
+      },
+      "script_rejections": [
+        "changed-image-id",
+        "changed-journal",
+        "other-statement",
+        "changed-control-root",
+        "changed-claim-half",
+        "truncated-globals",
+        "oversized-journal"
+      ]
+    }
+  ],
+  "timings_ms": [
+    {
+      "host_verified_receipt_ms": 333.217,
+      "development_script_median_ms": 0.195,
+      "chain_gang_input_median_ms": 0.03
+    },
+    {
+      "host_verified_receipt_ms": 332.405,
+      "development_script_median_ms": 0.193,
+      "chain_gang_input_median_ms": 0.028
+    }
+  ]
+}

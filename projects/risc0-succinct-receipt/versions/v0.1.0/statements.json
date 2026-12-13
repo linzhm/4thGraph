@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "image_id": "b5620171e6b25c980f7c8abec8237256c3f60f171cd3b376485890fadcf8832d",
+  "guest_elf_sha256": "4e8fe537683066305dcfc9576fee2093d25a6da6b8451b54d6918ef796584c90",
+  "guest_program_sha256": "374d5ec86398124da3f30815e02d3805d75eeeffe01e36db262aed2b50af6191",
+  "prover": {
+    "version": "3.1.0",
+    "source_commit": "22c5fb90522cb4d9427d4af6c05e747d20be2b7f",
+    "asset": "cargo-risczero-aarch64-apple-darwin.tgz",
+    "asset_sha256": "3b50b0393b8e4158e7129add4cfe0cbc536e994b5abc6a3a435e1e6b841c0990",
+    "suite": "poseidon2",
+    "receipt_kind": "succinct",
+    "dev_mode": false
+  },
+  "receipts": [
+    {
+      "receipt": "demo.receipt",
+      "receipt_sha256": "fc3b64796ef4984a32f3f62262536dd9e38513cfcc15a380c6a0149805102408",
+      "guest_input_hex": "00000000",
+      "journal_hex": "64656d6f",
+      "prover_wall_seconds": 35.83
+    },
+    {
+      "receipt": "test.receipt",
+      "receipt_sha256": "d67d9575e0f67f46eaccffa41b20498f002d48eaf3d2a90f331ef686c55ba431",
+      "guest_input_hex": "01000000",
+      "journal_hex": "74657374",
+      "prover_wall_seconds": 34.99
+    }
+  ],
+  "compat_kernel": {
+    "crate": "risc0-zkos-v1compat 2.2.3",
+    "source_commit": "8c215e2f4ccdd935f0517bf05d90f1ae032840a9"
+  }
+}
