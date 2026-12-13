@@ -4,8 +4,8 @@ title:
   en: BLS12-381 Groth16 verifier
   zh-CN: BLS12-381 Groth16 验证器
 summary:
-  en: Compile a modular BLS12-381 Groth16 verifier from Forth and reproduce pinned Genesis and Chronicle locks and witnesses.
-  zh-CN: 从模块化 Forth 编译 BLS12-381 Groth16 验证器，复现 Genesis 和 Chronicle 的验证锁、见证及入金花费。
+  en: Compile a modular BLS12-381 Groth16 verifier from Forth and reproduce pinned Genesis and Chronicle locks and witnesses. The four-input test package assembles two offline replay spends through ABI v1 WASM.
+  zh-CN: 从模块化 Forth 编译 BLS12-381 Groth16 验证器，复现 Genesis 和 Chronicle 的验证锁、见证及入金花费。四输入测试包通过 ABI v1 WASM 组装两笔供离线回放的花费。
 entry_points:
   - name: verify-proof
     description:
@@ -87,6 +87,7 @@ sections:
   reproduction:
     en:
       - The current pinned plan checks the Forth module hashes, lock bytes and both witnesses before writing artifacts. The funded replay mines both valid spends and rejects swapped statements and G1 points outside the subgroup. [Verification guide](docs/verification.en.md) · [nChain and sCrypt comparison](docs/verification.en.md#nchain-and-scrypt-comparison)
+      - The four-input Chronicle test package uses two archived proofs for different public statements under one pinned key. WASM constructs and recognizes the same lock, prepares both spends and assembles their witnesses. Pinned chain-gang accepts both complete synthetic spends and rejects the crossed statement. [Four-input WASM replay](docs/four-input-package.md)
       - |-
         ### Trusted setup and circuit size
 
@@ -95,6 +96,7 @@ sections:
         The verifier uses the exact circuit-specific verification key (VK) and ordered public inputs. Replaying these fixtures does not require a ceremony or establish production key provenance. For deployment, verify the Phase 1 transcript and parameter digest, run and verify Phase 2 for the exact circuit, and pin its VK and lock template. A new VK requires a new lock.
     zh-CN:
       - 当前锁定计划在输出产物前校验 Forth 模块摘要、锁脚本和两份见证。入金回放将有效花费打包入块，并拒绝互换公开声明和 G1 点不在子群内的用例。[验证与复现指南](docs/verification.zh-CN.md) · [nChain 与 sCrypt 对照](docs/verification.zh-CN.md#nchain-与-scrypt-对照)
+      - 四输入 Chronicle 测试包沿用同一固定验证密钥下对应不同公开声明的两份归档证明。WASM 构建并识别同一锁定脚本，准备两笔花费并组装见证。固定版本的 chain-gang 接受两笔完整的合成花费，并拒绝错配的公开声明。[四输入 WASM 回放](docs/four-input-package.md)
       - |-
         ### 可信设置与电路规模
 

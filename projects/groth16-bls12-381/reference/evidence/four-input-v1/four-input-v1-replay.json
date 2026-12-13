@@ -1,0 +1,205 @@
+{
+  "abi": "4thgraph.project-contract",
+  "approval": "test-only",
+  "build_script_pubkey": "byte-identical",
+  "circuit": {
+    "bytes": 457,
+    "file": "relations.circom",
+    "sha256": "d18432e0810e2a32dceeaae281a37c889660b301908d3246e9924547321cc775"
+  },
+  "controls": {
+    "changed_template": "NoMatch",
+    "crossed_statement": {
+      "activation_height": 2,
+      "diagnostic": "Error evaluating the script `OP_VERIFY failed`",
+      "engine": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "name": "chain-gang",
+        "version": "0.13.2"
+      },
+      "parent_txids": [
+        "1addf4519a692b5f92cf0a599dcac162c1906d1f42af650deeb01829130598ad"
+      ],
+      "replay_ms": 38.248,
+      "request": {
+        "bytes": 567605,
+        "file": "crossed-statement.spend.json",
+        "sha256": "19d059bbc9cf4ed032a2dd82d72af20d71e471a5148d6384745db2e57e635ecb"
+      },
+      "schema": "4thgraph.spend-validation/1",
+      "scope": "input-scripts-at-supplied-heights",
+      "spend_height": 4,
+      "status": "rejected",
+      "txid": "01f08d27ac97fc58a14e3d7ed6484df50c5615f71a53813a3a5c4b5ee3c0eaa6",
+      "utxo_heights": [
+        3
+      ]
+    },
+    "stale_prepared_candidate": "CandidateMismatch",
+    "truncated_packet": "InvalidWitnessEncoding"
+  },
+  "five_input_layout_regression": {
+    "engine": {
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+      "version": "0.13.2"
+    },
+    "era": "chronicle",
+    "fixture_sha256": "51f6524a32d8ec5d4eac1c97398dc97c1d0594caae0284b8faa36a02574c5cc6",
+    "layouts": [
+      {
+        "accepted_spends": 2,
+        "layout": "projective-cofactor",
+        "lock_bytes": 226996,
+        "lock_sha256": "6ddb795230dcd8e8f6ab1af4a076b91c4a51510b0d6bc853c662816f8cf0fabc",
+        "witness_bytes": 1263
+      },
+      {
+        "accepted_spends": 2,
+        "layout": "affine-witness",
+        "lock_bytes": 205803,
+        "lock_sha256": "d0c84d647891f7dd06a31572bf0bf94f8e0a5e4f1eb067ec24360b4229076bc7",
+        "witness_bytes": 35493
+      }
+    ],
+    "verification_key_sha256": "b2a207af971ac1b35fb7dac203e029e22871970816297fdbc303dbf7d77045d1",
+    "version": "v0.14.0"
+  },
+  "fixture_count": 2,
+  "module": {
+    "bytes": 3639665,
+    "file": "verifier.wasm",
+    "sha256": "3632eab796d1910d6b2e53baaa0c44b55a2c2a9f09b5eab9a7e70b3ef019a1c0"
+  },
+  "node_verifyscript": "not_run",
+  "package_manifest_sha256": "17a1eae6b42c68ea4d4e0d47a5a2af402c7447b16116cf07498c3a7eea159d2d",
+  "profile": "groth16-bls12-381-four-input-cofactor-test-v1",
+  "regtest_mining": "not_run",
+  "repository_baseline": "5155f462c3f1d44659e31eb894204d23801ae111",
+  "reproducibility": {
+    "package_matches_baseline_build": true,
+    "spend_requests_match_between_rebuilds": true
+  },
+  "script_bytes": 282273,
+  "script_era": "chronicle",
+  "script_sha256": "50bb526714dc2df0f9f3316cfd8e70bdb387a36d140eca0169e1765cfd4e7adf",
+  "snarkjs": {
+    "case-1": "verified",
+    "case-2": "verified",
+    "fresh_proving": "not_run",
+    "version": "0.7.5"
+  },
+  "spends": [
+    {
+      "auxiliary_and_encoding_ms": 505.346,
+      "build_script_sig": "Built",
+      "case": "case-1",
+      "deployment_bytes": 282337,
+      "deployment_plus_spend_bytes": 283716,
+      "outpoint": "d0262f41faffb12bc3b859ffadc895ea1e78a1637c246187e663c9b2a5f75ebc00000000",
+      "prepare_spend": "Prepared",
+      "public_signals": [
+        "21267647932558654337701637447890240223",
+        "21267647932558654358454224530813485870",
+        "85070591730234616253225277405842637241",
+        "5316911983139663653024238886079956169"
+      ],
+      "recognize": "Match",
+      "script_replay": {
+        "activation_height": 2,
+        "engine": {
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+          "name": "chain-gang",
+          "version": "0.13.2"
+        },
+        "parent_txids": [
+          "bc5ef7a5b2c963e68761247c63a1781eea95c8adff59b8c32bb1fffa412f26d0"
+        ],
+        "replay_ms": 87.247,
+        "request": {
+          "bytes": 567605,
+          "file": "case-1.spend.json",
+          "sha256": "2b59e55be5a3204793cfa616450564ffa181bf492bee1f39967c37a479d5e1d6"
+        },
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 4,
+        "status": "accepted",
+        "txid": "f66c94ea9c1909988f67b94af591feea187a8c8fab3eac972a50617a4fa34910",
+        "utxo_heights": [
+          3
+        ]
+      },
+      "spend_bytes": 1379,
+      "stack_peak": {
+        "alt_items": 2,
+        "combined_payload_bytes": 35871,
+        "main_items": 610,
+        "source": "development evaluator; native CHECKSIG modeled as true"
+      },
+      "witness_bytes": 1316,
+      "witness_sha256": "806b5388e48e7160a7d4923abae43c595bf0702d47e92daa3ad6bf7a3900982a"
+    },
+    {
+      "auxiliary_and_encoding_ms": 364.796,
+      "build_script_sig": "Built",
+      "case": "case-2",
+      "deployment_bytes": 282337,
+      "deployment_plus_spend_bytes": 283716,
+      "outpoint": "ad9805132918b0ee0d65af421f6d90c162c1ca9d590acf925f2b699a51f4dd1a00000000",
+      "prepare_spend": "Prepared",
+      "public_signals": [
+        "42535295865117310049685708387142100693",
+        "42535295865117310068132452460851652770",
+        "21267647932558655045595441276494296441",
+        "85070591730234620016361068442591217089"
+      ],
+      "recognize": "Match",
+      "script_replay": {
+        "activation_height": 2,
+        "engine": {
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+          "name": "chain-gang",
+          "version": "0.13.2"
+        },
+        "parent_txids": [
+          "1addf4519a692b5f92cf0a599dcac162c1906d1f42af650deeb01829130598ad"
+        ],
+        "replay_ms": 38.647,
+        "request": {
+          "bytes": 567605,
+          "file": "case-2.spend.json",
+          "sha256": "e1e2493e5284716d0f6af78d1b37080d058642d5cf663f4a71d1715e4569397c"
+        },
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 4,
+        "status": "accepted",
+        "txid": "c1741a13969c4dc35411eb2665afa7db277d758406a11ac0d91869ae54d0ea1e",
+        "utxo_heights": [
+          3
+        ]
+      },
+      "spend_bytes": 1379,
+      "stack_peak": {
+        "alt_items": 2,
+        "combined_payload_bytes": 35891,
+        "main_items": 610,
+        "source": "development evaluator; native CHECKSIG modeled as true"
+      },
+      "witness_bytes": 1316,
+      "witness_sha256": "5a92aadc16f9e1d2761dbaca7f06f5f9baf4fd182ac589dc9eb6e712be504753"
+    }
+  ],
+  "template_version": "d6e32da292ee4254e482cf57b727cff3149fcb692e223f9027963d77fafca54d",
+  "toolchain": {
+    "go": "go version go1.25.14 darwin/arm64",
+    "node": "v26.14.0",
+    "python": "3.14.10"
+  },
+  "validate_spend_cli_exit_codes": {
+    "case-1": 0,
+    "case-2": 0,
+    "crossed-statement": 3
+  },
+  "verification_key_sha256": "f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40"
+}
