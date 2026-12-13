@@ -19,7 +19,7 @@
 
 **竞价取得 Lease。** OPEN 花费 Free 输出并发起直付竞价。BID 至少比上一报价 `Q` 增加 `ceil(Q/16)` 聪，补偿上一位竞价者、分配价差，再根据实际输入创建下一轮的配对输出。SETTLE 向中标者交付 Lease，并记录中标报价的 Zone 根。[直付竞价](direct-fixed-experiment.md)
 
-**确定结算时间。** 直付夹具采用固定的最早结算高度。按交易实际确认高度计算的公开竞价窗口由独立任务跟进。[公开竞价窗口](https://github.com/linzhm/YNS/issues/26)
+**确定结算时间。** 直付夹具采用固定的最早结算高度。按交易实际确认高度计算的公开竞价窗口由独立任务跟进。
 
 **管理 Lease。** 当前持有人可用 UPDATE 更新 Zone 根，用 TRANSFER 转让所有权并保留 Zone 和期限额度，或用 RENEW 支付续期款并增加额度。直付生命周期夹具以 SETTLE 确认高度加累计额度计算到期高度。[Lease 持有人操作](direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)
 
@@ -27,7 +27,7 @@
 
 向节点运行器提供中标 Zone 根。导出材料包含已确认交易、入块证明和截至 Lease 到期的完整区块覆盖。区块头和目标区块也会写入独立的节点视图文件。[导出回放材料](direct-fixed-experiment.md#export-replay-inputs-for-a-real-zone-commitment)。
 
-YNS 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规则，使用这份导出。它在交付视图验证 `www.mo` 的记录，复用同视图缓存，并从滞后的服务切换到镜像验证到期。[YNS 在线回放和实测](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay)。
+Namespace 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规则，使用这份导出。它在交付视图验证 `www.mo` 的记录，复用同视图缓存，并从滞后的服务切换到镜像验证到期。[Namespace 在线回放和实测](../resolver/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay)。
 
 [Path 指南](character-path-experiment.md#path-wasm-experiment)和 [BID 指南](direct-fixed-experiment.md#project-wasm-bid-adapter)列出 WASM 构建和节点脚本校验命令。[直付指南](direct-fixed-experiment.md#project-wasm-settle-adapter)用同一个 WASM 包生成 OPEN、BID 和 SETTLE 的见证并入块。[直付 Lease 指南](direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)介绍持有人操作和外部签名。[固定槽位参考指南](reproduction.md)覆盖独立的归档竞价及 Lease 夹具。
 
@@ -35,10 +35,18 @@ YNS 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规则，�
 
 宿主选用已批准的清单和规则，冻结候选交易，从该交易推导签名材料并确认与模块返回的结果一致，然后请求签名。项目 WASM 通过 4thGraph 项目合约 ABI 生成合约见证。外部钱包按需提供资金和持有人签名。项目附带公开测试密钥。[通用宿主的变长状态支持](https://github.com/linzhm/4thGraph/issues/386)。
 
-通过 YNS Overlay 解析名称。服务商提供交易和记录数据。解析器自行选定命名空间根及链视图，沿交易读取实际交付的 Lease 出点，并依据该 Lease 的 Zone 根核验记录。[父域委派和解析](https://github.com/linzhm/YNS/issues/75)。
+通过 Namespace Overlay 解析名称。服务商提供交易和记录数据。解析器自行选定命名空间根及链视图，沿交易读取实际交付的 Lease 出点，并依据该 Lease 的 Zone 根核验记录。。
 
 ## Hosted 解析验收条件
 
 [MOSAIC #385](https://github.com/linzhm/MOSAIC/pull/385) · 合成快照中，edge.pay.mo 在高度 110 对应 192.0.2.87。
 
 合成验收时固定选定的父子状态头，只接受证明匹配的记录。缺证、沿用旧代或授权过期时，不返回可用地址。只有有效地址时，对端仍显示未认证。这些是消费方的验收条件。
+
+## Namespace 集成开发
+
+本项目包含合约和构建器。[解析器](../resolver/README.md)提供[拍卖回放](../resolver/fourthgraph/namespace/auction.html)、[宿主解析](../resolver/scripts/namespace-host/README.md)和[交付来源核验](../resolver/docs/direct-fixed-zone-replay.md)。解析命令从 `projects/namespace/resolver` 执行。已有协议域、证明镜像标识、Python 模块和环境变量保留原值。五份源码预览文件仍指向原快照，未发布本次集成。
+
+dev 共享宿主使用较早的合约 ABI。请准备包含 main 提交 `5155f462` 和固定打包器的完整 Git 历史、Go、Node 和 uv，从仓库根目录执行[复验命令](verification.en.md#integrated-namespace-developer-checkout)。辅助脚本在临时本地副本中检出匹配宿主，再仅覆盖已提交的 Namespace 目录，不改变共享运行时或原检出。默认跳过可选节点测试。
+
+[奖励参数容量](reward-proof.md#plonk-capacity) · [STARK 传输](stark-transfer.md)

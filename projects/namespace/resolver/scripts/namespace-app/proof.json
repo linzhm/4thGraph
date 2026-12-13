@@ -1,0 +1,14 @@
+{
+  "cut": {
+    "value": "{\"parent_round_id\":\"0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c\",\"child_root\":{\"txid\":\"1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e\",\"vout\":0},\"child_round_id\":\"2020202020202020202020202020202020202020202020202020202020202020\",\"child_rules\":\"2121212121212121212121212121212121212121212121212121212121212121\"}",
+    "path": {
+      "siblings": []
+    }
+  },
+  "record": {
+    "value": "192.0.2.56",
+    "path": {
+      "siblings": []
+    }
+  }
+}

@@ -1,0 +1,132 @@
+# Namespace 解析与验证
+
+[返回 Namespace](../README.zh-CN.md) · [拍卖回放](fourthgraph/namespace/auction.html) · [宿主解析](scripts/namespace-host/README.md)
+
+下文命令从本目录运行。合约与 WASM 在上级项目维护，复验固定版本时仍需准备对应的 Git 提交。协议标识、测试向量、环境变量和既有 Python 模块名保留原值。
+
+Namespace 是基于 BSV 的命名空间与可验证解析项目。目标是让用户从自己认可的命名空间根和链视图出发，核验名称的分配来源、当前控制权及记录；持有人可以依据适用规则更新、续期、转让名称，并选择提供证据的服务。本目录是研发参考实现，不代表产品已经部署或完成跨运营方验收。
+
+[MOSAIC Hosted 宿主解析入口](scripts/namespace-host/README.md)支持在 Linux 上按名查询已挂载的 A 记录，返回经核验的 IPv4 地址和证据引用。示例使用合成数据，不发起连接。另保留[历史浏览器示例](scripts/namespace-app/README.md)供查看原有页面流程。
+
+## 四方如何协作
+
+| 参与方 | 职责与边界 |
+| --- | --- |
+| 根持有人 | 公布根出点、规则和适用费用；参与者自行选择是否采用。已交付权利依所采用的实际规则解释，服务公告不能替代链上授权。 |
+| 域名持有人 | 通过钱包授权登记、Zone 更新、续期或转让；控制权取决于实际控制输出及其合格后继。竞价者承担报价和资金授权。 |
+| 域名服务器 | 索引、保存、传播和提供链证据及记录，可以由不同服务商分别承担。其回复本身不赋予域名控制权。 |
+| 普通用户及应用 | 选择信任根、规则、区块视图和服务，验证证据或明确委托可信服务代验；证据不足时可换源。 |
+
+一个主体可以承担多个角色。BSV 节点确认实际交易；4thGraph 帮助构建与验证交易材料；索引和 Overlay 负责取证与传输。它们各自不能代替客户端选择信任起点。参见 开发总览 #21（历史议题）。
+
+## 一次查询需要证明什么
+
+1. **名称来源。** 验证者选择网络、固定根和规则，核验真实分配入口、竞价交付及适用的父子授权，避免把外观相同的伪造输出当成名称。实际可证明的范围取决于所用实现和提供的证据；当前回放使用固定测试根及特定的父子路径。
+2. **当前控制。** 针对客户端独立认可的目标区块核验实际消费及合格后继、期限和父域授权。“当前”指该目标视图，不自动等于网络最新状态；取得、同步和批准链视图的成本另计。
+3. **记录。** 以该控制状态和授权策略核验 Zone 承诺、记录路径及必要的签名。记录存在、可证明的缺失、过期和证据不足应区分；无法取得记录材料不能解释为不存在。签名 Zone 的序号只防止回退到客户端已观察过的旧版本，不能单靠它发现所有来源共同遗漏的新快照。
+
+链上 Zone 和经持有人授权的签名 Zone 使用统一查询入口；构造 `YnsClient` 时必须绑定宿主独立批准的在线视图和时间策略。Overlay 服务提供发现、索引与材料传输，客户端仍按本地规则验证；`YNSINDEX` 是已认证的正式入口信息，服务发现给出的镜像只是来源提示。直付委派的路由和记录可从 Overlay 导出，在本地批准的视图下离线核验。历史核验不读写在线水位。[本地解析及其边界](docs/overlay-resolution-reference.md) · [取证与历史核验](docs/historical-evidence.md) · [Zone WASM 接口](fourthgraph/namespace/zone-state.md)
+
+## 实现与验收范围
+
+| 内容 | 本仓库主分支的证据 | 仍需完成 |
+| --- | --- | --- |
+| Rust / WASI 规则与记录证明 | 参考重放、Zone 路径与父子委派验证；下方命令可复跑 | 参考链的检查点须独立认证；真实链上的完整来源和所选区块消费覆盖不能由记录证明替代。 |
+| 字符路径来源 | [`verify_path_allocation`](python/yns_path_source.py) 从独立批准的路径根验证指定标签的 Free。直付回放继续从实际 Free 验证 OPEN、BID 和交付 Lease。 [回放](docs/direct-fixed-zone-replay.md) | 首次解析仍处理披露的历史。当前性另用目标视图的区块覆盖核验。#8（历史议题） |
+| 4thGraph 交易构建 | 最低 1/16 的直付 OPEN、BID、SETTLE 及 Lease 更新、转让、续期均有 BSV regtest 回放。批准的 WASM 包支持父、子两场拍卖的见证以及 Lease 续期见证。 [WASM 拍卖演示](fourthgraph/namespace/role-demo-api.md#在同一演示中用-wasm-完成两场拍卖) · [WASM 续期演示](fourthgraph/namespace/role-demo-api.md#在同一个节点上签署并确认续期) | 确认后起算的公开加价窗口、多轮验收和公开到期回收分别跟踪。 #26（历史议题） · [4thGraph #378](https://github.com/linzhm/4thGraph/issues/378) |
+| 普通子域委派 | 在同一链视图核验 `mo → pay.mo → api.pay.mo`，同时核对开拍前和查询时的父域授权。子域可启用签名 Zone，同视图刷新只取签名记录包。 [委派回放](docs/direct-fixed-zone-replay.md#resolve-a-delegated-zone) · [签名子 Zone](docs/direct-fixed-zone-replay.md#resolve-a-signed-child-zone) | 更深层级、签名父 Zone 和公开拍卖入场约束分别验收。 #75（历史议题） · #28（历史议题） |
+| Overlay 与解析客户端 | 链上及签名 Zone 共用解析入口。四角色可核验 1/16 直付委派，在实时 regtest 节点确认外部钱包签署的转让或续期，并从三家 Overlay 取得后继证据。续期操作使用 JSON CLI。 [四角色交互演示](fourthgraph/namespace/role-demo-api.md) | 演示使用模拟时间及公开测试密钥。生产钱包、选链、校时及跨运营商服务分别验收。 |
+| 索引间通知 | [运营方常驻进程](docs/overlay-three-operator-acceptance.md#drive-recovery-from-a-lease-notice)通过原生 MessageBox 传送 BTP 引用和回执。接收方持久收件，再按自己批准的视图核验实际花费。漏通知时定时向 BRC-24 来源补查。 | 第三方归档可用性和跨运营方恢复继续在 #23（历史议题） 与 #24（历史议题） 验收。 |
+| MOSAIC 接口 | [`YnsClient`](fourthgraph/namespace/bsv_mosaic_yns_client.py) 提供由宿主注入传输、许可来源、时间及链配置的解析接缝 | MOSAIC 原生 Resource 挂载、付费、浏览器桥接及其端到端运行尚未由该接缝证明。 |
+| DNS 语义 | [链上 DNS/1](docs/dns-record-proofs.md) 通过统一入口与本地 Overlay 验证完整记录集、NXDOMAIN、NODATA 和单跳 CNAME | 签名 Zone、额外委派跟随、多跳别名和 DNS 网关待验收。单键 `record_absent` 保持原义。 |
+
+当前产品议题选择公开逐轮加价：每次至少增加前一有效报价的 `ceil(Q/16)`，向前任返还已付报价并按规则分配价差；具体分润权重、资格与实际成本仍待评估。加价 #5（历史议题） · 分润 #20（历史议题） · 端到端验收 #13（历史议题）。1,008 块最短加价窗口的无观察者强制方式仍在 #26（历史议题） 研究，不能从固定锁时夹具推断已经实现。各条规则的实际生效和租约起算以所采用、经过验收的实现为准。
+
+[第一版白皮书研究草案](Namespace-Whitepaper-Research-Draft.md)保留了早期短阶梯降价方案及其他候选，不能作为当前逐轮竞价的规范。仓库中提交的单项回执和本地测试均有各自条件，不能单独证明全链、生产部署或完整冷启动验收。
+
+早期参考规则由交易声明起租高度，较晚成交会缩短实际可用租期；它在到期后、回收开放前解析为过期。节点回放中曾确认迟到续期并消费旧 Lease，尽管 Namespace 期限检查拒绝该后继。严格续期截止和恢复仍由 #9（历史议题）、#16（历史议题） 验收。
+
+## 仓库导航
+
+| 路径 | 作用 |
+| --- | --- |
+| [`src/`](src/) | Rust 参考规则、链材料、当前性和记录验证。 |
+| [`python/`](python/) | 参考接口、BSV 数据及 4thGraph 适配。 |
+| [`fourthgraph/namespace/`](fourthgraph/namespace/) | Zone WASI 包、解析客户端和 Overlay 参考服务。 |
+| [V8 紧凑交付来源](docs/direct-fixed-provenance.md) | 固定高度直付实验的证明器、构建方法，以及通过 Overlay 的结算块冷查询。 |
+| [`fourthgraph/paired_auction/`](fourthgraph/paired_auction/) | 配对竞价及租约的本地节点回放。 |
+| [`tests/`](tests/) | 测试及部分可重放夹具。 |
+| [`docs/`](docs/) | 回放说明及设计文档；请按各文档标注区分实现与提案。 |
+
+[本项目合约](../README.zh-CN.md)与解析器在同一仓库维护。[projects/namespace](https://github.com/linzhm/4thGraph/tree/21adb0ead595010092436c34e3a768edde2a0b35/projects/namespace) 提供 Root、Free、固定槽位竞价及 Lease 合约和当前 ABI 的共享构建接口。Namespace 解析及本地 Zone 节点回放使用这一固定版本。完整应用接线和实验材料的整理继续在 #42（历史议题） 跟踪。
+
+## 运行参考实现
+
+本地 Rust 和 WASM 使用同一个规则实现。Python 入口接收一个 JSON 文件或标准输入。WASM 可用 Node 的 WASI 运行。请确保 Rust 与 WASI 标准库版本一致，已使用 Rust 1.95.0 验证。
+
+```sh
+cargo build --locked
+echo '{"command":"demo"}' | python3 python/namespace.py
+
+rustup target add wasm32-wasip1
+cargo build --locked --target wasm32-wasip1
+echo '{"command":"demo"}' | python3 python/namespace.py --backend wasm
+```
+
+从干净检出比较两种后端时，可用同一个请求文件并逐字节比较输出。
+
+```sh
+(
+  set -eu
+  namespace_demo_dir=$(mktemp -d)
+  printf '%s\n' '{"command":"demo"}' > "$namespace_demo_dir/request.json"
+  python3 python/namespace.py "$namespace_demo_dir/request.json" > "$namespace_demo_dir/native.json"
+  python3 python/namespace.py --backend wasm "$namespace_demo_dir/request.json" > "$namespace_demo_dir/wasm.json"
+  cmp "$namespace_demo_dir/native.json" "$namespace_demo_dir/wasm.json"
+)
+```
+
+`demo` 执行由首拍、续期、转让、更新、过期和换代组成的固定测试场景。它也检查换钥前的真实证明会被新视图拒绝。`example` 输出可重放的 `prove` 请求，可直接传给两个后端。
+
+```sh
+echo '{"command":"example"}' | python3 python/namespace.py > /tmp/namespace-example.json
+python3 python/namespace.py --backend wasm /tmp/namespace-example.json
+cargo test --locked
+```
+
+| JSON 命令 | 主要输入与输出 |
+| --- | --- |
+| `replay` | 输入 `policy`、完整的参考区块 `blocks` 和所选区块摘要 `target`，得到 `checkpoint` |
+| `prepare` | 在相同核验起点上另给候选 `body`，得到下一高度的参考签名摘要和所需签名者。签名由调用方提供 |
+| `prove` | 加入 `label`，可选查询 `query` 和完整 Zone `records`，得到名称及记录证明 |
+| `verify` | 以独立取得的 `checkpoint`、原始查询及索引返回的 `proof` 核验证据 |
+| `zone_root` | 输入 `records`，生成 Zone 的稀疏 Merkle 根 |
+
+固定场景使用专供测试的公钥、资金和区块。调用方须独立取得适用的 `policy` 和选定区块摘要 `target`，再重放参考视图以建立 `checkpoint`。也可从已认证的来源取得该检查点。证明携带的检查点须与这一独立取得的值一致。完整区块材料不足时，重放会失败。缺少 Zone 材料时无法确认记录缺失。
+
+## 用 4thGraph 构建 BSV 交易字节
+
+签出 4thGraph 的 `21adb0ead595010092436c34e3a768edde2a0b35` 提交。Python 适配器从真实前序交易字节提取实际出点，用该版本的 4thGraph 序列化有序输入和输出，并产生外部签名摘要。[本地解析及节点回放](docs/overlay-resolution-reference.md)说明当前共享 namespace 接口的构建、独立包批准和运行方法。
+
+```sh
+export YNS_4THGRAPH_CHECKOUT=/path/to/pinned/4thGraph
+python3 python/yns_fourthgraph.py examples/fourthgraph-wire-fixture.json
+uv run --no-project --python 3.12 \
+  --with-requirements "$YNS_4THGRAPH_CHECKOUT/tools/requirements-chronicle.txt" \
+  --with cryptography==50.0.0 --with ecdsa==0.19.1 \
+  python -m unittest discover -s tests
+```
+
+可用 `--assemble` 装配外部锁脚本见证，用 `--replay` 检查实际交易字段与候选一致。使用 chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` 的 Python 环境时，可在回放时用 `--context` 执行各输入 Script，并用 `YNS_TEST_CHAIN_GANG=1` 启用相应测试。`examples/fourthgraph-wire-fixture.json` 是两输入的序列化夹具，使用公开可花费的测试脚本。
+
+## 深入阅读
+
+- [多输入竞价与结算参考回放](docs/paired-auction-reference.md)：真实节点交易、固定槽位限制、WASM 和钱包见证重放。
+- [直付竞价与 Zone 的独立复验](docs/direct-fixed-zone-replay.md)涵盖最低 1/16 的交付、Lease 后继和 `api.pay.mo` 的普通委派，可通过同一 Overlay 和客户端回放。
+- [统一解析的本地参考环境](docs/overlay-resolution-reference.md)：四方演示、链上和签名 Zone、转让及本地换源。
+- [四角色交互演示](fourthgraph/namespace/role-demo-api.md)在三个本地 Overlay 上回放 1/16 直付委派。[固定槽位测试记录更新](fourthgraph/namespace/role-demo-regtest-updates.md)提供公开测试密钥的写入流程。
+- 使用测试密钥预览并批准转让或续期候选，在确认后的视图中核验新控制出点和签名 Zone。[持有人转让和续期演示](docs/holder-transfer-regtest.md)
+- [本机节点视图刷新成本](docs/node-view-rpc-cost.md)：独立节点的 RPC 数量与 HTTP 字节测量；不含链头初始同步和完整解析成本。
+- [字符路径到租约的接续缺口](docs/path-to-lease-gap.md)：现有两份 Free 锁脚本与报价规则的可复现比较，以及需要补齐的真实授权关系。
+- [更新被较新快照取代的维护观察](docs/supersession-observer.md)：实验性发布维护接口及其宿主认证边界；不增加普通解析请求，也不证明服务当前持有最新版本。
+- [DNS 记录集与否定证明](docs/dns-record-proofs.md)：链上 DNS/1 证明接口、设计向量和在线接线边界。

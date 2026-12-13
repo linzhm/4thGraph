@@ -37,16 +37,10 @@ Historical evidence alone does not establish which settlement branch executed.
 
 | Boundary | What the receiver checks |
 | --- | --- |
-| YNS and Overlay | Providers carry transaction history, inclusion and coverage evidence, delegation and Zone proofs. The reader independently chooses root, rules, chain and target. It checks ancestry, current unspent Lease, parent authority, generation, expiry and the requested name and type against the committed root. |
+| Namespace resolver and Overlay | Providers carry transaction history, inclusion and coverage evidence, delegation and Zone proofs. The reader independently chooses root, rules, chain and target. It checks ancestry, current unspent Lease, parent authority, generation, expiry and the requested name and type against the committed root. |
 | Local view | Count application proof bytes separately from headers and other independent chain data. A second process using the same snapshot adds no independent source. Revalidate after a view change. Missing coverage means unknown. Only a valid absence proof supports an absent record. |
 | MOSAIC host | An opt-in Hosted build can verify a selected local A record and retain its evidence digest. It supplies no port, transport or peer key. This build has no live freshness check or default Launcher integration. |
 | Connection | The intended next step needs an independently approved peer and transport binding. MCHP must authenticate that peer. MCAP must allow the requested operation on the same Edge. With no authorization, stop at the verified address. Public DNS bridging is optional and outside this path. |
 
 The resolver returns no usable address if proof is missing, the generation differs
 or the authority has expired. A verified address leaves the peer unauthenticated.
-
-[Timing](https://github.com/linzhm/YNS/issues/26) ·
-[Renewal](https://github.com/linzhm/YNS/issues/9) ·
-[Recovery](https://github.com/linzhm/YNS/issues/16) ·
-[Host verifier](https://github.com/linzhm/YNS/pull/125) ·
-[Hosted integration](https://github.com/linzhm/MOSAIC/pull/385)

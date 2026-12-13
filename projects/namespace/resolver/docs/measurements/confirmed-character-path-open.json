@@ -1,0 +1,57 @@
+{
+  "status": "pass",
+  "scope": "locally pinned Path root through mined m/mo Free and old fixed 10% OPEN; not parent authorization, Lease, currentness or 1/16 auction",
+  "node": "Bitcoin SV version v1.2.3",
+  "fourthgraph_test_revision": "c945f6a560833085dfbe4f8487c487025b4cc73a",
+  "checkpoint": {
+    "block_hash": "2b6f7f133982bf285819aa01519e83260ecfa2a0c557923b5317ab5739698630",
+    "height": 101
+  },
+  "target": "302e463c293312939cc839de47f87f9fec8db8a2a6a846b9cfd5315a6fe7e20f",
+  "chain_headers": 5,
+  "included_transactions": {
+    "root": {
+      "txid": "d8e2cc60a10d67575fcd102975c09f54b55935743410f2aeaeadd22a83ae0782",
+      "height": 102,
+      "block_hash": "067e310d965f87caa9697bd07ac519f493b4c6bd8991df837328425ba4bbf4bf",
+      "bytes": 2515
+    },
+    "m": {
+      "txid": "06efabbe425ce4a4d36a718d214e1af0c06d6ea7084c052c3195302c512e57c0",
+      "height": 103,
+      "block_hash": "43407895f15e8bde7f994e60aeb1db1fd9badaf3fbe7f4cb22a2fd4a8c8be32b",
+      "bytes": 5899
+    },
+    "mo": {
+      "txid": "469740c3b416acb9192061bfdd8377917a3905fbd844aacff770c2e320e77c11",
+      "height": 104,
+      "block_hash": "3e3fc6f3c448168d7dfe62c0c76b11b73dd037239d9532cf269eab7ebe096ffe",
+      "bytes": 5900
+    },
+    "open": {
+      "txid": "c67dea7da82a4ceaf668e97b85c6ae938a4262a3602b82e776faa6c0ac3ab5a9",
+      "height": 105,
+      "block_hash": "10157ffd6c428ad70e40baed3f5fd15e015e66f25356953b24f235d2e15b1f45",
+      "bytes": 5278
+    },
+    "fake_open": {
+      "txid": "89250a27ccef7e9170ce7f848377529aa1bd2ac8ec8a1d7af43a99320d7f5691",
+      "height": 106,
+      "block_hash": "302e463c293312939cc839de47f87f9fec8db8a2a6a846b9cfd5315a6fe7e20f",
+      "bytes": 5278
+    }
+  },
+  "path_beef_bytes": 14539,
+  "path_beef_transactions": 3,
+  "path_and_open_beef_bytes": 19890,
+  "path_and_open_beef_transactions": 4,
+  "full_beef_bytes_with_both_openings": 25241,
+  "full_beef_transactions": 5,
+  "path_verify_ms_approved_session": 0.366,
+  "real_open_input_matches_path_free": true,
+  "path_and_open_verify_ms_approved_session": 0.729,
+  "same_script_fake_open_mined": true,
+  "fake_open_input_matches_path_free": false,
+  "fake_step_rejected": true,
+  "view_bootstrap_bytes_included": false
+}

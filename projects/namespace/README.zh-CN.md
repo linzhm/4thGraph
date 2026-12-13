@@ -6,7 +6,7 @@
 
 ## 开发入口
 
-Namespace 让持有人在 BSV 上租用 YNS 名称并提交记录承诺。解析器按自己的链视图核对当前 Lease 和每条答复。 [源码预览与校验](release/README.zh-CN.md) · 仅适用于隔离 regtest。
+Namespace 让持有人在 BSV 上租用名称并提交记录承诺。解析器按自己的链视图核对当前 Lease 和每条答复。 [源码预览与校验](release/README.zh-CN.md) · 仅适用于隔离 regtest。
 
 [算法与执行](#算法与执行) · [复现方法](#复现方法)
 
@@ -16,4 +16,4 @@ Namespace 让持有人在 BSV 上租用 YNS 名称并提交记录承诺。解析
 
 ## 复现方法
 
-[开发与复验](docs/verification.zh-CN.md)
+[解析器](resolver/README.md) · [拍卖回放](resolver/fourthgraph/namespace/auction.html) · [开发与复验](docs/verification.zh-CN.md)

@@ -19,7 +19,7 @@
 
 **Bid for the Lease.** OPEN spends the Free output and starts the direct-pay auction. A BID adds at least `ceil(Q/16)` satoshis over the previous quote `Q`, reimburses the previous bidder, distributes the increment, and creates the next auction pair from the actual inputs. SETTLE delivers the Lease to the winner and records the winning bid’s Zone root. [Direct-pay auction](direct-fixed-experiment.md)
 
-**Set the settlement timing.** The direct-pay fixtures use a fixed earliest settlement height. The public bidding window measured from actual confirmation is tracked separately. [Public bidding window](https://github.com/linzhm/YNS/issues/26)
+**Set the settlement timing.** The direct-pay fixtures use a fixed earliest settlement height. The public bidding window measured from actual confirmation is tracked separately.
 
 **Manage the Lease.** The current owner can UPDATE the Zone root, TRANSFER ownership while keeping the Zone and credits, or RENEW by paying the renewal amount to add credits. The direct-pay lifecycle fixture measures expiry as the SETTLE confirmation height plus cumulative credits. [Lease owner operations](direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)
 
@@ -27,7 +27,7 @@
 
 Give the node runner the winning Zone root. The exporter writes confirmed transactions, inclusion proofs and complete block coverage through the lease expiry, with headers and targets in a separate node-view file. [Export replay inputs](direct-fixed-experiment.md#export-replay-inputs-for-a-real-zone-commitment).
 
-The YNS regtest reuses the export through the shared Overlay resolver with the fixed direct-pay profile. It verifies the `www.mo` record at delivery, reuses a same-view cache and switches from a stale provider to a mirror to verify expiry. [YNS online replay and measurements](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay).
+The Namespace regtest reuses the export through the shared Overlay resolver with the fixed direct-pay profile. It verifies the `www.mo` record at delivery, reuses a same-view cache and switches from a stale provider to a mirror to verify expiry. [Namespace online replay and measurements](../resolver/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay).
 
 The [Path guide](character-path-experiment.md#path-wasm-experiment) and [BID guide](direct-fixed-experiment.md#project-wasm-bid-adapter) give WASM build and node script-check commands. The [direct-pay guide](direct-fixed-experiment.md#project-wasm-settle-adapter) mines OPEN, BID and SETTLE with WASM witnesses from one package. The [direct Lease guide](direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm) describes the owner operations and external signing. The [fixed-slot reference guide](reproduction.md) covers separate archived auction and Lease fixtures.
 
@@ -35,7 +35,7 @@ The [Path guide](character-path-experiment.md#path-wasm-experiment) and [BID gui
 
 The host selects an approved manifest and policy and freezes the candidate transaction. It derives the signing material from that candidate and matches it to the module’s result before requesting signatures. The project WASM builds contract witnesses through the 4thGraph project-contract ABI. The external wallet supplies funding and owner signatures as required. The included keys are public test fixtures. [Common host support for variable-length state](https://github.com/linzhm/4thGraph/issues/386).
 
-Resolve a name through YNS Overlay. The provider supplies the transaction and record data. The resolver selects its namespace root and chain view independently of the provider, follows the delivered Lease outpoint, and verifies the record against that Lease’s Zone root. [Parent delegation and resolution](https://github.com/linzhm/YNS/issues/75).
+Resolve a name through Namespace Overlay. The provider supplies the transaction and record data. The resolver selects its namespace root and chain view independently of the provider, follows the delivered Lease outpoint, and verifies the record against that Lease’s Zone root.
 
 ## Hosted lookup acceptance criteria
 
@@ -45,3 +45,32 @@ For a synthetic acceptance check, keep the selected heads fixed and accept only
 the matching proven record. With missing proof, a previous generation or an
 expired authority, return no usable address. With a valid address alone, report
 the peer as unverified. These are acceptance criteria for consumers.
+
+## Integrated Namespace developer checkout
+
+The contracts and builders live here. The [resolver](../resolver/README.md)
+includes the [auction replay](../resolver/fourthgraph/namespace/auction.html),
+[Hosted lookup](../resolver/scripts/namespace-host/README.md) and
+[delivery history](../resolver/docs/direct-fixed-zone-replay.md).
+Run resolver commands from `projects/namespace/resolver`. Historical wire
+domains, proof image identifiers, Python imports and environment variables
+remain pinned. The five-file source preview still describes the earlier
+snapshot. It does not ship this integration.
+
+The shared dev host uses an earlier contract ABI. For the direct-pay
+tests run the following from the repository root with full history
+including main at `5155f462`, Go, Node, uv and the pinned packager.
+The helper checks out the matching host in a disposable local clone and
+overlays only the committed Namespace directory. It leaves the shared
+runtime and working tree unchanged. The optional node test stays disabled.
+
+```sh
+uv run --no-project --python 3.13 --with-requirements tools/requirements-chronicle.txt \
+  --with cryptography==50.0.0 --with ecdsa==0.19.1 sh projects/namespace/reference/check_dev_host.sh
+cd projects/namespace/resolver
+cargo test --locked --lib
+cargo build --locked
+echo '{"command":"demo"}' | python3 python/namespace.py
+```
+
+[Reward SRS sizing](reward-proof.md#plonk-capacity) · [STARK transport](stark-transfer.md)

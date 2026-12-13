@@ -5,11 +5,11 @@ title:
   zh-CN: 命名空间
 summary:
   en: >-
-    Namespace lets a holder lease a YNS name on BSV and commit to its records.
+    Namespace lets a holder lease a name on BSV and commit to its records.
     A resolver checks each answer against the current Lease in its own chain view.
     [Source preview and verification](release/README.md) · Isolated regtest only.
   zh-CN: >-
-    Namespace 让持有人在 BSV 上租用 YNS 名称并提交记录承诺。解析器按自己的链视图核对当前 Lease 和每条答复。
+    Namespace 让持有人在 BSV 上租用名称并提交记录承诺。解析器按自己的链视图核对当前 Lease 和每条答复。
     [源码预览与校验](release/README.zh-CN.md) · 仅适用于隔离 regtest。
 entry_points: []
 sections:
@@ -20,6 +20,6 @@ sections:
     - '字符 Path 分配名称，竞价结算交付 Lease。持有人可更新记录、转让 Lease 或续期。[架构与信任边界](release/architecture.zh-CN.md)'
   reproduction:
     en:
-    - '[Developer verification](docs/verification.en.md)'
+    - '[Resolver](resolver/README.md) · [Auction replay](resolver/fourthgraph/namespace/auction.html) · [Developer verification](docs/verification.en.md)'
     zh-CN:
-    - '[开发与复验](docs/verification.zh-CN.md)'
+    - '[解析器](resolver/README.md) · [拍卖回放](resolver/fourthgraph/namespace/auction.html) · [开发与复验](docs/verification.zh-CN.md)'

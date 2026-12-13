@@ -6,7 +6,7 @@
 
 ## Developer resources
 
-Namespace lets a holder lease a YNS name on BSV and commit to its records. A resolver checks each answer against the current Lease in its own chain view. [Source preview and verification](release/README.md) · Isolated regtest only.
+Namespace lets a holder lease a name on BSV and commit to its records. A resolver checks each answer against the current Lease in its own chain view. [Source preview and verification](release/README.md) · Isolated regtest only.
 
 [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks)
 
@@ -16,4 +16,4 @@ A character Path allocates a name. An auction delivers the Lease. The holder can
 
 ## Reproduce the checks
 
-[Developer verification](docs/verification.en.md)
+[Resolver](resolver/README.md) · [Auction replay](resolver/fourthgraph/namespace/auction.html) · [Developer verification](docs/verification.en.md)

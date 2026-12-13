@@ -1,0 +1,45 @@
+# Namespace 的 Hosted 只读入口
+
+Linux，Rust 1.94.1。使用 MOSAIC dev 的 #382（ce95acdaf54dcc75ce2aa5d07fdd5ad00c1bb433，含 #379 的私有挂载）及 本目录的只读消费包和合成记录，无需 #348 的网页源文件。在 `projects/namespace/resolver` 目录执行。
+
+```sh
+export MOSAIC_REPO="$PWD/target/mosaic.git"
+git init --bare "$MOSAIC_REPO"
+git -C "$MOSAIC_REPO" fetch --depth=1 https://github.com/linzhm/MOSAIC.git ce95acdaf54dcc75ce2aa5d07fdd5ad00c1bb433
+scripts/namespace-host/prepare.sh
+cargo fetch --locked --manifest-path scripts/namespace-host/Cargo.toml
+scripts/namespace-host/run.sh resolve api.pay.mo
+```
+
+首次获取需要 MOSAIC 仓库读取权限。已有对应提交时，将 MOSAIC_REPO 指向现有仓库，跳过初始化和获取。准备脚本从本地 Git 对象提取固定源码。已缓存依赖时可跳过 fetch。运行脚本只启动本地协作式 App，复用 NodeOwner::start_guarded_app，并等待任务结束。它没有向 Gateway 安装器注册页面或改动桌面 Launcher。当前 Gateway 安装入口只处理自己的组件对。
+
+## 宿主按名查询
+
+受信宿主在装配时为每个名称选择父子头和证明原文，构造一份私有快照。调用方只提供名称。示例部署选择了 `api.pay.mo`，不从命令行拼接证据或文件路径。重复配置或未配置的名称会报错，不回退到系统 DNS。视图变化时宿主应重新选择输入并构造新快照。
+
+```rust
+// node 是当前宿主的 Arc<NodeOwner>，inputs 是宿主配置的 Query 集合。
+let resolver = namespace_host::HostResolver::new(node, inputs)?;
+let record = resolver.lookup_a("api.pay.mo").await?;
+let address = record.address(); // std::net::Ipv4Addr
+let reference = record.evidence_sha256();
+```
+
+每次查询通过同源私有 Mount 和 RequiredMount 取得只读 evidence 文件，由 Namespace 核验具体名称、A 类型、选定父子头、委派及记录路径，并解析为 IPv4。宿主通过 `name()`、`authority()` 和 `evidence()` 取得名称、授权头和同一份核验请求字节。证据引用沿用 #125 对原始 UTF-8 请求的 SHA-256，长度只计该请求的字节，包含合成父子头和证明。
+
+[宿主查询回执](outbound-receipt.json)来自 Linux ARM64、Rust 1.94.1、无外网容器内的上述 resolve 命令。合成 H100 返回 192.0.2.56，证据 1,768 字节。输出的 `locator.ipv4` 只给出地址分量。`port`、`transport` 和 `mchp_access` 均为空。此处没有构造或签发 MCHP-C07 接入材料。
+
+宿主若已有独立批准且处于活动状态的关系，可在同一记录上调用 `record.observe_held(live)`。新连接仍须由 MOSAIC 的 MCHP 层核验独立选定的邀请或 Pair、用途、签名 locator、端口、传输和时效，再作准入。示例不提供拨号操作，也不依据握手结果补填预期身份。
+
+## 先前的 #379 入口验收
+
+[原始回执](receipt.json)来自 Linux ARM64 无外网容器。使用 Namespace 38bafac 的核验器、消费包与合成夹具，加上本目录的 Hosted 入口，按锁文件离线运行。真实 NodeOwner 启动并回收受限应用，应用通过私有 evidence 文件核验合成 H100 视图中的 api.pay.mo A，得到 192.0.2.56。头和证明来自同一夹具，未核验真实域名或链状态。
+
+回执中的 `match_mounted: false` 和 `peer_authentication: unverified` 表示当次只核验了解析证据。下述 match 分支仅编译通过。活动双节点、实际 match 读取、普通 Launcher 首页启动和 MCAP 均未验收。
+
+## 两条路径
+
+- 命令行只支持没有预选关系的合成查询。Node 为该 App 构造私有只读 evidence 挂载，应用从实际获得的 Chan 取证并按固定父子头核验。预期结果为 api.pay.mo A 192.0.2.56，match_mounted 为 false，对端未认证。
+- 受信部署代码可调用 record.observe_held，传入同一在用 Node 的观察及原始指令发送端，并提供独立选定的名称、证明摘要、Edge、Pair 和端点。查询及其父子头由本地受信宿主组装。只有原 Node 的 match_directory 可创建匹配目录，同源绑定 Mount 和 RequiredMount，限定文件名 match。应用只收到已打开的 Chan。域名和证明与预选关系一致且 Namespace 核验通过后才读取偏移 0 的一个字节。仅单字节 0x01 表示这次观察匹配。两秒超时、空读、错误或零值均保留仅解析结果。装配失败直接返回错误。
+
+命令行不接受对端、凭据、布尔结果或自选文件路径。应用不从 A 记录推断对端。协作式入口没有进程隔离保障，未授予业务 Active 或 MCAP。真实匹配仍需独立获准的名称关系、两套已配置隔离测试托管环境及原 owner 的存活观察。测试时不得把文件或模拟回复代替该观察。

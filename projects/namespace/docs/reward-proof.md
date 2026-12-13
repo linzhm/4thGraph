@@ -87,3 +87,25 @@ done
 两种规模分别使用独立的本地测试参数，不可用于生产。表中验证含证明解码和配对检查，验证密钥已经预处理，公开输入已在内存中。128 字节只计算证明本体。完整数据可得时直接重算更快。若验证方已独立取得公开承诺，证明可减少需要提供的原始材料。此实验没有把验证器写进链上，也没有移除现有付款检查。
 
 同一批样本切换至 BLS12-381 后，证明为 192 字节，31 行验证中位数 1.879 毫秒，P95 为 1.980 毫秒。建议后续链下实验优先考虑 BLS12-381，保留 BN254 作为历史对照。按上引草案的估算，前者接近但略低于 128 位经典安全强度，后者约为 100 位。换曲线无法消除 Groth16 的可信设置要求。若要求严格的 128 位下限或透明设置，需要另行评估参数和证明方案。
+
+## PLONK capacity
+
+From `projects/namespace/reference/reward-srs` run `go run -mod=readonly .`
+with Go 1.26.8 or later. The gnark v0.16.5 BLS12-381 sparse compiler sizes
+the two positive-payment shapes above. No setup, proof or signing occurs.
+
+| Rows | Constraints | Public | Monomial G1 | Lagrange G1 |
+| ---: | ---: | ---: | ---: | ---: |
+| 7 | 1,235,714 | 6 | 2,097,155 | 2,097,152 |
+| 31 | 3,682,676 | 6 | 4,194,307 | 4,194,304 |
+
+For domain N rounded up to the next power of two from constraints plus public
+inputs, gnark needs N + 3 monomial points and exactly N Lagrange points.
+The [Midnight catalog](https://github.com/midnightntwrk/midnight-trusted-setup/blob/main/MIDNIGHT_SRS_CATALOG.md)
+lists up to 2²⁵ points per basis. This permits at most a 2²⁴ domain by count
+for this backend. A single N-sized file lacks the extra three powers.
+Derive both bases from the same approved ceremony. Neither SRS compatibility
+nor the capacity of a recursive ancestry circuit has been verified.
+This measurement does not establish circuit equivalence or a security level.
+
+在上述目录执行同一命令即可复验。仅编译两种正付款分配电路。单项式基比计算域多需三个点，拉格朗日基长度须恰好匹配。两套基应来自同一认可仪式。本次未下载或验证仪式参数，未出证，也未测量递归溯源电路或评定安全等级。

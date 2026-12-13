@@ -90,7 +90,7 @@ fees are explicit fixture inputs. The 20-block Lease term, six static payees
 and absolute gate are part of the fixture. The receipt establishes delivery
 in that selected run. The [Lease maintenance replay](#mine-lease-successors)
 continues from this output. The public window relative to actual
-confirmation is tracked in [YNS #26](https://github.com/linzhm/YNS/issues/26).
+confirmation is tracked in legacy resolver issues #26.
 
 ```sh
 uv run --no-project --python 3.12 --with cryptography==50.0.0 \
@@ -210,7 +210,7 @@ that candidate. The caller approves the manifest and independently
 checks the predecessor's origin, unspent status and eligibility in
 its selected chain view. The reference node runner confirms a normal
 renewal before the previous expiry. Strict late renewal and public
-reclaim remain tracked in [YNS #9](https://github.com/linzhm/YNS/issues/9).
+reclaim remain tracked in legacy resolver issues #9.
 
 ```sh
 uv run --offline --no-project --python 3.13 --with-requirements tools/requirements-chronicle.txt \
@@ -246,8 +246,8 @@ The evidence export includes the old settlement, released and redelivered
 views. The separate view file gives the YNS verifier its local approval
 inputs. This test covers an owner signature and a fixed settlement height.
 Public expiry recovery and the confirmation-relative auction window remain
-open. [YNS #16](https://github.com/linzhm/YNS/issues/16) ·
-[YNS #26](https://github.com/linzhm/YNS/issues/26)
+open. legacy resolver issues #16 ·
+legacy resolver issues #26
 
 ### Mine an ordinary delegated child
 
@@ -467,9 +467,9 @@ In a BSV v1.2.3 regtest run with raised node limits, OPEN confirmed at H105
 consolidated WASM path emits the same OPEN and SETTLE covenant witnesses as
 the Python reference for each candidate. The resulting
 Lease and winning record were then verified in a separate
-[YNS replay](https://github.com/linzhm/YNS/blob/7b769a5de6bc8bd5add03a657824f2eddf262cbe/docs/direct-fixed-zone-replay.md#reproduce).
+[YNS replay](../resolver/docs/direct-fixed-zone-replay.md#reproduce).
 The node run used the fixed gate. The confirmation-relative window remains in
-[YNS #26](https://github.com/linzhm/YNS/issues/26).
+legacy resolver issues #26.
 
 ## Measure 1, 8 and 32 participants
 
@@ -509,7 +509,7 @@ Both SETTLE covenant witnesses are 38,349 B in all three runs. The sponsor
 scriptSig accounts for the one-byte difference. Each BID carries the
 current table and its payout calculation, so the sum of all BID bytes
 grows with both round count and the earlier distinct participants.
-Cold proof cost is tracked in [YNS #8](https://github.com/linzhm/YNS/issues/8).
+Cold proof cost is tracked in legacy resolver issues #8.
 
 ## Source and boundaries
 
@@ -590,6 +590,6 @@ Deployment requires a full lifecycle run from the actual namespace root,
 dynamic payee rules, a strict bidding window with a defined way to recover
 funds, a way to establish the current chain view, and recovery after Lease
 expiry. These are tracked in
-[YNS #26](https://github.com/linzhm/YNS/issues/26),
-[YNS #5](https://github.com/linzhm/YNS/issues/5) and
+legacy resolver issues #26,
+legacy resolver issues #5 and
 [4thGraph #378](https://github.com/linzhm/4thGraph/issues/378).
