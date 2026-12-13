@@ -44,4 +44,22 @@ PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/measure_feasibility.
 
 `--native` regenerates and verifies the two native proofs. Use it when the generator, toolchain, fixture or profile changes. The matrix without that flag uses the recorded proof checkpoints for local Script replay. `--chain-gang` enables independent standalone execution. A run reports which optional stages ran and gives a failure or blocker when a requested stage fails. The benchmark is a separate check for byte packaging or lowering changes. [Feasibility measurements](feasibility.en.md)
 
+## Shared input replay
+
+The project consumes `synthetic_spend()` and `replay_request()` from the detached #452 checkout at `b2d4f734f199022bd4d0c6c9a5a90f245fc825f1`. The two Stwo fixtures retain their statement-specialized locks and opening-only witness bytes. The template receives those bytes through its usual `4thgraph.spend-request/1` schema. It assembles a synthetic prevout at height 120, a spend at 121 and Chronicle activation at 200. This is the shared post-Genesis, pre-Chronicle input-Script context. All four spends have a synthetic fee of 213 satoshis. [Shared fixture upstream](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+
+4thGraph and Chain-gang 0.13.2 and 0.14.0 accept the two matches and reject both exchanges. Both Chain-gang versions read each identical request through the same pinned `validate-spend` CLI. The runner checks the installed version and source commit in each receipt and verifies the tracked 0.14.0 `Cargo.lock` digest. The lock, unlock, parent and spend sizes and the 80 / 0 main / alt stack peaks are as listed above. The combined peak stack payload is 977 B for either matching replay. The local Script took 176–177 ms for the matches and 34–35 ms for the exchanges in one run. The per-case Chain-gang timings include `uv` setup, Python CLI startup and serialization. They are wall times for the offline invocations. Node admission and policy budgets remain unmeasured. [Request digests, verdicts and timings](../versions/v0.5.0/shared-replay.json)
+
+From the repository root, use a fresh worktree path and locally cached Python 3.14 dependencies for both tracked requirements files.
+
+```sh
+mkdir -p workspace/stwo-445
+git worktree add --detach workspace/stwo-445/shared-452 b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/check_shared_replay.py \
+  --shared-checkout workspace/stwo-445/shared-452 \
+  --output workspace/stwo-445/shared-replay
+```
+
+The output directory holds four request files and eight CLI receipts. Standard output holds a compact summary. The request digests are reproducible. Wall times depend on the machine and cache.
+
 The fixed-profile gate is met when the recorded lock identities, two native proofs, both runtime draws and all supported Script cases pass, along with the archived-statement and wire checks. Full runtime verification calls for an approved security profile and runtime AIR/OODS, query sampling and PCS batching, general tree lifting and multiproof handling, followed by node and regtest evidence for the intended acceptance policy. [Remaining verification boundaries](feasibility.en.md#missing-runtime-work)

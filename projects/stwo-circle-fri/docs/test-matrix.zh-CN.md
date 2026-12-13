@@ -44,4 +44,22 @@ PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/measure_feasibility.
 
 生成器、工具链、夹具或参数变化时，加 `--native` 再生成并验证两份原生证明。常规复验可复用归档原生检查点。`--chain-gang` 启用独立 Script 解释器。矩阵记录可选阶段是否执行，以及每项执行的通过、失败或阻塞。字节封装或编译变化时另运行尺度试验。 [可行性量测](feasibility.zh-CN.md)
 
+## 共用交易输入回放
+
+在独立工作树使用 #452 固定提交 `b2d4f734f199022bd4d0c6c9a5a90f245fc825f1` 提供的 `synthetic_spend()` 和 `replay_request()`。两份 Stwo 夹具继续使用各自声明绑定的锁，以及只含开封的原见证。模板以统一的 `4thgraph.spend-request/1` 封装这些字节。合成 prevout 高度为 120，花费为 121，Chronicle 在 200 激活。输入 Script 按 Genesis 之后、Chronicle 之前的上下文执行，四笔合成交易的费用均为 213 sat。 [上游共用夹具](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+
+4thGraph 与 Chain-gang 0.13.2、0.14.0 都接受两组匹配，并拒绝两组互换。两版 Chain-gang 由同一固定提交的 `validate-spend` 读取逐字节相同的请求。运行器核对每份回执中的版本和源码提交，并校验 0.14.0 的 `Cargo.lock` 摘要。锁、解锁、父交易和花费交易大小同上表。两组匹配用例的主栈和 alt 栈峰值均为 80 / 0，整栈数据峰值均为 977 字节。一次本机运行中，匹配用例约 176–177 毫秒，互换用例约 34–35 毫秒。Chain-gang 的单项耗时是离线调用墙钟时间，包含 `uv` 准备、Python 命令启动和序列化。尚未实测真实节点准入或策略预算。 [请求摘要、判定和耗时](../versions/v0.5.0/shared-replay.json)
+
+从仓库根目录运行，使用新的工作树路径，并预先缓存两份固定依赖清单所需的 Python 3.14 包。
+
+```sh
+mkdir -p workspace/stwo-445
+git worktree add --detach workspace/stwo-445/shared-452 b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/check_shared_replay.py \
+  --shared-checkout workspace/stwo-445/shared-452 \
+  --output workspace/stwo-445/shared-replay
+```
+
+输出目录保存四份请求和八份命令行回执，标准输出给出简明汇总。复跑以请求摘要为准，耗时随机器和缓存变化。
+
 固定参数的阶段门槛是五版锁身份匹配、两份原生证明通过、两轮运行时抽样对照通过、全部受支持的 Script 用例，以及归档声明和交易编码回归均符合预期。完整端到端还需要经确认的安全参数，以及运行时 AIR/OODS、查询抽取、PCS 批处理、通用树提升及 multiproof，随后按目标验收策略补节点和 regtest 证据。 [剩余阶段](feasibility.zh-CN.md)

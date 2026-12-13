@@ -1,0 +1,124 @@
+{
+  "shared_checkout": "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1",
+  "chain_gang_0.14.0_lock_sha256": "b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83",
+  "scope": "input-scripts-at-supplied-heights",
+  "context": {
+    "schema": "4thgraph.spend-request/1",
+    "utxo_heights": [
+      120
+    ],
+    "spend_height": 121,
+    "activation_height": 200
+  },
+  "chain_gang_commits": {
+    "0.13.2": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "0.14.0": "a984c80ccdf40d7c33a3323725d22dec6f1c261f"
+  },
+  "nominal_fri_bits": 1,
+  "cases": {
+    "square_air--square_air": {
+      "request_sha256": "acedda292fc9dfd85e3deb5dca4280babd37b0a88fafde17eb8390d9f4d04dc1",
+      "txid": "57bcc91dc5dadfe0c5bfb2529dc0565a9eb0999b6f338d4d24b8ace02c51796f",
+      "lock_sha256": "f6ecc1fec8f7d06e5fae73b3d67fc4ac8bce671024733ed9cbd082e44a82dffc",
+      "unlock_sha256": "2c8c5240c6b5f05f83b6236c2e966b9f2c900a08e32e9c690ed6a4a4a66c17ea",
+      "lock_bytes": 361590,
+      "unlock_bytes": 363,
+      "parent_bytes": 361654,
+      "spend_bytes": 426,
+      "fee_satoshis": 213,
+      "local_script": "accepted",
+      "local_script_ms": 177.17,
+      "local_stack_peaks": {
+        "main_items": 80,
+        "alt_items": 0,
+        "payload_bytes": 977
+      },
+      "chain_gang": {
+        "0.13.2": {
+          "status": "accepted",
+          "subprocess_wall_ms": 379.47
+        },
+        "0.14.0": {
+          "status": "accepted",
+          "subprocess_wall_ms": 282.3
+        }
+      }
+    },
+    "square_air--alternate_square_air": {
+      "request_sha256": "73bbcc6ab714ede154b715893d336c0fe31101f16400217837cc740975690068",
+      "txid": "e9f12346b9fa65235b2d4bd6e9f4c3a70e5b6ce9083c3120f5aa83326215bdb5",
+      "lock_sha256": "f6ecc1fec8f7d06e5fae73b3d67fc4ac8bce671024733ed9cbd082e44a82dffc",
+      "unlock_sha256": "10dad2eaf0c7b2b12479ec15835d0a10e3310fa40c74fa2b9e3b0589de780342",
+      "lock_bytes": 361590,
+      "unlock_bytes": 363,
+      "parent_bytes": 361654,
+      "spend_bytes": 426,
+      "fee_satoshis": 213,
+      "local_script": "rejected",
+      "local_script_ms": 35.38,
+      "local_stack_peaks": null,
+      "chain_gang": {
+        "0.13.2": {
+          "status": "rejected",
+          "subprocess_wall_ms": 292.65
+        },
+        "0.14.0": {
+          "status": "rejected",
+          "subprocess_wall_ms": 263.8
+        }
+      }
+    },
+    "alternate_square_air--square_air": {
+      "request_sha256": "c63f68857fceeb5a0a36728db90b0be762d6ba54eb751b4e2194dac72d141dba",
+      "txid": "791222df9591e9c429f78a3de375a7f15a559eec07812fb9e030249cc754cdca",
+      "lock_sha256": "99a1e6b591a77c11f0b1fe4951729ace033c4031aa5e6c6a6d070748045cf285",
+      "unlock_sha256": "2c8c5240c6b5f05f83b6236c2e966b9f2c900a08e32e9c690ed6a4a4a66c17ea",
+      "lock_bytes": 361587,
+      "unlock_bytes": 363,
+      "parent_bytes": 361651,
+      "spend_bytes": 426,
+      "fee_satoshis": 213,
+      "local_script": "rejected",
+      "local_script_ms": 33.66,
+      "local_stack_peaks": null,
+      "chain_gang": {
+        "0.13.2": {
+          "status": "rejected",
+          "subprocess_wall_ms": 266.39
+        },
+        "0.14.0": {
+          "status": "rejected",
+          "subprocess_wall_ms": 270.5
+        }
+      }
+    },
+    "alternate_square_air--alternate_square_air": {
+      "request_sha256": "f0912c7b1b4c8f7a2b66c0b3159a288da9d1a29055c0972f75cd3c6ef2660b32",
+      "txid": "fd378a1ce59316f4c0220a98e475190eb4829ea9cd3f72f5078e612082563175",
+      "lock_sha256": "99a1e6b591a77c11f0b1fe4951729ace033c4031aa5e6c6a6d070748045cf285",
+      "unlock_sha256": "10dad2eaf0c7b2b12479ec15835d0a10e3310fa40c74fa2b9e3b0589de780342",
+      "lock_bytes": 361587,
+      "unlock_bytes": 363,
+      "parent_bytes": 361651,
+      "spend_bytes": 426,
+      "fee_satoshis": 213,
+      "local_script": "accepted",
+      "local_script_ms": 175.52,
+      "local_stack_peaks": {
+        "main_items": 80,
+        "alt_items": 0,
+        "payload_bytes": 977
+      },
+      "chain_gang": {
+        "0.13.2": {
+          "status": "accepted",
+          "subprocess_wall_ms": 278.53
+        },
+        "0.14.0": {
+          "status": "accepted",
+          "subprocess_wall_ms": 271.13
+        }
+      }
+    }
+  }
+}

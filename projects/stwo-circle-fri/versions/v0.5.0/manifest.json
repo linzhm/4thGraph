@@ -3,7 +3,7 @@
   "previous": "0.4.0",
   "artifacts": [],
   "fixtures": ["alternate-fixture.json"],
-  "evidence": ["replay.json", "test-matrix.json"],
+  "evidence": ["replay.json", "test-matrix.json", "shared-replay.json"],
   "shared_data": [
     "versions/v0.3.0/fixture.json",
     "versions/v0.3.0/unlock.bin"
