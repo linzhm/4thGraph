@@ -34,7 +34,7 @@ func TestWalletSignerArity(t *testing.T) {
 			cases := []func() (string, error){
 				func() (string, error) { return New(project, config).SignSpend(ctx, Spend{}, check) },
 				func() (string, error) {
-					return NewWallet(project, config, "").SignInput(ctx, WalletInput{}, func(r SigningRequest) ([]byte, error) {
+					return NewWallet(project, config, nil).SignInput(ctx, WalletInput{}, func(r SigningRequest) ([]byte, error) {
 						if r.UserID != nil {
 							return check(r.Payload, r.UserID)
 						}
@@ -54,6 +54,62 @@ func TestWalletSignerArity(t *testing.T) {
 			}
 			if (mode == "1" || mode == "2") && calls != 2 || (mode != "1" && mode != "2") && calls != 0 {
 				t.Fatalf("unexpected signer calls: %d", calls)
+			}
+		})
+	}
+}
+
+func TestWalletSelectorPresence(t *testing.T) {
+	ctx := context.Background()
+	bridge := os.Getenv("SCRIPT_LAB_SDK_BRIDGE")
+	if bridge == "" {
+		t.Skip("run sdk/verify_wallet.sh to check selector handling through the wallet bridge")
+	}
+	config := Config{Python: os.Getenv("SCRIPT_LAB_SDK_PYTHON"), Bridge: bridge}
+	const project = "p2pk-p2pkh-baseline"
+	empty, zero := "", "0"
+	key := "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+	owner := "0000000000000000000000000000000000000000"
+	wallet := NewWallet(project, config, nil)
+	lock, err := wallet.CreateLock(ctx, LockRequest{PublicKey: &key, ValueSats: &zero})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recognized, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock}); err != nil || recognized == nil {
+		t.Fatalf("an omitted expected key should allow unscoped recognition: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		call func() error
+	}{
+		{"empty expected key", func() error {
+			_, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock, PublicKey: &empty})
+			return err
+		}},
+		{"empty amount", func() error {
+			_, err := wallet.CreateLock(ctx, LockRequest{PublicKey: &key, ValueSats: &empty})
+			return err
+		}},
+		{"empty template", func() error {
+			_, err := NewWallet(project, config, &empty).CreateLock(ctx, LockRequest{PublicKey: &key})
+			return err
+		}},
+		{"empty key plus valid owner", func() error {
+			_, err := wallet.CreateLock(ctx, LockRequest{PublicKey: &empty, OwnerHash160: &owner})
+			return err
+		}},
+		{"empty legacy profile", func() error {
+			_, err := New(project, config).Lock(ctx, key, &empty)
+			return err
+		}},
+		{"empty legacy expected key", func() error {
+			_, err := New(project, config).Recognize(ctx, lock, &empty)
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.call(); err == nil {
+				t.Fatal("explicit empty selector unexpectedly accepted")
 			}
 		})
 	}
