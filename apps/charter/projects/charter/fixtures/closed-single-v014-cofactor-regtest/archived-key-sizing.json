@@ -1,0 +1,14 @@
+{
+  "scope": "Same archived CCTP key as the recovered comparison; two valid proofs and crossed public controls",
+  "upstream_revision": "71774e95baa6e42ae1b83c89cc8646a34146c6bc",
+  "layout": "projective-cofactor",
+  "core_sha256": "f5c4543f8bcb2fd8e39e79879aced2fec51c2c6c265f52df8785295372c7c2f1",
+  "core_bytes": 254662,
+  "verifier_lock_bytes": 256628,
+  "template_bytes": 132509,
+  "prefix_padding_bytes": 52,
+  "proof_wire_bytes": 1251,
+  "parent_suffix_bytes": 7202,
+  "bundle_bytes": 398028,
+  "crossed_public_rejected": true
+}

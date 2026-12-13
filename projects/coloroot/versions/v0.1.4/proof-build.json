@@ -1,0 +1,36 @@
+{
+  "circuit": {
+    "constraints": 252824,
+    "context_sha256": "b8470b90a86d5cfe44b04c7b2ae56ac8ca28be45fffae8d62eab79930329be92",
+    "domain_exponent": 18,
+    "domain_size": 262144,
+    "private_inputs": 372,
+    "public_inputs": 4,
+    "public_outputs": 0,
+    "r1cs_sha256": "e7bc4927fae42f43a3a725ca1a24f8e1dff93a704ea08604e985518f330d19ae",
+    "wires": 250770
+  },
+  "companion_sats": 0,
+  "input_counts": [
+    3,
+    4
+  ],
+  "parameters": {
+    "actual_domain_size": 262144,
+    "approval": "test-only",
+    "prepared_phase_one_sha256": "5e14d0c7d096592a2ced33a8a8a331ca9ded1f805f78c1d4cd637aad28b15ab4",
+    "setup_seconds": 176.75556303399935,
+    "vk_sha256": "d537a974bda5b0a8b044b56ed2c86e2de624962defd7a62c65b687889363e718",
+    "zkey_sha256": "3ee48715d458d3ec73d0bbda90f6fee327207658142eee56d92368b76ae39d5c"
+  },
+  "policy_digest": "1ced6feb1e638bc5453df0c5b62aa78b0901d24747af7edbb21d76d91fc0d6e5",
+  "public_fields": [
+    "policy_hash_hi128",
+    "policy_hash_lo128",
+    "forkid_all_digest_hi128",
+    "forkid_all_digest_lo128"
+  ],
+  "scope": "test-only ColorRoot companion spend authentication",
+  "verifier_bytes": 282942,
+  "verifier_sha256": "1f5d57408ee3061550530d86303a7ec591c2a2914dbfb50089e0fcc65d3e1f6e"
+}

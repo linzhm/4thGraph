@@ -7,12 +7,12 @@ use mosaic_poker_rules::{
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-const E01: &str = include_str!("../../versions/reference-h1/core/fixtures/e01.json");
-const E02: &str = include_str!("../../versions/reference-h1/core/fixtures/e02.json");
-const SIDE_POTS: &str = include_str!("../../versions/reference-h1/core/fixtures/side-pots.json");
+const E01: &str = include_str!("../../archives/reference-h1/core/fixtures/e01.json");
+const E02: &str = include_str!("../../archives/reference-h1/core/fixtures/e02.json");
+const SIDE_POTS: &str = include_str!("../../archives/reference-h1/core/fixtures/side-pots.json");
 const VESTED_DEFAULT: &str =
-    include_str!("../../versions/reference-h1/core/fixtures/vested-default.json");
-const MUCK: &str = include_str!("../../versions/reference-h1/core/fixtures/muck-odd-chip.json");
+    include_str!("../../archives/reference-h1/core/fixtures/vested-default.json");
+const MUCK: &str = include_str!("../../archives/reference-h1/core/fixtures/muck-odd-chip.json");
 
 #[derive(Deserialize)]
 struct Scenario {

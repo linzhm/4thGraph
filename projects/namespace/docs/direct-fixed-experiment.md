@@ -1,49 +1,53 @@
-# Direct-pay fixed-gate experiment
+<a id="direct-pay-fixed-gate-experiment"></a>
 
-This is an isolated research profile, **not a production or released namespace
-policy**. It ports a locally uncommitted YNS Forth snapshot into 4thGraph and
-provides source compilation, Python OPEN/BID/SETTLE constructors and a project
-WASM BID adapter. Wallet integration, a complete source proof and expiry
-recovery remain open.
+# Name allocation and Lease delivery with a fixed settlement height
 
-The experiment fixes an absolute earliest-delivery height at OPEN. A subsequent
-BID keeps that height. It does **not** enforce 1,008 blocks after the actual
-confirmation of OPEN or the latest BID. In a local node counterexample OPEN and
-SETTLE were confirmed in the same block after the announced height had passed.
-An instant payment made in such an auction is not made safe by a resolver later
-rejecting its provenance. This profile must not be presented as implementing a
-minimum public auction window.
+Use this development profile to allocate a name through a character Path, open
+a direct-pay auction, accept bids, and deliver the winning Lease on BSV. Python
+constructors prepare OPEN, BID and SETTLE transactions from the actual inputs.
+One 4thGraph project WASM package builds their policy witnesses, and a separate
+Lease package handles UPDATE, TRANSFER and RENEW. Local regtest runs mine the
+auction with 1, 8 and 32 participants. The compiler builds the Script from a
+local YNS Forth working-tree snapshot.
 
-## What is bound
+OPEN sets an absolute earliest settlement height and each BID keeps it. The
+local node confirmed OPEN and SETTLE in the same block after the announced height
+had passed. The public auction requirement is 1,008 blocks from actual
+confirmation of OPEN or the latest BID. That window needs its own transaction
+rule because a resolver's later decision on the name cannot reverse payouts
+already made by the auction. Production use also depends on wallet integration,
+a complete source proof and expiry recovery.
 
-The source uses the existing 4thGraph compiler and Forth; no compiled ASM is
-hand-authored. The two actual predecessor outputs carry the same round, leader,
-Zone, quote, absolute gate and participant-table commitment. An effective BID
-spends these outputs and a distinct actual funding output in one transaction.
-It reimburses the old quote, sends the six fixed prefix amounts, distributes the
-remaining increase over the preceding participant weights, and creates the
-next pair. Each participant's current weight is its highest valid prior quote.
-Integer allocation uses differences of cumulative floors, omitting zero outputs.
-At least `ceil(old_quote / 16)` must be added.
+<a id="what-is-bound"></a>
+
+## Raise the bid and distribute the increase
+
+Both outputs of the current auction pair carry the same round, leader, Zone,
+quote, absolute settlement height and participant-table commitment. A BID spends
+the pair and a distinct funding output in one transaction. It adds at least
+`ceil(old_quote / 16)`, reimburses the preceding bidder's old quote, pays six
+fixed prefix amounts and distributes the rest of the increase over the preceding
+participant weights. Each weight is that participant's highest valid prior
+quote. The split uses differences of cumulative floors and omits zero payouts.
+The transaction creates the next auction pair.
 
 `namespace_project.direct_fixed_bid.prepare_bid` accepts full prior and
 funding transaction bytes, verifies both preceding output scripts and the
 committed canonical weight table, and constructs those exact ordered outputs.
 It returns a frozen unsigned candidate, both covenant scriptSigs, the funding
 digest for an external wallet and the actual no-change fee. The caller must
-approve the fee and independently establish the exact namespace root and
-lineage, current outpoints, payee eligibility and target chain view. A forged
-ordinary transaction with the same scripts can satisfy local construction; a
-script match is **not** provenance. A caller-supplied policy or report hash must
-be independently approved. No private wallet key belongs in this library.
-This experimental Python entry rejects either previous transaction body above
-2,000,000 bytes; this is an implementation resource limit, not a BSV transaction
-or YNS protocol limit. Supporting larger predecessors requires a separately
-bounded, verified outpoint/transaction input path.
-Funding Scripts containing an `OP_CODESEPARATOR` opcode are rejected, even in
-an unexecuted branch: the constructor cannot infer the execution-selected
-signing script. A `0xab` byte inside pushed data is not an opcode and does not
-trigger this restriction.
+approve the fee and identify the exact namespace root, lineage, current
+outpoints, eligible payees and target chain view. The same output scripts can
+appear on unrelated transactions, so the caller establishes the input's
+origin before signing. Use a policy or report hash approved separately from the
+candidate input and keep private wallet keys in the external signer.
+
+Each previous transaction body can contain up to 2,000,000 bytes at this Python
+entry point. Larger predecessors need an input path that establishes the exact
+outpoint and transaction within a separate bound. The constructor requires a
+funding Script without an `OP_CODESEPARATOR` opcode, including in unexecuted
+branches, because it cannot infer the script used for signing from execution.
+It accepts a `0xab` byte within pushed data.
 
 ## Allocate, open and deliver
 
@@ -68,10 +72,10 @@ spendability, fees and height policy independently.
 
 The [same-policy regtest receipt](measurements/direct-fixed-delivery-regtest.json)
 records the funding root at H102, the `m` and `mo` allocations at H103/H104,
-OPEN at H105, a BID of 71,400 sat after a 67,200 sat opening at H106, and the
-confirmed 22,000 sat Lease at H112. The BID paid 67,200 sat to the prior
-bidder in its actual outputs. The node reported the delivered Lease's exact
-script and value. Transaction sizes and fees come from that run.
+the 67,200 sat OPEN at H105, the 71,400 sat BID at H106, and the 22,000 sat
+Lease confirmed at H112. The BID paid 67,200 sat to the prior bidder. The node
+reported the Lease's exact Script and value. Transaction sizes and fees come
+from that run.
 
 | Transition | Transaction bytes | Fee (sat) |
 | --- | ---: | ---: |
@@ -86,7 +90,7 @@ fees are explicit fixture inputs. The 20-block Lease term, six static payees
 and absolute gate are part of the fixture. The receipt establishes delivery
 in that selected run. The [Lease maintenance replay](#mine-lease-successors)
 continues from this output. The public window relative to actual
-confirmation is tracked in [YNS #26](https://github.com/linzhm/YNS/issues/26).
+confirmation is tracked in legacy resolver issues #26.
 
 ```sh
 uv run --no-project --python 3.12 --with cryptography==50.0.0 \
@@ -108,7 +112,7 @@ uv run --no-project --python 3.12 --with cryptography==50.0.0 \
   > "$replay_dir/receipt.json"
 ```
 
-The `fourthgraph.namespace.direct-fixed-evidence/1` archive contains:
+The `fourthgraph.namespace.direct-fixed-evidence/1` archive gives the resolver the following inputs.
 
 - The regtest genesis, H101 checkpoint, root and Lease outpoints, linked
   80-byte headers in height order, and transaction counts keyed by block hash.
@@ -124,11 +128,10 @@ The `fourthgraph.namespace.direct-fixed-evidence/1` archive contains:
 
 `--view-out` writes a separate `fourthgraph.namespace.direct-fixed-view/1`
 record with the node's genesis, checkpoint, root, headers, counts and named
-targets. A trusted fixture controller can keep it separately from the
-distributable evidence and decide what to approve. Agreement between the two
-files proves nothing about view selection by itself. An application must
-choose the root, policy and node view independently of the evidence provider,
-verify inclusions and complete coverage, and open the supplied Zone.
+targets. The fixture controller can keep this view file separate from the
+distributable archive. The application chooses the root, policy and node view
+independently of the evidence provider. It then verifies inclusions and complete
+block coverage in that view and opens the Zone committed by the Lease.
 
 The archive is a bounded local replay input. The runner limits it to 2 MiB,
 64 headers and 32 transactions per block. The receipt records its byte size
@@ -151,11 +154,22 @@ uv run --no-project --python 3.12 --with cryptography==50.0.0 \
   > "$lifecycle_dir/receipt.json"
 ```
 
-The runner checks each predecessor has been spent and checks the confirmed
-successor's script and amount. UPDATE changes the Zone. TRANSFER preserves the
-Zone and credits while changing the owner. RENEW preserves the owner and
-Zone, pays 2,000 sat to the first fixture payee, and adds 10 credits. The
-receipt expresses expiry as the original SETTLE height plus cumulative credits.
+UPDATE changes the Zone. TRANSFER gives the Lease to the new owner and keeps its
+Zone and credits. RENEW keeps the owner and Zone, pays 2,000 sat to the first
+fixture payee, and adds 10 credits. The runner checks that each predecessor
+was spent and records the confirmed successor's Script and amount. Expiry is
+the original SETTLE height plus cumulative credits.
+
+A verifier that already has an authenticated Lease output can call
+`lease_candidate_from_prevout` in
+[`direct_fixed_lease.py`](../reference/namespace_project/direct_fixed_lease.py).
+Pass the predecessor's 32-byte wire-order txid, output index zero, exact
+output, and the actual funding transaction and its output index. The
+function reconstructs the unsigned UPDATE, TRANSFER or RENEW candidate.
+The verifier supplies the proven outpoint-to-output binding and checks
+funding ancestry, Script execution, and applicable Lease timing on its
+selected chain. Wallets use `prepare_lease` with the actual previous and
+funding transactions for both signing callbacks.
 
 | Transition | Confirmation height | Transaction bytes | Fee (sat) | Credits |
 | --- | ---: | ---: | ---: | ---: |
@@ -174,6 +188,66 @@ and H142 respectively. The `lease_outpoint` identifies the RENEW output.
 The separate `fourthgraph.namespace.direct-fixed-lifecycle-view/1` file
 carries the linked headers, transaction counts, and the same three named
 views for independent approval and replay.
+
+### Build direct Lease witnesses with WASM
+
+The direct Lease package uses the role-03 locking bytes from the same
+Forth compilation as SETTLE. Its project ABI supports `update`, `transfer`,
+`renew` and owner-authorized `release`. It accepts a frozen candidate, the actual
+Lease and sponsor transactions, the current owner public key, and the
+approved fee range. The module derives the two outpoints from those
+transactions and checks the complete successor and payment outputs.
+It returns the owner preimage, both ForkID ALL digests, the actual fee,
+and a context commitment that binds the candidate and fee range. Before
+constructing the witness, it rechecks that material and takes the
+external owner's signature.
+
+Use `DirectLeaseWasm(manifest, approved_sha256).prepare_lease(...)`
+with the existing `prepare_lease` arguments. The host compares the
+candidate, digests and produced witness against the Python reference.
+`prepared.assemble(owner_signer, funding_signer)` calls both signers on
+that candidate. The caller approves the manifest and independently
+checks the predecessor's origin, unspent status and eligibility in
+its selected chain view. The reference node runner confirms a normal
+renewal before the previous expiry. Strict late renewal and public
+reclaim remain tracked in legacy resolver issues #9.
+
+```sh
+uv run --offline --no-project --python 3.13 --with-requirements tools/requirements-chronicle.txt \
+  --with cryptography==50.0.0 python projects/namespace/reference/build_direct_fixed_lease.py \
+  --fourthgraph . /tmp/yns-direct-lease-package
+
+uv run --offline --no-project --python 3.13 --with-requirements tools/requirements-chronicle.txt \
+  --with cryptography==50.0.0 python -m unittest discover -s projects/namespace/reference \
+  -p 'test_direct_fixed_lease_wasm.py' -v
+```
+
+With the pinned chain-gang and Apple Container available, rerun the
+test with `YNS_TEST_DIRECT_LEASE_WASM_NODE=1` to sign, replay and mine a
+renewal on an isolated BSV node.
+
+### Release a Lease and open the next auction
+
+A RELEASE candidate spends output zero of the actual Lease and a distinct
+sponsor outpoint. The holder signs the candidate with ForkID ALL. The witness
+preserves the previous owner, Zone and term credits in its signed intent. The
+only output is the canonical Free committed by the Lease script. Sponsor
+funding pays the fee. The role-03 lock bytes are the same as before. A package
+from before RELEASE support can still construct UPDATE, TRANSFER and RENEW.
+
+Build the auction and Lease packages and approve their manifest digests
+independently of the transaction evidence. Use
+`projects/namespace/reference/verify_direct_fixed_release_node.py --help`
+for the fixture arguments. The runner uses both packages on one isolated BSV
+regtest node with test keys and the existing raised fixture limits. It checks
+that RELEASE consumes the old Lease and creates one confirmed Free, then that
+OPEN consumes this Free and SETTLE delivers a new round at the opening price.
+The evidence export includes the old settlement, released and redelivered
+views. The separate view file gives the YNS verifier its local approval
+inputs. This test covers an owner signature and a fixed settlement height.
+Public expiry recovery and the confirmation-relative auction window remain
+open. legacy resolver issues #16 ·
+legacy resolver issues #26
 
 ### Mine an ordinary delegated child
 
@@ -296,6 +370,23 @@ The node must accept the transaction and confirm the expected successor before
 the fixture publishes `child_transfer`. A refused signature stops the fixture
 at `current` with the old Lease still unspent.
 
+## Project WASM OPEN adapter
+
+The project verifies the frozen OPEN candidate against the raw allocation
+and funding transactions. It requires the approved Free output at index
+zero, the actual distinct funding outpoint, the starting price and ordered
+payments, and a reward table with exactly the first bidder and quote. The
+round commits to the actual Free outpoint and the absolute gate. The module
+derives the initial table and returns it as `opening_table`.
+
+The pair and Free use the same compiled auction code after their respective
+code separators. The manifest's standard template describes the pair. The
+same approved manifest describes OPEN and its separate Free script hash and
+separator offset under `forth_inputs.settlement_policy.open`. Use the
+project adapter's `construct_open` or low-level `path: "open"` requests.
+The wallet approves the candidate and signs only the funding digest. The
+resolver independently verifies the Free's path to the namespace root.
+
 ## Project WASM BID adapter
 
 `contract/direct-fixed` compiles this same Forth into an approved 4thGraph
@@ -306,15 +397,16 @@ inputs, checks both predecessor outputs, regenerates the ordered payout table,
 and returns standard 4thGraph ForkID ALL signing material, the funding digest,
 the next table and an auxiliary context commitment. `build_script_sig` repeats
 the checks and requires both the prepared material and the context to match.
-The project helper independently checks both covenant preimages and the funding
-preimage. The wallet signs the returned digest outside this module; the module
-does not verify a wallet signature. Callers must pin and approve the manifest,
-compiled policy and module and must separately authenticate namespace lineage,
-chain inclusion, the current chain view, unspentness and payee eligibility.
-A same-script forgery is not excluded by this adapter.
+The project helper checks both covenant preimages and the funding preimage.
+The wallet signs the returned digest outside the module, and the funding input's
+Script governs acceptance of the funding witness. Callers pin and approve the
+manifest, compiled policy and module. They use their selected chain view to
+establish the namespace lineage, inclusion, current unspent outputs and payee
+eligibility before using a candidate. Matching scripts can also appear on
+transactions outside the selected namespace lineage.
 
 The generic 4thGraph host's high-level `prepare` helper cannot currently pass
-project-specific auxiliary data. `DirectBidWasm` uses the existing low-level
+project-specific auxiliary data. `DirectAuctionWasm` uses the existing low-level
 `ProjectContract.call` API; no shared SDK Request or other project's ABI was
 changed. Both transaction bodies are limited to 2,000,000 bytes each; the
 weight table has at most the compiled profile's 545 rows of 28 bytes. The SDK's
@@ -339,6 +431,85 @@ The final command requires Apple Container and independently approved manifest
 hash. It feeds WASM-produced witnesses to the existing explicit-prevout BSV
 `verifyscript` replay. This is a script evaluation only, not transaction
 broadcast, new mining or confirmation, and it uses raised node policy limits.
+
+## Project WASM SETTLE adapter
+
+The same approved module supports `path: "settle"` for each output of the
+pair. The request carries the actual previous and funding transactions,
+the frozen candidate and the permitted fee range. It needs no participant
+table. The module matches both actual paired outpoints and the funding
+outpoint, checks the fixed-height locktime and input sequences, and verifies
+one exact Lease output. The pair supplies the round, leader and Zone. The
+same Forth compilation used by OPEN and BID supplies the Lease code, term
+and Free commitment. The sponsor funds the whole fee without change.
+
+The host checks the returned preimages and funding digest against its own
+serialization. The module regenerates both covenant witnesses from the
+approved candidate and checks the same auxiliary context before returning
+them. The external wallet signs the funding input. The request validates a
+candidate against the compiled policy. The independently selected node view
+and namespace source establish the actual name, confirmation and unspent status.
+
+To mine OPEN, BID and SETTLE using the same WASM package, use the build above
+and its independently approved manifest digest.
+
+```sh
+python projects/namespace/reference/verify_direct_fixed_delivery_node.py \
+  --winner-zone-root ZONE_ROOT_HEX \
+  --auction-wasm-manifest /tmp/yns-direct-fixed-package/manifest.json \
+  --auction-wasm-sha256 MANIFEST_SHA256 \
+  --evidence /tmp/yns-direct-evidence.json \
+  --view-out /tmp/yns-direct-view.json
+```
+
+In a BSV v1.2.3 regtest run with raised node limits, OPEN confirmed at H105
+(115,459 B), BID at H106 (154,045 B) and SETTLE at H112 (78,763 B). The
+consolidated WASM path emits the same OPEN and SETTLE covenant witnesses as
+the Python reference for each candidate. The resulting
+Lease and winning record were then verified in a separate
+[YNS replay](../resolver/docs/direct-fixed-zone-replay.md#reproduce).
+The node run used the fixed gate. The confirmation-relative window remains in
+legacy resolver issues #26.
+
+## Measure 1, 8 and 32 participants
+
+Run three isolated BSV regtest auctions with the same approved WASM package
+and winning Zone commitment. The opening bidder counts as a participant.
+Every subsequent distinct bidder raises the actual predecessor quote by
+its minimum increment and uses a separate funding output. A public fixture
+sponsor supplies all funding. With one participant, SETTLE consumes the
+initial pair. The runner sets an absolute gate after the last bid and
+replays every actual input using the pinned chain-gang.
+
+```sh
+uv run --no-project --python 3.12 --with-requirements tools/requirements-chronicle.txt \
+  --with cryptography==50.0.0 --with ecdsa==0.19.1 python \
+  projects/namespace/reference/verify_direct_fixed_auction_matrix.py /tmp/yns-auction-matrix \
+  --auction-wasm-manifest /tmp/yns-direct-fixed-package/manifest.json \
+  --auction-wasm-sha256 MANIFEST_SHA256 \
+  --winner-zone-root ZONE_ROOT_HEX
+```
+
+Each trial saves its node receipt, funding coinbase, confirmed events as
+NDJSON, and a separate settlement-view file with complete creation-block
+coverage. The files are independently digested for offline replay. The
+standard evidence exporter and online resolver apply their existing bounds.
+
+The receipt counts every signed transaction, separates covenant scriptSigs
+from the sponsor scriptSig, and sums the raw history. The following run
+used BSV v1.2.3 with the fixture's raised node limits.
+
+| Participants | BID spends | Last BID | All BID transactions | SETTLE |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | — | 0 B | 78,763 B |
+| 8 | 7 | 154,623 B | 1,080,340 B | 78,763 B |
+| 32 | 31 | 156,928 B | 4,820,107 B | 78,762 B |
+
+Both SETTLE covenant witnesses are 38,349 B in all three runs. The sponsor
+scriptSig accounts for the one-byte difference. Each BID carries the
+current table and its payout calculation, so the sum of all BID bytes
+grows with both round count and the earlier distinct participants.
+Cold proof cost is tracked in legacy resolver issues #8.
 
 ## Source and boundaries
 
@@ -415,10 +586,10 @@ the fixed-gate profile and show that participant outputs and table material
 grow with participants. The independent system costs of proof production,
 archival, first resolution and latest-chain selection are not measured here.
 
-Before treating this profile as a candidate for deployment, independently
-reviewed full lifecycle tests, actual namespace source,
-dynamic payee policy, strict window/funds-recovery decision, currentness and
-expiry recovery still require separate validation. See
-[YNS #26](https://github.com/linzhm/YNS/issues/26),
-[YNS #5](https://github.com/linzhm/YNS/issues/5) and
+Deployment requires a full lifecycle run from the actual namespace root,
+dynamic payee rules, a strict bidding window with a defined way to recover
+funds, a way to establish the current chain view, and recovery after Lease
+expiry. These are tracked in
+legacy resolver issues #26,
+legacy resolver issues #5 and
 [4thGraph #378](https://github.com/linzhm/4thGraph/issues/378).

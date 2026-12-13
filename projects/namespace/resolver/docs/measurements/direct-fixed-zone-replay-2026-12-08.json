@@ -1,0 +1,97 @@
+{
+  "scope": "local proof verification on independently selected BSV v1.2.3 regtest views",
+  "settlement": {
+    "status": "current",
+    "target": "51653c3bdfd7375aae29c43c2d35c2fe80a30381e94036ab142e81b99924d669",
+    "height": 112,
+    "lease": {
+      "lease_outpoint": {
+        "txid": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676",
+        "vout": 0
+      },
+      "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+      "owner_hash": "7fda9cf020c16cacf529c87d8de89bfc70b8c9cb",
+      "zone_root": "a5a085f2d51e6f9cd77ca0538303732a6cf0cc846f0a06d3ce4ade2d0e562e70",
+      "expiry_height": 132
+    },
+    "position": [
+      112,
+      1
+    ],
+    "lease_satoshis": 22000,
+    "receipts": [
+      {
+        "operation": "open",
+        "txid": "6ef59b28015788089e35ae342bed1e37edd2831addfc7e8ebed1aed68d32c24d",
+        "block_hash": "12c19113ad0b5f9bc480309c8ff111eaf424c799bc37715ee7fa8b83a1d2cec8",
+        "height": 105
+      },
+      {
+        "operation": "bid",
+        "txid": "0222e07cc6ca05dc55bf62cc4b67627ffa8c030ec84cdc0419d7b45f96ff57d4",
+        "block_hash": "65c1c325608e53eefdcbf72332e33ba6ac73303ee5616150d5f662d487d7a44b",
+        "height": 106
+      },
+      {
+        "operation": "settle",
+        "txid": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676",
+        "block_hash": "51653c3bdfd7375aae29c43c2d35c2fe80a30381e94036ab142e81b99924d669",
+        "height": 112
+      }
+    ],
+    "coverage_blocks": 1,
+    "beef_bytes": 511778,
+    "shared_context_bytes": 683214,
+    "full_hex_context_bytes": 1181905,
+    "record": {
+      "status": "record",
+      "value": "192.0.2.45"
+    },
+    "verify_ms": 335.985
+  },
+  "expiry": {
+    "status": "expired",
+    "target": "7e05021feef4743ad990cb623284876413b52efaf277cb8ff55a499478a8621f",
+    "height": 132,
+    "lease": {
+      "lease_outpoint": {
+        "txid": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676",
+        "vout": 0
+      },
+      "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+      "owner_hash": "7fda9cf020c16cacf529c87d8de89bfc70b8c9cb",
+      "zone_root": "a5a085f2d51e6f9cd77ca0538303732a6cf0cc846f0a06d3ce4ade2d0e562e70",
+      "expiry_height": 132
+    },
+    "position": [
+      112,
+      1
+    ],
+    "lease_satoshis": 22000,
+    "receipts": [
+      {
+        "operation": "open",
+        "txid": "6ef59b28015788089e35ae342bed1e37edd2831addfc7e8ebed1aed68d32c24d",
+        "block_hash": "12c19113ad0b5f9bc480309c8ff111eaf424c799bc37715ee7fa8b83a1d2cec8",
+        "height": 105
+      },
+      {
+        "operation": "bid",
+        "txid": "0222e07cc6ca05dc55bf62cc4b67627ffa8c030ec84cdc0419d7b45f96ff57d4",
+        "block_hash": "65c1c325608e53eefdcbf72332e33ba6ac73303ee5616150d5f662d487d7a44b",
+        "height": 106
+      },
+      {
+        "operation": "settle",
+        "txid": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676",
+        "block_hash": "51653c3bdfd7375aae29c43c2d35c2fe80a30381e94036ab142e81b99924d669",
+        "height": 112
+      }
+    ],
+    "coverage_blocks": 21,
+    "beef_bytes": 511778,
+    "shared_context_bytes": 689574,
+    "full_hex_context_bytes": 1189435,
+    "verify_ms": 242.965
+  }
+}

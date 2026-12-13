@@ -2,7 +2,7 @@
 
 [Poker](../README.md) · [Issue #401](https://github.com/linzhm/4thGraph/issues/401)
 
-The maintained Rust rules reducer uses the same betting, payout and showdown relation as the [immutable H1 baseline](../docs/baseline.md). Its signed profile adds hand and event authentication and emits deterministic payment plans. Ledger `paid` accounts accumulate the payments in those plans. A wallet and chain observer determine the status of actual transactions.
+The maintained Rust rules reducer uses the same betting, payout and showdown relation as the [immutable H1 baseline](../archives/reference-h1/README.md). Its signed profile adds hand and event authentication and emits deterministic payment plans. Ledger `paid` accounts accumulate the payments in those plans. A wallet and chain observer determine the status of actual transactions.
 
 ## Replay
 

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from namespace_project._fixture import _key, sign_digest
 from namespace_project.direct_fixed_bid import SIGHASH, payments, script, tx
+from namespace_project.direct_fixed_lease import RENEWAL_CREDITS as RENEW_CREDITS, RENEWAL_PRICE as RENEW_PAYMENT
 from namespace_project.direct_fixed_lease import lease_state, prepare_lease
 from namespace_project.direct_fixed_source import RESERVE, TERM_FIXTURE
 from verify_direct_fixed_delivery_node import confirm, exercise, sign_sponsor, zone_root
@@ -17,8 +18,6 @@ from verify_node import node
 
 TRANSITION_FEE = 25_000
 FUNDING_FEE = 1_000
-RENEW_PAYMENT = 2_000
-RENEW_CREDITS = 10
 
 
 def _fund_lifecycle(root, sponsor_public):
@@ -40,14 +39,17 @@ def _fund_lifecycle(root, sponsor_public):
 
 def confirm_transition(rpc, address, policy, previous, funding, funding_vout, *,
                        action, signer, settlement_height, events, prefix="", owner=None, zone=None,
-                       owner_signer=None):
+                       owner_signer=None, wasm_lease=None, expected_tip=None):
     """Sign and mine one fixture owner transition, then check both node UTXO states."""
+    if expected_tip is not None and rpc("getbestblockhash") != expected_tip:
+        raise ValueError("the approved tip changed before preparing the Lease transition")
     old = lease_state(policy, previous.outputs[0])
     owner = old.owner if owner is None else owner
     zone = old.zone if zone is None else zone
     credits = old.credits + (RENEW_CREDITS if action == "renew" else 0)
     key, public, _ = signer
-    prepared = prepare_lease(
+    prepare = prepare_lease if wasm_lease is None else wasm_lease.prepare_lease
+    prepared = prepare(
         policy, previous.serialize(), funding.serialize(), funding_vout,
         action=action, owner=owner, zone=zone, credits=credits,
         owner_public_key=public, min_fee_sats=TRANSITION_FEE, max_fee_sats=TRANSITION_FEE,
@@ -57,6 +59,8 @@ def confirm_transition(rpc, address, policy, previous, funding, funding_vout, *,
             return sign_digest(key, digest)
 
     successor = prepared.assemble(owner_signer, sign_sponsor)
+    if expected_tip is not None and rpc("getbestblockhash") != expected_tip:
+        raise ValueError("the approved tip changed before broadcasting the Lease transition")
     row = confirm(rpc, address, prefix + action, successor, (previous, funding), events=events)
     if rpc("gettxout", previous.txid(), 0, "false") not in ("", "null"):
         raise ValueError(f"{action} did not consume the previous Lease outpoint")
@@ -75,12 +79,16 @@ def confirm_transition(rpc, address, policy, previous, funding, funding_vout, *,
             raise ValueError("renewal differs from the approved credit payment")
     elif len(successor.outputs) != 1:
         raise ValueError(f"{action} produced an additional output")
-    return successor, {
+    receipt = {
         **row, "outpoint": successor.txid() + ":0", "round_id": state.round_id.hex(),
         "owner": state.owner.hex(), "zone": state.zone.hex(), "credits": state.credits,
         "lease_expiry_height": settlement_height + state.credits,
         "renewal_payment_sats": RENEW_PAYMENT if action == "renew" else 0,
     }
+    if wasm_lease is not None:
+        receipt["wasm_lease"] = {"manifest_sha256": wasm_lease.host.digest,
+                                 "module_sha256": wasm_lease.host.package["module"]["sha256"]}
+    return successor, receipt
 
 
 def exercise_lifecycle(rpc, address, policy, root, settled, settled_height, *, updated_zone, events):

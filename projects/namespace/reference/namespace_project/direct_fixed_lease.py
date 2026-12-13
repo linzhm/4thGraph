@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from hashlib import new, sha256
 
 from .direct_fixed_bid import SIGHASH, artifacts, payments, script, tx
-from .direct_fixed_delivery import _fee, _previous_transactions, free_output
+from .direct_fixed_delivery import MAX_RAW_BYTES, _fee, _funding_output, _previous_transactions, free_output
 from .direct_fixed_source import RESERVE, DirectFixedSource
 
 
-OPERATIONS = {"update": 0, "transfer": 1, "renew": 2}
+OPERATIONS = {"update": 0, "transfer": 1, "renew": 2, "release": 3}
 MAX_CREDITS = 100_000_000
 RENEWAL_CREDITS = 10
 RENEWAL_PRICE = 2_000
@@ -37,10 +37,7 @@ def lease_state(policy, output):
     return LeaseState(lock[3:35], lock[35:55], lock[55:87], credits)
 
 
-def _candidate(policy, previous, funding, funding_vout, action, owner, zone, credits):
-    if not previous.outputs:
-        raise ValueError("actual predecessor must have a Lease at output zero")
-    old_output = previous.outputs[0]
+def _candidate(policy, lease_txid, old_output, funding, funding_vout, action, owner, zone, credits):
     old = lease_state(policy, old_output)
     if (type(action) is not str or action not in OPERATIONS
             or type(owner) is not bytes or len(owner) != 20
@@ -53,24 +50,34 @@ def _candidate(policy, previous, funding, funding_vout, action, owner, zone, cre
     elif action == "transfer":
         valid = owner_changed and not zone_changed and credits == old.credits
     else:
-        valid = not owner_changed and not zone_changed and credits == old.credits + RENEWAL_CREDITS
+        increment = RENEWAL_CREDITS if action == "renew" else 0
+        valid = not owner_changed and not zone_changed and credits == old.credits + increment
     if not valid:
         raise ValueError("successor fields do not match the selected Lease operation")
 
-    lease_input = tx.Input(previous.txid_wire(), 0)
+    lease_input = tx.Input(lease_txid, 0)
     funding_input = tx.Input(funding.txid_wire(), funding_vout)
     if lease_input.outpoint() == funding_input.outpoint():
         raise ValueError("funding cannot repeat the Lease input")
 
     fields = owner + zone + credits.to_bytes(4, "little")
-    previous_lock = old_output.script
-    successor = tx.Output(RESERVE, previous_lock[:35] + fields + previous_lock[91:])
-    outputs = (successor,)
+    if action == "release":
+        outputs = (free_output(policy),)
+    else:
+        previous_lock = old_output.script
+        outputs = (tx.Output(RESERVE, previous_lock[:35] + fields + previous_lock[91:]),)
     if action == "renew":
         outputs += (tx.Output(RENEWAL_PRICE, payments.p2pkh_lock(policy.prefix_payees[0])),)
     fee = _fee(funding.outputs[funding_vout].value - sum(output.value for output in outputs[1:]),
                1, tx.MAX_MONEY)
     return tx.Transaction((lease_input, funding_input), outputs), old, fields, fee
+
+
+def _candidate_for_transaction(policy, previous, funding, funding_vout, action, owner, zone, credits):
+    if not previous.outputs:
+        raise ValueError("actual predecessor must have a Lease at output zero")
+    return _candidate(policy, previous.txid_wire(), previous.outputs[0],
+                      funding, funding_vout, action, owner, zone, credits)
 
 
 def lease_candidate(policy, previous_raw, funding_raw, funding_vout, *, action, owner, zone, credits):
@@ -80,7 +87,28 @@ def lease_candidate(policy, previous_raw, funding_raw, funding_vout, *, action, 
     term in its independently approved chain view.
     """
     previous, funding, _ = _previous_transactions(previous_raw, funding_raw, funding_vout)
-    candidate, _, _, _ = _candidate(policy, previous, funding, funding_vout, action, owner, zone, credits)
+    candidate, _, _, _ = _candidate_for_transaction(policy, previous, funding, funding_vout, action, owner, zone, credits)
+    return candidate
+
+
+def lease_candidate_from_prevout(policy, lease_txid, lease_vout, lease_output, funding_raw, funding_vout, *,
+                                 action, owner, zone, credits):
+    """Reconstruct a successor from an independently authenticated Lease prevout.
+
+    Pass the exact 32-byte wire-order txid and output zero committed by the
+    caller's approved proof. The caller authenticates the outpoint-to-output
+    binding, funding ancestry, Script execution and Lease term.
+    """
+    if type(lease_txid) is not bytes or len(lease_txid) != 32 or type(lease_vout) is not int or lease_vout != 0:
+        raise ValueError("expected a wire-order Lease transaction ID and output zero")
+    if (not isinstance(lease_output, tx.Output) or type(lease_output.value) is not int
+            or type(lease_output.script) is not bytes):
+        raise ValueError("expected the authenticated Lease output")
+    if type(funding_raw) is not bytes or not 0 < len(funding_raw) <= MAX_RAW_BYTES:
+        raise ValueError("bounded actual funding transaction bytes are required")
+    funding = tx.Transaction.parse(funding_raw)
+    _funding_output(funding, funding_vout)
+    candidate, _, _, _ = _candidate(policy, lease_txid, lease_output, funding, funding_vout, action, owner, zone, credits)
     return candidate
 
 
@@ -115,7 +143,9 @@ def prepare_lease(policy, previous_raw, funding_raw, funding_vout, *, action, ow
                   owner_public_key, min_fee_sats, max_fee_sats):
     """Freeze the direct Lease candidate and both ForkID ALL signing digests."""
     previous, funding, sponsor = _previous_transactions(previous_raw, funding_raw, funding_vout)
-    candidate, old, fields, fee = _candidate(policy, previous, funding, funding_vout, action, owner, zone, credits)
+    candidate, old, fields, fee = _candidate_for_transaction(
+        policy, previous, funding, funding_vout, action, owner, zone, credits,
+    )
     _fee(fee, min_fee_sats, max_fee_sats)
     if (type(owner_public_key) is not bytes or not script.is_compressed_public_key(owner_public_key)
             or new("ripemd160", sha256(owner_public_key).digest()).digest() != old.owner):

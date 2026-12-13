@@ -2,14 +2,14 @@
 
 [Poker](../README.md) · [Poker 中文](../README.zh-CN.md) · [Issue #400](https://github.com/linzhm/4thGraph/issues/400)
 
-The [H1 reference snapshot](../versions/reference-h1/) preserves the [handoff](../versions/reference-h1/MOSAIC_Poker_Codex_Handoff.md), [original lab notes](../versions/reference-h1/README.md), the Rust public-card rules core and fixtures, and the Python node experiments and raw receipts. Each archived input is pinned by the [original SHA-256 manifest](../versions/reference-h1/evidence/SHA256SUMS). Historical observations are dated reference evidence. The current [product requirements](product.en.md) govern the transport and product acceptance boundary.
+The [H1 reference snapshot](../archives/reference-h1/) preserves the [handoff](../archives/reference-h1/MOSAIC_Poker_Codex_Handoff.md), [original lab notes](../archives/reference-h1/README.md), the Rust public-card rules core and fixtures, and the Python node experiments and raw receipts. Each archived input is pinned by the [original SHA-256 manifest](../archives/reference-h1/evidence/SHA256SUMS). Historical observations are dated reference evidence. The current [product requirements](product.en.md) govern the transport and product acceptance boundary.
 
 ## Clean checkout
 
 Use Rust 1.94.1 and Python 3.14 for the reference. Run from the repository root.
 
 ```sh
-cd projects/poker/versions/reference-h1
+cd projects/poker/archives/reference-h1
 shasum -a 256 -c evidence/SHA256SUMS
 cargo +1.94.1 test --locked --manifest-path core/Cargo.toml --features public-fixtures
 scratch=$(mktemp -d)
@@ -35,11 +35,11 @@ uv run --no-project --python 3.14 --with cryptography==50.0.0 python experiments
 
 | Area | Available and next proof |
 | --- | --- |
-| Rules and accounting | The maintained [signed rules replay](../rules/README.md) adds transaction-context and actor authentication to the H1 transitions. E01/E02 replay tests use explicit public fixture assertions for proofs and timeouts. |
+| Rules and accounting | The [signed rules replay](../rules/README.md) adds transaction-context and actor authentication to the H1 transitions. E01/E02 proof and timeout checks use public fixture assertions; this is not live settlement. |
 | 4thGraph | The local deduction word and simulator cover fixed debit vectors. [#402](https://github.com/linzhm/4thGraph/issues/402) ports the Python-generated funded E02 locking relation to Forth and verifies the resulting spend on the node. |
 | Obligation timing | The raw setup and late-parent receipts show the races. [#403](https://github.com/linzhm/4thGraph/issues/403) tests publicly authenticated obligation timing and exclusive outcomes without a privileged clock or operator. |
 | P2P and local state | Six authenticated peer instances, direct invitation/discovery, encrypted wire messages and recoverable local journals are later milestones. Mandatory acceptance runs with reachable peers and without a hosted lobby or an application relay. |
-| Wallet and chain | The [original local audit](../versions/reference-h1/README.md#p0--仓库与接入) records the inspected MOSAIC revision and interfaces. Poker needs a restricted external signer and submission, outpoint observation and reorg recovery over a local BSV node or a replaceable chain adapter. |
+| Wallet and chain | The [original local audit](../archives/reference-h1/README.md#p0--仓库与接入) records the inspected MOSAIC revision and interfaces. Poker needs a restricted external signer and submission, outpoint observation and reorg recovery over a local BSV node or a replaceable chain adapter. |
 | Optional MessageBox | The existing Rust driver has send/list/ACK and its client supports reconnect. Poker owns encryption, identity, idempotency and settlement. [#407](https://github.com/linzhm/4thGraph/issues/407) tracks the direct path and optional adapter. |
 
 Regtest exercises actual locking and spending on a local node. The six-seat private game and cross-host serverless release have separate acceptance gates. [Roadmap](https://github.com/linzhm/4thGraph/issues/399)

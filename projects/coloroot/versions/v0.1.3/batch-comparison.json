@@ -1,0 +1,231 @@
+{
+  "cases": {
+    "issuance": {
+      "batch": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          106,
+          106
+        ],
+        "output_script_bytes": [
+          10623,
+          25
+        ],
+        "tx_bytes": 10972
+      },
+      "legacy": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          106,
+          107
+        ],
+        "output_script_bytes": [
+          12663,
+          25
+        ],
+        "tx_bytes": 13013
+      }
+    },
+    "left": {
+      "batch": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          21728,
+          106,
+          1552
+        ],
+        "output_script_bytes": [
+          10623,
+          25
+        ],
+        "settlement_receipt_json_bytes": 69722,
+        "tx_bytes": 34191
+      },
+      "legacy": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          308925,
+          106,
+          1553
+        ],
+        "output_script_bytes": [
+          12663,
+          25
+        ],
+        "settlement_receipt_json_bytes": 1214450,
+        "tx_bytes": 323431
+      }
+    },
+    "merge": {
+      "batch": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          55957,
+          55957,
+          107,
+          1552
+        ],
+        "output_script_bytes": [
+          10623,
+          25
+        ],
+        "settlement_receipt_json_bytes": 250179,
+        "tx_bytes": 124421
+      },
+      "legacy": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          632400,
+          632397,
+          106,
+          1553
+        ],
+        "output_script_bytes": [
+          12663,
+          25
+        ],
+        "settlement_receipt_json_bytes": 3126285,
+        "tx_bytes": 1279348
+      }
+    },
+    "payment": {
+      "batch": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          21728,
+          106,
+          1553
+        ],
+        "output_script_bytes": [
+          10623,
+          25
+        ],
+        "settlement_receipt_json_bytes": 69724,
+        "tx_bytes": 34192
+      },
+      "legacy": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          308925,
+          106,
+          1553
+        ],
+        "output_script_bytes": [
+          12663,
+          25
+        ],
+        "settlement_receipt_json_bytes": 1214453,
+        "tx_bytes": 323431
+      }
+    },
+    "respend": {
+      "batch": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          21728,
+          107,
+          1552
+        ],
+        "output_script_bytes": [
+          10623,
+          25
+        ],
+        "settlement_receipt_json_bytes": 69722,
+        "tx_bytes": 34192
+      },
+      "legacy": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          308925,
+          107,
+          1552
+        ],
+        "output_script_bytes": [
+          12663,
+          25
+        ],
+        "settlement_receipt_json_bytes": 1214451,
+        "tx_bytes": 323431
+      }
+    },
+    "right": {
+      "batch": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          21728,
+          106,
+          1552
+        ],
+        "output_script_bytes": [
+          10623,
+          25
+        ],
+        "settlement_receipt_json_bytes": 69721,
+        "tx_bytes": 34191
+      },
+      "legacy": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          308927,
+          107,
+          1553
+        ],
+        "output_script_bytes": [
+          12663,
+          25
+        ],
+        "settlement_receipt_json_bytes": 1214458,
+        "tx_bytes": 323434
+      }
+    },
+    "split": {
+      "batch": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          32362,
+          107,
+          1552
+        ],
+        "output_script_bytes": [
+          10623,
+          10623,
+          25
+        ],
+        "settlement_receipt_json_bytes": 112259,
+        "tx_bytes": 55460
+      },
+      "legacy": {
+        "fee_sats": 1250000,
+        "input_script_bytes": [
+          321600,
+          106,
+          1552
+        ],
+        "output_script_bytes": [
+          12663,
+          12663,
+          25
+        ],
+        "settlement_receipt_json_bytes": 1265151,
+        "tx_bytes": 348779
+      }
+    }
+  },
+  "execution": {
+    "batch": "v0.1.3 transaction archive",
+    "legacy": "v0.1.1 transaction archive"
+  },
+  "preparation": {
+    "batch": {
+      "bytes": 1697888,
+      "count": 1,
+      "fees_sats": 3000000
+    },
+    "legacy": {
+      "bytes": 1698675,
+      "count": 6,
+      "fees_sats": 3000000
+    }
+  },
+  "scope": "fixed-fee, actual archived BSV Node 1.2.3 Groth16 settlement demonstration"
+}
