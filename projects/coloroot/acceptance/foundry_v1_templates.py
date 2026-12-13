@@ -12,12 +12,14 @@ from fourthgraph.bsv.transaction import Transaction
 from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 from shared.token_foundry import Adapter, AdapterPin, Operation, Phase, PROJECT_ABI, TemplateResult, UnsupportedCapability
 
-from projects.coloroot.contract.build_foundry_v1 import PLATFORM_REVISION, require_platform
+from projects.coloroot.acceptance.test_wasm_template import archived_transaction
+from projects.coloroot.contract.build_foundry_v1 import HERE, PLATFORM_REVISION, require_platform
 from projects.coloroot.contract.foundry_templates_v1 import TEMPLATE, load_template
 
 
 OUTPOINT = "736afbef9544c1b534e0d62f9613407597d8f49841c0732b229be129ce91e3b6:0"
 OUTPUT_SHA256 = "fd37c91af1df9fa2d4be9ab01d458ba24a2b74dfd4699244ca963d3eafc9591f"
+CR03_CASE_SHA256 = "289a00fef2501aea59ec67f2072a55055fde0994cf2cf56499c7cb27fde8da82"
 LEGACY_MANIFEST_SHA256 = "73dc323fa00b10cef5c07b99fcddab177193f71407063c6a0731c3894f3e4a67"
 SOURCES = {
     "foundry": PLATFORM_REVISION,
@@ -27,8 +29,7 @@ BUILD = Operation.BUILD_LOCK, Phase.PREPARE
 RECOGNIZE = Operation.RECOGNIZE, Phase.VALIDATE
 
 
-def approved_case(path, digest):
-    raw = path.read_bytes()
+def _approved_case(raw, digest):
     if sha256(raw).hexdigest() != digest:
         raise ValueError("Coloroot case differs from the independently approved digest")
     data = json.loads(raw)
@@ -44,6 +45,22 @@ def approved_case(path, digest):
                 {"status": "Built", "script_pubkey": output.script.hex()}),
         RECOGNIZE: ({"parent": parent, "vout": 0}, data["recognize"]),
     }
+
+
+def approved_case(path, digest):
+    return _approved_case(path.read_bytes(), digest)
+
+
+def approved_archived_case():
+    """Recover the exact approved case from the committed public inputs."""
+    holder = json.loads((HERE / "build-inputs.json").read_bytes())["holder"]
+    case = {
+        "transaction_hex": archived_transaction(OUTPOINT).hex(),
+        "params": {"holder": holder},
+        "recognize": {"status": "Match", "parameters": holder},
+    }
+    raw = (json.dumps(case, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    return _approved_case(raw, CR03_CASE_SHA256)
 
 
 def expect_failure(status, function, *args):

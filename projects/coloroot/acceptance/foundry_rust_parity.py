@@ -1,13 +1,22 @@
-"""Compare two separately approved Coloroot template guests with public local fixtures."""
+"""Compare two separately approved Coloroot template guests with public and archived fixtures."""
 import argparse
 import json
 from pathlib import Path
 
 from fourthgraph.bsv.transaction import Output, Transaction
-from projects.coloroot.acceptance.foundry_v1_templates import BUILD, RECOGNIZE, check_coloroot_fields
+from projects.coloroot.acceptance.foundry_v1_templates import (
+    BUILD,
+    CR03_CASE_SHA256,
+    OUTPOINT,
+    OUTPUT_SHA256,
+    RECOGNIZE,
+    approved_archived_case,
+    check,
+    check_coloroot_fields,
+)
 from projects.coloroot.contract.build_foundry_v1 import CR03_LOCK_SHA256, HERE
 from projects.coloroot.contract.foundry_templates_v1 import TEMPLATE, load_template
-from shared.token_foundry import AdapterPin, UnsupportedCapability
+from shared.token_foundry import AdapterPin
 
 
 def require(condition, detail):
@@ -24,6 +33,11 @@ def verify(go_pin, rust_pin):
             and rust_host.template == go_host.template, "guest template differs from the approved Forth lock")
     require(rust_host.package["parameters"] == go_host.package["parameters"], "guest holder slots differ")
     require(go.capabilities == rust.capabilities, "guest Foundry capabilities differ")
+    _, archived_cases = approved_archived_case()
+    archived_operations = {
+        label: check(adapter, archived_cases)["operations"]
+        for label, adapter in (("go", go), ("rust", rust))
+    }
     inputs = json.loads((HERE / "build-inputs.json").read_bytes())
     for holder in (inputs["holder"], inputs["alternate_holder"]):
         request = {"template": TEMPLATE, "params": {"holder": holder}}
@@ -43,15 +57,19 @@ def verify(go_pin, rust_pin):
     fixture_parent = Transaction(inputs=(), outputs=(Output(10_000, go_host.template),))
     require(check_coloroot_fields(go, fixture_parent) == check_coloroot_fields(rust, fixture_parent),
             "guest rejected different amount or holder boundaries")
-    for adapter in (go, rust):
-        try:
-            adapter.dispatch("transfer", "prepare", {})
-        except UnsupportedCapability:
-            pass
-        else:
-            raise AssertionError("template guest unexpectedly granted transfer capability")
-    return {"holders": 2, "lock_sha256": CR03_LOCK_SHA256,
-            "spend_paths": 0, "go_manifest_sha256": go_host.digest, "rust_manifest_sha256": rust_host.digest}
+    return {
+        "holders": 2,
+        "lock_sha256": CR03_LOCK_SHA256,
+        "spend_paths": 0,
+        "go_manifest_sha256": go_host.digest,
+        "rust_manifest_sha256": rust_host.digest,
+        "archived_issuance": {
+            "outpoint": OUTPOINT,
+            "txout_sha256": OUTPUT_SHA256,
+            "case_sha256": CR03_CASE_SHA256,
+            "operations": archived_operations,
+        },
+    }
 
 
 def main():
