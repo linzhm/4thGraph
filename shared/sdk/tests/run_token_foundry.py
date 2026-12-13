@@ -127,7 +127,7 @@ def main(argv=None):
         fixture = json.loads(Path(__file__).with_name("token_foundry_lifecycle.json").read_text(encoding="utf-8"))
         if args.interface_parity:
             archive = args.charter_archive or (
-                Path(__file__).resolve().parents[3] / "projects/spv-token/fixtures/two-slot-lifecycle-regtest"
+                Path(__file__).resolve().parents[3] / "projects/charter/fixtures/two-slot-lifecycle-regtest"
             )
             report = run_interface_fixture(
                 fixture, spv_provider, charter_archive=archive, coloroot_manifest=args.coloroot_manifest,

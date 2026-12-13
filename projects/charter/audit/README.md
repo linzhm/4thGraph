@@ -1,6 +1,6 @@
 # Finite Lean provenance model
 
-`lean projects/spv-token/audit/Provenance.lean` exits successfully with Lean 4.34.0.
+`lean projects/charter/audit/Provenance.lean` exits successfully with Lean 4.34.0.
 
 The finite synthetic graph separates a common Bitcoin transaction ancestor from an authenticated issuance output. The fee descendant shares Genesis and superficial metadata with a legitimate token. The merge candidate consumes the transferred output and the fee descendant. `AssetOrigin.transition` requires **every** listed measured parent to have provenance. Lean checks that the fee descendant has no asset origin and that a merge with that parent cannot have an asset origin. The model covers abstract ancestry and asset provenance. P2PKH signatures, Script execution, chain inclusion, conservation, freeze/burn, reserve solvency and source-chain finality are outside this model.
 

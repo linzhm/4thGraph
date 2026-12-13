@@ -104,9 +104,9 @@
 从仓库根目录，在含项目 chain-gang 的 Python 环境执行以下命令，可从保存的区块头、交易及 Merkle 路径重放九笔 BSV 动作。归档的参数、证明和交易均为隔离测试材料。
 
 ```sh
-export PYTHONPATH=.:projects/spv-token:projects/groth16/reference:projects/spv-token/reference:projects/spv-token/recursion
-../cctp-test-tools/venv/bin/python projects/spv-token/recursion/run_prepared_lifecycle_regtest.py \
-  --out projects/spv-token/fixtures/two-slot-lifecycle-regtest --replay
+export PYTHONPATH=.:projects/charter:projects/groth16/reference:projects/charter/reference:projects/charter/recursion
+../cctp-test-tools/venv/bin/python projects/charter/recursion/run_prepared_lifecycle_regtest.py \
+  --out projects/charter/fixtures/two-slot-lifecycle-regtest --replay
 ```
 
 本次九笔均通过两个确认的原始证据回放。另运行收款、结算绑定、金额、账本、入金观察和释放适配器等 52 个相关测试，51 个通过，含本地 Anvil 的储备测试。一个需要专用运行中 BSV 铸造 regtest 连接的历史集成测试按条件跳过。本次对 BSV 生命周期的证据为归档回放，新增布局的完整出证、重新挖块和公开广播尚待验收。

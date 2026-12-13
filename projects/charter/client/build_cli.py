@@ -11,7 +11,7 @@ import sys
 from zipfile import Path as ArchivePath
 
 archive = Path(sys.argv[0]).resolve()
-project = "projects/spv-token/"
+project = "projects/charter/"
 sys.path[:0] = [str(archive / path) for path in (
     project + "client", "", project + "reference", project + "recursion",
     "projects/groth16/reference",
@@ -21,13 +21,13 @@ raise SystemExit(main(ArchivePath(archive, project)))
 """
 
 MODULE_DIRS = (
-    "projects/spv-token/client",
-    "projects/spv-token/reference",
-    "projects/spv-token/recursion",
+    "projects/charter/client",
+    "projects/charter/reference",
+    "projects/charter/recursion",
     "projects/groth16/reference",
     "shared",
 )
-DEMO_DIR = "projects/spv-token/fixtures/two-slot-lifecycle-regtest"
+DEMO_DIR = "projects/charter/fixtures/two-slot-lifecycle-regtest"
 
 
 def member(archive, name, data):

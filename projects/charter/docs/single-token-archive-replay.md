@@ -5,8 +5,8 @@ This **archive-only candidate** is based on `spv-token/develop` `0c5e928f4519418
 `reference/replay_single_archive.py` verifies the archive hashes, pinned recipient tip, existing regtest header and Merkle inclusion checks, actual ordered parent txid/vout and temporal order, both exact payment txids and sizes, and uses the already present `shared.chain_gang` adapter to execute all three inputs against actual archived parent scripts. It requires pinned chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6`. It checks Script on historical bytes: it does not independently validate the application's creation policy, current unspentness, newly compiled Forth, or an actual new node run.
 
 ```sh
-export PYTHONPATH=.:projects/spv-token/reference:projects/spv-token/recursion:projects/groth16/reference
-python3 projects/spv-token/reference/replay_single_archive.py
+export PYTHONPATH=.:projects/charter/reference:projects/charter/recursion:projects/groth16/reference
+python3 projects/charter/reference/replay_single_archive.py
 python3 -m unittest -v test_single_archive_replay
 ```
 
