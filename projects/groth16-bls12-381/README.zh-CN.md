@@ -6,7 +6,7 @@
 
 ## 开发入口
 
-从模块化 Forth 编译 BLS12-381 Groth16 验证器，复现 Genesis 和 Chronicle 的验证锁、见证及入金花费。
+从模块化 Forth 编译 BLS12-381 Groth16 验证器，复现 Genesis 和 Chronicle 的验证锁、见证及入金花费。四输入测试包通过 ABI v1 WASM 组装两笔供离线回放的花费。
 
 [算法与执行](#算法与执行) · [复现方法](#复现方法) · [实测数据](versions/v0.13.0/measurements.json)
 
@@ -71,6 +71,8 @@ REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile raised -- \
 ```
 
 当前锁定计划在输出产物前校验 Forth 模块摘要、锁脚本和两份见证。入金回放将有效花费打包入块，并拒绝互换公开声明和 G1 点不在子群内的用例。[验证与复现指南](docs/verification.zh-CN.md) · [nChain 与 sCrypt 对照](docs/verification.zh-CN.md#nchain-与-scrypt-对照)
+
+四输入 Chronicle 测试包沿用同一固定验证密钥下对应不同公开声明的两份归档证明。WASM 构建并识别同一锁定脚本，准备两笔花费并组装见证。固定版本的 chain-gang 接受两笔完整的合成花费，并拒绝错配的公开声明。[四输入 WASM 回放](docs/four-input-package.md)
 
 ### 可信设置与电路规模
 

@@ -1,0 +1,73 @@
+{
+  "admission": "not_run",
+  "after": {
+    "height": 0,
+    "mempool": [],
+    "peers": 0
+  },
+  "before": {
+    "height": 0,
+    "mempool": [],
+    "peers": 0
+  },
+  "cases": {
+    "case-1": {
+      "expected": "accepted",
+      "node": {
+        "description": "Verification of this script was aborted after 4ms.",
+        "flags": 3997710,
+        "result": "timeout"
+      },
+      "request": {
+        "bytes": 567611,
+        "file": "case-1.spend.json",
+        "sha256": "60898a6aece07098c9a8163d27983286f9ca3b17e3684525bcc5467c7d85f6b6"
+      },
+      "rpc_subprocess_wall_ms": 277.383,
+      "verdict": "undecided"
+    },
+    "case-2": {
+      "expected": "accepted",
+      "node": {
+        "description": "Verification of this script was aborted after 3ms.",
+        "flags": 3997710,
+        "result": "timeout"
+      },
+      "request": {
+        "bytes": 567611,
+        "file": "case-2.spend.json",
+        "sha256": "e96c0e6a0e34c7ad6b4c2075176f388f518665b63831d9059af57e98f619fe03"
+      },
+      "rpc_subprocess_wall_ms": 260.249,
+      "verdict": "undecided"
+    },
+    "crossed-statement": {
+      "expected": "rejected",
+      "node": {
+        "description": "Verification of this script was aborted after 3ms.",
+        "flags": 3997710,
+        "result": "timeout"
+      },
+      "request": {
+        "bytes": 567611,
+        "file": "crossed-statement.spend.json",
+        "sha256": "eb017f2ae5596a8fe804ee983bb2081a5b1e9efe9b4e0b97c055b27ff632cf9e"
+      },
+      "rpc_subprocess_wall_ms": 207.708,
+      "verdict": "undecided"
+    }
+  },
+  "chain": "regtest",
+  "flags": 3997710,
+  "image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+  "mining": "not_run",
+  "policy": {
+    "maxnonstdtxvalidationduration": 1000,
+    "maxscriptsizepolicy": 500000,
+    "maxstdtxvalidationduration": 3,
+    "maxtxsizepolicy": 10000000,
+    "validationclockcpu": true
+  },
+  "rpc_timeout": "default",
+  "version": 101020300
+}

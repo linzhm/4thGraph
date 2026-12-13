@@ -6,7 +6,7 @@
 
 ## Developer resources
 
-Compile a modular BLS12-381 Groth16 verifier from Forth and reproduce pinned Genesis and Chronicle locks and witnesses.
+Compile a modular BLS12-381 Groth16 verifier from Forth and reproduce pinned Genesis and Chronicle locks and witnesses. The four-input test package assembles two offline replay spends through ABI v1 WASM.
 
 [Algorithm and execution](#algorithm-and-execution) · [Reproduce the checks](#reproduce-the-checks) · [Measurements data](versions/v0.13.0/measurements.json)
 
@@ -71,6 +71,8 @@ REGTEST_CHRONICLE_HEIGHT=1000 bash tools/verify_node.sh --profile raised -- \
 ```
 
 The current pinned plan checks the Forth module hashes, lock bytes and both witnesses before writing artifacts. The funded replay mines both valid spends and rejects swapped statements and G1 points outside the subgroup. [Verification guide](docs/verification.en.md) · [nChain and sCrypt comparison](docs/verification.en.md#nchain-and-scrypt-comparison)
+
+The four-input Chronicle test package uses two archived proofs for different public statements under one pinned key. WASM constructs and recognizes the same lock, prepares both spends and assembles their witnesses. Pinned chain-gang accepts both complete synthetic spends and rejects the crossed statement. [Four-input WASM replay](docs/four-input-package.md)
 
 ### Trusted setup and circuit size
 

@@ -1,0 +1,328 @@
+{
+  "node_version": "1.2.3",
+  "applicable_era_execution": "blocked_missing_chain_context",
+  "default_mempool_admission": "blocked_missing_funded_prevout",
+  "block_inclusion": "not_run",
+  "read_only_verifyscript": {
+    "actual_tip_height": 0,
+    "per_script_budget_ms": 3,
+    "total_rpc_budget_ms": 100,
+    "cases": [
+      {
+        "mode": "actual_empty_tip",
+        "proof": "square",
+        "proof_public": 9,
+        "lock_public": 9,
+        "matching": true,
+        "spend_txid": "89d42aaf5e1472fe19a5e7519fe0a5b908e37fc005c1d73a12f5a4ca786b7155",
+        "verdict": {
+          "result": "error",
+          "description": "Push value size limit exceeded",
+          "flags": 81930
+        }
+      },
+      {
+        "mode": "actual_empty_tip",
+        "proof": "square-alternate",
+        "proof_public": 9,
+        "lock_public": 9,
+        "matching": true,
+        "spend_txid": "3c1570a92a4942b52a444a0efe4beac2eedd3436fda45534e8e949371cbc9a41",
+        "verdict": {
+          "result": "error",
+          "description": "Push value size limit exceeded",
+          "flags": 81930
+        }
+      },
+      {
+        "mode": "actual_empty_tip",
+        "proof": "square-sixteen",
+        "proof_public": 16,
+        "lock_public": 16,
+        "matching": true,
+        "spend_txid": "826405c4468af0ae65167d057392926060df5536d9c32788048a7b9ad72eb8db",
+        "verdict": {
+          "result": "error",
+          "description": "Push value size limit exceeded",
+          "flags": 81930
+        }
+      },
+      {
+        "mode": "explicit_Genesis",
+        "proof": "square",
+        "proof_public": 9,
+        "lock_public": 9,
+        "matching": true,
+        "spend_txid": "89d42aaf5e1472fe19a5e7519fe0a5b908e37fc005c1d73a12f5a4ca786b7155",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 868395
+        }
+      },
+      {
+        "mode": "explicit_Genesis",
+        "proof": "square",
+        "proof_public": 9,
+        "lock_public": 16,
+        "matching": false,
+        "spend_txid": "eded1bf03ad544ef0779671f40952d6751be1a7554f3ded62913ff9da9ada921",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 868395
+        }
+      },
+      {
+        "mode": "explicit_Genesis",
+        "proof": "square-alternate",
+        "proof_public": 9,
+        "lock_public": 9,
+        "matching": true,
+        "spend_txid": "3c1570a92a4942b52a444a0efe4beac2eedd3436fda45534e8e949371cbc9a41",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 868395
+        }
+      },
+      {
+        "mode": "explicit_Genesis",
+        "proof": "square-alternate",
+        "proof_public": 9,
+        "lock_public": 16,
+        "matching": false,
+        "spend_txid": "9073d8bd40ac25121e40d19b24ae56eac7f51ba4751b1f6bf447c5c59c20d356",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 868395
+        }
+      },
+      {
+        "mode": "explicit_Genesis",
+        "proof": "square-sixteen",
+        "proof_public": 16,
+        "lock_public": 9,
+        "matching": false,
+        "spend_txid": "fb7774f82998ee741573d01d83850dc5dda6525e48ee40cc726523482077f55f",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 868395
+        }
+      },
+      {
+        "mode": "explicit_Genesis",
+        "proof": "square-sixteen",
+        "proof_public": 16,
+        "lock_public": 16,
+        "matching": true,
+        "spend_txid": "826405c4468af0ae65167d057392926060df5536d9c32788048a7b9ad72eb8db",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 868395
+        }
+      },
+      {
+        "mode": "explicit_Chronicle",
+        "proof": "square",
+        "proof_public": 9,
+        "lock_public": 9,
+        "matching": true,
+        "spend_txid": "89d42aaf5e1472fe19a5e7519fe0a5b908e37fc005c1d73a12f5a4ca786b7155",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 4014123
+        }
+      },
+      {
+        "mode": "explicit_Chronicle",
+        "proof": "square",
+        "proof_public": 9,
+        "lock_public": 16,
+        "matching": false,
+        "spend_txid": "eded1bf03ad544ef0779671f40952d6751be1a7554f3ded62913ff9da9ada921",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 4014123
+        }
+      },
+      {
+        "mode": "explicit_Chronicle",
+        "proof": "square-alternate",
+        "proof_public": 9,
+        "lock_public": 9,
+        "matching": true,
+        "spend_txid": "3c1570a92a4942b52a444a0efe4beac2eedd3436fda45534e8e949371cbc9a41",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 4014123
+        }
+      },
+      {
+        "mode": "explicit_Chronicle",
+        "proof": "square-alternate",
+        "proof_public": 9,
+        "lock_public": 16,
+        "matching": false,
+        "spend_txid": "9073d8bd40ac25121e40d19b24ae56eac7f51ba4751b1f6bf447c5c59c20d356",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 4014123
+        }
+      },
+      {
+        "mode": "explicit_Chronicle",
+        "proof": "square-sixteen",
+        "proof_public": 16,
+        "lock_public": 9,
+        "matching": false,
+        "spend_txid": "fb7774f82998ee741573d01d83850dc5dda6525e48ee40cc726523482077f55f",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 4014123
+        }
+      },
+      {
+        "mode": "explicit_Chronicle",
+        "proof": "square-sixteen",
+        "proof_public": 16,
+        "lock_public": 16,
+        "matching": true,
+        "spend_txid": "826405c4468af0ae65167d057392926060df5536d9c32788048a7b9ad72eb8db",
+        "verdict": {
+          "result": "timeout",
+          "description": "Verification of this script was aborted after 3ms.",
+          "flags": 4014123
+        }
+      }
+    ]
+  },
+  "empty_regtest_admission_diagnostic": {
+    "image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+    "scope": "empty-regtest missing-prevout diagnostic only",
+    "cases": [
+      {
+        "fixture": "square",
+        "public": 9,
+        "parent_txid": "7ae34786e091df77e0b165c763de7889805a233556d66246f9b74f416ab4910b",
+        "spend_txid": "89d42aaf5e1472fe19a5e7519fe0a5b908e37fc005c1d73a12f5a4ca786b7155",
+        "spend_bytes": 1218,
+        "gettxout": {
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "sendrawtransaction": {
+          "exit_code": 25,
+          "stdout": "",
+          "stderr": "error code: -25\nerror message:\nMissing inputs"
+        },
+        "in_mempool": false
+      },
+      {
+        "fixture": "square-alternate",
+        "public": 9,
+        "parent_txid": "7ae34786e091df77e0b165c763de7889805a233556d66246f9b74f416ab4910b",
+        "spend_txid": "3c1570a92a4942b52a444a0efe4beac2eedd3436fda45534e8e949371cbc9a41",
+        "spend_bytes": 1218,
+        "gettxout": {
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "sendrawtransaction": {
+          "exit_code": 25,
+          "stdout": "",
+          "stderr": "error code: -25\nerror message:\nMissing inputs"
+        },
+        "in_mempool": false
+      },
+      {
+        "fixture": "square-sixteen",
+        "public": 16,
+        "parent_txid": "e8c5e3bcc95271eafc48a6f8a6d8f0bb5c012e01caad37bf65914b1ca4c54236",
+        "spend_txid": "826405c4468af0ae65167d057392926060df5536d9c32788048a7b9ad72eb8db",
+        "spend_bytes": 1218,
+        "gettxout": {
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": ""
+        },
+        "sendrawtransaction": {
+          "exit_code": 25,
+          "stdout": "",
+          "stderr": "error code: -25\nerror message:\nMissing inputs"
+        },
+        "in_mempool": false
+      }
+    ],
+    "isolation": {
+      "networks": [],
+      "publishedPorts": [],
+      "mounts": []
+    },
+    "node_before": {
+      "version": 101020300,
+      "subversion": "/Bitcoin SV:1.2.3/",
+      "connections": 0
+    },
+    "chain_before": {
+      "chain": "regtest",
+      "blocks": 0,
+      "headers": 0,
+      "bestblockhash": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206"
+    },
+    "settings": {
+      "maxscriptsizepolicy": 500000,
+      "maxstdtxvalidationduration": 3,
+      "maxnonstdtxvalidationduration": 1000,
+      "maxtxsizepolicy": 10000000,
+      "maxstackmemoryusagepolicy": 100000000,
+      "validationclockcpu": true,
+      "acceptnonstdoutputs": true
+    },
+    "mempool_before": [],
+    "help_testmempoolaccept": {
+      "exit_code": 0,
+      "stdout": "help: unknown command: testmempoolaccept",
+      "stderr": ""
+    },
+    "default_source": "single sequential sendrawtransaction using default RPC arguments",
+    "mempool_after": [],
+    "chain_after": {
+      "chain": "regtest",
+      "blocks": 0,
+      "headers": 0,
+      "bestblockhash": "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206"
+    },
+    "node_after": {
+      "version": 101020300,
+      "subversion": "/Bitcoin SV:1.2.3/",
+      "connections": 0
+    },
+    "startup_required": {
+      "excessiveblocksize": 2000000,
+      "maxstackmemoryusageconsensus": 100000000,
+      "minminingtxfee": "0.000005"
+    },
+    "local_snapshot_scan": {
+      "records_scanned": 63,
+      "non_regtest_files": 0,
+      "archives_without_block_members": 4,
+      "distinct_headers": 5121,
+      "unconnected_headers": 0,
+      "max_connected_header_height": 409
+    },
+    "standardness_verdict": "unobserved",
+    "rpc_initial_priority_from_source": "normal",
+    "single_submission_validation_timed_from_source": false
+  }
+}

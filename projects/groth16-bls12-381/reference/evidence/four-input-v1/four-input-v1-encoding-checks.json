@@ -1,0 +1,49 @@
+{
+  "archived_positive_replay": "reused",
+  "baseline_receipt_sha256": "b11f367c39a36f1d1190360b507d89fa15112ed5caf0a7071ec83ea58c729e8f",
+  "five_input_wasm": "not_run",
+  "fresh_proving": "not_run",
+  "host_scalar_codec": {
+    "fr_max": "accepted",
+    "le128_overflow_short_and_surplus_vectors": "rejected",
+    "le128_zero_and_max": "accepted",
+    "negative_leading_zero_and_fr_modulus": "rejected"
+  },
+  "node_verifyscript_and_mining": "not_run",
+  "package_manifest_sha256": "17a1eae6b42c68ea4d4e0d47a5a2af402c7447b16116cf07498c3a7eea159d2d",
+  "reordered_public_inputs": {
+    "activation_height": 2,
+    "diagnostic": "Error evaluating the script `OP_VERIFY failed`",
+    "engine": {
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+      "name": "chain-gang",
+      "version": "0.13.2"
+    },
+    "parent_txids": [
+      "bc5ef7a5b2c963e68761247c63a1781eea95c8adff59b8c32bb1fffa412f26d0"
+    ],
+    "replay_ms": 175.218,
+    "request": {
+      "bytes": 567605,
+      "file": "reordered-public-inputs.spend.json",
+      "sha256": "f810b350fede9a925d7da3cccdfef3528bdcdc6a51926c4a0e793123d047cf42"
+    },
+    "schema": "4thgraph.spend-validation/1",
+    "scope": "input-scripts-at-supplied-heights",
+    "spend_height": 4,
+    "status": "rejected",
+    "txid": "4e2c75d10c56c4f1abb56214b9a671c3e0619a2c9be1962840def7a3a2584249",
+    "utxo_heights": [
+      3
+    ]
+  },
+  "round_trips": {
+    "case-1": "byte-identical",
+    "case-2": "byte-identical"
+  },
+  "script_builder_wrong_vk_pin": "rejected",
+  "template": "groth16-bls12-381-four-input-cofactor-test-v1@d6e32da292ee4254e482cf57b727cff3149fcb692e223f9027963d77fafca54d",
+  "verification_key_sha256": "f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40",
+  "wasm_surplus_public_slot": "InvalidWitnessEncoding",
+  "wasm_wrong_template": "UnknownTemplate"
+}

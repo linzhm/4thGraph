@@ -1,4 +1,4 @@
-//! Generate and natively verify the two fixed Fibonacci AIR proof profiles.
+//! Generate and natively verify fixed-shape SHA-256 FRI proof profiles.
 
 use std::{env, fs, path::Path};
 
@@ -126,11 +126,24 @@ impl<F: PrimeField64> GrindingChallenger for Transcript<F> {
     }
 }
 
-struct Fibonacci {
-    shifted_trace: bool,
+#[derive(Clone, Copy)]
+enum FixtureAir {
+    Fibonacci { shifted_trace: bool },
+    RunningSum,
 }
 
-impl<F> BaseAir<F> for Fibonacci {
+impl FixtureAir {
+    fn shifted_trace(self) -> bool {
+        matches!(
+            self,
+            Self::Fibonacci {
+                shifted_trace: true
+            }
+        )
+    }
+}
+
+impl<F> BaseAir<F> for FixtureAir {
     fn width(&self) -> usize {
         2
     }
@@ -142,20 +155,24 @@ impl<F> BaseAir<F> for Fibonacci {
     }
 }
 
-impl<AB: AirBuilder> Air<AB> for Fibonacci {
+impl<AB: AirBuilder> Air<AB> for FixtureAir {
     fn eval(&self, builder: &mut AB) {
         let main = builder.main();
         let local = main.current_slice();
         let next = main.next_slice();
         let [a, b, last] = builder.public_values().try_into().unwrap();
 
-        let offset = AB::Expr::from_bool(self.shifted_trace);
+        let offset = AB::Expr::from_bool(self.shifted_trace());
         let mut first = builder.when_first_row();
         first.assert_eq(local[0], a);
         first.assert_eq(local[1] - offset.clone(), b);
 
         let mut transition = builder.when_transition();
-        transition.assert_eq(local[1] - offset.clone(), next[0]);
+        let next_left = match self {
+            Self::Fibonacci { .. } => local[1] - offset.clone(),
+            Self::RunningSum => local[0].into(),
+        };
+        transition.assert_eq(next_left, next[0]);
         transition.assert_eq(local[0] + local[1], next[1]);
 
         builder.when_last_row().assert_eq(local[1] - offset, last);
@@ -231,10 +248,10 @@ fn generate<F: PrimeField64 + TwoAdicField + BinomiallyExtendable<D>, const D: u
     a: u64,
     b: u64,
     output: &Path,
-    shifted_trace: bool,
+    air: FixtureAir,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if a >= F::ORDER_U64 || b >= F::ORDER_U64 {
-        return Err("seeds must be canonical field elements".into());
+        return Err("public inputs must be canonical field elements".into());
     }
     let mmcs = BaseMmcs::new(LeafHash, NodeHash, 0);
     let fri = FriParameters {
@@ -252,32 +269,39 @@ fn generate<F: PrimeField64 + TwoAdicField + BinomiallyExtendable<D>, const D: u
     );
     let mut left = F::from_u64(a);
     let mut right = F::from_u64(b);
+    let shifted_trace = air.shifted_trace();
     let offset = F::from_bool(shifted_trace);
     let mut trace = Vec::new();
     for _ in 0..1 << LOG_TRACE {
         trace.extend([left, right + offset]);
-        (left, right) = (right, left + right);
+        (left, right) = match air {
+            FixtureAir::Fibonacci { .. } => (right, left + right),
+            FixtureAir::RunningSum => (left, left + right),
+        };
     }
     let last = *trace.last().unwrap() - offset;
     let public = [F::from_u64(a), F::from_u64(b), last];
-    let air = Fibonacci { shifted_trace };
     let proof = prove(&config, &air, RowMajorMatrix::new(trace, 2), &public);
     verify(&config, &air, &proof, &public)?;
-    let standard_air = Fibonacci {
-        shifted_trace: false,
-    };
     if shifted_trace {
         // The PCS and transcript are valid for the exact same public values.
         // The standard verifier may reject this control only at the AIR check.
         if !matches!(
-            verify(&config, &standard_air, &proof, &public),
+            verify(
+                &config,
+                &FixtureAir::Fibonacci {
+                    shifted_trace: false
+                },
+                &proof,
+                &public,
+            ),
             Err(p3_uni_stark::VerificationError::OodEvaluationMismatch { .. })
         ) {
             return Err("shifted AIR control did not reach the native quotient check".into());
         }
     } else {
         let wrong = [public[0], public[1], last + F::ONE];
-        if verify(&config, &standard_air, &proof, &wrong).is_ok() {
+        if verify(&config, &air, &proof, &wrong).is_ok() {
             return Err("native verifier accepted an altered public result".into());
         }
     }
@@ -293,24 +317,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         rest => (rest, false),
     };
     let [profile, a, b, output] = positionals else {
-        return Err("usage: fourthgraph-stark-prover [--test-shifted-air] {babybear|goldilocks} SEED_A SEED_B OUTPUT".into());
+        return Err("usage: fourthgraph-stark-prover [--test-shifted-air] {babybear|goldilocks|goldilocks-running-sum} INPUT_0 INPUT_1 OUTPUT".into());
     };
     let (a, b, output) = (a.parse()?, b.parse()?, Path::new(output));
+    let fibonacci = FixtureAir::Fibonacci { shifted_trace };
     match profile.as_str() {
         "babybear" => generate::<BabyBear, 4>(
             b"4thgraph/fibonacci-stark/v1/babybear",
             a,
             b,
             output,
-            shifted_trace,
+            fibonacci,
         ),
         "goldilocks" => generate::<Goldilocks, 2>(
             b"4thgraph/fibonacci-stark/v1/goldilocks",
             a,
             b,
             output,
-            shifted_trace,
+            fibonacci,
         ),
+        "goldilocks-running-sum" if !shifted_trace => generate::<Goldilocks, 2>(
+            b"4thgraph/running-sum-stark/v1/goldilocks",
+            a,
+            b,
+            output,
+            FixtureAir::RunningSum,
+        ),
+        "goldilocks-running-sum" => {
+            Err("--test-shifted-air is only available for Fibonacci".into())
+        }
         _ => Err("unknown proof profile".into()),
     }
 }

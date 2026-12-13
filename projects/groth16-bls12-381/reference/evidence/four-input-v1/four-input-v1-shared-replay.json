@@ -1,0 +1,125 @@
+{
+  "active_0_14_0_extension_matches_wheel": true,
+  "cases": {
+    "case-1": {
+      "engine_results": {
+        "0.13.2": {
+          "diagnostic": null,
+          "status": "accepted",
+          "validate_spend_subprocess_wall_ms": 200.983
+        },
+        "0.14.0": {
+          "diagnostic": null,
+          "status": "accepted",
+          "validate_spend_subprocess_wall_ms": 175.173
+        }
+      },
+      "fee_satoshis": 690,
+      "lock_bytes": 282273,
+      "parent_bytes": 282337,
+      "request": {
+        "bytes": 567611,
+        "file": "case-1.spend.json",
+        "sha256": "60898a6aece07098c9a8163d27983286f9ca3b17e3684525bcc5467c7d85f6b6"
+      },
+      "spend_bytes": 1379,
+      "stack_peak": {
+        "alt_items": 2,
+        "combined_payload_bytes": 35871,
+        "main_items": 610,
+        "source": "development evaluator; native CHECKSIG modeled as true"
+      },
+      "txid": "6cf731fb4c7af10dbfa0f23ad1e8387f3fe62c53dbcdfbca0f2daa8d16d03490",
+      "unlock_bytes": 1316,
+      "wasm_witness": "byte-identical"
+    },
+    "case-2": {
+      "engine_results": {
+        "0.13.2": {
+          "diagnostic": null,
+          "status": "accepted",
+          "validate_spend_subprocess_wall_ms": 188.144
+        },
+        "0.14.0": {
+          "diagnostic": null,
+          "status": "accepted",
+          "validate_spend_subprocess_wall_ms": 177.167
+        }
+      },
+      "fee_satoshis": 690,
+      "lock_bytes": 282273,
+      "parent_bytes": 282337,
+      "request": {
+        "bytes": 567611,
+        "file": "case-2.spend.json",
+        "sha256": "e96c0e6a0e34c7ad6b4c2075176f388f518665b63831d9059af57e98f619fe03"
+      },
+      "spend_bytes": 1379,
+      "stack_peak": {
+        "alt_items": 2,
+        "combined_payload_bytes": 35891,
+        "main_items": 610,
+        "source": "development evaluator; native CHECKSIG modeled as true"
+      },
+      "txid": "80448127afe162d0041aab29f4d70268903ed0de542dd79a8aaca151d602b471",
+      "unlock_bytes": 1316,
+      "wasm_witness": "byte-identical"
+    },
+    "crossed-statement": {
+      "engine_results": {
+        "0.13.2": {
+          "diagnostic": "Error evaluating the script `OP_VERIFY failed`",
+          "status": "rejected",
+          "validate_spend_subprocess_wall_ms": 183.836
+        },
+        "0.14.0": {
+          "diagnostic": "Error evaluating the script `OP_VERIFY failed`",
+          "status": "rejected",
+          "validate_spend_subprocess_wall_ms": 174.503
+        }
+      },
+      "fee_satoshis": 690,
+      "lock_bytes": 282273,
+      "parent_bytes": 282337,
+      "request": {
+        "bytes": 567611,
+        "file": "crossed-statement.spend.json",
+        "sha256": "eb017f2ae5596a8fe804ee983bb2081a5b1e9efe9b4e0b97c055b27ff632cf9e"
+      },
+      "spend_bytes": 1379,
+      "stack_peak": null,
+      "txid": "4e44f5c84153f4639619c4444a41ae90d89d12025b2dbc07da688af4937249ff",
+      "unlock_bytes": 1316,
+      "wasm_witness": "byte-identical"
+    }
+  },
+  "chain_gang_cargo_lock_sha256": "b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83",
+  "context": {
+    "activation_height": 119,
+    "spend_height": 121,
+    "utxo_heights": [
+      120
+    ]
+  },
+  "engines": [
+    {
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+      "version": "0.13.2"
+    },
+    {
+      "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+      "version": "0.14.0"
+    }
+  ],
+  "fresh_proving": "not_run",
+  "lock_sha256": "50bb526714dc2df0f9f3316cfd8e70bdb387a36d140eca0169e1765cfd4e7adf",
+  "node": "not_run",
+  "package_manifest_sha256": "17a1eae6b42c68ea4d4e0d47a5a2af402c7447b16116cf07498c3a7eea159d2d",
+  "same_request_bytes_across_engines": true,
+  "script_era": "Chronicle",
+  "shared_commit": "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1",
+  "shared_default_activation_height": 200,
+  "source_fixture_scope": "archived four-input proofs; complete synthetic input scripts at supplied heights",
+  "verification_key_sha256": "f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40",
+  "wheel_0_14_0_sha256": "4c276c56a2fe09377c90d419ab04f5f946afeb43860fa318925cceeaf30c7c0e"
+}

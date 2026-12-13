@@ -41,3 +41,5 @@ bash tools/verify_node.sh --profile long-script -- python projects/goldilocks-st
 ## 开发和钱包接入
 
 用 Python 的 `generate` 根据公开输入输出完整 `verifier.fth`，可独立交给 `4thgraph script-build` 编译。`compare` 用同一见证复放四种编译方案。 [Forth 构建与编译选项](docs/spec.zh-CN.md#生成与编译-forth)
+
+`running-sum` AIR 以 `[step, initial, result]` 为公开声明，在 Goldilocks 域上核验 15 次加法。 [开发配置与离线复放](docs/spec.zh-CN.md#定长累加-air)
