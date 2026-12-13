@@ -167,33 +167,6 @@ matrix boundaries --fixtures "$out" --packages "$out/abi" \
   --approved-wrap-sha256 "$APPROVED_WRAP_SHA256" > "$out/matrix-boundaries.json"
 ```
 
-### Shared verifier fixture
-
-The shared matrix uses Chain-gang 0.14.0 at exact commit `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. The tracked [Cargo lockfile](../../../tools/chain-gang/0.14.0/Cargo.lock) records the dependency resolution of the build used for replay. Its SHA-256 is `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`. The recorded arm64 wheel's SHA-256 is `4c276c56a2fe09377c90d419ab04f5f946afeb43860fa318925cceeaf30c7c0e`. Each replay checks the installed package version and Git provenance. [Source commit](https://github.com/linzhm/chain-gang/commit/a984c80ccdf40d7c33a3323725d22dec6f1c261f) · [Python VCS pin](../../../tools/requirements-verifier-replay.txt)
-
-Use the proof and approved ABI directories built above. Run in a dependency cache prepared from the tracked Python pin. The matrix writes four `4thgraph.spend-request/1` files for `validate-spend` and prints a summary with their SHA-256 values and individual `4thgraph.spend-validation/1` receipts.
-
-```sh
-export PYTHONPATH=src:.
-out=workspace/running-sum
-replay_python() {
-  uv run --offline --no-project --python 3.14 --with-requirements tools/requirements-verifier-replay.txt python "$@"
-}
-replay_python projects/goldilocks-stark-verifier/reference/running_sum_matrix.py shared \
-  --fixtures "$out" --packages "$out/abi" \
-  --approved-ordinary-sha256 "$APPROVED_ORDINARY_SHA256" \
-  --approved-wrap-sha256 "$APPROVED_WRAP_SHA256" \
-  --output "$out/shared" > "$out/shared-receipt.json"
-replay_python -m fourthgraph.cli validate-spend \
-  --engine-commit a984c80ccdf40d7c33a3323725d22dec6f1c261f "$out/shared/ordinary-with-ordinary.json"
-```
-
-Other verifier projects can call `synthetic_spend(lock, max_unlock_bytes=...)` with the largest complete witness size of their paired cases, assemble their witness into input 0, and call `replay_request(parent, spend)`. The template uses version 2, a single input and output in each transaction, a 2,000,000 sat synthetic prevout at vout 0, and a fee of 500 sat per decimal kB rounded up for the largest assembled spend in the group. The created output uses `OP_1`. The supplied heights are 120 and 121 with Chronicle at 200. The parent input is a synthetic reference. The fixture tests complete input Script at the supplied heights. [Shared transaction template](../../../src/fourthgraph/benchmark/verifier_fixture.py)
-
-Goldilocks reproduced the ordered public inputs, exact locks and witnesses through ABI v1 and verified all four assembly receipts. Both encoding round-trips passed. 4thGraph Script and Chain-gang accepted both matching spends and rejected both exchanges of valid witnesses. The two locks were 137,670 and 137,678 bytes, each unlock was 73,013 bytes, each complete spend was 73,078 bytes, and the fee was 36,539 sat. The receipt records parent bytes, local matching stack peaks, and subprocess wall time. Non-affine ABI and Node admission remain outside this matrix.
-
-The generated Script lock SHA-256 values are `29240371b41e8be2b26216d6b16142cba6794d32412b62831ef1c189d12f9a63` for `ordinary/lock.bin` and `bc1c3062cb48c67dda5c43713c0ae19003219b22c6b773ecb945aac71883a951` for `wrap/lock.bin`. Both paths are relative to the fixture directory.
-
 ### Existing lowering passes
 
 Compare the same pinned proof bytes and public inputs under 4thGraph 0.2.7. The tested sequence starts with the ordered scheduler and direct query-point arithmetic in `baseline`. `schedule` adds compact scheduling alone. `lookup` adds the packed query-point table to `schedule`. `affine` adds affine weighting of PCS opening differences to `lookup`. Independent lookup-only and affine-only configurations were outside this matrix. The existing package retained the full `affine` combination for its smaller lock and lower main-stack item count. The other plans serve as equivalence controls. The comparison uses single wall-clock samples from the local evaluator, with the earlier `affine` receipts reused. Payload bytes include the packet on the stack.
@@ -283,15 +256,4 @@ for file in ordinary-input.json wrap-input.json; do
 done
 ```
 
-### Funded default-regtest plan
-
-The tracked repository and this project's workspace contain synthetic transaction receipts and headers. None supplies an importable chain and funded outputs for these two locks. The current fixture parents both spend a placeholder. A separate read-only `OP_1` metadata probe in the cached 1.2.3 image measured the default output-era flag transitions at Genesis height 10,000 and Chronicle height 15,000. The fixture's supplied 120/121 heights belong to its offline profile. The probe ran at tip 0 with zero peers.
-
-The following funded run requires authorization for synthetic regtest mining and test funding.
-
-1. Start the existing fresh container above with loopback RPC, zero peers, its own cookie, the existing required startup values, and `-disablewallet`. Check version, chain, empty tip and peers, and save `getsettings` and the relay fee. For walletless `generatetoaddress`, derive the test address with `regtest_address(native_coin("goldilocks-449-regtest", 0).output.script[3:23])`.
-2. Generate 9,999 blocks at most, in nine batches of 1,000 and one batch of 999. Confirm each result against the count and best hash. Extract the actual block-1 coinbase using `getblockhash 1` and `getblock <hash> 0`, then find the matching P2PKH output and check maturity and its amount with `gettxout`. Sign one funding transaction locally with the deterministic benchmark signer and ForkID ALL (`0x41`). Create two 2,000,000 sat outputs at vouts 0 and 1 with the exact approved Goldilocks locks. Send change to the same test P2PKH after reserving 500,000 sat for funding, and check the fee against the node's unchanged policy.
-3. Submit the funding transaction to that instance with the single-argument `sendrawtransaction` call. Require its txid and mempool membership before generating block 10,000. Require the block to contain the funding transaction and both outputs to be confirmed and unspent. Compare each node-reported amount and script byte-for-byte with the new ABI prevout. Stop on any failed precondition.
-4. Prepare fresh ABI requests for the two new outpoints and rebuild the spends for prospective height 10,001 with the same packets and exactly matching locks and witnesses. Pay the fee from each synthetic output and use the test P2PKH destination. Submit each through the ordinary one-argument RPC. Record the raw reply, actual priority when observable, mempool membership and full serialized size. If inclusion is separately authorized and both spends enter the pool, request one final block and require both txids in it. The chain cap is 10,000 blocks through admission and 10,001 including the optional inclusion check.
-
-The two native proofs, canonical unsigned verifier witnesses, lock bytes, and ordered public statements remain reproducible. The new funding input, output amounts, funding txid and vouts, candidate payments, ABI preparations and replay txids are specific to the funded fixture. Live Script, default admission, and inclusion are still pending for these two spends. [Walletless block generation](../../namespace/reference/verify_direct_fixed_delivery_node.py) · [Coinbase extraction](../../namespace/reference/verify_direct_fixed_auction_matrix.py) · [Deterministic funding signer](../../../src/fourthgraph/benchmark/cases.py)
+Completing admission requires an authorized synthetic chain snapshot in the intended era with spendable prevouts for the two tested locks. A candidate built from those real synthetic prevouts must meet the unchanged fee policy. The existing parent and spend files remain fixtures for read-only input replay.

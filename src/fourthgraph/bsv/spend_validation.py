@@ -1,7 +1,5 @@
 """Validate complete inputs offline against explicitly supplied parents and heights."""
 
-import re
-
 from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
 from fourthgraph.bsv.transaction import Transaction
 
@@ -68,11 +66,9 @@ def _context(request):
                                            "utxo_heights": heights}
 
 
-def validate_spend(request, *, engine_commit=CONTEXT_PIN):
+def validate_spend(request):
     receipt = {"schema": SCHEMA, "scope": "input-scripts-at-supplied-heights"}
     try:
-        if not isinstance(engine_commit, str) or re.fullmatch(r"[0-9a-f]{40}", engine_commit) is None:
-            raise ValueError("Chain-gang commit must be a full lowercase Git commit SHA")
         spend, parents, context = _context(request)
     except ValueError as error:
         return {**receipt, "status": "request_error", "diagnostic": str(error)}
@@ -80,8 +76,8 @@ def validate_spend(request, *, engine_commit=CONTEXT_PIN):
     try:
         engine = chain_metadata()
         receipt["engine"] = {"name": "chain-gang", **engine}
-        if engine["commit"] != engine_commit:
-            raise ValueError(f"offline verification requires chain-gang {engine_commit}")
+        if engine["commit"] != CONTEXT_PIN:
+            raise ValueError(f"offline verification requires chain-gang {CONTEXT_PIN}")
         from fourthgraph.bsv.chain_gang import validate_at_heights
     except Exception as error:
         return {**receipt, "status": "engine_error", "diagnostic": str(error)}
