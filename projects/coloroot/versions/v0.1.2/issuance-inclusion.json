@@ -1,0 +1,17 @@
+{
+  "block_hash": "30b40a918091a6ff723555543461813a13b569bea64ed12feb2b759319a1eb98",
+  "confirmations": 1,
+  "header": "0000002018cca173baa43d0362cea667abc14b254b57ef3a435972e957c238c845b74c7bf1778df0f3e2b734fcb798052ac9f63247a351fdc40027ddf9eede78a4bb6071156a146bffff7f2000000000",
+  "height": 104,
+  "index": 1,
+  "leaf_count": 2,
+  "siblings": [
+    "648c680bcc18d039fe160ad089f70e68585213bb14a0f643aa358f329c998b2d"
+  ],
+  "status": "verified",
+  "tip": {
+    "hash": "30b40a918091a6ff723555543461813a13b569bea64ed12feb2b759319a1eb98",
+    "height": 104
+  },
+  "txid": "3f3d532fb252029c98fb4cbce3d7096431cd5c7608fe5755506457fbbaed036d"
+}
