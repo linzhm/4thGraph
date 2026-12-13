@@ -1,0 +1,18 @@
+[package]
+name = "poker-privacy"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ark-ec = "0.5"
+ark-secp256k1 = "0.5"
+ark-serialize = "0.5"
+k256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+rand = "0.8"
+sha2 = "0.10"
+ziffle = "=0.1.0"
+
+[dev-dependencies]
+ark-ff = "0.5"
+hex = "0.4"
