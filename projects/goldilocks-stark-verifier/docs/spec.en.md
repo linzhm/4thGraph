@@ -141,9 +141,13 @@ Use the same two proofs and the same fixed-statement entry points for each lower
 | Affine ABI v1 | Passed lock construction, prevout recognition, preparation, witness assembly, and full offline replay for both statements. The two `project-contract` CLI commands built and verified both matching assembly receipts. |
 | Affine CLI cross-statement controls | Both swapped packets assembled and both assembly receipts verified. The two full inputs then failed Script in both the local evaluator and chain-gang. |
 | Other ABI shapes and archive commands | Non-affine ABI packages are outside this profile's package interface. The project's archive `check`, `compare`, and `replay` commands cover the released Fibonacci fixtures. |
-| BSV Node input verification | Both inputs returned `Script is too big` with the fresh regtest's automatic flags `81930`. Explicit Genesis-era replay returned `timeout` after 3 ms for both inputs with flags `851982`. The node gate still needs a completed positive result for each input. [Node input replay](#node-input-replay) |
+| Encoding and statement boundaries | The two native proofs and their ABI packets round-trip byte for byte. The CLI rejects short, long, or reordered public inputs and coefficients `−1` and `p`. `0` and `p−1` round-trip through the LE64 encoder. Both the host and WASM reject the other statement's template and a different profile. |
 
-The offline acceptance gate is met when both fixtures pass the four lowerings and affine ABI assembly, and both ordinary cross-statement controls are rejected by Script. Node acceptance requires an independent receipt for the same two complete inputs at recorded node settings.
+The boundary cases follow the separation between proof serialization and verification in gnark, explicit public input assertions in Plonky3, and the distinction between receipt integrity and the expected program identity in RISC Zero. This transparent STARK uses an approved ABI manifest and fixed AIR/statement profile. A separate verification key, image ID, or journal is outside this profile. [gnark](https://github.com/Consensys/gnark/blob/master/test/assert_checkcircuit.go) · [Plonky3](https://github.com/Plonky3/Plonky3/blob/main/uni-stark/tests/fib_air.rs) · [RISC Zero](https://github.com/risc0/risc0/blob/main/risc0/zkvm/src/receipt.rs)
+
+| Offline correctness | Node Script execution in the intended era | Default mempool admission | Block inclusion |
+| --- | --- | --- | --- |
+| Both fixtures pass all four lowerings, affine assembly, and independent offline Script. Both swaps are rejected. | Both matching spends time out under the explicit Genesis-era rules. Execution remains incomplete. | The ordinary RPC reached `Missing inputs` on the empty-chain diagnostic. Intended-era admission and classification remain untested. | Untested. The replay has no block containing either spend. |
 
 From the repository root, reuse the artifacts from [proof generation](#reproduce-both-statements) and the two [approved packages](#abi-v1-package) in `workspace/running-sum`. Use a fresh matrix output directory. Omitting `--plans` runs all four plans. Use `--swaps-only` on `abi` to run just the cross-statement CLI rows when the positive ABI evidence for the same artifacts is already recorded.
 
@@ -158,7 +162,23 @@ matrix script --fixtures "$out" --output "$out/matrix" > "$out/matrix-script.jso
 matrix abi --fixtures "$out" --packages "$out/abi" \
   --approved-ordinary-sha256 "$APPROVED_ORDINARY_SHA256" \
   --approved-wrap-sha256 "$APPROVED_WRAP_SHA256" > "$out/matrix-abi.json"
+matrix boundaries --fixtures "$out" --packages "$out/abi" \
+  --approved-ordinary-sha256 "$APPROVED_ORDINARY_SHA256" \
+  --approved-wrap-sha256 "$APPROVED_WRAP_SHA256" > "$out/matrix-boundaries.json"
 ```
+
+### Existing lowering passes
+
+Compare the same pinned proof bytes and public inputs under 4thGraph 0.2.7. The tested sequence starts with the ordered scheduler and direct query-point arithmetic in `baseline`. `schedule` adds compact scheduling alone. `lookup` adds the packed query-point table to `schedule`. `affine` adds affine weighting of PCS opening differences to `lookup`. Independent lookup-only and affine-only configurations were outside this matrix. The existing package retained the full `affine` combination for its smaller lock and lower main-stack item count. The other plans serve as equivalence controls. The comparison uses single wall-clock samples from the local evaluator, with the earlier `affine` receipts reused. Payload bytes include the packet on the stack.
+
+| Lowering | Lock B, ordinary / wrap | Unlock B, each | Parent + spend B, ordinary / wrap | Peak main items | Peak payload B, ordinary / wrap | Local Script ms, ordinary / wrap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `baseline` | 153,837 / 153,845 | 73,013 | 226,979 / 226,987 | 88 | 73,360 / 73,368 | 92.78 / 92.04 |
+| `schedule` | 153,066 / 153,074 | 73,013 | 226,208 / 226,216 | 88 | 73,360 / 73,368 | 94.11 / 93.87 |
+| `lookup` | 141,067 / 141,075 | 73,013 | 214,209 / 214,217 | 76 | 77,311 / 77,317 | 86.64 / 85.12 |
+| `affine` | 137,670 / 137,678 | 73,013 | 210,812 / 210,820 | 63 | 77,267 / 77,270 | 84.26 / 83.44 |
+
+Relative to `baseline`, `schedule` saves 771 lock bytes, `lookup` saves 12,770, and `affine` saves 16,167 in either fixture. Each serialized spend is 73,078 B. Node execution budget is measured separately below. The offline wall-clock samples are from a different evaluator.
 
 ### Node input replay
 
@@ -169,7 +189,7 @@ BSV Node 1.2.3 ran `verifyscript` against the same two serialized 73,078-byte sp
 | Empty-chain automatic context and `txo.height = 120` | `81930` (`0x1400a`) | `error`, `Script is too big` | `error`, `Script is too big` |
 | Explicit post-Genesis and pre-Chronicle rules | `851982` (`0xd000e`) | `timeout` after 3 ms | `timeout` after 3 ms |
 
-The explicit mask is `NODE_GENESIS_FLAGS` from the repository adapter. It sets bits 1, 2, 3, 16, 18, and 19 and leaves the Chronicle bits 20 and 21 clear. Both outputs echo the requested mask. Both explicit executions stopped at the node's reported per-script deadline, so these receipts provide no completed positive Script verdict at the intended rules. The independently reproduced empty-chain size rejection applies to that chain context.
+The explicit mask is `NODE_GENESIS_FLAGS` from the repository adapter. It sets bits 1, 2, 3, 16, 18, and 19 and leaves the Chronicle bits 20 and 21 clear. The node echoed the requested mask. BSV Node 1.2.3's read-only `verifyscript` applies `GetMaxStdTxnValidationDuration()` to each submitted Script alongside the request-wide budget, without classifying that transaction for admission. This node reported `3 ms` for the configured per-script setting. A timeout leaves either a matching or mismatched Script undecided. [Read-only verification source](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rpc/misc.cpp#L837-L896)
 
 The container had no external network, published ports, wallets, or shared data mounts. Startup required finite `excessiveblocksize` and `maxstackmemoryusageconsensus` settings and the repository default profile's `minminingtxfee`. Both modes used the node's existing policy and timeouts. The chain stayed at height 0 with zero peers. These are read-only input-script results against supplied prevouts. Mempool admission, live UTXO membership, and block inclusion were outside the run.
 
@@ -212,3 +232,28 @@ for file in ordinary-input.json wrap-input.json; do
 done
 rpc getblockcount
 ```
+
+### Default admission diagnostic
+
+On BSV Node 1.2.3, `IsStandardTx` inspects standardness for the next block height. The validation cancellation budget is selected separately by the assigned priority. Default `getsettings` reported 3 ms for high/normal priority and 1,000 ms for low priority, with `validationclockcpu` enabled for admission. Ordinary `sendrawtransaction` starts at `normal` priority. A low-priority attempt or its budget must be demonstrated for the actual path. [Standardness check](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/validation.cpp#L1064-L1089) · [Priority budgets](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/validation.cpp#L990-L1006) · [Ordinary RPC entry](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rpc/rawtransaction.cpp#L1580-L1626)
+
+In a separate peerless, height-0 regtest instance with its own RPC cookie, `help testmempoolaccept` reported an unknown command. For both original fixtures, `gettxout` returned null for the parent output. Ordinary `sendrawtransaction` with the raw transaction as its single argument returned `-25 Missing inputs`. The pool was empty after each call and `getmempoolentry` returned `-5 Transaction not in mempool`. The two supplied parents themselves reference a placeholder input. This diagnostic exercised the actual normal-priority RPC entry through the missing-input exit. It produced no target-era standardness verdict, Script verdict, or low-priority result. [Input availability gate](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/validation.cpp#L1160-L1189)
+
+For this diagnostic, use the fresh peerless container and the same two `*-input.json` arrays above. Run these calls before the container cleanup. The `sendrawtransaction` call has one positional argument, so priority and fee checks follow the ordinary entry.
+
+```sh
+test "$(rpc getconnectioncount)" = 0
+test "$(rpc getblockcount)" = 0
+rpc getsettings
+rpc help testmempoolaccept
+for file in ordinary-input.json wrap-input.json; do
+  set -- $(PYTHONPATH=src:. python3 -c 'import json,sys; from fourthgraph.bsv.transaction import Transaction; tx = Transaction.parse(bytes.fromhex(json.load(open(sys.argv[1]))[0]["tx"])); prev = tx.inputs[0]; print(prev.txid[::-1].hex(), prev.vout, tx.txid())' "$file")
+  rpc gettxout "$1" "$2" true
+  python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["tx"])' "$file" \
+    | rpc -stdin sendrawtransaction || true
+  rpc getmempoolentry "$3" || true
+  rpc getrawmempool
+done
+```
+
+Completing admission requires an authorized synthetic chain snapshot in the intended era with spendable prevouts for the two tested locks. A candidate built from those real synthetic prevouts must meet the unchanged fee policy. The existing parent and spend files remain fixtures for read-only input replay.
