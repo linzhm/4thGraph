@@ -242,7 +242,12 @@ type WalletClient struct {
 }
 
 func NewWallet(project string, config Config, template *string) *WalletClient {
-	return &WalletClient{bridge: New(project, config), template: template}
+	wallet := &WalletClient{bridge: New(project, config)}
+	if template != nil {
+		value := *template
+		wallet.template = &value
+	}
+	return wallet
 }
 
 func (c *WalletClient) PrevoutFromFunding(ctx context.Context, funding string, vout uint32) (Prevout, error) {

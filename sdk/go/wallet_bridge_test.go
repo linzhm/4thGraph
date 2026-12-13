@@ -68,6 +68,9 @@ func TestWalletSelectorPresence(t *testing.T) {
 	config := Config{Python: os.Getenv("SCRIPT_LAB_SDK_PYTHON"), Bridge: bridge}
 	const project = "p2pk-p2pkh-baseline"
 	empty, zero := "", "0"
+	suppliedTemplate := ""
+	explicitEmptyTemplate := NewWallet(project, config, &suppliedTemplate)
+	suppliedTemplate = "p2pk"
 	key := "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
 	owner := "0000000000000000000000000000000000000000"
 	wallet := NewWallet(project, config, nil)
@@ -91,7 +94,7 @@ func TestWalletSelectorPresence(t *testing.T) {
 			return err
 		}},
 		{"empty template", func() error {
-			_, err := NewWallet(project, config, &empty).CreateLock(ctx, LockRequest{PublicKey: &key})
+			_, err := explicitEmptyTemplate.CreateLock(ctx, LockRequest{PublicKey: &key})
 			return err
 		}},
 		{"empty key plus valid owner", func() error {
