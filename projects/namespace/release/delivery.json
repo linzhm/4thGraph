@@ -26,6 +26,19 @@
       "character-path.wasm": "projects/namespace/reference/build_character_path.py",
       "direct-fixed.wasm": "projects/namespace/reference/build_direct_fixed.py",
       "direct-lease.wasm": "projects/namespace/reference/build_direct_fixed_lease.py"
+    },
+    "builder_compatibility": {
+      "character-path.wasm": {
+        "free_policy": "legacy fixed-slot root.fth fixture",
+        "free_sats": 20000,
+        "incompatible_with": "direct-fixed.wasm OPEN"
+      },
+      "direct-fixed.wasm": {
+        "open_requires": "direct-pay free_output(policy)",
+        "free_sats": 22000,
+        "matching_lease_template": "direct-lease.wasm"
+      },
+      "direct_pay_path_builder": null
     }
   }
 }
