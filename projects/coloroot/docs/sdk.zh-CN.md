@@ -51,7 +51,7 @@ CR04 原生适配器在本地批准的配置和 Script 摘要匹配后注册 `fr
 | `PreparedSettlement.finalize` | 校验独立 DER 签名及证明的交易声明，按实际 `vin` 组装见证。节点执行各输入及 Groth16 验证器 |
 | `verify_issuance_handoff` 与 `verify_transfer_handoff` | 核对定稿交易主体，再将实际发行或代币输入索引及选定代币输出交给共用分离凭证验证入口 |
 
-每笔转账使用一个普通 P2PKH 赞助输入和正数手续费，找零回到同一个脚本。转账的可选辅助角色由本机策略固定精确输入出点和有序输出。演示的输入依次为代币、赞助币和零聪验证器。凭证交接也核对本机批准的验证器构建标识和 VK 摘要。代币数量直接取真实代币 TxOut 的聪数，1 染色 sat = 1 CR。拆分或合并保持总染色金额不变。普通 BSV 手续费独立结算。本地解析器为构造与预检读取锁中的状态，状态及其来源的认证由获准配置下的共用证明后端完成。 [发行接口](../acceptance/reference/issuance_intent.py) · [转账接口](../acceptance/reference/payment_intent.py) · [交接接口](../acceptance/reference/zk_handoff.py) · [共用构造器和签名请求](../../../src/fourthgraph/bsv/spend.py)
+每笔转账使用一个普通 P2PKH 赞助输入和正数手续费，找零回到同一个脚本。参考意图接口为后续配置预留辅助角色，按精确出点和有序输出表达。演示的输入依次为代币、赞助币和零聪验证器。凭证交接也核对本机批准的验证器构建标识和 VK 摘要。代币数量直接取真实代币 TxOut 的聪数，1 染色 sat = 1 CR。拆分或合并保持总染色金额不变。普通 BSV 手续费独立结算。本地解析器为构造与预检读取锁中的状态，状态及其来源的认证由获准配置下的共用证明后端完成。 [发行接口](../acceptance/reference/issuance_intent.py) · [转账接口](../acceptance/reference/payment_intent.py) · [交接接口](../acceptance/reference/zk_handoff.py) · [共用构造器和签名请求](../protocol/spend.py)
 
 在仓库根目录运行数量向量和 SDK 测试。
 
