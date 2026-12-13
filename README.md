@@ -6,7 +6,7 @@
 
 4thGraph is an open-source Forth language and toolchain for BSV. Build token payments, on-chain names, and multi-party workflows. Define what each transaction does and what the next one can do with its outputs.
 
-**[Build your first contract](#start-with-agent)** · [Explore projects](#project-index) · [Foundry](#foundry) · [Developer docs](docs/README.md)
+**[Build your first contract](#start-with-agent)** · [Projects](projects/README.md) · [Foundry](#foundry) · [Developer docs](docs/README.md)
 
 <a name="why-4thgraph"></a>
 
@@ -18,6 +18,7 @@
 | **Tokens that move between wallets** | Send tokens, make change, and spend received tokens in the next payment. [See Charter in action](#two-connected-token-payments) |
 | **Names with an owner and a lifecycle** | Build names whose owners can update records, transfer ownership, and renew leases. [Namespace](projects/namespace/README.md) |
 | **Workflows across multiple parties** | Let participants contribute independently and bring their transactions together at settlement. [Workflow examples](projects/workflow-examples/README.md) |
+| **Proof verification for contracts** | Explore Groth16 and STARK projects, their replay evidence, and the security assumptions behind each profile. [Proof verifiers](projects/README.md#verifier-projects) · [Verifier selection reference](https://github.com/linzhm/4thGraph/issues/450) |
 
 <a name="two-connected-token-payments"></a>
 

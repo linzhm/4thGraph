@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md) · [4thGraph](../README.md) · [Documentation](../docs/README.md) · [Forth sources](../docs/repository-layout.md#project-compiler-inputs)
 
+Browse contract, proof, and wallet projects for BSV. Each released project links to pinned build and replay instructions. For current proof profiles and experiments, start with [Proof verifiers](#verifier-projects).
+
 ## Contracts and proofs
 
 | Project | Current version | Build and verify |
@@ -10,6 +12,15 @@
 | [PELS Counter](pels-counter/README.md) | [v0.1.0](pels-counter/versions/v0.1.0/manifest.json) | Compile an incrementing covenant and replay funded counter steps through the WASM ABI |
 | [CPN workflow examples](workflow-examples/README.md) | [v0.1.0](workflow-examples/versions/v0.1.0/manifest.json) | Compare Forth-to-CPN transaction plans and replay funded workflows |
 | [Proof counter](proof-counter/README.md) | [v0.1.0](proof-counter/versions/v0.1.0/manifest.json) | Compile a public counter transition to Script or Circom and replay a proof-backed spend |
+
+<a name="verifier-projects"></a>
+
+## Proof verifiers
+
+Each project page describes the release's proof profile, supported statements, and fixtures. It records which checks ran, including host verification, WASM witness assembly, full Script replay, and node acceptance.
+
+| Project | Current version | Build and verify |
+| --- | --- | --- |
 | [BLS12-381 Groth16](groth16-bls12-381/README.md) | [v0.13.0](groth16-bls12-381/versions/v0.13.0/manifest.json) | Compile the modular Forth verifier and replay pinned Genesis and Chronicle spends |
 | [BLS12-377 Groth16](groth16-bls12-377/README.md) | [v0.6.0](groth16-bls12-377/versions/v0.6.0/manifest.json) | Compile one Script lock and WASM package for multiple public statements under a fixed verification key |
 | [BW6-761 Groth16](groth16-bw6-761/README.md) | [v0.5.0](groth16-bw6-761/versions/v0.5.0/manifest.json) | Compile the fixed-key verifier for a runtime public input and build its lock and witness through WASM |
@@ -18,6 +29,21 @@
 | [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.md) | [v0.2.0](stark-winterfell-sha256/versions/v0.2.0/manifest.json) | Compile the SHA-256 hash layer and replay a real Winterfell trace opening on BSV |
 | [Plonky3 + SHA-256 FRI STARK verifier](plonky3-stark-verifier/README.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | Verify a native Plonky3 BabyBear proof for a 16-row Fibonacci AIR in BSV Script |
 | [Goldilocks + SHA-256 FRI STARK verifier](goldilocks-stark-verifier/README.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | Verify the 16-row Fibonacci AIR over Goldilocks and its quadratic extension |
+
+The independent selection reference compares public-input and transaction binding, security assumptions, setup, and recursion or wrapper layers. It sets an end-to-end design target of at least 128 bits of classical security for long-lived assets. BN254 remains an interoperability baseline. Use each project's replay evidence to assess what its implementation covers. [Verifier selection reference (#450)](https://github.com/linzhm/4thGraph/issues/450)
+
+### Verifier work in progress
+
+The tracking issues below describe work for new and extended profiles under `projects/`. They record evidence for each milestone as it becomes available. [Reusable proof verifiers (#444)](https://github.com/linzhm/4thGraph/issues/444)
+
+| Profile | Work being tracked |
+| --- | --- |
+| BLS12-381 Groth16 | Extend the existing verifier profile and its WASM witness assembly. [Track #166](https://github.com/linzhm/4thGraph/issues/166) |
+| Plonky3 / Goldilocks FRI | Build on the existing STARK projects and demonstrate reusable verification for a bounded AIR with independent full Script replay. [Track #449](https://github.com/linzhm/4thGraph/issues/449) |
+| Stwo / M31 Circle STARK | Pin a Stwo profile and evaluate its Circle-specific verification path. [Track #445](https://github.com/linzhm/4thGraph/issues/445) |
+| Halo2 / Pasta IPA | Pin an IPA-based Halo2 profile and evaluate full statement verification. [Track #448](https://github.com/linzhm/4thGraph/issues/448) |
+| RISC Zero native STARK receipt | Evaluate a succinct receipt profile that binds the image ID and public journal. [Track #446](https://github.com/linzhm/4thGraph/issues/446) |
+| SP1 native or recursive STARK receipt | Evaluate a native or compressed receipt profile that binds the program identity and public values. [Track #447](https://github.com/linzhm/4thGraph/issues/447) |
 
 ## Payments and signing schemes
 

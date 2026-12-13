@@ -2,6 +2,8 @@
 
 [English](README.md) · [4thGraph](../README.zh-CN.md) · [文档](../docs/README.zh-CN.md) · [各项目 Forth 源码](../docs/repository-layout.md#project-compiler-inputs)
 
+这里汇集 BSV 合约、证明和钱包项目。已发布项目均提供对应版本的构建与回放说明。查看现有证明方案及进行中的实验，请从[证明验证器](#verifier-projects)开始。
+
 ## 合约与证明
 
 | 项目 | 当前版本 | 构建与验证 |
@@ -10,6 +12,15 @@
 | [PELS 计数器](pels-counter/README.zh-CN.md) | [v0.1.0](pels-counter/versions/v0.1.0/manifest.json) | 编译递增计数合约，并通过 WASM ABI 回放带资金的计数步骤 |
 | [CPN 工作流示例](workflow-examples/README.zh-CN.md) | [v0.1.0](workflow-examples/versions/v0.1.0/manifest.json) | 对照 Forth 生成的 CPN 交易计划并复放带资金的工作流 |
 | [证明计数器](proof-counter/README.zh-CN.md) | [v0.1.0](proof-counter/versions/v0.1.0/manifest.json) | 把公开计数状态转换编译为 Script 或 Circom，并复放使用证明后端的花费 |
+
+<a name="verifier-projects"></a>
+
+## 证明验证器
+
+项目页说明发布版采用的证明方案、支持的声明和测试夹具，并记录已完成的检查，包括宿主验证、WASM 见证组装、完整 Script 回放和节点验收。
+
+| 项目 | 当前版本 | 构建与验证 |
+| --- | --- | --- |
 | [BLS12-381 Groth16](groth16-bls12-381/README.zh-CN.md) | [v0.13.0](groth16-bls12-381/versions/v0.13.0/manifest.json) | 编译模块化 Forth 验证器并复放固定的 Genesis 和 Chronicle 花费 |
 | [BLS12-377 Groth16](groth16-bls12-377/README.zh-CN.md) | [v0.6.0](groth16-bls12-377/versions/v0.6.0/manifest.json) | 编译一份 Script 锁和 WASM 包，用同一固定验证密钥验证多条公开声明 |
 | [BW6-761 Groth16](groth16-bw6-761/README.zh-CN.md) | [v0.5.0](groth16-bw6-761/versions/v0.5.0/manifest.json) | 编译接收运行时公开输入的固定密钥验证器，并通过 WASM 构造锁和见证 |
@@ -18,6 +29,21 @@
 | [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.zh-CN.md) | [v0.2.0](stark-winterfell-sha256/versions/v0.2.0/manifest.json) | 编译 SHA-256 哈希层，并在 BSV 上复放真实 Winterfell 轨迹开封 |
 | [Plonky3 + SHA-256 FRI STARK 验证器](plonky3-stark-verifier/README.zh-CN.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | 在 BSV Script 中验证 16 行 Fibonacci AIR 的原生 Plonky3 BabyBear 证明 |
 | [Goldilocks + SHA-256 FRI STARK 验证器](goldilocks-stark-verifier/README.zh-CN.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | 验证 Goldilocks 及其二次扩域上的 16 行 Fibonacci AIR |
+
+独立的选型参考比较公开输入与交易绑定、安全假设、初始化设置及递归或包装层，并以端到端至少 128 位经典安全为长期资产的设计目标。BN254 保留为互操作基线。各实现的覆盖范围可查阅项目页的回放记录。[验证器选型参考（#450）](https://github.com/linzhm/4thGraph/issues/450)
+
+### 验证器开发进度
+
+下列 Issue 跟踪 `projects/` 下新增或扩展的验证方案，并随进度记录各阶段的验证证据。[通用证明验证器（#444）](https://github.com/linzhm/4thGraph/issues/444)
+
+| 方案 | 跟踪事项 |
+| --- | --- |
+| BLS12-381 Groth16 | 扩展现有验证器及其 WASM 见证组装流程。[跟踪 #166](https://github.com/linzhm/4thGraph/issues/166) |
+| Plonky3 / Goldilocks FRI | 复用现有 STARK 项目，在有界 AIR 上实现可复用验证，并独立回放完整 Script。[跟踪 #449](https://github.com/linzhm/4thGraph/issues/449) |
+| Stwo / M31 Circle STARK | 固定一种 Stwo 方案并评估其 Circle 专用验证路径。[跟踪 #445](https://github.com/linzhm/4thGraph/issues/445) |
+| Halo2 / Pasta IPA | 固定一种基于 IPA 的 Halo2 方案，并评估完整声明的验证。[跟踪 #448](https://github.com/linzhm/4thGraph/issues/448) |
+| RISC Zero 原生 STARK 收据 | 评估绑定镜像 ID 和公开日志的简洁收据方案。[跟踪 #446](https://github.com/linzhm/4thGraph/issues/446) |
+| SP1 原生或递归 STARK 收据 | 评估绑定程序标识和公开值的原生或压缩收据方案。[跟踪 #447](https://github.com/linzhm/4thGraph/issues/447) |
 
 ## 付款与签名方案
 
