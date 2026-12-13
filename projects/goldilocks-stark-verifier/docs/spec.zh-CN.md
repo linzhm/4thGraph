@@ -100,6 +100,14 @@ PYTHONPATH=src:. python "$project/reference/verify.py" verify \
 
 按[矩阵复现命令](spec.en.md#offline-acceptance-matrix)运行。`--plans` 可限定编译方案，`--swaps-only` 可在已有相同制品的 ABI 正例回执时仅重跑互换检查。`boundaries` 单独复跑完整编码、公开输入与模板绑定检查。
 
+### 共用验证器夹具
+
+共用矩阵固定 Chain-gang 0.14.0，源码提交为 `a984c80ccdf40d7c33a3323725d22dec6f1c261f`。缓存源码中生成的 `Cargo.lock` 的 SHA-256 为 `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`，本机 arm64 wheel 的 SHA-256 为 `4c276c56a2fe09377c90d419ab04f5f946afeb43860fa318925cceeaf30c7c0e`。每份回执核对安装版本和 Git 来源。使用相同证明和已批准的 ABI 包，在安装该精确版本的 Python 环境运行 `running_sum_matrix.py shared`，生成四份标准 `4thgraph.spend-request/1` 文件和摘要。 [源码提交](https://github.com/linzhm/chain-gang/commit/a984c80ccdf40d7c33a3323725d22dec6f1c261f) · [复跑命令](spec.en.md#shared-verifier-fixture)
+
+其他验证器以同组用例最长完整解锁的字节数调用 `synthetic_spend(lock, max_unlock_bytes=...)`，在输入 0 组装本协议见证，再调用 `replay_request(parent, spend)`。固定交易版本 2，每笔一进一出，父输出索引为 0、金额为 2,000,000 sat，花费的费率按同组最大交易的序列化尺寸以 500 sat/千字节向上取整，目的锁为 `OP_1`。离线上下文的创建、花费和 Chronicle 激活高度固定为 120、121、200。父交易的输入是合成引用。 [共用交易模板](../../../src/fourthgraph/benchmark/verifier_fixture.py)
+
+Goldilocks 两份证明均通过原生证明与 ABI 见证编码往返。四份回执均通过 ABI 组装校验，复现有序公开输入、锁与见证。4thGraph Script 和 Chain-gang 均接受两笔匹配花费，均拒绝两笔互换有效见证的花费。两份锁分别为 137,670、137,678 字节，解锁各 73,013 字节，完整花费各 73,078 字节，费额各 36,539 sat。回执另记录父交易大小、匹配用例的本地栈峰值和回放进程墙钟耗时。非 `affine` ABI 与节点入池仍待验证。
+
 ### 既有编译 Pass 对照
 
 四轮使用同两份固定证明和公开声明，以及 4thGraph 0.2.7。`baseline` 使用顺序调度及直接计算查询点；`schedule` 单独引入紧凑调度；`lookup` 在 `schedule` 上加入查询点表；`affine` 再加入 PCS 开口差值的仿射加权。独立查询表和独立仿射加权未测。现有 ABI 包沿用锁更小、主栈项数更少的 `affine` 组合，其余方案作为等价对照。耗时为本地求值器的单次墙钟样本，`affine` 沿用早期回执。载荷峰值包含栈上的证明包。
@@ -130,4 +138,12 @@ BSV 1.2.3 用 `IsStandardTx` 按下一块高度判断标准性，另按已分配
 
 在另一台独立、无对等节点、链高为 0 的 regtest 上，`help testmempoolaccept` 返回未知命令。两份原夹具的父输出经 `gettxout` 查询均为空。逐笔调用普通 `sendrawtransaction`，仅传入原始交易，均返回 `-25 Missing inputs`。两次调用后池均为空，`getmempoolentry` 均返回 `-5 Transaction not in mempool`。两份父交易本身都引用占位输入。这次结果仅覆盖普通 RPC 入口到缺输入退出，目标时代的标准性、Script 判定与低优先级执行仍未验证。 [输入可用性检查](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/validation.cpp#L1160-L1189)
 
-可在上述隔离实例退出前运行[默认入池诊断命令](spec.en.md#default-admission-diagnostic)。普通入口只接收原始交易参数，使用默认费用检查和优先级。完成入池测试需要一份已获准、位于预期时代且为两份验证锁提供可花费父输出的合成链快照。基于这些真实合成父输出构造候选花费时须满足原有费率策略。现有父交易和花费字节继续用于只读输入复放。
+可在上述隔离实例退出前运行[默认入池诊断命令](spec.en.md#default-admission-diagnostic)。普通入口只接收原始交易参数，使用默认费用检查和优先级。
+
+### 默认 regtest 真实合成 prevout 方案
+
+仓库未找到可导入并包含两份验证锁的链快照。对新鲜隔离的 BSV 1.2.3 用只读 `OP_1` 测标志，观察到默认 regtest 的 Genesis 输出标志从高度 10,000 起启用，Chronicle 输出标志从 15,000 起启用。该次元数据检查的实际链高为 0，对等节点为 0。原 120/121 是离线夹具高度。
+
+获准准备合成资金后，按[完整步骤](spec.en.md#funded-default-regtest-plan)在自己实例的环回 RPC 中运行仓库的免钱包 `generatetoaddress` 流程。先生成 9,999 块，提取高度 1 的成熟 coinbase，以仓库公开的确定性测试签名器构造一笔合成入资交易。该交易在 vout 0 和 1 各创建一个金额为 2,000,000 sat 的原字节锁。普通入口确认入池后只生成一块，在高度 10,000 确认两枚真实未花费输出并核对锁和金额。重新执行 ABI 准备和组装后，在预期花费高度 10,001 逐笔记录节点原始响应及入池状态。入池阶段上限为 10,000 块，另获准检查入块时上限为 10,001 块。
+
+两份原生证明、公开输入顺序、锁和见证字节可以复用。入资输入、合成金额、父交易 ID 与 vout、候选付款、ABI 准备和回执交易 ID 都基于新夹具。该方案尚未执行，实际节点 Script、默认入池和入块仍待验证。

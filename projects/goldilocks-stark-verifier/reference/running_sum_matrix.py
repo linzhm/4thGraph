@@ -6,15 +6,17 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import check_running_sum
 import running_sum_package as package
 
+from fourthgraph.benchmark.verifier_fixture import replay_request, synthetic_spend
 from fourthgraph.bsv.artifacts import script_listing
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA
 from fourthgraph.bsv.transaction import Input, Output, Transaction
-from fourthgraph.verification.stark.cli import digest, script_verdict
+from fourthgraph.verification.stark.cli import digest, measure_stack, script_verdict, write_json
 from fourthgraph.verification.stark.proof import witness_packet
 from fourthgraph.verification.stark.script import PLANS
 from fourthgraph.workflow import script_sig
@@ -27,13 +29,15 @@ PROOF_DIGESTS = {
 }
 CLI = (sys.executable, "-m", "fourthgraph.cli")
 VERIFY = (sys.executable, package.PROJECT / "reference/verify.py")
+SHARED_ENGINE_COMMIT = "a984c80ccdf40d7c33a3323725d22dec6f1c261f"
 
 
 def run(*args, request=None, expected=0, diagnostic=None):
     result = subprocess.run(list(map(str, args)), capture_output=True, text=True,
                             input=None if request is None else json.dumps(request), timeout=90)
     if result.returncode != expected:
-        raise ValueError(f"{args[0:4]} exited {result.returncode}, expected {expected}: {result.stderr[:300]}")
+        diagnostic_output = result.stderr or result.stdout
+        raise ValueError(f"{args[0:4]} exited {result.returncode}, expected {expected}: {diagnostic_output[:600]}")
     if diagnostic is not None and diagnostic not in result.stderr:
         raise ValueError(f"{args[0:4]} returned an unexpected diagnostic: {result.stderr[:300]}")
     return result.stdout
@@ -98,6 +102,20 @@ def run_script(args, rows):
                 rows[entry] = {"status": "blocked", "reason": "both lowering cases are needed for the swap"}
 
 
+def assemble(manifest, approved, parent, candidate, packet, expected_unlock):
+    request = {"schema": script_sig.REQUEST_SCHEMA, "parent_hex": parent.serialize().hex(),
+               "transaction_hex": candidate.serialize().hex(), "input_index": 0, "path": "verify",
+               "authorizations": [packet.hex()]}
+    options = (manifest, "--approved-sha256", approved)
+    receipt = json.loads(run(*CLI, "project-contract", "build-script-sig", *options, "--request", "-", request=request))
+    unlock = bytes.fromhex(receipt["script_sig"])
+    package.require(unlock == push(packet) == expected_unlock, "CLI did not reproduce the canonical witness")
+    verified = json.loads(run(*CLI, "project-contract", "verify-script-sig", *options,
+                              "--receipt", "-", request=receipt))
+    package.require(verified["status"] == "verified", "ABI receipt did not verify")
+    return unlock, {"assembly": receipt["status"], "receipt": verified["status"]}
+
+
 def abi_swap(case, other, args, approved):
     manifest = args.packages / case / "manifest.json"
     host = ProjectContract(manifest, approved)
@@ -107,24 +125,15 @@ def abi_swap(case, other, args, approved):
     packet = witness_packet(package.PROFILE, STATEMENTS[other], other_proof)
     parent = Transaction((Input(b"\x01" * 32, 0),), (Output(2, lock),))
     candidate = Transaction((Input(parent.txid_wire(), 0),), (Output(1, b"\x51"),))
-    request = {"schema": script_sig.REQUEST_SCHEMA, "parent_hex": parent.serialize().hex(),
-               "transaction_hex": candidate.serialize().hex(), "input_index": 0, "path": "verify",
-               "authorizations": [packet.hex()]}
-    options = (manifest, "--approved-sha256", approved)
-    receipt = json.loads(run(*CLI, "project-contract", "build-script-sig", *options, "--request", "-", request=request))
-    unlock = bytes.fromhex(receipt["script_sig"])
-    package.require(unlock == push(packet) == (args.fixtures / other / "unlock.bin").read_bytes(),
-                    "CLI did not reproduce the other statement's canonical witness")
-    verified = json.loads(run(*CLI, "project-contract", "verify-script-sig", *options,
-                              "--receipt", "-", request=receipt))
-    package.require(verified["status"] == "verified", "ABI receipt did not verify")
+    unlock, assembly = assemble(manifest, approved, parent, candidate, packet,
+                                (args.fixtures / other / "unlock.bin").read_bytes())
     package.require(not script_verdict(lock, unlock), "local Script accepted the swapped statement")
-    spend_request = {"schema": REQUEST_SCHEMA, "parents": [request["parent_hex"]],
+    spend_request = {"schema": REQUEST_SCHEMA, "parents": [parent.serialize().hex()],
                      "transaction_hex": candidate.with_script(0, unlock).serialize().hex(),
                      "utxo_heights": [120], "spend_height": 121, "activation_height": 200}
     independent = json.loads(run(*CLI, "validate-spend", "-", request=spend_request, expected=3))
     package.require(independent["status"] == "rejected", "independent Script did not reject the swapped statement")
-    return {"assembly": receipt["status"], "receipt": verified["status"], "local_script": "rejected",
+    return {**assembly, "local_script": "rejected",
             "chain_gang": independent["status"], "engine": independent["engine"], "witness_from": other}
 
 
@@ -204,6 +213,59 @@ def run_boundaries(args, rows):
     record(rows, "public_inputs", invalid_public_inputs, args.fixtures)
 
 
+def shared_case(args, case, witness_case, max_unlock_bytes):
+    manifest = args.packages / case / "manifest.json"
+    approved = getattr(args, f"approved_{case}_sha256")
+    host = ProjectContract(manifest, approved)
+    lock = host.build_script_pubkey(f'{package.PACKAGE_PROFILE}@{host.package["template_version"]}', {})
+    package.require(lock == (args.fixtures / case / "lock.bin").read_bytes(), "ABI lock differs from fixture")
+    parent, candidate = synthetic_spend(lock, max_unlock_bytes=max_unlock_bytes)
+    public_bytes = b"".join(map(package.PROFILE.encode, STATEMENTS[case]))
+    package.require(host.recognize(parent, 0) == {"status": "Match", "parameters": public_bytes.hex()},
+                    "ABI did not recognize the shared prevout with the ordered public inputs")
+    fixture = args.fixtures / witness_case
+    packet = witness_packet(package.PROFILE, STATEMENTS[witness_case], proof_bytes(witness_case, fixture / "native.proof"))
+    unlock, assembly = assemble(manifest, approved, parent, candidate, packet, (fixture / "unlock.bin").read_bytes())
+    matched = case == witness_case
+    start = perf_counter()
+    local_ok = script_verdict(lock, unlock)
+    local_ms = round(1000 * (perf_counter() - start), 2)
+    package.require(local_ok == matched, "unexpected 4thGraph Script verdict")
+    peaks = measure_stack(lock, unlock)[1] if matched else None
+    spend = candidate.with_script(0, unlock)
+    request_file = args.output / f"{case}-with-{witness_case}.json"
+    write_json(request_file, replay_request(parent, spend))
+    start = perf_counter()
+    independent = json.loads(run(*CLI, "validate-spend", request_file, "--engine-commit",
+                                 SHARED_ENGINE_COMMIT, expected=0 if matched else 3))
+    independent_ms = round(1000 * (perf_counter() - start), 2)
+    package.require(independent["engine"] == {"name": "chain-gang", "version": "0.14.0", "commit": SHARED_ENGINE_COMMIT},
+                    "unexpected Chain-gang version or commit in replay receipt")
+    expectation = "accepted" if matched else "rejected"
+    package.require(independent["status"] == expectation, "Chain-gang verdict differs from fixture expectation")
+    package.require(independent["txid"] == spend.txid(), "Chain-gang transaction identity differs")
+    return {
+        **assembly, "public": list(map(str, STATEMENTS[case])), "witness_from": witness_case,
+        "request_sha256": digest(request_file.read_bytes()), "local_script": expectation,
+        "local_script_ms": local_ms, "local_stack_peaks": peaks,
+        "lock_bytes": len(lock), "unlock_bytes": len(unlock),
+        "parent_bytes": len(parent.serialize()), "spend_bytes": len(spend.serialize()),
+        "fee_satoshis": parent.outputs[0].value - spend.outputs[0].value,
+        "chain_gang": independent, "chain_gang_subprocess_wall_ms": independent_ms,
+    }
+
+
+def run_shared(args, rows):
+    for case in STATEMENTS:
+        record(rows, f"encoding/{case}", encoding_round_trip, case, args.fixtures)
+    if any(row["status"] != "passed" for row in rows.values()):
+        return
+    max_unlock_bytes = max(rows[f"encoding/{case}"]["unlock_bytes"] for case in STATEMENTS)
+    for case in STATEMENTS:
+        for witness_case in STATEMENTS:
+            record(rows, f"replay/{case}-with-{witness_case}", shared_case, args, case, witness_case, max_unlock_bytes)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -213,7 +275,9 @@ def main():
     scripts.add_argument("--output", type=lambda value: Path(value).resolve(), required=True)
     abi = commands.add_parser("abi", help="replay the approved affine packages and cross-statement controls")
     boundaries = commands.add_parser("boundaries", help="check encoding, public inputs, and approved template binding")
-    for parser_with_packages in (abi, boundaries):
+    shared = commands.add_parser("shared", help="assemble and replay the shared fixture with Chain-gang 0.14.0")
+    shared.add_argument("--output", type=Path, required=True)
+    for parser_with_packages in (abi, boundaries, shared):
         parser_with_packages.add_argument("--packages", type=Path, required=True)
         parser_with_packages.add_argument("--fixtures", type=Path, required=True)
         parser_with_packages.add_argument("--approved-ordinary-sha256", required=True)
@@ -226,6 +290,9 @@ def main():
         run_script(args, rows)
     elif args.command == "abi":
         run_abi(args, rows)
+    elif args.command == "shared":
+        args.output.mkdir(parents=True)
+        run_shared(args, rows)
     else:
         run_boundaries(args, rows)
     result = {

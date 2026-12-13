@@ -171,6 +171,17 @@ class OfflineSpendTests(unittest.TestCase):
                 status, receipt = invoke(["validate-spend", "-"])
         self.assertEqual((status, receipt["status"]), (1, "engine_error"))
 
+    def test_explicit_engine_commit_must_match_the_installed_build(self):
+        commit = "a984c80ccdf40d7c33a3323725d22dec6f1c261f"
+        metadata = {"version": "0.14.0", "commit": commit}
+        engine = SimpleNamespace(validate_at_heights=Mock())
+        for requested, status in ((commit, 0), ("b" * 40, 1), (commit[:7], 2)):
+            with self.subTest(requested=requested), patch.dict("sys.modules", {"fourthgraph.bsv.chain_gang": engine}):
+                with patch("fourthgraph.bsv.spend_validation.chain_metadata", return_value=metadata):
+                    with patch("sys.stdin", StringIO(json.dumps(self.request))):
+                        self.assertEqual(invoke(["validate-spend", "--engine-commit", requested, "-"])[0], status)
+        engine.validate_at_heights.assert_called_once()
+
     def test_engine_execution_errors_keep_their_diagnostics(self):
         errors = (ValueError("A provided data is not valid `utxo not found`"),
                   RuntimeError("Error evaluating the script `native call failed`"),
