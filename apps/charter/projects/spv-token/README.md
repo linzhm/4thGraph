@@ -6,7 +6,7 @@ This project develops an experimental BSV UTXO token protocol with receiver-side
 
 [Stage 1 research and evidence](docs/stage-1-research.md) · [阶段一研发与证据索引](docs/stage-1-research.zh-CN.md)
 
-[4thGraph acceptance fixture and review](acceptance/README.md) · [Receiver-verifiable lifecycle #214](https://github.com/linzhm/4thGraph/issues/214)
+[Demo-70 Forth contracts](contracts/README.md) · [4thGraph acceptance fixture and review](acceptance/README.md) · [Receiver-verifiable lifecycle #214](https://github.com/linzhm/4thGraph/issues/214)
 
 ## Design conditions
 
