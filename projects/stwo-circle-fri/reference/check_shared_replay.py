@@ -13,10 +13,13 @@ from time import perf_counter
 from fourthgraph.bsv.evaluate import evaluate
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.transaction import Transaction
+from fourthgraph.compiler.script.builder import ScriptBuilder
 
 from air_profile import AirStatement, air_packet
 from check_matrix import FIXTURES, LATEST, build
-from verify import accepts
+from circle_profile import HASH_BYTES, QM_BYTES, digest
+from verify import FORTH, accepts, check_cases
+from verify_runtime_circle import RuntimeQueryScript
 
 SHARED_HEAD = "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1"
 LOCKFILE = "tools/chain-gang/0.14.0/Cargo.lock"
@@ -41,25 +44,54 @@ def shared_fixture(checkout):
     return module
 
 
-def archived_scripts():
+def check_runtime_query(statement, reference, other_position):
+    script = RuntimeQueryScript()
+    line_state = script.graph.packet_slice(script.packet, 0, HASH_BYTES)
+    final_constant = script.graph.packet_slice(script.packet, HASH_BYTES, QM_BYTES)
+    expected_position = script.graph.packet_slice(script.packet, HASH_BYTES + QM_BYTES, 1)
+    query_digest, position = script.query_transcript(line_state, final_constant)
+    script.checks.append(script.op("OP_EQUAL", query_digest, bytes.fromhex(reference["query_digest"])))
+    script.verify_query(position, expected_position)
+    entry = "stwo-native-query-checkpoint"
+    lock = ScriptBuilder(script.render(entry, HASH_BYTES + QM_BYTES + 1), source_path=FORTH).emit(entry)
+    circle_digest = digest(bytes.fromhex(reference["prefix_digest"]) + statement.circle_root)
+    data = digest(circle_digest + statement.line_root) + statement.final_constant
+    cases = {"valid": push(data + bytes([reference["query"]])),
+             "other_valid_statement_position": push(data + bytes([other_position]))}
+    return {"native_query": reference["query"], "native_query_digest": reference["query_digest"],
+            "script_checkpoint_verdicts": check_cases(cases, lambda unlock: accepts(lock, unlock))}
+
+
+def archived_scripts(runtime_query):
     recorded = json.loads((LATEST / "test-matrix.json").read_bytes())["fixtures"]
+    replay = json.loads((LATEST / "shared-replay.json").read_bytes())["cases"]
     scripts = {}
+    controls = {}
     for name, (path, _) in FIXTURES.items():
         archive = path.read_bytes()
-        fixture = json.loads(archive)
         checkpoint = recorded[name]
+        if sha256(archive).hexdigest() != checkpoint["fixture_sha256"]:
+            raise ValueError(f"archived Stwo proof differs for {name}")
+        fixture = json.loads(archive)
         statement = AirStatement.parse(fixture["statement"])
         lock = build(statement)
         unlock = push(air_packet(fixture["native_proof"], statement))
-        if sha256(archive).hexdigest() != checkpoint["fixture_sha256"]:
-            raise ValueError(f"archived Stwo proof differs for {name}")
         lock_record = checkpoint["public_forth_build_and_script_replay"]
         if (len(lock), sha256(lock).hexdigest()) != (lock_record["bytes"], lock_record["sha256"]):
             raise ValueError(f"bound lock differs for {name}")
+        if sha256(unlock).hexdigest() != replay[f"{name}--{name}"]["unlock_sha256"]:
+            raise ValueError(f"unlock differs from the archived replay for {name}")
         if name == "square_air" and unlock != (LATEST.parent / "v0.3.0/unlock.bin").read_bytes():
             raise ValueError("unlock differs from the archived Script push")
+        if runtime_query:
+            lock = build(statement, RuntimeQueryScript())
+            reference = fixture["reference"]
+            other = next(entry for key, entry in recorded.items() if key != name)
+            other_position = other["native_reference_comparison"]["query"]
+            controls[name] = check_runtime_query(statement, reference, other_position)
+            controls[name]["delta_lock_bytes"] = len(lock) - lock_record["bytes"]
         scripts[name] = lock, unlock
-    return scripts
+    return scripts, controls
 
 
 def matching_stack(lock, unlock):
@@ -103,11 +135,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shared-checkout", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--runtime-query", action="store_true", help="replay the query-binding candidate")
     args = parser.parse_args()
     checkout = args.shared_checkout.resolve()
     output = args.output.resolve()
     shared = shared_fixture(checkout)
-    scripts = archived_scripts()
+    scripts, controls = archived_scripts(args.runtime_query)
     output.mkdir(parents=True, exist_ok=True)
     max_unlock_bytes = max(len(unlock) for _, unlock in scripts.values())
     cases = {}
@@ -149,6 +182,8 @@ def main():
         "nominal_fri_bits": 1,
         "cases": cases,
     }
+    if args.runtime_query:
+        summary["runtime_query_binding"] = controls
     print(json.dumps(summary, indent=2))
 
 

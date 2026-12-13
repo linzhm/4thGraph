@@ -11,14 +11,17 @@ from fourthgraph.compiler.script.builder import ScriptBuilder
 from air_profile import AIR_PACKET_BYTES, AIR_PROFILE, COLUMN_COUNTS, PATH_BYTES, ROW_BYTES, AirStatement, air_packet
 from circle_profile import CIRCLE_LOG, HASH_BYTES, P, PACKET_BYTES, QM_BYTES, digest, draw
 from lock_record import recorded_lock
+from pcs_profile import POW_NONCE
 from verify import FORTH, Script, accepts, check_cases
 from verify_air import FIXTURE
 from verify_pcs import independent_check
 
 ENTRY = "stwo-air-circle-challenge-lock"
 FRI_ENTRY = "stwo-air-fri-challenges-lock"
+QUERY_ENTRY = "stwo-air-fri-query-lock"
 BASELINE = FIXTURE.parent
 CIRCLE_CANDIDATE = BASELINE.parent / "v0.4.0"
+LINE_CANDIDATE = BASELINE.parent / "v0.5.0"
 
 
 class RuntimeCircleScript(Script):
@@ -32,11 +35,13 @@ class RuntimeCircleScript(Script):
         self.checks.extend(self.op("OP_LESSTHAN", word, 2 * P) for word in words)
         return tuple(self.op("OP_MOD", word, P) for word in words[:4])
 
-    def first_secure_draw(self, state):
+    def first_draw_block(self, state):
         # The five-byte suffix is LE32(0) plus the draw tag 0. The remaining
         # three zeros pad its final word for the existing BLAKE2s emitter.
-        block = self.blake2s(self.concat((state, bytes(8))), HASH_BYTES + 5)
-        return self.decode_first_draw(block)
+        return self.blake2s(self.concat((state, bytes(8))), HASH_BYTES + 5)
+
+    def first_secure_draw(self, state):
+        return self.decode_first_draw(self.first_draw_block(state))
 
     def circle_challenge(self, prefix_digest, circle_root):
         return self.first_secure_draw(self.parent_hash(prefix_digest, circle_root))
@@ -78,6 +83,32 @@ class RuntimeFriScript(RuntimeCircleScript):
         return self.first_secure_draw(circle_state), self.line_challenge(circle_state, statement.line_root)
 
 
+class RuntimeQueryScript(RuntimeFriScript):
+    entry = QUERY_ENTRY
+
+    def query_transcript(self, line_state, final_constant):
+        terminal_state = self.blake2s(self.concat((line_state, final_constant)), HASH_BYTES + QM_BYTES)
+        nonce = POW_NONCE.to_bytes(8, "little")
+        query_state = self.blake2s(self.concat((terminal_state, nonce)), HASH_BYTES + len(nonce))
+        block = self.first_draw_block(query_state)
+        # The low three bits of Stwo's first little-endian u32 are in byte zero.
+        low_byte = self.graph.packet_slice(block, 0, 1)
+        mask = bytes([(1 << CIRCLE_LOG) - 1])
+        return query_state, self.op("OP_AND", low_byte, mask)
+
+    def verify_query(self, query, expected):
+        self.checks.append(self.op("OP_EQUAL", query, expected))
+
+    def fold_challenges(self, transcript, statement):
+        circle_state = self.parent_hash(transcript.prefix_digest, statement.circle_root)
+        circle_alpha = self.first_secure_draw(circle_state)
+        line_state = self.parent_hash(circle_state, statement.line_root)
+        line_alpha = self.first_secure_draw(line_state)
+        _, query = self.query_transcript(line_state, statement.final_constant)
+        self.verify_query(query, bytes([transcript.query]))
+        return circle_alpha, line_alpha
+
+
 def native_first_draw(state, expected):
     block = draw(state, 0)
     words = [int.from_bytes(block[i:i + 4], "little") for i in range(0, HASH_BYTES, 4)]
@@ -92,7 +123,9 @@ def main():
     parser.add_argument("mode", choices=("generate", "check"))
     parser.add_argument("--output", type=Path, help="generated Forth path")
     parser.add_argument("--chain-gang", action="store_true", help="also run the pinned standalone Script interpreter")
-    parser.add_argument("--line-runtime", action="store_true", help="also derive the line fold challenge in Script")
+    stage = parser.add_mutually_exclusive_group()
+    stage.add_argument("--line-runtime", action="store_true", help="also derive the line fold challenge in Script")
+    stage.add_argument("--query-runtime", action="store_true", help="also derive and bind the opening query in Script")
     args = parser.parse_args()
     if args.mode == "generate":
         if args.output is None or args.chain_gang:
@@ -102,7 +135,12 @@ def main():
 
     fixture = json.loads(FIXTURE.read_bytes())
     statement = AirStatement.parse(fixture["statement"])
-    script = RuntimeFriScript() if args.line_runtime else RuntimeCircleScript()
+    if args.query_runtime:
+        script, baseline = RuntimeQueryScript(), LINE_CANDIDATE
+    elif args.line_runtime:
+        script, baseline = RuntimeFriScript(), CIRCLE_CANDIDATE
+    else:
+        script, baseline = RuntimeCircleScript(), BASELINE
     source = script.generate(statement)
     if args.mode == "generate":
         args.output.write_text(source, encoding="utf-8")
@@ -117,9 +155,12 @@ def main():
     unlock = push(packet)
     if unlock != (BASELINE / "unlock.bin").read_bytes():
         raise ValueError("runtime challenge must reuse the archived witness byte-for-byte")
-    baseline = CIRCLE_CANDIDATE if args.line_runtime else BASELINE
     old_lock_bytes, _ = recorded_lock(baseline)
-    if args.line_runtime:
+    if args.query_runtime:
+        alternate = json.loads((LINE_CANDIDATE / "alternate-fixture.json").read_bytes())
+        other = air_packet(alternate["native_proof"], AirStatement.parse(alternate["statement"]))
+        cases = {"valid": unlock, "other_valid_statement_opening": push(other)}
+    elif args.line_runtime:
         line_offset = QM_BYTES + (CIRCLE_LOG - 1) * HASH_BYTES
         changed_line = packet[:line_offset] + bytes([packet[line_offset] ^ 1]) + packet[line_offset + 1:]
         cases = {"valid": unlock, "changed_line_opening": push(changed_line)}
@@ -142,14 +183,17 @@ def main():
         "unlock_sha256": sha256(unlock).hexdigest(),
         "verdicts": check_cases(cases, lambda case: accepts(lock, case)),
     }
-    if args.line_runtime:
+    if args.line_runtime or args.query_runtime:
         line_state = digest(state + statement.line_root)
         report.update(
             scope="Circle and line fold challenges at Script execution, remaining transcript at build",
-            baseline_version="0.4.0",
+            baseline_version=baseline.name.removeprefix("v"),
             line_digest=line_state.hex(),
             native_line_alpha=native_first_draw(line_state, fixture["reference"]["line_alpha"]),
         )
+    if args.query_runtime:
+        report.update(scope="both fold challenges and one opening query bound at Script execution",
+                      native_query=fixture["reference"]["query"], native_query_digest=fixture["reference"]["query_digest"])
     if args.chain_gang:
         report["chain_gang"] = independent_check(lock, cases)
     print(json.dumps(report, indent=2))

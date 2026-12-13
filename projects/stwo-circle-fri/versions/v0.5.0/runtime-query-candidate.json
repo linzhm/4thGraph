@@ -1,0 +1,144 @@
+{
+  "shared_checkout": "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1",
+  "chain_gang_0.14.0_lock_sha256": "b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83",
+  "scope": "input-scripts-at-supplied-heights",
+  "context": {
+    "schema": "4thgraph.spend-request/1",
+    "utxo_heights": [
+      120
+    ],
+    "spend_height": 121,
+    "activation_height": 200
+  },
+  "chain_gang_commits": {
+    "0.13.2": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "0.14.0": "a984c80ccdf40d7c33a3323725d22dec6f1c261f"
+  },
+  "nominal_fri_bits": 1,
+  "cases": {
+    "square_air--square_air": {
+      "request_sha256": "049dcf3cf8832b83817a247ebad99ac4b74a7b673b064086e68281b48f85cca9",
+      "txid": "04e1a0538f5ebe6cb4d361d411b3b8d8209cacade9718b717eeecf20476b4ebb",
+      "lock_sha256": "d0e63a3bcf1c83a7fe020144b0bbdc021842bc9727bccbac89b39308b039b002",
+      "unlock_sha256": "2c8c5240c6b5f05f83b6236c2e966b9f2c900a08e32e9c690ed6a4a4a66c17ea",
+      "lock_bytes": 411978,
+      "unlock_bytes": 363,
+      "parent_bytes": 412042,
+      "spend_bytes": 426,
+      "fee_satoshis": 213,
+      "local_script": "accepted",
+      "local_script_ms": 198.98,
+      "local_stack_peaks": {
+        "main_items": 81,
+        "alt_items": 0,
+        "payload_bytes": 993
+      },
+      "chain_gang": {
+        "0.13.2": {
+          "status": "accepted",
+          "subprocess_wall_ms": 375.05
+        },
+        "0.14.0": {
+          "status": "accepted",
+          "subprocess_wall_ms": 302.44
+        }
+      }
+    },
+    "square_air--alternate_square_air": {
+      "request_sha256": "d69f957396e4ee789e735f59d0610e28b58f965a944a4ff929eed654f626a11a",
+      "txid": "6e61afcc31de7246bf1e75ec953b9dc1ba815e3a9d3ce13417f6495ee66861c4",
+      "lock_sha256": "d0e63a3bcf1c83a7fe020144b0bbdc021842bc9727bccbac89b39308b039b002",
+      "unlock_sha256": "10dad2eaf0c7b2b12479ec15835d0a10e3310fa40c74fa2b9e3b0589de780342",
+      "lock_bytes": 411978,
+      "unlock_bytes": 363,
+      "parent_bytes": 412042,
+      "spend_bytes": 426,
+      "fee_satoshis": 213,
+      "local_script": "rejected",
+      "local_script_ms": 33.17,
+      "local_stack_peaks": null,
+      "chain_gang": {
+        "0.13.2": {
+          "status": "rejected",
+          "subprocess_wall_ms": 278.36
+        },
+        "0.14.0": {
+          "status": "rejected",
+          "subprocess_wall_ms": 278.26
+        }
+      }
+    },
+    "alternate_square_air--square_air": {
+      "request_sha256": "da504b5d06400b2870e2bf8b9d5139e17085a6ac4b72888667ac0fd248b23b88",
+      "txid": "26a7df10925cc185708fa9b5a21320fd5a05a34e763c2bcf6f2306c96d151372",
+      "lock_sha256": "8987d3b08fd2d3988fb8645fee2ba879e2c06b1b1200316d24efaf8c8588637b",
+      "unlock_sha256": "2c8c5240c6b5f05f83b6236c2e966b9f2c900a08e32e9c690ed6a4a4a66c17ea",
+      "lock_bytes": 411975,
+      "unlock_bytes": 363,
+      "parent_bytes": 412039,
+      "spend_bytes": 426,
+      "fee_satoshis": 213,
+      "local_script": "rejected",
+      "local_script_ms": 32.93,
+      "local_stack_peaks": null,
+      "chain_gang": {
+        "0.13.2": {
+          "status": "rejected",
+          "subprocess_wall_ms": 270.64
+        },
+        "0.14.0": {
+          "status": "rejected",
+          "subprocess_wall_ms": 279.13
+        }
+      }
+    },
+    "alternate_square_air--alternate_square_air": {
+      "request_sha256": "0e9e38f46cafaa125f4798163d328cfa331a0c5208f008c18b3fd3fbfabe3439",
+      "txid": "7ce46196acef516d2d359f61e3806bb9d294e2750ccc873fceca30df0ae459a3",
+      "lock_sha256": "8987d3b08fd2d3988fb8645fee2ba879e2c06b1b1200316d24efaf8c8588637b",
+      "unlock_sha256": "10dad2eaf0c7b2b12479ec15835d0a10e3310fa40c74fa2b9e3b0589de780342",
+      "lock_bytes": 411975,
+      "unlock_bytes": 363,
+      "parent_bytes": 412039,
+      "spend_bytes": 426,
+      "fee_satoshis": 213,
+      "local_script": "accepted",
+      "local_script_ms": 197.95,
+      "local_stack_peaks": {
+        "main_items": 81,
+        "alt_items": 0,
+        "payload_bytes": 993
+      },
+      "chain_gang": {
+        "0.13.2": {
+          "status": "accepted",
+          "subprocess_wall_ms": 301.77
+        },
+        "0.14.0": {
+          "status": "accepted",
+          "subprocess_wall_ms": 291.21
+        }
+      }
+    }
+  },
+  "runtime_query_binding": {
+    "square_air": {
+      "native_query": 6,
+      "native_query_digest": "2ac6ff3e6398da960449d8ac3d4ed75bdb53db2a03d147efb5dd197d0ab75c1c",
+      "script_checkpoint_verdicts": {
+        "valid": true,
+        "other_valid_statement_position": false
+      },
+      "delta_lock_bytes": 50388
+    },
+    "alternate_square_air": {
+      "native_query": 4,
+      "native_query_digest": "a8c4d43ede8492fbf1ad72e55395dfcc88ede6c791f5ebaa80f5bc1d9120cc48",
+      "script_checkpoint_verdicts": {
+        "valid": true,
+        "other_valid_statement_position": false
+      },
+      "delta_lock_bytes": 50388
+    }
+  }
+}

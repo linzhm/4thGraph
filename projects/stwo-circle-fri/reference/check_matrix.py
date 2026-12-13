@@ -19,7 +19,7 @@ from lock_record import require_recorded_lock
 from verify import FORTH, PROJECT, accepts, check_cases
 from verify_air import FIXTURE, reference_values, replay_cases
 from verify_pcs import independent_check
-from verify_runtime_circle import FRI_ENTRY, RuntimeFriScript
+from verify_runtime_circle import RuntimeFriScript
 
 LATEST = PROJECT / "versions/v0.5.0"
 FIXTURES = {"square_air": (FIXTURE, "--air"),
@@ -52,13 +52,15 @@ def native_check(path, mode):
     return {"sha256": sha256(result).hexdigest(), "native_library": "stwo 2.3.0"}
 
 
-def build(statement):
+def build(statement, script=None):
+    if script is None:
+        script = RuntimeFriScript()
     with TemporaryDirectory() as temporary:
         source = Path(temporary) / "verifier.fth"
         output = source.with_suffix(".bin")
-        source.write_text(RuntimeFriScript().generate(statement), encoding="utf-8")
+        source.write_text(script.generate(statement), encoding="utf-8")
         subprocess.run([sys.executable, "-m", "fourthgraph.cli", "script-build", str(source),
-                        "--entry", FRI_ENTRY, "--output", str(output)], cwd=ROOT, capture_output=True, check=True)
+                        "--entry", script.entry, "--output", str(output)], cwd=ROOT, capture_output=True, check=True)
         return output.read_bytes()
 
 

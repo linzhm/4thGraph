@@ -62,4 +62,23 @@ PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/check_shared_replay.
 
 The output directory holds four request files and eight CLI receipts. Standard output holds a compact summary. The request digests are reproducible. Wall times depend on the machine and cache.
 
+## Runtime query candidate
+
+The candidate uses the original Stwo 2.3.0 square AIR proofs, BLAKE2s channel and Merkle profile, and M31/QM31 arithmetic. The Circle column log degree bound is 2, log blowup is 1, final log degree bound is 0, the fold step is 1, and the domain has eight points. The profile has one raw query, zero PoW bits, a zero nonce and no explicit lifting size. The SDK formula `pow_bits + log_blowup_factor × n_queries` yields a nominal **1 bit**. A target profile needs an approved soundness goal, AIR degree and sample/lifting bounds, FRI parameters, PoW rule, hash and field choices, and a target byte and execution budget. [Pinned PCS configuration](https://github.com/starkware-libs/stwo/blob/3e233e8fbb4cf2bedd33806960eb6980745f1b32/crates/stwo/src/core/pcs/mod.rs) · [Pinned query sampler](https://github.com/starkware-libs/stwo/blob/3e233e8fbb4cf2bedd33806960eb6980745f1b32/crates/stwo/src/core/queries.rs)
+
+Starting from the live line commitment digest already used by the line fold challenge, Script absorbs the final QM31 coefficient and the native eight-byte nonce. It takes the first LE32 word from the counter-zero, tag-zero draw and uses its low three bits. Script asserts that this position equals the index shared by the compiled trace, composition, and FRI opening schedule. The same proof packet supplies the openings and the lock supplies the comparison index. The targeted component checks the archived native digest and positions 6 and 4, and rejects each other's valid position as a schedule mismatch. On the same transaction data, the 4thGraph Script evaluator and both pinned Chain-gang complete-input checks accept both matches and reject both witness exchanges. [Replay record](../versions/v0.5.0/runtime-query-candidate.json)
+
+With the shared checkout setup above, run the candidate through the project build entry or the four-case transaction replay.
+
+```sh
+PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify_runtime_circle.py check --query-runtime
+PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/check_shared_replay.py \
+  --runtime-query --shared-checkout workspace/stwo-445/shared-452 \
+  --output workspace/stwo-445/shared-query-replay
+```
+
+The two candidate locks are 411,978 and 411,975 B, each **50,388 B** over its recorded v0.5.0 lock. The 363 B witnesses and 426 B spends retain their size. Parent transactions are 412,042 and 412,039 B. The matching local replays took about 198–199 ms in one run and peaked at 81 main items, zero alt items, and 993 B of stack payload. This is a three-compression, once-per-proof increment for the first query block. The existing versioned locks still rebuild to their recorded digests. [Replay record](../versions/v0.5.0/runtime-query-candidate.json)
+
+Charging the measured 50,388 B increment to the earlier independent-path model leaves **3,473 B** at three paths within its illustrative 1,000,000 B lock-plus-unlock allocation. The remaining literal schedule for this AIR still contains eleven pre-query compression blocks before counting AIR/OODS and PCS field arithmetic. Four independent paths already exceed that allocation. This model uses the fixed eight-point geometry and serves as a selection gate for an approved target, which can have different opening geometry. Direct Script at an intended target requires an approved profile and budget, then measured native distinct openings and a multiproof/Script layout that fits that budget. The prefix, AIR/OODS and PCS coefficient calculation, generalized query scheduling and lifting, and nonzero PoW remain outside this candidate. Node admission and default node execution budgets remain unverified. [Cost model and missing stages](feasibility.en.md)
+
 The fixed-profile gate is met when the recorded lock identities, two native proofs, both runtime draws and all supported Script cases pass, along with the archived-statement and wire checks. Full runtime verification calls for an approved security profile and runtime AIR/OODS, query sampling and PCS batching, general tree lifting and multiproof handling, followed by node and regtest evidence for the intended acceptance policy. [Remaining verification boundaries](feasibility.en.md#missing-runtime-work)
