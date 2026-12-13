@@ -74,6 +74,43 @@ def check(adapter, cases):
     return {"pin": asdict(adapter.pin), "operations": verdicts}
 
 
+def check_coloroot_fields(adapter, parent):
+    output = parent.outputs[0]
+    holder = output.script[105:138]
+
+    def lock_for(key):
+        return output.script[:105] + key + output.script[138:]
+
+    def recognize(candidate, status):
+        tx = replace(parent, outputs=(candidate, *parent.outputs[1:]))
+        result = adapter.dispatch(*RECOGNIZE, {"parent": tx, "vout": 0})
+        if type(result) is not TemplateResult or result.status != status:
+            raise ValueError(f"expected Coloroot recognition status {status}")
+        return result
+
+    invalid_keys = {
+        "holder_prefix": b"\x04" + holder[1:],
+        "holder_x_range": bytes.fromhex("02fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f"),
+        "holder_non_curve": b"\x02" + bytes(32),
+    }
+    for key in invalid_keys.values():
+        expect_failure("InvalidParameters", adapter.dispatch, *BUILD, {"template": TEMPLATE, "params": {"holder": key.hex()}})
+        recognize(replace(output, script=lock_for(key)), "NoMatch")
+
+    for value in (0, 10_001):
+        recognize(replace(output, value=value), "NoMatch")
+
+    inverse = bytes([holder[0] ^ 1]) + holder[1:]
+    lock = lock_for(inverse)
+    built = adapter.dispatch(*BUILD, {"template": TEMPLATE, "params": {"holder": inverse.hex()}})
+    if type(built) is not TemplateResult or dict(built.original) != {"status": "Built", "script_pubkey": lock.hex()}:
+        raise ValueError("expected the opposite parity to remain a valid holder")
+    recognized = recognize(replace(output, value=1, script=lock), "Match")
+    if dict(recognized.original) != {"status": "Match", "parameters": inverse.hex()}:
+        raise ValueError("expected the opposite parity holder to round-trip at the lower amount bound")
+    return [*invalid_keys, "holder_parity", "amount_bounds"]
+
+
 def replay(args):
     from charter_two_slot_case import two_slot_template_probe
 
@@ -110,7 +147,7 @@ def replay(args):
     if type(response) is not TemplateResult or response.status != "NoMatch":
         raise ValueError("the Coloroot adapter matched a changed immutable output byte")
     expect_failure("InvalidParameters", coloroot.dispatch, *BUILD, {"template": TEMPLATE, "params": {"holder": "02"}})
-    report["controls"] = ["manifest_pin", "vout", "immutable_lock", "holder_width"]
+    report["controls"] = ["manifest_pin", "vout", "immutable_lock", "holder_width", *check_coloroot_fields(coloroot, parent)]
     if args.legacy_manifest is not None:
         expect_failure("UnsupportedABI", ProjectContract, args.legacy_manifest, LEGACY_MANIFEST_SHA256)
         report["controls"].append("historical_abi")

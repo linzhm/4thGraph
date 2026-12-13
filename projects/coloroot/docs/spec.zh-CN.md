@@ -25,9 +25,9 @@ Coloroot 是独立的 BSV 同质化资产实验。现有 SDK 构造和预检发�
 
 发行构造器将本机指定的 P2PKH 发行锚保留给发行方。构造时核对对应公钥、独立 P2PKH 赞助输入及 `vout 0` 上固定 10,000 单位的输出。发行锚提供首枚币的 10,000 sat。超出部分以普通 BSV 退给发行方，矿工费独立由赞助方支付。 [发行预检](../acceptance/reference/issuance_intent.py)
 
-构造器按实际 `vin` 找到每份前序交易和输出索引，按本机指定的发行锚及规则检查代币锁，并执行编译后的 Forth 检查来自真实 TxOut 金额字段的染色聪数。输出从代币开始，随后依次是获准的有序辅助输出和大于零的赞助方找零。
+构造器按实际 `vin` 找到每份前序交易和输出索引，按本机指定的发行锚及规则检查代币锁，并执行编译后的 Forth 检查真实 TxOut 中的染色聪数。
 
-每笔使用恰好一个普通 P2PKH 赞助输入，找零回到同一锁。若需要辅助输入或输出，按获准的实际出点及完整有序 TxOut 核对。赞助方承担矿工费和辅助资金净支出。本地预算分别检查染色聪数守恒及整笔聪差。普通 BSV 找零只来自普通资金。 [交易预检](../acceptance/reference/payment_intent.py) · [BSV 预算](../acceptance/reference/fee_budget.py) · [Forth 数量规则](../forth/policy.fth)
+CR02–CR07 使用一至两个代币输入、一个普通 P2PKH 赞助输入和一个验证器输入，支持 `1→1`、`1→2` 及 `2→1`。代币输出之后最多有一个普通找零输出，回到赞助输入的同一 P2PKH 锁。参考意图与预算接口还为后续配置预留辅助输入及输出。 [交易预检](../acceptance/reference/payment_intent.py) · [BSV 预算](../acceptance/reference/fee_budget.py) · [Forth 数量规则](../forth/policy.fth)
 
 ## 链上执行与凭证
 

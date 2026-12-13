@@ -14,7 +14,7 @@ from projects.coloroot.protocol.spend import UTXO
 from fourthgraph.bsv.transaction import Outpoint, Transaction, blob, hash256, preimage_all
 
 from contract import SIGHASH, BatchSettlementPolicy, SettlementPolicy, open_token_lock, proof_field_hash
-from projects.coloroot.protocol.profile import load_policy, parse_outpoint
+from projects.coloroot.protocol.profile import parse_outpoint, parse_policy
 
 
 @dataclass(frozen=True)
@@ -126,14 +126,11 @@ def main():
     parser.add_argument("--expected-sats", required=True, type=int)
     parser.add_argument("--expected-owner", required=True, type=bytes.fromhex)
     args = parser.parse_args()
-    profile = json.loads(args.profile.read_bytes())
-    if "verifier_funding_txid" in profile or "verifier_slots" in profile:
-        if args.batch_verifier_lock is None:
-            parser.error("the batch profile requires the locally approved verifier lock")
-        policy = load_policy(args.profile)
-    else:
-        policy = SettlementPolicy(parse_outpoint(profile["issuance_anchor"]), bytes.fromhex(profile["policy_sha256"]),
-                                  bytes.fromhex(profile["companion_script_field_sha256"]))
+    raw_profile = args.profile.read_bytes()
+    policy = parse_policy(raw_profile)
+    if isinstance(policy, BatchSettlementPolicy) and args.batch_verifier_lock is None:
+        parser.error("the batch profile requires the locally approved verifier lock")
+    profile = json.loads(raw_profile)
     batch_lock = args.batch_verifier_lock.read_bytes() if args.batch_verifier_lock else None
     verifier = SettlementVerifier(policy, bytes.fromhex(profile["companion_script_code"]),
                                   args.vk, profile["verification_key_sha256"], args.snarkjs.resolve(),

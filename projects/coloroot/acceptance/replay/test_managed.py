@@ -5,10 +5,13 @@ import lzma
 from pathlib import Path
 import unittest
 
-from projects.coloroot.protocol.spend import UTXO
-from fourthgraph.bsv.transaction import Transaction
+from ecdsa import SECP256k1
+from ecdsa.util import sigdecode_der, sigencode_der
 
-from managed_controls import TOKEN_SATS, ManagedFixture, replay_managed
+from fourthgraph.bsv.transaction import Transaction
+from projects.coloroot.protocol.spend import UTXO
+
+from managed_controls import PACKET, TOKEN_SATS, ManagedFixture, replay_managed
 
 
 class ManagedTests(unittest.TestCase):
@@ -53,6 +56,20 @@ class ManagedTests(unittest.TestCase):
         fixture = ManagedFixture()
         with self.assertRaisesRegex(ValueError, "approved CR04 policy"):
             fixture.prepare(fixture.previous("historical sponsorship", original, 0), "freeze")
+
+    def test_management_rejects_high_s_manager_authorization(self):
+        fixture = ManagedFixture()
+        coin = UTXO(fixture.funding("managed holder", fixture.token("alice")), 0)
+        prepared = fixture.prepare(fixture.previous("managed sponsor", coin, 0), "freeze")
+        order = SECP256k1.order
+        r, s = sigdecode_der(fixture.sign(prepared.manager_request, "operator"), order)
+        with self.assertRaisesRegex(ValueError, "manager vin 0.*low-S"):
+            prepared.assemble(
+                manager_signature=sigencode_der(r, order - s, order),
+                sponsor_signature=fixture.sign(prepared.sponsor_request, "settle"),
+                companion_signature=fixture.sign(prepared.companion_request, "review"),
+                proof_packet=PACKET, proof_public_signals=prepared.public_signals,
+            )
 
 
 if __name__ == "__main__":

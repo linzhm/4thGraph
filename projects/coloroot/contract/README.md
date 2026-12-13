@@ -32,8 +32,8 @@ PYTHONPATH=src:. python -B projects/coloroot/contract/build_foundry_v1.py \
 
 | 当前构件 | SHA-256 |
 | --- | --- |
-| manifest.json | `3ca48e3dda5b269d6a4f611c681c976ece93ea6baa00ed67e23789de8ca54bb7` |
-| holder.wasm | `d90072f181a792dbfc80d7fd015329b38527c622832e1059a5d9572fb583070b` |
+| manifest.json | `bc391d9fde98b2e78db64ff075472947f62f4a29e0ec3c41c99c95e4b27390c5` |
+| holder.wasm | `7d499663a20bdebf3b68073d9729dc81deec453bc6e316a3b73f6534ed7c4058` |
 | 原 Forth template.script | `ee3a9d7af150471e93e8454dbb3c529503fdfe432dcf8ec78d47168231e8f7ed` |
 | 独立 CR03 发行用例 JSON | `289a00fef2501aea59ec67f2072a55055fde0994cf2cf56499c7cb27fde8da82` |
 
@@ -46,8 +46,8 @@ python -B projects/coloroot/acceptance/foundry_v1_templates.py \
   --charter-archive "$charter_project/fixtures/two-slot-lifecycle-regtest" \
   --coloroot-manifest "$CR03_CURRENT/manifest.json" --coloroot-case "$APPROVED_CR03_CASE" \
   --approved-case-sha256 289a00fef2501aea59ec67f2072a55055fde0994cf2cf56499c7cb27fde8da82 \
-  --approved-manifest-sha256 3ca48e3dda5b269d6a4f611c681c976ece93ea6baa00ed67e23789de8ca54bb7 \
-  --approved-module-sha256 d90072f181a792dbfc80d7fd015329b38527c622832e1059a5d9572fb583070b
+  --approved-manifest-sha256 bc391d9fde98b2e78db64ff075472947f62f4a29e0ec3c41c99c95e4b27390c5 \
+  --approved-module-sha256 7d499663a20bdebf3b68073d9729dc81deec453bc6e316a3b73f6534ed7c4058
 ```
 
 可加 `--legacy-manifest` 检查原包由当前宿主返回 `UnsupportedABI`。当前两套模板适配器只注册构锁和识别；逐输入执行和收款证据各有独立入口。 [协议对齐](../docs/foundry-charter-alignment.zh-CN.md)

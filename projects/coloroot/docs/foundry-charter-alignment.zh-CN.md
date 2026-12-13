@@ -24,7 +24,7 @@
 
 Foundry 宿主操作 `build_lock` 对应当前项目 WASM 的可选 `build_script_pubkey`。主干项目 ABI 标识为 `4thgraph.project-contract`，输入端导出为 `recognize`、`prepare_spend`、`build_script_sig`。一次输入准备绑定一个实际 `vin`，多输入通过协议宿主冻结同一个候选并协调各角色。能力枚举提供发现与 `UnsupportedCapability`，验收依据是真实适配器注册和运行结果。 [Foundry 协议接口](https://github.com/linzhm/4thGraph/blob/75b35d1f9b456242986e000de8f137fde96d528a/shared/token_foundry.py) · [构造 ABI](https://github.com/linzhm/4thGraph/blob/75b35d1f9b456242986e000de8f137fde96d528a/docs/script-sig-abi.md)
 
-先为本次收到的精确输出准备证明，再独立构造下一笔付款。Charter 的钱包在验收并保存该输出后调度，Foundry 接口读取已验真收据或工作所需的本地引用。Coloroot 本分支的 CR04 可在收到已签定稿原文并验证实际前序收据后提前开工，待采用链证明包含同一交易后发布确认收据。收据先行、采用链确认、带链尖的可用性分别记录。入块前准备的证明保存在待确认状态。 [Charter 收据准备](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/docs/received-output-preparation.md) · [Coloroot 续证时序](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
+先为本次收到的精确输出准备证明，再独立构造下一笔付款。Charter 的钱包在验收并保存该输出后调度，Foundry 接口读取已验真收据或工作所需的本地引用。Coloroot 本分支的 CR04 可在收到已签定稿原文、复验所有实际输入且验证前序收据后提前开工，待采用链证明包含同一交易后发布确认收据。收据先行、采用链确认、带链尖的可用性分别记录。入块前准备的证明保存在待确认状态。 [Charter 收据准备](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/docs/received-output-preparation.md) · [Coloroot 续证时序](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
 
 ## 验收顺序
 

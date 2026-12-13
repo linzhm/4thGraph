@@ -9,7 +9,8 @@ from re import fullmatch
 from tempfile import TemporaryDirectory
 
 from fourthgraph.bsv.script import is_compressed_public_key
-from fourthgraph.bsv.transaction import Outpoint, Transaction
+from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
+from fourthgraph.bsv.transaction import Outpoint, Transaction, hash256
 from shared.token_foundry import (
     AcceptedOutput, Adapter, AdapterPin, Inclusion, MissingReceiptPrerequisite, Operation,
     Phase, PrepareReceipt, ReceiptEvidence, ReuseVerifiedReceipt,
@@ -97,18 +98,49 @@ def _decode_packet(packet):
     return _packet_bytes(data["transaction"]), data["inclusion"], _packet_bytes(data["proof"]), data["renewed"]
 
 
+def _check_pending_inputs(tx, lookup, *, spend_height, activation_height):
+    parents, missing = {}, []
+    for txid in dict.fromkeys(item.txid for item in tx.inputs):
+        material = lookup(txid)
+        if material is None:
+            missing.append(f"local:cr04-input-parent:{txid[::-1].hex()}")
+            continue
+        raw, height = material
+        if type(raw) is not bytes or not raw or len(raw) > MAX_TX_BYTES:
+            raise ValueError("expected a bounded raw CR04 input parent")
+        if hash256(raw) != txid:
+            raise ValueError("CR04 input parent differs from the actual transaction outpoint")
+        parents[txid] = raw.hex(), height
+    if missing:
+        return tuple(missing)
+    report = validate_spend({
+        "schema": REQUEST_SCHEMA, "transaction_hex": tx.serialize().hex(),
+        "parents": [raw for raw, _ in parents.values()],
+        "utxo_heights": [parents[item.txid][1] for item in tx.inputs],
+        "spend_height": spend_height, "activation_height": activation_height,
+    })
+    if report["status"] != "accepted":
+        raise ValueError(f"CR04 pending input validation {report['status']}: {report['diagnostic']}")
+    return ()
+
+
 def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, verifier: Risc0Verifier,
                     base_image_id: bytes, renewal_image_id: bytes, headers: Mapping[int, str],
                     trusted_tip_height: int, trusted_tip_hash: str,
                     expectations: Mapping[str, ManagedReceiptExpectation],
                     lookup_receipt: Callable[[AcceptedOutput], tuple[str, bytes] | None] | None = None,
                     lookup_incoming: Callable[[AcceptedOutput], IncomingReceiptMaterial | None] | None = None,
-                    lookup_predecessor: Callable[[str], tuple[str, bytes] | None] | None = None) -> Adapter:
+                    lookup_predecessor: Callable[[str], tuple[str, bytes] | None] | None = None,
+                    lookup_input_parent: Callable[[bytes], tuple[bytes, int] | None] | None = None,
+                    chronicle_activation_height: int | None = None) -> Adapter:
     """Verify regtest receipts and opt into reuse or preparation from local data.
 
     Preparation references list the exact incoming wire, then the inclusion
     record if available and the verified predecessor packets in actual colored
     input order. The host uses those references to execute the receipt job.
+    Before inclusion, the host resolves each direct parent and its trusted
+    creation height by wire-order txid. The pinned engine checks all inputs
+    using those heights and the host's approved chain activation height.
     """
     active = dict(headers)
     expected = dict(expectations)
@@ -198,6 +230,14 @@ def receipt_adapter(policy: ManagedSettlementPolicy, *, approved: AdapterPin, ve
         if len(points) not in (3, 4) or policy.anchor in points:
             raise ValueError("incoming CR04 transaction has no recursive transfer shape")
         check_batch_companion(policy, points[-1])
+
+        if incoming.inclusion is None:
+            if lookup_input_parent is None or chronicle_activation_height is None:
+                return MissingReceiptPrerequisite(output, ("local:cr04-full-input-verification",))
+            missing_inputs = _check_pending_inputs(tx, lookup_input_parent, spend_height=trusted_tip_height + 1,
+                                                   activation_height=chronicle_activation_height)
+            if missing_inputs:
+                return MissingReceiptPrerequisite(output, missing_inputs)
 
         predecessors = points[:-2]
         packets = tuple(lookup_predecessor(item.text()) if lookup_predecessor is not None else None

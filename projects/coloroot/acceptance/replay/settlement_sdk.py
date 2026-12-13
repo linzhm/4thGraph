@@ -2,9 +2,6 @@
 
 from dataclasses import dataclass
 
-from ecdsa import BadSignatureError, SECP256k1, VerifyingKey
-from ecdsa.util import sigdecode_der
-
 from fourthgraph.bsv.script import asm, is_compressed_public_key, push, script_operations
 from projects.coloroot.protocol.spend import SignRequest, UTXO, signing_request
 from fourthgraph.bsv.transaction import Output, Transaction, hash256
@@ -12,6 +9,7 @@ from fourthgraph.bsv.transaction import Output, Transaction, hash256
 from contract import BatchSettlementPolicy, SettlementPolicy, decode_token_script, token_signing_request, token_unlock
 from payment_intent import SIGHASH, TokenState, TransferIntent, TransferPolicy, build_transfer
 from prover import Build, ProofMaterial, _limbs
+from projects.coloroot.protocol.managed import _checked_der as _signer_der
 
 
 def settlement_transfer_policy(policy: SettlementPolicy | BatchSettlementPolicy,
@@ -25,17 +23,6 @@ def settlement_transfer_policy(policy: SettlementPolicy | BatchSettlementPolicy,
 
     return TransferPolicy(policy.anchor, rule_id, open_lock,
                           approved_auxiliary_inputs=(companion.outpoint,) if companion is not None else ())
-
-
-def _signer_der(request: SignRequest, signature: bytes) -> bytes:
-    if type(signature) is not bytes:
-        raise ValueError("expected a detached DER signature")
-    try:
-        key = VerifyingKey.from_string(request.public_key, curve=SECP256k1)
-        key.verify_digest(signature, request.digest, sigdecode=sigdecode_der)
-    except BadSignatureError as error:
-        raise ValueError(f"invalid detached signature for {request.authorizer} vin {request.input_index}") from error
-    return signature
 
 
 def p2pkh_unlock(request: SignRequest, signature: bytes) -> bytes:

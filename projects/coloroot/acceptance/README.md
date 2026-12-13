@@ -83,7 +83,7 @@ python projects/coloroot/acceptance/run.py verify-receipt \
 
 This replay reports historical confirmation and leaves current spend unknown.
 The [archived lifecycle](replay/lineage.md) contains issuance, split, merge and
-onward payment records. The [Token Foundry SDK](https://github.com/linzhm/4thGraph/pull/285)
+onward payment records. The [Token Foundry SDK](https://github.com/linzhm/4thGraph/pull/379)
 uses this acceptance entry for the common wallet replay.
 
 To exercise Foundry `receive/validate` and `verify/validate` with the genuine
@@ -198,11 +198,15 @@ outgoing candidates before waiting for the prover result. The renewal journal
 uses the received output. The settlement proof for a later payment uses the
 actual inputs and outputs of that later candidate.
 
-Pass `--before-inclusion` to replay acceptance from the previous block tip,
-with no inclusion record for the current transaction in the job. With the
-actual predecessor receipt already confirmed, the same journal is available
-from the finalized incoming wire. The final `--prove` receipt is published
-after verifying the separate inclusion evidence with an updated chain view.
+Pass `--before-inclusion --approved-funding-sha256 "$CR04_APPROVED_FUNDING_SHA256"
+--chronicle-activation-height "$CR04_CHRONICLE_HEIGHT"` to replay acceptance
+from the previous block tip. Use the local approval for the archived
+`funding.json` and the regtest activation height, which was 2 in this fixture.
+The pinned chain-gang validates all actual inputs against their exact direct
+parents and recorded heights before the wallet schedules proof work. The
+actual colored predecessor receipts are checked as well. The final `--prove`
+receipt is published after verifying separate inclusion evidence with an
+updated chain view.
 
 ## CR05 fresh verifier control
 

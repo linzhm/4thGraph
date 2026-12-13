@@ -25,7 +25,7 @@
 ## 算法与执行
 
 1 染色 sat 等于 1 CR。结算合约绑定实际输入和有序输出，已确认收款用分离式 RISC Zero 收据认证发行溯源。
-[协议](docs/spec.zh-CN.md) · [协议接入](docs/sdk.zh-CN.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
+[协议](docs/spec.zh-CN.md) · [协议接入](docs/sdk.zh-CN.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/379)
 
 `forth/` 和 `protocol/` 放合约、构造词和代币编码规则。`acceptance/reference/` 和 `acceptance/replay/` 放参考校验与历史回放。
 `versions/` 保存版本证据，`experiments/` 保存 STAS 与 SPV Token 对照实验。 [验收计划](docs/acceptance.zh-CN.md) · [复现入口](acceptance/README.md)

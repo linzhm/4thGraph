@@ -108,15 +108,27 @@ def open_managed_token(output: Output, policy: ManagedSettlementPolicy) -> Manag
 
 def _checked_der(request: SignRequest, signature: bytes) -> bytes:
     from ecdsa import BadSignatureError, SECP256k1, VerifyingKey
+    from ecdsa.der import UnexpectedDER
     from ecdsa.util import sigdecode_der
 
     if type(signature) is not bytes:
         raise ValueError(f"expected a detached DER signature for {request.authorizer}")
+    error_message = f"invalid detached signature for {request.authorizer} vin {request.input_index}"
+    # BIP66's 9–73 byte bound includes the sighash byte added at assembly.
+    if not 8 <= len(signature) <= 72:
+        raise ValueError(f"{error_message}: expected canonical DER")
+    order = SECP256k1.order
+    try:
+        r, s = sigdecode_der(signature, order)
+    except UnexpectedDER as error:
+        raise ValueError(f"{error_message}: expected canonical DER") from error
+    if not (0 < r < order and 0 < s <= order // 2):
+        raise ValueError(f"{error_message}: expected low-S secp256k1 signature")
     try:
         key = VerifyingKey.from_string(request.public_key, curve=SECP256k1)
         key.verify_digest(signature, request.digest, sigdecode=sigdecode_der)
     except BadSignatureError as error:
-        raise ValueError(f"invalid detached signature for {request.authorizer} vin {request.input_index}") from error
+        raise ValueError(error_message) from error
     return signature
 
 

@@ -62,6 +62,22 @@ def reproduce(args):
     previous = Outpoint(issue.txid_wire(), 0)
     received, opening = incoming(archive, "split")
     selected = Outpoint(received.txid_wire(), 1)
+    with lzma.open(archive / "transactions.json.xz", "rt", encoding="utf-8") as source:
+        transactions = json.load(source)
+    input_heights = {}
+    if args.before_inclusion:
+        funding = (archive / "funding.json").read_bytes()
+        if sha256(funding).hexdigest() != args.approved_funding_sha256:
+            raise ValueError("funding heights differ from the locally approved archive")
+        input_heights = {item["txid"]: item["height"] for item in json.loads(funding).values()}
+        input_heights[issue.txid()] = issue_opening["height"]
+
+    def input_parent(txid):
+        key = txid[::-1].hex()
+        if key in transactions and key in input_heights:
+            return bytes.fromhex(transactions[key]), input_heights[key]
+        return None
+
     issue_receipt = args.issue_receipt.resolve(strict=True)
     parent = ParentReceipt(ParentReceiptClaim(BASE, previous, issue.outputs[0]), issue_receipt)
     parent_packet = encode_receipt_packet(issue.serialize(), issue_opening, issue_receipt.read_bytes(), renewed=False)
@@ -91,6 +107,7 @@ def reproduce(args):
                 previous.text(): ManagedReceiptExpectation(10_000, keys.public["alice"], False),
             }, lookup_incoming=lambda output: local_material if output.outpoint == selected.text() else None,
             lookup_predecessor=lambda outpoint: (issue_ref, parent_packet) if outpoint == previous.text() else None,
+            lookup_input_parent=input_parent, chronicle_activation_height=args.chronicle_activation_height,
         )
 
     acceptance = adapter_at(acceptance_height)
@@ -138,8 +155,6 @@ def reproduce(args):
             raise RuntimeError("receipt worker never started")
         # Only now choose the next draft's funding, destination and fee.
         right, _ = incoming(archive, "right")
-        with lzma.open(archive / "transactions.json.xz", "rt", encoding="utf-8") as source:
-            transactions = json.load(source)
         spender = management_adapter(policy, approved=management_pin(policy))
         spending_inputs = {
             "token_inputs": [{"transaction": received.serialize().hex(), "vout": selected.vout}],
@@ -162,6 +177,7 @@ def reproduce(args):
                   "accepted_ns": accepted_ns, **events, "later_spend_constructed_ns": constructed_ns,
                   "acceptance_header_height": acceptance_height, "inclusion_height": height,
                   "current_inclusion_at_acceptance": inclusion_ref is not None,
+                  "pending_input_validation": "chain-gang" if args.before_inclusion else None,
                   "later_spend_candidate": first["candidate"], "revised_spend_candidate": revised["candidate"]}
         write(args.output / "timeline.json", result)
         print("Actual receipt worker started before constructing the later CR04 payment", flush=True)
@@ -183,8 +199,13 @@ def main():
     for name in ("approved_view_sha256", "approved_base_id", "approved_renewal_id", "approved_verifier_sha256"):
         parser.add_argument("--" + name.replace("_", "-"), required=True)
     parser.add_argument("--before-inclusion", action="store_true", help="accept the wire before its block is known")
+    parser.add_argument("--approved-funding-sha256", help="approval of funding.json and the parent creation heights")
+    parser.add_argument("--chronicle-activation-height", type=int, help="the locally approved regtest activation height")
     parser.add_argument("--prove", action="store_true", help="publish a freshly proved and verified receipt")
-    reproduce(parser.parse_args())
+    args = parser.parse_args()
+    if args.before_inclusion and (args.approved_funding_sha256 is None or args.chronicle_activation_height is None):
+        parser.error("--before-inclusion requires the local funding approval and Chronicle activation height")
+    reproduce(args)
 
 
 if __name__ == "__main__":

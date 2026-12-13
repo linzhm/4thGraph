@@ -56,6 +56,8 @@ class LineageFoundryTests(unittest.TestCase):
         )
         self.headers = {}
         self.parents = (left, right)
+        self.direct = {tx.txid_wire(): (tx.serialize(), height) for tx, height in
+                       ((left, 10), (right, 11), (sponsor, 9), (self.fixture.batch, 8))}
         self.predecessors = {
             f"{tx.txid()}:0": (f"proof:{i}", encode_receipt_packet(tx.serialize(), self.inclusion(tx, i + 10),
                                                                     f"fixture:{i}".encode(), renewed=bool(i)))
@@ -127,11 +129,18 @@ class LineageFoundryTests(unittest.TestCase):
         pending = IncomingReceiptMaterial("in:wire", self.tx.serialize())
         parent_headers = {height: block for height, block in self.headers.items() if height < 12}
         adapter = self.adapter(lookup_incoming=lambda _: pending, headers=parent_headers, trusted_tip_height=11,
-                               trusted_tip_hash=parent_headers[11])
-        with patch("lineage_risc0.verify_receipt", side_effect=self.checked_fixture) as verify:
+                               trusted_tip_hash=parent_headers[11], lookup_input_parent=self.direct.get,
+                               chronicle_activation_height=2)
+        with (patch("lineage_foundry.validate_spend", return_value={"status": "accepted"}) as validate,
+              patch("lineage_risc0.verify_receipt", side_effect=self.checked_fixture) as verify):
             selection = adapter.prepare_received_output(self.accepted)
         self.assertEqual(selection, PrepareReceipt(self.accepted, ("in:wire", "proof:0", "proof:1")))
         self.assertEqual(verify.call_count, 2)
+        request = validate.call_args.args[0]
+        self.assertEqual(request["transaction_hex"], self.tx.serialize().hex())
+        self.assertEqual(request["parents"], [self.direct[item.txid][0].hex() for item in self.tx.inputs])
+        self.assertEqual((request["spend_height"], request["activation_height"], request["utxo_heights"]),
+                         (12, 2, [10, 11, 9, 8]))
 
     def test_pending_current_inclusion_requires_exact_wire_and_output(self):
         lookup = Mock()
@@ -145,6 +154,31 @@ class LineageFoundryTests(unittest.TestCase):
             )
         lookup.assert_not_called()
 
+    def test_pending_input_checks_fail_closed_before_proof_verification(self):
+        pending = IncomingReceiptMaterial("in:wire", self.tx.serialize())
+        lookup = Mock(side_effect=self.predecessors.get)
+        common = {"lookup_incoming": lambda _: pending, "lookup_predecessor": lookup}
+        sponsor = self.tx.inputs[-2].txid
+        with patch("lineage_foundry.validate_spend") as validate:
+            plan = self.adapter(**common).prepare_received_output(self.accepted)
+            self.assertEqual(plan, MissingReceiptPrerequisite(self.accepted, ("local:cr04-full-input-verification",)))
+            missing = dict(self.direct)
+            del missing[sponsor]
+            adapter = self.adapter(**common, lookup_input_parent=missing.get, chronicle_activation_height=2)
+            self.assertEqual(adapter.prepare_received_output(self.accepted), MissingReceiptPrerequisite(
+                self.accepted, (f"local:cr04-input-parent:{sponsor[::-1].hex()}",),
+            ))
+            mismatched = {**self.direct, sponsor: self.direct[self.tx.inputs[-1].txid]}
+            adapter = self.adapter(**common, lookup_input_parent=mismatched.get, chronicle_activation_height=2)
+            with self.assertRaisesRegex(ValueError, "differs from the actual transaction outpoint"):
+                adapter.prepare_received_output(self.accepted)
+            validate.assert_not_called()
+            validate.return_value = {"status": "rejected", "diagnostic": "input Script rejected"}
+            adapter = self.adapter(**common, lookup_input_parent=self.direct.get, chronicle_activation_height=2)
+            with self.assertRaisesRegex(ValueError, "pending input validation rejected"):
+                adapter.prepare_received_output(self.accepted)
+        lookup.assert_not_called()
+
     def test_inclusion_pair_and_verified_packets_require_their_record(self):
         for ref, inclusion in ((None, self.incoming.inclusion), ("in:inclusion", None)):
             with self.subTest(reference=ref), self.assertRaisesRegex(ValueError, "both a local reference"):
@@ -154,8 +188,7 @@ class LineageFoundryTests(unittest.TestCase):
 
         without_inclusion = json.dumps({"transaction": self.tx.serialize().hex(), "proof": b"fixture".hex(),
                                         "renewed": True}).encode()
-        pending = IncomingReceiptMaterial("in:wire", self.tx.serialize())
-        adapter = self.adapter(lookup_incoming=lambda _: pending, lookup_predecessor=lambda _: ("parent", without_inclusion))
+        adapter = self.adapter(lookup_predecessor=lambda _: ("parent", without_inclusion))
         with patch("lineage_risc0.verify_receipt") as verify:
             with self.assertRaisesRegex(ValueError, "requires an inclusion record"):
                 adapter.prepare_received_output(self.accepted)

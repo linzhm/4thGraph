@@ -26,7 +26,7 @@ A satoshi-denominated BSV fungible-asset experiment using the SPV Token zk proof
 
 A colored satoshi is one CR. The settlement covenant binds actual inputs and
 ordered outputs. A detached RISC Zero receipt authenticates the issuance lineage
-of a confirmed output. [Protocol](docs/spec.en.md) · [Protocol integration](docs/sdk.en.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
+of a confirmed output. [Protocol](docs/spec.en.md) · [Protocol integration](docs/sdk.en.md) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/379)
 
 `forth/` and `protocol/` contain the covenant, constructors and token wire rules.
 `acceptance/reference/` and `acceptance/replay/` contain the checks and historical replay tools.

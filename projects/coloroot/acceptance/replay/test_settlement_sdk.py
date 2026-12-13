@@ -6,6 +6,9 @@ import lzma
 from pathlib import Path
 import unittest
 
+from ecdsa import SECP256k1, VerifyingKey
+from ecdsa.util import sigdecode_der, sigencode_der
+
 from fourthgraph.bsv.script import script_operations
 from projects.coloroot.protocol.spend import UTXO
 from fourthgraph.bsv.transaction import Transaction
@@ -89,6 +92,20 @@ class SettlementSdkTests(unittest.TestCase):
         for packet in (b"\x00", b"\x4c\x00", b"\x4d\x00\x00", b"\x4e\x00\x00\x00\x00"):
             with self.subTest(packet=packet), self.assertRaisesRegex(ValueError, "nonempty companion proof push"):
                 prepared.finalize(proof=replace(proof, packet=packet), **signatures)
+
+    def test_requires_canonical_low_s_detached_signatures(self):
+        _, prepared, proof, signatures = self.archived("v0.1.3", "payment")
+        holder = prepared.holder_requests[0]
+        low = signatures["holder_signatures"][0]
+        order = SECP256k1.order
+        r, s = sigdecode_der(low, order)
+        high = sigencode_der(r, order - s, order)
+        key = VerifyingKey.from_string(holder.public_key, curve=SECP256k1)
+        self.assertTrue(key.verify_digest(high, holder.digest, sigdecode=sigdecode_der))
+        padded = low[:1] + bytes((low[1] + 1, low[2], low[3] + 1, 0)) + low[4:]
+        for signature, error in ((high, "low-S"), (padded, "canonical DER"), (low + b"\x41", "canonical DER")):
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, f"holder vin 0.*{error}"):
+                prepared.finalize(proof=proof, **{**signatures, "holder_signatures": (signature,)})
 
 
 if __name__ == "__main__":

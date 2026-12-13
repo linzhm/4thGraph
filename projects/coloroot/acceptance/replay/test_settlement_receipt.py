@@ -3,17 +3,32 @@
 import json
 import lzma
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fourthgraph.bsv.script import script_operations
 from projects.coloroot.protocol.spend import UTXO
 from fourthgraph.bsv.transaction import Outpoint, Transaction
 
 from contract import SettlementPolicy
-from settlement_receipt import SettlementVerifier, make_receipt, parse_outpoint
+from settlement_receipt import SettlementVerifier, main, make_receipt, parse_outpoint
 
 
 class SettlementReceiptTest(unittest.TestCase):
+    def test_cr02_cli_checks_the_approved_token_script_code(self):
+        archive = Path(__file__).resolve().parents[2] / "versions/v0.1.1"
+        profile = json.loads((archive / "settlement-profile.json").read_bytes())
+        profile["token_script_code_sha256"] = "00" * 32
+        with TemporaryDirectory() as temporary:
+            profile_path = Path(temporary) / "settlement-profile.json"
+            profile_path.write_text(json.dumps(profile), encoding="utf-8")
+            argv = ["settlement_receipt.py", "unused-receipt.json", "--profile", str(profile_path),
+                    "--vk", "unused-vk.json", "--snarkjs", "unused-snarkjs", "--expected-outpoint", "00" * 32 + ":0",
+                    "--expected-sats", "10000", "--expected-owner", "02" + "00" * 32]
+            with patch("sys.argv", argv), self.assertRaisesRegex(ValueError, "local contract build differs"):
+                main()
+
     def test_receipt_requires_the_actual_companion_witness(self):
         archive = Path(__file__).resolve().parents[2] / "versions/v0.1.1"
         profile = json.loads((archive / "settlement-profile.json").read_bytes())

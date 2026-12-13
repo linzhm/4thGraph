@@ -17,9 +17,9 @@ The initial profile uses regtest, one asset and an initial supply of 10,000 colo
 
 The issuance builder reserves the pinned P2PKH anchor for the issuer. It requires the corresponding issuer key, a distinct P2PKH sponsor and the fixed 10,000-unit output at `vout 0`. The anchor supplies 10,000 sats for issuance. Any excess returns to the issuer as ordinary BSV. A separate sponsor pays the miner fee. [Issuance preflight](../acceptance/reference/issuance_intent.py)
 
-The builder resolves each actual `vin` to its previous transaction and output index. It checks the token lock against the locally selected anchor and rule and validates the authenticated colored output values with compiled Forth. All token outputs come first. The remaining outputs must match the approved auxiliary outputs in order and the sponsor's change when positive.
+The builder resolves each actual `vin` to its previous transaction and output index. It checks the token lock against the locally selected anchor and rule and validates the authenticated colored output values with compiled Forth.
 
-Exactly one ordinary P2PKH input supplies the miner fee. Change goes back to its exact P2PKH script. Optional auxiliary inputs use approved outpoints and optional auxiliary outputs use approved, complete ordered TxOuts. Both roles contribute zero token units. The sponsor pays the miner fee and net auxiliary funding. The budget reconciles the actual input and output satoshis independently of colored-value conservation. [Transfer preflight](../acceptance/reference/payment_intent.py) · [Fee budget](../acceptance/reference/fee_budget.py) · [Forth quantities](../forth/policy.fth)
+CR02–CR07 use one or two token inputs, one ordinary P2PKH sponsor and the required verifier input. They support `1→1`, `1→2` and `2→1`. Token outputs come first, followed by at most one ordinary change output to the sponsor's exact P2PKH script. The reference intent and budget helpers also model auxiliary inputs and outputs for future profiles. [Transfer preflight](../acceptance/reference/payment_intent.py) · [Fee budget](../acceptance/reference/fee_budget.py) · [Forth quantities](../forth/policy.fth)
 
 ## Settlement and receipt
 

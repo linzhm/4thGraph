@@ -2,7 +2,7 @@
 
 [English](sdk.en.md) · [协议](spec.zh-CN.md) · [Foundry 与 Charter 对齐](foundry-charter-alignment.zh-CN.md) · [STAS 实测](stas-comparison.zh-CN.md)
 
-Coloroot 与 SPV Token 使用相同的目录和产品接口。`forth/` 放合约源文件，`protocol/` 定义 Token 状态及本机策略下的读取规则，`acceptance/` 提供可执行的验收，`versions/` 与 `docs/` 发布证据和协议文档。两个协议各自定义发行、守恒和持有人约束，使用同一 Foundry SDK 及 4thGraph 项目 WASM ABI。共用签名、钱包、出证调度和双协议演示在 Token Foundry 开发。 [Token 状态](../protocol/token.py) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
+Coloroot 与 SPV Token 使用相同的目录和产品接口。`forth/` 放合约源文件，`protocol/` 定义 Token 状态及本机策略下的读取规则，`acceptance/` 提供可执行的验收，`versions/` 与 `docs/` 发布证据和协议文档。两个协议各自定义发行、守恒和持有人约束，使用同一 Foundry SDK 及 4thGraph 项目 WASM ABI。共用签名、钱包、出证调度和双协议演示在 Token Foundry 开发。 [Token 状态](../protocol/token.py) · [Token Foundry](https://github.com/linzhm/4thGraph/pull/379)
 
 共同核心功能包括发行、全额转账、拆分找零、异父合并、空缓存收款验真和再花。钱包收到并验证本笔材料后即可准备前序证明。待用户选择花费时，再构造和签署绑定有序输入输出的交易，并生成绑定该笔交易的证明。 [归档收据验收](../acceptance/run.py)
 
@@ -17,7 +17,7 @@ Coloroot 与 SPV Token 使用相同的目录和产品接口。`forth/` 放合约
 
 调用方用 `ScriptBuilder.emit` 取得锁和解锁 Script，用 `evaluate(builder.words[entry], ...)` 取得原始身份和 `TxOut` 字节。Coloroot 的参考入口使用这些构造词。Forth 核对公钥编码形状，宿主检查完整曲线点，花费时由合约检查持有人签名、实际输入和完整有序输出。 [锁与输出构造](../forth/token-constructor.fth) · [解锁构造](../forth/holder-constructor.fth) · [参考调用](../protocol/token.py)
 
-Token Foundry 负责按批准配置选择 `scriptCode`，解析真实父交易，构造并冻结整笔候选交易，计算费用和普通找零，以及调度签名、出证、钱包和演示。它向构造词传入选定的原始字段和分离式 DER 签名。有序 `TxOut` 参数不含输出计数。现有项目 WASM ABI 的单输入请求只附一个前序输出，Coloroot 组装需要的真实兄弟币与赞助父交易由 Foundry 提供。 [Token Foundry](https://github.com/linzhm/4thGraph/pull/285)
+Token Foundry 负责按批准配置选择 `scriptCode`，解析真实父交易，构造并冻结整笔候选交易，计算费用和普通找零，以及调度签名、出证、钱包和演示。它向构造词传入选定的原始字段和分离式 DER 签名。有序 `TxOut` 参数不含输出计数。现有项目 WASM ABI 的单输入请求只附一个前序输出，Coloroot 组装需要的真实兄弟币与赞助父交易由 Foundry 提供。 [Token Foundry](https://github.com/linzhm/4thGraph/pull/379)
 
 ## Foundry 管理入口
 
@@ -27,7 +27,7 @@ CR04 原生适配器在本地批准的配置和 Script 摘要匹配后注册 `fr
 
 同一批准的 CR04 配置也提供 `issue` 和 `transfer` 的准备及组装。发行签名角色为 `issuer` 和 `sponsor`。普通花费按实际输入顺序返回 `holder-0`、可选的 `holder-1`、`sponsor` 和 `verifier`。这两种路径返回有序的全部代币后继出点。收款使用独立批准的递归 guest 和链尖，验真后可通过 Foundry 收据规划立即复用该精确出点的已验证收据。 [同配置复验](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts)
 
-钱包在持久化收款验收后立即调用 `Adapter.prepare_received_output`。收到定稿交易并验真实际前序收据后，宿主可依据 `PrepareReceipt` 启动当前出点的后台续证。当前交易的区块包含可以随后核对，通过后再发布已确认凭证。已有验真收据可直接复用。下一笔的收款人、金额、普通赞助和手续费可以随后决定和修改。该笔花费的 Groth16 结算证明绑定它自己的实际候选交易。 [收款后立即出证验收](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
+钱包在持久化收款验收后立即调用 `Adapter.prepare_received_output`。收到定稿交易并验真实际前序收据后，宿主可依据 `PrepareReceipt` 启动当前出点的后台续证。入块证据尚未提供时，先用固定的 Script 引擎、实际直接父交易和获准链上下文检查全部输入。当前交易的区块包含可以随后核对，通过后再发布已确认凭证。已有验真收据可直接复用。下一笔的收款人、金额、普通赞助和手续费可以随后决定和修改。该笔花费的 Groth16 结算证明绑定它自己的实际候选交易。 [收款后立即出证验收](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
 
 ## SDK 模型对照
 

@@ -84,3 +84,11 @@ CR05 的 `scriptCode` 为 15,797 B。另用真实 Groth16 锁构造并复验七�
 - **归档重放**记录历史交易和出证版本。CR03 v0.1.3 提供拆分、两路转付和异父合并，结算用满六槽。CR03 v0.1.4 是另一组五次同形 `1→1` 续证。两组各有自己的发行和 profile。归档冷重放命令见 [验收入口](../acceptance/README.md)。[合并回执](../versions/v0.1.3/lineage-evidence.json) · [连续付款回执](../versions/v0.1.4/lineage-evidence.json)
 - **新交易与新证明**记录本轮新发行锚、真实前序、签后出点和独立钱包结果。同一 CR03 批次先规划未用槽位。单一发行下的流程若计划连续结算六笔以上，从发行起选用可为每笔设置验证器资金输出的 CR02。冷收款端以本笔原文、证明和包含证据验真，从空缓存开始，读取祖先交易数应为零。归档交易固定路径的重新出证另行记录。[续证流程](../acceptance/replay/lineage.md)
 - **链状态**分别记录协议和溯源结果、Script 复验引擎及结果、regtest 包含和确认、以及对应采用链尖的当前花费观察。缺少链尖上的花费证据时记 `unknown`。当前观察记录所用区块哈希及高度，遇到链尖变化重新观察。固定版 chain-gang 的脚本通过记录为复验，BSV Node 的包含证据附真实区块及交易开口。[链状态定义](spec.zh-CN.md#已确认输出的-zk-溯源)
+
+## 代码复核后的发行关口
+
+CR03 和 CR04 是每个发行配置最多六次结算的归档配置。转账、冻结和解冻均使用同一组一次性槽。CR04 归档同时观察到解冻后代币仍未花费、六个槽全部用尽。钱包的链尖花费状态与可用验证器槽分别记录。下一版的验收从新发行开始，包含使用两个不同新验证器出点的连续转手、空缓存续证和异父合并。CR05–CR07 的新验证器出点已经过链上结算复验；当前 RISC Zero 镜像的支持范围为 CR02–CR04。 [CR04 回放](../acceptance/README.md#cr04-lifecycle-and-recursive-receipts) · [CR05／CR06 入块对照](../experiments/cr05-performance/README.md) · [CR07 对照](../experiments/cr06-sponsor-check/README.md)
+
+链上业务验收以 Forth 对实际输入、持有人授权、守恒及有序输出的检查为准。当前 Groth16 伴随程序约束本笔结算的策略和 ForkID 视图，持有者之外还需要固定验证器签名方。该依赖只作为已记录的实验配置。下一版先评估仅由持有人与普通费用赞助者授权的原生结算，以及独立、可在收款时准备的递归溯源。发行前须真实入块并通过上述连续续证；现有配置继续按其各自的锁和获准镜像进行归档复现。 [结算视图电路](../acceptance/replay/proof/colorroot_spend_view.circom) · [递归关系](../acceptance/replay/lineage_guest/src/renewal.rs)
+
+入块前先用本机批准的链上下文和固定的独立引擎复验全部实际输入，材料未齐或复验失败时不调度 prover。输入预检只提供待确认出证的依据，确认发布须重新验证本笔包含和证明，当前可用性取自同链尖的花费观察。钱包服务还需按同一精确出点调度，限制并发与重试；归档执行器覆盖单个作业。 [入块前复验](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
