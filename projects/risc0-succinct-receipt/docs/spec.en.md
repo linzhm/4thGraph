@@ -177,9 +177,32 @@ PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
   --old-python "$old_python" --output "$out/shared-requests" --check
 ```
 
+### Recursion control and accumulator transcript
+
+[next-transcript.fth](../next-transcript.fth) binds the journal to the same seal prefix used to reconstruct all three trace roots. It compares the computed code root with the receipt's control ID, then folds eight siblings to the pinned recursion control root in the order specified by the unsigned eight-bit index. Both genuine receipts use index 4. [SDK inclusion check](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkvm/src/receipt/succinct.rs)
+
+The 3,496-byte payload holds the first 3,204 seal bytes through the accumulator top row, then the 32-byte control ID, four-byte little-endian index and eight 32-byte leaf-to-root siblings. After absorbing the code and data roots, Script reads 16 mix elements, permutes to refill the rate, and reads four more. The switch from squeezing to commitment requires an extra permutation before absorbing the recomputed accumulator root. The next four cells give the constraint mix. `recursion-accum-samples` returns all 24 values as ordinary little-endian u32s. The comparison lock uses the SDK's 96 bytes in its final equality check. [SDK verifier order](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/verify/mod.rs) · [SDK RNG](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/core/hash/poseidon2/rng.rs)
+
+Both original receipts match the SDK samples. Using the shared fixture, the development evaluator and Chain-gang 0.14.0 accepted two matches and rejected twelve ordinary mismatches in the journal binding, samples, accumulator row, control ID, index and sibling order. Each comparison lock is 2,728,733 B, each witness 3,602 B, each spend 3,665 B, and each parent plus spend 2,732,462 B. The matching development executions peak at 72 main-stack items, 30 alternate-stack items and 7,094 payload bytes. Timing is one serial wall-clock sample per case and engine. [Replay results](../versions/v0.1.0/next-transcript-measurements.json)
+
+Reuse the pinned shared checkout from the preceding section.
+
+```sh
+cargo +1.94.1 build --offline --locked --jobs 2 --example next_transcript \
+  --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
+PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
+  --with-requirements "$shared/tools/requirements-verifier-replay.txt" \
+  python "$project/reference/next_transcript_replay.py" --fixture "$shared" \
+  --sdk "$out/target/debug/examples/next_transcript" --output "$out/next-transcript-requests" --check
+```
+
+The next implementation must preserve the RNG state, absorb the **check** trace commitment, sample the DEEP point, then read and commit the extension-field tap coefficients. The remaining stages are recursion AIR and quotient equality, batched Merkle openings, each FRI fold, the final polynomial and exact end-of-seal checks. A complete ABI v1/WASM package and independent default-policy node replay are still required for both statements.
+
+One 32-digest top-row fold from the current generator measures 742,729 B. Directly appending that fold to the current lock would reach about 3.47 MB before accounting for the remaining checks. The repository's separate default-policy node replay rejected a 926,403 B lock. The full on-chain route depends on a smaller equivalent lowering and a node measurement for this profile under unchanged default policy. [Fold measurement](../versions/v0.1.0/next-transcript-measurements.json) · [Recorded node policy rejection](../../../docs/chronicle-regression.md#ml-dsa-44)
+
 ## Acceptance gates
 
-Run the [acceptance matrix](../reference/acceptance.py) from the repository root with the pinned local chain-gang engine already installed. It reuses the archived full host proofs and prior benchmark evidence after checking the locked source, receipt, and compiled Script identities. It reads back the SDK commitment, checkpoint and challenge for each original receipt. If an identity no longer matches, rerun the affected host or Script replay and update its evidence before reusing it.
+Run the [acceptance matrix](../reference/acceptance.py) from the repository root with the pinned local chain-gang engine already installed. It covers the host and Script through the first challenge and checks the locked source, receipt and compiled Script identities before reusing archived evidence. The preceding sections give the replay entry for the shared fixture and extended transcript. If an identity changes, rerun the affected replay before reusing its evidence.
 
 | Entry or boundary | Coverage |
 | --- | --- |
@@ -189,9 +212,10 @@ Run the [acceptance matrix](../reference/acceptance.py) from the repository root
 | Globals commitment and checkpoint | The digest accepts a 132-byte canonical prefix and a raw exponent from 0 through 24. The fresh digest and checkpoint checks use the SDK oracle and include the largest canonical BabyBear word. |
 | First-challenge Script | The comparison takes the expected four-byte little-endian challenge beneath the 2,180-byte prefix. The original fixtures reproduce the SDK sample and both top-row roots. The selected mask 07 rejects either prefix with the other SDK challenge. The eight variants and the legacy lock also replay synthetic SDK samples for exponents 4 and 24, with layout and range controls. |
 | Script transaction encoding | For each genuine statement, the claim and mask 07 challenge checks round-trip through the standard 4thGraph transaction codec. The tests check the referenced compiled lock and exact witness push order, then replay the decoded input in both local engines. |
+| Integrated control and accumulator Script | The journal binding, eight-level control path and full mix through the accumulator commitment are checked by the new entry. Both statements reproduce the SDK samples in the shared Chain-gang 0.14.0 fixture. |
 | ScriptBuilder ABI | The compiler accepts the two exact 32-byte claim bindings and one-byte optimization masks 00–07. Reserved mask bits, bad widths and missing bindings fail at build time. The valid lock hashes reproduce the archived artifacts. |
 | Project-contract ABI v1 and WASM | Blocked. A complete verifier assembly package with declared slots and end-to-end assembly replay is required. |
-| Complete STARK Script and BSV node | Blocked for full Script verification and untested on a node. Remaining work includes later Fiat–Shamir samples, control inclusion, Merkle and quotient openings, AIR and FRI on the full seal. Both genuine receipts must then replay through the complete Script and an independent node under unchanged default policy. |
+| Complete STARK Script and BSV node | Blocked at the check commitment and DEEP point, followed by AIR, quotient and Merkle openings, FRI and exact seal consumption. Both genuine receipts require full Script and independent default-policy node replay. |
 
 Synthetic prefixes and claim digests exercise the algebra and encoding. Proof authentication remains the job of the full host verifier or a future complete Script verifier. The current milestone is met when all implemented-entry cases pass with no stale evidence. The full-profile review gate stays blocked until both genuine statements have end-to-end Script and default-node evidence. [Recorded statuses and cases](../versions/v0.1.0/acceptance-matrix.json)
 

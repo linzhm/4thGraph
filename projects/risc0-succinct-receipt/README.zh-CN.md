@@ -18,6 +18,7 @@
 | `first-transcript-challenge` | 在 Script 中吸收全局量摘要和重算的两个轨迹根，再推导官方 mix 的第一个元素。 |
 | `check-first-transcript-challenge-deferred` | 用延后 S-box 取模的较小 Script 比较首个 challenge。 |
 | `check-first-transcript-challenge-matrix` | 根据一个字节的优化掩码编译第二轮组合。 |
+| `check-recursion-accum-samples` | 从同一密封前缀检查日志和递归控制路径，再比较累加器及约束混合取样。 |
 
 ## 算法与执行
 
@@ -28,7 +29,7 @@
 在仓库根目录使用 Rust 1.94.1 和 Python 3.11 或更高版本。收据复放使用存档夹具和已纳入版本控制的 Cargo 锁文件。
 
 ```sh
-cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
+cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures --example next_transcript --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
 PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/acceptance.py --host workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --sdk workspace/risc0-446/target/debug/risc0-transcript-reference --fixtures workspace/risc0-446/target/debug/examples/acceptance_fixtures --check
 ```
 
@@ -43,3 +44,5 @@ PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/acceptance.py
 第二轮八种组合中最小的锁为 1,722,742 字节，使用原两份收据和相同见证编码。[第二轮矩阵](versions/v0.1.0/optimization-matrix.json)
 
 验收矩阵覆盖当前实现入口并记录完整验证器的剩余门槛。[验收矩阵](versions/v0.1.0/acceptance-matrix.json)
+
+两份原收据均在共用 Chain-gang 0.14.0 夹具复现递归控制包含性与累加器 transcript。[复放结果](versions/v0.1.0/next-transcript-measurements.json)

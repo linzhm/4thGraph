@@ -145,9 +145,32 @@ PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
   --old-python "$old_python" --output "$out/shared-requests" --check
 ```
 
+### 递归控制包含性与累加器 transcript
+
+[next-transcript.fth](../next-transcript.fth) 使用同一份密封前缀绑定日志并重算三个轨迹根。Script 将重算的 code 根与收据的 control ID 比较，再按八位无符号索引的左右顺序折叠八个兄弟摘要，核对固定递归控制根。两份真实收据均使用索引 4。[SDK 包含性检查](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkvm/src/receipt/succinct.rs)
+
+3,496 字节输入以截至 accumulator 顶层行的 3,204 字节原始密封开头，后接 32 字节 control ID、4 字节小端索引和八个 32 字节从叶到根的兄弟摘要。吸收 code 和 data 根后，Script 取出 16 个 mix 元素，通过一次置换补充吸收区，再取四个。从取样切回承诺时，在吸收重算的 accumulator 根之前再置换一次。随后的四个单元给出约束混合系数。`recursion-accum-samples` 输出全部 24 个普通小端 u32。比较锁仅在最终相等检查使用 SDK 的 96 字节。[SDK 验证顺序](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/verify/mod.rs) · [SDK 随机数发生器](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/core/hash/poseidon2/rng.rs)
+
+两份原收据的取样均与 SDK 一致。共用夹具下，开发解释器和 Chain-gang 0.14.0 接受两个匹配用例，并拒绝十二个普通错配。错配涉及声明绑定、取样、accumulator 行、control ID、索引和兄弟顺序。比较锁为 2,728,733 B，见证 3,602 B，花费交易 3,665 B，父交易加花费 2,732,462 B。开发解释器匹配执行的主栈与备用栈峰值为 72 和 30 项，栈数据峰值为 7,094 B。耗时为每个用例及引擎各一次串行墙钟采样。[复放证据](../versions/v0.1.0/next-transcript-measurements.json)
+
+复用上一节的固定共用夹具工作树。
+
+```sh
+cargo +1.94.1 build --offline --locked --jobs 2 --example next_transcript \
+  --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
+PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
+  --with-requirements "$shared/tools/requirements-verifier-replay.txt" \
+  python "$project/reference/next_transcript_replay.py" --fixture "$shared" \
+  --sdk "$out/target/debug/examples/next_transcript" --output "$out/next-transcript-requests" --check
+```
+
+下一实现需保留 RNG 状态、吸收 **check** 轨迹承诺并取得 DEEP 点，再读取并承诺扩域 tap 系数。剩余阶段包括递归 AIR 与商多项式等式、批量 Merkle 开封、逐轮 FRI 折叠、最终多项式及密封恰好读尽检查。两份原声明仍须通过完整 ABI v1/WASM 组装及默认策略节点的独立复放。
+
+当前生成器的一个 32 摘要顶层行折叠实测为 742,729 B。仅将它直接追加到当前锁就约为 3.47 MB，其余检查尚未加入。仓库另一次默认策略节点复放曾拒绝 926,403 B 的锁。完整上链路线依赖更小的等价实现，以及本配置在默认策略节点上的实测。[顶层行尺寸实测](../versions/v0.1.0/next-transcript-measurements.json) · [已有默认节点拒绝记录](../../../docs/chronicle-regression.md#ml-dsa-44)
+
 ## 验收门槛
 
-在仓库根目录运行[验收矩阵](../reference/acceptance.py)，使用已有的固定 chain-gang 本地引擎。矩阵核对锁定源码、收据和编译后 Script 的哈希，再复用原来完整宿主证明和性能复放的存档。两份原收据的承诺、检查点和 challenge 由固定 SDK 重新读回。若某项哈希变化，先重跑受影响的宿主或 Script 复放，再更新对应证据。
+在仓库根目录用固定 chain-gang 引擎运行[验收矩阵](../reference/acceptance.py)。该矩阵覆盖宿主和截至首个 challenge 的 Script，核对锁定源码、收据和已编译产物后复用存档证据。共用夹具及后续 transcript 的复放命令见上文。若某项哈希变化，先重跑受影响的复放再更新对应证据。
 
 | 入口或边界 | 覆盖范围 |
 | --- | --- |
@@ -157,9 +180,10 @@ PYTHONPATH="$shared/src" uv run --offline --no-project --python 3.14 \
 | 全局量承诺和检查点 | 摘要入口接受 132 字节规范前缀和 0 至 24 的原始指数。新增摘要和检查点均使用 SDK 参考计算，并覆盖最大的规范 BabyBear 字。 |
 | 首个 challenge Script | 比较入口先压入四字节小端预期 challenge，再压入 2,180 字节前缀。原收据对应 SDK 取样和两个顶层根。掩码 07 在任一前缀搭配另一份 SDK challenge 时拒绝。八种优化产物和原比较锁均复放指数 4 和 24 的 SDK 合成样例，并检查布局和范围边界。 |
 | Script 交易编码 | 两份真实声明的声明锁和掩码 07 challenge 锁均通过 4thGraph 标准交易编解码往返。测试核对前序交易引用的已编译锁以及见证的压栈内容和顺序，再用两个本地引擎复放解码后的输入。 |
+| 集成控制与 accumulator Script | 新入口检查日志绑定及八层控制路径，并推进到 accumulator 承诺和约束混合系数。两份声明均在共用 Chain-gang 0.14.0 夹具重现 SDK 取样。 |
 | ScriptBuilder ABI | 声明的两个绑定均为 32 字节，优化掩码为一字节 00–07。保留位、错误宽度及缺失绑定在构建时拒绝。合法产物重现原锁哈希。 |
 | project-contract ABI v1 和 WASM | 阻塞。需要有完整验证器组装包、明确槽位和端到端组装复放。 |
-| 完整 STARK Script 和 BSV 节点 | 完整 Script 阻塞，节点未验。尚需完成后续取样、控制包含性、Merkle 和商多项式开封、AIR 与 FRI，再用两份真实收据复放完整 Script，并在原默认策略下进行独立节点验收。 |
+| 完整 STARK Script 和 BSV 节点 | 当前止于 check 承诺及 DEEP 点之前。随后仍需 AIR、商多项式与 Merkle 开封、FRI 和密封读尽检查。两份真实收据均需完整 Script 与独立默认策略节点复放。 |
 
 合成前缀和摘要用于算术及编码验收。证明认证由完整宿主验证器或后续完整 Script 验证器承担。实现范围内各项均通过且无失效存档后，即达到当前切片门槛。两份真实收据的完整 Script 和默认节点端到端证据到齐后，才达到完整 profile 的评审门槛。[逐项状态和证据](../versions/v0.1.0/acceptance-matrix.json)
 

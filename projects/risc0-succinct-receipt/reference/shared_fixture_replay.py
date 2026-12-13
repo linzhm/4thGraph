@@ -68,7 +68,7 @@ def engine_receipt(python, fixture, request, version, commit, expected):
     return receipt, elapsed
 
 
-def run(fixture, sdk, old_python, output):
+def check_fixture(fixture):
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=fixture, text=True).strip()
     changes = subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=fixture)
     if head != FIXTURE_HEAD or changes:
@@ -79,6 +79,11 @@ def run(fixture, sdk, old_python, output):
         raise ValueError("the Chain-gang 0.14.0 lockfile differs from the pin")
     if chain_metadata() != {"version": "0.14.0", "commit": ENGINE_COMMIT}:
         raise ValueError("run the driver with the pinned Chain-gang 0.14.0 Python environment")
+    return head
+
+
+def run(fixture, sdk, old_python, output):
+    head = check_fixture(fixture)
 
     output.mkdir(parents=True, exist_ok=True)
     cases, timings = {}, {}

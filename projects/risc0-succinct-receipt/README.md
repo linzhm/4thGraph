@@ -18,6 +18,7 @@ Verify a pinned Poseidon2 STARK receipt on the host and replay the receipt's pub
 | `first-transcript-challenge` | Absorb the globals digest and both computed trace roots, then derive the first official mix element in Script. |
 | `check-first-transcript-challenge-deferred` | Compare the first challenge using the smaller Script with deferred S-box reduction. |
 | `check-first-transcript-challenge-matrix` | Compile the second-pass combinations from a one-byte optimization mask. |
+| `check-recursion-accum-samples` | Check the journal and recursion control path against the same seal prefix, then compare the accumulator and constraint mix samples. |
 
 ## Algorithm and execution
 
@@ -28,7 +29,7 @@ The host authenticates the complete native STARK. Script recomputes the tagged S
 Use Rust 1.94.1 and Python 3.11 or later from the repository root. Receipt replay uses the archived fixtures and the checked-in Cargo lockfile.
 
 ```sh
-cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
+cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures --example next_transcript --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
 PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/acceptance.py --host workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --sdk workspace/risc0-446/target/debug/risc0-transcript-reference --fixtures workspace/risc0-446/target/debug/examples/acceptance_fixtures --check
 ```
 
@@ -43,3 +44,5 @@ One S-box pass reduces the first-challenge lock by 368,064 bytes across the same
 The eight-way second-pass matrix reaches 1,722,742 lock bytes with both original receipts and unchanged witness framing. [Second-pass matrix](versions/v0.1.0/optimization-matrix.json)
 
 The acceptance matrix checks the supported entry points and records the open gates for the full verifier. [Acceptance matrix](versions/v0.1.0/acceptance-matrix.json)
+
+Both receipts match the SDK through recursion control inclusion and the accumulator transcript in the shared Chain-gang 0.14.0 replay. [Results](versions/v0.1.0/next-transcript-measurements.json)

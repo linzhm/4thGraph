@@ -15,9 +15,10 @@
     "sbox-pass-measurements.json",
     "optimization-matrix.json",
     "acceptance-matrix.json",
-    "shared-fixture-replay.json"
+    "shared-fixture-replay.json",
+    "next-transcript-measurements.json"
   ],
   "integration": "docs/spec.en.md",
-  "build": "cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target",
+  "build": "cargo +1.94.1 build --offline --locked --jobs 2 --bins --example acceptance_fixtures --example next_transcript --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target",
   "verify": "PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/acceptance.py --host workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --sdk workspace/risc0-446/target/debug/risc0-transcript-reference --fixtures workspace/risc0-446/target/debug/examples/acceptance_fixtures --check"
 }

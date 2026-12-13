@@ -1,0 +1,541 @@
+{
+  "schema_version": 1,
+  "fixture_commit": "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1",
+  "status": "passed",
+  "scope": "claim and seal-code control inclusion through the accumulator commitment and constraint mix",
+  "previous_lock_bytes": 1722742,
+  "previous_lock_sha256": "9c5cb1daf5d418e5619e076863f5ba88df2e981157ce3281476dade4b18c9bdf",
+  "direct_top_row_fold_bytes": 742729,
+  "artifacts": {
+    "demo": {
+      "lock_bytes": 2728733,
+      "lock_sha256": "14ba8e8c728ffe4885d2455a1c8e47184c02e9f0569caaeca3c5cfa0e24a3255",
+      "receipt_sha256": "fc3b64796ef4984a32f3f62262536dd9e38513cfcc15a380c6a0149805102408",
+      "seal_prefix_sha256": "f2dbb0c4e827e40cc423abcf7131588118d301686ad2f52c3fbce5f06b3abfd0",
+      "control_metadata_sha256": "c19cdd03e789e140e5301ae2e2d75a323def93d6d826529102caf213e7d54591",
+      "samples_hex": "5dd8a43d24b6343f454d1342f776cb4df06e2e03bb7ac939dd965237bdbf150eef94eb23e6ddd904ebd6ec1323cd1c76a06bec66a48fc53130f457313acc074914a78c5520a2ab143dc49a66b1ee581da3afba406402fb2514f7e5459a42df08",
+      "code_root_hex": "9e9f8e566a45f36125dc976bd667261b7a9b7437a8f92149c423e263c53e6e6c",
+      "data_root_hex": "17f7cd466bc5691414b6973e86ac4f1ad4c414182c37c501e5ae4e07fb04c95b",
+      "accum_root_hex": "110c5137349b4d44a4804c385ee784776c91d664c069c7100b0c0458f2407b6f",
+      "control_index": "4"
+    },
+    "test": {
+      "lock_bytes": 2728733,
+      "lock_sha256": "d2a27ad7b64894be716f0ef2a5610ef56b74672711a8b43eb05f28f1c3108bf0",
+      "receipt_sha256": "d67d9575e0f67f46eaccffa41b20498f002d48eaf3d2a90f331ef686c55ba431",
+      "seal_prefix_sha256": "1521dfa5823fa74c1162a0d7f284e8eb0298a6b516167dfcde9951e4c38fe557",
+      "control_metadata_sha256": "c19cdd03e789e140e5301ae2e2d75a323def93d6d826529102caf213e7d54591",
+      "samples_hex": "8d18e90116a87666fa950d6ede1fd3384ee69e41cf0cc06aa8f5ca65f014351b068b7c1f0a186e18c90fde080f9b98363446e30d86f3b02add5ebe702a9509607c979815920bb5371bc18a1b4e5be00e40eee2104f8d7832e2e51e137ea4423a",
+      "code_root_hex": "9e9f8e566a45f36125dc976bd667261b7a9b7437a8f92149c423e263c53e6e6c",
+      "data_root_hex": "edf43059cd404841d5a8ac69325b650bb856c13322617d03b272652aed8a402c",
+      "accum_root_hex": "9ed0ae5618308a1f4e878b43cc6e7e727e69124ebc801e55b7a1f363f759be39",
+      "control_index": "4"
+    }
+  },
+  "cases": {
+    "demo-valid": {
+      "expected": "accepted",
+      "local_script": "accepted",
+      "chain_gang": {
+        "activation_height": 200,
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "e6fb192dae6eac3a9ef3be6034ff3731f8f0479232d8814d1bc3424d49a130b0"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "accepted",
+        "txid": "7e659b6f72822efa3d9fb2e13bde1fb355a5b31661e8c9c735bec87661a0a4e0",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "7d9251b75a8cfe7b1370d1502456a63b93687465e5c318538cf6c31bedb5dfd4",
+      "unlock_sha256": "9dc2b9dbdee37a7ef3cbb23129acc687707a89a11b5bb2f1088012278b06ea9d",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": {
+        "source": "development evaluator; native CHECKSIG modeled as true",
+        "main_items": 72,
+        "alt_items": 30,
+        "combined_payload_bytes": 7094
+      }
+    },
+    "demo-other-bound-statement": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "e6fb192dae6eac3a9ef3be6034ff3731f8f0479232d8814d1bc3424d49a130b0"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "f2fead8a515d772ca8228704c349b1b5128f352cb99704bd2c4d294d87a5ce57",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "c8e4de8516a3f932cba941173230b6f054185be197721b598248ae48a6cb98f6",
+      "unlock_sha256": "b986a8bffdb5191c3cbaa3f28b1ef4429493a8f49edcec6f87fef7cb5564787f",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "demo-other-sdk-samples": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `Top of stack is false`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "e6fb192dae6eac3a9ef3be6034ff3731f8f0479232d8814d1bc3424d49a130b0"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "ace3b6e165e9aa6065f24095b231bcc2b7a7af70c831c2de37eae6b08dab492f",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "fd9fd7e25766d7e06420225190226bc94e8712bed37573c24e985c514565fc86",
+      "unlock_sha256": "01ea36c5f95d4ff95bb928200d6ec79c0593cce5fbd47a5ce0b51c14cafc6e6c",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "demo-other-accum-row": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `Top of stack is false`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "e6fb192dae6eac3a9ef3be6034ff3731f8f0479232d8814d1bc3424d49a130b0"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "e9fb59280e979b41834f37edb5a0357c9c22c10a47286f624a6c8d7e7f65575c",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "dac6ae1debc21df0299b25847e0536c4ceb96c0a82230dff707d942f85b28ae8",
+      "unlock_sha256": "87ccaded2a7ea11abf50c0f6273c3aecb7cfbb0e2078e2587bfc44c9be4987ea",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "demo-other-control-id": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "e6fb192dae6eac3a9ef3be6034ff3731f8f0479232d8814d1bc3424d49a130b0"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "5d1a2a8075ba62773d5cd0437b3ba77bc65245cc33694853b881141cb7fd4ef8",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "a2293c7822af7783f1d8b1534b3ae326d7ec03caa31f74a6d831453ed72b3cd5",
+      "unlock_sha256": "839f4e97f661aa4047946f264f73cefb56f14b974fa226558420a08728e9c1dc",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "demo-other-control-index": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "e6fb192dae6eac3a9ef3be6034ff3731f8f0479232d8814d1bc3424d49a130b0"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "c1605b6b71823e7c3aa97beb6d422c35d6d9a17a34edd7aaab904b75c6474294",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "df1006351b35d71e75254b227fa261aab26cebb2b30a3aecc1754841bb307958",
+      "unlock_sha256": "902318b1d739d122bfebefe78151840a40541c9a5ab3acb60b3a4d678fc55138",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "demo-swapped-siblings": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "e6fb192dae6eac3a9ef3be6034ff3731f8f0479232d8814d1bc3424d49a130b0"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "54a7e5e076dfbcf9bd90db6e7760085ca32716f6d685a188e575bbdc2a4f7459",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "df56bf589c4d57156378467f8c19ab74d40d1eb05a3d7449f9dcd9495c85411b",
+      "unlock_sha256": "c75344adf8ac829965c1d3ac29f0961bcf18f66ed9d210130bfb1c6265b0b36b",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "test-valid": {
+      "expected": "accepted",
+      "local_script": "accepted",
+      "chain_gang": {
+        "activation_height": 200,
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "aa57a772be6f97317b76a57669991520d4b8bdc738072c5a981f87699b605478"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "accepted",
+        "txid": "10e2ed1225205b0a12d7cbddf53eaef2b4843c798cba84bb14b73dcfd14ac7b6",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "8b07a840bf4ecdb4e2e7c5f7e1c7f49dc558e98ca0fe0d7cf21108bf9601ec0e",
+      "unlock_sha256": "b986a8bffdb5191c3cbaa3f28b1ef4429493a8f49edcec6f87fef7cb5564787f",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": {
+        "source": "development evaluator; native CHECKSIG modeled as true",
+        "main_items": 72,
+        "alt_items": 30,
+        "combined_payload_bytes": 7094
+      }
+    },
+    "test-other-bound-statement": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "aa57a772be6f97317b76a57669991520d4b8bdc738072c5a981f87699b605478"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "24b30ed170a62f6dae754a949704ffd16f945e58480ec20955bc83faf123e15c",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "50d086a850fc2021fe5c3ee055576a7cb84ef7514e32933f9784d332e8f46b51",
+      "unlock_sha256": "9dc2b9dbdee37a7ef3cbb23129acc687707a89a11b5bb2f1088012278b06ea9d",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "test-other-sdk-samples": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `Top of stack is false`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "aa57a772be6f97317b76a57669991520d4b8bdc738072c5a981f87699b605478"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "937f521c3575ad8b209fed0b1c67bfa9986a39cd35da100e684fce63c9d4c44c",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "0503ee808aad6a026e7ec65ac280e315078c6f229f6afbe77d8c6de671e74720",
+      "unlock_sha256": "f2422d86b6aa416cd4fff3a34e1e3cc7cb869bee984db6edb26c067bd2951182",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "test-other-accum-row": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `Top of stack is false`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "aa57a772be6f97317b76a57669991520d4b8bdc738072c5a981f87699b605478"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "8702314fcea6272df768811e87456392904c8f2b2e6c27803994d13823187774",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "5c1478d46e7b0e2848ed8d98b05b0207cd2ffe734dc7bf0ae347725fff40e044",
+      "unlock_sha256": "ca23aa4b3373ea390c9d21ddfa00b5cfb9d69c3d2ff1b2cbb60e0b6005aeb97f",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "test-other-control-id": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "aa57a772be6f97317b76a57669991520d4b8bdc738072c5a981f87699b605478"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "ece84351db211bf963ff541e63653ec7879a5ce7306d08e84fa3e934d1cb9402",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "8f9db59addda9f9c89eeb8442599d5327feeda164b5e57c37e6d0ce88ef7ae88",
+      "unlock_sha256": "25e44fd03193568f6d75bfa48b58c81beaf2031a04994b5c57b37cb80eb96c8e",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "test-other-control-index": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "aa57a772be6f97317b76a57669991520d4b8bdc738072c5a981f87699b605478"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "9e549c76567666ff6b436ee72b89a6cb6fa52ccbefdcc086e7d7388978a6bff8",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "cd4da29628459762555f93e0a970ec18f5ffda1f9c0edda88a6ddc34664de19f",
+      "unlock_sha256": "a1b0086c81722b611920358781e0cdbc1ff972f3d1bd28cde44a65f13167377f",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    },
+    "test-swapped-siblings": {
+      "expected": "rejected",
+      "local_script": "rejected",
+      "chain_gang": {
+        "activation_height": 200,
+        "diagnostic": "Error evaluating the script `OP_EQUALVERIFY operands are not equal`",
+        "engine": {
+          "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+          "name": "chain-gang",
+          "version": "0.14.0"
+        },
+        "parent_txids": [
+          "aa57a772be6f97317b76a57669991520d4b8bdc738072c5a981f87699b605478"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 121,
+        "status": "rejected",
+        "txid": "58a82b4dbab1f08d7333427c77e97eabce462fa3ff965783e7b16c65ea244b84",
+        "utxo_heights": [
+          120
+        ]
+      },
+      "request_sha256": "d1329398cccfdd86be04b7501d6e8adb5beabdba696966e61ce91e39357dfe7c",
+      "unlock_sha256": "48f7d043f4fe59e24d9dcaf408ca6d15b6c3556be423cec3d32ef5739b565381",
+      "witness_bytes": 3602,
+      "parent_tx_bytes": 2728797,
+      "spend_tx_bytes": 3665,
+      "total_tx_bytes": 2732462,
+      "local_stack_peaks": null
+    }
+  },
+  "timings_ms": {
+    "method": "one serial wall-clock sample per case and engine",
+    "cases": {
+      "demo-valid": {
+        "local_script_ms": 1727.12,
+        "chain_gang_subprocess_ms": 267.057
+      },
+      "demo-other-bound-statement": {
+        "local_script_ms": 0.071,
+        "chain_gang_subprocess_ms": 158.578
+      },
+      "demo-other-sdk-samples": {
+        "local_script_ms": 1791.271,
+        "chain_gang_subprocess_ms": 253.49
+      },
+      "demo-other-accum-row": {
+        "local_script_ms": 1728.236,
+        "chain_gang_subprocess_ms": 260.354
+      },
+      "demo-other-control-id": {
+        "local_script_ms": 588.778,
+        "chain_gang_subprocess_ms": 189.967
+      },
+      "demo-other-control-index": {
+        "local_script_ms": 695.61,
+        "chain_gang_subprocess_ms": 192.551
+      },
+      "demo-swapped-siblings": {
+        "local_script_ms": 695.305,
+        "chain_gang_subprocess_ms": 194.709
+      },
+      "test-valid": {
+        "local_script_ms": 1696.4,
+        "chain_gang_subprocess_ms": 256.532
+      },
+      "test-other-bound-statement": {
+        "local_script_ms": 0.065,
+        "chain_gang_subprocess_ms": 158.555
+      },
+      "test-other-sdk-samples": {
+        "local_script_ms": 1701.657,
+        "chain_gang_subprocess_ms": 257.243
+      },
+      "test-other-accum-row": {
+        "local_script_ms": 1701.482,
+        "chain_gang_subprocess_ms": 254.823
+      },
+      "test-other-control-id": {
+        "local_script_ms": 580.776,
+        "chain_gang_subprocess_ms": 189.26
+      },
+      "test-other-control-index": {
+        "local_script_ms": 704.312,
+        "chain_gang_subprocess_ms": 198.683
+      },
+      "test-swapped-siblings": {
+        "local_script_ms": 700.225,
+        "chain_gang_subprocess_ms": 201.284
+      }
+    }
+  },
+  "node_admission": "not-run"
+}

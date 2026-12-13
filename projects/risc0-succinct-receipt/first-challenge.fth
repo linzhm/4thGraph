@@ -59,9 +59,9 @@ REQUIRE ./transcript.fth
 : transcript-globals-lane ( -- script )
     bsv-empty eager-sbox poseidon2-permutation append-seeded-globals append-first-rng-cell ;
 
-( Runtime stack: raw-seal-through-data-top-row -- first-challenge-u32. )
-: append-first-transcript-challenge ( script script -- script )
-    { code permutation -- }
+( Return the seeded state after code and data. The optional code check consumes only its own inputs. )
+: append-code-data-state ( script script script -- script )
+    { code permutation check-code -- }
     code op-size 2180 bsv-num op-numequalverify
     132 bsv-num op-split
     1024 bsv-num op-split op-toaltstack op-toaltstack
@@ -69,9 +69,12 @@ REQUIRE ./transcript.fth
     op-dup 128 bsv-num op-split op-nip script-le-unsigned
     4 bsv-num op-greaterthanorequal op-verify
     permutation append-seeded-globals
-    op-fromaltstack permutation append-trace-root permutation append-transcript-absorb
-    op-fromaltstack permutation append-trace-root permutation append-transcript-absorb
-    append-first-rng-cell ;
+    op-fromaltstack permutation append-trace-root check-code bsv-cat-code permutation append-transcript-absorb
+    op-fromaltstack permutation append-trace-root permutation append-transcript-absorb ;
+
+( Runtime stack: raw-seal-through-data-top-row -- first-challenge-u32. )
+: append-first-transcript-challenge ( script script -- script )
+    bsv-empty append-code-data-state append-first-rng-cell ;
 
 : first-transcript-challenge ( -- script )
     bsv-empty eager-sbox poseidon2-permutation append-first-transcript-challenge ;
