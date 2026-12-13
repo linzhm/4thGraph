@@ -1,0 +1,25 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: RISC Zero succinct receipt
+  zh-CN: RISC Zero 简洁收据
+summary:
+  en: Compare equivalent Poseidon2 lowerings for an unreleased BSV Script transcript slice. The SDK verifies complete receipts separately.
+  zh-CN: 对尚未发布的 BSV Script transcript 切片比较等价的 Poseidon2 下沉方案。完整收据由 SDK 另行验证。
+entry_points:
+  - name: check-shared-m4-accum-samples
+    description:
+      en: Replay the pinned recursion control and accumulator transcript with the combined lowering.
+      zh-CN: 使用组合优化复放固定的递归控制与累加器 transcript。
+sections:
+  algorithm:
+    en:
+      - Share M4 sums and consume old stack lanes without changing the BabyBear reductions.
+    zh-CN:
+      - 复用 M4 公共和并逐项消耗旧栈项，保持 BabyBear 取模不变。
+
+  reproduction:
+    en:
+      - Use the [offline experiment guide](experiments/shared-m4/README.md) to compare the eight builds and reproduce the shared-fixture replay.
+    zh-CN:
+      - 按[离线实验指南](experiments/shared-m4/README.md)对照八种构建并复跑共用夹具。
