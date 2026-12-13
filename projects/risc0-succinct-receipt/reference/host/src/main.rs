@@ -1,45 +1,15 @@
-use std::{
-    env, fs,
-    io::{Cursor, Read},
-    path::Path,
-};
+use std::{env, fs, path::Path};
 
 use anyhow::{bail, ensure, Context, Result};
-use bincode::Options;
+use fourthgraph_risc0_receipt::{read_receipt, PARAMETERS, SEAL_OUTPUT_WORDS, SUITE};
 use hex::FromHex;
 use risc0_binfmt::ProgramBinary;
 use risc0_zkvm::{
     sha::{Digest, Digestible},
-    Receipt, SuccinctReceiptVerifierParameters, VerifierContext,
+    SuccinctReceiptVerifierParameters, VerifierContext,
 };
 
-const SUITE: &str = "poseidon2";
-const PARAMETERS: &str = "f57f355f816d73b9c94cf5c63baa6c70a45fff10cfe3f298a9c2508dc4a06ae8";
-const MAX_RECEIPT_BYTES: u64 = 512 * 1024;
 const MAX_JOURNAL_BYTES: usize = 64;
-const SEAL_OUTPUT_WORDS: usize = 32;
-
-fn read_receipt(path: &Path) -> Result<Receipt> {
-    let mut bytes = Vec::new();
-    fs::File::open(path)?
-        .take(MAX_RECEIPT_BYTES + 1)
-        .read_to_end(&mut bytes)?;
-    ensure!(
-        bytes.len() as u64 <= MAX_RECEIPT_BYTES,
-        "receipt exceeds the profile size limit"
-    );
-    let mut cursor = Cursor::new(bytes.as_slice());
-    let receipt = bincode::DefaultOptions::new()
-        .with_fixint_encoding()
-        .with_limit(MAX_RECEIPT_BYTES)
-        .deserialize_from(&mut cursor)
-        .context("decode the RISC Zero bincode receipt")?;
-    ensure!(
-        cursor.position() == bytes.len() as u64,
-        "trailing receipt bytes"
-    );
-    Ok(receipt)
-}
 
 fn verify(path: &Path, expected_image_id: &str, expected_journal: &str) -> Result<()> {
     let image_id: Digest = Digest::from_hex(expected_image_id).context("parse image ID")?;

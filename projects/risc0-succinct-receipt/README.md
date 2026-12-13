@@ -14,6 +14,7 @@ Verify a pinned Poseidon2 STARK receipt on the host and replay the receipt's pub
 | --- | --- |
 | `fourthgraph-risc0-receipt verify` | Check a v3.1.0 succinct receipt against an expected guest image ID and exact journal bytes. |
 | `check-claim-output` | Compile the public-output check from Forth with a pinned image ID and journal hash. |
+| `transcript-commitment` | Compute the first receipt-specific Poseidon2 transcript digest from the 132-byte seal prefix in Script. |
 
 ## Algorithm and execution
 
@@ -29,3 +30,5 @@ PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --b
 ```
 
 Both neutral receipts pass host verification and their complete claim-binding Scripts pass offline chain-gang replay. Each replay uses a 738-byte lock and a 135-byte witness. [Fixtures](versions/v0.1.0/statements.json) · [Measurements](versions/v0.1.0/measurements.json)
+
+The 132-byte prefixes of both receipts produce the official Poseidon2 commitment in Script. [Commitment replay](versions/v0.1.0/transcript-measurements.json)

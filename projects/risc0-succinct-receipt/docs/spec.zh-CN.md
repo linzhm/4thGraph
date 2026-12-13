@@ -28,7 +28,15 @@
 
 该片段检查声明和这 128 字节的关系。它依赖另一验证器认证这些字节确实来自已验证 STARK 密封的全局量，单独执行时不提供证明健全性。宿主验证 Poseidon2 transcript、Merkle 开封、递归程序控制包含性、AIR 约束和 FRI。宿主验证依赖固定实现和控制根、Poseidon2 与 STARK 健全性假设及用于声明的 SHA-256。上游给出的 STARK 安全目标是推测的 97 位。[上游安全参数](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/lib.rs)
 
-下一步是在 Script 中复现一次 Poseidon2 置换，并对照上游验证器核对 32 个全局量加轨迹大小字的初始 transcript 承诺，由此接入后续控制包含性、递归 AIR、开封和 FRI 验证。当前入口为 4thGraph ScriptBuilder。后续的花费组装包采用 project-contract ABI v1。[项目合同接口](../../../docs/project-contracts.zh-CN.md)
+当前组装入口为 4thGraph ScriptBuilder。后续的花费组装包采用 project-contract ABI v1。[项目合同接口](../../../docs/project-contracts.zh-CN.md)
+
+## 收据的 Poseidon2 承诺
+
+RISC Zero 3.1.0 验证器先提交证明与电路 ID，随后 `read_slice_with_po2` 读取密封的第 0 至 32 字，将其 Poseidon2 摘要传给 `ReadIOP::commit`。[transcript.fth](../transcript.fth) 计算这 32 字节摘要。输入为密封起始的 132 字节，依序包含上述 32 个全局量和一个小端 u32 轨迹指数。指数以原始字保存，两份夹具末字均为 `12000000`，即 `po2 = 18`。哈希将全部 33 个原始字，包括指数，解释为 Montgomery 形式的 BabyBear 域元素。Script 检查规范域编码，并将原始指数限制为至多 24。[上游 transcript 验证器](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/verify/mod.rs)
+
+Script 将输入转换为普通 BabyBear 余数，依序用三个数据块覆盖吸收区（16、16、1 个字），末块剩余位置补零，各次置换间保留八个容量单元。输出单元 0 至 7 的小端 Montgomery 字。独立 Rust 参考程序调用固定 SDK 的 `ReadIOP` 与 `hash_elem_slice`。两份存档收据的 SDK 与 Script 摘要均逐字节相同。[上游哈希套件](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/core/hash/poseidon2/mod.rs) · [复放证据](../versions/v0.1.0/transcript-measurements.json)
+
+字节比较使用传入的预期承诺及密封前缀，在 transcript 随机数发生器吸收摘要之前结束，与宿主证明验证及公开声明绑定相互独立。Script 尚待复现已初始化的 Fiat–Shamir 状态、递归程序控制包含性、轨迹和商多项式开封、AIR 检查与 FRI。BSV 节点验收尚未验证。
 
 ## 复现
 
@@ -43,3 +51,14 @@ PYTHONPATH=src:. python3 "$project/reference/replay.py" \
 ```
 
 [单独通过 CLI 编译与在 Apple Silicon 重建访客程序及出证](spec.en.md#reproduce)。两次出证各约 35 秒。每份 223,234 字节的收据包含 222,668 字节的密封。声明绑定锁为 738 字节，带 push 编码的见证为 135 字节。合成花费交易为 196 字节，连同父交易共 996 字节。开发解释器的栈峰值为主栈 5 项、备用栈 0 项、数据合计 234 字节。存档记录两次宿主验收、两次 chain-gang 完整输入验收和相应拒绝用例。BSV 节点验收和 WASM 组装尚未验证。[复放实测](../versions/v0.1.0/measurements.json)
+
+### 复放承诺
+
+使用同一宿主参考构建中的独立 `risc0-transcript-reference` 可执行文件。复放同时检查摘要入口和比较入口。比较见证先压入预期的 32 字节摘要，再压入 132 字节前缀。安装固定 chain-gang 后，以下命令在内存中离线复放两个完整的合成输入。
+
+```sh
+PYTHONPATH=src:. python3 "$project/reference/transcript_replay.py" \
+  --binary "$out/target/debug/risc0-transcript-reference" --native --check
+```
+
+摘要 Script 为 97,304 字节，比较锁为 97,305 字节。每个合成复放的见证为 167 字节，花费交易为 228 字节，父交易为 97,369 字节。两个入口均可确定性重建。开发解释器和 chain-gang 均验收两份夹具，各自拒绝合计 14 个比较用例。[实测和用例](../versions/v0.1.0/transcript-measurements.json)

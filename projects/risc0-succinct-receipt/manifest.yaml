@@ -15,6 +15,10 @@ entry_points:
     description:
       en: Compile the public-output check from Forth with a pinned image ID and journal hash.
       zh-CN: 从 Forth 编译公开输出检查，绑定映像 ID 和日志哈希。
+  - name: transcript-commitment
+    description:
+      en: Compute the first receipt-specific Poseidon2 transcript digest from the 132-byte seal prefix in Script.
+      zh-CN: 在 Script 中从 132 字节密封前缀计算收据的首个 Poseidon2 transcript 摘要。
 setup:
   en:
     - Use Rust 1.94.1 and Python 3.11 or later from the repository root. Receipt replay uses the archived fixtures and the checked-in Cargo lockfile.
@@ -29,5 +33,7 @@ sections:
   reproduction:
     en:
       - Both neutral receipts pass host verification and their complete claim-binding Scripts pass offline chain-gang replay. Each replay uses a 738-byte lock and a 135-byte witness. [Fixtures](versions/v0.1.0/statements.json) · [Measurements](versions/v0.1.0/measurements.json)
+      - The 132-byte prefixes of both receipts produce the official Poseidon2 commitment in Script. [Commitment replay](versions/v0.1.0/transcript-measurements.json)
     zh-CN:
       - 两份中立收据均通过宿主验证，各自的完整声明绑定 Script 均通过 chain-gang 离线复放。每次复放的锁脚本为 738 字节，见证为 135 字节。[夹具](versions/v0.1.0/statements.json) · [实测](versions/v0.1.0/measurements.json)
+      - 用两份收据的 132 字节前缀在 Script 中复现官方 Poseidon2 承诺。[承诺复放](versions/v0.1.0/transcript-measurements.json)

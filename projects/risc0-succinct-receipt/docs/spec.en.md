@@ -28,7 +28,15 @@ Build [claim.fth](../claim.fth) with the `check-claim-output` entry and the imag
 
 The compiled slice checks the relation between the selected statement and those 128 bytes. Its weakest assumption is that another verifier authenticates the same bytes as globals from the verified STARK seal. Taken alone, the Script provides no proof soundness. The host verifies the Poseidon2 transcript, Merkle openings and recursion program control inclusion, the AIR constraints, and FRI. Host assurance relies on the pinned implementation and control root, the Poseidon2 and STARK soundness assumptions, and SHA-256 for the receipt claim. Upstream describes a conjectured 97-bit STARK security target. [Upstream security parameters](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/lib.rs)
 
-The next Script step is to match one Poseidon2 permutation and the initial transcript commitment over the 32 globals plus the trace-size word against the upstream verifier. That gives a checked entry into the later control inclusion, recursion AIR, openings and FRI work. The current assembly entry is 4thGraph ScriptBuilder. A future spend package uses project-contract ABI v1. [Project contract interface](../../../docs/project-contracts.md)
+The current assembly entry is 4thGraph ScriptBuilder. A future spend package uses project-contract ABI v1. [Project contract interface](../../../docs/project-contracts.md)
+
+## Receipt-specific Poseidon2 commitment
+
+The RISC Zero 3.1.0 verifier first commits the protocol and circuit identifiers. Next, `read_slice_with_po2` takes seal words 0 through 32 and passes their Poseidon2 slice digest into `ReadIOP::commit`. [transcript.fth](../transcript.fth) computes that 32-byte digest. Its input is exactly 132 bytes in seal order, comprising the 32 globals described above followed by one little-endian u32 trace exponent. The exponent is **raw** in the seal. Both fixtures end in `12000000` for `po2 = 18`. During hashing all 33 raw words are interpreted as Montgomery BabyBear elements, including the exponent word. Script requires a canonical field representation and caps the raw exponent at 24. [Upstream transcript verifier](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/verify/mod.rs)
+
+The Script converts the input words to ordinary BabyBear residues for arithmetic. It overwrites the rate cells for each of the three blocks (16, 16, and 1 word), zero-fills the final rate block and retains the eight capacity cells between permutations. It emits cells 0 through 7 as little-endian Montgomery words. The separate Rust reference calls the pinned SDK's `ReadIOP` and `hash_elem_slice`. Both archived receipts produced identical digest bytes in the SDK and Script. [Upstream hash suite](https://github.com/risc0/risc0/blob/22c5fb90522cb4d9427d4af6c05e747d20be2b7f/risc0/zkp/src/core/hash/poseidon2/mod.rs) · [Replay evidence](../versions/v0.1.0/transcript-measurements.json)
+
+The byte comparison uses the supplied expected commitment and the seal prefix. It ends before the transcript RNG absorbs the digest and is independent of host proof verification and claim-output binding. Script verification of the seeded Fiat–Shamir state, recursion program control inclusion, trace and quotient openings, AIR checks, and FRI remains open. BSV node acceptance is unverified.
 
 ## Reproduce
 
@@ -75,3 +83,14 @@ done
 ```
 
 Both proofs were generated in about 35 seconds each. Each 223,234-byte receipt contains a 222,668-byte seal. The compiled claim-output lock is 738 bytes and its framed witness is 135 bytes. The synthetic spend serializes to 196 bytes, or 996 bytes together with the parent. Peak development-evaluator stack use is five main-stack items, zero alternate-stack items, and 234 payload bytes. The captured replay records two host acceptances, two full-input chain-gang acceptances and the corresponding rejection cases. Node acceptance and WASM assembly are unverified. [Replay evidence](../versions/v0.1.0/measurements.json)
+
+### Replay the commitment
+
+With the same host reference build, use the separate `risc0-transcript-reference` executable. The replay checks both the raw digest entry and the comparison entry. The comparison witness pushes the expected 32-byte digest beneath the 132-byte prefix. With the pinned chain-gang package installed, the command below also checks both full synthetic inputs in memory.
+
+```sh
+PYTHONPATH=src:. python3 "$project/reference/transcript_replay.py" \
+  --binary "$out/target/debug/risc0-transcript-reference" --native --check
+```
+
+The digest Script is 97,304 bytes and the comparison lock is 97,305 bytes. Each synthetic replay has a 167-byte witness and a 228-byte spend, with a 97,369-byte parent. Both entries rebuild deterministically. The evaluator and chain-gang each accepted both fixtures and rejected 14 comparison cases across them. [Measurements and cases](../versions/v0.1.0/transcript-measurements.json)

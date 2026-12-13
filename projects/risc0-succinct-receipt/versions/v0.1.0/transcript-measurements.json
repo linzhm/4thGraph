@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "scope": "digest fed into ReadIOP::commit by read_slice_with_po2",
+  "seal_prefix_bytes": 132,
+  "script_bytes": 97304,
+  "script_sha256": "ae38c7bd80b7d75d6414ff6e397e3c2c2d3619a42d73a9ef9b91992c62619277",
+  "lock_bytes": 97305,
+  "lock_sha256": "5a2ea317d5b504fb1772aadeb11f8fa29ad44c65e8bf1cf269b7fc44415873af",
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "statements": [
+    {
+      "receipt": "demo.receipt",
+      "seal_prefix_sha256": "3d2e9ef468d03a63533ee12865edae97030ad88c9e44f84cef01e1e58050947b",
+      "trace_po2": 18,
+      "commitment_hex": "2671712ebe8749344050025cc10efb3b54b0796f9092084c1607ca5c313f7b23",
+      "witness_bytes": 167,
+      "parent_tx_bytes": 97369,
+      "spend_tx_bytes": 228,
+      "peak_stack": {
+        "main_items": 31,
+        "alt_items": 25,
+        "combined_payload_bytes": 342
+      },
+      "script_rejections": [
+        "different-receipt-prefix",
+        "different-trace-po2",
+        "different-commitment",
+        "truncated-prefix",
+        "trailing-byte",
+        "noncanonical-field",
+        "out-of-range-trace-po2"
+      ]
+    },
+    {
+      "receipt": "test.receipt",
+      "seal_prefix_sha256": "f4025f57a75b3bbb4b98140363d6c01cb1fec5c4e861f0d035234bd5571600c7",
+      "trace_po2": 18,
+      "commitment_hex": "9d97ee41fdd70336a087763f938502508be0f577592cbe4a23305c35ed15384a",
+      "witness_bytes": 167,
+      "parent_tx_bytes": 97369,
+      "spend_tx_bytes": 228,
+      "peak_stack": {
+        "main_items": 31,
+        "alt_items": 25,
+        "combined_payload_bytes": 342
+      },
+      "script_rejections": [
+        "different-receipt-prefix",
+        "different-trace-po2",
+        "different-commitment",
+        "truncated-prefix",
+        "trailing-byte",
+        "noncanonical-field",
+        "out-of-range-trace-po2"
+      ]
+    }
+  ],
+  "timings_ms": [
+    {
+      "receipt": "demo.receipt",
+      "development_script_median_ms": 52.529,
+      "chain_gang_input_median_ms": 3.563
+    },
+    {
+      "receipt": "test.receipt",
+      "development_script_median_ms": 52.99,
+      "chain_gang_input_median_ms": 3.622
+    }
+  ]
+}

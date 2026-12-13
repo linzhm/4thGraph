@@ -2,8 +2,16 @@
   "version": "0.1.0",
   "previous": null,
   "artifacts": [],
-  "fixtures": ["demo.receipt", "test.receipt", "guest.elf", "statements.json"],
-  "evidence": ["measurements.json"],
+  "fixtures": [
+    "demo.receipt",
+    "test.receipt",
+    "guest.elf",
+    "statements.json"
+  ],
+  "evidence": [
+    "measurements.json",
+    "transcript-measurements.json"
+  ],
   "integration": "docs/spec.en.md",
   "build": "cargo build --locked --jobs 2 --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target",
   "verify": "PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --binary workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --check"
