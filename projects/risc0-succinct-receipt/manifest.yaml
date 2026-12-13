@@ -49,9 +49,11 @@ sections:
       - Script and the pinned SDK agree on the first Fiat–Shamir challenge of both receipts. [Challenge replay](versions/v0.1.0/first-challenge-measurements.json)
       - One S-box pass reduces the first-challenge lock by 368,064 bytes across the same two fixtures. [Byte attribution and replay](versions/v0.1.0/sbox-pass-measurements.json)
       - The eight-way second-pass matrix reaches 1,722,742 lock bytes with both original receipts and unchanged witness framing. [Second-pass matrix](versions/v0.1.0/optimization-matrix.json)
+      - The acceptance matrix checks the supported entry points and records the open gates for the full verifier. [Acceptance matrix](versions/v0.1.0/acceptance-matrix.json)
     zh-CN:
       - 两份中立收据均通过宿主验证，各自的完整声明绑定 Script 均通过 chain-gang 离线复放。每次复放的锁脚本为 738 字节，见证为 135 字节。[夹具](versions/v0.1.0/statements.json) · [实测](versions/v0.1.0/measurements.json)
       - 用两份收据的 132 字节前缀在 Script 中复现官方 Poseidon2 承诺。[承诺复放](versions/v0.1.0/transcript-measurements.json)
       - 两份收据的首个 Fiat–Shamir challenge 在 Script 和固定 SDK 中一致。[首个 challenge 回放](versions/v0.1.0/first-challenge-measurements.json)
       - 首轮 S-box 优化在同两份夹具上将首个 challenge 的锁缩小 368,064 字节。[字节归因和复放](versions/v0.1.0/sbox-pass-measurements.json)
       - 第二轮八种组合中最小的锁为 1,722,742 字节，使用原两份收据和相同见证编码。[第二轮矩阵](versions/v0.1.0/optimization-matrix.json)
+      - 验收矩阵覆盖当前实现入口并记录完整验证器的剩余门槛。[验收矩阵](versions/v0.1.0/acceptance-matrix.json)

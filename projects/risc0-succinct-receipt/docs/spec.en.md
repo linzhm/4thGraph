@@ -146,3 +146,28 @@ PYTHONPATH=src:. python3 "$project/reference/optimization_matrix.py" \
 ```
 
 All eight masks passed. The recorded size, stack and latency frontier is 04, 05, 06 and 07. Modulus caching and linear deferral overlap by 24,192 bytes because a deferred external normalization leaves no modulus fetch to optimize. The smallest lock is **1,722,742 bytes**. It is still 796,339 bytes larger than the 926,403-byte lock previously rejected by default policy in the repository's separate BSV Node 1.2.3 replay. That historical size is a reference point for the remaining gap. The current slice has offline evidence only. [Recorded default-policy rejection](../../../docs/chronicle-regression.md#ml-dsa-44)
+
+## Acceptance gates
+
+Run the [acceptance matrix](../reference/acceptance.py) from the repository root with the pinned local chain-gang engine already installed. It reuses the archived full host proofs and prior benchmark evidence after checking the locked source, receipt, and compiled Script identities. It reads back the SDK commitment, checkpoint and challenge for each original receipt. If an identity no longer matches, rerun the affected host or Script replay and update its evidence before reusing it.
+
+| Entry or boundary | Coverage |
+| --- | --- |
+| Full succinct receipt on the host | The two archived genuine SDK receipts prove the pinned image ID and exact journals. Fresh tests cover image and journal encoding, the 64-byte journal and 512 KiB file limits, and rejection of a different suite, verifier-parameter pin, or fake receipt type. |
+| Claim Script | The stack holds the journal beneath 128 raw globals bytes. Synthetic SDK claim digests cover journals of 0 and 64 bytes, and a matching 65-byte claim is rejected. The tests distinguish byte length and witness order from claim authentication. |
+| Globals commitment and checkpoint | The digest accepts a 132-byte canonical prefix and a raw exponent from 0 through 24. The fresh digest and checkpoint checks use the SDK oracle and include the largest canonical BabyBear word. |
+| First-challenge Script | The comparison takes the expected four-byte little-endian challenge beneath the 2,180-byte prefix. The original fixtures reproduce the SDK sample and both top-row roots. The archived eight-variant artifacts are checked at construction. All eight and the legacy lock replay synthetic SDK samples for exponent 4 and 24, with malformed layout and range controls on the selected matrix lock. |
+| ScriptBuilder ABI | The compiler accepts the two exact 32-byte claim bindings and one-byte optimization masks 00–07. Reserved mask bits, bad widths and missing bindings fail at build time. The valid lock hashes reproduce the archived artifacts. |
+| Project-contract ABI v1 and WASM | Blocked. A complete verifier assembly package with declared slots and end-to-end assembly replay is required. |
+| Complete STARK Script and BSV node | Blocked for full Script verification and untested on a node. Remaining work includes later Fiat–Shamir samples, control inclusion, Merkle and quotient openings, AIR and FRI on the full seal. Both genuine receipts must then replay through the complete Script and an independent node under unchanged default policy. |
+
+Synthetic prefixes and claim digests exercise the algebra and encoding. Proof authentication remains the job of the full host verifier or a future complete Script verifier. The current milestone is met when all implemented-entry cases pass with no stale evidence. The full-profile review gate stays blocked until the end-to-end Script and node evidence exists for both genuine statements. [Recorded statuses and cases](../versions/v0.1.0/acceptance-matrix.json)
+
+```sh
+cargo build --offline --locked --jobs 2 --bins --example acceptance_fixtures \
+  --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
+PYTHONPATH=src:. python3 "$project/reference/acceptance.py" \
+  --host "$out/target/debug/fourthgraph-risc0-receipt" \
+  --sdk "$out/target/debug/risc0-transcript-reference" \
+  --fixtures "$out/target/debug/examples/acceptance_fixtures" --check
+```

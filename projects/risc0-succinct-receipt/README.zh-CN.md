@@ -28,8 +28,8 @@
 在仓库根目录使用 Rust 1.94.1 和 Python 3.11 或更高版本。收据复放使用存档夹具和已纳入版本控制的 Cargo 锁文件。
 
 ```sh
-cargo build --locked --jobs 2 --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
-PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --binary workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --check
+cargo build --offline --locked --jobs 2 --bins --example acceptance_fixtures --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
+PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/acceptance.py --host workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --sdk workspace/risc0-446/target/debug/risc0-transcript-reference --fixtures workspace/risc0-446/target/debug/examples/acceptance_fixtures --check
 ```
 
 两份中立收据均通过宿主验证，各自的完整声明绑定 Script 均通过 chain-gang 离线复放。每次复放的锁脚本为 738 字节，见证为 135 字节。[夹具](versions/v0.1.0/statements.json) · [实测](versions/v0.1.0/measurements.json)
@@ -41,3 +41,5 @@ PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --b
 首轮 S-box 优化在同两份夹具上将首个 challenge 的锁缩小 368,064 字节。[字节归因和复放](versions/v0.1.0/sbox-pass-measurements.json)
 
 第二轮八种组合中最小的锁为 1,722,742 字节，使用原两份收据和相同见证编码。[第二轮矩阵](versions/v0.1.0/optimization-matrix.json)
+
+验收矩阵覆盖当前实现入口并记录完整验证器的剩余门槛。[验收矩阵](versions/v0.1.0/acceptance-matrix.json)

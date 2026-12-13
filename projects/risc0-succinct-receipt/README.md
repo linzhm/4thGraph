@@ -28,8 +28,8 @@ The host authenticates the complete native STARK. Script recomputes the tagged S
 Use Rust 1.94.1 and Python 3.11 or later from the repository root. Receipt replay uses the archived fixtures and the checked-in Cargo lockfile.
 
 ```sh
-cargo build --locked --jobs 2 --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
-PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --binary workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --check
+cargo build --offline --locked --jobs 2 --bins --example acceptance_fixtures --manifest-path projects/risc0-succinct-receipt/reference/host/Cargo.toml --target-dir workspace/risc0-446/target
+PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/acceptance.py --host workspace/risc0-446/target/debug/fourthgraph-risc0-receipt --sdk workspace/risc0-446/target/debug/risc0-transcript-reference --fixtures workspace/risc0-446/target/debug/examples/acceptance_fixtures --check
 ```
 
 Both neutral receipts pass host verification and their complete claim-binding Scripts pass offline chain-gang replay. Each replay uses a 738-byte lock and a 135-byte witness. [Fixtures](versions/v0.1.0/statements.json) · [Measurements](versions/v0.1.0/measurements.json)
@@ -41,3 +41,5 @@ Script and the pinned SDK agree on the first Fiat–Shamir challenge of both rec
 One S-box pass reduces the first-challenge lock by 368,064 bytes across the same two fixtures. [Byte attribution and replay](versions/v0.1.0/sbox-pass-measurements.json)
 
 The eight-way second-pass matrix reaches 1,722,742 lock bytes with both original receipts and unchanged witness framing. [Second-pass matrix](versions/v0.1.0/optimization-matrix.json)
+
+The acceptance matrix checks the supported entry points and records the open gates for the full verifier. [Acceptance matrix](versions/v0.1.0/acceptance-matrix.json)

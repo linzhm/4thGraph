@@ -114,3 +114,28 @@ PYTHONPATH=src:. python3 "$project/reference/optimization_matrix.py" \
 ```
 
 八个掩码均通过复放。按此次尺寸、峰值栈和时间结果，非支配版本为 04、05、06、07。线性层延后归约会省掉部分原取模点，因此与模数复用组合时重叠 24,192 字节。最小锁为 **1,722,742 字节**。仓库已有的独立 BSV Node 1.2.3 默认策略复放曾拒绝 926,403 字节的锁，这一片段仍比该参照大 796,339 字节。本轮只提供离线证据。[已有默认策略拒绝记录](../../../docs/chronicle-regression.md#ml-dsa-44)
+
+## 验收门槛
+
+在仓库根目录运行[验收矩阵](../reference/acceptance.py)，使用已有的固定 chain-gang 本地引擎。矩阵核对锁定源码、收据和编译后 Script 的哈希，再复用原来完整宿主证明和性能复放的存档。两份原收据的承诺、检查点和 challenge 由固定 SDK 重新读回。若某项哈希变化，先重跑受影响的宿主或 Script 复放，再更新对应证据。
+
+| 入口或边界 | 覆盖范围 |
+| --- | --- |
+| 宿主完整简洁收据 | 两份真实 SDK 存档收据通过固定映像 ID 及确切日志的完整证明验证。新增测试覆盖映像及日志编码、64 字节日志和 512 KiB 文件上限，以及错误套件、验证参数和 fake 收据类型的拒绝。 |
+| 声明 Script | 见证先压日志，再压 128 字节原始全局量。用 SDK 合成声明摘要覆盖 0 和 64 字节日志，验证即使声明一致，65 字节日志仍被拒绝。布局和长度检查属于声明比较阶段。 |
+| 全局量承诺和检查点 | 摘要入口接受 132 字节规范前缀和 0 至 24 的原始指数。新增摘要和检查点均使用 SDK 参考计算，并覆盖最大的规范 BabyBear 字。 |
+| 首个 challenge Script | 比较入口先压入四字节小端预期 challenge，再压入 2,180 字节前缀。原收据对应 SDK 取样和两个顶层根。重建时核对八种优化产物，八种及原比较锁均复放指数 4 和 24 的 SDK 合成样例，另用优化组合覆盖错误尺寸和范围。 |
+| ScriptBuilder ABI | 声明的两个绑定均为 32 字节，优化掩码为一字节 00–07。保留位、错误宽度及缺失绑定在构建时拒绝。合法产物重现原锁哈希。 |
+| project-contract ABI v1 和 WASM | 阻塞。需要有完整验证器组装包、明确槽位和端到端组装复放。 |
+| 完整 STARK Script 和 BSV 节点 | 完整 Script 阻塞，节点未验。尚需完成后续取样、控制包含性、Merkle 和商多项式开封、AIR 与 FRI，再用两份真实收据复放完整 Script，并在原默认策略下进行独立节点验收。 |
+
+合成前缀和摘要用于算术及编码验收。证明认证由完整宿主验证器或后续完整 Script 验证器承担。实现范围内各项均通过且无失效存档后，即达到当前切片门槛。两份真实收据的完整 Script 和默认节点端到端证据到齐后，才达到完整 profile 的评审门槛。[逐项状态和证据](../versions/v0.1.0/acceptance-matrix.json)
+
+```sh
+cargo build --offline --locked --jobs 2 --bins --example acceptance_fixtures \
+  --manifest-path "$project/reference/host/Cargo.toml" --target-dir "$out/target"
+PYTHONPATH=src:. python3 "$project/reference/acceptance.py" \
+  --host "$out/target/debug/fourthgraph-risc0-receipt" \
+  --sdk "$out/target/debug/risc0-transcript-reference" \
+  --fixtures "$out/target/debug/examples/acceptance_fixtures" --check
+```

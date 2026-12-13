@@ -1,0 +1,544 @@
+{
+  "schema_version": 1,
+  "archived_scope": {
+    "host_succinct_proofs": "two genuine receipts",
+    "claim_and_transcript": "offline Script components through the first official challenge"
+  },
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "implemented_entry_gate": "pass",
+  "cases": [
+    {
+      "case": "archive/host-and-sdk-source-identity",
+      "status": "pass",
+      "basis": "archived",
+      "detail": "9a09d7e1e6eb9312879a5a8b55e0cf88c46dc312"
+    },
+    {
+      "case": "archive/demo.receipt",
+      "status": "pass",
+      "basis": "archive and SDK readback",
+      "detail": {
+        "receipt_sha256": "fc3b64796ef4984a32f3f62262536dd9e38513cfcc15a380c6a0149805102408",
+        "first_challenge_u32": 1034213469,
+        "proof_source": "archived genuine SDK proof",
+        "fresh_check": "SDK digest, raw seal prefix, checkpoint and challenge"
+      }
+    },
+    {
+      "case": "compiler/claim/demo.receipt",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "a1bcf3bd49a3fb7a8aaebf05818ac64c53394c7c5aedd506699eb32bdc49b8e3"
+    },
+    {
+      "case": "archive/test.receipt",
+      "status": "pass",
+      "basis": "archive and SDK readback",
+      "detail": {
+        "receipt_sha256": "d67d9575e0f67f46eaccffa41b20498f002d48eaf3d2a90f331ef686c55ba431",
+        "first_challenge_u32": 32053389,
+        "proof_source": "archived genuine SDK proof",
+        "fresh_check": "SDK digest, raw seal prefix, checkpoint and challenge"
+      }
+    },
+    {
+      "case": "compiler/claim/test.receipt",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "eae87fd547473071907f93ddba066ccd22c9401d5d12414442499868c1deee14"
+    },
+    {
+      "case": "compiler/claim/missing-image-id",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "missing_binding"
+    },
+    {
+      "case": "compiler/claim/missing-journal-hash",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "missing_binding"
+    },
+    {
+      "case": "compiler/claim/short-image-id",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "compile_error"
+    },
+    {
+      "case": "compiler/claim/long-image-id",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "compile_error"
+    },
+    {
+      "case": "compiler/claim/short-journal-hash",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "compile_error"
+    },
+    {
+      "case": "compiler/claim/long-journal-hash",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "compile_error"
+    },
+    {
+      "case": "compiler/matrix/missing",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "missing_binding"
+    },
+    {
+      "case": "compiler/matrix/empty",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "compile_error"
+    },
+    {
+      "case": "compiler/matrix/wide",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "compile_error"
+    },
+    {
+      "case": "compiler/matrix/reserved",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "invalid_request"
+    },
+    {
+      "case": "compiler/matrix/all-bits",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "invalid_request"
+    },
+    {
+      "case": "compiler/commitment/archived-lock",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "5a2ea317d5b504fb1772aadeb11f8fa29ad44c65e8bf1cf269b7fc44415873af"
+    },
+    {
+      "case": "compiler/checkpoint/archived-script",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "c9388ebbaa4b7d781948a39bc37db487e185b42ff4db565fb8e4f03795c6c0f6"
+    },
+    {
+      "case": "compiler/challenge/archived-legacy-lock",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "6d38f6cc4467f6af96042f11660131faf64f2459ef10367658749f0e9728b4dc"
+    },
+    {
+      "case": "compiler/matrix/00",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "e96ac45bc2950a13f63fd2092cf100e4c31fcd4419e52a4922414071d0ebd0ed"
+    },
+    {
+      "case": "compiler/matrix/01",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "d41e62277b0acd29dd5d9eca644ead5aea349d83626d5f2c134dafea6bb1a5bb"
+    },
+    {
+      "case": "compiler/matrix/02",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "7383187767eae5fdfd313c010033805787fb441ba024e4776d5fa8b64fb6fbb2"
+    },
+    {
+      "case": "compiler/matrix/03",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "b7449c8dc2c75c0537db0dedb979ca1b155352e3b0d3684ac59502d5ecd20a24"
+    },
+    {
+      "case": "compiler/matrix/04",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "bb7f057f06b8879e0f90cb29bea6331f7278b61305eb29e6bc75617c7f1ba877"
+    },
+    {
+      "case": "compiler/matrix/05",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "3c866a98fa99721337b59a29bcbd66abe025ed7f2815696f5a089729fee91d50"
+    },
+    {
+      "case": "compiler/matrix/06",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "1247660a48f84c47151961c07d6a5b658d5a89c1b27982b2258012a008f1aab4"
+    },
+    {
+      "case": "compiler/matrix/07",
+      "status": "pass",
+      "basis": "archived artifact identity",
+      "detail": "9c5cb1daf5d418e5619e076863f5ba88df2e981157ce3281476dade4b18c9bdf"
+    },
+    {
+      "case": "compiler/alias/deferred",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "e96ac45bc2950a13f63fd2092cf100e4c31fcd4419e52a4922414071d0ebd0ed"
+    },
+    {
+      "case": "compiler/alias/cached-modulus",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "d41e62277b0acd29dd5d9eca644ead5aea349d83626d5f2c134dafea6bb1a5bb"
+    },
+    {
+      "case": "host/cli/short-image-id",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "parse image ID"
+    },
+    {
+      "case": "host/cli/long-image-id",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "parse image ID"
+    },
+    {
+      "case": "host/cli/nonhex-journal",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "parse expected journal hex"
+    },
+    {
+      "case": "host/cli/odd-journal",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "parse expected journal hex"
+    },
+    {
+      "case": "host/cli/journal-at-size-limit",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "unexpected public journal"
+    },
+    {
+      "case": "host/cli/journal-over-size-limit",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "journal exceeds the profile size limit"
+    },
+    {
+      "case": "host/cli/receipt-at-size-limit",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "trailing receipt bytes"
+    },
+    {
+      "case": "host/cli/receipt-over-size-limit",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "receipt exceeds the profile size limit"
+    },
+    {
+      "case": "host/profile/unexpected-suite",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "expected Poseidon2 suite"
+    },
+    {
+      "case": "sdk/commitment/profile/unexpected-suite",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "expected Poseidon2 suite"
+    },
+    {
+      "case": "sdk/challenge/profile/unexpected-suite",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "expected Poseidon2 suite"
+    },
+    {
+      "case": "host/profile/unexpected-parameters",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "receipt parameter pin mismatch"
+    },
+    {
+      "case": "sdk/commitment/profile/unexpected-parameters",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "receipt parameter pin mismatch"
+    },
+    {
+      "case": "sdk/challenge/profile/unexpected-parameters",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "receipt parameter pin mismatch"
+    },
+    {
+      "case": "host/profile/unsupported-fake",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "expected a succinct STARK receipt"
+    },
+    {
+      "case": "sdk/commitment/profile/unsupported-fake",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "expected a succinct STARK receipt"
+    },
+    {
+      "case": "sdk/challenge/profile/unsupported-fake",
+      "status": "pass",
+      "basis": "fresh",
+      "detail": "expected a succinct STARK receipt"
+    },
+    {
+      "case": "claim/journal-0-bytes",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "accepted"
+    },
+    {
+      "case": "claim/journal-64-bytes",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "accepted"
+    },
+    {
+      "case": "claim/long-globals",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "claim/reversed-stack-order",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "claim/missing-globals",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "claim/journal-65-bytes",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "commitment/trace-0",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "commitment/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "checkpoint/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "commitment/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "checkpoint/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "commitment/padded-prefix",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/legacy/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/legacy/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/00/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/00/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/01/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/01/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/02/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/02/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/03/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/03/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/04/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/04/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/05/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/05/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/06/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/06/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/07/trace-4",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/07/trace-24",
+      "status": "pass",
+      "basis": "synthetic SDK",
+      "detail": "accepted"
+    },
+    {
+      "case": "challenge/abi/trace-below-top-row-range",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/abi/trace-above-verifier-range",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/abi/noncanonical-data-word",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/abi/padded-prefix",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/abi/short-expected-challenge",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/abi/reversed-stack-order",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    },
+    {
+      "case": "challenge/abi/missing-prefix",
+      "status": "pass",
+      "basis": "synthetic",
+      "detail": "rejected"
+    }
+  ],
+  "open_gates": [
+    {
+      "stage": "complete STARK Script verification",
+      "status": "blocked",
+      "requires": "later transcript sampling, recursion control inclusion, Merkle and quotient openings, AIR and FRI, then full seal replay"
+    },
+    {
+      "stage": "project-contract ABI v1 / WASM",
+      "status": "blocked",
+      "requires": "a complete verifier assembly package with declared slots and end-to-end assembly replay"
+    },
+    {
+      "stage": "unmodified-policy BSV node",
+      "status": "not-run",
+      "requires": "a complete bounded verifier that fits default policy, followed by independent node replay"
+    },
+    {
+      "stage": "full-profile review",
+      "status": "blocked",
+      "requires": "complete end-to-end Script and default-policy node evidence on both genuine statements"
+    }
+  ]
+}
