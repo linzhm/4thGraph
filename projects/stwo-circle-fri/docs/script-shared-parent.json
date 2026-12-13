@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "independent": {
+        "lock_bytes": 374986,
+        "lock_sha256": "ae91fad6e765c7a69d905e7c2e4c0d9654f46c0ba0a0ba2258461bfa52017617",
+        "matched": "accept",
+        "other_commitment": "reject",
+        "peak_alt_items": 0,
+        "peak_main_items": 67,
+        "peak_stack_payload_bytes": 772,
+        "unlock_bytes": 611
+      },
+      "left_position": 6,
+      "root": "dc49c19f017278e9cb12d0a93924bd1b9f7236245fa9eb2bb88439f98900e580",
+      "shared_parent": {
+        "lock_bytes": 211629,
+        "lock_sha256": "f0466986638f868e6f73c562857e0e397b85625969bd571779aa8aeefe33ecd3",
+        "matched": "accept",
+        "other_commitment": "reject",
+        "peak_alt_items": 0,
+        "peak_main_items": 58,
+        "peak_stack_payload_bytes": 484,
+        "unlock_bytes": 323
+      }
+    },
+    {
+      "independent": {
+        "lock_bytes": 374988,
+        "lock_sha256": "e594d398874cd9c97e4aaad44caa6f12a0cf02bf566dc1cb74753c65153af99e",
+        "matched": "accept",
+        "other_commitment": "reject",
+        "peak_alt_items": 0,
+        "peak_main_items": 67,
+        "peak_stack_payload_bytes": 772,
+        "unlock_bytes": 611
+      },
+      "left_position": 82,
+      "root": "69af9fe7cb1400d4d9cc958bbe2f5a99dfb1ddbf64b88974e92977c39bb0c16f",
+      "shared_parent": {
+        "lock_bytes": 211630,
+        "lock_sha256": "56bc275765f12f05e5cb8bf28358a26fb563cb9aa2d0e93dcf4966c7e18bc254",
+        "matched": "accept",
+        "other_commitment": "reject",
+        "peak_alt_items": 0,
+        "peak_main_items": 58,
+        "peak_stack_payload_bytes": 484,
+        "unlock_bytes": 323
+      }
+    }
+  ],
+  "scope": "fixed first-layer sibling pair only; no FRI fold or full Script verifier"
+}

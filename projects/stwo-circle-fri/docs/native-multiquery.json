@@ -1,0 +1,255 @@
+{
+  "cases": [
+    {
+      "distinct_queries": 32,
+      "first_layer_pair": {
+        "leaves": [
+          [
+            1154497867,
+            1664033925,
+            171197614,
+            2014901578
+          ],
+          [
+            191339225,
+            1647702409,
+            1753692902,
+            670299487
+          ]
+        ],
+        "left_position": 6,
+        "root": "dc49c19f017278e9cb12d0a93924bd1b9f7236245fa9eb2bb88439f98900e580",
+        "upper_siblings": [
+          "daa2ea75ff15368280000693b9f4ab6a5a0be289de46e2dec5b823555c86031e",
+          "194a8e6d1e2757403a54785c5a4fcd6262afa20437d78f501fcbad2e5a366c68",
+          "4a6db75ee28a27b166edc99e604615cd12ae4cbbae4d80151663fd163e377625",
+          "1516151dc060c3d3bc93c3e9e9019d4b63ea268bd52917c211d19943ee26375b",
+          "112bd775d156efd5394fa187ab38de1ffe101f81f7780b72d7fc36a08bb02653",
+          "1e5206ffc3d219a32d85f34d2e5e27d3daf4deda0872076a73905f5b835cffc8",
+          "dd196f95a35eca36683af954c925c8500c1b84606b271becbbd6392abee97891",
+          "181f361a0c6add5f1f9f3a7b8e1772bf4b71daeaa5a9986824c74beb831df6cf",
+          "00efcac6c750b2d1713fbff8a61a1921cd8a38020009f2f55feb1fc496d9e7b4"
+        ]
+      },
+      "hash_bytes_saved": 83136,
+      "independent_path_hashes": 3154,
+      "matched": "accept",
+      "native_frontier_hashes": 556,
+      "offset": 7,
+      "other_offset": "reject",
+      "seed": 1,
+      "trace_root": "651f6545ba196e897cbb98edfbae96f5c2275468918964b4eb3d3d25d9fd54d8",
+      "trees": [
+        {
+          "depth": 10,
+          "hash_bytes_saved": 5792,
+          "independent_path_hashes": 320,
+          "native_frontier_hashes": 139,
+          "opened_leaves": 32,
+          "tree": "trace"
+        },
+        {
+          "depth": 10,
+          "hash_bytes_saved": 5792,
+          "independent_path_hashes": 320,
+          "native_frontier_hashes": 139,
+          "opened_leaves": 32,
+          "tree": "composition"
+        },
+        {
+          "depth": 10,
+          "hash_bytes_saved": 16352,
+          "independent_path_hashes": 620,
+          "native_frontier_hashes": 109,
+          "opened_leaves": 62,
+          "tree": "fri_0"
+        },
+        {
+          "depth": 9,
+          "hash_bytes_saved": 15360,
+          "independent_path_hashes": 558,
+          "native_frontier_hashes": 78,
+          "opened_leaves": 62,
+          "tree": "fri_1"
+        },
+        {
+          "depth": 8,
+          "hash_bytes_saved": 12640,
+          "independent_path_hashes": 448,
+          "native_frontier_hashes": 53,
+          "opened_leaves": 56,
+          "tree": "fri_2"
+        },
+        {
+          "depth": 7,
+          "hash_bytes_saved": 10720,
+          "independent_path_hashes": 364,
+          "native_frontier_hashes": 29,
+          "opened_leaves": 52,
+          "tree": "fri_3"
+        },
+        {
+          "depth": 6,
+          "hash_bytes_saved": 8544,
+          "independent_path_hashes": 276,
+          "native_frontier_hashes": 9,
+          "opened_leaves": 46,
+          "tree": "fri_4"
+        },
+        {
+          "depth": 5,
+          "hash_bytes_saved": 5120,
+          "independent_path_hashes": 160,
+          "native_frontier_hashes": 0,
+          "opened_leaves": 32,
+          "tree": "fri_5"
+        },
+        {
+          "depth": 4,
+          "hash_bytes_saved": 2048,
+          "independent_path_hashes": 64,
+          "native_frontier_hashes": 0,
+          "opened_leaves": 16,
+          "tree": "fri_6"
+        },
+        {
+          "depth": 3,
+          "hash_bytes_saved": 768,
+          "independent_path_hashes": 24,
+          "native_frontier_hashes": 0,
+          "opened_leaves": 8,
+          "tree": "fri_7"
+        }
+      ]
+    },
+    {
+      "distinct_queries": 30,
+      "first_layer_pair": {
+        "leaves": [
+          [
+            645795493,
+            709580011,
+            1349807115,
+            1557043013
+          ],
+          [
+            1193140423,
+            1757956482,
+            30683661,
+            843826030
+          ]
+        ],
+        "left_position": 82,
+        "root": "69af9fe7cb1400d4d9cc958bbe2f5a99dfb1ddbf64b88974e92977c39bb0c16f",
+        "upper_siblings": [
+          "ee64945923f4591c70da7c65bc27d29e99831bbf2b16e7412c7e7eeef1603655",
+          "2c865354d918d8d189c59cca6c9cea066bcbeedf6c1a1cec50862731d8cbccea",
+          "bd6cbb271f984b0e80e21e93869ec94663149bf5d33ce33f05cff96d8b4e46f0",
+          "1467140f2cfc315fa80e4e5efe7f18788a345bc525962721a0d97cf1ba953258",
+          "9dfaebd9a13ab7645b1be3f13ba941a4a7de73a463d2a4c8c327e8739960bf5e",
+          "415f643812856f15f612db4e8ad44adffffeba98ac505ca2cad9b378efd763b9",
+          "774fe08dd8c9d585bb8e68d81b3e7d5054e63877055df47e3f9680bd5ec1b49f",
+          "63ec9915402aeb1bcac9990317040279c78864a4685b5b866847949649d33199",
+          "68a59aaa983a6c6ba8e581b8b6c21047947a312eb36c5f053d34ca23ff1f8ddc"
+        ]
+      },
+      "hash_bytes_saved": 77248,
+      "independent_path_hashes": 2918,
+      "matched": "accept",
+      "native_frontier_hashes": 504,
+      "offset": 11,
+      "other_offset": "reject",
+      "seed": 2,
+      "trace_root": "97c5224fddff15f93baab11edc21f0dae987f2d08534d20a2897cc31318b769e",
+      "trees": [
+        {
+          "depth": 10,
+          "hash_bytes_saved": 5536,
+          "independent_path_hashes": 300,
+          "native_frontier_hashes": 127,
+          "opened_leaves": 30,
+          "tree": "trace"
+        },
+        {
+          "depth": 10,
+          "hash_bytes_saved": 5536,
+          "independent_path_hashes": 300,
+          "native_frontier_hashes": 127,
+          "opened_leaves": 30,
+          "tree": "composition"
+        },
+        {
+          "depth": 10,
+          "hash_bytes_saved": 15392,
+          "independent_path_hashes": 580,
+          "native_frontier_hashes": 99,
+          "opened_leaves": 58,
+          "tree": "fri_0"
+        },
+        {
+          "depth": 9,
+          "hash_bytes_saved": 14464,
+          "independent_path_hashes": 522,
+          "native_frontier_hashes": 70,
+          "opened_leaves": 58,
+          "tree": "fri_1"
+        },
+        {
+          "depth": 8,
+          "hash_bytes_saved": 12384,
+          "independent_path_hashes": 432,
+          "native_frontier_hashes": 45,
+          "opened_leaves": 54,
+          "tree": "fri_2"
+        },
+        {
+          "depth": 7,
+          "hash_bytes_saved": 9472,
+          "independent_path_hashes": 322,
+          "native_frontier_hashes": 26,
+          "opened_leaves": 46,
+          "tree": "fri_3"
+        },
+        {
+          "depth": 6,
+          "hash_bytes_saved": 7840,
+          "independent_path_hashes": 252,
+          "native_frontier_hashes": 7,
+          "opened_leaves": 42,
+          "tree": "fri_4"
+        },
+        {
+          "depth": 5,
+          "hash_bytes_saved": 4096,
+          "independent_path_hashes": 130,
+          "native_frontier_hashes": 2,
+          "opened_leaves": 26,
+          "tree": "fri_5"
+        },
+        {
+          "depth": 4,
+          "hash_bytes_saved": 1760,
+          "independent_path_hashes": 56,
+          "native_frontier_hashes": 1,
+          "opened_leaves": 14,
+          "tree": "fri_6"
+        },
+        {
+          "depth": 3,
+          "hash_bytes_saved": 768,
+          "independent_path_hashes": 24,
+          "native_frontier_hashes": 0,
+          "opened_leaves": 8,
+          "tree": "fri_7"
+        }
+      ]
+    }
+  ],
+  "log_blowup": 2,
+  "nominal_fri_plus_grinding_bits": 80,
+  "pow_bits": 16,
+  "profile": "stwo-2.3.0-blake2s-circle-square-air-multiquery-v1",
+  "queries": 32,
+  "query_log_size": 10,
+  "trace_log_size": 8
+}
