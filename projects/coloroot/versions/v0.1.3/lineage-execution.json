@@ -1,0 +1,35 @@
+{
+  "batch": {
+    "issuance": {
+      "execute_seconds": 0.097038,
+      "image_id": "04d53ad2b0f727e2b3843c0f4a34a66c96b18d6da91b99cba5ee3bbfd03fe1bb",
+      "journal": "0538f3f0168cccc95650c396b4cfff215a799266ae990da416ce396e97d49dad",
+      "padded_cycles": 524288,
+      "proof_generated": false,
+      "segments": 1,
+      "status": "executed",
+      "user_cycles": 280543,
+      "witness_bytes": 22064
+    },
+    "merge": {
+      "execute_seconds": 0.272519,
+      "image_id": "04d53ad2b0f727e2b3843c0f4a34a66c96b18d6da91b99cba5ee3bbfd03fe1bb",
+      "journal": "7c6193fc6740a78ba5a7a89d3db1c2db352b5c26af29e732cdb9900fead36d46",
+      "padded_cycles": 2621440,
+      "proof_generated": false,
+      "segments": 3,
+      "status": "executed",
+      "user_cycles": 2029639,
+      "witness_bytes": 340111
+    }
+  },
+  "legacy_merge": {
+    "archive": "../v0.1.2/lineage-evidence.json",
+    "padded_cycles": 23068672,
+    "segments": 22,
+    "user_cycles": 13943959,
+    "witness_bytes": 4648101
+  },
+  "proof_generated": false,
+  "scope": "matched BSV transaction shapes with independent RISC Zero IPC guest execution"
+}

@@ -2,45 +2,17 @@
 
 import argparse
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import subprocess
-
-from elliptic_curves.instantiations.bls12_381.bls12_381 import (
-    BLS12_381 as curve, ProofBls12381, VerifyingKeyBls12381,
-)
-from src.zkscript.groth16.bls12_381.bls12_381 import bls12_381
-from src.zkscript.script_types.locking_keys.groth16 import Groth16LockingKey
-from src.zkscript.script_types.locking_keys.groth16_proj import Groth16ProjLockingKey
-from src.zkscript.script_types.unlocking_keys.groth16 import Groth16UnlockingKey
-from src.zkscript.script_types.unlocking_keys.groth16_proj import Groth16ProjUnlockingKey
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
 
 
 NCHAIN_REVISION = "fc20fb743edbc5bc5aba9d16625d50d1f50a3ef4"
 THRESHOLD = 6400
-
-
-def g1(point):
-    return curve.g1_curve(*(curve.g1_field.from_list([int(c)]) for c in point[:2]), False)
-
-
-def g2(point):
-    return curve.g2_curve(*(curve.g2_field.from_list(list(map(int, c))) for c in point[:2]), False)
-
-
-def unlocking(layout, proof, statement, bounds):
-    kwargs = dict(groth16_model=bls12_381, pub=statement.public_statements, A=proof.a, B=proof.b, C=proof.c,
-                  max_multipliers=bounds, inverse_miller_output=proof.inverse_miller_loop)
-    if layout == "projective":
-        key = Groth16ProjUnlockingKey.from_data(**kwargs)
-    else:
-        key = Groth16UnlockingKey.from_data(
-            **kwargs, gradients_pairings=[proof.gradients_b, proof.gradients_minus_gamma, proof.gradients_minus_delta],
-            gradients_multiplications=statement.gradients_multiplications,
-            gradients_additions=statement.gradients_additions, gradient_gamma_abc_zero=statement.gradient_gamma_abc_zero,
-            has_precomputed_gradients=layout == "affine-witness-gradients",
-        )
-    return key.to_unlocking_script(bls12_381, True, 0).raw_serialize().hex()
 
 
 def main():
@@ -48,9 +20,59 @@ def main():
     cli.add_argument("output", type=Path)
     cli.add_argument("--fixture", type=Path, required=True, help="matched BLS12-381 key and two statements")
     args = cli.parse_args()
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    if revision != NCHAIN_REVISION or subprocess.check_output(["git", "status", "--porcelain", "-uno"]):
-        cli.error(f"run from an unmodified nChain checkout at {NCHAIN_REVISION}")
+    if not sys.flags.isolated:
+        cli.error("use an isolated Python interpreter (-I) from a trusted virtual environment")
+
+    git = ["git", "--no-replace-objects"]
+    try:
+        revision = subprocess.check_output([*git, "rev-parse", "--verify", "HEAD"], text=True).strip()
+        if revision != NCHAIN_REVISION:
+            cli.error(f"run from an nChain checkout at {NCHAIN_REVISION}")
+        archive = subprocess.check_output([*git, "archive", "--format=tar", NCHAIN_REVISION, "src"])
+    except subprocess.CalledProcessError:
+        cli.error(f"could not read the pinned nChain sources at {NCHAIN_REVISION}")
+
+    # Import from the commit object, not the checkout's working tree.
+    with TemporaryDirectory(prefix="nchain-reference-") as directory:
+        with tarfile.open(fileobj=BytesIO(archive), mode="r:") as tar:
+            tar.extractall(directory, filter="data")
+        original_path = sys.path[:]
+        sys.path[:0] = [directory, str(Path(directory) / "src")]
+        try:
+            build(args, cli, revision)
+        finally:
+            sys.path[:] = original_path
+
+
+def build(args, cli, revision):
+    from elliptic_curves.instantiations.bls12_381.bls12_381 import (
+        BLS12_381 as curve, ProofBls12381, VerifyingKeyBls12381,
+    )
+    from src.zkscript.groth16.bls12_381.bls12_381 import bls12_381
+    from src.zkscript.script_types.locking_keys.groth16 import Groth16LockingKey
+    from src.zkscript.script_types.locking_keys.groth16_proj import Groth16ProjLockingKey
+    from src.zkscript.script_types.unlocking_keys.groth16 import Groth16UnlockingKey
+    from src.zkscript.script_types.unlocking_keys.groth16_proj import Groth16ProjUnlockingKey
+
+    def g1(point):
+        return curve.g1_curve(*(curve.g1_field.from_list([int(c)]) for c in point[:2]), False)
+
+    def g2(point):
+        return curve.g2_curve(*(curve.g2_field.from_list(list(map(int, c))) for c in point[:2]), False)
+
+    def unlocking(layout, proof, statement, bounds):
+        kwargs = dict(groth16_model=bls12_381, pub=statement.public_statements, A=proof.a, B=proof.b, C=proof.c,
+                      max_multipliers=bounds, inverse_miller_output=proof.inverse_miller_loop)
+        if layout == "projective":
+            key = Groth16ProjUnlockingKey.from_data(**kwargs)
+        else:
+            key = Groth16UnlockingKey.from_data(
+                **kwargs, gradients_pairings=[proof.gradients_b, proof.gradients_minus_gamma, proof.gradients_minus_delta],
+                gradients_multiplications=statement.gradients_multiplications,
+                gradients_additions=statement.gradients_additions, gradient_gamma_abc_zero=statement.gradient_gamma_abc_zero,
+                has_precomputed_gradients=layout == "affine-witness-gradients",
+            )
+        return key.to_unlocking_script(bls12_381, True, 0).raw_serialize().hex()
 
     fixture_bytes = args.fixture.read_bytes()
     fixture = json.loads(fixture_bytes)

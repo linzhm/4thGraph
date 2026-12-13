@@ -1,0 +1,53 @@
+{
+  "scope": "One local phase-2 contribution for the isolated regtest",
+  "tool": "snarkjs 0.7.6",
+  "artifacts": {
+    "pot23_final_22.ptau": {
+      "sha256": "766e76de8927312dd271d8ff605dbc33c17fe2b654364e70a8672378f7f978f7",
+      "bytes": 7247844401
+    },
+    "closed_single.r1cs": {
+      "sha256": "45ac61909f50ca368c497493b9f0855dd8df0c77356d9866aa875dd7691280a4",
+      "bytes": 802596532
+    },
+    "closed_single.circom": {
+      "sha256": "49700fb2d5c7266fafffc34c158400bf859c442d889cf9145677cb2fb113402e",
+      "bytes": 25211
+    },
+    "closed_single.sym": {
+      "sha256": "36960a90da87bc915477f9cea09eae791d84995c2e3d5d836804257e3a51201e",
+      "bytes": 472424356
+    },
+    "initial.zkey": {
+      "sha256": "b65745a4e2551b8156d7a50ed82024be9fdcebaf163b3a71548ce0335afe315f",
+      "bytes": 2595460936
+    },
+    "closed_single.zkey": {
+      "sha256": "111f17c75ede7df85fe7f07cf7bd232b951fd63e3771d4bf862ed0dfb5b90dff",
+      "bytes": 2595461531
+    },
+    "vk.json": {
+      "sha256": "cc577fe717d6f62d8dffe42f23c7bd0036adc1e3109d07a69fd8f6cfabcaac6c",
+      "bytes": 4333
+    }
+  },
+  "phase1_power": 22,
+  "phase1_transcript": {
+    "curve": "bls12381",
+    "power": 22,
+    "ceremonyPower": 23,
+    "contributions": 41,
+    "challenge": "5b77b8a8f1d5bf729a169ba6cfcbed9d5dc9e1e9a79748f07a9950a242f3fa1fbb6236f755328c9b708eed517a710b43c89c0de0d0ccaab261f4409d265390e9",
+    "beacon": "52465f4578e7e8f8d673676569d0798366f7ab2d12fcd79af15a23616374ea05"
+  },
+  "circuit_hash": "de5ae5af4742e832106f252c12f349184b7ba1845a2cf1c3a5ce04b12ea33f1bb77849dc5a40c888628a745b3c684c2c33891a090c63a02389dfde43eac94340",
+  "contribution_hash": "4924b1ca8b796a32b9fde40387e3183f359c24898e8ba7a19bea86ec345e68a819fafeca83a897d62cc24b66dfc0874b1ef1fd5c93cd690eb8370ed96fa5b489",
+  "verification_passed": true,
+  "verification_method": "snarkjs zkey verify init, using the initial key generated locally from the fingerprinted R1CS and ptau",
+  "seconds": {
+    "setup": 1419.8,
+    "contribution": 1165.73,
+    "verification": 367.003377999994,
+    "vk_export": 0.47136595903430134
+  }
+}

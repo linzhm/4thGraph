@@ -17,7 +17,7 @@ from four_input_package import PROJECT, require, write
 
 
 IMAGE = "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33"
-RECEIPT = PROJECT / "versions/four-input-v1-shared-replay.json"
+RECEIPT = PROJECT / "reference/evidence/four-input-v1/four-input-v1-shared-replay.json"
 START_NODE = """
 mkdir -m 700 /tmp/4thgraph-regtest
 exec /usr/local/bin/bitcoind -regtest -server -conf=/dev/null -datadir=/tmp/4thgraph-regtest \

@@ -20,7 +20,7 @@ fee bounds. For a live name, select a chain view and establish the Path
 root's origin and unspent status separately. Use an independently approved
 root, Path code and Free policy. A source verifier traces parent authority and
 the `Free → OPEN → Lease` route. The partial YNS character-Path verifier is a
-starting point. [YNS #80](https://github.com/linzhm/YNS/pull/80)
+starting point. legacy resolver pull #80
 
 ## Reproduce
 
@@ -63,12 +63,12 @@ bytes, and `m`/`mo` allocation transactions roughly 5.9 KB. Hyphen allocation
 was roughly 4.2 KB. These sizes cover the individual fixture allocations.
 [4thGraph #384](https://github.com/linzhm/4thGraph/issues/384) tracks Path
 construction and input Script evaluation. A separate
-[YNS regtest replay](https://github.com/linzhm/YNS/blob/cf5f8ef7283b49832a0a7e78ca85b796990237b1/docs/confirmed-character-path-open.md)
+[YNS regtest replay](../resolver/docs/confirmed-character-path-open.md)
 mined the Path to `mo` and its legacy fixed-slot OPEN from a pinned test root.
 It checked that the confirmed OPEN consumed the exact Free produced by that
 Path. Work on the [common host](https://github.com/linzhm/4thGraph/issues/386),
 [direct-pay auction flow](https://github.com/linzhm/4thGraph/issues/378), and
-[ordinary delegation and current control](https://github.com/linzhm/YNS/issues/75)
+ordinary delegation and current control (legacy issue #75)
 has separate acceptance criteria.
 
 ## Path WASM experiment

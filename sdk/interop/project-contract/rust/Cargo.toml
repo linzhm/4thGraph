@@ -1,0 +1,11 @@
+[package]
+name = "project-contract-conformance"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bsv-script-lab-local-sdk = { path = "../../../rust", default-features = false, features = ["project-contract"] }

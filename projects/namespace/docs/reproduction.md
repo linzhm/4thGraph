@@ -17,7 +17,7 @@ python3 projects/namespace/reference/build.py --fourthgraph "$PWD" \
 
 The result reports the SHA-256 digest of each new manifest. The package records the Go version and source digests. A different Go version may change WASM and manifest bytes while producing the same Script. Use the manifest the caller approved for the intended contract and record its digest for replay.
 
-These commands build the fixed-slot fixture and use its earliest settlement height. Use the archived replay to reproduce the earlier transaction bytes, the fresh regtest to mine new transactions, and the selected live chain view to determine current name state. The strict on-chain auction deadline and remaining YNS requirements are tracked separately. [Fixture scope](migration.md) · [YNS #42](https://github.com/linzhm/YNS/issues/42)
+These commands build the fixed-slot fixture and use its earliest settlement height. Use the archived replay to reproduce the earlier transaction bytes, the fresh regtest to mine new transactions, and the selected live chain view to determine current name state. The strict on-chain auction deadline and remaining YNS requirements are tracked separately. [Fixture scope](migration.md) · legacy resolver issues #42
 
 ## Replay the archived auction
 

@@ -7,6 +7,7 @@
 | Project | Current version | Build and verify |
 | --- | --- | --- |
 | [Namespace](namespace/README.md) | Unreleased | Build and replay the fixed-slot Root, auction and Lease reference fixture |
+| [Poker](poker/README.md) | Unreleased | Develop and replay BSV contracts for multiplayer mental poker |
 | [PELS Counter](pels-counter/README.md) | [v0.1.0](pels-counter/versions/v0.1.0/manifest.json) | Compile an incrementing covenant and replay funded counter steps through the WASM ABI |
 | [CPN workflow examples](workflow-examples/README.md) | [v0.1.0](workflow-examples/versions/v0.1.0/manifest.json) | Compare Forth-to-CPN transaction plans and replay funded workflows |
 | [Proof counter](proof-counter/README.md) | [v0.1.0](proof-counter/versions/v0.1.0/manifest.json) | Compile a public counter transition to Script or Circom and replay a proof-backed spend |

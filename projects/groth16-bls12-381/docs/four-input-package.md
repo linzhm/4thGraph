@@ -14,7 +14,9 @@ PYTHONPATH=src python3 -m fourthgraph.cli validate-spend "$REPORT/case-2.spend.j
 PYTHONPATH=src python3 -m fourthgraph.cli validate-spend "$REPORT/crossed-statement.spend.json"
 ```
 
-Without `--replay`, the command builds and checks the package using Go, Python and Node.js. The package manifest pins the lock, ASM, WASM, descriptor and fixtures. The host verifies the bytes returned by `build_script_pubkey` against the Forth-linked lock. With `--replay`, the package recognizes both outpoints, runs `prepare_spend` and builds both scriptSigs through the v1 WASM exports. The replay uses those returned scriptSigs in complete transactions with their serialized parent transactions. Chain-gang accepts both spends at synthetic heights 2 (activation), 3 (UTXO creation) and 4 (spend). The same engine rejects the first proof presented with the second statement and its matching folded VK point. The WASM fixture also checks truncated authorizations, stale preparation and changed lock bytes. [Replay receipt](../versions/four-input-v1-replay.json)
+Without `--replay`, the command builds and checks the package using Go, Python and Node.js. The package manifest pins the lock, ASM, WASM, descriptor and fixtures. The host verifies the bytes returned by `build_script_pubkey` against the Forth-linked lock. With `--replay`, the package recognizes both outpoints, runs `prepare_spend` and builds both scriptSigs through the v1 WASM exports. The replay uses those returned scriptSigs in complete transactions with their serialized parent transactions. Chain-gang accepts both spends at synthetic heights 2 (activation), 3 (UTXO creation) and 4 (spend). The same engine rejects the first proof presented with the second statement and its matching folded VK point. The WASM fixture also checks truncated authorizations, stale preparation and changed lock bytes. [Replay receipt](../reference/evidence/four-input-v1/four-input-v1-replay.json)
+
+The fixed four-input reports are development evidence, not a published version or a new default package. Their byte-identical JSON records live in [the evidence directory](../reference/evidence/four-input-v1/).
 
 ### Four-input acceptance matrix
 
@@ -39,7 +41,7 @@ import json
 from pathlib import Path
 import sys
 
-receipt = Path("projects/groth16-bls12-381/versions/four-input-v1-replay.json")
+receipt = Path("projects/groth16-bls12-381/reference/evidence/four-input-v1/four-input-v1-replay.json")
 expected = json.loads(receipt.read_bytes())["package_manifest_sha256"]
 actual = sha256(Path(sys.argv[1]).read_bytes()).hexdigest()
 if actual != expected:
@@ -48,7 +50,7 @@ print(actual)
 PY
 ```
 
-The fixed four-input offline stage passes when the package bytes match the pin, both WASM-built spends pass independent Script replay, and the ordinary mismatch controls produce the expected rejection at their declared stage. The byte comparison against the host witness establishes encoding parity. The independent transaction replays establish Script acceptance and rejection. [Replay receipt](../versions/four-input-v1-replay.json)
+The fixed four-input offline stage passes when the package bytes match the pin, both WASM-built spends pass independent Script replay, and the ordinary mismatch controls produce the expected rejection at their declared stage. The byte comparison against the host witness establishes encoding parity. The independent transaction replays establish Script acceptance and rejection. [Replay receipt](../reference/evidence/four-input-v1/four-input-v1-replay.json)
 
 | Open acceptance item | Evidence needed |
 | --- | --- |
@@ -72,7 +74,7 @@ PYTHONPATH=src python3 projects/groth16-bls12-381/reference/check_four_input_enc
 | ABI v1 WASM and transaction codec | Reassembling both archived cases reproduces the full transaction bytes. The module rejects an unapproved template ID and a surplus LE128 public slot. |
 | Independent Script | WASM assembles the well-formed packet with the first two public values swapped and their folded VK point recomputed. Pinned chain-gang rejects that transaction with the original proof. The command writes the complete request as `reordered-public-inputs.spend.json`. |
 
-This run reuses the archived positive Script and snarkjs verdicts and executes the new reordered-statement Script case. The scalar bounds are codec checks. They carry no claim of proofs at those boundary values. Every new check passed at its stated layer. [Encoding receipt](../versions/four-input-v1-encoding-checks.json)
+This run reuses the archived positive Script and snarkjs verdicts and executes the new reordered-statement Script case. The scalar bounds are codec checks. They carry no claim of proofs at those boundary values. Every new check passed at its stated layer. [Encoding receipt](../reference/evidence/four-input-v1/four-input-v1-encoding-checks.json)
 
 The test split follows gnark's staged assertions and serialization checks, Plonky3's explicit public-value assertions, and RISC Zero's distinction between receipt integrity and binding to an expected program and journal. The checks use the existing 4thGraph tools and BLS12-381 fixtures. [gnark circuit checks](https://github.com/Consensys/gnark/blob/master/test/assert_checkcircuit.go) · [Plonky3 Fibonacci AIR tests](https://github.com/Plonky3/Plonky3/blob/main/uni-stark/tests/fib_air.rs) · [RISC Zero receipt API](https://github.com/risc0/risc0/blob/main/risc0/zkvm/src/receipt.rs)
 
@@ -105,7 +107,7 @@ for case_name in case-1 case-2 crossed-statement; do
 done
 ```
 
-The two engines ran byte-identical requests from the same 4thGraph checkout. Chain-gang 0.13.2 used `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Chain-gang 0.14.0 used `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. The active 0.14.0 extension matched the cached arm64 wheel recorded in #452. The tracked Cargo lockfile digest was `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`. [Comparison receipt](../versions/four-input-v1-shared-replay.json)
+The two engines ran byte-identical requests from the same 4thGraph checkout. Chain-gang 0.13.2 used `74676b9c002c452e7f21a9ed9265f4972bef03f6`. Chain-gang 0.14.0 used `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. The active 0.14.0 extension matched the cached arm64 wheel recorded in #452. The tracked Cargo lockfile digest was `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`. [Comparison receipt](../reference/evidence/four-input-v1/four-input-v1-shared-replay.json)
 
 | Complete input | 0.13.2 | 0.14.0 | Development evaluator peak payload | CLI wall time, 0.13.2 / 0.14.0 |
 | --- | --- | --- | ---: | ---: |
@@ -113,7 +115,7 @@ The two engines ran byte-identical requests from the same 4thGraph checkout. Cha
 | Case 2 | Accepted | Accepted | 35,891 B | 188.1 / 177.2 ms |
 | Crossed statement with matching folded VK point | Script rejected | Script rejected | Unmeasured | 183.8 / 174.5 ms |
 
-Each lock is 282,273 B, each unlock is 1,316 B, the parent is 282,337 B and each spend is 1,379 B. The synthetic fee is 690 sat. For the matching cases, the local development evaluator reached 610 main-stack items and 2 alt-stack items. Each time is a single subprocess wall-clock sample that includes Python startup, request parsing and offline replay. Node execution budgets, admission and mining are unmeasured in this comparison. [Comparison receipt](../versions/four-input-v1-shared-replay.json)
+Each lock is 282,273 B, each unlock is 1,316 B, the parent is 282,337 B and each spend is 1,379 B. The synthetic fee is 690 sat. For the matching cases, the local development evaluator reached 610 main-stack items and 2 alt-stack items. Each time is a single subprocess wall-clock sample that includes Python startup, request parsing and offline replay. Node execution budgets, admission and mining are unmeasured in this comparison. [Comparison receipt](../reference/evidence/four-input-v1/four-input-v1-shared-replay.json)
 
 ### Default BSV Node replay
 
@@ -126,7 +128,7 @@ PYTHONPATH=src python3 -m unittest discover \
   -s projects/groth16-bls12-381/reference -p test_four_input_node.py
 ```
 
-The Node reported `maxstdtxvalidationduration = 3` ms, `maxnonstdtxvalidationduration = 1000` ms, and size limits of 500,000 B per Script and 10,000,000 B per transaction. This `verifyscript` path uses the standard validation budget in addition to the request budget. Each input returned `timeout` with an abort time of 4, 3 and 3 ms for case 1, case 2 and the crossed statement. The adapter returned exit code 3 for an undecided matrix. The raw RPC results and subprocess wall times are recorded separately. [Node budget implementation](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rpc/misc.cpp#L798-L835) · [Node replay receipt](../versions/four-input-v1-node-replay.json)
+The Node reported `maxstdtxvalidationduration = 3` ms, `maxnonstdtxvalidationduration = 1000` ms, and size limits of 500,000 B per Script and 10,000,000 B per transaction. This `verifyscript` path uses the standard validation budget in addition to the request budget. Each input returned `timeout` with an abort time of 4, 3 and 3 ms for case 1, case 2 and the crossed statement. The adapter returned exit code 3 for an undecided matrix. The raw RPC results and subprocess wall times are recorded separately. [Node budget implementation](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rpc/misc.cpp#L798-L835) · [Node replay receipt](../reference/evidence/four-input-v1/four-input-v1-node-replay.json)
 
 The measured blocker is a complete Script verdict under the default Node execution budget. The two matching cases must return `ok` and the crossed case must return a Script error on the normal path before this stage passes. The fixture stayed at height zero with zero peers and an empty mempool. Admission and mining were outside this read-only run.
 
@@ -152,7 +154,7 @@ REPLAY_DIR="$PROJECT_TREE/workspace/bls381-four-input"
 
 The runner checks the fixture and phase-one hashes, builds the BLS12-381 R1CS and witness generator, then regenerates the initial test-only proving key. The exported four-input VK must equal the pinned JSON bytes before any witness or proof generation. Its SHA-256 was `f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40`. The randomized proofs each differ from the archive and preserve their ordered public vector. Each proof passed a separate `snarkjs groth16 verify` invocation.
 
-The run reused the approved WASM package and 282,273 B lock. Its two fresh witnesses matched the reference host encoding, each measuring 1,316 B in a 1,379 B synthetic spend. Chain-gang 0.14.0 accepted both and rejected the first fresh proof paired with the second statement and its matching folded VK point. This is offline interoperability for the fixed synthetic profile. The earlier default Node timeout receipt remains a separate result. The reproduced initial key is a test-only setup. [Fresh replay receipt](../versions/four-input-v1-fresh-replay.json)
+The run reused the approved WASM package and 282,273 B lock. Its two fresh witnesses matched the reference host encoding, each measuring 1,316 B in a 1,379 B synthetic spend. Chain-gang 0.14.0 accepted both and rejected the first fresh proof paired with the second statement and its matching folded VK point. This is offline interoperability for the fixed synthetic profile. The earlier default Node timeout receipt remains a separate result. The reproduced initial key is a test-only setup. [Fresh replay receipt](../reference/evidence/four-input-v1/four-input-v1-fresh-replay.json)
 
 ### Authorization encoding
 
@@ -178,7 +180,7 @@ npx --offline snarkjs@0.7.5 groth16 verify "$FIXTURE/verification-key.json" \
   "$FIXTURE/case-2.public.json" "$FIXTURE/case-2.proof.json"
 ```
 
-The two local builds reproduced the base revision's four-input package byte for byte. Each spend used a 282,273-byte lock and a 1,316-byte scriptSig. Each synthetic deployment was 282,337 bytes, its spend was 1,379 bytes, and the pair was 283,716 bytes. The development evaluator measured a maximum of 610 main-stack items, 2 alt-stack items and 35,891 bytes of combined stack payload. The original receipt records elapsed times for both Script replays and both host auxiliary encodings. The separate Node receipt records the later default-budget attempt. [Replay receipt](../versions/four-input-v1-replay.json) · [Node replay receipt](../versions/four-input-v1-node-replay.json)
+The two local builds reproduced the base revision's four-input package byte for byte. Each spend used a 282,273-byte lock and a 1,316-byte scriptSig. Each synthetic deployment was 282,337 bytes, its spend was 1,379 bytes, and the pair was 283,716 bytes. The development evaluator measured a maximum of 610 main-stack items, 2 alt-stack items and 35,891 bytes of combined stack payload. The original receipt records elapsed times for both Script replays and both host auxiliary encodings. The separate Node receipt records the later default-budget attempt. [Replay receipt](../reference/evidence/four-input-v1/four-input-v1-replay.json) · [Node replay receipt](../reference/evidence/four-input-v1/four-input-v1-node-replay.json)
 
 The v0.13.0 nChain comparison and v0.14.0 layout comparison use a separate five-input fixture. The receipt records a fresh Chronicle replay of both v0.14.0 layouts on that fixture. [Release comparisons](verification.en.md#nchain-and-scrypt-comparison)
 
@@ -189,7 +191,7 @@ PYTHONPATH=src python3 projects/groth16-bls12-381/reference/compare_layouts.py \
 
 ## 简体中文
 
-此测试包固定四输入中立电路的验证密钥。锁要求 UTXO 创建和花费时均启用 Chronicle。上面的命令使用 Go 1.25.14、支持 WASI Preview 1 的 Node.js 和固定的 chain-gang。Forth 链接器生成锁，宿主逐字节核对 WASM 的 `build_script_pubkey` 结果。加 `--replay` 后，WASM 识别两个不同的上一输出、准备候选交易并组装两个 scriptSig。完整交易及其父交易由 chain-gang 按激活高度 2、UTXO 高度 3 与花费高度 4 独立验证。两笔有效花费均通过。将第一份证明与第二组公开输入及其对应的折叠 VK 点配对后，Script 拒绝该花费。WASM 同时拒绝截短的授权、过期的候选准备数据与改动过的锁。 [回放回执](../versions/four-input-v1-replay.json)
+此测试包固定四输入中立电路的验证密钥。锁要求 UTXO 创建和花费时均启用 Chronicle。上面的命令使用 Go 1.25.14、支持 WASI Preview 1 的 Node.js 和固定的 chain-gang。Forth 链接器生成锁，宿主逐字节核对 WASM 的 `build_script_pubkey` 结果。加 `--replay` 后，WASM 识别两个不同的上一输出、准备候选交易并组装两个 scriptSig。完整交易及其父交易由 chain-gang 按激活高度 2、UTXO 高度 3 与花费高度 4 独立验证。两笔有效花费均通过。将第一份证明与第二组公开输入及其对应的折叠 VK 点配对后，Script 拒绝该花费。WASM 同时拒绝截短的授权、过期的候选准备数据与改动过的锁。 [回放回执](../reference/evidence/four-input-v1/four-input-v1-replay.json)
 
 无签名的 `verify` 路径接收一个 1,312 字节的授权元素，WASM 拆成 1,248 字节的证明与辅助数据 push，以及 64 字节的公开输入 push。证明依次为 A、B、C 的仿射坐标，随后是宿主生成的 Fp12 配对余数、A 与 C 的 G1 余因子原像和折叠 VK 点。所有 Fp 坐标项使用小于模数的 48 字节无符号小端编码。公开值按 `product, shiftedProduct, leftSquare, rightSquare` 排列，每个是 `[0, 2^128)` 内的 16 字节无符号小端整数。Script 核对字段编码、子群关系、公开输入的折叠 VK 点与配对余数。应用须自行确认公开值描述其认可的交易或状态。
 
@@ -205,14 +207,14 @@ PYTHONPATH=src python3 projects/groth16-bls12-381/reference/compare_layouts.py \
 | 授权截短、沿用过期准备数据、改动锁字节 | ABI 分别返回预期的 `InvalidWitnessEncoding`、`CandidateMismatch` 和 `NoMatch`。 |
 | 归档证明独立校验 | snarkjs 0.7.5 接受两份归档 JSON 证明。 |
 
-四输入固定 VK 离线阶段以包字节匹配、两笔 WASM 组装的完整花费通过独立 Script 回放、普通错配用例在预期阶段被拒绝为门槛。宿主见证比较确认编码等价，交易回放确认 Script 判定。此次也已按原测试设置补齐两份新证明的离线互通。节点阶段分别记录批准规则下的 `verifyscript`、入池和 regtest 入块。五输入尚缺 WASM 构锁、识别、组装至 Script 的整段验收。 [回放回执](../versions/four-input-v1-replay.json)
+四输入固定 VK 离线阶段以包字节匹配、两笔 WASM 组装的完整花费通过独立 Script 回放、普通错配用例在预期阶段被拒绝为门槛。宿主见证比较确认编码等价，交易回放确认 Script 判定。此次也已按原测试设置补齐两份新证明的离线互通。节点阶段分别记录批准规则下的 `verifyscript`、入池和 regtest 入块。五输入尚缺 WASM 构锁、识别、组装至 Script 的整段验收。 [回放回执](../reference/evidence/four-input-v1/four-input-v1-replay.json)
 
-补充编码回归复用原回放的 `$REPORT`，用上面的 `check_four_input_encodings.py` 命令运行。两笔归档交易经 ABI v1 WASM 重组后逐字节一致。宿主编码器核对 LE128 和 Fr 边界及输入数量，Forth 链接器在发码前拒绝错误 VK 摘要，WASM 拒绝未批准的模板 ID 和多出的公开输入槽。互换前两个槽并重算折叠 VK 点后，WASM 正常组装，固定 chain-gang 拒绝该声明与原证明的组合。两笔正例的 Script 和 snarkjs 判定沿用已有回执。各边界值的结果只用于编码验收。 [编码回执](../versions/four-input-v1-encoding-checks.json)
+补充编码回归复用原回放的 `$REPORT`，用上面的 `check_four_input_encodings.py` 命令运行。两笔归档交易经 ABI v1 WASM 重组后逐字节一致。宿主编码器核对 LE128 和 Fr 边界及输入数量，Forth 链接器在发码前拒绝错误 VK 摘要，WASM 拒绝未批准的模板 ID 和多出的公开输入槽。互换前两个槽并重算折叠 VK 点后，WASM 正常组装，固定 chain-gang 拒绝该声明与原证明的组合。两笔正例的 Script 和 snarkjs 判定沿用已有回执。各边界值的结果只用于编码验收。 [编码回执](../reference/evidence/four-input-v1/four-input-v1-encoding-checks.json)
 
-共用夹具对照使用 #452 的固定工作树。两笔归档证明及错配对照由原 WASM 在同一合成上一输出下重新组装，两个引擎收到完全相同的请求字节。创建和花费高度仍为 120、121，激活高度设为 119，以满足该锁在创建时启用 Chronicle 的要求。Chain-gang 0.13.2 与 0.14.0 均接受两个匹配例并在 Script 层拒绝错配例。锁、见证、父交易和花费交易分别为 282,273、1,316、282,337 和 1,379 字节。栈峰值来自本地开发求值器，计时为包含 Python 启动、解析和回放的单次 CLI 墙钟时间。节点预算、入池和入块未测。 [共用夹具复现命令](#shared-fixture-and-chain-gang-comparison) · [对照回执](../versions/four-input-v1-shared-replay.json)
+共用夹具对照使用 #452 的固定工作树。两笔归档证明及错配对照由原 WASM 在同一合成上一输出下重新组装，两个引擎收到完全相同的请求字节。创建和花费高度仍为 120、121，激活高度设为 119，以满足该锁在创建时启用 Chronicle 的要求。Chain-gang 0.13.2 与 0.14.0 均接受两个匹配例并在 Script 层拒绝错配例。锁、见证、父交易和花费交易分别为 282,273、1,316、282,337 和 1,379 字节。栈峰值来自本地开发求值器，计时为包含 Python 启动、解析和回放的单次 CLI 墙钟时间。节点预算、入池和入块未测。 [共用夹具复现命令](#shared-fixture-and-chain-gang-comparison) · [对照回执](../reference/evidence/four-input-v1/four-input-v1-shared-replay.json)
 
-独立运行的 BSV Node 1.2.3 使用同三份归档请求、显式 Chronicle 标志 `3997710` 和默认 3 ms 每脚本预算。两个匹配例和错配例分别在 4、3、3 ms 被中止，均未得到 Script 判定。节点全程为零高度、零连接和空交易池，未测试入池或入块。本轮新出证未重跑节点。 [节点复跑命令](#default-bsv-node-replay) · [节点回执](../versions/four-input-v1-node-replay.json)
+独立运行的 BSV Node 1.2.3 使用同三份归档请求、显式 Chronicle 标志 `3997710` 和默认 3 ms 每脚本预算。两个匹配例和错配例分别在 4、3、3 ms 被中止，均未得到 Script 判定。节点全程为零高度、零连接和空交易池，未测试入池或入块。本轮新出证未重跑节点。 [节点复跑命令](#default-bsv-node-replay) · [节点回执](../reference/evidence/four-input-v1/four-input-v1-node-replay.json)
 
-新出证按 #240 的原始说明，使用 Circom 2.2.3、snarkjs 0.7.6 和经 SHA-256 核对的公开 Cardano 参数重建初始测试出证密钥。导出的四输入 VK 与固定文件逐字节一致后才开始出证。两个新证明保留各自的公开输入顺序并通过 snarkjs 独立验证。原 ABI v1 WASM 包组装两份见证，Chain-gang 0.14.0 接受两个匹配例并在 Script 层拒绝错配。整个复验复用原锁及固定 VK，范围为合成测试。 [新出证复跑命令](#fresh-proving-under-the-pinned-test-vk) · [新出证回执](../versions/four-input-v1-fresh-replay.json)
+新出证按 #240 的原始说明，使用 Circom 2.2.3、snarkjs 0.7.6 和经 SHA-256 核对的公开 Cardano 参数重建初始测试出证密钥。导出的四输入 VK 与固定文件逐字节一致后才开始出证。两个新证明保留各自的公开输入顺序并通过 snarkjs 独立验证。原 ABI v1 WASM 包组装两份见证，Chain-gang 0.14.0 接受两个匹配例并在 Script 层拒绝错配。整个复验复用原锁及固定 VK，范围为合成测试。 [新出证复跑命令](#fresh-proving-under-the-pinned-test-vk) · [新出证回执](../reference/evidence/four-input-v1/four-input-v1-fresh-replay.json)
 
-两份归档证明均通过 snarkjs 0.7.5 独立验证。本次回放沿用测试设置，未验证仪式记录，因此该设置是安全性声明最薄弱的假设。两次本地构建与原四输入包逐字节一致。每笔锁为 282,273 字节，scriptSig 为 1,316 字节，合成部署交易为 282,337 字节，花费交易为 1,379 字节，合计 283,716 字节。开发求值器测得主栈最多 610 项，备用栈最多 2 项，合计有效载荷最高 35,891 字节。初始离线回执记录验证与辅助编码耗时。v0.13.0 的 nChain 对照和 v0.14.0 的布局对照使用独立的五输入夹具。 [回放回执](../versions/four-input-v1-replay.json) · [历史对照](verification.zh-CN.md#nchain-与-scrypt-对照)
+两份归档证明均通过 snarkjs 0.7.5 独立验证。本次回放沿用测试设置，未验证仪式记录，因此该设置是安全性声明最薄弱的假设。两次本地构建与原四输入包逐字节一致。每笔锁为 282,273 字节，scriptSig 为 1,316 字节，合成部署交易为 282,337 字节，花费交易为 1,379 字节，合计 283,716 字节。开发求值器测得主栈最多 610 项，备用栈最多 2 项，合计有效载荷最高 35,891 字节。初始离线回执记录验证与辅助编码耗时。v0.13.0 的 nChain 对照和 v0.14.0 的布局对照使用独立的五输入夹具。 [回放回执](../reference/evidence/four-input-v1/four-input-v1-replay.json) · [历史对照](verification.zh-CN.md#nchain-与-scrypt-对照)

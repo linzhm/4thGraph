@@ -1,0 +1,17 @@
+[package]
+name = "coloroot-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bsv-script-lab-local-sdk = { path = "../../../../sdk/rust", default-features = false, features = ["project-contract"] }
+k256 = { version = "=0.13.4", default-features = false, features = ["arithmetic"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

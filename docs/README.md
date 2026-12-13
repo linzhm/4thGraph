@@ -2,9 +2,27 @@
 
 [简体中文](README.zh-CN.md) · [4thGraph](../README.md) · [Architecture](architecture.md) · [Forth baseline](language/README.md)
 
-4thGraph puts **Forth rules, UTXO transaction plans, and verification policies** in one build workflow. You describe how state moves, who must authorize each step, and which steps can be submitted independently. The toolchain produces locks and transaction plans, then measures the results with replayable transactions.
+`4thg` is the 4thGraph compiler and command-line tool for building BSV smart contracts from Forth. Compile spending conditions to Bitcoin Script and plan how transactions carry state forward. Compile supported Forth code to WebAssembly for wallet and application integration. [Install 4thg](install.md) · [Integrate Script and WASM](project-contracts.md)
 
-[Why Forth](#why-forth) · [CPN transaction plans](#cpn) · [Verification and recursive proofs](#verification) · [Automate builds and measurements](#build-and-measure) · [Documentation index](#documentation-index)
+[Build and run a contract](#build-a-contract) · [Why Forth](#why-forth) · [Plan transaction steps](#cpn) · [Spending conditions and proofs](#verification) · [Replay and measure](#build-and-measure) · [Documentation index](#documentation-index)
+
+<a name="build-a-contract"></a>
+
+## Build and run a contract
+
+1. **Write the rules in Forth.** Define what can spend each output, who can authorize the spend, and what the successor carries. The native P2PKH example requires the recipient's public key and signature when they spend the output. [P2PKH source](../projects/p2pk-p2pkh-baseline/forth/p2pkh.fth)
+2. **Compile the lock.** Give `4thg build` the source, entry word, and any fixed parameters. With the public fixture's `owner-hash`, the P2PKH build returns a 25-byte locking script in `artifact.script_hex`.
+3. **Assemble and sign the transaction.** The host puts the compiled lock in the funding output. To spend it, the host prepares a transaction from the parent outpoint, amount, and locking script, requests a signature from the signer, and assembles the unlocking script. [Wallet SDK quickstart](../sdk/README.md#quickstart)
+4. **Replay the spend locally.** The fixture assembles and signs spends of synthetic parents with public test keys. Its report includes raw transactions and the results for valid spends, wrong signatures, and a wrong public key. [Native payment replay](../projects/p2pk-p2pkh-baseline/README.md#reproduce-the-checks)
+
+From the repository root, with the CLI and native payment fixture dependencies installed, build the lock and run the replay.
+
+```sh
+payment=projects/p2pk-p2pkh-baseline
+4thg build "$payment/forth/p2pkh.fth" --entry p2pkh \
+  --bind-bytes owner-hash=751e76e8199196d454941c45d1b3a323f1433bd6
+PYTHONPATH=src:. python3 "$payment/reference/script_lab.py"
+```
 
 <a name="why-forth"></a>
 
@@ -13,8 +31,9 @@
 Forth and Bitcoin Script both pass values on a stack. Forth gives those operations names so that a state transition or signature check can become a reusable word. 4thGraph uses Forth 2012 Core as its semantic baseline and compiles a subset amenable to static checking. The stack effect `advance ( u32 -- u32 )` makes the 32-bit input and output explicit. The compiler checks calls, branch joins, and numeric ranges, then uses those facts to remove provably redundant operations and reduce stack shuffling. It can also compile supported relation words into circuit constraints. [Language specification](language/specification.md) · [Counter source](../projects/proof-counter/counter.fth)
 
 <a name="cpn"></a>
+<a name="how-a-cpn-describes-transactions"></a>
 
-## How a CPN describes transactions
+## Plan a transaction workflow
 
 A CPN is a Colored Petri Net. 4thGraph builds a stage dependency graph from Forth declarations and lowers the chosen transaction layout into a CPN plan. The plan refers to outputs by `step:vout`. Once the parent transaction bytes are known, the runtime binds the actual `txid:vout` and prepares signing requests. [Transaction graph specification](language/specification.md#交易图)
 
@@ -44,20 +63,22 @@ flowchart LR
 If the contract declares a timeout refund, the ordinary path and the refund can compete to spend the same output. The node checks the actual UTXO set and executes Script to decide whether the spend succeeds. Use `--cpn` to draw the chosen plan in Mermaid or `--cpn-plan` to export its canonical encoding. The build records its digest as `plan_sha256`. One plan describes a finite execution. A long-running contract passes state to the next spend in a successor UTXO. [Executable transaction graph and examples](toolchain.md#可执行交易图) · [Timeout recovery](toolchain.md#超时退出)
 
 <a name="verification"></a>
+<a name="verification-compilation-and-recursive-zero-knowledge-proofs"></a>
 
-## Verification compilation and recursive zero-knowledge proofs
+## Compile spending conditions and proofs
 
-**Transaction compilation determines where each output is spent. Verification compilation determines what evidence makes that spend valid.** For a supported `relation:`, the verifier planner can compare direct Script, transparent R1CS with a public assignment, and Groth16 with a matching circuit and setup. Each path must enforce the state transition and successor outputs. Proof-based paths also bind public signals to the actual spend so a valid proof cannot be substituted for another set of inputs or outputs. Keeping data private also requires defining which values stay in the witness and which commitments or results must be public. [Verification paths and build requirements](language/stdlib.md#verification-paths) · [Groth16 verifier](groth16-bls12-381.md)
+For a supported `relation:`, choose how the spending condition runs. The planner supports direct Script, transparent R1CS with a public assignment, and Groth16 with a matching circuit and setup. Each path enforces the state transition and successor outputs. Proof-based paths bind public signals to the actual spend. For private proofs, specify which values stay in the prover's witness and which commitments or results are public. [Script and proof backends](language/stdlib.md#verification-paths) · [Groth16 verifier](groth16-bls12-381.md)
 
-Recursive proofs address applications that must **authenticate the origin of each new state as its history grows**. The existing serial example carries prior transaction bytes and traces them back to the deployment root. Its witness grows with the number of stages. A recursive construction would start from a trusted initial state or issuance anchor. The next proof would verify the preceding proof and the current transition, with the authenticated previous state bound to the input being spent and the next state constrained. A verifier could check the accumulated history relation with one proof. Measuring proving cost and on-chain verification requires the actual circuit. Node-validated chain state still determines whether the transaction is included and whether the output remains spendable. [Current serial verification](language/specification.md#交易声明) · [Proof counter](../projects/proof-counter/README.md)
+Recursive proofs can help when an application needs each new state to carry evidence of how it was reached and the history keeps growing. The existing serial example traces earlier transactions to the deployment root, so its witness grows with each stage. A recursive construction would start from a trusted initial state or issuance anchor. Each new proof would check the previous proof and the current transition, bind the previous state to the input being spent, and constrain the next state. One proof could then cover the accumulated history. Proving and on-chain execution costs depend on the circuit. The node's chain state determines whether a transaction is included and an output can still be spent. [Current serial verification](language/specification.md#交易声明) · [Proof counter](../projects/proof-counter/README.md)
 
 The staged CPN planner compares layouts and Script, transparent R1CS, and Groth16 for supported bounded workflows. General recursion and automatic cut discovery remain roadmap items. [Workflow and verification design](design/README.md) · [Forth CPN assertions](cpn-forth-graph.md) · [Path verification](cpn-path-verification.md) · [Roadmap](toolchain.md#路线图)
 
 <a name="build-and-measure"></a>
+<a name="generate-scaffolding-replay-and-measure"></a>
 
-## Generate scaffolding, replay, and measure
+## Replay a workflow and measure costs
 
-The same contract rules can generate candidates, test transactions, and reports, so a developer can compare two builds under the same conditions.
+Replay a workflow to exercise its spends with test transactions. To tune the layout, use the same rules and test data for each candidate.
 
 1. **Build candidates.** Apply `safe` or `stack` optimizations to Forth words. At the transaction layer, enumerate supported boundaries and witness layouts, including a fused spend, a split layout, and a separate gate transaction where supported. Exclude candidates that violate independent submission or signer availability and record the reasons.
 2. **Rank by the chosen objective.** `--search --explain` shows the candidates and how the compiler chose one. `path-bytes` ranks by estimated total path size. `peak-validation` prioritizes the maximum signature checks in any one transaction, then compares input script bytes.
@@ -88,8 +109,11 @@ For another run, pass `--objective peak-validation` to change the ranking or `--
 For a three-stage linear BIP143 workflow, use `--mode fused-prefix` to combine the first two stages while retaining a separately authorized terminal spend. The first two authorizers must be available at the first spend, and either stage's independent-submission requirement excludes fusion. This layout requires a workflow without recovery. The three-stage default is serial. Use `--search --explain` to compare both and the offline replay to check actual parents and compare serialized sizes. [Replay command](toolchain.md#可执行交易图)
 
 <a name="agent-tuning-loop"></a>
+<a name="the-agent-development-and-tuning-loop"></a>
 
-## The Agent development and tuning loop
+## Optional compiler tuning
+
+Use this loop when you want to reduce Script size, transaction bytes, or execution cost for a working contract.
 
 1. **Write and freeze the high-level Forth.** Specify the required outputs, state transition, authorization, and failure cases. Keep the baseline Script and pin the compiler, dependencies, target, and fixtures.
 2. **List the available paths side by side.** Compare Forth implementations with the compiler plan fixed, or compare compiler pass sets and bounded orders with the Forth source fixed. For transaction-level changes, compare eligible transaction cuts and witness layouts under the same contract and required coverage. Use `4thgraph experiment capabilities` for the formula fixture catalog, `--search --explain` for transaction workflow candidates.
@@ -194,7 +218,7 @@ All three plans pass the same 13 accepted and 13 rejected spends. The byte-ranke
 
 | What you want to do | Where to go |
 | --- | --- |
-| Build a first contract | [Start with an Agent](../README.md#start-with-agent) · [Install the CLI and skill](install.md) · [Runnable projects](../projects/README.md) |
+| Build a first contract | [Build and replay a payment](#build-a-contract) · [Start with an Agent](../README.md#start-with-agent) · [Install the CLI and skill](install.md) · [Runnable projects](../projects/README.md) |
 | Compare and replay optimization candidates | [Agent development and tuning loop](#agent-tuning-loop) |
 | Write Forth for BSV | [SDL specification, syntax, and standard library](language/README.md) |
 | Evaluate or certify a bounded linear relation | [Linear relation model](cpn-linear-v1.md) · [Forth solver and WASM certificate checker](cpn-linear-q-certificate.md) · [Synthetic binding and offline replay](cpn-synthetic-binding.md) |

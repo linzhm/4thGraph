@@ -1,0 +1,401 @@
+{
+  "node_image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+  "transport": "HTTP/1.1 on isolated node loopback; bytes exclude TCP/IP and container transport",
+  "timing": "wall time includes one Apple Container exec per RPC; not production network latency",
+  "checkpoint": "independently supplied regtest genesis; no header sync/bootstrap measured",
+  "readiness": "fixture explicitly assumes node ready; not an independent production assessment",
+  "workload": "coinbase-only blocks; transaction counts and verbose metadata may affect byte sizes",
+  "scenarios": [
+    {
+      "scenario": "cold",
+      "R": 0,
+      "height": 0,
+      "rpc_calls": 4,
+      "request_header_bytes": 944,
+      "request_body_bytes": 268,
+      "response_header_bytes": 512,
+      "response_body_bytes": 1330,
+      "wall_ms": 799.9,
+      "sum_container_exec_ms": 799.2,
+      "serialized_view_json_bytes": 231,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1126
+        },
+        "getblockhash": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 130,
+          "response_header": 256,
+          "response_body": 204
+        }
+      }
+    },
+    {
+      "scenario": "new-tip",
+      "R": 1,
+      "height": 1,
+      "rpc_calls": 7,
+      "request_header_bytes": 1654,
+      "request_body_bytes": 608,
+      "response_header_bytes": 910,
+      "response_body_bytes": 2411,
+      "wall_ms": 1350.9,
+      "sum_container_exec_ms": 1349.3,
+      "serialized_view_json_bytes": 461,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1126
+        },
+        "getblockhash": {
+          "calls": 3,
+          "request_header": 708,
+          "request_body": 195,
+          "response_header": 384,
+          "response_body": 306
+        },
+        "getblockheader": {
+          "calls": 2,
+          "request_header": 474,
+          "request_body": 275,
+          "response_header": 270,
+          "response_body": 979
+        }
+      }
+    },
+    {
+      "scenario": "unchanged-tip",
+      "R": 1,
+      "height": 1,
+      "rpc_calls": 7,
+      "request_header_bytes": 1654,
+      "request_body_bytes": 608,
+      "response_header_bytes": 910,
+      "response_body_bytes": 2411,
+      "wall_ms": 1560.3,
+      "sum_container_exec_ms": 1559.2,
+      "serialized_view_json_bytes": 461,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1126
+        },
+        "getblockhash": {
+          "calls": 3,
+          "request_header": 708,
+          "request_body": 195,
+          "response_header": 384,
+          "response_body": 306
+        },
+        "getblockheader": {
+          "calls": 2,
+          "request_header": 474,
+          "request_body": 275,
+          "response_header": 270,
+          "response_body": 979
+        }
+      }
+    },
+    {
+      "scenario": "cold",
+      "R": 1,
+      "height": 1,
+      "rpc_calls": 7,
+      "request_header_bytes": 1654,
+      "request_body_bytes": 608,
+      "response_header_bytes": 910,
+      "response_body_bytes": 2411,
+      "wall_ms": 1433.5,
+      "sum_container_exec_ms": 1432.5,
+      "serialized_view_json_bytes": 461,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1126
+        },
+        "getblockhash": {
+          "calls": 3,
+          "request_header": 708,
+          "request_body": 195,
+          "response_header": 384,
+          "response_body": 306
+        },
+        "getblockheader": {
+          "calls": 2,
+          "request_header": 474,
+          "request_body": 275,
+          "response_header": 270,
+          "response_body": 979
+        }
+      }
+    },
+    {
+      "scenario": "new-tip",
+      "R": 8,
+      "height": 8,
+      "rpc_calls": 28,
+      "request_header_bytes": 6624,
+      "request_body_bytes": 2988,
+      "response_header_bytes": 3696,
+      "response_body_bytes": 10566,
+      "wall_ms": 5935.6,
+      "sum_container_exec_ms": 5931.4,
+      "serialized_view_json_bytes": 2085,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1126
+        },
+        "getblockhash": {
+          "calls": 10,
+          "request_header": 2360,
+          "request_body": 650,
+          "response_header": 1280,
+          "response_body": 1020
+        },
+        "getblockheader": {
+          "calls": 16,
+          "request_header": 3792,
+          "request_body": 2200,
+          "response_header": 2160,
+          "response_body": 8420
+        }
+      }
+    },
+    {
+      "scenario": "unchanged-tip",
+      "R": 8,
+      "height": 8,
+      "rpc_calls": 28,
+      "request_header_bytes": 6624,
+      "request_body_bytes": 2988,
+      "response_header_bytes": 3696,
+      "response_body_bytes": 10566,
+      "wall_ms": 5211.5,
+      "sum_container_exec_ms": 5207.5,
+      "serialized_view_json_bytes": 2085,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1126
+        },
+        "getblockhash": {
+          "calls": 10,
+          "request_header": 2360,
+          "request_body": 650,
+          "response_header": 1280,
+          "response_body": 1020
+        },
+        "getblockheader": {
+          "calls": 16,
+          "request_header": 3792,
+          "request_body": 2200,
+          "response_header": 2160,
+          "response_body": 8420
+        }
+      }
+    },
+    {
+      "scenario": "cold",
+      "R": 8,
+      "height": 8,
+      "rpc_calls": 28,
+      "request_header_bytes": 6624,
+      "request_body_bytes": 2988,
+      "response_header_bytes": 3696,
+      "response_body_bytes": 10566,
+      "wall_ms": 6676.7,
+      "sum_container_exec_ms": 6672.8,
+      "serialized_view_json_bytes": 2085,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1126
+        },
+        "getblockhash": {
+          "calls": 10,
+          "request_header": 2360,
+          "request_body": 650,
+          "response_header": 1280,
+          "response_body": 1020
+        },
+        "getblockheader": {
+          "calls": 16,
+          "request_header": 3792,
+          "request_body": 2200,
+          "response_header": 2160,
+          "response_body": 8420
+        }
+      }
+    },
+    {
+      "scenario": "new-tip",
+      "R": 32,
+      "height": 32,
+      "rpc_calls": 100,
+      "request_header_bytes": 23664,
+      "request_body_bytes": 11171,
+      "response_header_bytes": 13248,
+      "response_body_bytes": 38576,
+      "wall_ms": 20960.2,
+      "sum_container_exec_ms": 20945.0,
+      "serialized_view_json_bytes": 7654,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1130
+        },
+        "getblockhash": {
+          "calls": 34,
+          "request_header": 8024,
+          "request_body": 2233,
+          "response_header": 4352,
+          "response_body": 3468
+        },
+        "getblockheader": {
+          "calls": 64,
+          "request_header": 15168,
+          "request_body": 8800,
+          "response_header": 8640,
+          "response_body": 33978
+        }
+      }
+    },
+    {
+      "scenario": "unchanged-tip",
+      "R": 32,
+      "height": 32,
+      "rpc_calls": 100,
+      "request_header_bytes": 23664,
+      "request_body_bytes": 11171,
+      "response_header_bytes": 13248,
+      "response_body_bytes": 38576,
+      "wall_ms": 21815.6,
+      "sum_container_exec_ms": 21798.4,
+      "serialized_view_json_bytes": 7654,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1130
+        },
+        "getblockhash": {
+          "calls": 34,
+          "request_header": 8024,
+          "request_body": 2233,
+          "response_header": 4352,
+          "response_body": 3468
+        },
+        "getblockheader": {
+          "calls": 64,
+          "request_header": 15168,
+          "request_body": 8800,
+          "response_header": 8640,
+          "response_body": 33978
+        }
+      }
+    },
+    {
+      "scenario": "cold",
+      "R": 32,
+      "height": 32,
+      "rpc_calls": 100,
+      "request_header_bytes": 23664,
+      "request_body_bytes": 11171,
+      "response_header_bytes": 13248,
+      "response_body_bytes": 38576,
+      "wall_ms": 21723.8,
+      "sum_container_exec_ms": 21709.0,
+      "serialized_view_json_bytes": 7654,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1130
+        },
+        "getblockhash": {
+          "calls": 34,
+          "request_header": 8024,
+          "request_body": 2233,
+          "response_header": 4352,
+          "response_body": 3468
+        },
+        "getblockheader": {
+          "calls": 64,
+          "request_header": 15168,
+          "request_body": 8800,
+          "response_header": 8640,
+          "response_body": 33978
+        }
+      }
+    },
+    {
+      "scenario": "one-new-block",
+      "R": 33,
+      "height": 33,
+      "rpc_calls": 103,
+      "request_header_bytes": 24374,
+      "request_body_bytes": 11512,
+      "response_header_bytes": 13646,
+      "response_body_bytes": 39743,
+      "wall_ms": 20313.2,
+      "sum_container_exec_ms": 20296.5,
+      "serialized_view_json_bytes": 7886,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1130
+        },
+        "getblockhash": {
+          "calls": 35,
+          "request_header": 8260,
+          "request_body": 2299,
+          "response_header": 4480,
+          "response_body": 3570
+        },
+        "getblockheader": {
+          "calls": 66,
+          "request_header": 15642,
+          "request_body": 9075,
+          "response_header": 8910,
+          "response_body": 35043
+        }
+      }
+    }
+  ],
+  "node_startup_ms": 1787.4,
+  "node_version": "Bitcoin SV version v1.2.3"
+}

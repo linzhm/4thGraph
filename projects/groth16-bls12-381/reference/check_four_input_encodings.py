@@ -21,7 +21,7 @@ from four_input_package import (
     SOURCES, TEST_LOCK_SHA256, TEST_VK_SHA256, assemble, describe, replay, require, write,
 )
 
-BASELINE = PROJECT / "versions/four-input-v1-replay.json"
+BASELINE = PROJECT / "reference/evidence/four-input-v1/four-input-v1-replay.json"
 
 
 def expect_rejection(message, check, *args):

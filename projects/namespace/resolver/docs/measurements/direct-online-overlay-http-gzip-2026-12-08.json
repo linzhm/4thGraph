@@ -1,0 +1,170 @@
+{
+  "scope": "BSV regtest evidence replay through the pinned BRC-24 SDK over HTTP loopback",
+  "status": "pass",
+  "query": {
+    "name": "www.mo",
+    "kind": "A",
+    "value_at_delivery": "192.0.2.45"
+  },
+  "code": {
+    "yns_tested_head": "5cd241120d9ac83c4f032d2b40a0946a1f87758e",
+    "fourthgraph_archive_export": "311f6e3b43fa8a5d4c7be54bf7bdddfa813d5bc1",
+    "fourthgraph_proof_verifier": "168ca763860e62f7d92283eca24db0d24aa9c594"
+  },
+  "runtime": {
+    "bsv_node": "Bitcoin SV version v1.2.3",
+    "apple_container_image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+    "node_js": "26.14.0",
+    "python": "3.12.13",
+    "overlay_package_lock_sha256": "d9b3478119be90d08a87876a2538d9ab2136f57646e1aaf69635aacfbb90b45f",
+    "sdk": "4.2.2",
+    "overlay": "2.8.2",
+    "overlay_express": "2.9.1"
+  },
+  "fixture": {
+    "node_evidence_bytes": 1197237,
+    "node_evidence_sha256": "de183a8818162fe1f8af1852ddd0e35a22e52934b45d479ea808a229d0f17cf7",
+    "separately_acquired_view_bytes": 7782,
+    "separately_acquired_view_sha256": "ec2bf7f20614231600578087706538da0affa4a61dddb0106da114bafcbec1c3",
+    "node_receipt_sha256": "6f21cd34a5487e814ec987e7f0c9df80270f93862c90bdf27429b3d9b23e8d44",
+    "zone_wasm_manifest_sha256": "de46428eeb53b68af0179282f629bf0e5ce706617a70346437b582d739a956d6"
+  },
+  "views": {
+    "settlement": {
+      "height": 112,
+      "target": "43d50e392f536b8c3b14b6377b0e093f543e74a5b5aff93e0475c3cc455cdde5"
+    },
+    "expiry": {
+      "height": 132,
+      "target": "20df83e7954fa5bf0634ab2eff653cebb6ee9b0d2e9969a7c0d173af7d1e5dc5"
+    }
+  },
+  "lease_outpoint": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676:0",
+  "observed": {
+    "http": {
+      "cold": {
+        "status": "record",
+        "requests": 1,
+        "encodings": [
+          "gzip"
+        ],
+        "request_bytes": 263,
+        "response_bytes": 45285,
+        "decoded_response_bytes": 124640,
+        "outputs": 1
+      },
+      "identity_cold": {
+        "status": "record",
+        "requests": 1,
+        "encodings": [
+          "identity"
+        ],
+        "request_bytes": 263,
+        "response_bytes": 124640,
+        "decoded_response_bytes": 124640,
+        "outputs": 1
+      },
+      "warm": {
+        "status": "record",
+        "requests": 0,
+        "encodings": [],
+        "request_bytes": 0,
+        "response_bytes": 0,
+        "decoded_response_bytes": 0,
+        "outputs": 0
+      },
+      "provider_still_at_delivery": {
+        "status": "evidence_unavailable",
+        "requests": 1,
+        "encodings": [
+          "identity"
+        ],
+        "request_bytes": 263,
+        "response_bytes": 7,
+        "decoded_response_bytes": 7,
+        "outputs": 0
+      },
+      "mirror_at_expiry": {
+        "status": "expired",
+        "requests": 2,
+        "encodings": [
+          "identity",
+          "gzip"
+        ],
+        "request_bytes": 526,
+        "response_bytes": 47599,
+        "decoded_response_bytes": 126705,
+        "outputs": 1
+      },
+      "expired": {
+        "status": "expired",
+        "requests": 1,
+        "encodings": [
+          "gzip"
+        ],
+        "request_bytes": 263,
+        "response_bytes": 47592,
+        "decoded_response_bytes": 126698,
+        "outputs": 1
+      }
+    },
+    "delivery_wire": {
+      "identity": {
+        "encoding": "identity",
+        "request_bytes": 232,
+        "response_bytes": 762489,
+        "decoded_response_bytes": 762489,
+        "decoded_response_sha256": "b5d52e55d6f183dc5654a92d8f31e7792bf9a4f2cdbcf4ff7e606a42f1f29506",
+        "shared_beef_bytes": 78842,
+        "shared_beef_sha256": "cd8da4d60f19560558afa2379861df916040dcb4297038b5bcb273e5583dbd0a",
+        "brc24_context_bytes": 683608,
+        "brc24_context_sha256": "ee350d4cf6d194fb9cf611ae134876e5970b79947040b649568f818a589a56d8",
+        "brc24_framing_bytes": 39,
+        "sdk_atomic_beef_bytes": 78878,
+        "sdk_atomic_beef_sha256": "499aa34886e1dc4ff09a98d202cb2498368bdd3c74b120e0e06cc490e7d3e577",
+        "outpoint": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676:0"
+      },
+      "compact": {
+        "encoding": "identity",
+        "request_bytes": 263,
+        "response_bytes": 124640,
+        "decoded_response_bytes": 124640,
+        "decoded_response_sha256": "925ec9fe15d916e120ca7d0bfd6bc26a8dab204976a4636440311626eafc3f87",
+        "shared_beef_bytes": 78842,
+        "shared_beef_sha256": "cd8da4d60f19560558afa2379861df916040dcb4297038b5bcb273e5583dbd0a",
+        "brc24_context_bytes": 45761,
+        "brc24_context_sha256": "c31c287aa887c36aebe6278f92d73362eb692fe2c41e3ff2d798e72614edf31b",
+        "brc24_framing_bytes": 37,
+        "sdk_atomic_beef_bytes": 78878,
+        "sdk_atomic_beef_sha256": "499aa34886e1dc4ff09a98d202cb2498368bdd3c74b120e0e06cc490e7d3e577",
+        "outpoint": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676:0"
+      },
+      "gzip": {
+        "encoding": "gzip",
+        "request_bytes": 263,
+        "response_bytes": 45285,
+        "decoded_response_bytes": 124640,
+        "decoded_response_sha256": "925ec9fe15d916e120ca7d0bfd6bc26a8dab204976a4636440311626eafc3f87",
+        "shared_beef_bytes": 78842,
+        "shared_beef_sha256": "cd8da4d60f19560558afa2379861df916040dcb4297038b5bcb273e5583dbd0a",
+        "brc24_context_bytes": 45761,
+        "brc24_context_sha256": "c31c287aa887c36aebe6278f92d73362eb692fe2c41e3ff2d798e72614edf31b",
+        "brc24_framing_bytes": 37,
+        "sdk_atomic_beef_bytes": 78878,
+        "sdk_atomic_beef_sha256": "499aa34886e1dc4ff09a98d202cb2498368bdd3c74b120e0e06cc490e7d3e577",
+        "outpoint": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676:0"
+      }
+    },
+    "local_context_bytes": {
+      "settlement": 683608,
+      "expiry": 689968
+    }
+  },
+  "accounting": [
+    "HTTP wire counts include encoded request and response bodies. Decoded response bytes count the BRC-24 body handed to the SDK.",
+    "The aggregated response carries shared BEEF. The SDK reconstructs a separate Atomic BEEF for each responsive output.",
+    "The identical decoded body is used with the same approved view in both H112 cold lookups.",
+    "Header bytes, initial chain acquisition, Overlay admission and verifier installation are outside the measured lookup."
+  ],
+  "previous_identity_http_receipt": "direct-online-overlay-2026-12-08.json"
+}

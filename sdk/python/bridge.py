@@ -33,6 +33,15 @@ def hex_bytes(value):
     return bytes.fromhex(value)
 
 
+def optional_selector(options, name):
+    if name not in options:
+        return None
+    value = options[name]
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{name} must be a nonempty string when supplied")
+    return value
+
+
 def sats(value):
     if not isinstance(value, str) or re.fullmatch(r"0|[1-9][0-9]{0,15}", value) is None:
         raise ValueError("expected a canonical decimal satoshi string")
@@ -170,7 +179,7 @@ def run_wallet(project, adapter, operation, options, message):
             raise ValueError("provide either a public key or an owner hash")
         field, = fields
         key = field == "publicKey"
-        profile = options.get("template")
+        profile = optional_selector(options, "template")
         if project == "p2pkh-p384" and profile is None and field == "ownerSha256":
             profile = "v0.1.0"
         expected_owner = "ownerSha256" if project == "p2pkh-p384" and profile == "v0.1.0" else "ownerHash160"
@@ -178,13 +187,21 @@ def run_wallet(project, adapter, operation, options, message):
             raise ValueError(f"this SDK project uses {expected_owner} for the owner commitment")
         if not key and not hasattr(adapter, "lock_owner"):
             raise ValueError("this SDK project requires a full public key")
-        args = (profile, sats(options["valueSats"])) if project == "p2pkh-r1-deferred" else (profile,)
+        value = optional_selector(options, "valueSats")
+        if value is not None or project == "p2pkh-r1-deferred":
+            value = sats(value)
+        args = (profile, value) if project == "p2pkh-r1-deferred" else (profile,)
+        owner = hex_bytes(optional_selector(options, field))
         if key:
-            return adapter.lock(hex_bytes(options["publicKey"]), *args).hex()
-        return adapter.lock_owner(hex_bytes(options[field]), *args).hex()
+            return adapter.lock(owner, *args).hex()
+        return adapter.lock_owner(owner, *args).hex()
     if operation == "recognizeLock":
-        key = hex_bytes(options["publicKey"]) if "publicKey" in options else None
-        args = (sats(options["valueSats"]),) if project == "p2pkh-r1-deferred" else ()
+        public_key = optional_selector(options, "publicKey")
+        key = hex_bytes(public_key) if public_key is not None else None
+        value = optional_selector(options, "valueSats")
+        if value is not None or project == "p2pkh-r1-deferred":
+            value = sats(value)
+        args = (value,) if project == "p2pkh-r1-deferred" else ()
         details = {"include_public_key": True} if project == "p2pk-p2pkh-baseline" else {}
         result = adapter.recognize(hex_bytes(options["script"]), key, *args, **details)
         return None if result is None else {"project": project, **result}
@@ -248,13 +265,15 @@ def run(message):
     if project not in PROJECTS:
         raise ValueError("use the unified wallet API for this project")
     if operation == "lock":
-        return adapter.lock(hex_bytes(options["publicKey"]), options.get("profile")).hex()
+        return adapter.lock(hex_bytes(optional_selector(options, "publicKey")),
+                            optional_selector(options, "profile")).hex()
     if operation == "lockOwner":
         if not hasattr(adapter, "lock_owner"):
             raise ValueError("this SDK project requires the full public key to create a lock")
-        return adapter.lock_owner(hex_bytes(options["ownerHash160"])).hex()
+        return adapter.lock_owner(hex_bytes(optional_selector(options, "ownerHash160"))).hex()
     if operation == "recognize":
-        key = hex_bytes(options["publicKey"]) if "publicKey" in options else None
+        public_key = optional_selector(options, "publicKey")
+        key = hex_bytes(public_key) if public_key is not None else None
         return adapter.recognize(hex_bytes(options["script"]), key)
     if operation not in ("prepare", "finish"):
         raise ValueError("unknown SDK operation")
