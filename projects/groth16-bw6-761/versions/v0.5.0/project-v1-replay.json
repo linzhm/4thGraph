@@ -1,0 +1,569 @@
+{
+  "archived_fixture": {
+    "bsv_node_verifyscript_version": 101020300,
+    "chain_gang": {
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+      "version": "0.13.2"
+    },
+    "funded_regtest": {
+      "16": {
+        "deployment": {
+          "block": "5d99bead6cd3808ff87a997f819067db1ac11234586473629ba53b4d8c37f330",
+          "bytes": 433006,
+          "height": 105,
+          "mempool": true,
+          "mined": true,
+          "txid": "563a55010a37cf8bef15c53d877dc0264867f8862402de21d8490f34c7897400"
+        },
+        "path_bytes": 434306,
+        "spend": {
+          "block": "61a57bc4bd2ab8c32e8a9dd0df0ed749bfa6ab3256e8ee92dc1f1dc5b758eca6",
+          "bytes": 1300,
+          "height": 106,
+          "mempool": true,
+          "mined": true,
+          "txid": "5e5fe4f400b02bbb57461efc754146a45293fdffb2b1beb90fade7086c8db39b"
+        },
+        "wrong_statement": {
+          "bytes": 1300,
+          "mempool": false,
+          "mined": false,
+          "rpc_code": -26,
+          "rpc_message": "16: mandatory-script-verify-flag-failed (Script failed an OP_NUMEQUALVERIFY operation)",
+          "txid": "ce34a2e8562a8565055f119e2525cf2681a6fef2d64f5c3d4df988e9ccbcbe58"
+        }
+      },
+      "9": {
+        "deployment": {
+          "block": "7fbbc6459ecdad0f4edb068fe2d67ca115e08fe4a33b79bea51cd048dc973d74",
+          "bytes": 433006,
+          "height": 103,
+          "mempool": true,
+          "mined": true,
+          "txid": "1b9d9be0a4bbba43ef9ad690caf0c4d9f135e9881ac425e857ed356663815e96"
+        },
+        "path_bytes": 434306,
+        "spend": {
+          "block": "0f94c9728edc9470ef6a5c8c5eb66e5f3fcd9bd7f174b3afb7ce751b3ceee4ce",
+          "bytes": 1300,
+          "height": 104,
+          "mempool": true,
+          "mined": true,
+          "txid": "5afb420cd8e2691e5379add1cb0387e81f8c0b4a6cdc8d61d9fa0d4c400ecae3"
+        }
+      }
+    },
+    "input_order": [
+      "signal_0"
+    ],
+    "manifest_sha256": "98432494578dbb3e78f1fa1ce51c6fd68158e1397f07178f56601a1fab31ba23",
+    "module_sha256": "3b30c7196a4c4b35fe1e50ab44208c1ef7f89d288e52deb553c6ed7876b0c946",
+    "proof_bytes": 576,
+    "residue_bytes": 576,
+    "residue_generation_ms": {
+      "16": 1231.263,
+      "9": 1228.423,
+      "mismatch": 1320.549,
+      "wrong_vk": 1374.673
+    },
+    "script_era": "chronicle",
+    "script_replay": {
+      "changed_residue": {
+        "bsv_node_verifyscript": false,
+        "bsv_node_verifyscript_ms": 224.64,
+        "chain_gang": false,
+        "chain_gang_ms": 87.205,
+        "output_lock_bytes": 432869,
+        "parent_and_spend_bytes": 434199,
+        "parent_txid": "e3d6dc4897d73cde6092eaf8e3986cef23827ab6d442a22a6aa5710f16dba358",
+        "spend_txid": "6ee2325ff67733b59203235fe22dc701e74c339114d1818d92ffb3db1512c029",
+        "unlock_bytes": 1203
+      },
+      "fresh_candidate": {
+        "bsv_node_verifyscript": true,
+        "bsv_node_verifyscript_ms": 220.116,
+        "chain_gang": true,
+        "chain_gang_ms": 85.328,
+        "output_lock_bytes": 432869,
+        "parent_and_spend_bytes": 434199,
+        "parent_txid": "e3d6dc4897d73cde6092eaf8e3986cef23827ab6d442a22a6aa5710f16dba358",
+        "spend_txid": "15121449456f8e7dbabd953338a7e0ae19c7eda384df2cd099f126c77ff93b8d",
+        "stack": {
+          "alt_items": 16,
+          "combined_payload_bytes": 7170,
+          "main_items": 66,
+          "source": "development evaluator; native CHECKSIG modeled as true"
+        },
+        "unlock_bytes": 1203
+      },
+      "public_16": {
+        "bsv_node_verifyscript": true,
+        "bsv_node_verifyscript_ms": 268.92,
+        "chain_gang": true,
+        "chain_gang_ms": 91.301,
+        "output_lock_bytes": 432869,
+        "parent_and_spend_bytes": 434199,
+        "parent_txid": "5434765118fde4cf0a824f6836f8885f456811f5717a3ca92d601d2027cd91f2",
+        "spend_txid": "60a128cc149708ee8887ac340f899fd4e875e5639e36516082192e59420b792d",
+        "stack": {
+          "alt_items": 16,
+          "combined_payload_bytes": 7175,
+          "main_items": 66,
+          "source": "development evaluator; native CHECKSIG modeled as true"
+        },
+        "unlock_bytes": 1203
+      },
+      "public_9": {
+        "bsv_node_verifyscript": true,
+        "bsv_node_verifyscript_ms": 237.835,
+        "chain_gang": true,
+        "chain_gang_ms": 97.952,
+        "output_lock_bytes": 432869,
+        "parent_and_spend_bytes": 434199,
+        "parent_txid": "e3d6dc4897d73cde6092eaf8e3986cef23827ab6d442a22a6aa5710f16dba358",
+        "spend_txid": "5561fab350dbb6a002d2fd4e7105443dac3d4e80b4842333e0518887d9a8518a",
+        "stack": {
+          "alt_items": 16,
+          "combined_payload_bytes": 7170,
+          "main_items": 66,
+          "source": "development evaluator; native CHECKSIG modeled as true"
+        },
+        "unlock_bytes": 1203
+      },
+      "wrong_statement": {
+        "bsv_node_verifyscript": false,
+        "bsv_node_verifyscript_ms": 271.679,
+        "chain_gang": false,
+        "chain_gang_ms": 96.757,
+        "output_lock_bytes": 432869,
+        "parent_and_spend_bytes": 434199,
+        "parent_txid": "e3d6dc4897d73cde6092eaf8e3986cef23827ab6d442a22a6aa5710f16dba358",
+        "spend_txid": "707535f19a6742b03dd034d887e159453a476c323f70cf5c01be10a3593318a7",
+        "unlock_bytes": 1203
+      },
+      "wrong_vk": {
+        "bsv_node_verifyscript": false,
+        "bsv_node_verifyscript_ms": 243.568,
+        "chain_gang": false,
+        "chain_gang_ms": 99.739,
+        "output_lock_bytes": 432869,
+        "parent_and_spend_bytes": 434199,
+        "parent_txid": "e3d6dc4897d73cde6092eaf8e3986cef23827ab6d442a22a6aa5710f16dba358",
+        "spend_txid": "fdf146c57673d8a54a94e65438140903163189d5360ad7b2622e30d6c688e864",
+        "unlock_bytes": 1203
+      }
+    },
+    "template_id": "6a18bdfb959fe8d848f512d882c4ef6ea4e2a157d7ddfb183de75f4c2df37f45",
+    "vk_sha256": "bdd6c07c240e1e0da2bdf711dd479e7ba974b794696887dc7e7cbcb4f90d1bfc",
+    "wasm": {
+      "absent_authorization": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "build_twice": {
+        "operation": "build_lock",
+        "status": "Built"
+      },
+      "changed_residue": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "extra_authorization": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "extra_scalar": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "fresh_candidate": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "fresh_candidate_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "fresh_candidate_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "funded_16": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "funded_16_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "funded_16_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "funded_9": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "funded_9_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "funded_9_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "funded_mismatch": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "funded_mismatch_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "funded_mismatch_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "missing_amount": {
+        "operation": "recognize",
+        "status": "MissingContext"
+      },
+      "proof_limb_at_modulus": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "public_16": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "public_16_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "public_16_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "public_9": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "public_9_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "public_9_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "scalar_at_modulus": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "stale_amount": {
+        "operation": "assemble_unlock",
+        "status": "CandidateMismatch"
+      },
+      "stale_candidate": {
+        "operation": "assemble_unlock",
+        "status": "CandidateMismatch"
+      },
+      "supplied_scalar": {
+        "operation": "build_lock",
+        "status": "InvalidParameters"
+      },
+      "truncated_packet": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "wrong_id": {
+        "operation": "build_lock",
+        "status": "UnknownTemplate"
+      },
+      "wrong_lock": {
+        "operation": "recognize",
+        "status": "NoMatch"
+      },
+      "wrong_outpoint": {
+        "operation": "prepare_spend",
+        "status": "CandidateMismatch"
+      },
+      "wrong_path": {
+        "operation": "prepare_spend",
+        "status": "UnsupportedPath"
+      },
+      "wrong_statement": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "wrong_vk": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "zero_residue": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      }
+    }
+  },
+  "dev_base": "e3fad76214d1587f69ef56969ec4a8dae5606716",
+  "independent_fresh_gnark_fixture": {
+    "bsv_node_verifyscript_version": null,
+    "chain_gang": {
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+      "version": "0.13.2"
+    },
+    "funded_regtest": null,
+    "input_order": [
+      "signal_0"
+    ],
+    "manifest_sha256": "7335d86f2f970c3ef39f661a29df171c92441cf980db7e3c4b49298189011979",
+    "module_sha256": "602117b9e58aa9666cca17ac0ded0aa1483c0d456dcf8fa4bea6ae1511843482",
+    "proof_bytes": 576,
+    "residue_bytes": 576,
+    "residue_generation_ms": {
+      "16": 1264.292,
+      "9": 1335.468,
+      "mismatch": 1244.882,
+      "wrong_vk": 1243.494
+    },
+    "script_era": "chronicle",
+    "script_replay": {
+      "changed_residue": {
+        "chain_gang": false,
+        "chain_gang_ms": 83.829,
+        "output_lock_bytes": 432868,
+        "parent_and_spend_bytes": 434198,
+        "parent_txid": "1769fde0d8388049b4344e53630ad1e46d1b17147ae7a904634510216ffa2f25",
+        "spend_txid": "4b66b2e8e66fa25b16cc8e2d9c4289e5ebfdef3063cf4b64002ab5e736e124fb",
+        "unlock_bytes": 1203
+      },
+      "fresh_candidate": {
+        "chain_gang": true,
+        "chain_gang_ms": 87.016,
+        "output_lock_bytes": 432868,
+        "parent_and_spend_bytes": 434198,
+        "parent_txid": "1769fde0d8388049b4344e53630ad1e46d1b17147ae7a904634510216ffa2f25",
+        "spend_txid": "12c2f3433c54545fb251d824c9bbc71cf3e3a5b16584f84e69f8d10e2a638b1c",
+        "stack": {
+          "alt_items": 16,
+          "combined_payload_bytes": 7168,
+          "main_items": 66,
+          "source": "development evaluator; native CHECKSIG modeled as true"
+        },
+        "unlock_bytes": 1203
+      },
+      "public_16": {
+        "chain_gang": true,
+        "chain_gang_ms": 90.905,
+        "output_lock_bytes": 432868,
+        "parent_and_spend_bytes": 434198,
+        "parent_txid": "d1bb57485754dd3ab634040a3263158d5a6513211688e466e42b9c1fb3135d05",
+        "spend_txid": "14062be517a9129cf998c15f30e7252e0f98d3db31bf39fcf737dc1c6c993f8e",
+        "stack": {
+          "alt_items": 16,
+          "combined_payload_bytes": 7165,
+          "main_items": 66,
+          "source": "development evaluator; native CHECKSIG modeled as true"
+        },
+        "unlock_bytes": 1203
+      },
+      "public_9": {
+        "chain_gang": true,
+        "chain_gang_ms": 89.092,
+        "output_lock_bytes": 432868,
+        "parent_and_spend_bytes": 434198,
+        "parent_txid": "1769fde0d8388049b4344e53630ad1e46d1b17147ae7a904634510216ffa2f25",
+        "spend_txid": "895fca3825789480153e79fc163f52b4f5d876ea4676cd26fe00b3b8095a0188",
+        "stack": {
+          "alt_items": 16,
+          "combined_payload_bytes": 7168,
+          "main_items": 66,
+          "source": "development evaluator; native CHECKSIG modeled as true"
+        },
+        "unlock_bytes": 1203
+      },
+      "wrong_statement": {
+        "chain_gang": false,
+        "chain_gang_ms": 83.148,
+        "output_lock_bytes": 432868,
+        "parent_and_spend_bytes": 434198,
+        "parent_txid": "1769fde0d8388049b4344e53630ad1e46d1b17147ae7a904634510216ffa2f25",
+        "spend_txid": "f004c664cb239d1f2fe98d4d966e18974bbd993032a97f7287e94e1b91e16b19",
+        "unlock_bytes": 1203
+      },
+      "wrong_vk": {
+        "chain_gang": false,
+        "chain_gang_ms": 85.265,
+        "output_lock_bytes": 432868,
+        "parent_and_spend_bytes": 434198,
+        "parent_txid": "1769fde0d8388049b4344e53630ad1e46d1b17147ae7a904634510216ffa2f25",
+        "spend_txid": "73848229500fc3524c25e77a18312a37aa73ced9cf8781e23e909a1c071422a9",
+        "unlock_bytes": 1203
+      }
+    },
+    "template_id": "f92afe56c7e7e9512278f3b3d46024040ededcc09b4bdba4905ee8fbec6c8ecd",
+    "vk_sha256": "19aed50d430217b2fdddd64ce665493c3b1187ddeeb47e619d94d357dfafcb4f",
+    "wasm": {
+      "absent_authorization": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "build_twice": {
+        "operation": "build_lock",
+        "status": "Built"
+      },
+      "changed_residue": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "extra_authorization": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "extra_scalar": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "fresh_candidate": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "fresh_candidate_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "fresh_candidate_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "missing_amount": {
+        "operation": "recognize",
+        "status": "MissingContext"
+      },
+      "proof_limb_at_modulus": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "public_16": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "public_16_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "public_16_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "public_9": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "public_9_prepare": {
+        "operation": "prepare_spend",
+        "status": "Prepared"
+      },
+      "public_9_recognize": {
+        "operation": "recognize",
+        "status": "Match"
+      },
+      "scalar_at_modulus": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "stale_amount": {
+        "operation": "assemble_unlock",
+        "status": "CandidateMismatch"
+      },
+      "stale_candidate": {
+        "operation": "assemble_unlock",
+        "status": "CandidateMismatch"
+      },
+      "supplied_scalar": {
+        "operation": "build_lock",
+        "status": "InvalidParameters"
+      },
+      "truncated_packet": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      },
+      "wrong_id": {
+        "operation": "build_lock",
+        "status": "UnknownTemplate"
+      },
+      "wrong_lock": {
+        "operation": "recognize",
+        "status": "NoMatch"
+      },
+      "wrong_outpoint": {
+        "operation": "prepare_spend",
+        "status": "CandidateMismatch"
+      },
+      "wrong_path": {
+        "operation": "prepare_spend",
+        "status": "UnsupportedPath"
+      },
+      "wrong_statement": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "wrong_vk": {
+        "operation": "assemble_unlock",
+        "status": "Assembled"
+      },
+      "zero_residue": {
+        "operation": "assemble_unlock",
+        "status": "InvalidWitnessEncoding"
+      }
+    }
+  },
+  "offline_without_ecdsa": {
+    "script_case_count": 6,
+    "status": "passed",
+    "wasm_case_count": 28
+  },
+  "rebuild": {
+    "byte_identical_files": {
+      "cases.json": {
+        "bytes": 89,
+        "sha256": "6bad42af98b9fce3cd231d937edcff2ea9d5c8ada4c8324114e09b3c917096ce"
+      },
+      "descriptor.json": {
+        "bytes": 3843,
+        "sha256": "ac74c899926a761b97172a7d294cd688f930321d1bf08b3b54ab6349b4227eab"
+      },
+      "manifest.json": {
+        "bytes": 1134,
+        "sha256": "98432494578dbb3e78f1fa1ce51c6fd68158e1397f07178f56601a1fab31ba23"
+      },
+      "prepare-residue.script": {
+        "bytes": 1005888,
+        "sha256": "921bb8ad3acfd3f9de62810dee0b7f933cd44d811bdee5b6e30af33c419888d6"
+      },
+      "template.asm": {
+        "bytes": 6447240,
+        "sha256": "1a752496d1dd8a5ab4080f5f7596d38f80218e325eb329c9645429218b119dbe"
+      },
+      "template.script": {
+        "bytes": 432869,
+        "sha256": "634da2f3445b7b1f98c28d6e64b745740cfe721a4798aa5d2e717f380360ea0c"
+      },
+      "verifier.wasm": {
+        "bytes": 3788073,
+        "sha256": "3b30c7196a4c4b35fe1e50ab44208c1ef7f89d288e52deb553c6ed7876b0c946"
+      }
+    },
+    "exact_v0_5_release_artifacts": [
+      "descriptor.json",
+      "prepare-residue.script",
+      "template.script"
+    ]
+  },
+  "toolchain": {
+    "go": "go version go1.25.14 linux/amd64",
+    "node": "v24.22.3",
+    "python": "Python 3.12.14"
+  }
+}

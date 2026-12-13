@@ -89,13 +89,15 @@ asset authorization.
 ## Reproduce
 
 From the repository root with Python 3.11+, run the checked-in fixture
-matrix. Install `tools/requirements-chronicle.txt` in the same Python
-environment before adding `--chain-gang`.
+matrix with the local evaluator. It needs no node, external replay
+worktree, or funded inputs. For the optional offline Chain-gang comparison,
+install `tools/requirements-chronicle.txt` in the same Python environment
+and append `--chain-gang` to the first two commands.
 
 ```sh
 project=projects/halo2-pasta-ipa
-PYTHONPATH=src:. python3 "$project/reference/matrix.py" --chain-gang
-PYTHONPATH=src:. python3 "$project/reference/verify.py" check --alternate "$project/reference/fixtures/square-alternate.json" --chain-gang
+PYTHONPATH=src:. python3 "$project/reference/matrix.py"
+PYTHONPATH=src:. python3 "$project/reference/verify.py" check --alternate "$project/reference/fixtures/square-alternate.json"
 PYTHONPATH=src:. python3 -m unittest discover -s "$project/reference" -p test_profile.py
 ```
 

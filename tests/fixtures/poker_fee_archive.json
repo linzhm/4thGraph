@@ -1,0 +1,48 @@
+{
+  "profile": "synthetic-size-only",
+  "cases": {
+    "fund": {
+      "status": "accepted",
+      "txid": "5e2b78cfc4e40e381a7db5874750068a009bea5fa67cfe98870ba38329759a4e",
+      "bytes": 71,
+      "input_outpoints": [
+        "3329c224066d4fd004d143d645fc36225d8de2f6750bd5b44753bb55afc6c872:0"
+      ],
+      "outputs_sats": [
+        20,
+        8
+      ],
+      "fee_sats": 2
+    },
+    "check-through/settlement": {
+      "status": "accepted",
+      "txid": "3e8f7491ab7ab679c094fa56fbe31959fe069468f8337f6e8588ab014cdc05f3",
+      "bytes": 61,
+      "input_outpoints": [
+        "5e2b78cfc4e40e381a7db5874750068a009bea5fa67cfe98870ba38329759a4e:0"
+      ],
+      "outputs_sats": [
+        17
+      ],
+      "fee_sats": 3
+    },
+    "alternate": {
+      "status": "accepted",
+      "txid": "e8612827f2ca0fe258ab79531a2ab751f4576e581842bb92fc79d1287727824e",
+      "bytes": 61,
+      "input_outpoints": [
+        "5e2b78cfc4e40e381a7db5874750068a009bea5fa67cfe98870ba38329759a4e:0"
+      ],
+      "outputs_sats": [
+        16
+      ],
+      "fee_sats": 4
+    }
+  },
+  "raw_by_txid": {
+    "3329c224066d4fd004d143d645fc36225d8de2f6750bd5b44753bb55afc6c872": "020000000100000000000000000000000000000000000000000000000000000000000000000000000000ffffffff011e00000000000000010000000000",
+    "5e2b78cfc4e40e381a7db5874750068a009bea5fa67cfe98870ba38329759a4e": "020000000172c8c6af55bb5347b4d50b75f6e28d5d2236fc45d643d104d04f6d0624c229330000000000ffffffff02140000000000000001000800000000000000010000000000",
+    "3e8f7491ab7ab679c094fa56fbe31959fe069468f8337f6e8588ab014cdc05f3": "02000000014e9a752983a30b8798fe7ca65fea9b008a06504787b57d1a380ee4c4cf782b5e0000000000ffffffff011100000000000000010000000000",
+    "e8612827f2ca0fe258ab79531a2ab751f4576e581842bb92fc79d1287727824e": "02000000014e9a752983a30b8798fe7ca65fea9b008a06504787b57d1a380ee4c4cf782b5e0000000000ffffffff011000000000000000010000000000"
+  }
+}

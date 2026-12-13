@@ -3,6 +3,16 @@ name = "bsv-script-lab-local-sdk"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = ["wallet-client"]
+wallet-client = []
+project-contract = []
+
+[[test]]
+name = "wallet"
+path = "tests/wallet.rs"
+required-features = ["wallet-client"]
+
 [dependencies]
 hex = "0.4"
 serde = { version = "1", features = ["derive"] }

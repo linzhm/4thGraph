@@ -1363,7 +1363,21 @@ def _loop_steps(body, indices, start, limit):
         yield from _evaluation_steps(body, (*indices, index))
 
 
-def evaluate(word, *values, context=None, checksig=None, build_call=None):
+@dataclass
+class ConstructorBudget:
+    """Limit host evaluation across calls that share one constructor budget."""
+
+    operations: int
+    iterations: int = MAX_BUILD_ITERATIONS
+
+    def dispatch(self, source):
+        if self.operations <= 0:
+            message = "constructor exceeds the operation budget"
+            raise source.error(message) if source is not None else CompileError(message)
+        self.operations -= 1
+
+
+def evaluate(word, *values, context=None, checksig=None, build_call=None, budget=None):
     if word.pels is not None:
         require_script(word)
     if len(values) != len(word.takes):
@@ -1388,6 +1402,8 @@ def evaluate(word, *values, context=None, checksig=None, build_call=None):
             continue
         entry, indices = pending
         instruction, source = (entry.instruction, entry.source) if isinstance(entry, Located) else (entry, None)
+        if budget is not None:
+            budget.dispatch(source)
         if isinstance(instruction, Literal):
             stack.append(instruction.value)
         elif isinstance(instruction, Word):
@@ -1413,8 +1429,13 @@ def evaluate(word, *values, context=None, checksig=None, build_call=None):
             count = limit - start
             if count < 0 or (count == 0 and not instruction.allow_empty) or count > MAX_EXPANSION:
                 raise source.error(f"loop requires ascending bounds and at most {MAX_EXPANSION} iterations")
-            remaining_iterations -= count
-            if remaining_iterations < 0:
+            if budget is None:
+                remaining_iterations -= count
+                loop_budget = remaining_iterations
+            else:
+                budget.iterations -= count
+                loop_budget = budget.iterations
+            if loop_budget < 0:
                 raise source.error("constructor exceeds the counted loop iteration budget")
             frames.append((_loop_steps(instruction.body, indices, start, limit), locals_))
         elif isinstance(instruction, Shuffle):

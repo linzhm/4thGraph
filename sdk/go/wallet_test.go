@@ -38,23 +38,23 @@ func TestWalletReplay(t *testing.T) {
 	config := Config{Bridge: os.Getenv("SCRIPT_LAB_SDK_BRIDGE"), Python: os.Getenv("SCRIPT_LAB_SDK_PYTHON")}
 	for _, row := range cases {
 		t.Run(row.Profile, func(t *testing.T) {
-			wallet := NewWallet(project, config, row.Profile)
+			wallet := NewWallet(project, config, &row.Profile)
 			prevout, err := wallet.PrevoutFromFunding(ctx, row.Funding, row.Vout)
 			if err != nil || prevout != row.Request.Prevout {
 				t.Fatalf("incorrect prevout: %v", err)
 			}
-			value := ""
+			var value *string
 			if row.Signature == nil {
-				value = prevout.ValueSats
+				value = &prevout.ValueSats
 			}
 			lock := row.Lock
 			if !row.ExistingOutput {
-				generated, err := wallet.CreateLock(ctx, LockRequest{PublicKey: row.Request.PublicKey, ValueSats: value})
+				generated, err := wallet.CreateLock(ctx, LockRequest{PublicKey: &row.Request.PublicKey, ValueSats: value})
 				if err != nil || generated != lock {
 					t.Fatalf("incorrect lock: %v", err)
 				}
 			}
-			recognized, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock, PublicKey: row.Request.PublicKey, ValueSats: value})
+			recognized, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock, PublicKey: &row.Request.PublicKey, ValueSats: value})
 			if err != nil || recognized == nil || *recognized != row.Recognition {
 				t.Fatalf("incorrect recognition: %v", err)
 			}
@@ -63,27 +63,27 @@ func TestWalletReplay(t *testing.T) {
 				if err != nil || embedded == nil || *embedded != row.Recognition {
 					t.Fatalf("incorrect wallet recognition from embedded key: %v", err)
 				}
-				if other, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock, PublicKey: row.MismatchedPublicKey}); err != nil || other != nil {
+				if other, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock, PublicKey: &row.MismatchedPublicKey}); err != nil || other != nil {
 					t.Fatalf("wallet did not reject mismatched key: %v", err)
 				}
 				legacy := New(project, config)
 				expected := row.Recognition.Recognition
 				expected.PublicKey = row.Recognition.PublicKey
-				if result, err := legacy.Recognize(ctx, lock, ""); err != nil || result == nil || *result != expected {
+				if result, err := legacy.Recognize(ctx, lock, nil); err != nil || result == nil || *result != expected {
 					t.Fatalf("incorrect recognition from embedded key: %v", err)
 				}
-				if other, err := legacy.Recognize(ctx, lock, row.MismatchedPublicKey); err != nil || other != nil {
+				if other, err := legacy.Recognize(ctx, lock, &row.MismatchedPublicKey); err != nil || other != nil {
 					t.Fatalf("recognition did not reject mismatched key: %v", err)
 				}
 			}
 			if recognized.OwnerHash160 != "" && !row.ExistingOutput {
-				byOwner, err := wallet.CreateLock(ctx, LockRequest{OwnerHash160: recognized.OwnerHash160, ValueSats: value})
+				byOwner, err := wallet.CreateLock(ctx, LockRequest{OwnerHash160: &recognized.OwnerHash160, ValueSats: value})
 				if err != nil || byOwner != lock {
 					t.Fatalf("incorrect owner lock: %v", err)
 				}
 			}
 			if recognized.OwnerSHA256 != "" && !row.ExistingOutput {
-				byOwner, err := wallet.CreateLock(ctx, LockRequest{OwnerSHA256: recognized.OwnerSHA256, ValueSats: value})
+				byOwner, err := wallet.CreateLock(ctx, LockRequest{OwnerSHA256: &recognized.OwnerSHA256, ValueSats: value})
 				if err != nil || byOwner != lock {
 					t.Fatalf("incorrect SHA-256 owner lock: %v", err)
 				}

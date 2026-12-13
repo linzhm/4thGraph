@@ -1,0 +1,30 @@
+{
+  "fixture": "UnifiedOverlayRegtest.test_policy_proof_controls_record_mode_and_cache",
+  "node": "BSV v1.2.3 regtest / Apple Container",
+  "fourthgraph": "21adb0ead595010092436c34e3a768edde2a0b35",
+  "overlay_express": "2.9.1",
+  "sdk": "4.2.2",
+  "scope": "complete BRC-24 route HTTP bodies for the same decoded outputs",
+  "route_wire": {
+    "onchain": {
+      "identity": {
+        "request_body_bytes": 172,
+        "response_body_bytes": 139566
+      },
+      "compact": {
+        "request_body_bytes": 203,
+        "response_body_bytes": 15958
+      }
+    },
+    "signed": {
+      "identity": {
+        "request_body_bytes": 172,
+        "response_body_bytes": 128174
+      },
+      "compact": {
+        "request_body_bytes": 203,
+        "response_body_bytes": 13306
+      }
+    }
+  }
+}

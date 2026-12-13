@@ -1,0 +1,486 @@
+{
+  "profile": "public-cards-v1",
+  "hand": "e02",
+  "initial_hash": "abf6f34ee2ba3582df6fbae096dcd92a317cd6cfa0322a58028de8c73c694d84",
+  "initial": {
+    "seq": 0,
+    "phase": "betting",
+    "street": 0,
+    "seats": [
+      {
+        "balance": 10000,
+        "committed": 0,
+        "vested": 0,
+        "bond": 40000,
+        "fee_reserve": 0,
+        "active": true,
+        "street_put": 0,
+        "seen_price": null,
+        "hand": null
+      },
+      {
+        "balance": 9000,
+        "committed": 1000,
+        "vested": 0,
+        "bond": 40000,
+        "fee_reserve": 0,
+        "active": true,
+        "street_put": 1000,
+        "seen_price": null,
+        "hand": null
+      },
+      {
+        "balance": 8000,
+        "committed": 2000,
+        "vested": 0,
+        "bond": 40000,
+        "fee_reserve": 0,
+        "active": true,
+        "street_put": 2000,
+        "seen_price": null,
+        "hand": null
+      }
+    ],
+    "board": [],
+    "paid_total": 0,
+    "actor": 0,
+    "to_call": 2000,
+    "full_raise": 2000,
+    "last_aggressor": null,
+    "force_show": false,
+    "released": [
+      [],
+      [],
+      []
+    ],
+    "pots": []
+  },
+  "steps": [
+    {
+      "previous": "abf6f34ee2ba3582df6fbae096dcd92a317cd6cfa0322a58028de8c73c694d84",
+      "event_hex": "5b2262623830356664376436373635323336373630366630366337313631623030303439366337323166343338366532616438303861656631393536353634336636222c2261626636663334656532626133353832646636666261653039366463643932613331376364366366613033323261353830323864653863373363363934643834222c312c302c7b22616374696f6e223a2263616c6c227d5d",
+      "state_hash": "3fb5314b89f276de474d8d20fffcf5a560d058d4a44a8030aa5fc4e26bec1db1",
+      "state": {
+        "seq": 1,
+        "phase": "betting",
+        "street": 0,
+        "seats": [
+          {
+            "balance": 8000,
+            "committed": 2000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 2000,
+            "seen_price": 2000,
+            "hand": null
+          },
+          {
+            "balance": 9000,
+            "committed": 1000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 1000,
+            "seen_price": null,
+            "hand": null
+          },
+          {
+            "balance": 8000,
+            "committed": 2000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 2000,
+            "seen_price": null,
+            "hand": null
+          }
+        ],
+        "board": [],
+        "paid_total": 0,
+        "actor": 1,
+        "to_call": 2000,
+        "full_raise": 2000,
+        "last_aggressor": null,
+        "force_show": false,
+        "released": [
+          [],
+          [],
+          []
+        ],
+        "pots": []
+      },
+      "paid_now": [
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        }
+      ],
+      "default": null
+    },
+    {
+      "previous": "3fb5314b89f276de474d8d20fffcf5a560d058d4a44a8030aa5fc4e26bec1db1",
+      "event_hex": "5b2262623830356664376436373635323336373630366630366337313631623030303439366337323166343338366532616438303861656631393536353634336636222c2233666235333134623839663237366465343734643864323066666663663561353630643035386434613434613830333061613566633465323662656331646231222c322c312c7b22616374696f6e223a2272616973655f746f222c22746f74616c223a343030307d5d",
+      "state_hash": "e216b316f495a681c8892c201aa9b1805fb3d5f68ad12c40ee5ac99c918ad8af",
+      "state": {
+        "seq": 2,
+        "phase": "betting",
+        "street": 0,
+        "seats": [
+          {
+            "balance": 8000,
+            "committed": 2000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 2000,
+            "seen_price": 2000,
+            "hand": null
+          },
+          {
+            "balance": 6000,
+            "committed": 4000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 4000,
+            "seen_price": 4000,
+            "hand": null
+          },
+          {
+            "balance": 8000,
+            "committed": 2000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 2000,
+            "seen_price": null,
+            "hand": null
+          }
+        ],
+        "board": [],
+        "paid_total": 0,
+        "actor": 2,
+        "to_call": 4000,
+        "full_raise": 2000,
+        "last_aggressor": 1,
+        "force_show": false,
+        "released": [
+          [],
+          [],
+          []
+        ],
+        "pots": []
+      },
+      "paid_now": [
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        }
+      ],
+      "default": null
+    },
+    {
+      "previous": "e216b316f495a681c8892c201aa9b1805fb3d5f68ad12c40ee5ac99c918ad8af",
+      "event_hex": "5b2262623830356664376436373635323336373630366630366337313631623030303439366337323166343338366532616438303861656631393536353634336636222c2265323136623331366634393561363831633838393263323031616139623138303566623364356636386164313263343065653561633939633931386164386166222c332c322c7b22616374696f6e223a2263616c6c227d5d",
+      "state_hash": "39f24d50f72e75192b463d9e6416daa3e444509be559034ab35984477ac14822",
+      "state": {
+        "seq": 3,
+        "phase": "betting",
+        "street": 0,
+        "seats": [
+          {
+            "balance": 8000,
+            "committed": 2000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 2000,
+            "seen_price": 2000,
+            "hand": null
+          },
+          {
+            "balance": 6000,
+            "committed": 4000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 4000,
+            "seen_price": 4000,
+            "hand": null
+          },
+          {
+            "balance": 6000,
+            "committed": 4000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 4000,
+            "seen_price": 4000,
+            "hand": null
+          }
+        ],
+        "board": [],
+        "paid_total": 0,
+        "actor": 0,
+        "to_call": 4000,
+        "full_raise": 2000,
+        "last_aggressor": 1,
+        "force_show": false,
+        "released": [
+          [],
+          [],
+          []
+        ],
+        "pots": []
+      },
+      "paid_now": [
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        }
+      ],
+      "default": null
+    },
+    {
+      "previous": "39f24d50f72e75192b463d9e6416daa3e444509be559034ab35984477ac14822",
+      "event_hex": "5b2262623830356664376436373635323336373630366630366337313631623030303439366337323166343338366532616438303861656631393536353634336636222c2233396632346435306637326537353139326234363364396536343136646161336534343435303962653535393033346162333539383434373761633134383232222c342c302c7b22616374696f6e223a22666f6c645f616e645f72656c65617365222c22736c6f7473223a5b372c382c392c31312c31335d7d5d",
+      "state_hash": "48331e2eafdfce863222eba7785b17826aac96a9b7d7f746aadf853e3ec6636d",
+      "state": {
+        "seq": 4,
+        "phase": "board",
+        "street": 0,
+        "seats": [
+          {
+            "balance": 0,
+            "committed": 2000,
+            "vested": 0,
+            "bond": 0,
+            "fee_reserve": 0,
+            "active": false,
+            "street_put": 2000,
+            "seen_price": 4000,
+            "hand": null
+          },
+          {
+            "balance": 6000,
+            "committed": 4000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 4000,
+            "seen_price": 4000,
+            "hand": null
+          },
+          {
+            "balance": 6000,
+            "committed": 4000,
+            "vested": 0,
+            "bond": 40000,
+            "fee_reserve": 0,
+            "active": true,
+            "street_put": 4000,
+            "seen_price": 4000,
+            "hand": null
+          }
+        ],
+        "board": [],
+        "paid_total": 48000,
+        "actor": 1,
+        "to_call": 4000,
+        "full_raise": 2000,
+        "last_aggressor": 1,
+        "force_show": false,
+        "released": [
+          [
+            7,
+            8,
+            9,
+            11,
+            13
+          ],
+          [],
+          []
+        ],
+        "pots": []
+      },
+      "paid_now": [
+        {
+          "balance": 8000,
+          "game": 0,
+          "vested": 0,
+          "bond": 40000,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        }
+      ],
+      "default": null
+    },
+    {
+      "previous": "48331e2eafdfce863222eba7785b17826aac96a9b7d7f746aadf853e3ec6636d",
+      "event_hex": "5b2262623830356664376436373635323336373630366630366337313631623030303439366337323166343338366532616438303861656631393536353634336636222c2234383333316532656166646663653836333232326562613737383562313738323661616339366139623764376637343661616466383533653365633636333664222c352c312c7b22616374696f6e223a2264656661756c74227d5d",
+      "state_hash": "9a6c394af4f34212080da1f641cee55e787e4605868ae3193134fa96345c7646",
+      "state": {
+        "seq": 5,
+        "phase": "closed",
+        "street": 0,
+        "seats": [
+          {
+            "balance": 0,
+            "committed": 0,
+            "vested": 0,
+            "bond": 0,
+            "fee_reserve": 0,
+            "active": false,
+            "street_put": 2000,
+            "seen_price": 4000,
+            "hand": null
+          },
+          {
+            "balance": 0,
+            "committed": 0,
+            "vested": 0,
+            "bond": 0,
+            "fee_reserve": 0,
+            "active": false,
+            "street_put": 4000,
+            "seen_price": 4000,
+            "hand": null
+          },
+          {
+            "balance": 0,
+            "committed": 0,
+            "vested": 0,
+            "bond": 0,
+            "fee_reserve": 0,
+            "active": false,
+            "street_put": 4000,
+            "seen_price": 4000,
+            "hand": null
+          }
+        ],
+        "board": [],
+        "paid_total": 150000,
+        "actor": null,
+        "to_call": 4000,
+        "full_raise": 2000,
+        "last_aggressor": 1,
+        "force_show": false,
+        "released": [
+          [
+            7,
+            8,
+            9,
+            11,
+            13
+          ],
+          [],
+          []
+        ],
+        "pots": []
+      },
+      "paid_now": [
+        {
+          "balance": 0,
+          "game": 0,
+          "vested": 0,
+          "bond": 0,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 6000,
+          "game": 0,
+          "vested": 0,
+          "bond": 34000,
+          "fee_reserve": 0
+        },
+        {
+          "balance": 0,
+          "game": 22000,
+          "vested": 0,
+          "bond": 40000,
+          "fee_reserve": 0
+        }
+      ],
+      "default": {
+        "seat": 1,
+        "w": 22000,
+        "deduction": 6000
+      }
+    }
+  ]
+}

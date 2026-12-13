@@ -68,13 +68,14 @@ Script 将每个规范标量拆为 64 个四位窗口，并用完整射影运算
 
 ## 复现
 
-在仓库根目录用 Python 3.11 或更新版本运行固定夹具矩阵。使用
-`--chain-gang` 前，先在同一 Python 环境安装 `tools/requirements-chronicle.txt`。
+在仓库根目录用 Python 3.11 或更新版本，通过本地解释器运行固定夹具矩阵。
+不需要节点、外部复放工作树或已注资输入。若需可选的离线 Chain-gang 对照，
+在同一 Python 环境安装 `tools/requirements-chronicle.txt`，并给前两条命令追加 `--chain-gang`。
 
 ```sh
 project=projects/halo2-pasta-ipa
-PYTHONPATH=src:. python3 "$project/reference/matrix.py" --chain-gang
-PYTHONPATH=src:. python3 "$project/reference/verify.py" check --alternate "$project/reference/fixtures/square-alternate.json" --chain-gang
+PYTHONPATH=src:. python3 "$project/reference/matrix.py"
+PYTHONPATH=src:. python3 "$project/reference/verify.py" check --alternate "$project/reference/fixtures/square-alternate.json"
 PYTHONPATH=src:. python3 -m unittest discover -s "$project/reference" -p test_profile.py
 ```
 

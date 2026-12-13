@@ -1,0 +1,205 @@
+{
+  "evidence_scope": "isolated BSV regtest",
+  "replay_commit": "77df47b0f64678a212b135a09bf1c9d5efe42320",
+  "node_version": "1.2.3",
+  "node_image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+  "chronicle_activation_height": 2,
+  "min_mining_fee_bsv_per_kb": "0.000005",
+  "same_compiled_builds_as": "cpn-layout-comparison.json",
+  "cases": {
+    "direct": {
+      "candidate": "path/direct",
+      "source_sha256": "c655d034f58986f257c1da9f6642136b1ebf9d075b061889875b0cc1c362016f",
+      "artifact_sha256": "d384d3aa54f635098b939832346c74ed59577514812551dfe029d54d369dc8ae",
+      "plan_sha256": "35523d2806384bab31854f268e4e5be5ac77d7bb5f31e2ed5698dd8340db487b",
+      "path_bytes": 1397,
+      "wire_measurements": {
+        "deploy": {
+          "txid": "2e6a028ac578fad3ec1d125ef94bebfda91efa57d0143b547e303437a93f754e",
+          "prevout": "850d2cab99a110e6bbb3ec70fb971133ab41e655392ad96f822dc0808ae793e2:0",
+          "lock_bytes": 35,
+          "witness_bytes": 72,
+          "transaction_bytes": 1051
+        },
+        "fused": {
+          "txid": "b6b1ed8863be03ca9cfc3b29d9954424298bf509436f223e436484526eb81103",
+          "prevout": "2e6a028ac578fad3ec1d125ef94bebfda91efa57d0143b547e303437a93f754e:0",
+          "lock_bytes": 917,
+          "witness_bytes": 201,
+          "transaction_bytes": 346
+        }
+      },
+      "node_observations": {
+        "deploy": {
+          "input_scripts": [
+            true
+          ],
+          "mempool": true,
+          "mined": true,
+          "height": 103,
+          "block": "6d723a5b169214b0f7d7e571ae4e6af961fa2ee0c9e986c0f846cb1c3c783a2f"
+        },
+        "fused": {
+          "input_scripts": [
+            true
+          ],
+          "mempool": true,
+          "mined": true,
+          "height": 104,
+          "block": "673a37e4bcba9493cde5fcab6674cc6bc74884c4ceb97856a17d01eaa2b375b1"
+        }
+      },
+      "reordered_outputs": {
+        "txid": "d22760e78b811c64a5544fc2adf6e16c0e57e63f698f4003dc9dc0449cba5de0",
+        "node": {
+          "input_scripts": [
+            false
+          ],
+          "mempool": false,
+          "mined": false,
+          "rpc_code": -26,
+          "rpc_message": "16: mandatory-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+        },
+        "chain_gang_error": "Error evaluating the script `Top of stack is false`"
+      }
+    },
+    "handoff": {
+      "candidate": "path/handoff",
+      "source_sha256": "c655d034f58986f257c1da9f6642136b1ebf9d075b061889875b0cc1c362016f",
+      "artifact_sha256": "d0f29c20e592fe0bc882163012e0597887017a6e7258e17393f073a144512114",
+      "plan_sha256": "450e654778cad2604957f29e5e7906820fb6988cddcc22447d40694024f6adcb",
+      "path_bytes": 4351,
+      "wire_measurements": {
+        "deploy": {
+          "txid": "603f481e0b12e8a8fe64cf6f0ae2e340d99a3e10211859bf99f1fef1dcf64fbd",
+          "prevout": "2d878fae3b1dc86be60a53026d1f76f2b7501505045f7c4bca7b90c53c7fa2c7:0",
+          "lock_bytes": 35,
+          "witness_bytes": 73,
+          "transaction_bytes": 1806
+        },
+        "advance": {
+          "txid": "19c8e069fdf20103b0eec4e6f355c80bdf20279df36cc3279707a497b7e1c36b",
+          "prevout": "603f481e0b12e8a8fe64cf6f0ae2e340d99a3e10211859bf99f1fef1dcf64fbd:0",
+          "lock_bytes": 1671,
+          "witness_bytes": 130,
+          "transaction_bytes": 1133
+        },
+        "decide": {
+          "txid": "97c3dcb532425a94e761bb703bdb56397afb945716ca29eba5b87468b3542c78",
+          "prevout": "19c8e069fdf20103b0eec4e6f355c80bdf20279df36cc3279707a497b7e1c36b:0",
+          "lock_bytes": 941,
+          "witness_bytes": 1265,
+          "transaction_bytes": 1412
+        }
+      },
+      "node_observations": {
+        "deploy": {
+          "input_scripts": [
+            true
+          ],
+          "mempool": true,
+          "mined": true,
+          "height": 207,
+          "block": "4b54a45c61b5a32371b514edccba49124f5f4c0a1d7820bbb771741ca07beea8"
+        },
+        "advance": {
+          "input_scripts": [
+            true
+          ],
+          "mempool": true,
+          "mined": true,
+          "height": 208,
+          "block": "15501fc4e44977b934c6f5cf7fda04269d7ff85fa0153b6676b7c099ed1f6219"
+        },
+        "decide": {
+          "input_scripts": [
+            true
+          ],
+          "mempool": true,
+          "mined": true,
+          "height": 209,
+          "block": "1c3ac0542eb2fa7af2cc80285a2783cdd2013623de7c48813cf8ffbd4cba6a51"
+        }
+      },
+      "continuation": {
+        "prevout": "19c8e069fdf20103b0eec4e6f355c80bdf20279df36cc3279707a497b7e1c36b:0",
+        "state_u32": 20,
+        "root_txid": "603f481e0b12e8a8fe64cf6f0ae2e340d99a3e10211859bf99f1fef1dcf64fbd"
+      },
+      "reordered_outputs": {
+        "txid": "6c72b04c0d91e0c9f96ba3ba742795c3f86f37af139551f45188e959cc87b79c",
+        "node": {
+          "input_scripts": [
+            false
+          ],
+          "mempool": false,
+          "mined": false,
+          "rpc_code": -26,
+          "rpc_message": "16: mandatory-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+        },
+        "chain_gang_error": "Error evaluating the script `Top of stack is false`"
+      }
+    },
+    "atomic-direct": {
+      "candidate": "path/direct",
+      "source_sha256": "9d13cfe16f1e8be8ef6888c98c1a031839f05b353f4ad79f251641079b6817b1",
+      "artifact_sha256": "0f7f63b5fbd1eaf0955dec82454ec1100cd9f77803fdd52564836cbc69e35cfb",
+      "plan_sha256": "35523d2806384bab31854f268e4e5be5ac77d7bb5f31e2ed5698dd8340db487b",
+      "path_bytes": 1398,
+      "wire_measurements": {
+        "deploy": {
+          "txid": "ac76ad4e49dd2b96f9c4830828148e8c6d0d53bff7b24b1bbb4704d8224d8273",
+          "prevout": "8d367569c6635c1f8eb69a260e23e371e42b7434c29fcf70f856acf6b9951c9a:0",
+          "lock_bytes": 35,
+          "witness_bytes": 72,
+          "transaction_bytes": 1051
+        },
+        "fused": {
+          "txid": "fafcaca5aa684a747ba0a75ade1e01b21798e7cf3c2b90b0177f263277523e21",
+          "prevout": "ac76ad4e49dd2b96f9c4830828148e8c6d0d53bff7b24b1bbb4704d8224d8273:0",
+          "lock_bytes": 917,
+          "witness_bytes": 202,
+          "transaction_bytes": 347
+        }
+      },
+      "node_observations": {
+        "deploy": {
+          "input_scripts": [
+            true
+          ],
+          "mempool": true,
+          "mined": true,
+          "height": 312,
+          "block": "6766c8d3f1a271dfd2eace287dbcdfbff1798b9f4b57e08f9b737ed0e8a09fa0"
+        },
+        "fused": {
+          "input_scripts": [
+            true
+          ],
+          "mempool": true,
+          "mined": true,
+          "height": 313,
+          "block": "1b7a39d315e98806abf1df57a9c0ab6d8c2c1ef8f6e6964d8e0ed76c92c18840"
+        }
+      },
+      "reordered_outputs": {
+        "txid": "d4d89c1556ab7e568668d4369a09a0f4b0acb6046d139e1180f0d5e7fb018c33",
+        "node": {
+          "input_scripts": [
+            false
+          ],
+          "mempool": false,
+          "mined": false,
+          "rpc_code": -26,
+          "rpc_message": "16: mandatory-script-verify-flag-failed (Script evaluated without error but finished with a false/empty top stack element)"
+        },
+        "chain_gang_error": "Error evaluating the script `Top of stack is false`"
+      },
+      "handoff_planner_exclusion": "atomicity_required"
+    }
+  },
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  }
+}

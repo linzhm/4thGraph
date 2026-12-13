@@ -1,0 +1,59 @@
+{
+  "scope": "synthetic Lease, fixed credit arithmetic only",
+  "node": "Bitcoin SV version v1.2.3",
+  "image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+  "creation": {
+    "operation": "synthetic_lease",
+    "height": 102,
+    "block": "7e15138c4e731cd2c6f7eec785b63384e3ea5ed02c53d6d76b1b6908b9dd08f7",
+    "txid": "b0427bb1b88a0cfb97702f658cc2c57a4beba1334fc1356d9363271fe099be5a",
+    "inputs": [
+      "1e2ddabe09abcd5367016c6cc16033c0e707d8da20bf9d15a7bb9b1b29918bbe:0"
+    ],
+    "transaction_bytes": 140015,
+    "output_count": 3,
+    "script_sig_bytes": [
+      107
+    ],
+    "fee_sats": 100000
+  },
+  "script_results": {
+    "valid": [
+      "ok",
+      "ok"
+    ],
+    "missing_proof": [
+      "error",
+      "ok"
+    ],
+    "changed_proof": [
+      "error",
+      "ok"
+    ]
+  },
+  "transfer": {
+    "operation": "transfer",
+    "height": 103,
+    "block": "4db27b1ffcdd5a5cddbdc21c7c8fe9313e47be4c7b1379a99b7a8992f71e2057",
+    "txid": "6b6257918d40f1f2c34b3383ecb8738a8331a540f659b4440d89e3ec2bf89851",
+    "inputs": [
+      "b0427bb1b88a0cfb97702f658cc2c57a4beba1334fc1356d9363271fe099be5a:0",
+      "b0427bb1b88a0cfb97702f658cc2c57a4beba1334fc1356d9363271fe099be5a:1"
+    ],
+    "transaction_bytes": 352961,
+    "output_count": 1,
+    "script_sig_bytes": [
+      213014,
+      72
+    ],
+    "fee_sats": 250000
+  },
+  "credits": 170,
+  "proof_bytes": 71984,
+  "packet_bytes": 73008,
+  "gate_bytes": 137922,
+  "lock_bytes": 139766,
+  "tx_bytes": 352961,
+  "validation_ms": 11.02,
+  "txid": "6b6257918d40f1f2c34b3383ecb8738a8331a540f659b4440d89e3ec2bf89851"
+}

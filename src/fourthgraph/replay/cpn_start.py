@@ -1,10 +1,10 @@
-"""Resolve and compare the starting inputs recorded for a synthetic CPN run."""
+"""Resolve and compare the starting inputs recorded for a CPN run."""
 
 from hashlib import sha256
 
 from fourthgraph.bsv.transaction import Transaction
 from fourthgraph.cli.io import parse_document
-from fourthgraph.reporting import output_matches, transaction_from_record
+from fourthgraph.reporting import cpn_receipt_scope, output_matches, transaction_from_record
 from fourthgraph.workflow.cpn import canonical
 
 
@@ -49,33 +49,12 @@ def load_starting_fixture(path):
     return fixture
 
 
-def start_id(start):
-    return sha256(canonical(start)).hexdigest()
-
-
-def observed_start(receipt):
-    """Project the actual ordered deployment inputs and the stated policy."""
-    _require_synthetic(receipt)
-    parent = Transaction.parse(bytes.fromhex(receipt["bootstrap"]["raw"]))
-    row = receipt["deployment"]
-    tx = transaction_from_record(row, node_observed=False)
-    if any(txin.txid != parent.txid_wire() for txin in tx.inputs):
-        raise ValueError("deployment inputs do not resolve to the recorded funding parent")
-    utxos = _funding_utxos(parent, [txin.vout for txin in tx.inputs])
-    context = row["validation_context"]
-    _check_context(context, len(utxos))
-    bootstrap_height = receipt["bootstrap"]["height"]
-    if type(bootstrap_height) is not int or any(height != bootstrap_height for height in context["utxo_heights"]):
-        raise ValueError("validation heights differ from the recorded funding parent height")
-    build = receipt["build"]
-    outputs = build["deployment_outputs"]
-    if (len(outputs) != len(tx.outputs)
-            or not all(output_matches(actual, expected) for actual, expected in zip(tx.outputs, outputs, strict=True))):
-        raise ValueError("deployment outputs differ from the stated plan outputs")
-    deployed = sum(output.value for output in tx.outputs)
+def describe_start(parent, vouts, context, *, scope, build):
+    utxos = _funding_utxos(parent, vouts)
+    deployed = sum(row["satoshis"] for row in build["deployment_outputs"])
     return {
         "schema_version": 1,
-        "evidence_scope": "synthetic",
+        "evidence_scope": scope,
         "parent": {"txid": parent.txid(), "raw": parent.serialize().hex()},
         "ordered_utxos": utxos,
         "validation_context": context,
@@ -89,3 +68,43 @@ def observed_start(receipt):
                                       for route, row in build["terminal_outputs"].items()},
         },
     }
+
+
+def start_id(start):
+    return sha256(canonical(start)).hexdigest()
+
+
+def observed_start(receipt, *, require_synthetic=True):
+    """Project the actual ordered deployment inputs and the stated policy."""
+    if require_synthetic:
+        _require_synthetic(receipt)
+        scope = "synthetic"
+    else:
+        scope = cpn_receipt_scope(receipt)
+    parent = Transaction.parse(bytes.fromhex(receipt["bootstrap"]["raw"]))
+    row = receipt["deployment"]
+    tx = transaction_from_record(row, node_observed=scope == "regtest")
+    if not tx.inputs or any(txin.txid != parent.txid_wire() for txin in tx.inputs):
+        raise ValueError("deployment inputs do not resolve to the recorded funding parent")
+    vouts = [txin.vout for txin in tx.inputs]
+    utxos = _funding_utxos(parent, vouts)
+    context = row["validation_context"]
+    _check_context(context, len(utxos))
+    bootstrap_height = receipt["bootstrap"]["height"]
+    if type(bootstrap_height) is not int or any(height != bootstrap_height for height in context["utxo_heights"]):
+        raise ValueError("validation heights differ from the recorded funding parent height")
+    build = receipt["build"]
+    outputs = build["deployment_outputs"]
+    if (len(outputs) != len(tx.outputs)
+            or not all(output_matches(actual, expected) for actual, expected in zip(tx.outputs, outputs, strict=True))):
+        raise ValueError("deployment outputs differ from the stated plan outputs")
+    return describe_start(parent, vouts, context, scope=scope, build=build)
+
+
+def fixed_synthetic_parent(fixture, expected_parent, context, build):
+    """Load the versioned test fixture with the existing synthetic funding boundary."""
+    parent = Transaction.parse(bytes.fromhex(fixture["parent"]["raw"]))
+    expected = describe_start(parent, [0], context, scope="synthetic", build=build)
+    if parent != expected_parent or canonical(fixture) != canonical(expected):
+        raise ValueError("starting fixture does not match the synthetic funding, context and policy")
+    return parent

@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 
-from fourthgraph.compiler.ranges import Slot, primitive_outputs
+from fourthgraph.compiler.ranges import IntervalLimitError, Slot, check_interval_bits, primitive_outputs
 from fourthgraph.compiler.wordsets import PRIMITIVES
 
 
@@ -16,6 +16,16 @@ MAX_POLYNOMIAL_TERMS = 256
 MAX_POLYNOMIAL_DEGREE = 16
 MAX_POLYNOMIAL_COEFFICIENT_BITS = 4096
 MAX_POLYNOMIAL_WORK = 16_384
+
+
+def check_formula_slot(slot):
+    check_interval_bits(slot.bounds, GENESIS_NUM_BYTES * 8 - 1)
+    return slot
+
+
+def formula_output(operation, args):
+    slot, = primitive_outputs(PRIMITIVES[operation], args, max_bits=GENESIS_NUM_BYTES * 8 - 1)
+    return slot
 
 
 def _add_polynomial_term(terms, monomial, coefficient):
@@ -105,7 +115,7 @@ class Formula:
         for step in self.steps[self.input_count:]:
             args = tuple(slots[arg] for arg in step.args)
             if args:
-                bounds, = primitive_outputs(PRIMITIVES[step.operation], tuple(steps[arg].bounds for arg in args))
+                bounds = formula_output(step.operation, tuple(steps[arg].bounds for arg in args))
                 step = Step(step.operation, bounds, args)
             slots.append(len(steps))
             steps.append(step)
@@ -120,15 +130,13 @@ class Formula:
         if type(low) is not int or type(high) is not int or low > high:
             raise ValueError("expected a finite polynomial input interval")
         self.polynomial_contract
-        inputs = Slot("script-int", (low, high))
+        inputs = check_formula_slot(Slot("script-int", (low, high)))
         steps = [replace(step, bounds=inputs) for step in self.steps[:self.input_count]]
         for step in self.steps[self.input_count:]:
             if step.args:
-                bounds, = primitive_outputs(PRIMITIVES[step.operation], tuple(steps[arg].bounds for arg in step.args))
+                bounds = formula_output(step.operation, tuple(steps[arg].bounds for arg in step.args))
                 step = replace(step, bounds=bounds)
             steps.append(step)
-        if magnitude_bits(steps) >= GENESIS_NUM_BYTES * 8:
-            raise ValueError("polynomial operands exceed the Script integer bound")
         return replace(self, steps=tuple(steps))
 
     def lower(self, *, optimize=False, specialized=False, passes=None, trace=None):
@@ -177,7 +185,7 @@ class Formula:
 
 
 def magnitude_bits(steps):
-    return max(abs(bound).bit_length() for step in steps for bound in step.bounds.bounds)
+    return max(bound.bit_length() for step in steps for bound in step.bounds.bounds)
 
 
 def cross_products(step, steps):
@@ -200,10 +208,10 @@ def cross_products(step, steps):
         if terms != Counter((tuple(sorted((a, c))), tuple(sorted((b, d))))):
             continue
         pairs = ((a, d), (b, c))
-        products = [primitive_outputs(PRIMITIVES["int*"], tuple(steps[index].bounds for index in pair))[0]
-                    for pair in pairs]
-        result, = primitive_outputs(PRIMITIVES["int+"], products)
-        if all(abs(bound).bit_length() < GENESIS_NUM_BYTES * 8
-               for slot in (*products, result) for bound in slot.bounds):
-            return pairs
+        try:
+            products = [formula_output("int*", tuple(steps[index].bounds for index in pair)) for pair in pairs]
+            formula_output("int+", products)
+        except IntervalLimitError:
+            continue
+        return pairs
     return None
