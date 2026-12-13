@@ -38,6 +38,28 @@ use fixed statements with locks over 464 kB. They would need a different
 statement binding and cost analysis for changing BIDs. The current Script
 still checks the full reward calculation.
 
+## Curve choice
+
+The [BLS12-381 run](measurements/reward-proof-bls381.txt) uses the same relation,
+six public inputs and matching sample SHA-256 digests. The compressed key
+is 680 bytes. Both altered-statement checks also passed on this curve.
+
+| Prior rows | Setup | Prove | Proof | Verify median | Verify p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 7 | 4.623 s | 2.508 s | 192 B | 1.812 ms | 1.949 ms |
+| 31 | 16.615 s | 9.803 s | 192 B | 1.879 ms | 1.980 ms |
+
+Keep BN254 for historical comparison. Prefer BLS12-381 for continued
+off-chain experiments targeting roughly 128-bit classical security.
+[IRTF pairing-friendly curves draft 11](https://www.ietf.org/archive/id/draft-irtf-cfrg-pairing-friendly-curves-11.txt)
+estimates BN254 around 100 bits and BLS12-381 slightly below 128.
+Neither estimate establishes a strict 128-bit lower bound or post-quantum security.
+Changing curves still requires trusted setup for each Groth16 circuit,
+independent key selection and review of the exact statement. A transparent
+STARK would require separate measurements and a concrete soundness budget.
+The [existing 4thGraph BLS12-381 scripts](../../groth16-bls12-381/versions/v0.13.0/measurements.json)
+use a different public input layout. Their costs cannot be inferred from the 192-byte proof.
+
 ## Reproduce
 
 Use the Script comparison prerequisites plus Rust. Cache the pinned crates
@@ -53,6 +75,8 @@ for n in 8 32; do
     python "$d/measure_compact_rewards.py" --participants "$n" --reward-sample "$out/$n.bin"
   RAYON_NUM_THREADS=6 cargo run --release --offline --locked \
     --manifest-path "$d/reward-proof/Cargo.toml" -- "$out/$n.bin"
+  RAYON_NUM_THREADS=6 cargo run --release --offline --locked --features bls381 \
+    --manifest-path "$d/reward-proof/Cargo.toml" -- "$out/$n.bin"
 done
 ```
 
@@ -61,3 +85,5 @@ done
 从 8 人和 32 人合成竞价的最后一笔 BID 中取出旧权重表和实际参与者付款字节，按报价差扣掉六份前缀分成后计算奖励池。电路约束两份 SHA-256 摘要、权重范围、总额、收款脚本，以及每个前缀按比例向下取整的应付金额。验证方须自行绑定前序承诺、奖励池和实际交易。该原型假设旧表顺序已获核验且每行都有正付款，未覆盖省略零付款、名称、代际、状态变更、时间或链上历史。
 
 两种规模分别使用独立的本地测试参数，不可用于生产。表中验证含证明解码和配对检查，验证密钥已经预处理，公开输入已在内存中。128 字节只计算证明本体。完整数据可得时直接重算更快。若验证方已独立取得公开承诺，证明可减少需要提供的原始材料。此实验没有把验证器写进链上，也没有移除现有付款检查。
+
+同一批样本切换至 BLS12-381 后，证明为 192 字节，31 行验证中位数 1.879 毫秒，P95 为 1.980 毫秒。建议后续链下实验优先考虑 BLS12-381，保留 BN254 作为历史对照。按上引草案的估算，前者接近但略低于 128 位经典安全强度，后者约为 100 位。换曲线无法消除 Groth16 的可信设置要求。若要求严格的 128 位下限或透明设置，需要另行评估参数和证明方案。

@@ -6,7 +6,11 @@ publish = false
 
 [workspace]
 
+[features]
+bls381 = ["dep:ark-bls12-381"]
+
 [dependencies]
+ark-bls12-381 = { version = "0.5", optional = true }
 ark-bn254 = "0.5"
 ark-crypto-primitives = { version = "0.5", features = ["crh","r1cs"] }
 ark-groth16 = "0.5"

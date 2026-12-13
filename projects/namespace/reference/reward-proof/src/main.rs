@@ -1,5 +1,8 @@
 //! Local cost probe for one positive distribution, not a chain verifier.
-use ark_bn254::{Bn254, Fr};
+#[cfg(feature = "bls381")]
+use ark_bls12_381::{Bls12_381 as Curve, Fr};
+#[cfg(not(feature = "bls381"))]
+use ark_bn254::{Bn254 as Curve, Fr};
 use ark_crypto_primitives::crh::sha256::constraints::Sha256Gadget;
 use ark_groth16::{prepare_verifying_key, Groth16, Proof};
 use ark_r1cs_std::{fields::fp::FpVar, prelude::*};
@@ -9,7 +12,7 @@ use rand::rngs::OsRng;
 use sha2::{Digest, Sha256};
 use std::time::Instant;
 
-type G = Groth16<Bn254>;
+type G = Groth16<Curve>;
 type Var = FpVar<Fr>;
 type Byte = UInt8<Fr>;
 const MAX: u64 = 2_100_000_000_000_000 - 22_000;
@@ -113,6 +116,7 @@ impl ConstraintSynthesizer<Fr> for Distribution {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    println!("curve={}", std::any::type_name::<Curve>());
     let raw = std::fs::read(std::env::args().nth(1).expect("expected reward sample"))?;
     // Each fixed row count has a distinct circuit and a fresh local setup.
     let rows = match raw.len() {
@@ -165,7 +169,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for i in 0..105 {
         let start = Instant::now();
         let inputs = std::hint::black_box(public.as_slice());
-        let parsed = Proof::<Bn254>::deserialize_compressed(&bytes[..])?;
+        let parsed = Proof::<Curve>::deserialize_compressed(&bytes[..])?;
         assert!(G::verify_proof(&vk, &parsed, inputs)?);
         if i >= 5 {
             times.push(start.elapsed().as_micros());
