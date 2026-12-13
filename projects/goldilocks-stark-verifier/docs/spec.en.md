@@ -295,26 +295,3 @@ The following funded run requires authorization for synthetic regtest mining and
 4. Prepare fresh ABI requests for the two new outpoints and rebuild the spends for prospective height 10,001 with the same packets and exactly matching locks and witnesses. Pay the fee from each synthetic output and use the test P2PKH destination. Submit each through the ordinary one-argument RPC. Record the raw reply, actual priority when observable, mempool membership and full serialized size. If inclusion is separately authorized and both spends enter the pool, request one final block and require both txids in it. The chain cap is 10,000 blocks through admission and 10,001 including the optional inclusion check.
 
 The two native proofs, canonical unsigned verifier witnesses, lock bytes, and ordered public statements remain reproducible. The new funding input, output amounts, funding txid and vouts, candidate payments, ABI preparations and replay txids are specific to the funded fixture. Live Script, default admission, and inclusion are still pending for these two spends. [Walletless block generation](../../namespace/reference/verify_direct_fixed_delivery_node.py) · [Coinbase extraction](../../namespace/reference/verify_direct_fixed_auction_matrix.py) · [Deterministic funding signer](../../../src/fourthgraph/benchmark/cases.py)
-
-### Indexed Merkle ABI profile
-
-Select `--profile goldilocks-running-sum-indexed-v1` on the package builder to create a separately approvable lock and template. The default `goldilocks-running-sum-v1` package retains its original source and 73,008-byte authorization. Both use the standard ABI v1 `verify` path and one authorization slot. [ABI package builder](../reference/running_sum_package.py)
-
-The indexed packet starts with a little-endian 16-bit count and that many distinct 32-byte sibling hashes in first-use order. It then carries the original fields with each Merkle sibling replaced by a little-endian 16-bit index. WASM checks field bounds, framing, index bounds, uniqueness and first-use order. Script checks framing and bounds, resolves siblings during each query and validates every original root. Dictionary uniqueness and first-use order are ABI encoding requirements. The transcript, query order and FRI parameters are unchanged. [Script layout](../reference/indexed_merkle.py)
-
-With a Python environment containing the pinned Chain-gang 0.14.0 VCS build and the two existing native fixtures, run:
-
-```sh
-PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_indexed_package.py workspace/running-sum
-```
-
-The check builds both profiles twice, tests approved lock construction and recognition, prepares and assembles both proof cases and ordinary swaps, and replays complete inputs through `validate-spend`. Its JSON records sizes, stack peaks and CLI wall time. This is offline Script evidence. BSV Node execution, admission and block inclusion remain pending.
-
-| Case and layout | Lock B | Unlock B | Parent + spend B | Peak stack payload B | CLI wall ms |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Ordinary, original | 137,670 | 73,013 | 210,812 | 77,267 | 155.88 |
-| Ordinary, indexed | 170,478 | 27,765 | 198,370 | 55,528 | 157.45 |
-| Wraparound, original | 137,678 | 73,013 | 210,820 | 77,270 | 147.99 |
-| Wraparound, indexed | 170,486 | 28,373 | 198,986 | 56,744 | 152.20 |
-
-The measurements use one CLI wall-time sample per matching case, including process startup. Both profiles accepted the two matches and rejected both swaps. The original lock digests matched the fixed fixtures.
