@@ -1,0 +1,138 @@
+# Halo2 Pasta IPA 协议
+
+[English](spec.en.md) · [项目概览](../README.zh-CN.md)
+
+## 范围与版本
+
+此未发布配置固定使用 Zcash `halo2_proofs` 0.3.2（提交
+`f6200adaa6ca064d8d2eaa6fcc5e2671232d7249`）和 `pasta_curves` 0.5.1（提交
+`7e3fc6a4919f6462a32b79dd226cb2587b7961eb`）。承诺曲线为 Pallas
+（`EpAffine`），基域为 Fp，标量域为 Fq。透明参数由
+`Params::<pallas::Affine>::new(3)` 派生，系数基包含八个点。验证器固定
+580 字节参数与 32 字节验证密钥 transcript 标量的 SHA-256 摘要。证明器可重新生成两者。
+[Cargo 锁文件](../reference/prover/Cargo.lock) · [配置常量](../reference/halo2.py) · [上游验证器](https://github.com/zcash/halo2/blob/f6200adaa6ca064d8d2eaa6fcc5e2671232d7249/halo2_proofs/src/plonk/verifier.rs)
+
+电路各查询一次当前行的 advice、fixed 和 instance。fixed 列仅第零行为 1。
+约束为 `fixed * (advice² - instance)`。instance 在第零行放一个公开 Fq 元素，
+其余行补零。两份夹具的公开量为 9，见证平方根分别为 3 和 −3。第三份的公开量
+为 16，见证平方根为 4。三份证明共用同一参数和验证密钥，复现用种子公开。
+电路没有置换或查表参数。[电路与夹具](../reference/prover/src/main.rs)
+
+## 输入与编码
+
+宿主接受一个规范的 32 字节小端 Fq 公开标量，以及恰好 608 字节的原生证明。
+Script 锁在编译时嵌入选定的公开标量及其承诺。证明使用 32 字节小端规范标量
+和压缩 Pallas 点，点的最高位表示仿射 y 坐标的奇偶性。Transcript 只接受有限曲线点。
+
+| 原生证明字段 | 线上的顺序 |
+| --- | --- |
+| 0–3 | Advice 承诺、消失论证中的随机承诺、两个商多项式承诺 |
+| 4–7 | Instance、advice、fixed 和随机多项式求值 |
+| 8–10 | 多开口商承诺、折叠求值、IPA 隐藏承诺 |
+| 11–16 | 三轮 IPA 的 `L, R` |
+| 17–18 | 最终 IPA 标量 `c, f` |
+
+锁使用 Genesis 操作码，要求初始栈上恰有一个 1,152 字节的见证包。原生证明后按
+点的出现顺序附加十二个 32 字节仿射 y 坐标，最后附加五个 32 字节 Fq 逆元，
+依次对应消失多项式求值、两个开口点之差、三轮 IPA 挑战。锁逐一验证这些辅助值。
+解锁脚本只推入该包。[见证编码与验证](../reference/script.py)
+
+## 验证步骤
+
+宿主和 Script 都先吸收固定的验证密钥标量与公开 instance 承诺，然后按上游顺序
+吸收证明字段。Transcript 使用个性化标签 `Halo2-Transcript` 的 BLAKE2b-512。
+标签 `00` 用于提取挑战，`01` 表示点，`02` 表示标量。点以两个规范仿射坐标
+进入哈希。将用到的摘要视为小端整数并约减至 Fq。未用到的挑战仍写入提取标签。
+Script 将两个无符号字异或后，按小端字节重排实现 16、24、32 位旋转。
+63 位旋转使用 ScriptNum 算术。
+[Transcript](../reference/halo2.py) · [Script 压缩实现](../reference/blake2b_script.py) · [BLAKE2b 压缩规范](https://datatracker.ietf.org/doc/html/rfc7693#section-3.2)
+
+在挑战点 `x`，根据 `x⁸ - 1` 检查第零行 fixed 求值，并检查 instance 求值等于
+公开标量乘以 fixed 求值。将约束分子除以 `x⁸ - 1` 求出商多项式求值。
+以 `x⁸` 合并两个商承诺，再合并 `x` 上的五组查询，得到多开口挑战处
+待验证的单个承诺及求值。
+
+IPA 阶段接收归约后的开口声明和现有 transcript，吸收隐藏承诺，派生三轮挑战，
+并检查原始参数点上的多标量乘法结果是否为单位元。宿主以 `verify_ipa` 暴露这一阶段。
+Script 自行推导开口声明，完成 IPA 后只在栈上留下一个真值。
+[宿主归约和 IPA](../reference/halo2.py) · [Script 归约和 IPA](../reference/script.py) · [Forth 运算](../verifier.fth)
+
+Script 将每个规范标量拆为 64 个四位窗口，并用完整射影运算在 Script 内计算
+每个查表基点的 1 至 15 倍点。每轮将累加点乘以 16，再加上所选倍点。
+随机多项式承诺的系数为 1，因此保存其仿射坐标，在最后一个窗口之后加一次。
+建表时用一组共享的栈指令复制工作点坐标。
+
+验证要求点和标量编码规范、点为有限点、分母非零、见证长度正确、公开输入数量准确。
+该配置依赖 Pallas 素数阶群承诺的绑定性，通用经典离散对数成本约为 127 位，
+并以随机预言模型分析个性化 BLAKE2b 挑战。测试电路和确定性夹具不适用保密或资产授权。
+
+## 复现
+
+在仓库根目录用 Python 3.11 或更新版本运行固定夹具矩阵。使用
+`--chain-gang` 前，先在同一 Python 环境安装 `tools/requirements-chronicle.txt`。
+
+```sh
+project=projects/halo2-pasta-ipa
+PYTHONPATH=src:. python3 "$project/reference/matrix.py" --chain-gang
+PYTHONPATH=src:. python3 "$project/reference/verify.py" check --alternate "$project/reference/fixtures/square-alternate.json" --chain-gang
+PYTHONPATH=src:. python3 -m unittest discover -s "$project/reference" -p test_profile.py
+```
+
+用 Rust 1.94.1 和固定的 Cargo 锁文件可重新生成三份原生证明。上游证明器验证每份
+生成的证明，并确认切换到另一条公开声明后会拒绝。
+
+```sh
+project=projects/halo2-pasta-ipa
+mkdir -p workspace
+export CARGO_TARGET_DIR="$PWD/workspace/halo2-cargo"
+cargo +1.94.1 run --quiet --locked -j 2 --manifest-path "$project/reference/prover/Cargo.toml" > workspace/square.json
+cargo +1.94.1 run --quiet --locked -j 2 --manifest-path "$project/reference/prover/Cargo.toml" -- --alternate > workspace/square-alternate.json
+cargo +1.94.1 run --quiet --locked -j 2 --manifest-path "$project/reference/prover/Cargo.toml" -- --distinct > workspace/square-sixteen.json
+for fixture in square square-alternate square-sixteen; do
+  cmp "workspace/$fixture.json" "$project/reference/fixtures/$fixture.json" || exit
+done
+```
+
+## 验收与限制
+
+矩阵通过已支持入口检查匹配与跨声明组合。公开量为 9 的两份证明也用于性能对照。
+本地解释器执行完整锁和完整见证，离线 chain-gang 验证合成花费。
+实测 chain-gang 提交为 `74676b9c002c452e7f21a9ed9265f4972bef03f6`（tx-engine 0.13.2）。
+
+| 入口或引擎 | 接受 | 拒绝 |
+| --- | ---: | ---: |
+| `verify.py build` | 3 | 3 |
+| `verify.py verify` | 3 | 3 |
+| 本地完整 Script | 3 | 3 |
+| 离线 Genesis | 3 | 3 |
+| 离线 Chronicle | 3 | 3 |
+
+两种离线环境都使用前序输出高度 3、花费高度 4。Genesis 用例的 Chronicle
+激活高度是 5，Chronicle 用例为 2。三个接受用例的本地解释器主栈峰值为 1,027 项，
+备用栈为 1 项，主备同时合计峰值为 1,028 项。单独运行的 `verify.py check` 通过
+10 个宿主对照，本地解释器、离线 Genesis 和离线 Chronicle 各通过 14 个对照。
+[复放入口](../reference/verify.py) · [验收矩阵](../reference/matrix.py)
+
+原始证明、见证包和序列化解锁分别为 608、1,152 和 1,155 字节。
+公开量 9 和 16 的锁均为 446,758 字节，SHA-256 分别为
+`ec992c6f25b1d8161301758be4076d2dee1edb0002879a299015ba49600246f3` 和
+`d8603fcc54eafa5d0653be1e8ef07ddc56bea839b6afdb7edbd50c39eb9e99b5`。
+
+| 公开声明为 9 时的产物字节 | 二进制 MSM | 四位 MSM | 字节旋转 | 单位系数项与栈复制 |
+| --- | ---: | ---: | ---: | ---: |
+| IPA MSM | 592,477 | 221,916 | 221,916 | 212,028 |
+| BLAKE2b 压缩 | 294,160 | 294,160 | 230,512 | 230,512 |
+| 其他 Script | 4,219 | 4,219 | 4,219 | 4,218 |
+| 锁定脚本合计 | 890,856 | 520,295 | 456,647 | 446,758 |
+
+相对字节旋转基线，当前锁少 9,889 字节，主栈峰值由 1,071 项降至 1,027 项，
+备用栈峰值均为 1 项。两份原证明复用相同完整见证，各自的 17 个 BLAKE2b 压缩块
+输入和输出均相同。两版锁都通过了本地解释器和离线 chain-gang 验证，后者覆盖
+Genesis 与 Chronicle。
+
+当前锁比 BSV Node 1.2.3 源码规定的默认单脚本上限 500,000 字节少 53,242 字节。
+节点执行与策略验收仍待验证。下一阶段需要可认证的本机 BSV Node 1.2.3 regtest，
+在适用默认限制下用相同完整输入取得 `verifyscript` 判定。[默认策略源码](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/policy/policy.h#L82-L83)
+
+当前构建输出原始 Script。通过 project-contract ABI v1 组装仍需 Pasta verifier package 接入。
+固定的 4thGraph 基线提供 BLS12-381 的源码链接入口。[ABI issue](https://github.com/linzhm/4thGraph/issues/205)

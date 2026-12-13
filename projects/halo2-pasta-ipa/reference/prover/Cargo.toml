@@ -1,0 +1,11 @@
+[package]
+name = "halo2-pasta-ipa-fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ff = "=0.13.1"
+halo2_proofs = { version = "=0.3.2", default-features = false }
+pasta_curves = "=0.5.1"
+rand_chacha = "=0.3.1"
