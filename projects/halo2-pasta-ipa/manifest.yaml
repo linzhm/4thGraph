@@ -1,0 +1,41 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: Halo2 Pasta IPA verifier
+  zh-CN: Halo2 Pasta IPA 验证器
+summary:
+  en: Verify an original Zcash Halo2 proof for a one-row public square relation in BSV Script.
+  zh-CN: 在 BSV Script 中验证单行公开平方关系的 Zcash Halo2 原生证明。
+entry_points:
+  - name: reference/verify.py
+    description:
+      en: Verify a raw proof on the host, replay the complete lock, or build a statement-specific lock and witness.
+      zh-CN: 在宿主验证原始证明、复放完整锁定脚本，或构建绑定公开声明的锁和见证。
+  - name: reference/matrix.py
+    description:
+      en: Exercise the build and verify CLI and replay complete inputs for two public values under one fixed VK.
+      zh-CN: 用同一固定验证密钥检查两条公开声明，覆盖构建和验证入口及完整输入复放。
+  - name: reference/contract_package.py
+    description:
+      en: Build the test-only project-contract ABI v1 package for public value 9 or 16.
+      zh-CN: 为公开量 9 或 16 构建仅用于测试的 project-contract ABI v1 包。
+  - name: verifier.fth
+    description:
+      en: Assemble the proof lock with reusable Pallas point kernels and BLAKE2b word operations.
+      zh-CN: 使用可复用的 Pallas 点运算和 BLAKE2b 字运算组装证明锁。
+sections:
+  algorithm:
+    en:
+      - The lock recomputes the personalized transcript, checks the public evaluation and quotient, reduces the multi-opening, and verifies the final IPA equation on Pallas. [Protocol](docs/spec.en.md)
+    zh-CN:
+      - 锁定脚本重算带个性化标签的 transcript，检查公开求值和商多项式，将多个开口归约后在 Pallas 上验证 IPA 等式。[协议](docs/spec.zh-CN.md)
+  reproduction:
+    en:
+      - Run `PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/matrix.py` from the repository root. See the protocol for the pinned Rust prover and optional offline chain-gang replay. [Commands](docs/spec.en.md#reproduce)
+    zh-CN:
+      - 在仓库根目录运行 `PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/matrix.py`。固定版本的 Rust 证明器与可选的离线 chain-gang 复放见协议。[命令](docs/spec.zh-CN.md#复现)
+  script_sizes:
+    en:
+      - For the statement 9, the raw lock is **446,758 B**, the witness packet is **1,152 B**, and the serialized unlock is **1,155 B**. The upstream proof is **608 B**. [Measurement and replay](docs/spec.en.md#reproduce)
+    zh-CN:
+      - 公开声明为 9 时，锁定脚本 **446,758 B**，见证包 **1,152 B**，序列化解锁脚本 **1,155 B**。上游证明为 **608 B**。[实测与复放](docs/spec.zh-CN.md#复现)
