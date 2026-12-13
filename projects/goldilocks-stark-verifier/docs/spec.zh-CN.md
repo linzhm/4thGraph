@@ -56,7 +56,7 @@ PYTHONPATH=src:. python "$project/reference/verify.py" verify \
 
 证明器使用 Rust 1.95.0 与锁定的 Plonky3 0.5.3 依赖。`p3-uni-stark`、`p3-fri` 和 `p3-goldilocks` 对应上游版本 `cf8b088497b87ff83cd1d80349e8bba370907c03`。验证依赖 SHA-256 承诺的绑定性、Fiat–Shamir 随机预言模型，以及该配置下 AIR 和 PCS 批量检查及 FRI 的可靠性。理想独立抽样下，固定错误比例 `δ` 对应的漏检项为 `(1 − δ)^64`。完整可靠性界还需约束该比例、扩域及批量检查误差和自适应 transcript 尝试。轨迹公开，无需可信设置。 [固定依赖](../../plonky3-stark-verifier/reference/prover/Cargo.lock) · [固定版本 FRI 说明](https://github.com/Plonky3/Plonky3/blob/cf8b088497b87ff83cd1d80349e8bba370907c03/fri/src/prover.rs)
 
-在仓库根目录使用新工作目录，按[英文复现命令](spec.en.md#reproduce-both-statements)构建。Rust 原生出证并验证后才导出，`verify` 组装见证并用本地求值器验证，`script-build` 独立编译生成的 Forth。固定版本 chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` 离线复放了两组完整的合成输入，两个锁均拒绝另一声明的见证。父交易和花费均为版本 2、单输入单输出，给定创建高度 120、花费高度 121、Chronicle 激活高度 200。两个样本主栈峰值均为 63 项，备用栈均为零项，载荷峰值分别为 77,267 和 77,270 字节。本地求值每例约 84 毫秒。节点验收与 project-contract ABI v1 见证组装包仍是独立阶段。 [复放脚本](../reference/check_running_sum.py) · [离线验收入口](../../../src/fourthgraph/bsv/spend_validation.py)
+在仓库根目录使用新工作目录，按[英文复现命令](spec.en.md#reproduce-both-statements)构建。Rust 原生出证并验证后才导出，`verify` 组装见证并用本地求值器验证，`script-build` 独立编译生成的 Forth。固定版本 chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` 离线复放了两组完整的合成输入，两个锁均拒绝另一声明的见证。父交易和花费均为版本 2、单输入单输出，给定创建高度 120、花费高度 121、Chronicle 激活高度 200。两个样本主栈峰值均为 63 项，备用栈均为零项，载荷峰值分别为 77,267 和 77,270 字节。本地求值每例约 84 毫秒。 [复放脚本](../reference/check_running_sum.py) · [离线验收入口](../../../src/fourthgraph/bsv/spend_validation.py)
 
 | 公开声明 | 原生证明 | 锁 | 解锁 | 锁加解锁 | 父交易 | 花费交易 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -64,3 +64,11 @@ PYTHONPATH=src:. python "$project/reference/verify.py" verify \
 | `(1, p − 8, 7)` | 71,984 B | 137,678 B | 73,013 B | 210,691 B | 137,742 B | 73,078 B |
 
 按表中顺序，两份原生证明的 SHA-256 为 `b86699b019f7b4621c31877dfcff3919135bc11d73b7a5c71c9d3f66140da671` 与 `59cb7fca4417c9982e39c176b034535c5f4e686bb65a9dca2f11cb640159c138`。
+
+### ABI v1 封装
+
+`goldilocks-running-sum-v1` 按 `[step, initial, result]` 为每组公开输入生成一个固定锁包。描述符绑定该输入顺序、transcript 域、完整的编译锁，以及 `verify` 路径的唯一证明槽 `authorizations[0]`。沿用 ABI v1 的十六进制数组传入规范的 73,008 字节证明包。WASM 检查包长度及每个 Goldilocks 系数的规范编码，然后生成一条 `OP_PUSHDATA4` 指令。 [构建和复放入口](../reference/running_sum_package.py) · [WASM Reactor](../contract/main.go) · [ABI v1](../../../docs/script-sig-abi.zh-CN.md)
+
+宿主按本地批准的 manifest 加载包，并逐字节比对 WASM 构建的完整锁。WASM 按完整脚本字节识别实际 prevout，并按声明顺序返回三个系数。准备阶段沿用 ABI 的 ForkID ALL 字段绑定候选交易及出点，签名数为零。组装阶段针对同一实际锁和候选交易复核完整的准备结果。Script 用锁中的公开输入验证证明包。准备结果绑定组装请求，证明本身的验证范围为锁中固定的公开声明。 [宿主批准与准备](../../../src/fourthgraph/workflow/project_contract.py) · [ABI Reactor](../../../sdk/go/contractabi/reactor_wasip1.go)
+
+使用已生成的 `ordinary` 和 `wrap` 目录，按[英文封装命令](spec.en.md#abi-v1-package)构建到新目录。离线实测使用 Go 1.27.4、Node 26.14.0 和固定版本 chain-gang。两例的 WASM 构锁及见证与现有夹具逐字节一致，本地 Script 和 chain-gang 均接受完整输入。WASM 拒绝不同锁、过期准备数据、缺槽或多槽、过短或过长包及非规范域元素。锁加见证分别为 210,683 和 210,691 字节，链下 WASM 分别为 4,888,096 和 4,888,104 字节。此次验证范围为给定高度下的离线完整输入复放，BSV Node 验收待单独验证。

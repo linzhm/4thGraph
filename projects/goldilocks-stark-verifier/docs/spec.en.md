@@ -84,7 +84,7 @@ uv run --offline --no-project --python 3.14 --with-requirements tools/requiremen
   python "$project/reference/check_running_sum.py" "$out" > "$out/replay.json"
 ```
 
-Pinned chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` replayed both complete synthetic inputs offline. Each lock rejected the other statement's witness. Both fixtures use a version-2 parent and spend with one input and one output each, at supplied creation and spend heights 120 and 121 and Chronicle activation height 200. Peak stacks in the local evaluator were 63 main items, zero alternate items and 77,267/77,270 total payload bytes. One local Script sample per statement took about 84 ms. Node acceptance and a project-contract ABI v1 assembly package remain separate milestones. [Replay checker](../reference/check_running_sum.py) · [Offline validation](../../../src/fourthgraph/bsv/spend_validation.py)
+Pinned chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` replayed both complete synthetic inputs offline. Each lock rejected the other statement's witness. Both fixtures use a version-2 parent and spend with one input and one output each, at supplied creation and spend heights 120 and 121 and Chronicle activation height 200. Peak stacks in the local evaluator were 63 main items, zero alternate items and 77,267/77,270 total payload bytes. One local Script sample per statement took about 84 ms. [Replay checker](../reference/check_running_sum.py) · [Offline validation](../../../src/fourthgraph/bsv/spend_validation.py)
 
 | Statement | Native proof | Lock | Unlock | Lock + unlock | Parent transaction | Spend transaction |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -92,3 +92,34 @@ Pinned chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` replayed both compl
 | `(1, p − 8, 7)` | 71,984 B | 137,678 B | 73,013 B | 210,691 B | 137,742 B | 73,078 B |
 
 Native proof SHA-256 values in table order are `b86699b019f7b4621c31877dfcff3919135bc11d73b7a5c71c9d3f66140da671` and `59cb7fca4417c9982e39c176b034535c5f4e686bb65a9dca2f11cb640159c138`.
+
+### ABI v1 package
+
+`goldilocks-running-sum-v1` uses one fixed-lock package per `[step, initial, result]` tuple. The package descriptor commits to that order, the transcript domain, the exact compiled lock and the `verify` path's sole `authorizations[0]` slot. Supply the canonical 73,008-byte packet through the existing hexadecimal array. The WASM reactor checks its length and each Goldilocks coefficient, then emits one `OP_PUSHDATA4` push. [Package builder and checker](../reference/running_sum_package.py) · [WASM reactor](../contract/main.go) · [ABI v1](../../../docs/script-sig-abi.md#input-construction)
+
+The host opens a locally approved manifest and compares the full WASM-built lock to the approved Script. WASM recognizes the actual prevout by byte equality and returns the three canonical coefficients in statement order. Its spend preparation binds the candidate and outpoint using the existing ForkID ALL ABI fields with zero signatures. Assembly rechecks the complete preparation against the same actual lock and candidate. The Script consumes the packet and verifies the proof against the embedded statement. Transaction preparation binds the assembly request, while proof validity is scoped to the public statement in the lock. [Host approval and preparation](../../../src/fourthgraph/workflow/project_contract.py) · [ABI reactor](../../../sdk/go/contractabi/reactor_wasip1.go)
+
+Use the existing `ordinary` and `wrap` fixture directories from the previous replay. Set `out` to their parent and use a fresh package destination. Go 1.27.4 and Node 26.14.0 were used for the offline test. Supply the locally approved manifest digests after reviewing both builds and comparing their locks to the existing fixtures.
+
+```sh
+out=workspace/running-sum
+package=projects/goldilocks-stark-verifier/reference/running_sum_package.py
+export PYTHONPATH=src:.
+python3 "$package" build --public 3 7 52 --output "$out/abi/ordinary"
+python3 "$package" build --public 1 18446744069414584313 7 --output "$out/abi/wrap"
+for case in ordinary wrap; do
+  cmp "$out/$case/lock.bin" "$out/abi/$case/template.script"
+done
+# Use your reviewed local manifest pins.
+for case in ordinary wrap; do
+  case "$case" in
+    ordinary) approved="$APPROVED_ORDINARY_SHA256" ;;
+    wrap) approved="$APPROVED_WRAP_SHA256" ;;
+  esac
+  uv run --offline --no-project --python 3.14 --with-requirements tools/requirements-chronicle.txt \
+    python "$package" replay --manifest "$out/abi/$case/manifest.json" \
+    --approved-sha256 "$approved" --fixture "$out/$case" > "$out/abi/$case-replay.json"
+done
+```
+
+Both WASM-built locks and assembled witnesses matched the existing fixture bytes. Local Script and pinned chain-gang accepted both assembled inputs. Each reactor rejected a different lock, stale preparation, missing or extra slots, short or extended packets and a noncanonical field coefficient. Lock plus unlock sizes remained 210,683 B and 210,691 B. WASM modules were 4,888,096 B and 4,888,104 B off chain. The chain-gang results describe complete offline input replay at the supplied heights. BSV Node acceptance was outside this run.
