@@ -31,6 +31,8 @@ handling, public expiry recovery and a competitive auction after voluntary
 release remain open. A resolver can reject history but cannot reverse a spend.
 Historical evidence alone does not establish which settlement branch executed.
 
+**`.yes` is the native Namespace suffix.** MOSAIC resolves names such as `orion.yes` through its built-in Namespace resolver, without consulting the public DNS root. **YES.name — Your Entry Service for Namespace names.** YES.name is the planned compatibility entry for conventional clients. It is optional; this source preview does not ship or activate it.
+
 ## Reading and connecting
 
 | Boundary | What the receiver checks |
