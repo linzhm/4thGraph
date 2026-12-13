@@ -1,0 +1,1 @@
+[{"key":{"relative":"api","kind":"A"},"value":"192.0.2.47"},{"key":{"relative":"@","kind":"YNSOFFLINE"},"value":"{\"agent_pubkey\":\"03499fdf9e895e719cfd64e67f07d38e3226aa7b63678949e6e49b241a60e823e4\",\"max_advertised_ttl\":20,\"max_record_lifetime\":30,\"not_before\":1000,\"policy_not_after\":1050,\"profile\":\"signed-zone-v1\",\"record_types\":[\"A\"]}"}]

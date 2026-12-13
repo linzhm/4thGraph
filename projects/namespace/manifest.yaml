@@ -1,0 +1,93 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: Namespace
+  zh-CN: 命名空间
+summary:
+  en: Namespace uses Forth contracts and 4thGraph WASM packages to register and manage YNS names on BSV. The current
+    direct-pay regtest covers name allocation, bidding, Lease delivery, and Zone updates, transfers, and renewals.
+  zh-CN: Namespace 用 Forth 合约和 4thGraph WASM 包在 BSV 上注册和管理 YNS 名称。当前的直付 regtest 覆盖名称分配、竞价、Lease 交付，以及 Zone 更新、转让和续期。
+entry_points:
+- name: reference/verify_direct_fixed_delivery_node.py
+  description:
+    en: Mine the Path, OPEN, minimum 1/16 BID and Lease delivery. Export replay evidence and a separate node view.
+    zh-CN: 挖出字符 Path、OPEN、最低 1/16 BID 和 Lease 交付，并分别导出回放证据和节点视图。
+- name: reference/build_character_path.py
+  description:
+    en: Build the character Path WASM bundle with the fixture's exact Free output.
+    zh-CN: 构建字符 Path WASM 包，绑定夹具指定的完整 Free 输出。
+- name: reference/build_direct_fixed.py
+  description:
+    en: Build the fixed-gate WASM bundle for direct-pay OPEN, BID and SETTLE.
+    zh-CN: 构建固定结算门槛的直付 OPEN、BID 和 SETTLE WASM 包。
+- name: reference/build_direct_fixed_lease.py
+  description:
+    en: Build the direct Lease WASM bundle for UPDATE, TRANSFER and RENEW.
+    zh-CN: 构建直付 Lease 的更新、转让和续期 WASM 包。
+- name: reference/verify_direct_fixed_auction_matrix.py
+  description:
+    en: Mine the 1, 8 and 32 participant trials, verify every input with chain-gang and measure the transactions.
+    zh-CN: 挖出 1、8、32 名参与者的竞价，用 chain-gang 核验全部输入并计量交易。
+- name: reference/verify_character_path_wasm_node.py
+  description:
+    en: Check Path WASM witnesses on an isolated BSV node with explicit previous outputs.
+    zh-CN: 在隔离 BSV 节点上用明确给定的前序输出检查 Path WASM 见证。
+- name: reference/verify_direct_fixed_wasm_node.py
+  description:
+    en: Check direct-pay BID WASM witnesses against archived inputs on an isolated BSV node.
+    zh-CN: 在隔离 BSV 节点上用归档输入检查直付 BID WASM 见证。
+- name: reference/namespace_project/direct_fixed_bid.py
+  description:
+    en: Prepare a frozen direct-pay BID candidate and its funding digest in Python.
+    zh-CN: 用 Python 准备冻结的直付 BID 候选交易及资金签名摘要。
+sections:
+  algorithm:
+    en:
+    - '**Allocate a name.** A character Path spend advances the parent and creates a child Path. Each character can be
+      allocated once per parent. Previously allocated sibling Paths can advance independently. A registrable child also
+      creates the exact Free output specified by the selected policy. [Character Path and WASM](docs/character-path-experiment.md)'
+    - '**Bid for the Lease.** OPEN spends the Free output and starts the direct-pay auction. A BID adds at least
+      `ceil(Q/16)` satoshis over the previous quote `Q`, reimburses the previous bidder, distributes the increment, and
+      creates the next auction pair from the actual inputs. SETTLE delivers the Lease to the winner and records the
+      winning bid’s Zone root. [Direct-pay auction](docs/direct-fixed-experiment.md)'
+    - '**Set the settlement timing.** The direct-pay fixtures use a fixed earliest settlement height. The public bidding
+      window measured from actual confirmation is tracked separately. [Public bidding window](https://github.com/linzhm/YNS/issues/26)'
+    - '**Manage the Lease.** The current owner can UPDATE the Zone root, TRANSFER ownership while keeping the Zone and
+      credits, or RENEW by paying the renewal amount to add credits. The direct-pay lifecycle fixture measures expiry as
+      the SETTLE confirmation height plus cumulative credits. [Lease owner operations](docs/direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)'
+    zh-CN:
+    - '**分配名称。** 花费字符 Path 后更新父路径并创建子路径。同一父路径下每个字符只能分配一次，已分配的同级路径可以独立推进。可注册的子路径同时创建所选规则规定的完整 Free 输出。[字符 Path 和 WASM](docs/character-path-experiment.md)'
+    - '**竞价取得 Lease。** OPEN 花费 Free 输出并发起直付竞价。BID 至少比上一报价 `Q` 增加 `ceil(Q/16)` 聪，补偿上一位竞价者、分配价差，再根据实际输入创建下一轮的配对输出。SETTLE 向中标者交付 Lease，并记录中标报价的 Zone 根。[直付竞价](docs/direct-fixed-experiment.md)'
+    - '**确定结算时间。** 直付夹具采用固定的最早结算高度。按交易实际确认高度计算的公开竞价窗口由独立任务跟进。[公开竞价窗口](https://github.com/linzhm/YNS/issues/26)'
+    - '**管理 Lease。** 当前持有人可用 UPDATE 更新 Zone 根，用 TRANSFER 转让所有权并保留 Zone 和期限额度，或用 RENEW 支付续期款并增加额度。直付生命周期夹具以 SETTLE 确认高度加累计额度计算到期高度。[Lease 持有人操作](docs/direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)'
+  reproduction:
+    en:
+    - Give the node runner the winning Zone root. The exporter writes confirmed transactions, inclusion proofs and
+      complete block coverage through the lease expiry, with headers and targets in a separate node-view file.
+      [Export replay inputs](docs/direct-fixed-experiment.md#export-replay-inputs-for-a-real-zone-commitment).
+    - The YNS regtest reuses the export through the shared Overlay resolver with the fixed direct-pay profile. It verifies
+      the `www.mo` record at delivery, reuses a same-view cache and switches from a stale provider to a mirror to verify expiry.
+      [YNS online replay and measurements](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay).
+    - The [Path guide](docs/character-path-experiment.md#path-wasm-experiment) and
+      [BID guide](docs/direct-fixed-experiment.md#project-wasm-bid-adapter) give WASM build and node script-check commands.
+      The [direct-pay guide](docs/direct-fixed-experiment.md#project-wasm-settle-adapter) mines OPEN, BID and SETTLE with
+      WASM witnesses from one package. The [direct Lease guide](docs/direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)
+      describes the owner operations and external signing.
+      The [fixed-slot reference guide](docs/reproduction.md) covers separate archived auction and Lease fixtures.
+    zh-CN:
+    - 向节点运行器提供中标 Zone 根。导出材料包含已确认交易、入块证明和截至 Lease 到期的完整区块覆盖。区块头和目标区块也会写入独立的节点视图文件。[导出回放材料](docs/direct-fixed-experiment.md#export-replay-inputs-for-a-real-zone-commitment)。
+    - YNS 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规则，使用这份导出。它在交付视图验证 `www.mo` 的记录，复用同视图缓存，并从滞后的服务切换到镜像验证到期。[YNS 在线回放和实测](https://github.com/linzhm/YNS/blob/932bda53c038d961aee07da758f0b5aea9dd7ea6/docs/direct-fixed-zone-replay.md#serve-the-same-evidence-over-overlay)。
+    - '[Path 指南](docs/character-path-experiment.md#path-wasm-experiment)和 [BID 指南](docs/direct-fixed-experiment.md#project-wasm-bid-adapter)列出 WASM 构建和节点脚本校验命令。[直付指南](docs/direct-fixed-experiment.md#project-wasm-settle-adapter)用同一个 WASM 包生成 OPEN、BID 和 SETTLE 的见证并入块。[直付 Lease 指南](docs/direct-fixed-experiment.md#build-direct-lease-witnesses-with-wasm)介绍持有人操作和外部签名。[固定槽位参考指南](docs/reproduction.md)覆盖独立的归档竞价及 Lease 夹具。'
+  integration:
+    en:
+    - The host selects an approved manifest and policy and freezes the candidate transaction. It derives the signing
+      material from that candidate and matches it to the module’s result before requesting signatures. The project WASM
+      builds contract witnesses through the 4thGraph project-contract ABI. The external wallet supplies funding and owner
+      signatures as required. The included keys are public test fixtures.
+      [Common host support for variable-length state](https://github.com/linzhm/4thGraph/issues/386).
+    - Resolve a name through YNS Overlay. The provider supplies the transaction and record data. The resolver selects its
+      namespace root and chain view independently of the provider, follows the delivered Lease outpoint, and verifies the
+      record against that Lease’s Zone root. [Parent delegation and resolution](https://github.com/linzhm/YNS/issues/75).
+    zh-CN:
+    - 宿主选用已批准的清单和规则，冻结候选交易，从该交易推导签名材料并确认与模块返回的结果一致，然后请求签名。项目 WASM 通过 4thGraph 项目合约 ABI 生成合约见证。外部钱包按需提供资金和持有人签名。项目附带公开测试密钥。[通用宿主的变长状态支持](https://github.com/linzhm/4thGraph/issues/386)。
+    - 通过 YNS Overlay 解析名称。服务商提供交易和记录数据。解析器自行选定命名空间根及链视图，沿交易读取实际交付的 Lease 出点，并依据该 Lease 的 Zone 根核验记录。[父域委派和解析](https://github.com/linzhm/YNS/issues/75)。
