@@ -52,16 +52,16 @@ class DepositPosition:
 
 
 def compressed_key(key: bytes) -> bytes:
-    from ecdsa import SECP256k1, VerifyingKey
-    from ecdsa.errors import MalformedPointError
-
+    """Validate a compressed secp256k1 point without loading a signer."""
     fixed(key, 33)
     if key[0] not in (2, 3):
         raise ValueError("expected compressed secp256k1 public key")
-    try:
-        VerifyingKey.from_string(key, curve=SECP256k1, valid_encodings={"compressed"})
-    except (MalformedPointError, ValueError) as error:
-        raise ValueError("invalid secp256k1 public key") from error
+    field = 2**256 - 2**32 - 977
+    x = int.from_bytes(key[1:], "big")
+    # A nonzero square has one root of each parity in this field.
+    square = (pow(x, 3, field) + 7) % field
+    if x >= field or pow(square, (field - 1) // 2, field) != 1:
+        raise ValueError("invalid secp256k1 public key")
     return key
 
 

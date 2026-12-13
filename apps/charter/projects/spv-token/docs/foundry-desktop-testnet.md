@@ -9,10 +9,9 @@ are pending.
 ## Run the preview
 
 From the repository root, build the CLI and run the offline demonstration.
-Install the pinned Python dependency in your environment if it is absent.
+The unsigned fixture requires only the Python standard library.
 
 ```sh
-python3 -m pip install ecdsa==0.19.2
 python3 projects/spv-token/client/build_cli.py --output /tmp/foundry-charter
 /tmp/foundry-charter testnet-desktop fixture
 ```

@@ -7,11 +7,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-from metal_ntt import MetalNtt
 from portable_r1cs import R1CS, UnsatisfiedConstraint
 from settlement_checkpoint import COMPANION_BYTES, META_BYTES
 from prepared_lifecycle_wire import BODY_BYTES, DOMAIN, SUFFIX_BYTES
-from python_prover import ZKey, prove, write_witness
 from shared.transaction import hash256
 from snarkjs_adapter import load_artifacts
 
@@ -46,6 +44,9 @@ class LifecycleProver:
         self.zkey, self.circuit_path, self.shader, self.out = zkey, circuit_path, shader, out
 
     def __enter__(self):
+        from metal_ntt import MetalNtt
+        from python_prover import ZKey
+
         with self.zkey.open("rb") as source:
             prepared = ZKey.read(source)
         self.key_data = prepared.verification_key()
@@ -68,8 +69,10 @@ class LifecycleProver:
     def __exit__(self, *_):
         self.circuit.close()
 
-    def prove(self, label, policy, openings, *, reject=False, statement=None):
-        wire = policy.statement(openings) if statement is None else statement
+    def prove(self, label, policy, openings, *, statement: bytes, reject=False):
+        if not isinstance(statement, bytes):
+            raise ValueError("expected an encoded lifecycle statement")
+        wire = statement
         parents = b"".join(opening.private for opening in openings)
         started = perf_counter()
         public, private = lifecycle_witness(wire, parents)
@@ -81,6 +84,8 @@ class LifecycleProver:
             return str(error)
         if reject:
             raise AssertionError(f"invalid lifecycle witness accepted by R1CS: {label}")
+        from python_prover import prove, write_witness
+
         with TemporaryDirectory(prefix="cctp-wtns-") as temporary:
             witness_file = Path(temporary) / "transaction.wtns"
             write_witness(witness_file, wires)
@@ -117,6 +122,8 @@ def main():
         if args.r1cs_out:
             circuit.export(args.r1cs_out)
         else:
+            from python_prover import write_witness
+
             public, private = lifecycle_witness(bytes.fromhex(args.statement.read_text()),
                                                 bytes.fromhex(args.parents.read_text()))
             wires = circuit.solve(public, private)
