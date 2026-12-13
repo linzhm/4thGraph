@@ -63,4 +63,4 @@ PYTHONPATH=src:. python3 -B projects/coloroot/contract/build_foundry_rust.py \
 
 需已安装相匹配的 Rust 编译器与 `wasm32-wasip1` 目标；可用 `--rust-toolchain` 显式选择。Rust 构建在当前检出版本上使用离线 Cargo 和已提交的锁文件，清单记录启用的 Rust guest 与 SDK 源文件摘要，并强制比对历史 CR03 锁脚本的确切摘要。构建产物只是候选，加载时仍须分别显式批准 Rust 清单和模块的摘要。历史 Go 构建的整平台版本校验及已批准制品不变；不会自动切换或回退。
 
-[离线双实现对照](../acceptance/foundry_rust_parity.py) 接受两份制品清单及各自批准的清单／模块摘要。它经同一个 Foundry 适配器和标准宿主核对两把公开持有人公钥的锁字节与识别结果，以及普通不匹配、点编码、金额边界和无花费路径。使用合成输出，不执行归档证据回放、签署、广播或节点调用。
+[离线双实现对照](../acceptance/foundry_rust_parity.py) 接受两份制品清单及各自批准的清单／模块摘要。它经同一个 Foundry 适配器和标准宿主核对两把公开持有人公钥的锁字节与识别结果，以及普通不匹配、点编码、金额边界和无花费路径。两套 guest 还对照 Git 中的 CR03 原始发行输出，先恢复并核对上表独立用例的原摘要，再分别核对实际构锁与识别。报告的 `archived_issuance` 记录精确出点、完整 TxOut 摘要和两套 guest 的结果。收款证明、逐输入 Script 和区块包含分别验收。
