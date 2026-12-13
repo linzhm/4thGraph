@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from projects.coloroot.contract.build_script import build
 
 
-PLATFORM_REVISION = "5155f462c3f1d44659e31eb894204d23801ae111"
+PLATFORM_REVISION = "5313c0f32353050288880e4e6152aefca4d51bd1"
 CR03_LOCK_SHA256 = "ee3a9d7af150471e93e8454dbb3c529503fdfe432dcf8ec78d47168231e8f7ed"
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]

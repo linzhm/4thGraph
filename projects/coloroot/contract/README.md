@@ -21,7 +21,7 @@ python -m fourthgraph.cli project-contract build coloroot ./compiled-cr03
 
 ## 当前 Foundry 构建和验收
 
-从同一个工作树加载 Coloroot、4thGraph 和 Foundry SDK。构建使用 `main@5155f462c3f1d44659e31eb894204d23801ae111` 的平台源码和 Go 1.25.14。Coloroot 用 [项目编译入口](../protocol/forth.py) 向 4thGraph 提供三个 Forth 原语，发行描述与 Go reactor 位于 [foundry-v1](foundry-v1)。打包前核对历史 CR03 锁的精确 SHA-256。
+从同一个工作树加载 Coloroot、4thGraph 和 Foundry SDK。构建使用 [4thGraph #459](https://github.com/linzhm/4thGraph/pull/459) 的平台源码 `5313c0f32353050288880e4e6152aefca4d51bd1` 和 Go 1.25.14。Coloroot 用 [项目编译入口](../protocol/forth.py) 向 4thGraph 提供三个 Forth 原语，发行描述与 Go reactor 位于 [foundry-v1](foundry-v1)。打包前核对历史 CR03 锁的精确 SHA-256。
 
 ```sh
 PYTHONPATH=src:. python -B projects/coloroot/contract/build_foundry_v1.py \
