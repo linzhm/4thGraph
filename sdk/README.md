@@ -8,6 +8,8 @@ Create and recognize BSV locking scripts, request a signature from your signer, 
 
 <a name="quickstart"></a>
 
+[Roles and guest ABI](docs/project-contract-sdk.md)
+
 ## Run the offline example
 
 From the repository root, use Python 3.12 to create a local environment and sign a native P2PKH payment with a public test key.
