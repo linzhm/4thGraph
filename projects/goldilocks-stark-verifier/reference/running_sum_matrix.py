@@ -158,7 +158,7 @@ def main():
         "status": "passed" if all(row["status"] == "passed" for row in rows.values()) else "failed",
         "checks": rows,
         "unsupported": ["non-affine ABI packages", "running-sum archive check, compare and regtest replay"],
-        "node": {"status": "blocked", "reason": "requires an authorized existing isolated BSV verifyscript endpoint"},
+        "node": {"status": "not_run", "reason": "this matrix runs the offline evaluators"},
     }
     print(json.dumps(result, indent=2))
     return int(result["status"] != "passed")

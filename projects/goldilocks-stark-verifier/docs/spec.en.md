@@ -141,7 +141,7 @@ Use the same two proofs and the same fixed-statement entry points for each lower
 | Affine ABI v1 | Passed lock construction, prevout recognition, preparation, witness assembly, and full offline replay for both statements. The two `project-contract` CLI commands built and verified both matching assembly receipts. |
 | Affine CLI cross-statement controls | Both swapped packets assembled and both assembly receipts verified. The two full inputs then failed Script in both the local evaluator and chain-gang. |
 | Other ABI shapes and archive commands | Non-affine ABI packages are outside this profile's package interface. The project's archive `check`, `compare`, and `replay` commands cover the released Fibonacci fixtures. |
-| BSV Node input verification | Blocked. No usable RPC credential was available for the existing isolated node. A node receipt requires an explicitly authorized, already running isolated BSV Node with usable RPC authentication and recorded applicable rules. Run standard `verifyscript` with the same full inputs and explicit parent outputs. |
+| BSV Node input verification | Both inputs returned `Script is too big` under the fresh BSV Node 1.2.3 regtest defaults with flags `81930`. The node gate still needs both positive receipts under the intended rule context. [Node input replay](#node-input-replay) |
 
 The offline acceptance gate is met when both fixtures pass the four lowerings and affine ABI assembly, and both ordinary cross-statement controls are rejected by Script. Node acceptance requires an independent receipt for the same two complete inputs at recorded node settings.
 
@@ -158,4 +158,45 @@ matrix script --fixtures "$out" --output "$out/matrix" > "$out/matrix-script.jso
 matrix abi --fixtures "$out" --packages "$out/abi" \
   --approved-ordinary-sha256 "$APPROVED_ORDINARY_SHA256" \
   --approved-wrap-sha256 "$APPROVED_WRAP_SHA256" > "$out/matrix-abi.json"
+```
+
+### Node input replay
+
+BSV Node 1.2.3 ran `verifyscript` against the same two serialized 73,078-byte spends at regtest tip height 0. Each request supplied input 0 and its exact prevout lock, value, and creation height 120. The node derived verification flags from the current tip and the supplied prevout height. It reported `81930` (`0x1400a`) and rejected both Scripts with `Script is too big`. The flag mask lacks the Genesis bits used by the repository's post-Genesis replay. The offline receipts were measured with a spend height of 121 and Chronicle activation at 200. Node validation at that intended rule context still needs positive receipts. [Repository node flag selection](../../../src/fourthgraph/benchmark/validation.py)
+
+The container had no external network, published ports, wallets, or shared data mounts. Startup required finite `excessiveblocksize` and `maxstackmemoryusageconsensus` settings and the repository default profile's `minminingtxfee`. The RPC used default validation flags and server timeouts. The chain stayed at height 0. `verifyscript` checked the supplied input Scripts with explicit prevouts. Mempool admission, live UTXO membership, and block inclusion were outside the run.
+
+To reproduce the Node call, prepare one JSON array per spend. Supply `tx` as the full serialized spend in hex, `n` as the input index, `reportflags: true`, and `txo` as an object containing the corresponding parent's `lock` in hex, `value` in satoshis, and `height`. Pass one array at a time to avoid sharing the default 100 ms RPC timeout across cases. Use only the cached image and feed JSON through stdin so the payload stays out of the argument list.
+
+```sh
+set -eu
+image='docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33'
+container image inspect "$image" >/dev/null
+name="4thg-verifyscript-$(uuidgen | tr '[:upper:]' '[:lower:]')"
+cleanup() {
+  container stop "$name" >/dev/null 2>&1 || true
+  container delete "$name" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+container run --platform linux/amd64 --cpus 2 --memory 1G --detach --name "$name" \
+  --network none --no-dns --entrypoint /bin/sh "$image" -ec '
+    mkdir -m 700 /tmp/4thgraph-regtest
+    exec /usr/local/bin/bitcoind -regtest -server -conf=/dev/null -datadir=/tmp/4thgraph-regtest \
+      -rpcbind=127.0.0.1 -rpcallowip=127.0.0.1 -rpcport=18443 -disablewallet \
+      -listen=0 -connect=0 -dnsseed=0 -discover=0 -printtoconsole \
+      -excessiveblocksize=2000000 -maxstackmemoryusageconsensus=100000000 -minminingtxfee=0.000005'
+rpc() {
+  container exec -i "$name" /usr/local/bin/bitcoin-cli -regtest -conf=/dev/null \
+    -datadir=/tmp/4thgraph-regtest -rpcconnect=127.0.0.1 -rpcport=18443 -rpcclienttimeout=15 "$@"
+}
+for attempt in $(seq 1 40); do
+  if rpc getblockcount >/dev/null 2>&1; then break; fi
+  sleep 0.5
+done
+rpc getnetworkinfo
+rpc getblockchaininfo
+rpc help verifyscript
+rpc -stdin verifyscript < ordinary-input.json
+rpc -stdin verifyscript < wrap-input.json
+rpc getblockcount
 ```
