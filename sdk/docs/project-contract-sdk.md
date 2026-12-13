@@ -22,7 +22,7 @@ A Rust module can select the `project-contract` feature with default features of
 
 ## Shared offline checks
 
-The [guest conformance fixture](../interop/project-contract/test_conformance.py) builds the same inert OP_RETURN template in Go and Rust and runs both through the existing Python/Node host. It checks exact lock bytes, recognition of actual previous outputs, response fields, strict request parsing and absence of spend paths. It is not a node, asset, wallet, or signing test. The existing four-language wallet tests and native-library interoperability tests remain separate.
+The [guest conformance fixture](../interop/project-contract/test_conformance.py) builds the same inert OP_RETURN template in Go and Rust and runs both through the existing Python/Node host. It checks exact lock bytes, recognition of actual previous outputs, response fields, the listed template validation cases, and absence of spend paths. The parity claim is for canonical host requests and the cases in the fixture. Direct, noncanonical JSON (such as a null parameter map, alternate field casing, or repeated fields) is not covered by this gate. It is not a node, asset, wallet, or signing test. The existing four-language wallet tests and native-library interoperability tests remain separate.
 
 With Node, Go supporting WASI reactors, and an installed matching Rust `wasm32-wasip1` target, from the repository root:
 

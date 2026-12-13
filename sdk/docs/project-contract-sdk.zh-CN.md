@@ -22,7 +22,7 @@ Rust 模块可禁用默认特性并启用 `project-contract`。Rust 钱包客户
 
 ## 同一套离线验收
 
-[跨语言模块夹具](../interop/project-contract/test_conformance.py) 用 Go 和 Rust 构建同一个不可花费的 OP_RETURN 模板，通过当前 Python/Node 宿主核对精确锁脚本、实际输出识别、结果字段、严格解析和无花费路径。它不执行节点、钱包、签名或资产操作；四语言钱包验收和原生库互操作验收仍独立。
+[跨语言模块夹具](../interop/project-contract/test_conformance.py) 用 Go 和 Rust 构建同一个不可花费的 OP_RETURN 模板，通过当前 Python/Node 宿主核对精确锁脚本、实际输出识别、结果字段、夹具列出的模板校验场景和无花费路径。互操作结论限于宿主的规范请求及夹具覆盖的场景；直接传入的非规范 JSON，例如参数映射为 null、字段大小写变化或重复字段，不在该验收范围内。它不执行节点、钱包、签名或资产操作；四语言钱包验收和原生库互操作验收仍独立。
 
 准备 Node、支持 WASI reactor 的 Go 及已安装且与编译器匹配的 Rust `wasm32-wasip1` 目标，在仓库根执行：
 
