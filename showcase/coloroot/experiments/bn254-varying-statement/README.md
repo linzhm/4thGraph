@@ -16,7 +16,7 @@ the pinned package. Recompilation also requires a clean Rúnar checkout at
 Go 1.26.6 on Linux x86-64.
 
 ```sh
-PYTHONPATH=src python3 -B projects/coloroot/experiments/bn254-varying-statement/audit.py \
+PYTHONPATH=src python3 -B showcase/coloroot/experiments/bn254-varying-statement/audit.py \
     --snarkjs "/path/to/node_modules/snarkjs" --runar "/path/to/runar" --go "/path/to/go"
 ```
 
@@ -44,7 +44,7 @@ vector when compiling a lock. A runtime variant needs a compiler stage
 that binds every scalar to the authenticated settlement statement before
 it can use the existing BN254 arithmetic. Neither a host verifier nor a
 separately rebuilt fixed lock establishes that acceptance criterion.
-[Public fixture and release evidence](../../../groth16-bn254/README.md)
+[Public fixture and release evidence](../../../../projects/groth16-bn254/README.md)
 [Original Rúnar compiler interface](https://github.com/icellan/runar/blob/dbcc4269f8e0895c4738cf86948b05b7d62a2010/compilers/go/compiler/groth16_wa.go)
 [Recorded audit output](evidence.json)
 

@@ -11,8 +11,8 @@ engine or node is used.
 From the repository root:
 
 ```sh
-PYTHONPATH=src python3 -B projects/coloroot/experiments/single-settlement-proof/replay_reference.py
-PYTHONPATH=src python3 -B -m unittest discover -s projects/coloroot/experiments/single-settlement-proof -v
+PYTHONPATH=src python3 -B showcase/coloroot/experiments/single-settlement-proof/replay_reference.py
+PYTHONPATH=src python3 -B -m unittest discover -s showcase/coloroot/experiments/single-settlement-proof -v
 ```
 
 The demo runs the approved synthetic issuance anchor, 1→1, 1→2, separate
