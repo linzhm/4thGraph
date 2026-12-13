@@ -243,3 +243,86 @@ pub fn fixture(trace_a: [u32; 4]) -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", serde_json::to_string_pretty(&fixture)?);
     Ok(())
 }
+
+#[cfg(test)]
+mod archived_statement_tests {
+    use serde_json::Value;
+    use stwo::core::proof::StarkProof;
+    use stwo::core::vcs::blake2_hash::Blake2sHasher;
+    use stwo::core::vcs_lifted::blake2_merkle::Blake2sMerkleHasher;
+
+    use super::*;
+
+    type NativeProof = StarkProof<Blake2sMerkleHasher>;
+
+    fn fixtures() -> [Value; 2] {
+        [
+            include_str!("../../../versions/v0.3.0/fixture.json"),
+            include_str!("../../../versions/v0.5.0/alternate-fixture.json"),
+        ]
+        .map(|source| serde_json::from_str(source).unwrap())
+    }
+
+    fn profile_config() -> PcsConfig {
+        PcsConfig {
+            pow_bits: 0,
+            fri_config: FriConfig::new(0, LOG_BLOWUP, 1, 1),
+            lifting_log_size: None,
+        }
+    }
+
+    fn verify_archived_statement(
+        statement: &Value,
+        proof: NativeProof,
+    ) -> Result<(), VerificationError> {
+        let config = profile_config();
+        assert_eq!(statement["profile"], PROFILE);
+        assert_eq!(proof.config, config);
+        let offset = u32::try_from(statement["offset"].as_u64().unwrap()).unwrap();
+        let trace_hex = statement["trace_root"].as_str().unwrap();
+        let mut trace_root = [0; 32];
+        assert_eq!(trace_hex.len(), 2 * trace_root.len());
+        for (i, byte) in trace_root.iter_mut().enumerate() {
+            *byte = u8::from_str_radix(&trace_hex[i * 2..i * 2 + 2], 16).unwrap();
+        }
+        let (_, mut channel) = initial_channel(config, offset);
+        let mut pcs = CommitmentSchemeVerifier::<Blake2sMerkleChannel>::new(config);
+        pcs.commit(Blake2sHasher::hash(&[]), &[], &mut channel);
+        pcs.commit(Blake2sHash(trace_root), &[LOG_BOUND; 2], &mut channel);
+        let air = SquareAir(BaseField::from_u32_unchecked(offset));
+        verifier::verify(&[&air], &mut channel, &mut pcs, proof)
+    }
+
+    #[test]
+    fn sdk_proof_and_profile_round_trip() {
+        for fixture in fixtures() {
+            let encoded = serde_json::to_vec(&fixture["native_proof"]).unwrap();
+            let proof: NativeProof = serde_json::from_slice(&encoded).unwrap();
+            assert_eq!(
+                serde_json::to_value(&proof).unwrap(),
+                fixture["native_proof"]
+            );
+            let encoded = serde_json::to_vec(&fixture["native_proof"]["config"]).unwrap();
+            let config: PcsConfig = serde_json::from_slice(&encoded).unwrap();
+            assert_eq!(config, profile_config());
+            assert_eq!(
+                serde_json::to_value(config).unwrap(),
+                fixture["native_proof"]["config"]
+            );
+        }
+    }
+
+    #[test]
+    fn sdk_rejects_other_valid_proof_under_the_public_trace_statement() {
+        let [first, second] = fixtures();
+        assert_ne!(
+            first["statement"]["trace_root"],
+            second["statement"]["trace_root"]
+        );
+        for (own, other) in [(&first, &second), (&second, &first)] {
+            let proof: NativeProof = serde_json::from_value(own["native_proof"].clone()).unwrap();
+            verify_archived_statement(&own["statement"], proof.clone()).unwrap();
+            assert!(verify_archived_statement(&other["statement"], proof).is_err());
+        }
+    }
+}
