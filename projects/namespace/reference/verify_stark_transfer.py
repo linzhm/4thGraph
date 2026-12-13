@@ -19,7 +19,7 @@ from verify_direct_fixed_auction_matrix import funding_coinbase
 from verify_node import node, FLAGS, IMAGE
 from fourthgraph.bsv.chain_gang import validate_at_heights
 from fourthgraph.compiler.script.builder import ScriptBuilder
-from fourthgraph.verification.stark.proof import GOLDILOCKS, Profile, LOG_TRACE, witness_packet
+from fourthgraph.verification.stark.proof import GOLDILOCKS_RUNNING_SUM, Profile, witness_packet
 from fourthgraph.verification.stark.script import Script
 
 PROJECTS = Path(__file__).resolve().parents[2]
@@ -28,6 +28,9 @@ ZONE = sha256(b"namespace credit test zone").digest()
 DOMAIN = b"4thgraph/namespace/credit-steps/v1/goldilocks/" + (ROUND + ZONE).hex().encode()
 CREDITS = TERM_FIXTURE + 15 * RENEWAL_CREDITS
 PUBLIC = (RENEWAL_CREDITS, TERM_FIXTURE, CREDITS)
+PROVER_SHA256 = "571f9badbebcca2b339ad6a2e66c9df9edc2eeac0dcfb3dd2fb71a6a0f4998ea"
+CREDIT_PROOF_SHA256 = "cc7f45e4b6f7a94188fdf86e4814e05f2c9396400cbd45ef4ebf1965f4ca32a6"
+RUNNING_SUM_DOMAIN = "4thgraph/running-sum-stark/v1/goldilocks"
 
 
 class CreditProfile(Profile):
@@ -36,24 +39,20 @@ class CreditProfile(Profile):
         return DOMAIN
 
 
-FIELD = CreditProfile(**vars(GOLDILOCKS))
+FIELD = CreditProfile(**vars(GOLDILOCKS_RUNNING_SUM))
 
 
 def prove(directory):
-    # Reuse the pinned PCS, transcript and packet encoder without changing shared fixtures.
+    # The shared running-sum AIR now matches the credit recurrence directly.
+    # Pin the reviewed source and specialize only its Namespace transcript domain.
     src = PROJECTS / "plonky3-stark-verifier/reference/prover"
     main = (src / "src/main.rs").read_bytes()
-    if sha256(main).hexdigest() != "ae320bebd1646db7c6afe6ef294c8ffbd48a847e2e10ef7b22bb863fa550fdc1":
+    if sha256(main).hexdigest() != PROVER_SHA256:
         raise ValueError("review the upstream AIR before adapting it")
-    code = main.decode().replace("Fibonacci", "CreditSteps")
-    for old, new in (
-        ("local[1] - offset.clone(), next[0]", "local[0], next[0]"),
-        ("(right, left + right)", "(left, left + right)"),
-        ("4thgraph/fibonacci-stark/v1/goldilocks", DOMAIN.decode()),
-    ):
-        if code.count(old) != 1:
-            raise ValueError("unexpected upstream generator")
-        code = code.replace(old, new)
+    code = main.decode()
+    if code.count(RUNNING_SUM_DOMAIN) != 1:
+        raise ValueError("unexpected upstream running-sum domain")
+    code = code.replace(RUNNING_SUM_DOMAIN, DOMAIN.decode())
     for name in ("Cargo.toml", "Cargo.lock"):
         shutil.copyfile(src / name, directory / name)
     (directory / "src").mkdir()
@@ -62,49 +61,19 @@ def prove(directory):
                    cwd=directory, check=True)
     packet = directory / "credits.proof"
     result = subprocess.check_output([directory / "target/release/fourthgraph-stark-prover",
-                                      "goldilocks", str(PUBLIC[0]), str(PUBLIC[1]), packet], text=True)
+                                      "goldilocks-running-sum", str(PUBLIC[0]), str(PUBLIC[1]), packet],
+                                     text=True)
     if tuple(map(int, result.split())) != PUBLIC:
         raise ValueError("wrong credit boundary")
-    return packet.read_bytes()
-
-
-class CreditScript(Script):
-    # Match the native AIR in constraint order. Only the left column recurrence
-    # differs from the shared two-column verifier. The increment stays constant.
-    def check_air(self, public, alpha, zeta, local, following, quotient_openings):
-        omega = self.profile.subgroup_root(LOG_TRACE)
-        start = self.sub(zeta, self.one)
-        end = self.sub(zeta, self.base(pow(omega, -1, self.p)))
-        vanishing = zeta
-        for _ in range(LOG_TRACE):
-            vanishing = self.mul(vanishing, vanishing)
-        vanishing = self.sub(vanishing, self.one)
-        self.extension_nonzero(vanishing)
-        deltas = self.mul(start, end)
-        first = self.mul(vanishing, end)
-        step = self.mul(deltas, end)
-        last = self.mul(vanishing, start)
-        amount, initial, final = map(self.base, public)
-        delta, balance = local
-        accumulator = self.zero
-        for selector, difference in (
-            (first, self.sub(delta, amount)),
-            (first, self.sub(balance, initial)),
-            (step, self.sub(delta, following[0])),
-            (step, self.sub(self.add(delta, balance), following[1])),
-            (last, self.sub(balance, final)),
-        ):
-            accumulator = self.add(self.mul(alpha, accumulator), self.mul(selector, difference))
-        quotient = self.zero
-        for i, value in enumerate(quotient_openings):
-            basis = tuple(int(j == i) for j in range(self.d))
-            quotient = self.add(quotient, self.mul(basis, value))
-        self.extension_equal(accumulator, self.mul(quotient, self.mul(vanishing, deltas)))
+    proof = packet.read_bytes()
+    if sha256(proof).hexdigest() != CREDIT_PROOF_SHA256:
+        raise ValueError("generated credit proof differs from the existing fixture")
+    return proof
 
 
 def gate():
     source = PROJECTS / "goldilocks-stark-verifier/verifier.fth"
-    forth = CreditScript(FIELD, source).generate(PUBLIC)
+    forth = Script(FIELD, source).generate(PUBLIC)
     verifier = ScriptBuilder(forth, source_path=source).emit("stark-lock")
     # Stack: proof sponsor intent preimage state. Keep the verifier's depth-one check.
     asm, push, number = script.asm, script.push, script.number
