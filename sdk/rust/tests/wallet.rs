@@ -160,3 +160,126 @@ fn replay() {
         assert_eq!(calls, 2);
     }
 }
+
+#[test]
+fn wallet_signer_arity() {
+    use std::{cell::Cell, path::PathBuf};
+    let config = || Config {
+        python: std::env::var_os("SCRIPT_LAB_SDK_PYTHON")
+            .unwrap_or_else(|| "python3".into())
+            .into(),
+        bridge: std::env::var_os("SCRIPT_LAB_SDK_ARITY_BRIDGE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/arity_bridge.py")
+            }),
+    };
+    for (project, count) in [
+        ("arity-missing", 0),
+        ("arity-0", 0),
+        ("arity-1", 1),
+        ("arity-2", 2),
+        ("arity-3", 0),
+    ] {
+        let calls = Cell::new(0);
+        let legacy_request = serde_json::from_value(serde_json::json!({
+            "funding": "", "index": 0, "publicKey": "", "chronicleActive": false, "transaction": ""
+        }))
+        .unwrap();
+        let wallet_request = serde_json::from_value(serde_json::json!({
+            "prevout": {"txid": "", "vout": 0, "valueSats": "0", "script": ""},
+            "transaction": "", "inputIndex": 0, "publicKey": ""
+        }))
+        .unwrap();
+        let results = [
+            LocalClient::new(project, config()).sign_spend(legacy_request, |args| {
+                calls.set(calls.get() + 1);
+                assert_eq!(args, vec![vec![1]; count]);
+                Ok(vec![2])
+            }),
+            WalletClient::new(project, config(), None).sign_input(wallet_request, |request| {
+                calls.set(calls.get() + 1);
+                assert_eq!(request.payload, vec![1]);
+                assert_eq!(request.user_id, (count == 2).then_some(vec![1]));
+                Ok(vec![2])
+            }),
+        ];
+        for result in results {
+            if count > 0 {
+                assert_eq!(result.unwrap(), "03");
+            } else {
+                assert!(result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("invalid signing request arguments"));
+            }
+        }
+        assert_eq!(calls.get(), if count > 0 { 2 } else { 0 });
+    }
+}
+
+#[test]
+fn selector_presence() {
+    let config = || Config {
+        python: env::var_os("SCRIPT_LAB_SDK_PYTHON")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("python3")),
+        bridge: env::var_os("SCRIPT_LAB_SDK_SELECTOR_BRIDGE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/selector_bridge.py")
+            }),
+    };
+    let project = "p2pk-p2pkh-baseline";
+    let wallet = WalletClient::new(project, config(), None);
+    let deferred = WalletClient::new("p2pkh-r1-deferred", config(), None);
+    let lock = |value_sats| LockRequest {
+        public_key: Some("01".into()),
+        value_sats,
+        ..Default::default()
+    };
+    let recognize = |script: &str, public_key, value_sats| RecognizeRequest {
+        script: script.into(),
+        public_key,
+        value_sats,
+    };
+    assert_eq!(wallet.create_lock(lock(None)).unwrap(), "51");
+    assert!(wallet
+        .recognize(recognize("51", None, None))
+        .unwrap()
+        .is_some());
+    assert_eq!(deferred.create_lock(lock(Some("0".into()))).unwrap(), "52");
+    assert!(deferred
+        .recognize(recognize("52", Some("01".into()), Some("0".into())))
+        .unwrap()
+        .is_some());
+
+    for (error, field) in [
+        (
+            WalletClient::new(project, config(), Some(String::new()))
+                .create_lock(lock(None))
+                .unwrap_err(),
+            "template",
+        ),
+        (
+            wallet
+                .recognize(recognize("51", Some(String::new()), None))
+                .unwrap_err(),
+            "publicKey",
+        ),
+        (
+            wallet.create_lock(lock(Some(String::new()))).unwrap_err(),
+            "valueSats",
+        ),
+        (
+            LocalClient::new(project, config())
+                .lock("01", Some(""))
+                .unwrap_err(),
+            "profile",
+        ),
+    ] {
+        assert!(error
+            .to_string()
+            .contains(&format!("{field} must be a nonempty string")));
+    }
+}
