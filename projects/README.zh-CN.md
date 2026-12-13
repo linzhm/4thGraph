@@ -34,6 +34,8 @@
 
 ### 验证器验收与预算
 
+每种声明支持的方案都要用原生证明验证预期公开声明，完成多组独立证明与声明的互通、标准 project-contract ABI v1 组装和完整证明的 Script 验证。还须取得正确链规则下 BSV Node 正常执行、已有可花费前序输出时的默认入池和入块证据，并对支持的路径做同基线 Pass 回归。逐项记录通过、失败、未实现、受阻（注明原因）或未测。[完整验收与节点预算（#450）](https://github.com/linzhm/4thGraph/issues/450)
+
 - 在项目复验说明中固定出证器、参数配置、验证密钥或程序标识，以及公开输入编码。用 4thGraph 现有入口覆盖两组独立有效声明、证明与另一组声明交叉错配、编码往返与见证组装，以及适用的输入和身份边界。分别记录宿主或 SDK 验证、局部或完整离线 Script 回放。优先补齐测试缺项。
 - 对完整 Script 候选，分别记录节点脚本执行、默认入池和入块。注明节点版本、提交路径和实际策略、真实前序输出和交易的适用时代、锁与解锁脚本及交易序列化字节数、峰值栈、重复耗时和测量方法、`IsStandardTx` 与 `AreInputsStandard` 证据，以及实际优先级和预算。缺少证据标为未知。默认 `verifyscript` 时限用于诊断。局部 Script 的成本只对应实测阶段。
 - 补齐测试缺项后，最终提交须按同一基线与夹具比较多轮优化，分别测单项和组合，记录体积、栈、耗时及无收益的试验。[测试设计与 BSV 节点预算（#450）](https://github.com/linzhm/4thGraph/issues/450)
@@ -42,16 +44,16 @@
 
 ### 验证器开发进度
 
-Goldilocks 和 Halo2 是首批默认入池实测候选。六条草稿均待验证有可花费前序输出时的默认入池与入块。[通用证明验证器（#444）](https://github.com/linzhm/4thGraph/issues/444)
+下表的回执记录各路线已达到的离线阶段。六条草稿均待验证有可花费前序输出时的 BSV Node 正常执行、默认入池与入块，Goldilocks 和 Halo2 是首批节点实测候选。[通用证明验证器（#444）](https://github.com/linzhm/4thGraph/issues/444)
 
-| 方案 | 夹具前序输出创出时代 | 离线证据与范围 |
-| --- | --- | --- |
-| BLS12-381 Groth16 | Chronicle | **完整离线 Script**。两份四输入归档证明经 ABI v1 WASM 组装后通过回放。[回放回执](https://github.com/linzhm/4thGraph/blob/6979cecc0f35d4982ddaac09bf8bebc506941504/projects/groth16-bls12-381/versions/four-input-v1-shared-replay.json) · [跟踪 #166](https://github.com/linzhm/4thGraph/issues/166) · [草稿 #454](https://github.com/linzhm/4thGraph/pull/454) |
-| Plonky3 / Goldilocks FRI | Genesis | **完整离线 Script**。有界累加 AIR 的两条声明通过 ABI v1 组装。两笔匹配花费通过回放，两笔互换见证的花费均被拒绝。[回放记录](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.zh-CN.md#共用验证器夹具) · [跟踪 #449](https://github.com/linzhm/4thGraph/issues/449) · [草稿 #452](https://github.com/linzhm/4thGraph/pull/452) |
-| Stwo / M31 Circle STARK | Genesis | **宿主验证与局部离线 Script**。固定平方 AIR 的 Script 检查 PCS 开封及 Circle、line FRI 挑战。构建器预先确定 AIR/OODS 和部分转录状态。[回放回执](https://github.com/linzhm/4thGraph/blob/9dbd7008b917ba56b89d3b4d8504275dac650043/projects/stwo-circle-fri/versions/v0.5.0/shared-replay.json) · [跟踪 #445](https://github.com/linzhm/4thGraph/issues/445) · [草稿 #456](https://github.com/linzhm/4thGraph/pull/456) |
-| Halo2 / Pasta IPA | Genesis 与 Chronicle | **完整离线 Script**。固定 Pallas IPA 配置覆盖两个公开值。[回放回执](https://github.com/linzhm/4thGraph/blob/44a5d5f7293ed40a13774de494cac9304601bfbc/projects/halo2-pasta-ipa/versions/unreleased-shared-replay.json) · [跟踪 #448](https://github.com/linzhm/4thGraph/issues/448) · [草稿 #455](https://github.com/linzhm/4thGraph/pull/455) |
-| RISC Zero 原生 STARK 收据 | Genesis | **宿主验证与局部离线 Script**。两份简洁收据通过宿主验证，Script 覆盖声明绑定至首次 Fiat–Shamir 挑战。[回放回执](https://github.com/linzhm/4thGraph/blob/ff96531b9af16583f5031d8c6c5fbb43fe1fe175/projects/risc0-succinct-receipt/versions/v0.1.0/shared-fixture-replay.json) · [跟踪 #446](https://github.com/linzhm/4thGraph/issues/446) · [草稿 #453](https://github.com/linzhm/4thGraph/pull/453) |
-| SP1 Core STARK 收据 | Genesis | **宿主验证与局部离线 Script**。两份原生 Core 收据通过宿主验证，Script 覆盖公开声明及截至商多项式挑战 `alpha` 的转录。[回放回执](https://github.com/linzhm/4thGraph/blob/331c8eb02bdca008fb2b90e84a7cb158d15931cc/projects/sp1-core-verifier/versions/v0.4.0/shared-replay.json) · [跟踪 #447](https://github.com/linzhm/4thGraph/issues/447) · [草稿 #457](https://github.com/linzhm/4thGraph/pull/457) |
+| 方案 | 夹具前序输出创出时代 | 离线证据与范围 | 待完成的验收 |
+| --- | --- | --- | --- |
+| BLS12-381 Groth16 | Chronicle | **完整离线 Script**。两份四输入归档证明经 ABI v1 WASM 组装后通过回放。[回放回执](https://github.com/linzhm/4thGraph/blob/6979cecc0f35d4982ddaac09bf8bebc506941504/projects/groth16-bls12-381/versions/four-input-v1-shared-replay.json) · [跟踪 #166](https://github.com/linzhm/4thGraph/issues/166) · [草稿 #454](https://github.com/linzhm/4thGraph/pull/454) | 新出证与互通缺少与固定验证密钥匹配的出证产物。五输入 WASM 路径另待验证。 |
+| Plonky3 / Goldilocks FRI | Genesis | **完整离线 Script**。有界累加 AIR 的两条声明通过 ABI v1 组装。两笔匹配花费通过回放，两笔互换见证的花费均被拒绝。[回放记录](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.zh-CN.md#共用验证器夹具) · [跟踪 #449](https://github.com/linzhm/4thGraph/issues/449) · [草稿 #452](https://github.com/linzhm/4thGraph/pull/452) | 节点实测缺少 Genesis 时代的可花费前序输出。显式时代 Script 诊断超时，空链提交止于缺输入。 |
+| Stwo / M31 Circle STARK | Genesis | **宿主验证与局部离线 Script**。固定平方 AIR 的 Script 检查 PCS 开封及 Circle、line FRI 挑战。构建器预先确定 AIR/OODS 和部分转录状态。[回放回执](https://github.com/linzhm/4thGraph/blob/9dbd7008b917ba56b89d3b4d8504275dac650043/projects/stwo-circle-fri/versions/v0.5.0/shared-replay.json) · [跟踪 #445](https://github.com/linzhm/4thGraph/issues/445) · [草稿 #456](https://github.com/linzhm/4thGraph/pull/456) | 完整运行时 AIR/OODS、转录检查、查询采样与 PCS 批处理仍待实现。标准 ABI 证据待补。 |
+| Halo2 / Pasta IPA | Genesis 与 Chronicle | **完整离线 Script**。固定 Pallas IPA 配置覆盖两个公开值。[回放回执](https://github.com/linzhm/4thGraph/blob/44a5d5f7293ed40a13774de494cac9304601bfbc/projects/halo2-pasta-ipa/versions/unreleased-shared-replay.json) · [跟踪 #448](https://github.com/linzhm/4thGraph/issues/448) · [草稿 #455](https://github.com/linzhm/4thGraph/pull/455) | 当前为原始 Script 路径，标准 ABI v1 集成依赖 #205，已有可花费前序输出的节点测试仍待进行。 |
+| RISC Zero 原生 STARK 收据 | Genesis | **宿主验证与局部离线 Script**。两份简洁收据通过宿主验证，Script 覆盖声明绑定至首次 Fiat–Shamir 挑战。[回放回执](https://github.com/linzhm/4thGraph/blob/ff96531b9af16583f5031d8c6c5fbb43fe1fe175/projects/risc0-succinct-receipt/versions/v0.1.0/shared-fixture-replay.json) · [跟踪 #446](https://github.com/linzhm/4thGraph/issues/446) · [草稿 #453](https://github.com/linzhm/4thGraph/pull/453) | Script 尚缺递归控制包含关系、后续挑战采样、证明开封、AIR 与 FRI。完整 ABI v1 组装待完成。 |
+| SP1 Core STARK 收据 | Genesis | **宿主验证与局部离线 Script**。两份原生 Core 收据通过宿主验证，Script 覆盖公开声明及截至商多项式挑战 `alpha` 的转录。[回放回执](https://github.com/linzhm/4thGraph/blob/331c8eb02bdca008fb2b90e84a7cb158d15931cc/projects/sp1-core-verifier/versions/v0.4.0/shared-replay.json) · [跟踪 #447](https://github.com/linzhm/4thGraph/issues/447) · [草稿 #457](https://github.com/linzhm/4thGraph/pull/457) | Script 尚缺商承诺与 `zeta`、AIR、经认证的开封及查表和全局内存检查。标准 ABI v1 证据待补。 |
 
 ## 付款与签名方案
 
