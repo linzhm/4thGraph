@@ -1,0 +1,49 @@
+{
+  "profile": "stwo-2.3.0-blake2s-circle-square-air-log2-v1",
+  "engine": "4thGraph development Script evaluator",
+  "scope": "fixed square AIR transcript and OODS at build, PCS/FRI at execution",
+  "query": 6,
+  "air_quotient": [
+    110541396,
+    1240859075,
+    1106882637,
+    526338461
+  ],
+  "fri_answer": [
+    1475465435,
+    2019520417,
+    1902048753,
+    888244835
+  ],
+  "lock_bytes": 291730,
+  "lock_sha256": "a2ba9d2ddbb9e461e5c65f6ec25ee7183d40ee1dfdcf01a0e41b0e244fa71fb1",
+  "packet_bytes": 360,
+  "unlock_bytes": 363,
+  "unlock_sha256": "2c8c5240c6b5f05f83b6236c2e966b9f2c900a08e32e9c690ed6a4a4a66c17ea",
+  "verdicts": {
+    "valid": true,
+    "changed_trace_value": false,
+    "changed_trace_path": false,
+    "changed_composition_value": false,
+    "changed_composition_path": false,
+    "noncanonical_composition_limb": false,
+    "truncated_composition_opening": false
+  },
+  "chain_gang": {
+    "engine": {
+      "name": "chain-gang",
+      "version": "0.13.2",
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+    },
+    "scope": "standalone Script, without a transaction",
+    "verdicts": {
+      "valid": true,
+      "changed_trace_value": false,
+      "changed_trace_path": false,
+      "changed_composition_value": false,
+      "changed_composition_path": false,
+      "noncanonical_composition_limb": false,
+      "truncated_composition_opening": false
+    }
+  }
+}

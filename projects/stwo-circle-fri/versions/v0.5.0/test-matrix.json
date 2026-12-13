@@ -1,0 +1,170 @@
+{
+  "profile": "stwo-2.3.0-blake2s-circle-square-air-log2-v1",
+  "nominal_fri_bits": 1,
+  "fixtures": {
+    "square_air": {
+      "fixture_sha256": "0e2c46bad61c9a270f4bc7bb75c2092f7d7f0c79d2624a30294298d84404c5b7",
+      "native_generation_and_verifier": {
+        "status": "passed",
+        "sha256": "0e2c46bad61c9a270f4bc7bb75c2092f7d7f0c79d2624a30294298d84404c5b7",
+        "native_library": "stwo 2.3.0"
+      },
+      "native_reference_comparison": {
+        "status": "passed",
+        "query": 6,
+        "fri_answer": [
+          1475465435,
+          2019520417,
+          1902048753,
+          888244835
+        ]
+      },
+      "circle_and_line_runtime_draws": {
+        "status": "passed",
+        "circle_alpha": [
+          398391209,
+          2083465024,
+          330732430,
+          1976235846
+        ],
+        "line_alpha": [
+          392847332,
+          530690189,
+          1014798467,
+          358020017
+        ],
+        "verdicts": {
+          "valid": true,
+          "changed_line_root_input": false
+        }
+      },
+      "public_forth_build_and_script_replay": {
+        "status": "passed",
+        "bytes": 361590,
+        "sha256": "f6ecc1fec8f7d06e5fae73b3d67fc4ac8bce671024733ed9cbd082e44a82dffc",
+        "verdicts": {
+          "valid": true,
+          "changed_trace_value": false,
+          "changed_trace_path": false,
+          "changed_composition_value": false,
+          "changed_composition_path": false,
+          "noncanonical_composition_limb": false,
+          "truncated_composition_opening": false,
+          "changed_circle_value": false,
+          "changed_circle_path": false,
+          "changed_line_value": false,
+          "changed_line_path": false,
+          "other_valid_proof_opening": false
+        }
+      },
+      "chain_gang": {
+        "status": "passed",
+        "engine": {
+          "name": "chain-gang",
+          "version": "0.13.2",
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+        },
+        "scope": "standalone Script, without a transaction",
+        "verdicts": {
+          "valid": true,
+          "changed_trace_value": false,
+          "changed_trace_path": false,
+          "changed_composition_value": false,
+          "changed_composition_path": false,
+          "noncanonical_composition_limb": false,
+          "truncated_composition_opening": false,
+          "changed_circle_value": false,
+          "changed_circle_path": false,
+          "changed_line_value": false,
+          "changed_line_path": false,
+          "other_valid_proof_opening": false
+        }
+      }
+    },
+    "alternate_square_air": {
+      "fixture_sha256": "9d4a5bdf7b076c9422845ad6c0aa03e66c1610d2bb54bed0c483dc1f818b577f",
+      "native_generation_and_verifier": {
+        "status": "passed",
+        "sha256": "9d4a5bdf7b076c9422845ad6c0aa03e66c1610d2bb54bed0c483dc1f818b577f",
+        "native_library": "stwo 2.3.0"
+      },
+      "native_reference_comparison": {
+        "status": "passed",
+        "query": 4,
+        "fri_answer": [
+          532914427,
+          1543161211,
+          796710799,
+          627029535
+        ]
+      },
+      "circle_and_line_runtime_draws": {
+        "status": "passed",
+        "circle_alpha": [
+          420024090,
+          1671808063,
+          313703901,
+          1102444879
+        ],
+        "line_alpha": [
+          1467364107,
+          697388808,
+          1798748837,
+          1844222452
+        ],
+        "verdicts": {
+          "valid": true,
+          "changed_line_root_input": false
+        }
+      },
+      "public_forth_build_and_script_replay": {
+        "status": "passed",
+        "bytes": 361587,
+        "sha256": "99a1e6b591a77c11f0b1fe4951729ace033c4031aa5e6c6a6d070748045cf285",
+        "verdicts": {
+          "valid": true,
+          "changed_trace_value": false,
+          "changed_trace_path": false,
+          "changed_composition_value": false,
+          "changed_composition_path": false,
+          "noncanonical_composition_limb": false,
+          "truncated_composition_opening": false,
+          "changed_circle_value": false,
+          "changed_circle_path": false,
+          "changed_line_value": false,
+          "changed_line_path": false,
+          "other_valid_proof_opening": false
+        }
+      },
+      "chain_gang": {
+        "status": "passed",
+        "engine": {
+          "name": "chain-gang",
+          "version": "0.13.2",
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+        },
+        "scope": "standalone Script, without a transaction",
+        "verdicts": {
+          "valid": true,
+          "changed_trace_value": false,
+          "changed_trace_path": false,
+          "changed_composition_value": false,
+          "changed_composition_path": false,
+          "noncanonical_composition_limb": false,
+          "truncated_composition_opening": false,
+          "changed_circle_value": false,
+          "changed_circle_path": false,
+          "changed_line_value": false,
+          "changed_line_path": false,
+          "other_valid_proof_opening": false
+        }
+      }
+    }
+  },
+  "outside_supported_runtime": {
+    "general_air_and_runtime_oods": "unsupported",
+    "runtime_query_sampling_and_pcs_batching": "unsupported",
+    "production_security_parameters": "unsupported",
+    "node_and_regtest": "not_run"
+  }
+}

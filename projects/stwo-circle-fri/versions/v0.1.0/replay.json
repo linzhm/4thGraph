@@ -1,0 +1,47 @@
+{
+  "profile": "stwo-2.3.0-blake2s-circle-fri-log2-v1",
+  "engine": "4thGraph development Script evaluator",
+  "scope": "Stwo FRI decommitment for a fixed public transcript and query value",
+  "lock_bytes": 151486,
+  "lock_sha256": "a4a385047f91ddd1c131219a60dc529ea4c657aad207f3e0bea4395bc8c103df",
+  "packet_bytes": 128,
+  "unlock_bytes": 130,
+  "unlock_sha256": "c4a08cd5efd5e17cef5b4bfe78074e3b6258d85c1ba3aefc2548f554aea508b1",
+  "verdicts": {
+    "valid": true,
+    "changed_circle_value": false,
+    "changed_circle_path": false,
+    "changed_line_value": false,
+    "changed_line_path": false,
+    "noncanonical_circle_limb": false,
+    "noncanonical_line_limb": false,
+    "truncated": false,
+    "trailing_byte": false,
+    "extra_stack_item": false
+  },
+  "chain_gang": {
+    "engine": {
+      "name": "chain-gang",
+      "version": "0.13.2",
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+    },
+    "scope": "input-scripts-at-supplied-heights",
+    "spend_height": 4,
+    "activation_height": 10,
+    "utxo_heights": [
+      3
+    ],
+    "verdicts": {
+      "valid": "accepted",
+      "changed_circle_value": "rejected",
+      "changed_circle_path": "rejected",
+      "changed_line_value": "rejected",
+      "changed_line_path": "rejected",
+      "noncanonical_circle_limb": "rejected",
+      "noncanonical_line_limb": "rejected",
+      "truncated": "rejected",
+      "trailing_byte": "rejected",
+      "extra_stack_item": "rejected"
+    }
+  }
+}

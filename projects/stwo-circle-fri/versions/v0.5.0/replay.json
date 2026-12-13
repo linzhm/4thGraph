@@ -1,0 +1,45 @@
+{
+  "profile": "stwo-2.3.0-blake2s-circle-square-air-log2-v1",
+  "engine": "4thGraph development Script evaluator",
+  "scope": "Circle and line fold challenges at Script execution, remaining transcript at build",
+  "prefix_digest": "1dd0b0b963b335f2fb7beb311d4c13fe1aac04da4ef087f0debc8880f63bcca8",
+  "circle_digest": "292556c1daefd939e1af2176132dd1230ea801e821b003b227e1e6a3a7c69edf",
+  "draw_counter": 0,
+  "native_circle_alpha": [
+    398391209,
+    2083465024,
+    330732430,
+    1976235846
+  ],
+  "lock_bytes": 361590,
+  "baseline_lock_bytes": 326646,
+  "lock_delta_bytes": 34944,
+  "lock_sha256": "f6ecc1fec8f7d06e5fae73b3d67fc4ac8bce671024733ed9cbd082e44a82dffc",
+  "packet_bytes": 360,
+  "unlock_bytes": 363,
+  "unlock_sha256": "2c8c5240c6b5f05f83b6236c2e966b9f2c900a08e32e9c690ed6a4a4a66c17ea",
+  "verdicts": {
+    "valid": true,
+    "changed_line_opening": false
+  },
+  "baseline_version": "0.4.0",
+  "line_digest": "8d6f45cb64a597b651ba9cb6ac0ff8717fa2c4c915fba91d184aa05dc34ffdaa",
+  "native_line_alpha": [
+    392847332,
+    530690189,
+    1014798467,
+    358020017
+  ],
+  "chain_gang": {
+    "engine": {
+      "name": "chain-gang",
+      "version": "0.13.2",
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+    },
+    "scope": "standalone Script, without a transaction",
+    "verdicts": {
+      "valid": true,
+      "changed_line_opening": false
+    }
+  }
+}

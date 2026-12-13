@@ -1,0 +1,16 @@
+{
+  "version": "0.4.0",
+  "previous": "0.3.0",
+  "artifacts": [],
+  "fixtures": [],
+  "evidence": [
+    "replay.json"
+  ],
+  "shared_data": [
+    "versions/v0.3.0/fixture.json",
+    "versions/v0.3.0/unlock.bin"
+  ],
+  "integration": "docs/runtime-circle.en.md",
+  "build": "mkdir -p workspace/stwo-445 && PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify_runtime_circle.py generate --output workspace/stwo-445/runtime-circle.fth && PYTHONPATH=src:. python3 -m fourthgraph.cli script-build workspace/stwo-445/runtime-circle.fth --entry stwo-air-circle-challenge-lock --output workspace/stwo-445/runtime-circle-lock.bin",
+  "verify": "PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify_runtime_circle.py check"
+}

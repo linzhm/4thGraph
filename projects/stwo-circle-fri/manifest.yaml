@@ -1,0 +1,70 @@
+$schema: ../template/manifest.schema.json
+schema_version: 1
+title:
+  en: Stwo Circle FRI verifier
+  zh-CN: Stwo Circle FRI 验证器
+summary:
+  en: Replay a fixed Stwo 2.3.0 square AIR profile with native PCS openings and Circle FRI checks in BSV Script.
+  zh-CN: 在 BSV Script 中复放固定的 Stwo 2.3.0 平方关系 AIR 实验，检查原生 PCS 开封和 Circle FRI。
+entry_points:
+  - name: stwo-fri-lock
+    description:
+      en: Compile the selected v0.1.0 FRI-only baseline.
+      zh-CN: 编译已选定的 v0.1.0 FRI 基线。
+  - name: stwo-pcs-fri-lock
+    description:
+      en: Compile the fixed PCS-to-FRI Forth source with `4thgraph script-build`.
+      zh-CN: 用 `4thgraph script-build` 编译固定参数的 PCS-to-FRI Forth。
+  - name: reference/verify_pcs.py
+    description:
+      en: Generate Forth and a push-only witness, or replay the archived PCS fixture offline.
+      zh-CN: 生成 Forth 和仅推送见证，或离线复放 PCS 归档夹具。
+  - name: stwo-air-fri-lock
+    description:
+      en: Compile the experimental square AIR statement after checking its native transcript and OODS relation.
+      zh-CN: 检查原生 transcript 与 OODS 关系后，编译平方关系 AIR 实验声明。
+  - name: stwo-air-circle-challenge-lock
+    description:
+      en: Compile the square AIR candidate with the Circle fold challenge drawn at Script runtime.
+      zh-CN: 编译在 Script 运行时抽取 Circle 折叠挑战的平方关系 AIR 候选锁。
+  - name: stwo-air-fri-challenges-lock
+    description:
+      en: Compile the candidate with both FRI fold challenges drawn in Script.
+      zh-CN: 编译在 Script 中抽取两轮 FRI 折叠挑战的候选锁。
+setup:
+  en:
+    - Use Python 3.11 or later from the repository root. Independent Script replay uses the pinned binding in `tools/requirements-chronicle.txt`.
+  zh-CN:
+    - 从仓库根目录使用 Python 3.11 或更新版本。独立 Script 复验使用 `tools/requirements-chronicle.txt` 中固定版本的绑定。
+sections:
+  algorithm:
+    en:
+      - Script authenticates four M31 values in the PCS tree, computes the opening quotient over QM31, and authenticates and folds the native FRI layers. [PCS binding and encoding](docs/pcs.en.md) · [FRI-only baseline](docs/spec.en.md)
+    zh-CN:
+      - Script 验证 PCS 树中的四个 M31 开封值，在 QM31 上求商，并验证和折叠原生 FRI 层。[PCS 绑定与编码](docs/pcs.zh-CN.md) · [FRI 基线](docs/spec.zh-CN.md)
+  reproduction:
+    en:
+      - The fixed-profile matrix covers two native proofs, five reproducible lock identities and independent offline Script controls. [Test matrix](docs/test-matrix.en.md)
+      - The experiments use a nominal one-bit profile. Script checks authenticate openings and verify FRI folds for a fixed statement. AIR/OODS and parts of the transcript are specialized at build time. [Verification boundary](docs/runtime-line.en.md)
+      - Version records pin the generated lock's size and SHA-256. The project tests rebuild each lock and compare those values. [Version catalog](versions/index.json)
+      - The feasibility note separates one-time transcript costs from per-query paths and measures a fused-addition trial. [Direct Script byte budget](docs/feasibility.en.md)
+      - The v0.5.0 candidate adds the runtime line draw after the Circle draw with the same native AIR fixture. [Runtime boundary and measurements](docs/runtime-line.en.md)
+      - The v0.4.0 candidate moves the Circle fold challenge into Script and reuses the square AIR's native proof and unlock. [Runtime task and measurements](docs/runtime-circle.en.md)
+      - The v0.3.0 experiment checks a neutral Stwo AIR transcript at build time and authenticates both trace and composition openings in Script. [Square AIR experiment](docs/air.en.md) · [Replay record](versions/v0.3.0/replay.json)
+      - The v0.2.0 PCS experiment has its own build and replay commands. [Experimental version manifest](versions/v0.2.0/manifest.json)
+      - Pinned Stwo accepted the native proof. The local evaluator and chain-gang both accepted the PCS fixture and rejected nine opening controls. [Native regeneration and replay](docs/pcs.en.md#reproduce) · [Replay record](versions/v0.2.0/replay.json)
+    zh-CN:
+      - 固定参数矩阵覆盖两份原生证明、五版可复建锁及独立离线 Script 对照。[测试矩阵](docs/test-matrix.zh-CN.md)
+      - 实验使用名义 1 bit 的参数。Script 对固定声明检查认证开封和 FRI 折叠。AIR/OODS 及部分 transcript 在构建期专用化。[验证边界](docs/runtime-line.zh-CN.md)
+      - 版本记录固定生成锁的字节数和 SHA-256，项目测试逐一复建并与记录对照。[版本目录](versions/index.json)
+      - 选型说明拆分固定 transcript 和逐查询路径成本，并实测合并加法的等价试验。[Script 字节预算](docs/feasibility.zh-CN.md)
+      - v0.5.0 候选沿用同一份原生 AIR 夹具，在运行时 Circle 抽样之后增加 line 抽样。[运行时范围与实测](docs/runtime-line.zh-CN.md)
+      - v0.4.0 候选在 Script 运行时推导 Circle 折叠挑战，并复用平方关系 AIR 的原生证明和解锁脚本。[运行时范围与实测](docs/runtime-circle.zh-CN.md)
+      - v0.3.0 在构建时检查中立 AIR 的 transcript，并在 Script 中认证 trace 与 composition 开封。[平方关系 AIR 实验](docs/air.zh-CN.md) · [复放记录](versions/v0.3.0/replay.json)
+      - v0.2.0 PCS 实验有独立的构建和复验命令。[实验版本清单](versions/v0.2.0/manifest.json)
+      - 固定版本 Stwo 接受原生证明。本地求值器与 chain-gang 均接受 PCS 夹具，并拒绝九项开封对照。[原生再生成与复验](docs/pcs.zh-CN.md#reproduce) · [复放记录](versions/v0.2.0/replay.json)
+  script_sizes:
+    en:
+      - The v0.2.0 lock is **221,111 B** and the push-only unlock is **242 B**, including a 240 B packet. [Measurements](versions/v0.2.0/replay.json)
+    zh-CN:
+      - v0.2.0 锁定脚本为 **221,111 B**，仅推送解锁脚本为 **242 B**，其中载荷为 240 B。[实测](versions/v0.2.0/replay.json)

@@ -1,0 +1,49 @@
+{
+  "profile": "stwo-2.3.0-blake2s-circle-pcs-log2-v1",
+  "engine": "4thGraph development Script evaluator",
+  "scope": "fixed Stwo PCS opening to FRI decommitment",
+  "query": 7,
+  "fri_answer": [
+    139444656,
+    522603222,
+    313073292,
+    478800828
+  ],
+  "lock_bytes": 221111,
+  "lock_sha256": "83d263b9bafe684c692ba0b0ef1bedfe800162d285ee99b915cd8adbc523befe",
+  "packet_bytes": 240,
+  "unlock_bytes": 242,
+  "unlock_sha256": "0b2e4926b3008ee0c0bb614c8041d707f47b4197f9e2aa367c2bb98af319f260",
+  "verdicts": {
+    "valid": true,
+    "changed_pcs_column_0": false,
+    "changed_pcs_column_1": false,
+    "changed_pcs_column_2": false,
+    "changed_pcs_column_3": false,
+    "changed_pcs_sibling_0": false,
+    "changed_pcs_sibling_1": false,
+    "changed_pcs_sibling_2": false,
+    "noncanonical_pcs_limb": false,
+    "truncated_pcs_opening": false
+  },
+  "chain_gang": {
+    "engine": {
+      "name": "chain-gang",
+      "version": "0.13.2",
+      "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+    },
+    "scope": "standalone Script, without a transaction",
+    "verdicts": {
+      "valid": true,
+      "changed_pcs_column_0": false,
+      "changed_pcs_column_1": false,
+      "changed_pcs_column_2": false,
+      "changed_pcs_column_3": false,
+      "changed_pcs_sibling_0": false,
+      "changed_pcs_sibling_1": false,
+      "changed_pcs_sibling_2": false,
+      "noncanonical_pcs_limb": false,
+      "truncated_pcs_opening": false
+    }
+  }
+}

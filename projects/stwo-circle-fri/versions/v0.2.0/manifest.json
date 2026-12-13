@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "previous": "0.1.0",
+  "artifacts": ["unlock.bin"],
+  "fixtures": [
+    "fixture.json"
+  ],
+  "evidence": [
+    "replay.json"
+  ],
+  "integration": "docs/pcs.en.md",
+  "build": "mkdir -p workspace/stwo-445 && PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify_pcs.py generate --output workspace/stwo-445/pcs.fth --unlock-output workspace/stwo-445/pcs-unlock.bin && PYTHONPATH=src:. python3 -m fourthgraph.cli script-build workspace/stwo-445/pcs.fth --entry stwo-pcs-fri-lock --output workspace/stwo-445/pcs-lock.bin",
+  "verify": "PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify_pcs.py check"
+}

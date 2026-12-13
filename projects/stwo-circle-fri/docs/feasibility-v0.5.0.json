@@ -1,0 +1,87 @@
+{
+  "profile": "stwo-2.3.0-blake2s-circle-square-air-log2-v1",
+  "nominal_fri_bits": 1,
+  "stages": [
+    {
+      "stage": "opening_and_folds",
+      "archived_bytes": 291730,
+      "trial_bytes": 260987,
+      "trial_sha256": "6fd2a4d97a0c0b7a879f18269413b3296b03009956e2ef8ea63404a088726d26",
+      "fused_additions": 2020,
+      "hash_messages_by_input_bytes": {
+        "8": 1,
+        "16": 4,
+        "32": 1,
+        "64": 11
+      }
+    },
+    {
+      "stage": "with_circle_draw",
+      "archived_bytes": 326646,
+      "trial_bytes": 291971,
+      "trial_sha256": "526c91b29e4417c0a41eddf1e21f0469a71552e46a7b81313b448a525c7d3a8f",
+      "fused_additions": 2280,
+      "hash_messages_by_input_bytes": {
+        "8": 1,
+        "16": 4,
+        "32": 1,
+        "37": 1,
+        "64": 12
+      }
+    },
+    {
+      "stage": "with_both_draws",
+      "archived_bytes": 361590,
+      "trial_bytes": 322969,
+      "trial_sha256": "1a740f0c00dd773f0b88e6fead6802f18e05e2b160c5985dce891c6dfedb63a4",
+      "fused_additions": 2540,
+      "hash_messages_by_input_bytes": {
+        "8": 1,
+        "16": 4,
+        "32": 1,
+        "37": 2,
+        "64": 13
+      }
+    }
+  ],
+  "packet_bytes": 360,
+  "unlock_bytes": 363,
+  "boundary_vector": {
+    "valid": true,
+    "changed_word": false
+  },
+  "archived_verdicts": {
+    "valid": true,
+    "changed_line_opening": false
+  },
+  "trial_verdicts": {
+    "valid": true,
+    "changed_line_opening": false
+  },
+  "chain_gang": {
+    "archived": {
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "scope": "standalone Script, without a transaction",
+      "verdicts": {
+        "valid": true,
+        "changed_line_opening": false
+      }
+    },
+    "trial": {
+      "engine": {
+        "name": "chain-gang",
+        "version": "0.13.2",
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+      },
+      "scope": "standalone Script, without a transaction",
+      "verdicts": {
+        "valid": true,
+        "changed_line_opening": false
+      }
+    }
+  }
+}

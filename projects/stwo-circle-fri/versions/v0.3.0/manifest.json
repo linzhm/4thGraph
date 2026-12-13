@@ -1,0 +1,14 @@
+{
+  "version": "0.3.0",
+  "previous": "0.2.0",
+  "artifacts": ["unlock.bin"],
+  "fixtures": [
+    "fixture.json"
+  ],
+  "evidence": [
+    "replay.json"
+  ],
+  "integration": "docs/air.en.md",
+  "build": "mkdir -p workspace/stwo-445 && PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify_air.py generate --output workspace/stwo-445/air.fth --unlock-output workspace/stwo-445/air-unlock.bin && PYTHONPATH=src:. python3 -m fourthgraph.cli script-build workspace/stwo-445/air.fth --entry stwo-air-fri-lock --output workspace/stwo-445/air-lock.bin",
+  "verify": "PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify_air.py check"
+}

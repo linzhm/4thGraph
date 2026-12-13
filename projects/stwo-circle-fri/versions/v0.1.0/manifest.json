@@ -1,0 +1,10 @@
+{
+  "version": "0.1.0",
+  "previous": null,
+  "artifacts": ["unlock.bin"],
+  "fixtures": ["fixture.json"],
+  "evidence": ["replay.json"],
+  "integration": "docs/spec.en.md",
+  "build": "mkdir -p workspace/stwo-445 && PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify.py generate --output workspace/stwo-445/verifier.fth --unlock-output workspace/stwo-445/unlock.bin && PYTHONPATH=src:. python3 -m fourthgraph.cli script-build workspace/stwo-445/verifier.fth --entry stwo-fri-lock --output workspace/stwo-445/lock.bin",
+  "verify": "PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/verify.py check"
+}
