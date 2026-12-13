@@ -22,6 +22,8 @@ Compile and verify a public counter transition with direct Script or a proof bac
 
 The [workflow planner](../../docs/design/README.md#build-select-and-replay) compares layouts and per-stage backends. The [private-witness variant](workflow-private.fth) requires zero knowledge for its terminal stage.
 
+[CPN layout comparison](docs/cpn-layout-comparison.md) replays fused and handoff with the same workflow and inputs, both offline and on isolated regtest.
+
 ## Reproduce the checks
 
 Run the release commands from the repository root with Python 3.11 or later. The funded replay uses the pinned Chronicle binding and an isolated node. [Regtest infrastructure](../../docs/infrastructure.md)

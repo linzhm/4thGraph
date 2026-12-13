@@ -1,0 +1,411 @@
+{
+  "scope": "local BSV regtest, selected view already available, BRC-24 HTTP bodies",
+  "identity": {
+    "code": "521fa5101c9d844fff4287f06dbbff4211324be9",
+    "report": {
+      "node": "Bitcoin SV version v1.2.3",
+      "cases": [
+        {
+          "label": "cold",
+          "status": "record",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "route",
+              "origin": "https://old.yns.test",
+              "request_bytes": 172,
+              "response_bytes": 139840,
+              "outputs": 1
+            },
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 208,
+              "response_bytes": 8457,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "known_authority",
+          "status": "record",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "AAAA",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 211,
+              "response_bytes": 8473,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "existing_name",
+          "status": "nodata",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "CNAME",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 212,
+              "response_bytes": 8457,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "empty_nonterminal",
+          "status": "nodata",
+          "height": 114,
+          "name": "branch.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 211,
+              "response_bytes": 8676,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "absent_in_child",
+          "status": "nxdomain",
+          "height": 114,
+          "name": "missing.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 212,
+              "response_bytes": 8429,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "alias_only",
+          "status": "cname",
+          "height": 114,
+          "name": "alias.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 210,
+              "response_bytes": 8270,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "unsupported_type",
+          "status": "unsupported",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "ANY",
+          "exchanges": []
+        },
+        {
+          "label": "legacy",
+          "status": "record",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 204,
+              "response_bytes": 7135,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "missing_dns_material",
+          "status": "evidence_unavailable",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "route",
+              "origin": "https://old.yns.test",
+              "request_bytes": 172,
+              "response_bytes": 139840,
+              "outputs": 1
+            },
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 208,
+              "response_bytes": 7,
+              "outputs": 0
+            }
+          ]
+        },
+        {
+          "label": "provider_fallback",
+          "status": "record",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "route",
+              "origin": "https://old.yns.test",
+              "request_bytes": 172,
+              "response_bytes": 139840,
+              "outputs": 1
+            },
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 208,
+              "response_bytes": 7,
+              "outputs": 0
+            },
+            {
+              "operation": "dns_record",
+              "origin": "https://new.yns.test",
+              "request_bytes": 208,
+              "response_bytes": 8457,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "signed_policy",
+          "status": "unsupported",
+          "height": 116,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "route",
+              "origin": "https://old.yns.test",
+              "request_bytes": 172,
+              "response_bytes": 128447,
+              "outputs": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "compact": {
+    "code": "4f14bfa84e362d08c3049acab86cc79ab4ea6131",
+    "report": {
+      "node": "Bitcoin SV version v1.2.3",
+      "cases": [
+        {
+          "label": "cold",
+          "status": "record",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "route",
+              "origin": "https://old.yns.test",
+              "request_bytes": 203,
+              "response_bytes": 16028,
+              "outputs": 1
+            },
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 208,
+              "response_bytes": 8457,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "known_authority",
+          "status": "record",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "AAAA",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 211,
+              "response_bytes": 8473,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "existing_name",
+          "status": "nodata",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "CNAME",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 212,
+              "response_bytes": 8457,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "empty_nonterminal",
+          "status": "nodata",
+          "height": 114,
+          "name": "branch.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 211,
+              "response_bytes": 8676,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "absent_in_child",
+          "status": "nxdomain",
+          "height": 114,
+          "name": "missing.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 212,
+              "response_bytes": 8429,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "alias_only",
+          "status": "cname",
+          "height": 114,
+          "name": "alias.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 210,
+              "response_bytes": 8270,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "unsupported_type",
+          "status": "unsupported",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "ANY",
+          "exchanges": []
+        },
+        {
+          "label": "legacy",
+          "status": "record",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 204,
+              "response_bytes": 7135,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "missing_dns_material",
+          "status": "evidence_unavailable",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "route",
+              "origin": "https://old.yns.test",
+              "request_bytes": 203,
+              "response_bytes": 16028,
+              "outputs": 1
+            },
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 208,
+              "response_bytes": 7,
+              "outputs": 0
+            }
+          ]
+        },
+        {
+          "label": "provider_fallback",
+          "status": "record",
+          "height": 114,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "route",
+              "origin": "https://old.yns.test",
+              "request_bytes": 203,
+              "response_bytes": 16028,
+              "outputs": 1
+            },
+            {
+              "operation": "dns_record",
+              "origin": "https://old.yns.test",
+              "request_bytes": 208,
+              "response_bytes": 7,
+              "outputs": 0
+            },
+            {
+              "operation": "dns_record",
+              "origin": "https://new.yns.test",
+              "request_bytes": 208,
+              "response_bytes": 8457,
+              "outputs": 1
+            }
+          ]
+        },
+        {
+          "label": "signed_policy",
+          "status": "unsupported",
+          "height": 116,
+          "name": "api.pay.mo",
+          "kind": "A",
+          "exchanges": [
+            {
+              "operation": "route",
+              "origin": "https://old.yns.test",
+              "request_bytes": 203,
+              "response_bytes": 13366,
+              "outputs": 1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

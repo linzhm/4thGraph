@@ -1,0 +1,12 @@
+{
+  "profile": "coloroot-cr03",
+  "template_version": "0.1.4",
+  "role": "holder",
+  "module": "holder.wasm",
+  "paths": {},
+  "fixture": "coloroot-cr03-issuance",
+  "optional_exports": ["build_script_pubkey"],
+  "parameters": [
+    {"name": "holder", "offset": 105, "length": 33}
+  ]
+}

@@ -1,0 +1,279 @@
+{
+  "scope": "local fixed-slot on-chain Zone fixture",
+  "node_view_http": [
+    {
+      "scenario": "before_child_transfer",
+      "R": 13,
+      "height": 114,
+      "rpc_calls": 43,
+      "http_exchanges": 43,
+      "request_header_bytes": 10174,
+      "request_body_bytes": 4716,
+      "response_header_bytes": 5686,
+      "response_body_bytes": 16440,
+      "wall_ms": 10252.5,
+      "sum_container_exec_ms": 10244.6,
+      "serialized_view_json_bytes": 3249,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1134
+        },
+        "getblockhash": {
+          "calls": 15,
+          "request_header": 3540,
+          "request_body": 1003,
+          "response_header": 1920,
+          "response_body": 1530
+        },
+        "getblockheader": {
+          "calls": 26,
+          "request_header": 6162,
+          "request_body": 3575,
+          "response_header": 3510,
+          "response_body": 13776
+        }
+      }
+    },
+    {
+      "scenario": "batch_known_checkpoint",
+      "R": 13,
+      "height": 114,
+      "rpc_calls": 43,
+      "http_exchanges": 6,
+      "request_header_bytes": 1419,
+      "request_body_bytes": 4620,
+      "response_header_bytes": 782,
+      "response_body_bytes": 16496,
+      "wall_ms": 1277.9,
+      "sum_container_exec_ms": 1276.2,
+      "serialized_view_json_bytes": 3249,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1134
+        },
+        "getblockhash": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 132,
+          "response_header": 256,
+          "response_body": 204
+        },
+        "batch": {
+          "calls": 2,
+          "request_header": 475,
+          "request_body": 4350,
+          "response_header": 270,
+          "response_body": 15158
+        }
+      }
+    },
+    {
+      "scenario": "batch_known_genesis",
+      "R": 114,
+      "height": 114,
+      "rpc_calls": 346,
+      "http_exchanges": 10,
+      "request_header_bytes": 2372,
+      "request_body_bytes": 38410,
+      "response_header_bytes": 1322,
+      "response_body_bytes": 134783,
+      "wall_ms": 1849.1,
+      "sum_container_exec_ms": 1843.4,
+      "serialized_view_json_bytes": 26679,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1134
+        },
+        "getblockhash": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 130,
+          "response_header": 256,
+          "response_body": 204
+        },
+        "batch": {
+          "calls": 6,
+          "request_header": 1428,
+          "request_body": 38142,
+          "response_header": 810,
+          "response_body": 133445
+        }
+      }
+    },
+    {
+      "scenario": "after_child_transfer",
+      "R": 14,
+      "height": 115,
+      "rpc_calls": 46,
+      "http_exchanges": 46,
+      "request_header_bytes": 10884,
+      "request_body_bytes": 5058,
+      "response_header_bytes": 6084,
+      "response_body_bytes": 17609,
+      "wall_ms": 9871.7,
+      "sum_container_exec_ms": 9860.0,
+      "serialized_view_json_bytes": 3481,
+      "methods": {
+        "getblockchaininfo": {
+          "calls": 2,
+          "request_header": 472,
+          "request_body": 138,
+          "response_header": 256,
+          "response_body": 1134
+        },
+        "getblockhash": {
+          "calls": 16,
+          "request_header": 3776,
+          "request_body": 1070,
+          "response_header": 2048,
+          "response_body": 1632
+        },
+        "getblockheader": {
+          "calls": 28,
+          "request_header": 6636,
+          "request_body": 3850,
+          "response_header": 3780,
+          "response_body": 14843
+        }
+      }
+    }
+  ],
+  "overlay_lookup_bodies": [
+    {
+      "stage": "cold",
+      "result": "record",
+      "target": "59645cb5ccecccaf9110ef419204735bab751bff562905239c8cef1ab5c02ea7",
+      "height": 114,
+      "control_outpoint": "6eadc8d9b0e9ac475c753f0159d489420ba218656fe50bbec58c39b2c48547c5:0",
+      "ns_source": "https://old.yns.test",
+      "requests": [
+        {
+          "operation": "route",
+          "request_body_bytes": 172,
+          "response_body_bytes": 139566,
+          "outputs": 1
+        },
+        {
+          "operation": "record",
+          "request_body_bytes": 204,
+          "response_body_bytes": 6997,
+          "outputs": 1
+        }
+      ],
+      "request_body_bytes": 376,
+      "response_body_bytes": 146563,
+      "wall_ms": 1999.835
+    },
+    {
+      "stage": "warm",
+      "result": "record",
+      "target": "59645cb5ccecccaf9110ef419204735bab751bff562905239c8cef1ab5c02ea7",
+      "height": 114,
+      "control_outpoint": "6eadc8d9b0e9ac475c753f0159d489420ba218656fe50bbec58c39b2c48547c5:0",
+      "ns_source": "cache",
+      "requests": [],
+      "request_body_bytes": 0,
+      "response_body_bytes": 0,
+      "wall_ms": 0.135
+    },
+    {
+      "stage": "explicit_refresh",
+      "result": "record",
+      "target": "59645cb5ccecccaf9110ef419204735bab751bff562905239c8cef1ab5c02ea7",
+      "height": 114,
+      "control_outpoint": "6eadc8d9b0e9ac475c753f0159d489420ba218656fe50bbec58c39b2c48547c5:0",
+      "ns_source": "https://old.yns.test",
+      "requests": [
+        {
+          "operation": "route",
+          "request_body_bytes": 172,
+          "response_body_bytes": 139566,
+          "outputs": 1
+        },
+        {
+          "operation": "record",
+          "request_body_bytes": 204,
+          "response_body_bytes": 6997,
+          "outputs": 1
+        }
+      ],
+      "request_body_bytes": 376,
+      "response_body_bytes": 146563,
+      "wall_ms": 1987.419
+    },
+    {
+      "stage": "new_view_old_provider",
+      "result": "evidence_unavailable",
+      "target": "2467d4819aa10369fc5c7baccd9bbc977d000489282bc06a166f5b07d5ceea09",
+      "height": 115,
+      "control_outpoint": null,
+      "ns_source": null,
+      "requests": [
+        {
+          "operation": "route",
+          "request_body_bytes": 172,
+          "response_body_bytes": 7,
+          "outputs": 0
+        }
+      ],
+      "request_body_bytes": 172,
+      "response_body_bytes": 7,
+      "wall_ms": 177.556
+    },
+    {
+      "stage": "new_view_new_provider",
+      "result": "record",
+      "target": "2467d4819aa10369fc5c7baccd9bbc977d000489282bc06a166f5b07d5ceea09",
+      "height": 115,
+      "control_outpoint": "ee93533a8d91f32bae4e90faabc7e812ee7a784aba3d2a598be4c2aa80a18ddd:0",
+      "ns_source": "https://old.yns.test",
+      "requests": [
+        {
+          "operation": "route",
+          "request_body_bytes": 172,
+          "response_body_bytes": 115162,
+          "outputs": 1
+        },
+        {
+          "operation": "record",
+          "request_body_bytes": 204,
+          "response_body_bytes": 3385,
+          "outputs": 1
+        }
+      ],
+      "request_body_bytes": 376,
+      "response_body_bytes": 118547,
+      "wall_ms": 2009.798
+    },
+    {
+      "stage": "new_view_warm",
+      "result": "record",
+      "target": "2467d4819aa10369fc5c7baccd9bbc977d000489282bc06a166f5b07d5ceea09",
+      "height": 115,
+      "control_outpoint": "ee93533a8d91f32bae4e90faabc7e812ee7a784aba3d2a598be4c2aa80a18ddd:0",
+      "ns_source": "cache",
+      "requests": [],
+      "request_body_bytes": 0,
+      "response_body_bytes": 0,
+      "wall_ms": 0.143
+    }
+  ],
+  "zone_artifact": {
+    "manifest_bytes": 551,
+    "wasm_bytes": 1443052,
+    "wasm_sha256": "0be41f867a1fc5f6e9ee63e4a2d17fb564fb2e8a968fbf68e9367b7de69422ab"
+  },
+  "full_node_initial_sync_measured": false
+}
