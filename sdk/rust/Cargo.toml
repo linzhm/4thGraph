@@ -8,6 +8,11 @@ default = ["wallet-client"]
 wallet-client = []
 project-contract = []
 
+[[test]]
+name = "wallet"
+path = "tests/wallet.rs"
+required-features = ["wallet-client"]
+
 [dependencies]
 hex = "0.4"
 serde = { version = "1", features = ["derive"] }

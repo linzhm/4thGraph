@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 from fourthgraph.bsv.artifacts import ANCHORS, script_listing
 from fourthgraph.workflow.project_contract import ABI, validated_template_slots
-from projects.coloroot.contract.build_foundry_v1 import CR03_LOCK_SHA256, HERE, ROOT, require_platform
+from projects.coloroot.contract.build_foundry_v1 import CR03_LOCK_SHA256, HERE, ROOT
 from projects.coloroot.contract.build_script import build
 from tools.build_project_contract import describe
 
@@ -23,7 +23,8 @@ WASM_SOURCES = (
 
 
 def build_package(output: Path, toolchain: str | None = None) -> dict:
-    require_platform(ROOT)
+    # This opt-in Rust candidate is not an approved Go rebuild. The historical
+    # lock is checked below; its own manifest and module must be approved by digest.
     output = output.resolve()
     if output.exists():
         raise FileExistsError(f"select a new output directory: {output}")

@@ -61,6 +61,6 @@ PYTHONPATH=src:. python3 -B projects/coloroot/contract/build_foundry_rust.py \
   --output "$CR03_RUST"
 ```
 
-需已安装相匹配的 Rust 编译器与 `wasm32-wasip1` 目标；可用 `--rust-toolchain` 显式选择。构建使用锁定依赖和离线 Cargo。Rust 制品的模块和清单须按各自摘要显式批准。现有 Go 构件及历史批准摘要不变；不会自动切换或回退。
+需已安装相匹配的 Rust 编译器与 `wasm32-wasip1` 目标；可用 `--rust-toolchain` 显式选择。Rust 构建在当前检出版本上使用离线 Cargo 和已提交的锁文件，清单记录启用的 Rust guest 与 SDK 源文件摘要，并强制比对历史 CR03 锁脚本的确切摘要。构建产物只是候选，加载时仍须分别显式批准 Rust 清单和模块的摘要。历史 Go 构建的整平台版本校验及已批准制品不变；不会自动切换或回退。
 
 [离线双实现对照](../acceptance/foundry_rust_parity.py) 接受两份制品清单及各自批准的清单／模块摘要。它经同一个 Foundry 适配器和标准宿主核对两把公开持有人公钥的锁字节与识别结果，以及普通不匹配、点编码、金额边界和无花费路径。使用合成输出，不执行归档证据回放、签署、广播或节点调用。
