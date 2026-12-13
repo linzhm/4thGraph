@@ -12,7 +12,7 @@ From the repository root, build the CLI and run the offline demonstration.
 The unsigned fixture requires only the Python standard library.
 
 ```sh
-python3 projects/spv-token/client/build_cli.py --output /tmp/foundry-charter
+python3 projects/charter/client/build_cli.py --output /tmp/foundry-charter
 /tmp/foundry-charter testnet-desktop fixture
 ```
 
@@ -103,7 +103,7 @@ funding is a separate operation with its own approved policy.
 Use a locally selected Testnet checkpoint and a saved transaction probe containing the original transaction bytes and its Merkle opening. This check works with local files.
 
 ```sh
-projects/spv-token/spv-token testnet-preflight \
+projects/charter/spv-token testnet-preflight \
   --checkpoint "$CHECKPOINT_JSON" --probe "$PROBE_JSON" --outpoint "$TXID:$VOUT"
 ```
 
@@ -124,9 +124,9 @@ standard probe. Both files are read locally.
 The `testnet-arcade` command reads a local JSON snapshot with `network: "testnet"`, an integer `http_status`, and an `arcade_response` object. The snapshot records caller-supplied broadcaster evidence. A status such as `MINED` does not establish adopted-chain inclusion, depth, or current outpoint status.
 
 ```sh
-projects/spv-token/spv-token testnet-arcade policy --snapshot "$ARCADE_POLICY_JSON"
-projects/spv-token/spv-token testnet-arcade status --snapshot "$ARCADE_STATUS_JSON" --txid "$TXID"
-projects/spv-token/spv-token testnet-arcade fixture
+projects/charter/spv-token testnet-arcade policy --snapshot "$ARCADE_POLICY_JSON"
+projects/charter/spv-token testnet-arcade status --snapshot "$ARCADE_STATUS_JSON" --txid "$TXID"
+projects/charter/spv-token testnet-arcade fixture
 ```
 
 The fixture constructs the 77-byte BRC-30 Extended Format example in memory from an unsigned zero-value transaction and its false-locked source. The report shows the standard txid, format size and digest, with `public_post: not_run`. Both the fixture and the snapshot readers use only local data.
@@ -140,7 +140,7 @@ authorized view of the exact transaction. Add the repository root to
 reference directories when importing the example.
 
 ```sh
-export PYTHONPATH=.:projects/spv-token/examples:projects/spv-token/client:projects/spv-token/recursion:projects/spv-token/reference:projects/groth16/reference
+export PYTHONPATH=.:projects/charter/examples:projects/charter/client:projects/charter/recursion:projects/charter/reference:projects/groth16/reference
 ```
 
 ```python
@@ -278,7 +278,7 @@ open.
 
 ```sh
 demo_dir=$(mktemp -d)
-cp projects/spv-token/examples/{desktop_action,test_desktop_action}.mjs "$demo_dir"
+cp projects/charter/examples/{desktop_action,test_desktop_action}.mjs "$demo_dir"
 (cd "$demo_dir" && npm install --ignore-scripts @bsv/sdk@2.8.6 && node --test test_desktop_action.mjs)
 ```
 
