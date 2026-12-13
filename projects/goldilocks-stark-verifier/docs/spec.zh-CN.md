@@ -90,12 +90,17 @@ PYTHONPATH=src:. python "$project/reference/verify.py" verify \
 | `affine` ABI v1 | 两例均通过构锁、prevout 识别、准备、见证组装和离线完整输入复放。通用 `project-contract` CLI 构建并复验了两份匹配的组装回执。 |
 | `affine` CLI 声明互换 | 两份互换证明包的组装与回执复验均成功。本地求值器与 chain-gang 在完整 Script 回放时均拒绝两笔输入。 |
 | 其他 ABI 形态和归档命令 | 当前 ABI 包只支持 `affine`。项目的归档 `check`、`compare` 和 `replay` 入口覆盖已发布的 Fibonacci 夹具。 |
-| BSV Node 输入验证 | 两份输入在 BSV Node 1.2.3 新建 regtest 的默认规则下均返回 `Script is too big`，标志为 `81930`。仍需取得预期规则上下文下的两份正例回执。 [节点输入复放](#节点输入复放) |
+| BSV Node 输入验证 | 空链自动标志 `81930` 下两笔均返回 `Script is too big`。显式 Genesis 时期标志 `851982` 下两笔均在 3 毫秒后超时。节点验收仍缺两笔完整执行并通过的回执。 [节点输入复放](#节点输入复放) |
 
 两例在四种编译方案、`affine` ABI 组装、离线完整输入复放及声明互换检查均符合预期，即达到离线验收门槛。节点门槛以同两份完整输入的独立回执和所记录的节点配置为准。按[矩阵复现命令](spec.en.md#offline-acceptance-matrix)运行。`--plans` 可限定编译方案，`--swaps-only` 可在已有相同制品的 ABI 正例回执时仅重跑互换检查。
 
 ### 节点输入复放
 
-使用本机缓存镜像启动隔离 BSV Node 1.2.3 后，标准 `verifyscript` 对同两份 73,078 字节花费逐笔核验输入 0。RPC 显式传入完整花费、实际锁、金额与父输出创建高度 120。节点依据当前链尖高度 0 和所给父输出高度计算标志，返回 `81930`（`0x1400a`），两笔均报 `Script is too big`。该标志缺少仓库在 Genesis 后复放使用的 Genesis 位。离线正例的花费高度为 121，Chronicle 激活高度为 200。预期规则上下文下的节点正例仍待验证。 [仓库节点标志选择](../../../src/fourthgraph/benchmark/validation.py)
+使用本机缓存镜像启动隔离 BSV Node 1.2.3 后，标准 `verifyscript` 对同两份 73,078 字节花费逐笔核验输入 0。RPC 帮助说明，自动模式依据节点已知的 `prevblockhash` 或当前链尖及 `txo.height` 计算规则。空链没有目标花费高度 121 所需的父区块。显式模式接收 `flags`，若同时提供 `txo.height`，节点会据此重算父输出时期标志。原夹具的输出创建高度 120 和花费高度 121 均在 Chronicle 激活高度 200 之前，故显式复放使用仓库的 Genesis 后基础标志 `851982`（`0xd000e`），设置第 1、2、3、16、18、19 位，保留 Chronicle 的第 20、21 位为零。显式请求提供原锁和金额，由 `flags` 确定父输出时期。 [仓库节点标志选择](../../../src/fourthgraph/benchmark/validation.py)
 
-临时实例禁用外部网络与钱包，RPC 仅在容器内绑定环回地址。启动时填写版本强制要求的两个有限共识上限及仓库默认配置的 `minminingtxfee`，Script 验证标志和 RPC 服务端超时由节点默认选择。复放前后链高均为 0。结果仅描述显式父输出下的输入脚本核验，交易池接纳、实时 UTXO 状态及入块未验证。可按[可重复启动与 RPC 命令](spec.en.md#node-input-replay)接续测试其他合成交易。
+| 复放方式 | 实际标志 | 普通声明 | 回绕声明 |
+| --- | ---: | --- | --- |
+| 空链自动规则与 `txo.height = 120` | `81930`（`0x1400a`） | `Script is too big` | `Script is too big` |
+| 显式 Genesis 后、Chronicle 前规则 | `851982`（`0xd000e`） | 3 毫秒后 `timeout` | 3 毫秒后 `timeout` |
+
+临时实例禁用外部网络与钱包，RPC 仅在容器内绑定环回地址。两种复放共享原有节点策略和 RPC 超时。复放前后链高和对等连接数均为 0。显式规则回执确认节点采用所请求的标志，两笔均在单脚本时限内未能完成。结果仅描述显式父输出下的输入脚本核验，交易池接纳、实时 UTXO 状态及入块未验证。可按[可重复启动与 RPC 命令](spec.en.md#node-input-replay)接续测试其他合成交易。
