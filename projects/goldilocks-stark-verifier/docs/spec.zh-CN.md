@@ -72,3 +72,24 @@ PYTHONPATH=src:. python "$project/reference/verify.py" verify \
 宿主按本地批准的 manifest 加载包，并逐字节比对 WASM 构建的完整锁。WASM 按完整脚本字节识别实际 prevout，并按声明顺序返回三个系数。准备阶段沿用 ABI 的 ForkID ALL 字段绑定候选交易及出点，签名数为零。组装阶段针对同一实际锁和候选交易复核完整的准备结果。Script 用锁中的公开输入验证证明包。准备结果绑定组装请求，证明本身的验证范围为锁中固定的公开声明。 [宿主批准与准备](../../../src/fourthgraph/workflow/project_contract.py) · [ABI Reactor](../../../sdk/go/contractabi/reactor_wasip1.go)
 
 使用已生成的 `ordinary` 和 `wrap` 目录，按[英文封装命令](spec.en.md#abi-v1-package)构建到新目录。离线实测使用 Go 1.27.4、Node 26.14.0 和固定版本 chain-gang。两例的 WASM 构锁及见证与现有夹具逐字节一致，本地 Script 和 chain-gang 均接受完整输入。WASM 拒绝不同锁、过期准备数据、缺槽或多槽、过短或过长包及非规范域元素。锁加见证分别为 210,683 和 210,691 字节，链下 WASM 分别为 4,888,096 和 4,888,104 字节。此次验证范围为给定高度下的离线完整输入复放，BSV Node 验收待单独验证。
+
+### 离线验收矩阵
+
+四种编译方案均使用同两份证明和相同的固定声明入口。`verify` 接受对应的证明，`build` 逐字节复现 Forth、锁和见证，`generate` 加 `script-build` 独立复现 Forth 和锁。本地求值器与固定版本 chain-gang 均接受两笔匹配的完整输入，并拒绝互换见证后的两笔输入。 [可执行矩阵](../reference/running_sum_matrix.py)
+
+| 编译方案 | `(3, 7, 52)` 锁加见证 | `(1, p − 8, 7)` 锁加见证 | 匹配／互换完整输入 |
+| --- | ---: | ---: | --- |
+| `baseline` | 226,850 B | 226,858 B | 两例接受／两例拒绝 |
+| `schedule` | 226,079 B | 226,087 B | 两例接受／两例拒绝 |
+| `lookup` | 214,080 B | 214,088 B | 两例接受／两例拒绝 |
+| `affine` | 210,683 B | 210,691 B | 两例接受／两例拒绝 |
+
+| 阶段 | 结果与证据 |
+| --- | --- |
+| 原生出证与验证 | 固定版 Plonky3 为两个不同声明分别出证并验证通过。矩阵核对原证摘要后复用原件。 |
+| `affine` ABI v1 | 两例均通过构锁、prevout 识别、准备、见证组装和离线完整输入复放。通用 `project-contract` CLI 构建并复验了两份匹配的组装回执。 |
+| `affine` CLI 声明互换 | 两份互换证明包的组装与回执复验均成功。本地求值器与 chain-gang 在完整 Script 回放时均拒绝两笔输入。 |
+| 其他 ABI 形态和归档命令 | 当前 ABI 包只支持 `affine`。项目的归档 `check`、`compare` 和 `replay` 入口覆盖已发布的 Fibonacci 夹具。 |
+| BSV Node 输入验证 | 阻塞。现有隔离节点缺少可用的 RPC 凭据。节点验收需要明确获准、已经运行且具备可用 RPC 凭据的隔离 BSV Node，记录实际适用规则后，通过标准 `verifyscript` 核验同两份完整输入与显式父输出。 |
+
+两例在四种编译方案、`affine` ABI 组装、离线完整输入复放及声明互换检查均符合预期，即达到离线验收门槛。节点门槛以同两份完整输入的独立回执和所记录的节点配置为准。按[矩阵复现命令](spec.en.md#offline-acceptance-matrix)运行。`--plans` 可限定编译方案，`--swaps-only` 可在已有相同制品的 ABI 正例回执时仅重跑互换检查。

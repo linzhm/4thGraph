@@ -10,6 +10,9 @@ from fourthgraph.bsv.transaction import Input, Output, Transaction
 from fourthgraph.verification.stark.cli import digest, measure_stack, script_verdict
 
 
+STATEMENTS = {"ordinary": (3, 7, 52), "wrap": (1, 18446744069414584313, 7)}
+
+
 def replay(directory, other_unlock, expected_public):
     report = json.loads((directory / "verify.json").read_text(encoding="utf-8"))
     lock = (directory / "lock.bin").read_bytes()
@@ -63,8 +66,8 @@ def main():
     args = parser.parse_args()
     ordinary, wrap = (args.output / name for name in ("ordinary", "wrap"))
     results = {
-        "ordinary": replay(ordinary, (wrap / "unlock.bin").read_bytes(), (3, 7, 52)),
-        "wrap": replay(wrap, (ordinary / "unlock.bin").read_bytes(), (1, 18446744069414584313, 7)),
+        "ordinary": replay(ordinary, (wrap / "unlock.bin").read_bytes(), STATEMENTS["ordinary"]),
+        "wrap": replay(wrap, (ordinary / "unlock.bin").read_bytes(), STATEMENTS["wrap"]),
     }
     print(json.dumps(results, indent=2))
 

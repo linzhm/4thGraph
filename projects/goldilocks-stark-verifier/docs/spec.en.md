@@ -123,3 +123,39 @@ done
 ```
 
 Both WASM-built locks and assembled witnesses matched the existing fixture bytes. Local Script and pinned chain-gang accepted both assembled inputs. Each reactor rejected a different lock, stale preparation, missing or extra slots, short or extended packets and a noncanonical field coefficient. Lock plus unlock sizes remained 210,683 B and 210,691 B. WASM modules were 4,888,096 B and 4,888,104 B off chain. The chain-gang results describe complete offline input replay at the supplied heights. BSV Node acceptance was outside this run.
+
+### Offline acceptance matrix
+
+Use the same two proofs and the same fixed-statement entry points for each lowering plan. `verify` must accept the matching proof. `build` must reproduce its Forth, lock, and witness. `generate` and `script-build` must independently reproduce its Forth and lock. Both the local evaluator and pinned chain-gang must accept each matching full input and reject each swapped witness. These checks passed for the two statements in the table. [Executable matrix](../reference/running_sum_matrix.py)
+
+| Lowering | `(3, 7, 52)` lock + unlock | `(1, p − 8, 7)` lock + unlock | Matching / swapped full inputs |
+| --- | ---: | ---: | --- |
+| `baseline` | 226,850 B | 226,858 B | Both accepted / both rejected |
+| `schedule` | 226,079 B | 226,087 B | Both accepted / both rejected |
+| `lookup` | 214,080 B | 214,088 B | Both accepted / both rejected |
+| `affine` | 210,683 B | 210,691 B | Both accepted / both rejected |
+
+| Stage | Result and evidence |
+| --- | --- |
+| Native proof generation and verification | Passed for two distinct public statements with the pinned Plonky3 prover. The matrix below reuses the proof files after checking their exact digests. |
+| Affine ABI v1 | Passed lock construction, prevout recognition, preparation, witness assembly, and full offline replay for both statements. The two `project-contract` CLI commands built and verified both matching assembly receipts. |
+| Affine CLI cross-statement controls | Both swapped packets assembled and both assembly receipts verified. The two full inputs then failed Script in both the local evaluator and chain-gang. |
+| Other ABI shapes and archive commands | Non-affine ABI packages are outside this profile's package interface. The project's archive `check`, `compare`, and `replay` commands cover the released Fibonacci fixtures. |
+| BSV Node input verification | Blocked. No usable RPC credential was available for the existing isolated node. A node receipt requires an explicitly authorized, already running isolated BSV Node with usable RPC authentication and recorded applicable rules. Run standard `verifyscript` with the same full inputs and explicit parent outputs. |
+
+The offline acceptance gate is met when both fixtures pass the four lowerings and affine ABI assembly, and both ordinary cross-statement controls are rejected by Script. Node acceptance requires an independent receipt for the same two complete inputs at recorded node settings.
+
+From the repository root, reuse the artifacts from [proof generation](#reproduce-both-statements) and the two [approved packages](#abi-v1-package) in `workspace/running-sum`. Use a fresh matrix output directory. Omitting `--plans` runs all four plans. Use `--swaps-only` on `abi` to run just the cross-statement CLI rows when the positive ABI evidence for the same artifacts is already recorded.
+
+```sh
+export PYTHONPATH=src:.
+out=workspace/running-sum
+matrix() {
+  uv run --offline --no-project --python 3.14 --with-requirements tools/requirements-chronicle.txt \
+    python projects/goldilocks-stark-verifier/reference/running_sum_matrix.py "$@"
+}
+matrix script --fixtures "$out" --output "$out/matrix" > "$out/matrix-script.json"
+matrix abi --fixtures "$out" --packages "$out/abi" \
+  --approved-ordinary-sha256 "$APPROVED_ORDINARY_SHA256" \
+  --approved-wrap-sha256 "$APPROVED_WRAP_SHA256" > "$out/matrix-abi.json"
+```
