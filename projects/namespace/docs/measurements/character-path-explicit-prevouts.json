@@ -1,0 +1,220 @@
+{
+  "status": "pass",
+  "node": "Bitcoin SV version v1.2.3",
+  "image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+  "node_arguments": [
+    "-regtest",
+    "-server",
+    "-datadir=/data",
+    "-rpcbind=127.0.0.1",
+    "-disablewallet",
+    "-dbcache=64",
+    "-minminingtxfee=0.000005",
+    "-listen=0",
+    "-connect=0",
+    "-dnsseed=0",
+    "-discover=0",
+    "-genesisactivationheight=1",
+    "-chronicleactivationheight=2",
+    "-excessiveblocksize=1000000000",
+    "-maxstackmemoryusageconsensus=100000000",
+    "-maxtxsizepolicy=100000000",
+    "-maxscriptsizepolicy=100000000",
+    "-maxstdtxvalidationduration=1000",
+    "-maxnonstdtxvalidationduration=2000",
+    "-printtoconsole"
+  ],
+  "scope": "synthetic explicit-prevout Script checks; no broadcast, mining or currentness",
+  "free_script_bytes": 855,
+  "path_code_bytes": 1232,
+  "cases": [
+    {
+      "case": "allocate_m",
+      "bytes": 5899,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "descendant_mo",
+      "bytes": 5900,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "sibling_b",
+      "bytes": 5899,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "intermediate_hyphen",
+      "bytes": 4168,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "changed_free_rebound",
+      "bytes": 5899,
+      "inputs": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_EQUALVERIFY operation",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "duplicate_branch_rebound",
+      "bytes": 5899,
+      "inputs": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_EQUALVERIFY operation",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "leading_hyphen",
+      "bytes": 4165,
+      "inputs": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_VERIFY operation",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "length_62_to_63",
+      "bytes": 6025,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "terminal_hyphen",
+      "bytes": 4291,
+      "inputs": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_VERIFY operation",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "length_63_to_64",
+      "bytes": 6027,
+      "inputs": [
+        {
+          "result": "error",
+          "description": "Script failed an OP_VERIFY operation",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "missing_sponsor_signature",
+      "bytes": 5826,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "error",
+          "description": "Operation not valid with the current stack size",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "open_real_path_free",
+      "bytes": 5279,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    },
+    {
+      "case": "open_fake_same_script_needs_source_proof",
+      "bytes": 5279,
+      "inputs": [
+        {
+          "result": "ok",
+          "flags": 3997710
+        },
+        {
+          "result": "ok",
+          "flags": 3997710
+        }
+      ]
+    }
+  ]
+}

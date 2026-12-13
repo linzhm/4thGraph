@@ -1,0 +1,105 @@
+{
+  "status": "pass",
+  "scope": "Local direct-fixed/1 BRC-24 lookup with an independently selected BSV regtest view",
+  "query": {
+    "name": "www.mo",
+    "kind": "A",
+    "value_at_delivery": "192.0.2.45"
+  },
+  "root_outpoint": "57fd8b2789e07a659026f862059ae90ba2c181c0c12d90bb6a019e22817bb4f8:0",
+  "lease_outpoint": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676:0",
+  "zone_root": "a5a085f2d51e6f9cd77ca0538303732a6cf0cc846f0a06d3ce4ade2d0e562e70",
+  "code": {
+    "yns_tested_head": "bd54b68c6a7d63db3676a97f99667fb82d227a5f",
+    "fourthgraph_archive_export": "311f6e3b43fa8a5d4c7be54bf7bdddfa813d5bc1",
+    "fourthgraph_proof_verifier": "168ca763860e62f7d92283eca24db0d24aa9c594"
+  },
+  "runtime": {
+    "bsv_node": "Bitcoin SV version v1.2.3",
+    "apple_container_image": "docker.io/bitcoinsv/bitcoin-sv@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33",
+    "node_js": "26.14.0",
+    "python": "3.12.13",
+    "overlay_package_lock_sha256": "d9b3478119be90d08a87876a2538d9ab2136f57646e1aaf69635aacfbb90b45f",
+    "sdk": "4.2.2",
+    "overlay": "2.8.2",
+    "overlay_express": "2.9.1"
+  },
+  "views": {
+    "settlement": {
+      "height": 112,
+      "target": "43d50e392f536b8c3b14b6377b0e093f543e74a5b5aff93e0475c3cc455cdde5"
+    },
+    "expiry": {
+      "height": 132,
+      "target": "20df83e7954fa5bf0634ab2eff653cebb6ee9b0d2e9969a7c0d173af7d1e5dc5"
+    }
+  },
+  "fixture": {
+    "node_evidence_bytes": 1197237,
+    "node_evidence_sha256": "de183a8818162fe1f8af1852ddd0e35a22e52934b45d479ea808a229d0f17cf7",
+    "separately_acquired_view_bytes": 7782,
+    "separately_acquired_view_sha256": "ec2bf7f20614231600578087706538da0affa4a61dddb0106da114bafcbec1c3",
+    "node_receipt_sha256": "6f21cd34a5487e814ec987e7f0c9df80270f93862c90bdf27429b3d9b23e8d44",
+    "zone_wasm_manifest_sha256": "de46428eeb53b68af0179282f629bf0e5ce706617a70346437b582d739a956d6"
+  },
+  "accounting": [
+    "HTTP counts cover lookup request and response bodies over loopback. View acquisition, Overlay admission, transport headers and installation are outside these counts.",
+    "The delivery breakdown is a separate SDK probe. Its wire context and outer BEEF are parts of the response body.",
+    "The chain view was approved before each lookup. The mirror used its own process, database and H132 manifest while the original provider still served H112."
+  ],
+  "http": {
+    "cold": {
+      "status": "record",
+      "requests": 1,
+      "request_bytes": 263,
+      "response_bytes": 124640,
+      "outputs": 1
+    },
+    "warm": {
+      "status": "record",
+      "requests": 0,
+      "request_bytes": 0,
+      "response_bytes": 0,
+      "outputs": 0
+    },
+    "provider_still_at_delivery": {
+      "status": "evidence_unavailable",
+      "requests": 1,
+      "request_bytes": 263,
+      "response_bytes": 7,
+      "outputs": 0
+    },
+    "mirror_at_expiry": {
+      "status": "expired",
+      "requests": 2,
+      "request_bytes": 526,
+      "response_bytes": 126705,
+      "outputs": 1
+    },
+    "expired": {
+      "status": "expired",
+      "requests": 1,
+      "request_bytes": 263,
+      "response_bytes": 126698,
+      "outputs": 1
+    }
+  },
+  "delivery_wire": {
+    "identity": {
+      "outer_beef_bytes": 78878,
+      "wire_context_bytes": 683608,
+      "request_bytes": 232,
+      "response_bytes": 762489
+    },
+    "compact": {
+      "outer_beef_bytes": 78878,
+      "wire_context_bytes": 45761,
+      "request_bytes": 263,
+      "response_bytes": 124640
+    }
+  },
+  "local_context_bytes": {
+    "settlement": 683608,
+    "expiry": 689968
+  }
+}

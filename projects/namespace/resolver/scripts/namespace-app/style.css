@@ -1,0 +1,12 @@
+body {background:#f3f6f6;color:#153537;font:1rem/1.6 system-ui;margin:0}
+main {max-width:35rem;margin:10vh auto;padding:2rem}
+h1 {font-size:clamp(2rem,8vw,3rem);margin-bottom:0;letter-spacing:-.04em}
+a,output {color:#006558}
+p {color:#4a6367}
+form {margin:2rem 0 1rem}
+div {display:flex;align-items:center;gap:1rem;margin-top:.5rem}
+input,button {font:inherit;padding:.7rem;border:1px solid #b1c8c8;border-radius:.5rem}
+input {min-width:0;flex:1}
+button {background:#006558;color:white;padding-inline:1.3rem;cursor:pointer}
+output {display:block;font-weight:600}
+code {overflow-wrap:anywhere}

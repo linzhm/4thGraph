@@ -1,0 +1,230 @@
+{
+  "status": "pass",
+  "scope": "Ordinary direct-pay parent and child Lease resolution in BSV v1.2.3 regtest",
+  "query": {
+    "name": "api.pay.mo",
+    "kind": "A"
+  },
+  "code": {
+    "yns_tested_head": "14b452c03f5f7db68ecdc28fa8e39d303b80d402",
+    "fourthgraph_producer_head": "a2cd16dcf86a4b1d62be224cc5413e27c58934d2",
+    "fourthgraph_producer_merge": "b2bf320d99d3d2b1c1abbafbabca10c68e1e0b14",
+    "fourthgraph_verifier_head": "8b124dbce0c6089e69d60ffbd0261e5f682e918b"
+  },
+  "archive": {
+    "evidence.json": {
+      "bytes": 3636420,
+      "sha256": "de5d7a01dfbc857ead508f5a33aabd7616372e09c5d3bac111673b39bc1315a9"
+    },
+    "view.json": {
+      "bytes": 8098,
+      "sha256": "4ce7521364e7cd13d0c9355c2391a2416744b92325f5ec67b702832889662c01"
+    },
+    "receipt.json": {
+      "bytes": 16670,
+      "sha256": "a4efe1870b4421775f2c9aac7db318eb8b10f7da578e86bfb771a2dbb314cee3"
+    }
+  },
+  "zone_wasm_manifest_sha256": "de46428eeb53b68af0179282f629bf0e5ce706617a70346437b582d739a956d6",
+  "observed": {
+    "http": {
+      "delegated": {
+        "requestBytes": 267,
+        "responseBytes": 92500,
+        "decodedResponseBytes": 178781,
+        "contentEncoding": "gzip",
+        "status": "record",
+        "warm_requests": 0
+      },
+      "renewed": {
+        "requestBytes": 267,
+        "responseBytes": 90128,
+        "decodedResponseBytes": 106055,
+        "contentEncoding": "gzip",
+        "status": "record",
+        "warm_requests": 0
+      },
+      "current": {
+        "requestBytes": 267,
+        "responseBytes": 90973,
+        "decodedResponseBytes": 106803,
+        "contentEncoding": "gzip",
+        "status": "record",
+        "warm_requests": 0
+      },
+      "expiry": {
+        "requestBytes": 267,
+        "responseBytes": 92561,
+        "decodedResponseBytes": 107567,
+        "contentEncoding": "gzip",
+        "status": "expired"
+      }
+    },
+    "views": {
+      "settlement": {
+        "target": "1a986c404d79359aacda26e21ee0a07c074ccc3f9ca18793a7df531b02253d91",
+        "height": 112
+      },
+      "delegated": {
+        "target": "77219e24c01e561a41f3e733f6c16361dc9191ebaf1a3083c30182e7590d53ea",
+        "height": 122
+      },
+      "renewed": {
+        "target": "66bd75c163a1a2a624f349867b90f105bfb034771ed9cc262fea620d333d8c1b",
+        "height": 124
+      },
+      "current": {
+        "target": "7923ab1b63d8e975f6aa271f7d7e3c45cee03d1ada60b62473d51677382a6bb1",
+        "height": 125
+      },
+      "expiry": {
+        "target": "05aca2187ffae0107cca2fc3bc10d126b76f0ad07924e191ae6d8513284254d7",
+        "height": 132
+      }
+    },
+    "approved_view_bytes": 8098,
+    "context_bytes": {
+      "delegated": 1483123,
+      "renewed": 1492859,
+      "current": 1498421,
+      "expiry": 1500647
+    },
+    "shared_beef_bytes": {
+      "delegated": 1108704,
+      "renewed": 1117078,
+      "current": 1121246,
+      "expiry": 1121246
+    },
+    "delegated": {
+      "status": "record",
+      "target": "77219e24c01e561a41f3e733f6c16361dc9191ebaf1a3083c30182e7590d53ea",
+      "height": 122,
+      "lease": {
+        "lease_outpoint": {
+          "txid": "d4af1dac4d9f5c9ff0e2a4c10e3dd6aca6f09585093cf1044aeeab9877c8b781",
+          "vout": 0
+        },
+        "round_id": "7b7c34ca5454ed70ae105108037d0a3c116e5f1effd3fcc183dc4e34f0f7ff7f",
+        "owner_hash": "dd100be7d9aea5721158ebde6d6a1fd8fff93bb1",
+        "zone_root": "79850088b50257f61f91362a8c9cf4fa1a3226d442d9547dda3d342dece38a60",
+        "expiry_height": 142
+      },
+      "parent_lease": {
+        "lease_outpoint": {
+          "txid": "f4856ac77fbb7986e35d8f79497887b56f31594d81e1973ecf38b61fa39fe945",
+          "vout": 0
+        },
+        "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+        "owner_hash": "7fda9cf020c16cacf529c87d8de89bfc70b8c9cb",
+        "zone_root": "1d644b6088ccf1d27eaacf0cc874e0b6fcb8710fa20522ecd987393935431975",
+        "expiry_height": 132
+      },
+      "effective_expiry_height": 132,
+      "value": "192.0.2.47"
+    },
+    "renewed": {
+      "status": "record",
+      "target": "66bd75c163a1a2a624f349867b90f105bfb034771ed9cc262fea620d333d8c1b",
+      "height": 124,
+      "lease": {
+        "lease_outpoint": {
+          "txid": "451cdc1828ed937a17ab30f6660c80c2212465f4606695bd31e31bc6980aa4ff",
+          "vout": 0
+        },
+        "round_id": "7b7c34ca5454ed70ae105108037d0a3c116e5f1effd3fcc183dc4e34f0f7ff7f",
+        "owner_hash": "dd100be7d9aea5721158ebde6d6a1fd8fff93bb1",
+        "zone_root": "79850088b50257f61f91362a8c9cf4fa1a3226d442d9547dda3d342dece38a60",
+        "expiry_height": 152
+      },
+      "parent_lease": {
+        "lease_outpoint": {
+          "txid": "450975e6b7ca5ecd37e60619a86fe974c0dda25f707903660853545eeaddd0bd",
+          "vout": 0
+        },
+        "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+        "owner_hash": "9652d86bedf43ad264362e6e6eba6eb764508127",
+        "zone_root": "1d644b6088ccf1d27eaacf0cc874e0b6fcb8710fa20522ecd987393935431975",
+        "expiry_height": 132
+      },
+      "effective_expiry_height": 132,
+      "value": "192.0.2.47"
+    },
+    "current": {
+      "status": "record",
+      "target": "7923ab1b63d8e975f6aa271f7d7e3c45cee03d1ada60b62473d51677382a6bb1",
+      "height": 125,
+      "lease": {
+        "lease_outpoint": {
+          "txid": "451cdc1828ed937a17ab30f6660c80c2212465f4606695bd31e31bc6980aa4ff",
+          "vout": 0
+        },
+        "round_id": "7b7c34ca5454ed70ae105108037d0a3c116e5f1effd3fcc183dc4e34f0f7ff7f",
+        "owner_hash": "dd100be7d9aea5721158ebde6d6a1fd8fff93bb1",
+        "zone_root": "79850088b50257f61f91362a8c9cf4fa1a3226d442d9547dda3d342dece38a60",
+        "expiry_height": 152
+      },
+      "parent_lease": {
+        "lease_outpoint": {
+          "txid": "61965112dcfcba7e74bb5616dc0ee6ee662fcda49f5a88969827cbbfc23ab739",
+          "vout": 0
+        },
+        "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+        "owner_hash": "9652d86bedf43ad264362e6e6eba6eb764508127",
+        "zone_root": "f80c41eb28e750873f59b428c257d3634704ce8ac97d9af04c47fa7ce17ebdfd",
+        "expiry_height": 132
+      },
+      "effective_expiry_height": 132,
+      "value": "192.0.2.47"
+    },
+    "expiry": {
+      "status": "expired",
+      "target": "05aca2187ffae0107cca2fc3bc10d126b76f0ad07924e191ae6d8513284254d7",
+      "height": 132,
+      "lease": {
+        "lease_outpoint": {
+          "txid": "451cdc1828ed937a17ab30f6660c80c2212465f4606695bd31e31bc6980aa4ff",
+          "vout": 0
+        },
+        "round_id": "7b7c34ca5454ed70ae105108037d0a3c116e5f1effd3fcc183dc4e34f0f7ff7f",
+        "owner_hash": "dd100be7d9aea5721158ebde6d6a1fd8fff93bb1",
+        "zone_root": "79850088b50257f61f91362a8c9cf4fa1a3226d442d9547dda3d342dece38a60",
+        "expiry_height": 152
+      },
+      "parent_lease": {
+        "lease_outpoint": {
+          "txid": "61965112dcfcba7e74bb5616dc0ee6ee662fcda49f5a88969827cbbfc23ab739",
+          "vout": 0
+        },
+        "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+        "owner_hash": "9652d86bedf43ad264362e6e6eba6eb764508127",
+        "zone_root": "f80c41eb28e750873f59b428c257d3634704ce8ac97d9af04c47fa7ce17ebdfd",
+        "expiry_height": 132
+      },
+      "effective_expiry_height": 132
+    },
+    "rejected": [
+      "old_parent",
+      "wrong_cut_at_open",
+      "wrong_current_cut",
+      "later_cut_proof_at_open",
+      "wrong_target",
+      "wrong_block_reference"
+    ],
+    "mirror_after_primary_closed": {
+      "requestBytes": 267,
+      "responseBytes": 90973,
+      "decodedResponseBytes": 106803,
+      "contentEncoding": "gzip"
+    },
+    "offline_after_providers_closed": {
+      "verified": true,
+      "status": "record",
+      "value": "192.0.2.47"
+    }
+  },
+  "accounting": [
+    "HTTP bodies on loopback with an independently approved view and verifier. Initial chain acquisition and module installation are separate.",
+    "The shared source BEEF sits inside the decoded delegation envelope. The outer BRC-24 response also identifies the child output and carries its transaction.",
+    "The detached verification uses the downloaded H125 context and the already approved H125 view."
+  ]
+}

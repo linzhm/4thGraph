@@ -1,0 +1,14 @@
+curve=ark_ec::models::bls12::Bls12<ark_bls12_381::curves::Config>
+rows=7 total=568391 pot=5473 sample_sha256=a8e21683680c53a1d953c9aceafe3bac2bd43fa461b18f0f08cde719c19df8a1
+full_data_runs=10000 mean_ns=2410
+setup_ms=4623 vk_bytes=680
+prove_ms=2508 proof_bytes=192
+verify_runs=100 median_us=1812 p95_us=1949
+changed_pot_and_payment_rejected=true
+curve=ark_ec::models::bls12::Bls12<ark_bls12_381::curves::Config>
+rows=31 total=5967039 pot=23462 sample_sha256=868af82081b436c2d18770dc05823e208e3ad9555b6c92404868e1812098c62f
+full_data_runs=10000 mean_ns=8168
+setup_ms=16615 vk_bytes=680
+prove_ms=9803 proof_bytes=192
+verify_runs=100 median_us=1879 p95_us=1980
+changed_pot_and_payment_rejected=true

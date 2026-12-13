@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>Namespace · 名称拍卖回放</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102e30;--muted:#516b6a;--green:#006955;--line:#d5e0dc}
+body{margin:0;color:var(--ink);background:#f3f6f2;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header{width:min(1080px,92%);margin:auto}
+header,form,.row,nav,.switch{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:23px 0;border-bottom:1px solid var(--line)}
+strong{font-size:24px;letter-spacing:-1px}
+strong span{font-size:15px;letter-spacing:1px;margin-left:12px}
+small,p,summary{color:var(--muted);font-size:14px}
+button,input{font:inherit;border:0;border-radius:9px;padding:11px 15px;min-width:0}
+button,summary{cursor:pointer}
+button{font-weight:600;background:#e4f1ea;color:var(--green)}
+button:hover{filter:brightness(.94)}
+button:disabled{opacity:.48;cursor:default}
+input{flex:1;color:var(--ink);background:white;border:1px solid #bccfca;width:100%}
+form{width:min(425px,100%);margin-top:24px}
+form button{flex:none;background:var(--ink);color:white}
+#note{margin:7px 0 22px}
+nav{gap:0;margin:0 0 14px}
+nav button{flex:1;background:transparent;border-radius:0;color:var(--muted);border-bottom:3px solid var(--line);padding:12px 0}
+nav [aria-current]{color:var(--green);border-color:var(--green)}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+article,aside,details{border:1px solid var(--line);background:white;border-radius:18px;overflow:hidden;min-width:0}
+.hero{position:relative;isolation:isolate;background:#103c39;color:white;padding:26px 30px}
+svg{position:absolute;right:-62px;top:-72px;width:315px;z-index:-1}
+.hero small{color:#a2f1c6;font-weight:600}
+h1{font-size:56px;letter-spacing:-3px;margin:2px 0 22px;line-height:1.22}
+h1 span{font-weight:400;color:#bce3d6}
+.hero .row{justify-content:start;gap:14%}
+.hero b{font-size:29px;display:block}
+.pad,aside{padding:24px 30px}
+h2{font-size:21px;margin:0 0 10px}
+p{margin:8px 0}
+.switch{background:#edf2ef;border-radius:11px;padding:4px;margin-bottom:22px}
+.switch button{flex:1;background:transparent;color:var(--muted);padding:9px 2px}
+.switch [aria-pressed=true]{background:white;box-shadow:0 1px 4px #1232;color:var(--green)}
+.action{background:var(--green);color:white;width:100%;margin-top:16px;padding:14px}
+.line{border-bottom:1px solid #e2ebe6;padding:10px 0}
+.line b{font-size:17px}
+#preview{margin-top:16px}
+label{display:block;margin-bottom:6px}
+#quote{font-size:21px;font-weight:650}
+#hint{color:#994019}
+details{padding:15px 24px;margin:18px 0 36px}
+code{display:block;overflow-wrap:anywhere;color:var(--ink)}
+@media(max-width:760px){
+.grid{grid-template-columns:1fr;gap:12px}
+.hero,aside,.pad,details{padding:17px}
+.hero .row{gap:10%}
+.hero b{font-size:24px}
+h1{font-size:42px;margin-bottom:12px}
+header{padding:12px 0}
+strong span{display:none}
+nav button,small,p{font-size:13px}
+form{margin-top:16px}
+#note{margin-bottom:6px}
+.switch{margin-bottom:12px}
+svg{width:235px}
+}
+</style>
+<header><strong>Namespace<span>名称拍卖</span></strong><small>隔离回放 · 不签名、不广播</small></header>
+<main>
+<form id="search"><input type="search" aria-label="名称" id="name" value="mo.yes" autocomplete="off"><button>查找名称</button></form>
+<p id="note" role="status">仅收录 mo.yes · 本回放用 .yes 展示名称，链上标签为 mo。</p>
+<section id="result">
+<nav aria-label="历史回执"></nav>
+<div class="grid">
+<article>
+<div class="hero">
+<svg viewBox="0 0 300 300" aria-hidden="true" fill="none" stroke="#78dab0" opacity=".45">
+<circle cx="150" cy="150" r="106"/><g id="rings"></g>
+<circle cx="256" cy="150" r="6" fill="#baffc7"/>
+</svg>
+<small id="phase"></small>
+<h1>mo<span>.yes</span></h1>
+<div class="row" id="prices"></div>
+</div>
+<div class="pad" id="gate"></div>
+</article>
+<aside>
+<div class="switch" aria-label="切换视角"><button id="a">甲 · 开拍人</button><button id="b">乙 · 加价人</button></div>
+<div id="body" aria-live="polite"></div>
+</aside>
+</div>
+<details><summary>回执来源与交易 ID · BSV regtest</summary>
+<p>来源快照 0946896 · docs/measurements/direct-fixed-zone-replay-2026-12-08.json，取 settlement 的确认高度、交易、Lease 与记录。页面只读摘要，未连接节点或重新验链。</p>
+<p>4thGraph 导出 311f6e3 · public-profile.json、direct_fixed_bid.py 与 verify_direct_fixed_delivery_node.py。核验版本 a1328f5。报价、费用和分配按双人测试配置计算，由测试赞助方供资，非实时费率。甲乙是演示角色。</p>
+<div id="proof"></div></details>
+</section>
+</main>
+<script type="application/json" id="receipt">
+{
+  "receipts": [
+    {
+      "operation": "open",
+      "txid": "6ef59b28015788089e35ae342bed1e37edd2831addfc7e8ebed1aed68d32c24d",
+      "block_hash": "12c19113ad0b5f9bc480309c8ff111eaf424c799bc37715ee7fa8b83a1d2cec8",
+      "height": 105
+    },
+    {
+      "operation": "bid",
+      "txid": "0222e07cc6ca05dc55bf62cc4b67627ffa8c030ec84cdc0419d7b45f96ff57d4",
+      "block_hash": "65c1c325608e53eefdcbf72332e33ba6ac73303ee5616150d5f662d487d7a44b",
+      "height": 106
+    },
+    {
+      "operation": "settle",
+      "txid": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676",
+      "block_hash": "51653c3bdfd7375aae29c43c2d35c2fe80a30381e94036ab142e81b99924d669",
+      "height": 112
+    }
+  ],
+  "lease": {
+    "lease_outpoint": {
+      "txid": "bb41462b0ac7c3a1b7ddba4d941b1f6e553916cb9cdce9cf2a4b7f33e0212676",
+      "vout": 0
+    },
+    "round_id": "7387de005d2c7d2c18d5d0eb29a7458a9f3585c2c1f56f92c6119c67ab72cbff",
+    "owner_hash": "7fda9cf020c16cacf529c87d8de89bfc70b8c9cb",
+    "zone_root": "a5a085f2d51e6f9cd77ca0538303732a6cf0cc846f0a06d3ce4ade2d0e562e70",
+    "expiry_height": 132
+  },
+  "record": {
+    "status": "record",
+    "value": "192.0.2.45"
+  }
+}
+</script>
+<script>
+const $ = id => document.getElementById(id)
+const {receipts, lease, record} = JSON.parse($('receipt').textContent)
+const floor = 67200, fee = 180000, gate = 112
+const next = q => q + Math.ceil(q / 16)
+const win = next(floor)
+const fmt = n => n.toLocaleString('en-US')
+const line = (k,v) => '<div class="row line"><span>'+k+'</span><b>'+v+'</b></div>'
+const price = (k,v) => '<div><small>'+k+'</small><b>'+v+'</b></div>'
+const action = (id,title) => '<button class="action" id="'+id+'">'+title+' →</button>'
+const names = ['开拍','加价','结算']
+let stage = 0, role = 'b'
+for (let i=0;i<16;i++) {
+  $('rings').innerHTML += '<ellipse cx="150" cy="150" rx="106" ry="48" transform="rotate('+i*11.25+' 150 150)"/>'
+}
+const nav = document.querySelector('nav')
+receipts.forEach(({operation,height,txid},i) => {
+  const button = document.createElement('button')
+  button.textContent = names[i]+' · H'+height
+  button.onclick = () => show(i)
+  nav.append(button)
+  $('proof').innerHTML += '<p>'+operation.toUpperCase()+' · H'+height+'<code>'+txid+'</code></p>'
+})
+$('proof').innerHTML += '<p>Lease 出点<code>'+lease.lease_outpoint.txid+':'+lease.lease_outpoint.vout+
+  '</code>持有人哈希<code>'+lease.owner_hash+'</code>Zone 根<code>'+lease.zone_root+'</code></p>'
+function show(i, reveal = true) {
+  stage = i
+  const q = i ? win : floor
+  Array.from(nav.children).forEach((el,j) => {
+    if (i === j) el.setAttribute('aria-current','step')
+    else el.removeAttribute('aria-current')
+  })
+  $('phase').textContent = receipts[i].operation.toUpperCase()+' · H'+receipts[i].height+' 已确认　/　'+['甲领先','乙领先','乙持有 Lease'][i]
+  $('prices').innerHTML = price(i===2?'成交价 · 聪':'当前价 · 聪',fmt(q)) +
+    (i===2 ? price('到期高度','H'+lease.expiry_height) : price('下口最低价 · 聪',fmt(next(q))))
+  $('gate').innerHTML = i===2 ?
+    '<h2>名称使用 · H112</h2>'+line('www.mo　A',record.value)+
+    '<p>测试 SETTLE 交易费为 100,000 聪，由赞助方另付。</p><p>当时的 Zone 记录已核验。H132 到期，未续期则停止使用。此处不查询公共 DNS。</p>' :
+    '<h2>公开递增加价</h2><p>最低加价为当前价的 1/16，向上取整。本次至少加 '+fmt(next(q)-q)+' 聪。</p>'+
+    line('固定结算门槛','H'+gate)+
+    '<p>达到门槛后，SETTLE 须消费当时未花费的拍卖输出对，向最终领先者交付 Lease。加价不重置门槛，也不保证最短公开窗口。</p>'
+  perspective()
+  if (reveal && nav.getBoundingClientRect().top < 0) nav.scrollIntoView()
+}
+function perspective() {
+  const a = role === 'a'
+  for (const id of ['a','b']) $(id).setAttribute('aria-pressed',String(id===role))
+  if (!stage && !a) {
+    $('body').innerHTML = '<h2>乙的加价预览</h2><label for="quote">新报价（聪）</label>'+
+      '<input id="quote" inputmode="numeric" value="'+win+'"><p id="hint"></p><div id="preview"></div>'+
+      '<p>本地试算不会改变历史回执。只有样本报价可接续历史回放。</p>'+action('bid','查看已确认的 BID')
+    $('quote').oninput = preview
+    $('bid').onclick = () => show(1)
+    preview()
+    return
+  }
+  if (!stage) {
+    $('body').innerHTML = '<h2>甲暂时领先</h2>'+line('开拍报价','67,200 聪')+
+      '<p>测试 OPEN 交易费为 120,000 聪，由赞助方另付。乙尚未加价。只有出现有效 BID，甲才收回本金并参与分配。乙的本地试算不会显示给甲。</p>'+action('switch','切到乙预览加价')
+    $('switch').onclick = () => $('b').click()
+    return
+  }
+  // Only the opener is in the predecessor participant table for this BID.
+  const piece = (q,i) => Math.floor(q/64) + Number(q%64 > i)
+  let prefixes = 0
+  for (let i=0;i<6;i++) prefixes += piece(win,i)-piece(floor,i)
+  const reward = win-floor-prefixes
+  $('body').innerHTML = (a ?
+    '<h2>甲已被超越</h2>'+line('返还本金',fmt(floor)+' 聪')+line('加价补偿',fmt(reward)+' 聪')+
+    line('甲合计收到',fmt(floor+reward)+' 聪')+'<p>4,200 聪差额中，六个前缀收款方合计分得 '+prefixes+' 聪。甲是此前唯一参与者，取得其余部分。这些款项在 BID 时支付。</p>' :
+    '<h2>'+(stage===1?'乙成为领先者':'乙取得名称使用权')+'</h2>'+line('乙的报价',fmt(win)+' 聪')+
+    (stage===1 ? line('测试 BID 交易费',fmt(fee)+' 聪')+'<p>报价公开。甲已收到本金和补偿。乙仍可能被超越，尚未获得 Lease。切到甲查看分配明细。</p>' :
+    line('Lease 有效期','H112 – H131')+'<p>结算确认后，乙的 Zone 根已写入 Lease。可查看该高度的记录，未接入编辑或续期。</p>'))+
+    (stage===1 ? action('finish','查看 SETTLE 与 Lease') : action('finish','返回开拍'))
+  $('finish').onclick = () => show(stage===1?2:0)
+}
+function preview() {
+  const raw = $('quote').value
+  const q = Number(raw)
+  const valid = /^[1-9][0-9]*$/.test(raw) && q>=win && q<=2100000000000000-22000
+  $('hint').textContent = !valid ? '请输入至少 71,400 聪且不超过报价上限的正整数。' :
+    q===win ? '' : '试算金额与回执不同。恢复 71400 可继续。'
+  $('bid').disabled = !valid || q!==win
+  $('preview').innerHTML = valid ? line('比当前价高',fmt(q-floor)+' 聪')+
+    line('测试 BID 交易费',fmt(fee)+' 聪')+line('测试供资合计',fmt(q+fee)+' 聪') : ''
+}
+for (const id of ['a','b']) $(id).onclick = () => {role=id; perspective()}
+$('search').onsubmit = event => {
+  event.preventDefault()
+  const found = $('name').value.trim().toLowerCase()==='mo.yes'
+  $('result').hidden = !found
+  $('note').textContent = found ? '找到 mo.yes · 本回放用 .yes 展示名称，链上标签为 mo。' :
+    '本地样本未收录此名称，无法判断是否可注册。请输入 mo.yes。'
+  if (found) {role='b'; show(0)}
+}
+show(0, false)
+</script>
+</html>

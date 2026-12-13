@@ -1,0 +1,1549 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Namespace 可验证域名演示</title>
+    <style>
+      :root {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Microsoft YaHei", sans-serif;
+        color: #101d3b;
+        background: #f7f9fc;
+        font-size: 16px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.65;
+        cursor: wait;
+      }
+      .top {
+        flex-wrap: wrap;
+        height: 76px;
+        background: #f9fbfe;
+        border-bottom: 1px solid #d5dce7;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 34px;
+        gap: 16px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        font-size: 21px;
+        font-weight: 720;
+        min-width: 0;
+      }
+      .brand strong {
+        font-size: 24px;
+        letter-spacing: -1.3px;
+      }
+      .brand span {
+        border-left: 1px solid #8590a4;
+        padding-left: 22px;
+      }
+      .network {
+        white-space: nowrap;
+        border: 1px solid #c8d1df;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 13px;
+        color: #59657b;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 242px minmax(0, 1fr);
+        min-height: calc(100vh - 76px);
+      }
+      nav {
+        border-right: 1px solid #d5dce7;
+        padding: 30px 16px;
+      }
+      nav button {
+        border: 0;
+        background: transparent;
+        color: #34415b;
+        width: 100%;
+        height: 53px;
+        display: flex;
+        align-items: center;
+        gap: 17px;
+        text-align: left;
+        border-radius: 7px;
+        padding: 0 18px;
+        font-size: 17px;
+        font-weight: 650;
+      }
+      nav button[aria-current="page"] {
+        background: #e8efff;
+        color: #164ebf;
+        box-shadow: inset 4px 0 #245bd6;
+      }
+      nav svg {
+        width: 22px;
+        height: 22px;
+        flex: none;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      main {
+        padding: 35px 26px 48px;
+        max-width: 1530px;
+        min-width: 0;
+      }
+      .heading {
+        padding: 0 8px;
+      }
+      .heading h1 {
+        font-size: 32px;
+        line-height: 1.2;
+        margin: 0 0 12px;
+        letter-spacing: -0.8px;
+      }
+      .heading p {
+        margin: 0 0 32px;
+        color: #59657b;
+        line-height: 1.65;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr);
+        gap: 18px;
+      }
+      .panel {
+        background: white;
+        border: 1px solid #d5dce7;
+        border-radius: 9px;
+        padding: 24px;
+        min-width: 0;
+      }
+      .panel h2 {
+        font-size: 22px;
+        margin: 0 0 20px;
+      }
+      .panel h3 {
+        font-size: 18px;
+        margin: 28px 0 12px;
+      }
+      .panel p {
+        color: #59657b;
+        line-height: 1.6;
+        margin: 0 0 16px;
+      }
+      .formrow {
+        display: flex;
+        gap: 10px;
+        align-items: end;
+      }
+      .field {
+        display: grid;
+        gap: 7px;
+        min-width: 0;
+      }
+      .field.grow {
+        flex: 1;
+      }
+      #holder-write {
+        border-top: 1px solid #d5dce7;
+        margin-top: 28px;
+        padding-top: 2px;
+      }
+      #holder-write button {
+        margin-top: 12px;
+      }
+      #live-holder button {
+        margin: 0 8px 8px 0;
+      }
+      #live-status {
+        min-height: auto;
+      }
+      #recovery-list button {
+        display: block;
+        width: 100%;
+        padding: 10px;
+        margin: 0 0 8px;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      #provider-fields {
+        margin-bottom: 20px;
+      }
+      .field label,
+      .label {
+        font-weight: 650;
+        font-size: 14px;
+        color: #253452;
+      }
+      .field input,
+      .field select {
+        height: 46px;
+        border: 1px solid #bfc9d9;
+        border-radius: 7px;
+        background: white;
+        color: #101d3b;
+        padding: 0 12px;
+        width: 100%;
+        outline: none;
+      }
+      .field input:focus,
+      .field select:focus {
+        border-color: #245bd6;
+        box-shadow: 0 0 0 3px #245bd626;
+      }
+      .primary {
+        height: 46px;
+        background: #245bd6;
+        border: 1px solid #245bd6;
+        border-radius: 7px;
+        color: white;
+        padding: 0 22px;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .primary:hover {
+        background: #174bbc;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 17px;
+        color: #43516c;
+        font-size: 14px;
+      }
+      .check input {
+        accent-color: #245bd6;
+        width: 16px;
+        height: 16px;
+      }
+      .helper {
+        font-size: 14px;
+        margin-top: 12px !important;
+      }
+      .result {
+        border: 1px solid #d5dce7;
+        border-radius: 8px;
+        padding: 17px;
+        margin-top: 26px;
+        min-height: 94px;
+        overflow-wrap: anywhere;
+      }
+      .result.good {
+        border-color: #b9e5c6;
+        background: #f0f9f3;
+      }
+      .result.error {
+        border-color: #edc5c0;
+        background: #fff5f3;
+      }
+      .result strong {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 17px;
+      }
+      .result.good strong {
+        color: #197b37;
+      }
+      .result.error strong {
+        color: #a53232;
+      }
+      .result p {
+        margin: 0;
+      }
+      .details {
+        display: grid;
+        gap: 18px;
+      }
+      .detail-value {
+        padding: 12px;
+        margin-top: 8px;
+        border: 1px solid #cdd5e0;
+        border-radius: 6px;
+        background: #f5f7fa;
+        font-size: 14px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      .raw {
+        font:
+          12px/1.6 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 360px;
+        overflow: auto;
+        margin: 0;
+      }
+      .fine {
+        border-top: 1px solid #d5dce7;
+        padding-top: 16px;
+        margin-top: 24px;
+        color: #59657b;
+        font-size: 13px;
+        line-height: 1.7;
+      }
+      .failure {
+        color: #a53232;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 800px) {
+        .top {
+          height: auto;
+          min-height: 66px;
+          padding: 14px 18px;
+        }
+        .brand {
+          gap: 11px;
+          font-size: 16px;
+        }
+        .brand strong {
+          font-size: 26px;
+        }
+        .brand span {
+          padding-left: 11px;
+        }
+        .layout {
+          display: block;
+        }
+        nav {
+          display: flex;
+          gap: 5px;
+          overflow: auto;
+          border-right: 0;
+          border-bottom: 1px solid #d5dce7;
+          padding: 10px;
+        }
+        nav button {
+          width: auto;
+          flex: none;
+          height: 44px;
+          gap: 8px;
+          padding: 0 11px;
+          font-size: 14px;
+        }
+        nav svg {
+          width: 18px;
+          height: 18px;
+        }
+        main {
+          padding: 25px 16px;
+        }
+        .columns {
+          grid-template-columns: 1fr;
+        }
+        .heading h1 {
+          font-size: 27px;
+        }
+        .heading p {
+          margin-bottom: 22px;
+        }
+        .panel {
+          padding: 20px;
+        }
+      }
+      @media (max-width: 480px) {
+        nav {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          overflow: visible;
+        }
+        .brand span {
+          font-size: 14px;
+        }
+        .network {
+          font-size: 11px;
+        }
+        .formrow {
+          flex-wrap: wrap;
+        }
+        .formrow .grow {
+          flex-basis: 100%;
+        }
+        .primary {
+          flex: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <strong>Namespace</strong><span>可验证域名实验演示</span>
+      </div>
+      <a href="auction.html">拍卖回放</a>
+      <div class="network" id="network">正在连接服务</div>
+    </header>
+    <div class="layout">
+      <nav aria-label="角色选择">
+        <button type="button" data-role="visitor" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></svg
+          >访问者</button
+        ><button type="button" data-role="holder">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 21v-2a7 7 0 0 1 14 0v2" /></svg
+          >持有人</button
+        ><button type="button" data-role="root">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l8 3v6c0 4-3 7-8 9-5-2-8-5-8-9V6z" />
+            <path d="m9 12 2 2 4-4" /></svg
+          >根持有人</button
+        ><button type="button" data-role="server">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5" /></svg
+          >索引服务
+        </button>
+      </nav>
+      <main>
+        <div class="heading">
+          <h1 id="title">访问者</h1>
+          <p id="description">
+            从索引服务取得记录和证据，在选定链视图下验证解析结果。
+          </p>
+        </div>
+        <div class="columns">
+          <section class="panel">
+            <h2 id="action-title">域名查询</h2>
+            <form id="action-form">
+              <div id="visitor-fields">
+                <div class="formrow">
+                  <div class="field grow">
+                    <label for="name">域名</label
+                    ><input
+                      id="name"
+                      name="name"
+                      placeholder="例如 api.pay.mo"
+                      autocomplete="off"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="kind">记录类型</label
+                    ><input id="kind" value="A" size="5" required />
+                  </div>
+                  <button class="primary" id="visitor-submit" type="submit">查询</button>
+                </div>
+                <label class="check"
+                  ><input id="compare" type="checkbox" />对照可用索引来源</label
+                >
+                <p class="helper" id="query-helper">
+                  当前演示限于
+                  pay.mo；查询使用调用方批准的固定链视图和时间区间。
+                </p>
+              </div>
+              <div id="provider-fields" class="field" hidden>
+                <label for="provider">索引来源</label>
+                <select id="provider"></select>
+              </div>
+              <div id="server-fields" hidden>
+                <button class="primary" id="server-submit" type="submit">检查服务</button>
+              </div>
+              <div id="other-fields" hidden>
+                <p id="action-explainer"></p>
+                <button class="primary" id="other-submit" type="submit">
+                  检查
+                </button>
+              </div>
+            </form>
+            <div id="live-status" class="result" role="status" aria-live="polite" hidden></div>
+            <section id="live-holder" hidden>
+              <h3>持有人交接</h3>
+              <p>仅限隔离 regtest 和预设接收方。转让须由页面外的钱包授权；确认后重新授权并发布记录。</p>
+              <button class="primary" id="live-transfer" type="button" disabled>转让给预设接收方</button>
+              <button class="primary" id="live-republish" type="button" disabled>重新授权并发布</button>
+            </section>
+            <div id="result" class="result" aria-live="polite">
+              <strong>尚未操作</strong>
+              <p>提交请求后，这里会显示服务返回的结果。</p>
+            </div>
+            <section id="holder-write" hidden>
+              <h3>更新示例记录</h3>
+              <p>
+                仅限本地
+                regtest。使用公开的测试签名器，在调用方批准的固定链视图与时间区间下进行链下签名
+                Zone 更新。该演示不验证操作者身份，也不适用于真实资产。
+              </p>
+              <p class="helper">
+                预览和确认都需要来源及镜像可用。镜像落后可继续；若镜像或本地签名器已知更高版本，或同序号出现冲突，更新会停止。比较结果不能排除所有来源共同遗漏。
+              </p>
+              <form id="update-form">
+                <div class="field">
+                  <label for="update-value"
+                    >api.pay.mo 的 A 记录新值（IPv4）</label
+                  ><input
+                    id="update-value"
+                    autocomplete="off"
+                    placeholder="例如 192.0.2.8"
+                    required
+                  />
+                </div>
+                <button class="primary" id="preview-button" type="submit">
+                  预览变更
+                </button>
+              </form>
+              <div id="update-preview" class="detail-value" hidden>
+                <strong>完整变更预览（含全部 Zone 记录）</strong>
+                <pre id="preview-data" class="raw" tabindex="0"></pre>
+              </div>
+              <p class="helper">
+                请核对全部预览字段；确认后才会签名并发布到来源服务。未提交的预览只保存在
+                worker 内存中；已持久化的操作可在下方查询。请记录
+                publication_id。
+              </p>
+              <button
+                class="primary"
+                id="confirm-button"
+                type="button"
+                disabled
+              >
+                确认并发布
+              </button>
+              <button
+                class="primary"
+                id="reconcile-button"
+                type="button"
+                disabled
+              >
+                同步并验证镜像
+              </button>
+              <div id="uncertain-actions" hidden>
+                <p class="helper">
+                  请先检查来源或使用同一预览重试。刷新后可查询已持久化的操作；未持久化的预览可能无法恢复，空列表不能证明操作未发生。
+                </p>
+              </div>
+              <div id="update-status" class="result" aria-live="polite">
+                <strong>尚未更新</strong>
+              </div>
+              <section id="recovery" hidden>
+                <h3>查看与恢复发布操作</h3>
+                <p class="helper">
+                  仅查看本地测试签名器固定授权范围内的操作。已投递表示历史上的接纳，不自动证明当前来源仍提供该快照。
+                </p>
+                <p class="helper">
+                  当前页为空或列表不完整，不能证明操作从未发生。请翻页并按操作
+                  ID 核对。
+                </p>
+                <button id="recovery-refresh" type="button">读取操作</button>
+                <button id="recovery-next" type="button" disabled>
+                  下一页
+                </button>
+                <div id="recovery-list" class="detail-value" aria-live="polite">
+                  尚未读取操作
+                </div>
+                <div id="recovery-detail" class="detail-value" hidden>
+                  <strong>完整持久意图与操作状态</strong>
+                  <pre id="recovery-data" class="raw" tabindex="0"></pre>
+                </div>
+                <p class="helper">
+                  请先核对完整持久意图。重试使用原操作
+                  ID；取消只适用于尚未存档的操作，取消屏障不能撤回已签发的快照。
+                </p>
+                <button id="recovery-retry" type="button" disabled>
+                  按原 ID 确认或重试
+                </button>
+                <button id="recovery-cancel" type="button" disabled>
+                  准备取消未存档操作
+                </button>
+                <div id="recovery-cancel-confirm" hidden>
+                  <p class="helper">
+                    将对该操作请求签名器取消屏障。它不能撤回已签发的快照；请再次确认。
+                  </p>
+                  <button id="recovery-cancel-final" type="button">
+                    确认请求取消
+                  </button>
+                  <button id="recovery-cancel-back" type="button">返回</button>
+                </div>
+                <div id="recovery-status" class="result" aria-live="polite">
+                  <strong>尚未选择操作</strong>
+                </div>
+              </section>
+            </section>
+            <h3>返回内容</h3>
+            <div class="detail-value">
+              <pre class="raw" id="raw-result">暂无结果</pre>
+            </div>
+            <div class="fine" id="scope-notice">
+              四个角色是同一实验环境中的视角。未启用测试签名器时，仅提供只读操作；转让仍不在本演示范围内。
+            </div>
+          </section>
+          <aside class="panel">
+            <h2>证据与上下文</h2>
+            <p>这里显示当前请求实际使用的信息；具体字段取决于服务返回。</p>
+            <div class="details">
+              <div>
+                <div class="label">证据来源与状态</div>
+                <div class="detail-value" id="detail-source">尚未查询</div>
+              </div>
+              <div>
+                <div class="label">入口发现来源</div>
+                <div class="detail-value" id="detail-discovery">尚未查询</div>
+              </div>
+              <div>
+                <div class="label">选定区块</div>
+                <div class="detail-value" id="detail-view">正在读取配置</div>
+              </div>
+              <div>
+                <div class="label">控制出点</div>
+                <div class="detail-value" id="detail-control">尚未查询</div>
+              </div>
+              <div>
+                <div class="label">服务状态</div>
+                <div class="detail-value" id="detail-service">正在读取配置</div>
+              </div>
+            </div>
+            <div class="fine">
+              链视图由调用方提供，结果仅针对该视图。TTL
+              或多个来源返回相同结果，均不能单独证明它们没有共同遗漏更新。
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+    <script>
+      (() => {
+        "use strict";
+        const $ = (id) => document.getElementById(id);
+        const views = {
+          visitor: {
+            title: "访问者",
+            description:
+              "从索引服务取得记录和证据，在选定链视图下验证解析结果。",
+            heading: "域名查询",
+            action: "resolve",
+          },
+          holder: {
+            title: "持有人",
+            description: "查看当前环境提供的域名控制状态。",
+            heading: "持有人状态",
+            action: "inspect",
+            explanation:
+              "读取已配置域名的控制信息，不验证操作者的身份。签名更新与转让需要钱包和对应交易流程。",
+            button: "查看状态",
+          },
+          root: {
+            title: "根持有人",
+            description: "检查本地演示所使用的命名空间根。",
+            heading: "命名空间根",
+            action: "verify",
+            explanation: "检查选定链视图下已配置的根及其证据。",
+            button: "检查根",
+          },
+          server: {
+            title: "索引服务",
+            description: "查看所配置来源提供的状态与证据。",
+            heading: "索引来源",
+            action: "inspect",
+          },
+        };
+        let role = "visitor";
+        let view = null;
+        let requestId = 0;
+        let writeEnabled = false;
+        let writeBusy = false;
+        let previewGeneration = 0;
+        let previewId = null;
+        let previewDeadline = 0;
+        let previewTimer = null;
+        let confirmationAttempted = false;
+        let uncertain = false;
+        let publishedDigest = null;
+        let recoveryEnabled = false;
+        let recoveryCursor = null;
+        let recoveryScope = null;
+        let recoverySelected = null;
+        let liveMode = false;
+        let live = null;
+        let liveActions = [];
+        let capabilities = {};
+        let liveSubmitting = false;
+        let liveReadBusy = false;
+        let liveMessage = "";
+        let stateSerial = 0;
+        let stateApplied = 0;
+        let stateTimer = null;
+        function format(v) {
+          if (v === undefined || v === null || v === "") return "未提供";
+          return typeof v === "object" ? JSON.stringify(v, null, 2) : String(v);
+        }
+        function viewText(v) {
+          return v
+            ? `高度 ${format(v.height)}\n区块 ${format(v.target)}\nUTC 区间 ${format(v.time_low)} — ${format(v.time_high)}`
+            : "未提供";
+        }
+        function clearResult() {
+          $("result").className = "result";
+          $("result").replaceChildren();
+          const s = document.createElement("strong");
+          s.textContent = "尚未操作";
+          const p = document.createElement("p");
+          p.textContent = "提交请求后，这里会显示服务返回的结果。";
+          $("result").append(s, p);
+          $("raw-result").textContent = "暂无结果";
+          $("detail-source").textContent = "尚未查询";
+          $("detail-discovery").textContent = "尚未查询";
+          $("detail-view").textContent = viewText(view);
+          $("detail-control").textContent = "尚未查询";
+        }
+        function renderLive() {
+          $("live-status").hidden = !liveMode;
+          $("live-holder").hidden = !liveMode || role !== "holder";
+          if (!liveMode) return;
+          const messages = {
+            starting: "正在准备节点和证据，请稍候。",
+            ready: live?.phase === "child_transfer"
+              ? "转让已确认。旧授权已失效；重新授权并发布后才能恢复记录。"
+              : live?.phase === "published"
+                ? "新授权已发布。"
+                : "节点和证据已准备好。",
+            transferring: "正在等待页面外的钱包授权、提交及节点确认。",
+            publishing: "正在重新授权、发布并验证记录。",
+            failed: live?.transfer_confirmed
+              ? "转让已获节点确认，解析证据尚未就绪。"
+              : "操作未完成或状态无法确认。请查看详情。",
+          };
+          const box = $("live-status");
+          box.className = live?.status === "failed" ? "result error" : "result";
+          box.replaceChildren();
+          const heading = document.createElement("strong");
+          heading.textContent = messages[live?.status] || "正在读取演练状态。";
+          const detail = document.createElement("p");
+          detail.textContent = [liveSubmitting ? "正在提交操作。" : "", liveMessage, live?.error].filter(Boolean).join(" ");
+          detail.hidden = !detail.textContent;
+          box.append(heading, detail);
+          if (live?.transfer_confirmed && live?.phase === "current" && live?.status !== "ready")
+            $("detail-view").textContent = "转让已确认；新视图尚未完成验证。";
+          const ready = !liveSubmitting && live?.status === "ready" && !!view?.target;
+          const canRead = ready && !liveReadBusy;
+          $("visitor-submit").disabled = !canRead || !capabilities.visitor?.includes("resolve");
+          $("server-submit").disabled = !canRead || !capabilities.server?.includes("inspect");
+          $("other-submit").disabled = !canRead || !capabilities[role]?.includes(views[role].action);
+          $("name").disabled = !canRead;
+          $("kind").disabled = !canRead;
+          $("compare").disabled = !canRead;
+          $("provider").disabled = !canRead;
+          const bound = /^[0-9a-f]{64}$/.test(view?.target || "") &&
+            /^[0-9a-f]{64}:(0|[1-9][0-9]*)$/.test(live?.control_outpoint || "");
+          $("live-transfer").disabled = !ready || !bound || !liveActions.includes("transfer");
+          $("live-republish").disabled = !ready || !bound || !liveActions.includes("republish");
+        }
+        function scheduleState() {
+          if (stateTimer !== null) clearTimeout(stateTimer);
+          stateTimer = setTimeout(() => { stateTimer = null; getState(); }, 1200);
+        }
+        function showRole(next) {
+          if (writeBusy) return;
+          if (
+            role === "holder" &&
+            next !== "holder" &&
+            !writeBusy &&
+            !uncertain
+          ) {
+            invalidatePreview();
+          }
+          if (role === "holder" && next !== "holder") clearRecoverySelection();
+          requestId++;
+          role = next;
+          const v = views[role];
+          document.querySelectorAll("nav button").forEach((b) => {
+            if (b.dataset.role === role) b.setAttribute("aria-current", "page");
+            else b.removeAttribute("aria-current");
+          });
+          $("title").textContent = v.title;
+          $("description").textContent = v.description;
+          $("action-title").textContent = v.heading;
+          $("visitor-fields").hidden = role !== "visitor";
+          $("provider-fields").hidden = role === "visitor";
+          $("server-fields").hidden = role !== "server";
+          $("other-fields").hidden = role === "visitor" || role === "server";
+          $("holder-write").hidden = role !== "holder" || !writeEnabled;
+          $("name").required = role === "visitor";
+          $("kind").required = role === "visitor";
+          if (v.explanation) $("action-explainer").textContent = v.explanation;
+          if (v.button) $("other-submit").textContent = v.button;
+          clearResult();
+          renderLive();
+        }
+        function invalidatePreview() {
+          previewGeneration++;
+          previewId = null;
+          previewDeadline = 0;
+          confirmationAttempted = false;
+          if (previewTimer !== null) clearTimeout(previewTimer);
+          previewTimer = null;
+          $("update-preview").hidden = true;
+          $("confirm-button").disabled = true;
+        }
+        function setWriteBusy(busy) {
+          writeBusy = busy;
+          $("update-value").disabled = busy || uncertain;
+          $("preview-button").disabled = busy || uncertain;
+          $("confirm-button").disabled = busy || previewId === null;
+          $("reconcile-button").disabled = busy;
+          $("uncertain-actions").hidden = !uncertain;
+          renderRecoveryControls();
+          document.querySelectorAll("nav button").forEach((button) => {
+            button.disabled = busy;
+          });
+        }
+        function renderRecoveryControls() {
+          const state = recoverySelected?.state;
+          $("recovery-refresh").disabled = writeBusy;
+          $("recovery-next").disabled = writeBusy || recoveryCursor === null;
+          $("recovery-retry").disabled =
+            writeBusy ||
+            !["preview", "queued", "signing", "ready"].includes(state);
+          $("recovery-cancel").disabled =
+            writeBusy || !["queued", "signing", "canceling"].includes(state);
+          $("recovery-cancel").hidden = ![
+            "queued",
+            "signing",
+            "canceling",
+          ].includes(state);
+          $("recovery-cancel-final").disabled = writeBusy;
+          $("recovery-cancel-back").disabled = writeBusy;
+          document
+            .querySelectorAll("#recovery-list button")
+            .forEach((button) => {
+              button.disabled = writeBusy;
+            });
+        }
+        function clearRecoverySelection() {
+          recoverySelected = null;
+          $("recovery-detail").hidden = true;
+          $("recovery-cancel-confirm").hidden = true;
+          renderRecoveryControls();
+        }
+        function updateStatus(title, data, error = false) {
+          const box = $("update-status");
+          box.className = error ? "result error" : "result";
+          box.replaceChildren();
+          const heading = document.createElement("strong");
+          heading.textContent = title;
+          const details = document.createElement("pre");
+          details.className = "raw";
+          details.textContent = format(data);
+          box.append(heading, details);
+        }
+        async function writeAction(action, fields = {}) {
+          const response = await fetch("/api/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role: "holder", action, ...fields }),
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            const error = new Error(result.error || `HTTP ${response.status}`);
+            if (response.status === 409 && result.status === "preview_stale")
+              error.code = "preview_stale";
+            throw error;
+          }
+          return result;
+        }
+        function recoveryStatus(title, data, error = false) {
+          const box = $("recovery-status");
+          box.className = error ? "result error" : "result";
+          box.replaceChildren();
+          const heading = document.createElement("strong");
+          heading.textContent = title;
+          const details = document.createElement("pre");
+          details.className = "raw";
+          details.textContent = format(data);
+          box.append(heading, details);
+        }
+        async function loadRecovery(cursor) {
+          if (!recoveryEnabled || writeBusy || role !== "holder") return;
+          clearRecoverySelection();
+          if (cursor === null) recoveryScope = null;
+          recoveryCursor = null;
+          setWriteBusy(true);
+          try {
+            const request = { limit: 20 };
+            if (cursor !== null) request.cursor = cursor;
+            const result = await writeAction("operations", request);
+            if (
+              result.status !== "ok" ||
+              !Array.isArray(result.items) ||
+              typeof result.scope !== "string" ||
+              !result.scope ||
+              !view ||
+              result.target !== view.target ||
+              result.height !== view.height ||
+              (recoveryScope !== null && recoveryScope !== result.scope) ||
+              (result.next_cursor !== null &&
+                !/^[0-9a-f]{32}$/.test(result.next_cursor))
+            )
+              throw new Error("操作列表或固定视图不匹配");
+            recoveryScope = result.scope;
+            recoveryCursor = result.next_cursor;
+            renderRecoveryList(result);
+          } catch (error) {
+            recoveryCursor = null;
+            $("recovery-list").textContent =
+              "操作列表未取得，不能判断是否存在操作。";
+            recoveryStatus(
+              "读取操作失败",
+              String(error.message || error),
+              true,
+            );
+          } finally {
+            setWriteBusy(false);
+          }
+        }
+        function renderRecoveryList(result) {
+          if (result.previews !== undefined && !Array.isArray(result.previews))
+            throw new Error("预览列表格式无效");
+          const list = $("recovery-list");
+          list.replaceChildren();
+          const entries = [...(result.previews || []), ...result.items];
+          if (!entries.length)
+            list.textContent = "本页没有操作；这不能证明操作从未发生。";
+          for (const item of entries) {
+            if (!/^[0-9a-f]{32}$/.test(item.publication_id))
+              throw new Error("操作 ID 格式无效");
+            const button = document.createElement("button");
+            button.type = "button";
+            const memory = ["preview", "preview_stale"].includes(item.state);
+            button.textContent =
+              item.metadata_only === true
+                ? `${item.publication_id} · 仅索引元数据，尚未读取和验证 · 意图 ${format(item.intent_size)} 字节 · 归档 ${format(item.archive_size)} 字节`
+                : memory
+                  ? `${item.publication_id} · ${item.state} · 仅当前 worker 内存，重启会消失`
+                  : `${item.publication_id} · ${format(item.state)} · 历史投递 ${format(item.destinations)}`;
+            button.addEventListener("click", () =>
+              inspectRecovery(item.publication_id),
+            );
+            list.append(button);
+          }
+          recoveryStatus("已读取当前页", {
+            scope: result.scope,
+            count: result.items.length,
+            next_cursor: result.next_cursor,
+            preview_storage: result.preview_storage,
+          });
+        }
+        async function inspectRecovery(publicationId) {
+          if (!recoveryEnabled || writeBusy || role !== "holder") return;
+          clearRecoverySelection();
+          const started = performance.now();
+          setWriteBusy(true);
+          try {
+            const result = await writeAction("inspect_operation", {
+              publication_id: publicationId,
+            });
+            const memory = ["preview", "preview_stale"].includes(result.status);
+            const baseline = memory ? result.baseline : result.intent?.baseline;
+            const state = memory ? result.status : result.state;
+            if (
+              result.publication_id !== publicationId ||
+              result.scope !== recoveryScope ||
+              ![
+                "preview",
+                "preview_stale",
+                "queued",
+                "signing",
+                "canceling",
+                "ready",
+                "abandoned",
+              ].includes(state) ||
+              (!memory && result.status !== "operation") ||
+              (memory &&
+                (!Number.isSafeInteger(result.expires_in) ||
+                  result.expires_in < 0)) ||
+              !result.intent ||
+              !Array.isArray(result.intent.records) ||
+              !baseline ||
+              baseline.scope !== recoveryScope ||
+              baseline.target !== view?.target ||
+              baseline.height !== view?.height
+            )
+              throw new Error("操作详情、完整意图或固定视图不匹配");
+            recoverySelected = {
+              id: publicationId,
+              state,
+              deadline: memory ? started + result.expires_in * 1000 : null,
+            };
+            $("recovery-data").textContent = JSON.stringify(result, null, 2);
+            $("recovery-detail").hidden = false;
+            let fenceStatus;
+            if (!memory && state === "abandoned") {
+              if (result.fence_status === "verified" && result.signed_sequence === null)
+                fenceStatus = "已核验本地签名器未签出该操作";
+              else if (result.fence_status === "verified" &&
+                       Number.isSafeInteger(result.signed_sequence) && result.signed_sequence > 0)
+                fenceStatus = `已签出序号 ${result.signed_sequence}；签名不能撤回`;
+              else fenceStatus = "签发状态未知，不能推断未签";
+            }
+            recoveryStatus(
+              memory
+                ? "仅当前 worker 内存，重启会消失；请核对完整意图"
+                : "已读取持久意图；历史投递与当前来源分别见详情",
+              memory
+                ? { expires_in: result.expires_in }
+                : {
+                    source_check: result.source_check,
+                    archive_time: result.archive_time,
+                    ...(fenceStatus ? { fence_status: fenceStatus } : {}),
+                  },
+            );
+          } catch (error) {
+            clearRecoverySelection();
+            recoveryStatus(
+              "读取操作详情失败，不能判断操作是否曾发生",
+              String(error.message || error),
+              true,
+            );
+          } finally {
+            setWriteBusy(false);
+          }
+        }
+        function displayResult(data, ok) {
+          $("raw-result").textContent = JSON.stringify(data, null, 2);
+          const status = data.status;
+          let title = ok ? "请求完成" : "请求未完成",
+            detail = ok
+              ? "请查看返回内容和证据上下文。"
+              : format(data.error || data.message || status),
+            style = "";
+          if (ok && status === "record") {
+            title = "记录验证通过";
+            detail = `${format(data.name)} · ${format(data.kind)} · ${format(data.value)}`;
+            style = " good";
+          } else if (ok && status === "record_absent") {
+            title = "未找到该记录";
+            detail = "所选视图下的记录不存在证明已验证。";
+            style = " good";
+          } else if (ok && status === "verified") {
+            title = "检查完成";
+            detail = "已验证所返回材料，具体范围请查看返回内容。";
+            style = " good";
+          } else if (ok && status === "expired") {
+            title = "名称租约已到期";
+            detail = "在所选区块视图下，名称或父域租约已到期。";
+            style = " error";
+          } else {
+            title = "未取得可接受的结果";
+            const reason = {
+              conflict: "来源的快照序号发生冲突，请检查返回内容。",
+              rollback: "来源提供的快照早于已验证记录，请检查返回内容。",
+              evidence_unavailable: "当前来源的证据暂不可用。",
+            }[status];
+            detail = format(data.reason || data.error || reason || status);
+            style = " error";
+          }
+          $("result").className = "result" + style;
+          $("result").replaceChildren();
+          const s = document.createElement("strong");
+          s.textContent = title;
+          const p = document.createElement("p");
+          p.textContent = detail;
+          $("result").append(s, p);
+          const answer =
+            data.answer && typeof data.answer === "object" ? data.answer : data;
+          if (Array.isArray(answer.sources) && answer.sources.length) {
+            $("detail-source").textContent = answer.sources
+              .map(
+                (source) =>
+                  `${format(source.origin)} · ${format(source.status)}`,
+              )
+              .join("\n");
+          } else if (
+            Array.isArray(answer.sources) &&
+            answer.sources.length === 0 &&
+            answer.ns_source === "cache" &&
+            ["record", "record_absent"].includes(answer.status)
+          ) {
+            $("detail-source").textContent = "记录缓存";
+          } else {
+            $("detail-source").textContent = data.provider
+              ? `${format(data.provider)} · ${format(data.status)}`
+              : "未知";
+          }
+          $("detail-discovery").textContent = format(answer.ns_source);
+          const resultView = { ...(view || {}) };
+          for (const field of ["height", "target"]) {
+            if (answer[field] !== undefined) resultView[field] = answer[field];
+            else if (data[field] !== undefined) resultView[field] = data[field];
+          }
+          $("detail-view").textContent = viewText(resultView);
+          $("detail-control").textContent = format(answer.control_outpoint);
+        }
+        async function getState() {
+          const serial = ++stateSerial;
+          try {
+            const response = await fetch("/api/state", { cache: "no-store" });
+            const data = await response.json();
+            if (!response.ok)
+              throw new Error(data.error || `HTTP ${response.status}`);
+            if (serial < stateApplied) return;
+            stateApplied = serial;
+            const wasLive = liveMode;
+            const previousTarget = view?.target;
+            const previousStatus = live?.status;
+            const previousPhase = live?.phase;
+            liveMode = data.mode === "local_direct_live_regtest";
+            live = liveMode ? data.live : null;
+            capabilities = data.capabilities || {};
+            liveActions = Array.isArray(capabilities.holder) ? capabilities.holder : [];
+            view = data.view;
+            if (liveMode && wasLive &&
+                (previousTarget !== view?.target || previousStatus !== live?.status || previousPhase !== live?.phase)) {
+              requestId++;
+              clearResult();
+            }
+            const actions = Array.isArray(data.capabilities?.holder)
+              ? data.capabilities.holder
+              : [];
+            writeEnabled = ["preview", "confirm", "reconcile"].every((action) =>
+              actions.includes(action),
+            );
+            recoveryEnabled =
+              writeEnabled &&
+              ["operations", "inspect_operation", "cancel"].every((action) =>
+                actions.includes(action),
+              );
+            $("holder-write").hidden = role !== "holder" || !writeEnabled;
+            $("recovery").hidden = !recoveryEnabled;
+            if (writeEnabled) setWriteBusy(false);
+            $("network").textContent =
+              {
+                local_direct_regtest: "本地 regtest · 1/16 直付回放",
+                local_fixed_slot_regtest: "本地 regtest",
+                local_direct_live_regtest: "本地 regtest · 实时转让演练",
+              }[data.mode] || format(data.mode);
+            $("scope-notice").textContent = liveMode
+              ? "四个角色共享隔离 regtest。转让由页面外钱包授权，重新发布记录为单独操作。角色标签用于切换视角。"
+              : "四个角色是同一实验环境中的视角。未启用测试签名器时，仅提供只读操作；转让仍不在本演示范围内。";
+            $("query-helper").textContent = liveMode
+              ? "当前演练限于 pay.mo；按节点已确认并采用的视图验证，时间使用模拟 UTC。"
+              : "当前演示限于 pay.mo；查询使用调用方批准的固定链视图和时间区间。";
+            $("detail-view").textContent = viewText(view);
+            $("detail-service").textContent =
+              "演示接口已连接；索引状态以单源检查为准";
+            $("detail-service").classList.remove("failure");
+            if (data.default_query && (!liveMode || !$('name').value)) {
+              $("name").value = data.default_query.name || "";
+              $("kind").value = data.default_query.kind || "A";
+            }
+            const selectedProvider = $("provider").value;
+            $("provider").replaceChildren();
+            for (const provider of data.providers || []) {
+              const o = document.createElement("option");
+              o.value = provider;
+              o.textContent =
+                provider +
+                (data.provider_endpoints?.[provider]
+                  ? " → " + data.provider_endpoints[provider]
+                  : "");
+              $("provider").append(o);
+            }
+            if (!$("provider").options.length) {
+              const o = document.createElement("option");
+              o.value = "";
+              o.textContent = "没有可用来源";
+              $("provider").append(o);
+            }
+            if ((data.providers || []).includes(selectedProvider))
+              $("provider").value = selectedProvider;
+            renderLive();
+            if (liveMode) scheduleState();
+          } catch (error) {
+            if (serial < stateApplied) return;
+            stateApplied = serial;
+            $("network").textContent = "服务未连接";
+            $("detail-service").textContent = String(error.message || error);
+            $("detail-service").classList.add("failure");
+            if (liveMode) {
+              requestId++;
+              clearResult();
+              live = { status: "failed", error: "无法读取节点状态，请等待恢复。" };
+              renderLive();
+              scheduleState();
+            }
+          }
+        }
+        document
+          .querySelectorAll("nav button")
+          .forEach((b) =>
+            b.addEventListener("click", () => showRole(b.dataset.role)),
+          );
+        $("action-form").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (liveMode && (liveSubmitting || liveReadBusy || live?.status !== "ready" ||
+              !capabilities[role]?.includes(views[role].action))) return;
+          if (liveMode) { liveReadBusy = true; renderLive(); }
+          const body = { role, action: views[role].action };
+          if (role === "visitor") {
+            body.name = $("name").value.trim();
+            body.kind = $("kind").value.trim();
+            body.compare_sources = $("compare").checked;
+          }
+          if (role !== "visitor") body.provider = $("provider").value;
+          const buttons = [...event.currentTarget.querySelectorAll("button")];
+          const current = ++requestId;
+          buttons.forEach((b) => (b.disabled = true));
+          try {
+            const response = await fetch("/api/action", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            });
+            const data = await response.json();
+            if (current === requestId) {
+              $("detail-service").textContent = "演示接口已连接；索引状态以单源检查为准";
+              $("detail-service").classList.remove("failure");
+              displayResult(data, response.ok);
+            }
+          } catch (error) {
+            if (current === requestId) {
+              $("detail-service").textContent = "演示接口未连接或响应无效";
+              $("detail-service").classList.add("failure");
+              displayResult({ error: String(error.message || error) }, false);
+            }
+          } finally {
+            buttons.forEach((b) => (b.disabled = false));
+            liveReadBusy = false;
+            renderLive();
+          }
+        });
+        async function liveAction(action) {
+          if (!liveMode || role !== "holder" || liveSubmitting || liveReadBusy ||
+              live?.status !== "ready" || !liveActions.includes(action) ||
+              !/^[0-9a-f]{64}$/.test(view?.target || "") ||
+              !/^[0-9a-f]{64}:(0|[1-9][0-9]*)$/.test(live?.control_outpoint || "")) return;
+          const body = { role: "holder", action, target: view.target, control_outpoint: live.control_outpoint };
+          liveSubmitting = true;
+          liveMessage = "";
+          requestId++;
+          clearResult();
+          renderLive();
+          try {
+            const response = await fetch("/api/action", {
+              method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+            });
+            const data = await response.json();
+            if (!response.ok || data.status !== "pending")
+              throw new Error(data.error || data.reason || `HTTP ${response.status}`);
+          } catch (error) {
+            liveMessage = `请求结果未确认：${String(error.message || error)}。请查看最新状态；页面不会自动重试。`;
+          } finally {
+            await getState();
+            liveSubmitting = false;
+            renderLive();
+          }
+        }
+        $("live-transfer").addEventListener("click", () => liveAction("transfer"));
+        $("live-republish").addEventListener("click", () => liveAction("republish"));
+        $("update-value").addEventListener("input", () => {
+          if (!uncertain) invalidatePreview();
+        });
+        $("update-form").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (!writeEnabled || writeBusy || uncertain || role !== "holder")
+            return;
+          invalidatePreview();
+          publishedDigest = null;
+          const generation = previewGeneration;
+          const value = $("update-value").value;
+          const started = performance.now();
+          setWriteBusy(true);
+          try {
+            const result = await writeAction("preview", { value });
+            const required = [
+              "publication_id",
+              "old_value",
+              "new_value",
+              "baseline_digest",
+              "zone_root",
+              "scope",
+              "control_outpoint",
+              "target",
+              "height",
+              "source",
+              "mirror",
+              "not_before",
+              "not_after",
+              "ttl",
+              "records",
+            ];
+            const matching = Array.isArray(result.records)
+              ? result.records.filter(
+                  (row) =>
+                    row?.key?.relative === "api" &&
+                    row?.key?.kind === "A" &&
+                    row?.value === value,
+                )
+              : [];
+            if (
+              result.status !== "preview" ||
+              required.some(
+                (key) => !Object.prototype.hasOwnProperty.call(result, key),
+              ) ||
+              matching.length !== 1 ||
+              !/^[0-9a-f]{32}$/.test(result.publication_id) ||
+              result.new_value !== value ||
+              !view ||
+              result.target !== view.target ||
+              result.height !== view.height
+            ) {
+              throw new Error(
+                "预览内容不完整、变更值不匹配，或不属于已批准的链视图",
+              );
+            }
+            if (
+              generation !== previewGeneration ||
+              $("update-value").value !== value
+            )
+              return;
+            previewDeadline = started + 900000;
+            if (performance.now() >= previewDeadline)
+              throw new Error("预览已过期，请重新生成");
+            previewId = result.publication_id;
+            previewTimer = setTimeout(() => {
+              if (!confirmationAttempted && previewId !== null) {
+                invalidatePreview();
+                updateStatus(
+                  "预览已过期，请重新生成",
+                  "尚未确认的预览在 15 分钟后失效。",
+                  true,
+                );
+              }
+            }, previewDeadline - performance.now());
+            $("preview-data").textContent = JSON.stringify(result, null, 2);
+            $("update-preview").hidden = false;
+            updateStatus(
+              "预览已生成；等待明确确认",
+              "请检查上方全部字段。预览最多有效 15 分钟，服务重启后需要重新生成。",
+            );
+          } catch (error) {
+            updateStatus("无法生成预览", String(error.message || error), true);
+          } finally {
+            setWriteBusy(false);
+          }
+        });
+        $("confirm-button").addEventListener("click", async () => {
+          if (
+            !writeEnabled ||
+            writeBusy ||
+            role !== "holder" ||
+            previewId === null
+          )
+            return;
+          if (!confirmationAttempted && performance.now() >= previewDeadline) {
+            invalidatePreview();
+            updateStatus(
+              "预览已过期，请重新生成",
+              "尚未确认的预览在 15 分钟后失效。",
+              true,
+            );
+            return;
+          }
+          confirmationAttempted = true;
+          if (previewTimer !== null) clearTimeout(previewTimer);
+          previewTimer = null;
+          const publication_id = previewId;
+          setWriteBusy(true);
+          try {
+            const result = await writeAction("confirm", { publication_id });
+            if (
+              result.status !== "published" ||
+              result.publication_id !== publication_id ||
+              !/^[0-9a-f]{64}$/.test(result.reference?.object_digest)
+            )
+              throw new Error("来源服务未确认此发布操作");
+            previewId = null;
+            uncertain = false;
+            publishedDigest = result.reference.object_digest;
+            updateStatus("来源已导入并在线读回；镜像尚需独立验证", result);
+          } catch (error) {
+            if (error.code === "preview_stale") {
+              uncertain = false;
+              invalidatePreview();
+              updateStatus(
+                "预览已失效，请重新生成",
+                String(error.message || error),
+                true,
+              );
+              return;
+            }
+            uncertain = true;
+            updateStatus(
+              "发布状态未确认；可能已经发生。可用同一预览重试或检查来源。",
+              String(error.message || error),
+              true,
+            );
+          } finally {
+            setWriteBusy(false);
+          }
+        });
+        $("reconcile-button").addEventListener("click", async () => {
+          if (!writeEnabled || writeBusy || role !== "holder") return;
+          setWriteBusy(true);
+          try {
+            const result = await writeAction("reconcile");
+            if (
+              !["accepted", "duplicate"].includes(result.status) ||
+              !/^[0-9a-f]{64}$/.test(result.reference?.object_digest)
+            )
+              throw new Error("镜像尚未确认读取此快照");
+            const matches =
+              publishedDigest !== null &&
+              result.reference.object_digest === publishedDigest;
+            updateStatus(
+              matches
+                ? "镜像已独立拉取并读回此次发布"
+                : "镜像已读回来源当前快照；此次发布状态未确认",
+              result,
+            );
+          } catch (error) {
+            updateStatus(
+              "镜像同步或验证未完成",
+              String(error.message || error),
+              true,
+            );
+          } finally {
+            setWriteBusy(false);
+          }
+        });
+        $("recovery-refresh").addEventListener("click", () =>
+          loadRecovery(null),
+        );
+        $("recovery-next").addEventListener("click", () => {
+          if (recoveryCursor !== null) return loadRecovery(recoveryCursor);
+        });
+        $("recovery-retry").addEventListener("click", async () => {
+          if (
+            !recoveryEnabled ||
+            writeBusy ||
+            role !== "holder" ||
+            !recoverySelected ||
+            !["preview", "queued", "signing", "ready"].includes(
+              recoverySelected.state,
+            )
+          )
+            return;
+          if (
+            recoverySelected.state === "preview" &&
+            performance.now() >= recoverySelected.deadline
+          ) {
+            clearRecoverySelection();
+            recoveryStatus(
+              "内存预览已过期，请重新读取或生成预览",
+              "未发送确认请求。",
+              true,
+            );
+            return;
+          }
+          const publication_id = recoverySelected.id;
+          setWriteBusy(true);
+          try {
+            const result = await writeAction("confirm", { publication_id });
+            if (
+              result.status !== "published" ||
+              result.publication_id !== publication_id ||
+              !/^[0-9a-f]{64}$/.test(result.reference?.object_digest)
+            )
+              throw new Error("未获得此操作的完整发布回执");
+            publishedDigest = result.reference.object_digest;
+            if (previewId === publication_id) {
+              uncertain = false;
+              invalidatePreview();
+            }
+            recoveryStatus("已按原 ID 重试；请重新检查来源与镜像", result);
+          } catch (error) {
+            recoveryStatus(
+              "重试结果未确认；请重新读取操作详情",
+              String(error.message || error),
+              true,
+            );
+          } finally {
+            clearRecoverySelection();
+            setWriteBusy(false);
+          }
+        });
+        $("recovery-cancel").addEventListener("click", () => {
+          if (
+            !writeBusy &&
+            recoverySelected &&
+            ["queued", "signing", "canceling"].includes(recoverySelected.state)
+          )
+            $("recovery-cancel-confirm").hidden = false;
+        });
+        $("recovery-cancel-back").addEventListener("click", () => {
+          $("recovery-cancel-confirm").hidden = true;
+        });
+        $("recovery-cancel-final").addEventListener("click", async () => {
+          if (
+            !recoveryEnabled ||
+            writeBusy ||
+            role !== "holder" ||
+            $("recovery-cancel-confirm").hidden ||
+            !recoverySelected ||
+            !["queued", "signing", "canceling"].includes(recoverySelected.state)
+          )
+            return;
+          const publication_id = recoverySelected.id;
+          setWriteBusy(true);
+          try {
+            const result = await writeAction("cancel", { publication_id });
+            if (
+              result.status !== "abandoned" ||
+              result.publication_id !== publication_id ||
+              !(
+                result.signed_sequence === null ||
+                (Number.isSafeInteger(result.signed_sequence) &&
+                  result.signed_sequence >= 1)
+              )
+            )
+              throw new Error("取消屏障回执无效");
+            if (previewId === publication_id) {
+              uncertain = false;
+              invalidatePreview();
+            }
+            recoveryStatus(
+              result.signed_sequence === null
+                ? "取消屏障已确认；仍需重新验证来源、镜像与视图"
+                : "已签出且不能撤回；不能保证可立即开始新发布",
+              result,
+            );
+          } catch (error) {
+            recoveryStatus(
+              "取消结果未确认；请重新读取操作详情",
+              String(error.message || error),
+              true,
+            );
+          } finally {
+            clearRecoverySelection();
+            setWriteBusy(false);
+          }
+        });
+        getState();
+      })();
+    </script>
+  </body>
+</html>
