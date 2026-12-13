@@ -4,9 +4,9 @@
 
 > **Build Bitcoin apps whose state carries forward with every transaction.**
 
-4thGraph is an open-source Forth language and toolchain for BSV. Build token payments, on-chain names, and multi-party workflows. Define what each transaction does and what the next one can do with its outputs.
+4thGraph is an open-source Forth toolchain for BSV smart contracts. Its command-line compiler, `4thg`, compiles contract rules to Bitcoin Script and supported Forth code to WebAssembly. Build token payments, on-chain names, and multi-party workflows that carry state from one transaction to the next.
 
-**[Build your first contract](#start-with-agent)** · [Projects](projects/README.md) · [Foundry](#foundry) · [Developer docs](docs/README.md)
+**[Build your first contract](#start-with-agent)** · [Explore projects](#project-index) · [Foundry](#foundry) · [Developer docs](docs/README.md)
 
 <a name="why-4thgraph"></a>
 
@@ -18,7 +18,7 @@
 | **Tokens that move between wallets** | Send tokens, make change, and spend received tokens in the next payment. [See Charter in action](#two-connected-token-payments) |
 | **Names with an owner and a lifecycle** | Build names whose owners can update records, transfer ownership, and renew leases. [Namespace](projects/namespace/README.md) |
 | **Workflows across multiple parties** | Let participants contribute independently and bring their transactions together at settlement. [Workflow examples](projects/workflow-examples/README.md) |
-| **Proof verification for contracts** | Explore Groth16 and STARK projects, their replay evidence, and the security assumptions behind each profile. [Proof verifiers](projects/README.md#verifier-projects) · [Verifier selection reference](https://github.com/linzhm/4thGraph/issues/450) |
+| **Proof verification for contracts** | Compare verifier profiles, their test evidence, and the assumptions they depend on. [Proof verifiers](projects/README.md#verifier-projects) |
 
 <a name="two-connected-token-payments"></a>
 

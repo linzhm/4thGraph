@@ -34,6 +34,13 @@ export interface Payment extends SigningOptions {
   feeSats: string;
 }
 
+function signingArguments(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2) {
+    throw new Error("invalid signing request arguments");
+  }
+  return value;
+}
+
 class BridgeClient {
   readonly #project: string;
   readonly #command: readonly [string, string];
@@ -72,7 +79,7 @@ export class LocalClient extends BridgeClient {
 
   #sign(options: Spend | Payment, signer: Signer): string {
     const snapshot = JSON.parse(JSON.stringify(options));
-    const args = this.call<string[]>("prepare", snapshot);
+    const args = signingArguments(this.call("prepare", snapshot));
     const signature = signer(...args.map((argument) => Buffer.from(argument, "hex")));
     if (!(signature instanceof Uint8Array)) throw new TypeError("Signer must return signature bytes");
     return this.call("finish", snapshot, { arguments: args, signature: Buffer.from(signature).toString("hex") });
@@ -155,8 +162,9 @@ export class WalletClient extends BridgeClient {
 
   #prepare(request: WalletInput | WalletPayment) {
     const snapshot = JSON.parse(JSON.stringify(request));
-    const { arguments: args, ...metadata } =
-      this.call<Omit<SigningRequest, "payload" | "userId"> & { arguments: string[] }>("prepareWallet", snapshot);
+    const { arguments: response, ...metadata } =
+      this.call<Omit<SigningRequest, "payload" | "userId"> & { arguments?: string[] }>("prepareWallet", snapshot);
+    const args = signingArguments(response);
     const [payload, userId] = args.map((value) => Buffer.from(value, "hex"));
     return { snapshot, args, request: { ...metadata, payload, userId } };
   }

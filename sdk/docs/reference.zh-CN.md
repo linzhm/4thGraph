@@ -17,7 +17,7 @@
 | `signInput` | `sign_input` | `SignInput` | 在指定 `inputIndex` 写入解锁脚本后的整笔交易 |
 | `activate` | `activate` | `Activate` | 在指定 `inputIndex` 写入 Deferred 启用解锁脚本后的整笔交易 |
 
-TypeScript、Rust、Go 用偶数长度、无前缀的十六进制传递交易、公钥和脚本，用规范的十进制字符串表示整聪。Python 用字节和整聪数值，txid 仍为显示顺序字符串。四种语言的签名回调都接收和返回二进制。识别未命中返回 `null`、`None` 或 `nil`。请求格式无效时返回错误。
+TypeScript、Rust、Go 用偶数长度、无前缀的十六进制传递交易、公钥和脚本，用规范的十进制字符串表示整聪。Python 用字节和整聪数值，txid 仍为显示顺序字符串。四种语言的签名回调都接收和返回二进制。识别未命中返回 `null`、`None` 或 `nil`。请求格式无效时返回错误。在钱包桥接层，省略可选方案、模板、预期公钥或金额字段表示未设置。这些字段以及明确选择的所有者字段或公钥均不接受空字符串或 JSON null。金额字符串 `"0"` 不是缺省值。Go 的这些可选字段使用 `*string`：用 `nil` 省略，或传入指向非空值的指针。
 
 项目 WASM ABI 用 `build_script_sig` 从已取得的授权构造单个输入的 Script。项目包可声明 `build_script_pubkey` 用于构造输出脚本。钱包可用 `4thg` 复验单个输入的构造结果。[Script 构造 ABI](../../docs/script-sig-abi.zh-CN.md)
 
@@ -25,7 +25,7 @@ ML-DSA 识别会核对标准锁，并读取其中的公钥和模板哈希。调�
 
 钱包可以直接传入已核验的 prevout。`prevoutFromFunding` 解析入金交易并计算 txid，钱包仍需通过可信链视图核对输出存在、确认、金额和可花费状态。`signPayment` 检查输出金额加手续费是否等于输入金额。多输入交易由钱包核对所有上一输出和总手续费，再用 `signInput` 逐个填写尚未签名的输入。`prevout.vout` 始终对应父交易，`inputIndex` 始终对应本次花费交易。
 
-普通付款默认使用 BIP143 ALL（`0x41`）。P-384 支持无同索引输出的 `SINGLE`，此时签名不承诺任何输出。其他方案要求 `SINGLE` 有同索引输出。选择 OTDA 时从可信链视图填写 `chronicleActive`。签名请求包含 `algorithm`、`payloadKind`（`digest` 或 `message`）、`signatureFormat`、`sighash`、`payload`，SM2 还提供 `userId`。 [各方案的签名方式](../README.zh-CN.md#scheme-integrations)
+普通付款默认使用 BIP143 ALL（`0x41`）。P-384 支持无同索引输出的 `SINGLE`，此时签名不承诺任何输出。其他方案要求 `SINGLE` 有同索引输出。选择 OTDA 时从可信链视图填写 `chronicleActive`。签名请求包含 `algorithm`、`payloadKind`（`digest` 或 `message`）、`signatureFormat`、`sighash`、`payload`，SM2 还提供 `userId`。 [各方案的签名方式](../README.zh-CN.md#scheme-integrations) 签名准备回件必须提供一项必需载荷，最多附一项辅助数据。回件缺项或超出数量时，客户端不调用签名器。
 
 省略重建选项即可使用所选方案的默认行为。SM2、Schnorr 和 ML-DSA 在能缩短符合条件的 OTDA 解锁脚本时自动重建。Go 的 `CompressOTDA` 为 `*bool`，用 `nil` 选择默认行为。Rust 的 `compress_otda` 为 `Option<bool>`，用 `None` 选择默认行为。要复现原样编码，Go 传入指向 `false` 的指针，Rust 传入 `Some(false)`，TypeScript 和 Python 传入 `false`。
 

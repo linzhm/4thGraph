@@ -4,9 +4,9 @@
 
 > **在比特币上构建应用，让状态随交易延续。**
 
-4thGraph 是面向 BSV 的开源 Forth 合约语言和工具链。你可以用它构建代币支付、链上域名和多方协作流程，定义每笔交易做什么，以及下一笔交易如何使用它的输出。
+4thGraph 是面向 BSV 智能合约的开源 Forth 工具链。命令行编译器 `4thg` 将合约规则编译为比特币脚本，也能将受支持的 Forth 代码编译为 WebAssembly。你可以用它构建代币支付、链上域名和多方协作流程，让状态在交易之间延续。
 
-**[构建第一个合约](#start-with-agent)** · [项目](projects/README.zh-CN.md) · [Foundry](#foundry) · [开发文档](docs/README.zh-CN.md)
+**[构建第一个合约](#start-with-agent)** · [探索项目](#project-index) · [Foundry](#foundry) · [开发文档](docs/README.zh-CN.md)
 
 <a name="why-4thgraph"></a>
 
@@ -18,7 +18,7 @@
 | **让代币在钱包间流转** | 转账、找零，再把收到的代币用于下一笔付款。[看看 Charter 如何付款](#two-connected-token-payments) |
 | **构建可管理的链上域名** | 域名持有人可以更新记录、转移所有权、续期。[Namespace](projects/namespace/README.zh-CN.md) |
 | **让多方独立参与、一起结算** | 每个参与方可以独立提交，再把各方的交易接到一起。[多方流程示例](projects/workflow-examples/README.zh-CN.md) |
-| **在合约中验证证明** | 查看 Groth16 和 STARK 项目、回放记录及各验证方案的安全假设。[证明验证器](projects/README.zh-CN.md#verifier-projects) · [验证器选型参考](https://github.com/linzhm/4thGraph/issues/450) |
+| **为合约验证证明** | 对比验证器的配置、测试证据和安全假设。[证明验证器](projects/README.zh-CN.md#verifier-projects) |
 
 <a name="two-connected-token-payments"></a><a name="两笔相连的-token-付款"></a>
 

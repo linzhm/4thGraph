@@ -1,0 +1,6 @@
+dleq-spend-regtest.json: verified 6 raw transactions
+e02-covenant-regtest.json: verified 10 raw transactions
+e02-late-parent-regtest.json: verified 3 raw transactions
+e02-regtest-final.json: verified 5 raw transactions
+fee-covenant-regtest.json: verified 6 raw transactions
+setup-race-regtest.json: verified 13 raw transactions

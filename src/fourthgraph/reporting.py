@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from fourthgraph.bsv.differential import is_chain_gang_script_rejection
 from fourthgraph.workflow.protocol import (
     CANDIDATE_ORDER, OBJECTIVES, PROJECT_NAME, RANK_ORDER, artifact_digest, candidate_rank, search_selection,
     normalize_target, select_candidate,
@@ -60,6 +61,27 @@ def control_passed(name, row):
     return (bool(node["input_scripts"]) and all(flag is live_only for flag in node["input_scripts"])
             and node["mempool"] is False and node["mined"] is False
             and node.get("rpc_code") == (-25 if live_only else -26) and row["chain_gang"]["transaction"] is False)
+
+
+def cpn_receipt_scope(receipt):
+    if receipt.get("schema_version") != 1:
+        raise ValueError("expected a version 1 CPN replay receipt")
+    scope = receipt.get("evidence_scope", "regtest")
+    if scope not in ("regtest", "synthetic"):
+        raise ValueError(f"unknown CPN replay evidence scope {scope!r}")
+    return scope
+
+
+def cpn_recorded_verdict(row, scope, *, control=None):
+    expected = control is None
+    if scope == "regtest":
+        return positive_passed(row) if expected else control_passed(control, row)
+    chain = row["chain_gang"]
+    if "bsv_node" in row or chain["transaction"] is not expected:
+        return False
+    if expected:
+        return chain["error"] is None
+    return is_chain_gang_script_rejection(ValueError(chain["error"]))
 
 
 def measure_case(case, artifact, bootstrap):
@@ -366,11 +388,27 @@ def main():
     parser.add_argument("replay", type=Path)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, action="append", default=[], help="v0.1.0 replay, repeatable")
+    parser.add_argument("--cpn-baseline", metavar="ID", help="use the positional CPN plan and compare against this candidate")
+    parser.add_argument("--candidate", action="append", default=[], metavar="ID", help="CPN comparison candidate, repeatable")
+    parser.add_argument("--receipt", nargs=2, action="append", default=[], metavar=("ID", "FILE"),
+                        help="saved CPN replay receipt for the named candidate, repeatable")
+    parser.add_argument("--starting-fixture", type=Path, help="pinned CPN starting UTXO fixture")
     args = parser.parse_args()
     try:
-        report = decision_report(args.replay, args.baseline)
+        if args.cpn_baseline is not None:
+            from fourthgraph.cpn_reporting import comparison_report, comparison_markdown
+
+            if args.baseline or args.starting_fixture is None:
+                parser.error("CPN comparisons require --starting-fixture and use --cpn-baseline for the baseline")
+            report = comparison_report(args.replay, args.starting_fixture, args.cpn_baseline, args.candidate,
+                                       args.receipt, args.output_dir)
+            summary = comparison_markdown(report)
+        else:
+            if args.candidate or args.receipt or args.starting_fixture is not None:
+                parser.error("--candidate, --receipt and --starting-fixture require --cpn-baseline")
+            report = decision_report(args.replay, args.baseline)
+            summary = markdown(report)
         plain = json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
-        summary = markdown(report)
         args.output_dir.mkdir(parents=True, exist_ok=True)
         (args.output_dir / "decision-report.json").write_text(plain, encoding="utf-8")
         (args.output_dir / "decision-report.md").write_text(summary, encoding="utf-8")

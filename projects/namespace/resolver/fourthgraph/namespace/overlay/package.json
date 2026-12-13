@@ -1,0 +1,13 @@
+{
+  "name": "namespace-overlay-reference",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@bsv/overlay": "2.8.2",
+    "@bsv/overlay-express": "2.9.1",
+    "@bsv/sdk": "4.2.2",
+    "better-sqlite3": "13.2.0",
+    "knex": "3.3.0"
+  }
+}

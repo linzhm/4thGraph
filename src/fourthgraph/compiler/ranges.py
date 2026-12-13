@@ -87,7 +87,26 @@ def range_bound(token):
     return int(value, base)
 
 
-def raw_interval(name, args):
+class IntervalLimitError(ValueError):
+    """An interval cannot fit the requested signed magnitude budget."""
+
+
+def check_interval_bits(bounds, max_bits):
+    if bounds is not None and any(bound.bit_length() > max_bits for bound in bounds):
+        raise IntervalLimitError("integer interval exceeds its magnitude budget")
+
+
+def _bounded_product(left, right, max_bits):
+    # The magnitude uses either m+n-1 or m+n bits. Only the one-bit
+    # boundary case needs exact multiplication to avoid false rejection.
+    if left and right and left.bit_length() + right.bit_length() - 1 > max_bits:
+        raise IntervalLimitError("integer interval exceeds its magnitude budget")
+    result = left * right
+    check_interval_bits((result,), max_bits)
+    return result
+
+
+def raw_interval(name, args, *, max_bits=None):
     if any(arg.bounds is None for arg in args):
         return None
     if name in {"1+", "1-", "negate"}:
@@ -102,7 +121,10 @@ def raw_interval(name, args):
         return a + c, b + d
     if name in {"-", "int-"}:
         return a - d, b - c
-    corners = a * c, a * d, b * c, b * d
+    if max_bits is None:
+        corners = a * c, a * d, b * c, b * d
+    else:
+        corners = tuple(_bounded_product(left, right, max_bits) for left in (a, b) for right in (c, d))
     return min(corners), max(corners)
 
 
@@ -115,7 +137,10 @@ def remainder_is_identity(args):
     return -minimum < low <= high < minimum and 0 < minimum <= maximum <= PORTABLE_SCRIPT_INT
 
 
-def primitive_outputs(word, args):
+def primitive_outputs(word, args, *, max_bits=None):
+    if max_bits is not None:
+        for arg in args:
+            check_interval_bits(arg.bounds, max_bits)
     gives = tuple(map(Slot.of, word.gives))
     name = PRIMITIVE_NAMES.get(id(word))
     if word.checked_bounds is not None:
@@ -129,7 +154,10 @@ def primitive_outputs(word, args):
         if 0 <= lo <= hi < U32:
             return (Slot("u32", (lo, hi)),)
     if name in ARITHMETIC:
-        result = Slot(gives[0].kind, raw_interval(name, args))
+        bounds = raw_interval(name, args, max_bits=max_bits)
+        if max_bits is not None:
+            check_interval_bits(bounds, max_bits)
+        result = Slot(gives[0].kind, bounds)
         if result.within(gives[0]):
             return (result,)
     if name == "int-rem" and args[1].bounds is not None and args[1].bounds[0] > 0:
