@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "places": [
+    {"name": "genesis-anchor", "type": "genesis", "initial": 1, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "lock"]}},
+    {"name": "mint-right-a", "type": "issuance-right", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 30}},
+    {"name": "mint-right-b", "type": "issuance-right", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 40}},
+    {"name": "native-fee-merge", "type": "native-fee", "initial": 1, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "lock"]}},
+    {"name": "native-fee-transfer", "type": "native-fee", "initial": 1, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "lock"]}},
+    {"name": "mint-a", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 30}},
+    {"name": "mint-b", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 40}},
+    {"name": "split-a", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 18}},
+    {"name": "split-b", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 27}},
+    {"name": "split-a-change", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 12}},
+    {"name": "split-b-change", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 13}},
+    {"name": "r1", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 40}},
+    {"name": "merge-change", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 5}},
+    {"name": "r2", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 39}},
+    {"name": "r1-change", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 1}},
+    {"name": "r2-burn-change", "type": "token", "initial": 0, "capacity": 1,
+     "metadata": {"carrier": "utxo", "fields": ["outpoint", "asset", "quantity", "lock"], "quantity": 30}}
+  ],
+  "transitions": [
+    {
+      "name": "genesis",
+      "inputs": [
+        {"name": "genesis-anchor", "place": "genesis-anchor", "type": "genesis"}
+      ],
+      "outputs": [
+        {"name": "mint-right-a", "place": "mint-right-a", "type": "issuance-right"},
+        {"name": "mint-right-b", "place": "mint-right-b", "type": "issuance-right"}
+      ],
+      "metadata": {
+        "constraints": [
+          "Exact approved anchor and asset policy",
+          "Split one authorization into distinct issuance rights totaling 70"
+        ],
+        "evidence": [
+          "Recipient-pinned issuance identity and issuer authorization"
+        ]
+      }
+    },
+    {
+      "name": "mint-a",
+      "word": "balance",
+      "inputs": [
+        {"name": "mint-right-a", "place": "mint-right-a", "type": "issuance-right"}
+      ],
+      "outputs": [
+        {"name": "mint-a", "place": "mint-a", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": [
+          "Consume authorized right A once",
+          "Issue 30 units"
+        ],
+        "evidence": [
+          "Issuer authorization for the actual transaction and right outpoint"
+        ],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "mint-b",
+      "word": "balance",
+      "inputs": [
+        {"name": "mint-right-b", "place": "mint-right-b", "type": "issuance-right"}
+      ],
+      "outputs": [
+        {"name": "mint-b", "place": "mint-b", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": [
+          "Consume authorized right B once",
+          "Issue 40 units"
+        ],
+        "evidence": [
+          "Issuer authorization for the actual transaction and right outpoint"
+        ],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "split-a",
+      "word": "balance",
+      "inputs": [
+        {"name": "mint-a", "place": "mint-a", "type": "token"}
+      ],
+      "outputs": [
+        {"name": "split-a", "place": "split-a", "type": "token"},
+        {"name": "split-a-change", "place": "split-a-change", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": [
+          "30 = 18 + 12"
+        ],
+        "evidence": [
+          "Exact minted input opening and holder authorization"
+        ],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "split-b",
+      "word": "balance",
+      "inputs": [
+        {"name": "mint-b", "place": "mint-b", "type": "token"}
+      ],
+      "outputs": [
+        {"name": "split-b", "place": "split-b", "type": "token"},
+        {"name": "split-b-change", "place": "split-b-change", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": [
+          "40 = 27 + 13"
+        ],
+        "evidence": [
+          "Exact minted input opening and holder authorization"
+        ],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "merge",
+      "word": "balance",
+      "inputs": [
+        {"name": "split-a", "place": "split-a", "type": "token"},
+        {"name": "split-b", "place": "split-b", "type": "token"},
+        {"name": "native-fee-merge", "place": "native-fee-merge", "type": "native-fee"}
+      ],
+      "outputs": [
+        {"name": "r1", "place": "r1", "type": "token"},
+        {"name": "merge-change", "place": "merge-change", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": [
+          "18 + 27 = 40 + 5",
+          "Distinct transferred parents",
+          "Verified ordinary BSV fee input contributes zero units"
+        ],
+        "evidence": [
+          "One bound and verified parent claim per token vin",
+          "Detached selected-output receipt for R1"
+        ],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "transfer",
+      "word": "balance",
+      "inputs": [
+        {"name": "r1", "place": "r1", "type": "token"},
+        {"name": "native-fee-transfer", "place": "native-fee-transfer", "type": "native-fee"}
+      ],
+      "outputs": [
+        {"name": "r2", "place": "r2", "type": "token"},
+        {"name": "r1-change", "place": "r1-change", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": [
+          "40 = 39 + 1",
+          "Verified ordinary BSV fee input contributes zero units"
+        ],
+        "evidence": [
+          "R1 renews the receipt using only its payment and current-hop inputs",
+          "Detached selected-output receipt for R2"
+        ],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "partial-burn",
+      "word": "balance",
+      "inputs": [
+        {"name": "r2", "place": "r2", "type": "token"}
+      ],
+      "outputs": [
+        {"name": "r2-burn-change", "place": "r2-burn-change", "type": "token"}
+      ],
+      "metadata": {
+        "constraints": [
+          "39 = 30 + 9"
+        ],
+        "evidence": [
+          "R2 renews from its receipt",
+          "Burn receipt for 9 is a terminal claim"
+        ],
+        "forth_source": "conservation.fth"
+      }
+    },
+    {
+      "name": "full-burn",
+      "word": "balance",
+      "inputs": [
+        {"name": "r2-burn-change", "place": "r2-burn-change", "type": "token"}
+      ],
+      "outputs": [],
+      "metadata": {
+        "constraints": [
+          "30 = 0 + 30"
+        ],
+        "evidence": [
+          "Burn receipt for 30 is a terminal claim"
+        ],
+        "forth_source": "conservation.fth"
+      }
+    }
+  ]
+}
