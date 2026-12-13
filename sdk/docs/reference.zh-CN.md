@@ -17,7 +17,9 @@
 | `signInput` | `sign_input` | `SignInput` | 在指定 `inputIndex` 写入解锁脚本后的整笔交易 |
 | `activate` | `activate` | `Activate` | 在指定 `inputIndex` 写入 Deferred 启用解锁脚本后的整笔交易 |
 
-TypeScript、Rust、Go 用偶数长度、无前缀的十六进制传递交易、公钥和脚本，用规范的十进制字符串表示整聪。Python 用字节和整聪数值，txid 仍为显示顺序字符串。四种语言的签名回调都接收和返回二进制。识别未命中返回 `null`、`None` 或 `nil`。请求格式无效时返回错误。
+TypeScript、Rust、Go 用偶数长度、无前缀的十六进制传递交易、公钥和脚本，用规范的十进制字符串表示整聪。Python 用字节和整聪数值，txid 仍为显示顺序字符串。四种语言的签名回调都接收和返回二进制。识别未命中返回 `null`、`None` 或 `nil`。请求格式无效时返回错误。在钱包桥接层，省略可选方案、模板、预期公钥或金额字段表示未设置。这些字段以及明确选择的所有者字段或公钥均不接受空字符串或 JSON null。金额字符串 `"0"` 不是缺省值。
+
+当前 Go 字符串 API 无法区分显式空字符串和省略的可选参数，两者都不会发给桥接层。桥接层会拒绝实际收到的空字符串。跨语言调用不要用空字符串代表默认值。
 
 项目 WASM ABI 用 `build_script_sig` 从已取得的授权构造单个输入的 Script。项目包可声明 `build_script_pubkey` 用于构造输出脚本。钱包可用 `4thg` 复验单个输入的构造结果。[Script 构造 ABI](../../docs/script-sig-abi.zh-CN.md)
 

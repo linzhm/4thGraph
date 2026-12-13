@@ -296,7 +296,9 @@ impl WalletClient {
 
     pub fn create_lock(&self, options: LockRequest) -> Result<String> {
         let mut request = serde_json::to_value(options)?;
-        request["template"] = json!(self.template);
+        if let Some(template) = &self.template {
+            request["template"] = json!(template);
+        }
         self.bridge.call("createLock", &request, None)
     }
 

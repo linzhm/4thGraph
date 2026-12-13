@@ -17,7 +17,7 @@ export SCRIPT_LAB_SDK_PYTHON="${SCRIPT_LAB_SDK_PYTHON:-$(command -v python)}"
 export SCRIPT_LAB_SDK_BRIDGE="$PWD/sdk/python/bridge.py"
 export SCRIPT_LAB_SDK_VECTOR="$scratch/vectors.json"
 export SCRIPT_LAB_SDK_ARITY_BRIDGE="$PWD/sdk/tests/arity_bridge.py"
-"$SCRIPT_LAB_SDK_PYTHON" -m unittest sdk.tests.test_wallet_bridge
+"$SCRIPT_LAB_SDK_PYTHON" -m unittest sdk.tests.test_wallet_bridge sdk.tests.test_wallet_selectors
 "$SCRIPT_LAB_SDK_PYTHON" sdk/tests/wallet_vectors.py "$project" "$SCRIPT_LAB_SDK_VECTOR"
 node --test sdk/tests/wallet.ts sdk/tests/wallet_bridge.ts
 (cd sdk/go && go test -count=1 -run 'TestWallet(Replay|SignerArity)' -v)

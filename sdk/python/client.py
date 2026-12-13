@@ -108,7 +108,9 @@ class WalletClient:
 
     def create_lock(self, *, public_key: bytes | None = None, owner_hash160: bytes | None = None, owner_sha256: bytes | None = None,
                     value_sats: int | None = None) -> bytes:
-        request = dict(template=self._template)
+        request = {}
+        if self._template is not None:
+            request["template"] = self._template
         if public_key is not None:
             request["publicKey"] = public_key.hex()
         if owner_hash160 is not None:

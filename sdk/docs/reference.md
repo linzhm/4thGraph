@@ -17,7 +17,9 @@
 | `signInput` | `sign_input` | `SignInput` | The supplied transaction with an unlocking script added at `inputIndex` |
 | `activate` | `activate` | `Activate` | The supplied transaction with a Deferred activation script added at `inputIndex` |
 
-TypeScript, Rust and Go use even-length, unprefixed hex for serialized transactions, public keys and Script, and canonical decimal strings for integer satoshis. Python uses bytes and integer satoshis, with a display-order txid string. The signer receives and returns binary bytes in all four languages. A recognition miss is `null`, `None`, or `nil`. A malformed request raises or returns an error.
+TypeScript, Rust and Go use even-length, unprefixed hex for serialized transactions, public keys and Script, and canonical decimal strings for integer satoshis. Python uses bytes and integer satoshis, with a display-order txid string. The signer receives and returns binary bytes in all four languages. A recognition miss is `null`, `None`, or `nil`. A malformed request raises or returns an error. At the wallet bridge, omit an optional profile, template, expected key or amount to leave it unset. An explicitly empty string or JSON null is invalid for these fields and for a selected owner or public key. The amount string `"0"` is not an omission.
+
+The current Go string API cannot distinguish an explicitly empty optional selector from an omitted value: it leaves both off the bridge request. The bridge rejects an explicitly empty value if sent. Do not rely on an empty string as a default marker in portable callers.
 
 The project WASM ABI exposes `build_script_sig` to construct one input's Script from supplied authorizations. Packages can declare `build_script_pubkey` for output Script construction. Wallets can reproduce the per-input build with `4thg`. [Script construction ABI](../../docs/script-sig-abi.md)
 
