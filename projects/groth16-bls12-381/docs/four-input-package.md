@@ -51,8 +51,8 @@ The fixed four-input offline stage passes when the package bytes match the pin, 
 
 | Open acceptance item | Evidence needed |
 | --- | --- |
-| Fresh proof and prover interoperability | Use an independently generated proof with the exact circuit and proving artifacts for the pinned VK, or qualify a separately versioned package for a new VK. Record the prover version, artifact digests and the complete WASM-to-Script replay. |
-| Node verification and regtest mining | Record node `verifyscript` and, separately, admission and mining of the same spends on an isolated node under the approved rules. The current receipt records each stage as unrun. |
+| Fresh proof and prover interoperability | Obtain an approved Groth16 proving key and witness generator for the exact circuit and pinned VK. The repository and available project build artifacts contained the archived proofs and no matching approved proving key. |
+| Node verification and regtest mining | The three `verifyscript` calls timed out under the measured default budget. Complete Node verdicts, admission and mining remain outstanding. |
 | Five-input WASM acceptance | A separately scoped acceptance record must show WASM build, recognition and assembly followed by complete Script replay. The five-input Script layout comparison is evidence for the Script replays. |
 
 ### Encoding and identity regression
@@ -115,6 +115,25 @@ The two engines ran byte-identical requests from the same 4thGraph checkout. Cha
 
 Each lock is 282,273 B, each unlock is 1,316 B, the parent is 282,337 B and each spend is 1,379 B. The synthetic fee is 690 sat. For the matching cases, the local development evaluator reached 610 main-stack items and 2 alt-stack items. Each time is a single subprocess wall-clock sample that includes Python startup, request parsing and offline replay. Node execution budgets, admission and mining are unmeasured in this comparison. [Comparison receipt](../versions/four-input-v1-shared-replay.json)
 
+### Default BSV Node replay
+
+The adapter uses the same three digest-pinned requests emitted by the 0.14.0 shared replay. It starts the cached BSV Node 1.2.3 Linux/amd64 image in a fresh Apple container with no network, wallets, host port mappings or mounted state. It calls `verifyscript` once per input through the container's loopback RPC, using the exact serialized spend, previous output Script and amount. The empty chain has no block at the synthetic spend height. Explicit flags `3997710` select Chronicle at spend and UTXO creation. The payload leaves `txo.height` unset so the supplied output-era flags apply. [Node flags and previous-output handling](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rpc/misc.cpp#L717-L768)
+
+```sh
+PYTHONPATH=src python3 projects/groth16-bls12-381/reference/replay_four_input_node.py \
+  --shared-dir workspace/bls381-shared-new --output workspace/bls381-node-default
+PYTHONPATH=src python3 -m unittest discover \
+  -s projects/groth16-bls12-381/reference -p test_four_input_node.py
+```
+
+The Node reported `maxstdtxvalidationduration = 3` ms, `maxnonstdtxvalidationduration = 1000` ms, and size limits of 500,000 B per Script and 10,000,000 B per transaction. This `verifyscript` path uses the standard validation budget in addition to the request budget. Each input returned `timeout` with an abort time of 4, 3 and 3 ms for case 1, case 2 and the crossed statement. The adapter returned exit code 3 for an undecided matrix. The raw RPC results and subprocess wall times are recorded separately. [Node budget implementation](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rpc/misc.cpp#L798-L835) · [Node replay receipt](../versions/four-input-v1-node-replay.json)
+
+The measured blocker is a complete Script verdict under the default Node execution budget. The two matching cases must return `ok` and the crossed case must return a Script error on the normal path before this stage passes. The fixture stayed at height zero with zero peers and an empty mempool. Admission and mining were outside this read-only run.
+
+### Fresh proving checkpoint
+
+The approved VK is pinned at SHA-256 `f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40`. To exercise fresh interoperation under this same lock, obtain the approved matching snarkjs `.zkey` and the circuit's witness generator or its reproducible build inputs. Export the VK from that key and match it to the fixture, record the artifact digests, and use a fresh, distinct valid statement through independent verification, WASM assembly and complete Script replay. The archived-proof verdicts above remain the available prover evidence for this pinned VK.
+
 ### Authorization encoding
 
 The fixed lock takes an empty parameter map. The unsigned `verify` path takes exactly one `authorizations` byte string of 1,312 bytes. The WASM splits it into two canonical Script pushes, in table order. A missing, surplus or incorrectly sized authorization returns `InvalidWitnessEncoding`. [WASM reactor](../contract/main.go)
@@ -139,7 +158,7 @@ npx --offline snarkjs@0.7.5 groth16 verify "$FIXTURE/verification-key.json" \
   "$FIXTURE/case-2.public.json" "$FIXTURE/case-2.proof.json"
 ```
 
-The two local builds reproduced the base revision's four-input package byte for byte. Each spend used a 282,273-byte lock and a 1,316-byte scriptSig. Each synthetic deployment was 282,337 bytes, its spend was 1,379 bytes, and the pair was 283,716 bytes. The development evaluator measured a maximum of 610 main-stack items, 2 alt-stack items and 35,891 bytes of combined stack payload. The receipt records elapsed times for both Script replays and both host auxiliary encodings. Node `verifyscript` and regtest mining are recorded as unrun. [Replay receipt](../versions/four-input-v1-replay.json)
+The two local builds reproduced the base revision's four-input package byte for byte. Each spend used a 282,273-byte lock and a 1,316-byte scriptSig. Each synthetic deployment was 282,337 bytes, its spend was 1,379 bytes, and the pair was 283,716 bytes. The development evaluator measured a maximum of 610 main-stack items, 2 alt-stack items and 35,891 bytes of combined stack payload. The original receipt records elapsed times for both Script replays and both host auxiliary encodings. The separate Node receipt records the later default-budget attempt. [Replay receipt](../versions/four-input-v1-replay.json) · [Node replay receipt](../versions/four-input-v1-node-replay.json)
 
 The v0.13.0 nChain comparison and v0.14.0 layout comparison use a separate five-input fixture. The receipt records a fresh Chronicle replay of both v0.14.0 layouts on that fixture. [Release comparisons](verification.en.md#nchain-and-scrypt-comparison)
 
@@ -172,4 +191,6 @@ PYTHONPATH=src python3 projects/groth16-bls12-381/reference/compare_layouts.py \
 
 共用夹具对照使用 #452 的固定工作树。两笔归档证明及错配对照由原 WASM 在同一合成上一输出下重新组装，两个引擎收到完全相同的请求字节。创建和花费高度仍为 120、121，激活高度设为 119，以满足该锁在创建时启用 Chronicle 的要求。Chain-gang 0.13.2 与 0.14.0 均接受两个匹配例并在 Script 层拒绝错配例。锁、见证、父交易和花费交易分别为 282,273、1,316、282,337 和 1,379 字节。栈峰值来自本地开发求值器，计时为包含 Python 启动、解析和回放的单次 CLI 墙钟时间。节点预算、入池和入块未测。 [共用夹具复现命令](#shared-fixture-and-chain-gang-comparison) · [对照回执](../versions/four-input-v1-shared-replay.json)
 
-两份归档证明均通过 snarkjs 0.7.5 独立验证。本次回放沿用测试设置，未验证仪式记录，因此该设置是安全性声明最薄弱的假设。两次本地构建与原四输入包逐字节一致。每笔锁为 282,273 字节，scriptSig 为 1,316 字节，合成部署交易为 282,337 字节，花费交易为 1,379 字节，合计 283,716 字节。开发求值器测得主栈最多 610 项，备用栈最多 2 项，合计有效载荷最高 35,891 字节。回执记录验证与辅助编码耗时。节点 `verifyscript` 和 regtest 入块未运行。v0.13.0 的 nChain 对照和 v0.14.0 的布局对照使用独立的五输入夹具。 [回放回执](../versions/four-input-v1-replay.json) · [历史对照](verification.zh-CN.md#nchain-与-scrypt-对照)
+独立运行的 BSV Node 1.2.3 使用同三份请求、显式 Chronicle 标志 `3997710` 和默认 3 ms 每脚本预算。两个匹配例和错配例分别在 4、3、3 ms 被中止，均未得到 Script 判定。节点全程为零高度、零连接和空交易池，未测试入池或入块。新出证仍需经过批准、与固定 VK 对应的 `.zkey` 和见证生成产物。本次沿用归档证明。 [节点复跑命令](#default-bsv-node-replay) · [节点回执](../versions/four-input-v1-node-replay.json)
+
+两份归档证明均通过 snarkjs 0.7.5 独立验证。本次回放沿用测试设置，未验证仪式记录，因此该设置是安全性声明最薄弱的假设。两次本地构建与原四输入包逐字节一致。每笔锁为 282,273 字节，scriptSig 为 1,316 字节，合成部署交易为 282,337 字节，花费交易为 1,379 字节，合计 283,716 字节。开发求值器测得主栈最多 610 项，备用栈最多 2 项，合计有效载荷最高 35,891 字节。初始离线回执记录验证与辅助编码耗时。v0.13.0 的 nChain 对照和 v0.14.0 的布局对照使用独立的五输入夹具。 [回放回执](../versions/four-input-v1-replay.json) · [历史对照](verification.zh-CN.md#nchain-与-scrypt-对照)
