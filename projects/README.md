@@ -17,7 +17,7 @@ Browse contract, proof, and wallet projects for BSV. Each released project links
 
 ## Proof verifiers
 
-Each project page describes the release's proof profile, supported statements, and fixtures. It records which checks ran, including host verification, WASM witness assembly, full Script replay, and node acceptance.
+Each project page describes the release's proof profile, supported statements, and fixtures. Check the linked evidence for the scope of host verification, WASM witness assembly, independent Script replay, and node acceptance. For direct Script verification, look for replay of the complete proof for the selected statement.
 
 | Project | Current version | Build and verify |
 | --- | --- | --- |
@@ -25,25 +25,25 @@ Each project page describes the release's proof profile, supported statements, a
 | [BLS12-377 Groth16](groth16-bls12-377/README.md) | [v0.6.0](groth16-bls12-377/versions/v0.6.0/manifest.json) | Compile one Script lock and WASM package for multiple public statements under a fixed verification key |
 | [BW6-761 Groth16](groth16-bw6-761/README.md) | [v0.5.0](groth16-bw6-761/versions/v0.5.0/manifest.json) | Compile the fixed-key verifier for a runtime public input and build its lock and witness through WASM |
 | [BN254 Groth16](groth16-bn254/README.md) | [v0.7.0](groth16-bn254/versions/v0.7.0/manifest.json) | Compile an owner-authorized Forth verifier and replay fixed-statement spends on Chronicle |
-| [Winterfell BLAKE3 STARK](stark-counter/README.md) | [v0.1.0](stark-counter/versions/v0.1.0/manifest.json) | Verify a transparent BLAKE3 counter proof on the host and compare the result with compiled Script |
-| [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.md) | [v0.2.0](stark-winterfell-sha256/versions/v0.2.0/manifest.json) | Compile the SHA-256 hash layer and replay a real Winterfell trace opening on BSV |
-| [Plonky3 + SHA-256 FRI STARK verifier](plonky3-stark-verifier/README.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | Verify a native Plonky3 BabyBear proof for a 16-row Fibonacci AIR in BSV Script |
-| [Goldilocks + SHA-256 FRI STARK verifier](goldilocks-stark-verifier/README.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | Verify the 16-row Fibonacci AIR over Goldilocks and its quadratic extension |
+| [Winterfell BLAKE3 STARK](stark-counter/README.md) | [v0.1.0](stark-counter/versions/v0.1.0/manifest.json) | Verify the BLAKE3 proof on the host and compare the public counter result with compiled Script |
+| [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.md) | [v0.2.0](stark-winterfell-sha256/versions/v0.2.0/manifest.json) | Verify the proof on the host and replay the SHA-256 hash layer and trace openings in BSV Script |
+| [Plonky3 + SHA-256 FRI STARK verifier](plonky3-stark-verifier/README.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | Verify a complete native Plonky3 BabyBear proof for the fixed 16-row Fibonacci AIR in BSV Script and replay the fixture on regtest |
+| [Goldilocks + SHA-256 FRI STARK verifier](goldilocks-stark-verifier/README.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | Verify a complete proof for the fixed 16-row Fibonacci AIR over Goldilocks and its quadratic extension in BSV Script and replay the fixture on regtest |
 
 The independent selection reference compares public-input and transaction binding, security assumptions, setup, and recursion or wrapper layers. It sets an end-to-end design target of at least 128 bits of classical security for long-lived assets. BN254 remains an interoperability baseline. Use each project's replay evidence to assess what its implementation covers. [Verifier selection reference (#450)](https://github.com/linzhm/4thGraph/issues/450)
 
 ### Verifier work in progress
 
-The tracking issues below describe work for new and extended profiles under `projects/`. They record evidence for each milestone as it becomes available. [Reusable proof verifiers (#444)](https://github.com/linzhm/4thGraph/issues/444)
+Follow these issues for changes under `projects/` that are pending acceptance. Each issue tracks the scope and evidence for its own profile. [Reusable proof verifiers (#444)](https://github.com/linzhm/4thGraph/issues/444)
 
 | Profile | Work being tracked |
 | --- | --- |
 | BLS12-381 Groth16 | Extend the existing verifier profile and its WASM witness assembly. [Track #166](https://github.com/linzhm/4thGraph/issues/166) |
-| Plonky3 / Goldilocks FRI | Build on the existing STARK projects and demonstrate reusable verification for a bounded AIR with independent full Script replay. [Track #449](https://github.com/linzhm/4thGraph/issues/449) |
+| Plonky3 / Goldilocks FRI | Draft evidence for the bounded running-sum AIR covers two statements, native proof verification, ABI v1 witness assembly, and complete offline Script replay. Node acceptance is pending. [Track #449](https://github.com/linzhm/4thGraph/issues/449) · [Draft #452](https://github.com/linzhm/4thGraph/pull/452) |
 | Stwo / M31 Circle STARK | Pin a Stwo profile and evaluate its Circle-specific verification path. [Track #445](https://github.com/linzhm/4thGraph/issues/445) |
 | Halo2 / Pasta IPA | Pin an IPA-based Halo2 profile and evaluate full statement verification. [Track #448](https://github.com/linzhm/4thGraph/issues/448) |
-| RISC Zero native STARK receipt | Evaluate a succinct receipt profile that binds the image ID and public journal. [Track #446](https://github.com/linzhm/4thGraph/issues/446) |
-| SP1 native or recursive STARK receipt | Evaluate a native or compressed receipt profile that binds the program identity and public values. [Track #447](https://github.com/linzhm/4thGraph/issues/447) |
+| RISC Zero native STARK receipt | Draft evidence covers two succinct receipts verified on the host, plus claim binding and the first Fiat–Shamir challenge in offline Script. Complete receipt verification in Script is pending. [Track #446](https://github.com/linzhm/4thGraph/issues/446) · [Draft #453](https://github.com/linzhm/4thGraph/pull/453) |
+| SP1 native or recursive STARK receipt | Evaluate a native or compressed receipt profile. Track program identity and public-value binding, transcript checks, and complete Script replay as separate milestones. [Track #447](https://github.com/linzhm/4thGraph/issues/447) |
 
 ## Payments and signing schemes
 

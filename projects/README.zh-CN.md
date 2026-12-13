@@ -17,7 +17,7 @@
 
 ## 证明验证器
 
-项目页说明发布版采用的证明方案、支持的声明和测试夹具，并记录已完成的检查，包括宿主验证、WASM 见证组装、完整 Script 回放和节点验收。
+项目页说明发布版采用的证明方案、支持的声明和测试夹具。可通过链接核对宿主验证、WASM 见证组装、独立 Script 回放和节点验收各自覆盖的范围。评估直接在 Script 中验证的方案时，请查看所选声明的完整证明回放记录。
 
 | 项目 | 当前版本 | 构建与验证 |
 | --- | --- | --- |
@@ -25,25 +25,25 @@
 | [BLS12-377 Groth16](groth16-bls12-377/README.zh-CN.md) | [v0.6.0](groth16-bls12-377/versions/v0.6.0/manifest.json) | 编译一份 Script 锁和 WASM 包，用同一固定验证密钥验证多条公开声明 |
 | [BW6-761 Groth16](groth16-bw6-761/README.zh-CN.md) | [v0.5.0](groth16-bw6-761/versions/v0.5.0/manifest.json) | 编译接收运行时公开输入的固定密钥验证器，并通过 WASM 构造锁和见证 |
 | [BN254 Groth16](groth16-bn254/README.zh-CN.md) | [v0.7.0](groth16-bn254/versions/v0.7.0/manifest.json) | 编译带持钥人授权的 Forth 验证器，并在 Chronicle 复放固定声明花费 |
-| [Winterfell BLAKE3 STARK](stark-counter/README.zh-CN.md) | [v0.1.0](stark-counter/versions/v0.1.0/manifest.json) | 在宿主验证透明的 BLAKE3 计数证明，并与编译后的 Script 结果对照 |
-| [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.zh-CN.md) | [v0.2.0](stark-winterfell-sha256/versions/v0.2.0/manifest.json) | 编译 SHA-256 哈希层，并在 BSV 上复放真实 Winterfell 轨迹开封 |
-| [Plonky3 + SHA-256 FRI STARK 验证器](plonky3-stark-verifier/README.zh-CN.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | 在 BSV Script 中验证 16 行 Fibonacci AIR 的原生 Plonky3 BabyBear 证明 |
-| [Goldilocks + SHA-256 FRI STARK 验证器](goldilocks-stark-verifier/README.zh-CN.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | 验证 Goldilocks 及其二次扩域上的 16 行 Fibonacci AIR |
+| [Winterfell BLAKE3 STARK](stark-counter/README.zh-CN.md) | [v0.1.0](stark-counter/versions/v0.1.0/manifest.json) | 在宿主验证 BLAKE3 证明，并将公开计数结果与编译后的 Script 对照 |
+| [Winterfell SHA-256 STARK](stark-winterfell-sha256/README.zh-CN.md) | [v0.2.0](stark-winterfell-sha256/versions/v0.2.0/manifest.json) | 在宿主验证证明，并在 BSV Script 中回放 SHA-256 哈希层和轨迹开封 |
+| [Plonky3 + SHA-256 FRI STARK 验证器](plonky3-stark-verifier/README.zh-CN.md) | [v0.2.0](plonky3-stark-verifier/versions/v0.2.0/manifest.json) | 在 BSV Script 中验证固定 16 行 Fibonacci AIR 的完整原生 Plonky3 BabyBear 证明，并在 regtest 回放夹具 |
+| [Goldilocks + SHA-256 FRI STARK 验证器](goldilocks-stark-verifier/README.zh-CN.md) | [v0.2.0](goldilocks-stark-verifier/versions/v0.2.0/manifest.json) | 在 BSV Script 中验证 Goldilocks 及其二次扩域上固定 16 行 Fibonacci AIR 的完整证明，并在 regtest 回放夹具 |
 
 独立的选型参考比较公开输入与交易绑定、安全假设、初始化设置及递归或包装层，并以端到端至少 128 位经典安全为长期资产的设计目标。BN254 保留为互操作基线。各实现的覆盖范围可查阅项目页的回放记录。[验证器选型参考（#450）](https://github.com/linzhm/4thGraph/issues/450)
 
 ### 验证器开发进度
 
-下列 Issue 跟踪 `projects/` 下新增或扩展的验证方案，并随进度记录各阶段的验证证据。[通用证明验证器（#444）](https://github.com/linzhm/4thGraph/issues/444)
+下列 Issue 跟踪 `projects/` 下尚待验收的改动。每条路线分别记录验证范围和证据。[通用证明验证器（#444）](https://github.com/linzhm/4thGraph/issues/444)
 
 | 方案 | 跟踪事项 |
 | --- | --- |
 | BLS12-381 Groth16 | 扩展现有验证器及其 WASM 见证组装流程。[跟踪 #166](https://github.com/linzhm/4thGraph/issues/166) |
-| Plonky3 / Goldilocks FRI | 复用现有 STARK 项目，在有界 AIR 上实现可复用验证，并独立回放完整 Script。[跟踪 #449](https://github.com/linzhm/4thGraph/issues/449) |
+| Plonky3 / Goldilocks FRI | 草稿证据覆盖有界累加 AIR 的两条声明，包括原生证明验证、ABI v1 见证组装及完整离线 Script 回放。节点验收待完成。[跟踪 #449](https://github.com/linzhm/4thGraph/issues/449) · [草稿 #452](https://github.com/linzhm/4thGraph/pull/452) |
 | Stwo / M31 Circle STARK | 固定一种 Stwo 方案并评估其 Circle 专用验证路径。[跟踪 #445](https://github.com/linzhm/4thGraph/issues/445) |
 | Halo2 / Pasta IPA | 固定一种基于 IPA 的 Halo2 方案，并评估完整声明的验证。[跟踪 #448](https://github.com/linzhm/4thGraph/issues/448) |
-| RISC Zero 原生 STARK 收据 | 评估绑定镜像 ID 和公开日志的简洁收据方案。[跟踪 #446](https://github.com/linzhm/4thGraph/issues/446) |
-| SP1 原生或递归 STARK 收据 | 评估绑定程序标识和公开值的原生或压缩收据方案。[跟踪 #447](https://github.com/linzhm/4thGraph/issues/447) |
+| RISC Zero 原生 STARK 收据 | 草稿证据覆盖两份简洁收据的宿主验证，以及离线 Script 的声明绑定和首次 Fiat–Shamir 挑战。完整收据的 Script 验证待完成。[跟踪 #446](https://github.com/linzhm/4thGraph/issues/446) · [草稿 #453](https://github.com/linzhm/4thGraph/pull/453) |
+| SP1 原生或递归 STARK 收据 | 评估原生或压缩收据方案，分别跟踪程序标识与公开值绑定、转录检查和完整 Script 回放。[跟踪 #447](https://github.com/linzhm/4thGraph/issues/447) |
 
 ## 付款与签名方案
 
