@@ -1,0 +1,15 @@
+[package]
+name = "fourthgraph-midnight-interop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[dependencies]
+midnight-curves = { git = "https://github.com/midnightntwrk/midnight-zk", rev = "4575056ad96a2e70321f0bd8577dea2cd8d8b2e3" }
+midnight-proofs = { git = "https://github.com/midnightntwrk/midnight-zk", rev = "4575056ad96a2e70321f0bd8577dea2cd8d8b2e3", default-features = false }
+rand_core = { version = "=0.6.4", features = ["getrandom"] }
+sha2 = "=0.10.9"
+
+[patch.crates-io]
+midnight-curves = { git = "https://github.com/midnightntwrk/midnight-zk", rev = "4575056ad96a2e70321f0bd8577dea2cd8d8b2e3" }
