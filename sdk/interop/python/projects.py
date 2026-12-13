@@ -16,7 +16,7 @@ def profiles(project, version, manifest):
     if project == "p2pk-p2pkh-baseline":
         return ("p2pk", "p2pkh")
     if project == "ml-dsa":
-        return ("pure-ml-dsa-44",)
+        return tuple(manifest.get("payment_profiles", ["pure-ml-dsa-44"]))
     if project == "lamport-ots":
         if version == "0.1.0":
             return ("committed-key-forth-compact",)
@@ -60,7 +60,11 @@ def main():
     for project in projects:
         versions = ROOT / "projects" / project / "versions"
         index = json.loads((versions / "index.json").read_text(encoding="utf-8"))
-        releases = dict.fromkeys(index[key] for key in ("current", "next") if key in index)
+        if project == "ml-dsa":
+            # This checkout emits one canonical template. Archived releases run from their own commits.
+            releases = (index.get("next", index["current"]),)
+        else:
+            releases = dict.fromkeys(index[key] for key in ("current", "next") if key in index)
         for release in releases:
             manifest = json.loads((versions / f"v{release}" / "manifest.json").read_text(encoding="utf-8"))
             vector_path = args.file.parent / f"{project}-v{release}.json"

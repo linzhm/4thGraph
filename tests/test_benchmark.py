@@ -8,6 +8,7 @@ from unittest.mock import patch
 from fourthgraph.benchmark.run import collect, summarize
 from fourthgraph.benchmark.cases import MODES, Leg, Template
 from fourthgraph.benchmark.validation import AcceptanceResult, measure_leg, stack_profile
+from fourthgraph.bsv.script import asm, number
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 
 
@@ -67,3 +68,10 @@ class BenchmarkTests(unittest.TestCase):
         self.assertEqual(measured["main_items"], 1)
         self.assertEqual(measured["alt_items"], 1)
         self.assertEqual(measured["combined_payload_bytes"], 1)
+
+    def test_stack_measurement_handles_less_than_or_equal(self):
+        compare = asm("OP_LESSTHANOREQUAL")
+        for left, right, succeeds in ((-1, 0, True), (1, 1, True), (2, 1, False)):
+            with self.subTest(left=left, right=right):
+                measured = stack_profile(compare, number(left) + number(right))
+                self.assertEqual("combined_payload_bytes" in measured, succeeds)

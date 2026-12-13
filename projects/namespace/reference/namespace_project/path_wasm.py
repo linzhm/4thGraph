@@ -5,7 +5,7 @@ from pathlib import Path
 from ._origin import load_fourthgraph
 from .path import PathState, tx
 
-project_contract = load_fourthgraph("fourthgraph.workflow.public_contract")
+project_contract = load_fourthgraph("fourthgraph.workflow.project_contract")
 
 
 class CharacterPathWasm:

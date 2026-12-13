@@ -32,12 +32,13 @@ PYTHONPATH=src:. workspace/sdk-venv/bin/python -m sdk.examples.receive_and_pay
 | --- | --- | --- |
 | 原生 P2PK/P2PKH | secp256k1 摘要，low-S DER | [原生 SDK](../projects/p2pk-p2pkh-baseline/docs/sdk.zh-CN.md#quickstart) |
 | P2PKH-R1 | P-256 摘要或交给设备散列的消息，64 字节 `r ∥ s` | [R1 SDK](../projects/p2pkh-r1/docs/sdk.zh-CN.md#quickstart) |
+| P2PKH-P384 | 32 字节摘要或供签名器执行 SHA-256 的消息，DER | [P-384 SDK](../projects/p2pkh-p384/docs/sdk.zh-CN.md#quickstart) |
 | P2PKH-R1-Deferred | 启用操作依据承诺的 R1 输出生成解锁脚本 | [Deferred SDK](../projects/p2pkh-r1-deferred/docs/sdk.zh-CN.md#quickstart) |
 | P2PKH-SM2 | SM2 消息和用户 ID，64 字节 `r ∥ s` 或 DER SignedData | [SM2 SDK](../projects/p2pkh-sm2/docs/sdk.zh-CN.md#quickstart) |
 | P2PKH-Schnorr | 32 字节 BSV 交易消息，64 字节 BIP340 签名 | [Schnorr SDK](../projects/p2pkh-schnorr/docs/sdk.zh-CN.md#quickstart) |
 | Lamport OTS | 32 字节摘要，8,192 字节签名 | [Lamport SDK](../projects/lamport-ots/docs/sdk.zh-CN.md#quickstart) |
 | WOTS+ | 32 字节摘要，2,144 字节签名 | [WOTS+ SDK](../projects/wots-plus/docs/sdk.zh-CN.md#quickstart) |
-| 纯模式 ML-DSA-44 | 32 字节消息和空上下文，2,420 字节签名 | [ML-DSA SDK](../projects/ml-dsa/docs/sdk.zh-CN.md#quickstart) |
+| 纯模式 ML-DSA-44 / 65 / 87 | 32 字节消息和空上下文，签名为 2,420 / 3,309 / 4,627 字节 | [ML-DSA SDK](../projects/ml-dsa/docs/sdk.zh-CN.md#quickstart) |
 
 <a name="calls-and-data"></a><a name="调用与数据"></a><a name="one-time-signing"></a><a name="troubleshooting"></a><a name="复放基线"></a>
 

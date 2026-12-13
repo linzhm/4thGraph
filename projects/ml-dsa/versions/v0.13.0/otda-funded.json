@@ -1,0 +1,150 @@
+{
+  "bsv_node_version": 101020300,
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "sighash": "0x61",
+  "profile": "default",
+  "funded_spend_fee_sats": 1500000,
+  "templates": {
+    "pure-ml-dsa-44": {
+      "literal": {
+        "funding": {
+          "txid": "7be695889bf47eb4627573333b506c4f42a7be542c66df0ff51bd9d423e6ca9d",
+          "bytes": 503588,
+          "mempool": true,
+          "mined": true,
+          "block": "127d287a85e15d2db27dd2450e1863959db066406db91fa70e01612cb65bf6c2",
+          "height": 102
+        },
+        "turnover": {
+          "txid": "15b3bcb7064aae19baf816566dd1578c7a40f9b1e82c474c023ca2ee55a6d15f",
+          "bytes": 1515459,
+          "mempool": false,
+          "mined": false,
+          "rpc_code": -26,
+          "rpc_message": "64: non-mandatory-script-verify-flag (Script is too big)"
+        }
+      },
+      "reconstructed": {
+        "funding": {
+          "txid": "a2b5fefd56f15f23ebe29f3382282b83afcf8302da10a7194de85b8c1f09e8b0",
+          "bytes": 503623,
+          "mempool": true,
+          "mined": true,
+          "block": "2688217f554235a4b92493a4567aec662d85a931526def44062bb50575524350",
+          "height": 103
+        },
+        "turnover": {
+          "txid": "5e3d0f4f23d1aa6d0956272c8c60c4adc6bdf1225269bc94a155c60229e35ea9",
+          "bytes": 755633,
+          "mempool": true,
+          "mined": true,
+          "block": "7aa4965b88833adea59bdb6e28e9011e99985065cf2facc036271d6f84d183fe",
+          "height": 104
+        },
+        "exit": {
+          "txid": "b5c05a19ef5c18337568f5baf544ac3bfe9fa2615a55a76ff179a64d1fa4bb85",
+          "bytes": 5308,
+          "mempool": true,
+          "mined": true,
+          "block": "4859ed0bd0baddf15b1b7d482f2cf71e60bc88a73dc82837f4d77e0afd77c3d0",
+          "height": 105
+        }
+      }
+    },
+    "pure-ml-dsa-65": {
+      "literal": {
+        "funding": {
+          "txid": "f97d87da49bc6725171d5a78947ad963a1ec2d193e26e917da2edcc208e70558",
+          "bytes": 607877,
+          "mempool": true,
+          "mined": true,
+          "block": "392bcd52defe7f595f339f40fa016b42957969d63925c39993caab7a478b56de",
+          "height": 106
+        },
+        "turnover": {
+          "txid": "4a9015c182342b0cb667f5e389c1b43ab07acdd132e7e1735a2c03805a8d4118",
+          "bytes": 1829984,
+          "mempool": false,
+          "mined": false,
+          "rpc_code": -26,
+          "rpc_message": "64: non-mandatory-script-verify-flag (Script is too big)"
+        }
+      },
+      "reconstructed": {
+        "funding": {
+          "txid": "7d63266012e1d64fc5b093124bb91ebdb2fab4bf755d9979118d4acca787c09e",
+          "bytes": 607876,
+          "mempool": true,
+          "mined": true,
+          "block": "72b0804de577dd81cbdf5c37f0b16f89bb439af04f58c813a72482263c718933",
+          "height": 107
+        },
+        "turnover": {
+          "txid": "c0c86c83efe558e617c374aa10f50bb48bb65e0267fca67dea0f9200392c341b",
+          "bytes": 1005302,
+          "mempool": true,
+          "mined": true,
+          "block": "335084c33ae738831dd519093a569e21474096a489aed02a485aff5ba72cba6f",
+          "height": 108
+        },
+        "exit": {
+          "txid": "b6573624f7dc787f6152da5418dc89ea917701bfeb7df885b1b8d48b958db216",
+          "bytes": 7086,
+          "mempool": true,
+          "mined": true,
+          "block": "35f0e9850233a51080af4fa717d1904429949df28e9bfd9006a7ed68ab3a47c3",
+          "height": 109
+        }
+      }
+    },
+    "pure-ml-dsa-87": {
+      "literal": {
+        "funding": {
+          "txid": "a2f50dd659281ed508e4029262c73ce3c1b63b088b714ed51ced94ea0a11ea63",
+          "bytes": 825716,
+          "mempool": true,
+          "mined": true,
+          "block": "136002c705a6a407d11d2040ae1067a0452d4991e3baa1648bca739c998c15b1",
+          "height": 110
+        },
+        "turnover": {
+          "txid": "5645a58149cf3f434c5a6b6aa26fbe284cb8887311124531ff88d15704aa7168",
+          "bytes": 2486083,
+          "mempool": false,
+          "mined": false,
+          "rpc_code": -26,
+          "rpc_message": "64: non-mandatory-script-verify-flag (Script is too big)"
+        }
+      },
+      "reconstructed": {
+        "funding": {
+          "txid": "0ff0930f310d8b51f7e4dc3d43ea0fd2ddec93d65ce78d8b6030eaec52042999",
+          "bytes": 825716,
+          "mempool": true,
+          "mined": true,
+          "block": "412b0b9f292b5ac34e02b7d6837267d56771dccdde0a9e13583b8b53a621ca3a",
+          "height": 111
+        },
+        "turnover": {
+          "txid": "84ccedb22a8668a2590df58e3193ebd4cdecdf970a8eef218f01e1fcb9390eb6",
+          "bytes": 1467263,
+          "mempool": true,
+          "mined": true,
+          "block": "4cf9f14e701cb2701a2b78ac3e9de3893fb072ed86ea304b9c2bac4ee6402608",
+          "height": 112
+        },
+        "exit": {
+          "txid": "abd8ce8a237727e6dcc90b793a0b5373c95363f7ace2124a176955e49b5cd1ae",
+          "bytes": 9722,
+          "mempool": true,
+          "mined": true,
+          "block": "1021f1c92b1edfb6d437820d8f93656388b84e3e8b4d2eac9d28c924a05a409a",
+          "height": 113
+        }
+      }
+    }
+  }
+}

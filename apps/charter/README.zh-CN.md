@@ -1,6 +1,6 @@
 # Charter 集成
 
-[English](README.md) · [协议与历史证据](projects/spv-token/README.md)
+[English](README.md) · [协议与历史证据](projects/charter/README.md)
 
 从根目录进入 `apps/charter` 后可沿用历史项目命令。应用来源为
 [charter/dev 固定提交](https://github.com/linzhm/4thGraph/tree/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token)。
@@ -13,3 +13,10 @@ Desktop 无签名夹具只依赖 Python 标准库。签名依赖保持独立。
 接口测试在准备见证时停止。新旧构建摘要及不变的参考输出摘要见英文页。
 
 本次覆盖本地集成。实际钱包、公开网络结算、新证明和当前平台 SDK 原生接入仍需分别验收。
+
+## Charter CLI 目录迁移
+
+包内目录改为 `projects/charter/`，命令仍为 `spv-token`。ZIP 条目路径改变了 Python 3.12 构建摘要。
+
+- 迁移前（cb7d2e75）SHA-256 `6d4fb1911d81832022bd8e32bb6d17cfd88e59b5ad9ca53b66f629c81d449515`
+- 迁移后 SHA-256 `2c259505c9bb5b381a51e78662a792f3f573ceb79801d81bc81c767593666857`

@@ -57,14 +57,14 @@ domains, proof image identifiers, Python imports and environment variables
 remain pinned. The five-file source preview still describes the earlier
 snapshot. It does not ship this integration.
 
-Namespace imports `fourthgraph.workflow.public_contract` from this checkout.
-The Python and WASI host files match the public ABI in packager commit
-`5ab83547dbf0ff930943b916a921c0287ef5837a`. Other dev consumers keep
-their existing module. There is no ABI retry. Keep that Git object available
-for the isolated builder, which compiles the current contract sources.
-Run from the root with Go, Node, uv and Rust. The first test prepares
-an unsigned owner RELEASE and compares its sole Free output, fee and
-digests with the reference. It does not sign or establish node acceptance.
+Namespace imports canonical `fourthgraph.workflow.project_contract` directly
+from this checkout. It uses the same `4thgraph.project-contract` ABI as packager
+commit `5ab83547dbf0ff930943b916a921c0287ef5837a`, now in `dev` history and
+shared across all consumers. Keep that Git object available for the isolated
+builder, which compiles the current contract sources. Run from the root with
+Go, Node, uv and Rust. The first test prepares an unsigned owner RELEASE and
+compares its sole Free output, fee and digests with the reference. It does not
+sign or establish node acceptance.
 
 ```sh
 PYTHONPATH=src:projects/namespace/reference \

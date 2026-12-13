@@ -38,8 +38,8 @@ class VerifierPackageLink:
         self.manifest_path = manifest_path
         if self.host.package != manifest:
             raise ValueError('verifier package manifest changed during validation')
-        if manifest.get('parameters') != [] or 'build_lock' not in self.host.optional_exports:
-            raise ValueError('verifier package must expose fixed lock and build_lock')
+        if manifest.get('parameters') != [] or 'build_script_pubkey' not in self.host.optional_exports:
+            raise ValueError('verifier package must expose fixed lock and build_script_pubkey')
         path_rule = {'mode': 65, 'script_code_offset': 0, 'signatures': 0,
                      'authorizations': ['groth16-proof-packet']}
         if manifest.get('paths') != {'verify': path_rule}:
@@ -122,4 +122,4 @@ class VerifierPackageLink:
                 'profile': m['profile'], 'template_version': m['template_version'],
                 'script_sha256': m['script']['sha256'], 'script_bytes': len(self.component),
                 'asm_sha256': m['listing']['sha256'], 'wasm_sha256': m['module']['sha256'],
-                'scope': 'exact approved full lock; reused ABI v1 package'}
+                'scope': 'exact approved full lock; reused project contract package'}

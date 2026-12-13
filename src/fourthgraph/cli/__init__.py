@@ -9,6 +9,9 @@ def main(argv=None):
     if command in ("build", "inspect"):
         from fourthgraph.cli.build import command as run_build
         return run_build(command, args[1:])
+    if command == "compare":
+        from fourthgraph.cli.compare import main as run_compare
+        return run_compare(args[1:])
     if command == "validate-spend":
         from fourthgraph.cli.spend import main as run_spend
         return run_spend(args[1:])
@@ -18,6 +21,9 @@ def main(argv=None):
     if command == "contract":
         from fourthgraph.workflow.contract_plan import main as run_contract
         return run_contract(args[1:])
+    if command == "project-contract":
+        from fourthgraph.cli.project_contract import main as run_project_contract
+        return run_project_contract(args[1:])
     if command == "cpn":
         from fourthgraph.workflow.cpn_cli import main as run_cpn
         return run_cpn(args[1:])

@@ -1,0 +1,232 @@
+{
+  "baseline_commit": "9f75cf47fe629cbb0892a8be28636ee063ad53ce",
+  "bsv_node_version": 101020300,
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "python_version": "3.12.14",
+  "openssl_version": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+  "acvp_commit": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+  "synthetic_profile": "raised",
+  "artifacts": {
+    "ML-DSA-44": {
+      "artifact_bytes": 10866,
+      "template_sha256": "2d1d2e6560e37894e9d1cf548fa4c3c0c885f18fc0ae8a1c18c4c98333855899",
+      "operand_slots": 5121,
+      "key_header_bytes": 1372
+    },
+    "ML-DSA-65": {
+      "artifact_bytes": 11111,
+      "template_sha256": "73348d59f9f1c45820d1f0728c4846a4660690c53eb0791d4bc9e302579ea9a4",
+      "operand_slots": 9217,
+      "key_header_bytes": 2012
+    },
+    "ML-DSA-87": {
+      "artifact_bytes": 11969,
+      "template_sha256": "fc2de4e11d83d8f17660860de564fd860b73b338950ed9f732490ee6f25cf68b",
+      "operand_slots": 16385,
+      "key_header_bytes": 2652
+    }
+  },
+  "components": {
+    "payment_script_bytes": {
+      "ML-DSA-44": {
+        "decode_signature": 2947,
+        "sample_challenge": 24826,
+        "verify_equation": 118272,
+        "apply_hints": 11829,
+        "hash_mu": 10467,
+        "hash_challenge": 72406,
+        "authorization": 126,
+        "input_binding": 457,
+        "payment_lock": 242793
+      },
+      "ML-DSA-65": {
+        "decode_signature": 2218,
+        "sample_challenge": 25856,
+        "verify_equation": 166496,
+        "apply_hints": 13506,
+        "hash_mu": 10467,
+        "hash_challenge": 72406,
+        "authorization": 126,
+        "input_binding": 457,
+        "payment_lock": 293635
+      },
+      "ML-DSA-87": {
+        "decode_signature": 2968,
+        "sample_challenge": 26989,
+        "verify_equation": 243990,
+        "apply_hints": 17762,
+        "hash_mu": 10467,
+        "hash_challenge": 93053,
+        "authorization": 126,
+        "input_binding": 457,
+        "payment_lock": 398555
+      }
+    }
+  },
+  "packed_response_norm_script_bytes": {
+    "ML-DSA-44": 142,
+    "ML-DSA-65": 142,
+    "ML-DSA-87": 148
+  },
+  "templates": {
+    "pure-ml-dsa-44": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 490878,
+          "3x2": 493513,
+          "2x3": 733675
+        },
+        "extra_input_bytes": 2635,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 242797,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 485772,
+            "exit": 5340
+          },
+          "turnover": {
+            "funding": 485764,
+            "turnover": 490877,
+            "exit": 5340
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 491112,
+          "turnover": 981981
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 735388,
+          "3x2": 860382,
+          "2x3": 1075825
+        },
+        "extra_input_bytes": 124994,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 340437,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 485769,
+            "exit": 5308
+          },
+          "turnover": {
+            "funding": 485767,
+            "turnover": 735434,
+            "exit": 5308
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 491077,
+          "turnover": 1226509
+        }
+      }
+    },
+    "pure-ml-dsa-65": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 594369,
+          "3x2": 597883,
+          "2x3": 888017
+        },
+        "extra_input_bytes": 3514,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 293648,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 587472,
+            "exit": 7118
+          },
+          "turnover": {
+            "funding": 587468,
+            "turnover": 594371,
+            "exit": 7118
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 594590,
+          "turnover": 1188957
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 981202,
+          "3x2": 1178270,
+          "2x3": 1443971
+        },
+        "extra_input_bytes": 197068,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 462769,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 587483,
+            "exit": 7086
+          },
+          "turnover": {
+            "funding": 587481,
+            "turnover": 981801,
+            "exit": 7086
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 594569,
+          "turnover": 1576368
+        }
+      }
+    },
+    "pure-ml-dsa-87": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 806786,
+          "3x2": 811630,
+          "2x3": 1205346
+        },
+        "extra_input_bytes": 4844,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 398560,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 797279,
+            "exit": 9754
+          },
+          "turnover": {
+            "funding": 797238,
+            "turnover": 806800,
+            "exit": 9754
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 807033,
+          "turnover": 1613792
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 1432060,
+          "3x2": 1749800,
+          "2x3": 2117707
+        },
+        "extra_input_bytes": 317740,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 685647,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 797255,
+            "exit": 9722
+          },
+          "turnover": {
+            "funding": 797280,
+            "turnover": 1432440,
+            "exit": 9722
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 806977,
+          "turnover": 2239442
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "previous": "0.1.0",
+  "artifacts": [
+    "layout.json",
+    "contract/manifest.json",
+    "contract/template.script",
+    "contract/template.asm",
+    "contract/holder.wasm"
+  ],
+  "fixtures": [
+    "contract/cases.json"
+  ],
+  "evidence": [
+    "measurements.json",
+    "witness-comparison.json",
+    "contract/receipt.json"
+  ],
+  "integration": "docs/sdk.en.md#quickstart",
+  "build": "4thg build --request projects/p2pkh-p384/contract/build-request-hash160.json > workspace/p384-build.json",
+  "verify": "bash tools/verify_node.sh -- 4thg project-contract verify projects/p2pkh-p384/versions/v0.2.0/contract/manifest.json --approved-sha256 bd45ac7fe6b8e1e5214d3f88df0ff53d04865d0ecdea080581a531a21e60f436 --output workspace/p384-v020-replay.json --replay projects/p2pkh-p384/versions/v0.2.0/contract/receipt.json --with-bsv-node\nbash tools/verify_node.sh -- bash sdk/verify_wallet.sh p2pkh-p384\nPYTHONPATH=projects/p2pkh-p384/reference bash tools/verify_node.sh -- python -m unittest -v test_p384_payment"
+}

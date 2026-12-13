@@ -48,7 +48,7 @@ def fixture_wallet():
 
 def replay(manifest, digest, receipt_path, receipt_digest, *, funding_signer=None):
     from fourthgraph.bsv.spend_validation import validate_spend
-    from fourthgraph.workflow.public_contract import ContractError, ProjectContract
+    from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 
     manifest = Path(manifest).resolve()
     project = read_approved(manifest, digest)

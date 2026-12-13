@@ -71,6 +71,20 @@ class CompilerCliTests(unittest.TestCase):
             self.assertEqual(status, 2)
             self.assertEqual(receipt["diagnostic"]["message"], "duplicate JSON key 'trace'")
 
+    def test_wasm_name_stripping_rejects_non_boolean_options_and_other_kinds(self):
+        request = {"schema": BUILD_REQUEST, "source": "main.fth"}
+        for kind, value in (("wasm", 1), ("word", True), ("script-builder", True)):
+            document = {**request, "kind": kind, "options": {"strip_wasm_names": value}}
+            with self.subTest(kind=kind), patch("sys.stdin", StringIO(json.dumps(document))):
+                status, receipt = invoke(["build", "--request", "-"])
+                self.assertEqual(status, 2)
+                self.assertEqual(receipt["diagnostic"]["code"], "invalid_request")
+        with patch("sys.stdin", StringIO(json.dumps(request))) as source:
+            status, receipt = invoke(["build", "--request", "-", "--strip-wasm-names"])
+            self.assertEqual(status, 2)
+            self.assertIn("options from the document", receipt["diagnostic"]["message"])
+            self.assertEqual(source.tell(), 0)
+
     def test_experiment_rejects_duplicate_keys_in_objects_inside_arrays(self):
         source = StringIO('{"fixture":"square","plans":[{"passes":[],"passes":[]}]}')
         out = StringIO()
@@ -98,6 +112,21 @@ class CompilerCliTests(unittest.TestCase):
             source.write_text(": item ( -- script ) bsv-empty op-2 ;\n")
             result = build(BuildRequest(source, entry="item", kind="script-builder"))
             self.assertEqual(result["artifact"]["script_hex"], "52")
+
+    def test_script_builder_compacts_only_the_selected_forth_fragment(self):
+        with TemporaryDirectory() as temporary:
+            source = Path(temporary) / "fragments.fth"
+            source.write_text('''
+: fragment ( -- script ) bsv-empty bytes-hex abac7575 bsv-push op-drop op-drop bsv-compact-stack ;
+: lock ( -- script ) bsv-empty op-codeseparator fragment bsv-cat-code op-checksig ;
+: invalid ( -- script ) lock bsv-compact-stack ;
+''')
+            status, result = invoke(["build", str(source), "--kind", "script-builder", "--entry", "lock"])
+            self.assertEqual(status, 0)
+            self.assertEqual(result["artifact"]["script_hex"], "ab04abac75756dac")
+            status, result = invoke(["build", str(source), "--kind", "script-builder", "--entry", "invalid"])
+            self.assertEqual(status, 2)
+            self.assertIn("signature or code separator", result["diagnostic"]["message"])
 
     def test_pin_rechecks_receipts_and_fixed_build_checks_the_artifact(self):
         report = run({"fixture": "square", "plans": [{"passes": ["stack"]}], "trace": True})

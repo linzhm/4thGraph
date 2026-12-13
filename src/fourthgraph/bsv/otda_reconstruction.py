@@ -1,7 +1,90 @@
-"""Reconstruct the trailing outputs of an OTDA preimage from fixed templates."""
+"""Reconstruct OTDA preimage bytes from Script constructors."""
+from array import array
 from dataclasses import dataclass
+from zlib import crc32
 
 from fourthgraph.bsv.script import asm, number, push
+
+
+def _match_length(data, source, target, length):
+    # Read only from the prefix that will already be on the stack. Grow the
+    # probes from the known match so short matches have a small search cost.
+    limit = min(target - source, len(data) - target)
+    while length < limit:
+        end = min(2 * length, limit)
+        if not data.startswith(data[source + length:source + end], target + length):
+            break
+        length = end
+    else:
+        return length
+
+    low, high = length, end - 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        if data.startswith(data[source + low:source + middle], target + low):
+            low = middle
+        else:
+            high = middle - 1
+    return low
+
+
+def push_backreferenced_bytes(data):
+    """Put exactly one byte string on the stack using functional unlocking."""
+    marker_bytes = 12
+    literal = push(data)
+    if len(data) < 2 * marker_bytes:
+        return literal
+
+    # One early and one recent position per slot give a bounded search and
+    # retain shared spans across outputs. Compare bytes after every hash hit.
+    slots = min(1 << 18, 1 << (len(data) - 1).bit_length())
+    first = array("q", [-1]) * slots
+    recent = array("q", [-1]) * slots
+    mask = slots - 1
+    dup, cat = asm("OP_DUP"), asm("OP_CAT")
+    drop_left, drop_right = asm("OP_SPLIT OP_NIP"), asm("OP_SPLIT OP_DROP")
+    code = bytearray()
+    position = literal_start = 0
+    # Each reference copies the accumulated stack item. Bound that byte
+    # traffic and emit any remaining suffix as a single literal push.
+    copy_budget = 4_096 * len(data)
+    while position + marker_bytes <= len(data) and position <= copy_budget:
+        marker = data[position:position + marker_bytes]
+        slot = crc32(marker) & mask
+        source, width = -1, 0
+        for candidate in (first[slot], recent[slot]):
+            if candidate < 0 or candidate + marker_bytes > position or not data.startswith(marker, candidate):
+                continue
+            match = _match_length(data, candidate, position, marker_bytes)
+            if match > width:
+                source, width = candidate, match
+        if width:
+            if literal_start < position:
+                code.extend(push(data[literal_start:position]))
+                if literal_start:
+                    code.extend(cat)
+            code.extend(dup)
+            if source:
+                code.extend(number(source) + drop_left)
+            if source + width < position:
+                code.extend(number(width) + drop_right)
+            code.extend(cat)
+            copy_budget -= position
+            literal_start = position + width
+
+        end = max(position + 1, literal_start)
+        for offset in range(position, end):
+            slot = crc32(data[offset:offset + marker_bytes]) & mask
+            if first[slot] < 0:
+                first[slot] = offset
+            recent[slot] = offset
+        position = end
+
+    if literal_start < len(data):
+        code.extend(push(data[literal_start:]))
+        if literal_start:
+            code.extend(cat)
+    return bytes(code) if len(code) < len(literal) else literal
 
 
 def _repeated_run(data):

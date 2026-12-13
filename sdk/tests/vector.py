@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
@@ -14,15 +15,21 @@ from sdk.python.client import Client, WalletClient
 from fourthgraph.bsv.transaction import Input, Output, Transaction
 
 
-def generate(project, node, profiles=()):
-    adapter = adapter_for(project)
+def _fixture_cases(project):
     path = ROOT / "projects" / project / "reference/sdk_fixture.py"
     spec = spec_from_file_location("sdk_fixture", path)
     fixture = module_from_spec(spec)
-    spec.loader.exec_module(fixture)
+    # Fixture bodies can import project helpers when generating a case.
+    with patch.object(sys, "path", [str(path.parent), *sys.path]):
+        spec.loader.exec_module(fixture)
+        yield from fixture.cases()
+
+
+def generate(project, node, profiles=()):
+    adapter = adapter_for(project)
     vectors = []
     client = Client(project)
-    for case in fixture.cases():
+    for case in _fixture_cases(project):
         key = case["public_key"]
         profile = case["profile"]
         if profiles and profile not in profiles:
@@ -73,6 +80,12 @@ def generate(project, node, profiles=()):
         assert client.lock(key, profile=profile) == lock
         recognized = adapter.recognize(lock, key)
         assert client.recognize(lock, public_key=key) == recognized
+        if project == "ml-dsa":
+            other_key = bytes((key[0] ^ 1,)) + key[1:]
+            assert recognized["publicKey"] == key.hex()
+            assert len(bytes.fromhex(recognized["templateSha256"])) == 32
+            assert client.recognize(lock) == recognized
+            assert client.recognize(lock, public_key=other_key) is None
         if owner := recognized.get("ownerHash160"):
             owner_hash = bytes.fromhex(owner)
             assert adapter.lock_owner(owner_hash, profile) == lock
@@ -92,6 +105,8 @@ def generate(project, node, profiles=()):
         })
         if signer_id is not None:
             vectors[-1]["request"]["signerIdentifier"] = signer_id.hex()
+        if project == "ml-dsa":
+            vectors[-1]["mismatchedPublicKey"] = other_key.hex()
         if "algorithm" in case:
             vectors[-1]["algorithm"] = case["algorithm"]
     return vectors

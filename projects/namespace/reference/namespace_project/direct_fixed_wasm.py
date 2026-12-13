@@ -13,7 +13,7 @@ from ._origin import load_fourthgraph
 from .direct_fixed_bid import prepare_bid, tx
 from .direct_fixed_delivery import prepare_open, prepare_settle
 
-project_contract = load_fourthgraph("fourthgraph.workflow.public_contract")
+project_contract = load_fourthgraph("fourthgraph.workflow.project_contract")
 
 
 class DirectAuctionWasm:

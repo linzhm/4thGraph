@@ -20,6 +20,9 @@ pub struct Config {
 pub struct Recognition {
     pub template: String,
     pub owner_hash160: Option<String>,
+    pub owner_sha256: Option<String>,
+    pub public_key: Option<String>,
+    pub template_sha256: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -178,6 +181,8 @@ pub struct LockRequest {
     pub public_key: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub owner_hash160: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner_sha256: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value_sats: Option<String>,
 }

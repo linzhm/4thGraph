@@ -1,0 +1,354 @@
+{
+  "bsv_node_version": 101020300,
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "sighash": "0x61",
+  "profile": "raised",
+  "funded_spend_fee_sats": null,
+  "templates": {
+    "pure-ml-dsa-44": {
+      "literal": {
+        "txid": "a7276c62f69839883bdf4904a2957416a4391cb21b78ff3c486b837756e30274",
+        "transaction_version": 2,
+        "layout": [
+          2,
+          2
+        ],
+        "sighashes": [
+          "61",
+          "61"
+        ],
+        "transaction_bytes": 1515420,
+        "fee_fixture_sats": 100,
+        "previous_lock_bytes": [
+          251708,
+          251700
+        ],
+        "previous_lock_sha256": [
+          "971814c72868c7ee0e1affcc6da4a852ab05dbb96ab962eb3b36a4cf010bc9a1",
+          "2f0dadd7a41807fb6e10b4123b0c31fedf0eac160d273667eac2b17fccaa9ece"
+        ],
+        "lock_bytes": [
+          251694,
+          251700
+        ],
+        "output_lock_sha256": [
+          "aaa49c5d221f1358e84636d33e978f595eb1e6c4670ef142c387001dfc916947",
+          "a18db8b29146c8788767f1238bd770a613f5b3090eaeae2936e819b786dfd530"
+        ],
+        "unlock_bytes": [
+          505950,
+          505950
+        ],
+        "expected": true,
+        "changed_locktime_control": {
+          "txid": "c8f038d41fc14d45edc1137ebd8d629ff1a845ab7858e3c40b09392c4dd894d9",
+          "expected": false,
+          "chain_gang": false,
+          "bsv_node": [
+            false,
+            false
+          ]
+        },
+        "chain_gang": {
+          "transaction": true,
+          "median_ms": null
+        },
+        "bsv_node": {
+          "inputs": [
+            true,
+            true
+          ],
+          "median_ms": null
+        },
+        "stack_input_zero": null
+      },
+      "reconstructed": {
+        "txid": "f02c8603a8e838c04051957b2d512a0362d440bafb3da74240a6f936c62cde7c",
+        "transaction_version": 2,
+        "layout": [
+          2,
+          2
+        ],
+        "sighashes": [
+          "61",
+          "61"
+        ],
+        "transaction_bytes": 755224,
+        "fee_fixture_sats": 100,
+        "previous_lock_bytes": [
+          251708,
+          251700
+        ],
+        "previous_lock_sha256": [
+          "971814c72868c7ee0e1affcc6da4a852ab05dbb96ab962eb3b36a4cf010bc9a1",
+          "2f0dadd7a41807fb6e10b4123b0c31fedf0eac160d273667eac2b17fccaa9ece"
+        ],
+        "lock_bytes": [
+          251694,
+          251700
+        ],
+        "output_lock_sha256": [
+          "aaa49c5d221f1358e84636d33e978f595eb1e6c4670ef142c387001dfc916947",
+          "a18db8b29146c8788767f1238bd770a613f5b3090eaeae2936e819b786dfd530"
+        ],
+        "unlock_bytes": [
+          125852,
+          125852
+        ],
+        "expected": true,
+        "changed_locktime_control": {
+          "txid": "40270413dd0c67cfc784869cf04fd4807b038592548e8ca41a8f0a159574fe84",
+          "expected": false,
+          "chain_gang": false,
+          "bsv_node": [
+            false,
+            false
+          ]
+        },
+        "chain_gang": {
+          "transaction": true,
+          "median_ms": null
+        },
+        "bsv_node": {
+          "inputs": [
+            true,
+            true
+          ],
+          "median_ms": null
+        },
+        "stack_input_zero": null
+      }
+    },
+    "pure-ml-dsa-65": {
+      "literal": {
+        "txid": "229fb65d1657d8869a938bb218c069dc73ad3b7d23a7d9b1d8416fbd34c56981",
+        "transaction_version": 2,
+        "layout": [
+          2,
+          2
+        ],
+        "sighashes": [
+          "61",
+          "61"
+        ],
+        "transaction_bytes": 1830014,
+        "fee_fixture_sats": 100,
+        "previous_lock_bytes": [
+          303843,
+          303825
+        ],
+        "previous_lock_sha256": [
+          "df495fd3ac63e8fb7620c2675b129ca3f6c35d9364680f48d68e870e3d8538c5",
+          "77a0c9914852801cc787eee856c89070e0e7f233fd43c1b5849600fecd2fadc7"
+        ],
+        "lock_bytes": [
+          303830,
+          303836
+        ],
+        "output_lock_sha256": [
+          "55a482588757f8d6db875519c943cf5ffffeda1f649d62b3a2a632eea297eebc",
+          "ce63f3af6de70e55145371cbe1621567fff36aebc83c6acd4b2550578e5dc32a"
+        ],
+        "unlock_bytes": [
+          611111,
+          611111
+        ],
+        "expected": true,
+        "changed_locktime_control": {
+          "txid": "ec1b7bbdbe1d9a5cdde53ab6e8c56479e7a5ddc9268c5b8914e1f77035ef924b",
+          "expected": false,
+          "chain_gang": false,
+          "bsv_node": [
+            false,
+            false
+          ]
+        },
+        "chain_gang": {
+          "transaction": true,
+          "median_ms": null
+        },
+        "bsv_node": {
+          "inputs": [
+            true,
+            true
+          ],
+          "median_ms": null
+        },
+        "stack_input_zero": null
+      },
+      "reconstructed": {
+        "txid": "f2ded554cc1bbae1c5e122a000a60fad44f16224cd159870f7c8a40413cf8f57",
+        "transaction_version": 2,
+        "layout": [
+          2,
+          2
+        ],
+        "sighashes": [
+          "61",
+          "61"
+        ],
+        "transaction_bytes": 1005398,
+        "fee_fixture_sats": 100,
+        "previous_lock_bytes": [
+          303843,
+          303825
+        ],
+        "previous_lock_sha256": [
+          "df495fd3ac63e8fb7620c2675b129ca3f6c35d9364680f48d68e870e3d8538c5",
+          "77a0c9914852801cc787eee856c89070e0e7f233fd43c1b5849600fecd2fadc7"
+        ],
+        "lock_bytes": [
+          303830,
+          303836
+        ],
+        "output_lock_sha256": [
+          "55a482588757f8d6db875519c943cf5ffffeda1f649d62b3a2a632eea297eebc",
+          "ce63f3af6de70e55145371cbe1621567fff36aebc83c6acd4b2550578e5dc32a"
+        ],
+        "unlock_bytes": [
+          198803,
+          198803
+        ],
+        "expected": true,
+        "changed_locktime_control": {
+          "txid": "e5e55846f04b6c8d9ea5c73bb6f4f0ea53c83df931cef6c1ca7cff0869ed155b",
+          "expected": false,
+          "chain_gang": false,
+          "bsv_node": [
+            false,
+            false
+          ]
+        },
+        "chain_gang": {
+          "transaction": true,
+          "median_ms": null
+        },
+        "bsv_node": {
+          "inputs": [
+            true,
+            true
+          ],
+          "median_ms": null
+        },
+        "stack_input_zero": null
+      }
+    },
+    "pure-ml-dsa-87": {
+      "literal": {
+        "txid": "0b735e10026a483c65938141773434fb97f1193db70df7d54f8d5c63732b746f",
+        "transaction_version": 2,
+        "layout": [
+          2,
+          2
+        ],
+        "sighashes": [
+          "61",
+          "61"
+        ],
+        "transaction_bytes": 2486098,
+        "fee_fixture_sats": 100,
+        "previous_lock_bytes": [
+          412732,
+          412757
+        ],
+        "previous_lock_sha256": [
+          "53651fc0f6aadbf251e2d5293c3a51aae24b3071c32dbcfbd1812a039aee426e",
+          "99b0c42fe868371619062d839d5e1de6a1dc0d2e1369635d3d51ec4b32eb614e"
+        ],
+        "lock_bytes": [
+          412732,
+          412750
+        ],
+        "output_lock_sha256": [
+          "561010ae5891d70beea560eb92d8fb84e96d4876e9bb8a2f796f1ec349d10de1",
+          "3cae44ec3a898dcf71ea324502dad41364722f749103d06097d824132e5411b3"
+        ],
+        "unlock_bytes": [
+          830245,
+          830245
+        ],
+        "expected": true,
+        "changed_locktime_control": {
+          "txid": "a45aaa280dd9491c4d36be9cb6b195fb69775076b19008afb65655ebb35c7987",
+          "expected": false,
+          "chain_gang": false,
+          "bsv_node": [
+            false,
+            false
+          ]
+        },
+        "chain_gang": {
+          "transaction": true,
+          "median_ms": null
+        },
+        "bsv_node": {
+          "inputs": [
+            true,
+            true
+          ],
+          "median_ms": null
+        },
+        "stack_input_zero": null
+      },
+      "reconstructed": {
+        "txid": "070c39bf79d26afbf0ff94b665d5fcdc3ed3f7db93ffc011d4255b4de3254858",
+        "transaction_version": 2,
+        "layout": [
+          2,
+          2
+        ],
+        "sighashes": [
+          "61",
+          "61"
+        ],
+        "transaction_bytes": 1466290,
+        "fee_fixture_sats": 100,
+        "previous_lock_bytes": [
+          412732,
+          412757
+        ],
+        "previous_lock_sha256": [
+          "53651fc0f6aadbf251e2d5293c3a51aae24b3071c32dbcfbd1812a039aee426e",
+          "99b0c42fe868371619062d839d5e1de6a1dc0d2e1369635d3d51ec4b32eb614e"
+        ],
+        "lock_bytes": [
+          412732,
+          412750
+        ],
+        "output_lock_sha256": [
+          "561010ae5891d70beea560eb92d8fb84e96d4876e9bb8a2f796f1ec349d10de1",
+          "3cae44ec3a898dcf71ea324502dad41364722f749103d06097d824132e5411b3"
+        ],
+        "unlock_bytes": [
+          320341,
+          320341
+        ],
+        "expected": true,
+        "changed_locktime_control": {
+          "txid": "b09b19bfecf43629a38528154b12c980693196177b7b3735b3881c35689b8e2f",
+          "expected": false,
+          "chain_gang": false,
+          "bsv_node": [
+            false,
+            false
+          ]
+        },
+        "chain_gang": {
+          "transaction": true,
+          "median_ms": null
+        },
+        "bsv_node": {
+          "inputs": [
+            true,
+            true
+          ],
+          "median_ms": null
+        },
+        "stack_input_zero": null
+      }
+    }
+  }
+}

@@ -61,12 +61,12 @@ def run(bundle, approved_digest, fixtures, node=None, *, funded=False):
     packets["wrong_vk"] = packet("wrong_vk", 9, proofs["other-vk"])
 
     identity = f"{manifest['profile']}@{manifest['template_version']}"
-    lock = host.build_lock(identity, {})
+    lock = host.build_script_pubkey(identity, {})
     check("approved lock digest", digest(lock), descriptor["script_sha256"])
-    check("repeat construction", host.build_lock(identity, {}), lock)
-    wasm["build_twice"] = {"operation": "build_lock", "status": "Built"}
-    call("wrong_id", "build_lock", {"template": RESIDUE_PROFILE + "@" + "00" * 32, "params": {}}, "UnknownTemplate")
-    call("supplied_scalar", "build_lock", {"template": identity, "params": {"signal_0": "00" * 48}}, "InvalidParameters")
+    check("repeat construction", host.build_script_pubkey(identity, {}), lock)
+    wasm["build_twice"] = {"operation": "build_script_pubkey", "status": "Built"}
+    call("wrong_id", "build_script_pubkey", {"template": RESIDUE_PROFILE + "@" + "00" * 32, "params": {}}, "UnknownTemplate")
+    call("supplied_scalar", "build_script_pubkey", {"template": identity, "params": {"signal_0": "00" * 48}}, "InvalidParameters")
 
     def spend_request(parent, draft, label):
         request = host.request(parent, draft, 0, "verify")
@@ -77,8 +77,8 @@ def run(bundle, approved_digest, fixtures, node=None, *, funded=False):
         return request
 
     def assemble(label, request, data):
-        reply = call(label, "assemble_unlock", {**request, "authorizations": [data.hex()]}, "Assembled")
-        unlock = bytes.fromhex(reply["unlock"])
+        reply = call(label, "build_script_sig", {**request, "authorizations": [data.hex()]}, "Built")
+        unlock = bytes.fromhex(reply["script_sig"])
         check(f"{label} canonical push", unlock, push(data))
         return unlock
 
@@ -114,21 +114,21 @@ def run(bundle, approved_digest, fixtures, node=None, *, funded=False):
     auth = {**req, "authorizations": [positive.hex()]}
     changed = replace(draft, locktime=draft.locktime + 1)
     changed_wire = host.request(parent, changed, 0, "verify")["transaction"]
-    call("stale_candidate", "assemble_unlock", {**auth, "transaction": changed_wire}, "CandidateMismatch")
-    call("stale_amount", "assemble_unlock", {**auth, "prevout": {**req["prevout"], "amount": 0}}, "CandidateMismatch")
+    call("stale_candidate", "build_script_sig", {**auth, "transaction": changed_wire}, "CandidateMismatch")
+    call("stale_amount", "build_script_sig", {**auth, "prevout": {**req["prevout"], "amount": 0}}, "CandidateMismatch")
     call("wrong_outpoint", "prepare_spend", {**req, "prevout": {**req["prevout"], "outpoint": "00" * 36}}, "CandidateMismatch")
     call("wrong_lock", "recognize", {"prevout": {**req["prevout"], "lock": (lock + b"\x61").hex()}}, "NoMatch")
     call("missing_amount", "recognize", {"prevout": {**req["prevout"], "amount": None}}, "MissingContext")
     call("wrong_path", "prepare_spend", {**req, "path": "sign"}, "UnsupportedPath")
-    call("absent_authorization", "assemble_unlock", {**auth, "authorizations": []}, "InvalidWitnessEncoding")
-    call("extra_authorization", "assemble_unlock", {**auth, "authorizations": [positive.hex()] * 2}, "InvalidWitnessEncoding")
+    call("absent_authorization", "build_script_sig", {**auth, "authorizations": []}, "InvalidWitnessEncoding")
+    call("extra_authorization", "build_script_sig", {**auth, "authorizations": [positive.hex()] * 2}, "InvalidWitnessEncoding")
     for name, malformed in {
         "truncated_packet": positive[:-1], "extra_scalar": positive + bytes(48),
         "scalar_at_modulus": int(descriptor["scalar_field_modulus"], 16).to_bytes(48, "little") + positive[48:],
         "proof_limb_at_modulus": positive[:48] + helper[1].to_bytes(96, "little") + positive[144:],
         "zero_residue": positive[:-576] + bytes(576),
     }.items():
-        call(name, "assemble_unlock", {**auth, "authorizations": [malformed.hex()]}, "InvalidWitnessEncoding")
+        call(name, "build_script_sig", {**auth, "authorizations": [malformed.hex()]}, "InvalidWitnessEncoding")
     residue = positive[-576:]
     changed_limb = (int.from_bytes(residue[:96], "little") + 1) % helper[1]
     for name, data in {

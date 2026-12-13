@@ -1,0 +1,195 @@
+{
+  "bsv_node_version": "1.2.3",
+  "chain_gang_commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+  "openssl_version": "3.5.7",
+  "synthetic_profile": "raised",
+  "funded_profile": "default",
+  "funded_branch": "funding and exit to native P2PKH",
+  "funded_spend_fee_sats": 250000,
+  "acvp_commit": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+  "templates": {
+    "pure-ml-dsa-44": {
+      "external_pure_acvp_vectors_matched": 15,
+      "sighash_modes": {
+        "0x41": {
+          "synthetic_2x2": {
+            "txid": "8f16991dedffc4ddf2d9d93d516d7a26f9c569fd9c476451d26ebd21973e4866",
+            "transaction_bytes": 508700,
+            "lock_bytes": [
+              251701,
+              251701
+            ],
+            "unlock_bytes": [
+              2588,
+              2588
+            ],
+            "accepted_by_both_engines": true,
+            "changed_locktime_rejected_by_both_engines": true
+          },
+          "funded_regtest": {
+            "funding": {
+              "bytes": 503567,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 5340,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        },
+        "0x61": {
+          "synthetic_2x2": {
+            "txid": "cc7443fd964567dbac894455cd053c94b60b93f3d1f65e30bf5471c35b33b33e",
+            "transaction_bytes": 1515420,
+            "lock_bytes": [
+              251694,
+              251700
+            ],
+            "unlock_bytes": [
+              505950,
+              505950
+            ],
+            "accepted_by_both_engines": true,
+            "changed_locktime_rejected_by_both_engines": true
+          },
+          "funded_regtest": {
+            "funding": {
+              "bytes": 503625,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 5354,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        }
+      }
+    },
+    "pure-ml-dsa-65": {
+      "external_pure_acvp_vectors_matched": 15,
+      "sighash_modes": {
+        "0x41": {
+          "synthetic_2x2": {
+            "txid": "eb36b243254df992df7c87b809f6ebba6d76331730b925011822a808a4c10d00",
+            "transaction_bytes": 648801,
+            "lock_bytes": [
+              320863,
+              320862
+            ],
+            "unlock_bytes": [
+              3477,
+              3477
+            ],
+            "accepted_by_both_engines": true,
+            "changed_locktime_rejected_by_both_engines": true
+          },
+          "funded_regtest": {
+            "funding": {
+              "bytes": 641950,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 7118,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        },
+        "0x61": {
+          "synthetic_2x2": {
+            "txid": "e6f4704bd07df1e52726198650de827cf77a68f5c6102e4df432c309c9cd6ee0",
+            "transaction_bytes": 1932194,
+            "lock_bytes": [
+              320860,
+              320866
+            ],
+            "unlock_bytes": [
+              645171,
+              645171
+            ],
+            "accepted_by_both_engines": true,
+            "changed_locktime_rejected_by_both_engines": true
+          },
+          "funded_regtest": {
+            "funding": {
+              "bytes": 641950,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 7132,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        }
+      }
+    },
+    "pure-ml-dsa-87": {
+      "external_pure_acvp_vectors_matched": 15,
+      "sighash_modes": {
+        "0x41": {
+          "synthetic_2x2": {
+            "txid": "d27b0d1499b1e5f66c4e52f04e357155c6e93d69a61dcb3f0f2c4e53a0f93ffd",
+            "transaction_bytes": 881230,
+            "lock_bytes": [
+              435754,
+              435764
+            ],
+            "unlock_bytes": [
+              4795,
+              4795
+            ],
+            "accepted_by_both_engines": true,
+            "changed_locktime_rejected_by_both_engines": true
+          },
+          "funded_regtest": {
+            "funding": {
+              "bytes": 871747,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 9754,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        },
+        "0x61": {
+          "synthetic_2x2": {
+            "txid": "fa33c4aa39d788bb7abb714b29c9744fcc51161c675a79c98d82488f4104bdf2",
+            "transaction_bytes": 2624278,
+            "lock_bytes": [
+              435762,
+              435780
+            ],
+            "unlock_bytes": [
+              876305,
+              876305
+            ],
+            "accepted_by_both_engines": true,
+            "changed_locktime_rejected_by_both_engines": true
+          },
+          "funded_regtest": {
+            "funding": {
+              "bytes": 871762,
+              "mempool": true,
+              "mined": true
+            },
+            "exit": {
+              "bytes": 9768,
+              "mempool": true,
+              "mined": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

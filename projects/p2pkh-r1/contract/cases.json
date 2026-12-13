@@ -95,16 +95,16 @@
       }
     },
     {
-      "id": "assemble",
-      "entry": "assemble_unlock",
+      "id": "build-script-sig",
+      "entry": "build_script_sig",
       "expect": {
-        "status": "Assembled",
-        "unlock": "$expected_unlock"
+        "status": "Built",
+        "script_sig": "$expected_unlock"
       }
     },
     {
       "id": "missing-signature",
-      "entry": "assemble_unlock",
+      "entry": "build_script_sig",
       "patch": {
         "authorizations": []
       },
@@ -114,7 +114,7 @@
     },
     {
       "id": "changed-candidate",
-      "entry": "assemble_unlock",
+      "entry": "build_script_sig",
       "patch": {
         "transaction": "$changed_tx"
       },

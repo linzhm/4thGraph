@@ -1,0 +1,972 @@
+{
+  "baseline_commit": "2858006dac466a9469782921ef64908fc572c04a",
+  "comparison_tool_commit": "dcbd43f5def10c14a069c6a8a69456934d7abd25",
+  "build_manifest_sha256": "2437cba74da6ff1f79b6cc45bf7bbb0717b5d3af30db2439be5e037cab71d248",
+  "comparison_report_sha256": "471623a7e74657614fa43c6980ef20336490faccd3462b05788f4bfc1606c888",
+  "compiler_version": "0.2.7",
+  "bsv_node_version": 101020300,
+  "chain_gang": {
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "version": "0.13.2"
+  },
+  "python_version": "3.12.14",
+  "openssl_version": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+  "acvp_commit": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+  "artifacts": {
+    "ML-DSA-44": {
+      "artifact_bytes": 11838,
+      "artifact_sha256": "076b1da6bc5bd706ed3ef8b5a49829e1dce9c2737fc14880d533ce27180c7206",
+      "script_bytes": 135148,
+      "storage_tag": "MLDSATP2",
+      "template_sha256": "54fab8511d2a0da828ec0aa9972efc301c1b08ddf21dafeb0168c1ebcaec2396",
+      "operand_slots": 1281
+    },
+    "ML-DSA-65": {
+      "artifact_bytes": 12056,
+      "artifact_sha256": "1f1c8931af5781016be250a637b34da30b09119d1147e8d0fbf265d7760e5cd2",
+      "script_bytes": 141606,
+      "storage_tag": "MLDSATP2",
+      "template_sha256": "660af7a86a1326a9745f727102bb83e86b678c3d887bb506651b5cdb3b833707",
+      "operand_slots": 1537
+    },
+    "ML-DSA-87": {
+      "artifact_bytes": 12302,
+      "artifact_sha256": "246c0867459b6fa7107bb7e0c0cb57cf72a1a7a4292e3d12be5c11fb111f7e6a",
+      "script_bytes": 166395,
+      "storage_tag": "MLDSATP2",
+      "template_sha256": "62fef5b64c4705b09488be3252f8c2441358e9e54d9ac7b9ec59cdcbb07bd79e",
+      "operand_slots": 2049
+    }
+  },
+  "abi_and_wasm": {
+    "abi": {
+      "bytes": 568,
+      "path": "abi.json",
+      "role": "abi",
+      "sha256": "cf3093c81822c70dc91b5c85ff508dd56397a32e27186d44a5d08974b3542574"
+    },
+    "wasm": {
+      "bytes": 13238,
+      "path": "contract.wasm",
+      "role": "wasm",
+      "sha256": "a2ad1f56a204253057fd04553f7ddecc78d920cecca3929e15c69535d79d5e39"
+    }
+  },
+  "fixed_key_payment_lock_bytes": {
+    "ML-DSA-44": {
+      "v0.23.0": 166131,
+      "v0.24.0": 151946
+    },
+    "ML-DSA-65": {
+      "v0.23.0": 190748,
+      "v0.24.0": 171328
+    },
+    "ML-DSA-87": {
+      "v0.23.0": 244018,
+      "v0.24.0": 218256
+    }
+  },
+  "components": {
+    "payment_script_bytes": {
+      "ML-DSA-44": {
+        "decode_signature": 497,
+        "sample_challenge": 17227,
+        "verify_equation": 78438,
+        "apply_hints": 3830,
+        "hash_mu": 7755,
+        "hash_challenge": 44976,
+        "authorization": 126,
+        "input_binding": 409,
+        "payment_lock": 151946
+      },
+      "ML-DSA-65": {
+        "decode_signature": 548,
+        "sample_challenge": 18057,
+        "verify_equation": 97295,
+        "apply_hints": 2839,
+        "hash_mu": 7755,
+        "hash_challenge": 44976,
+        "authorization": 126,
+        "input_binding": 409,
+        "payment_lock": 171328
+      },
+      "ML-DSA-87": {
+        "decode_signature": 595,
+        "sample_challenge": 18970,
+        "verify_equation": 129381,
+        "apply_hints": 3667,
+        "hash_mu": 7755,
+        "hash_challenge": 57381,
+        "authorization": 126,
+        "input_binding": 409,
+        "payment_lock": 218256
+      }
+    }
+  },
+  "templates": {
+    "pure-ml-dsa-44": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 309181,
+          "3x2": 311810,
+          "2x3": 461135
+        },
+        "extra_input_bytes": 2629,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 151954,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 304066,
+            "exit": 5340
+          },
+          "turnover": {
+            "funding": 304067,
+            "turnover": 309181,
+            "exit": 5340
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 309406,
+          "turnover": 618588
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 502296,
+          "3x2": 600843,
+          "2x3": 718939
+        },
+        "extra_input_bytes": 98547,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 216643,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 304070,
+            "exit": 5308
+          },
+          "turnover": {
+            "funding": 304069,
+            "turnover": 501136,
+            "exit": 5308
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 309378,
+          "turnover": 810513
+        }
+      }
+    },
+    "pure-ml-dsa-65": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 349728,
+          "3x2": 353249,
+          "2x3": 521070
+        },
+        "extra_input_bytes": 3521,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 171342,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 342838,
+            "exit": 7118
+          },
+          "turnover": {
+            "funding": 342831,
+            "turnover": 349729,
+            "exit": 7118
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 349956,
+          "turnover": 699678
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 607747,
+          "3x2": 739113,
+          "2x3": 876164
+        },
+        "extra_input_bytes": 131366,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 268417,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 342837,
+            "exit": 7086
+          },
+          "turnover": {
+            "funding": 342838,
+            "turnover": 606946,
+            "exit": 7086
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 349923,
+          "turnover": 956870
+        }
+      }
+    },
+    "pure-ml-dsa-87": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 446227,
+          "3x2": 451062,
+          "2x3": 664489
+        },
+        "extra_input_bytes": 4835,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 218262,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 436698,
+            "exit": 9754
+          },
+          "turnover": {
+            "funding": 436693,
+            "turnover": 446223,
+            "exit": 9754
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 446452,
+          "turnover": 892670
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 818109,
+          "3x2": 1009949,
+          "2x3": 1190077
+        },
+        "extra_input_bytes": 191840,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 371968,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 436692,
+            "exit": 9722
+          },
+          "turnover": {
+            "funding": 436693,
+            "turnover": 817976,
+            "exit": 9722
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 446414,
+          "turnover": 1264391
+        }
+      }
+    }
+  },
+  "paired_comparison": {
+    "context": {
+      "bsv_node_profile": "raised",
+      "bsv_node_version": 101020300,
+      "chain_gang": {
+        "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+        "version": "0.13.2"
+      },
+      "context": {
+        "activation_height": 2,
+        "node_flags": 3997710,
+        "node_timeout_us": 50000,
+        "spend_height": 4,
+        "utxo_height": 3
+      },
+      "engines": [
+        "chain_gang",
+        "bsv_node"
+      ],
+      "fixture": "Deterministic signed batches with a rejected stale-locktime control",
+      "project": "ml-dsa",
+      "python_version": "3.12.14",
+      "samples": 9,
+      "shapes": [
+        [
+          2,
+          2
+        ]
+      ],
+      "sighashes": [
+        "41",
+        "61"
+      ],
+      "stack": true,
+      "timing": {
+        "order": "rotating variant order within each case and engine",
+        "unit": "ms"
+      }
+    },
+    "node_median_geometric_change_percent": {
+      "41": 11.08628102412268,
+      "61": 1.2041371817774538
+    },
+    "cases": {
+      "pure-ml-dsa-44/41": {
+        "v0.23.0": {
+          "transaction_bytes": 337551,
+          "output_lock_bytes": [
+            166126,
+            166127
+          ],
+          "unlock_bytes": [
+            2588,
+            2588
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 154076,
+            "main_items": 267,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 41.439545,
+              "samples_ms": [
+                42.785678,
+                39.100914,
+                44.618084,
+                47.467987,
+                45.698374,
+                39.84018,
+                39.546167,
+                41.439545,
+                39.473216
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 158.315266,
+              "samples_ms": [
+                173.011321,
+                156.695774,
+                158.315266,
+                157.794751,
+                151.388871,
+                182.391588,
+                148.873663,
+                165.414717,
+                158.858593
+              ]
+            }
+          }
+        },
+        "v0.24.0": {
+          "transaction_bytes": 309181,
+          "output_lock_bytes": [
+            151941,
+            151942
+          ],
+          "unlock_bytes": [
+            2588,
+            2588
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 159230,
+            "main_items": 293,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 46.489349,
+              "samples_ms": [
+                42.537813,
+                52.776761,
+                47.172721,
+                46.489349,
+                44.818727,
+                46.607057,
+                46.50952,
+                43.67471,
+                43.793859
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 187.144459,
+              "samples_ms": [
+                161.452249,
+                166.151919,
+                146.819287,
+                188.523357,
+                196.547245,
+                189.320014,
+                187.144459,
+                154.819224,
+                239.224699
+              ]
+            }
+          }
+        }
+      },
+      "pure-ml-dsa-44/61": {
+        "v0.23.0": {
+          "transaction_bytes": 528078,
+          "output_lock_bytes": [
+            166126,
+            166128
+          ],
+          "unlock_bytes": [
+            97849,
+            97849
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 667186,
+            "main_items": 267,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 90.072275,
+              "samples_ms": [
+                86.408346,
+                87.965596,
+                85.441316,
+                90.072275,
+                117.714793,
+                93.323116,
+                86.43751,
+                110.24251,
+                105.125473
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 228.927452,
+              "samples_ms": [
+                226.785179,
+                228.927452,
+                237.199106,
+                224.915764,
+                237.766796,
+                242.255247,
+                226.626267,
+                275.067747,
+                218.49791
+              ]
+            }
+          }
+        },
+        "v0.24.0": {
+          "transaction_bytes": 502296,
+          "output_lock_bytes": [
+            151941,
+            151943
+          ],
+          "unlock_bytes": [
+            99143,
+            99143
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 610446,
+            "main_items": 293,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 92.245074,
+              "samples_ms": [
+                96.520537,
+                85.938927,
+                87.586834,
+                87.883803,
+                92.245074,
+                93.710807,
+                97.241965,
+                91.076321,
+                120.617299
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 232.453397,
+              "samples_ms": [
+                226.908566,
+                256.095343,
+                253.056488,
+                211.05191,
+                254.60866,
+                259.371779,
+                232.453397,
+                220.768982,
+                212.769026
+              ]
+            }
+          }
+        }
+      },
+      "pure-ml-dsa-65/41": {
+        "v0.23.0": {
+          "transaction_bytes": 388568,
+          "output_lock_bytes": [
+            190746,
+            190746
+          ],
+          "unlock_bytes": [
+            3477,
+            3477
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 154074,
+            "main_items": 269,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 45.191538,
+              "samples_ms": [
+                55.957934,
+                45.336758,
+                44.901712,
+                45.191538,
+                45.005418,
+                45.661096,
+                44.727189,
+                45.55434,
+                44.958401
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 158.191515,
+              "samples_ms": [
+                161.434699,
+                157.033698,
+                159.088789,
+                157.753955,
+                158.191515,
+                157.592138,
+                158.137619,
+                159.959943,
+                185.41632
+              ]
+            }
+          }
+        },
+        "v0.24.0": {
+          "transaction_bytes": 349728,
+          "output_lock_bytes": [
+            171326,
+            171326
+          ],
+          "unlock_bytes": [
+            3477,
+            3477
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 159286,
+            "main_items": 294,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 52.728752,
+              "samples_ms": [
+                55.564883,
+                52.91544,
+                52.501134,
+                51.652896,
+                52.158258,
+                54.22371,
+                52.728752,
+                52.098505,
+                53.14259
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 179.745929,
+              "samples_ms": [
+                185.799174,
+                174.020722,
+                166.931834,
+                181.299024,
+                168.53714,
+                171.795069,
+                209.571999,
+                185.586686,
+                179.745929
+              ]
+            }
+          }
+        }
+      },
+      "pure-ml-dsa-65/61": {
+        "v0.23.0": {
+          "transaction_bytes": 643549,
+          "output_lock_bytes": [
+            190747,
+            190742
+          ],
+          "unlock_bytes": [
+            130965,
+            130969
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 766545,
+            "main_items": 269,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 109.970103,
+              "samples_ms": [
+                120.250473,
+                110.404689,
+                109.970103,
+                110.724712,
+                109.630741,
+                110.263334,
+                108.269773,
+                108.178831,
+                108.877254
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 260.534699,
+              "samples_ms": [
+                305.434617,
+                260.373816,
+                252.874054,
+                280.866199,
+                265.013075,
+                244.332889,
+                261.408848,
+                260.534699,
+                259.984479
+              ]
+            }
+          }
+        },
+        "v0.24.0": {
+          "transaction_bytes": 607747,
+          "output_lock_bytes": [
+            171327,
+            171322
+          ],
+          "unlock_bytes": [
+            132486,
+            132486
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 688865,
+            "main_items": 294,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 112.043773,
+              "samples_ms": [
+                111.818312,
+                113.333187,
+                112.043773,
+                111.605942,
+                113.16871,
+                111.190064,
+                110.821878,
+                117.116423,
+                112.346317
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 255.863503,
+              "samples_ms": [
+                261.372263,
+                257.450837,
+                251.893845,
+                249.019078,
+                255.863503,
+                253.54123,
+                260.021665,
+                253.715052,
+                269.558982
+              ]
+            }
+          }
+        }
+      },
+      "pure-ml-dsa-87/41": {
+        "v0.23.0": {
+          "transaction_bytes": 497751,
+          "output_lock_bytes": [
+            244020,
+            244019
+          ],
+          "unlock_bytes": [
+            4795,
+            4795
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 180031,
+            "main_items": 271,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 60.516444,
+              "samples_ms": [
+                61.785685,
+                60.311069,
+                58.824833,
+                66.589835,
+                73.004002,
+                65.537562,
+                60.516444,
+                59.716483,
+                59.441667
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 213.71593,
+              "samples_ms": [
+                199.389319,
+                197.649747,
+                197.359678,
+                219.660342,
+                213.71593,
+                215.848482,
+                206.687931,
+                214.059447,
+                268.892176
+              ]
+            }
+          }
+        },
+        "v0.24.0": {
+          "transaction_bytes": 446227,
+          "output_lock_bytes": [
+            218258,
+            218257
+          ],
+          "unlock_bytes": [
+            4795,
+            4795
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 185277,
+            "main_items": 296,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 71.230563,
+              "samples_ms": [
+                68.886861,
+                74.0736,
+                71.230563,
+                80.318691,
+                73.104894,
+                80.0148,
+                68.08661,
+                67.598502,
+                67.81573
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 218.1163,
+              "samples_ms": [
+                211.603154,
+                218.1163,
+                209.250562,
+                218.17582,
+                222.725685,
+                213.723799,
+                218.434392,
+                219.037833,
+                209.567676
+              ]
+            }
+          }
+        }
+      },
+      "pure-ml-dsa-87/61": {
+        "v0.23.0": {
+          "transaction_bytes": 866421,
+          "output_lock_bytes": [
+            244020,
+            244025
+          ],
+          "unlock_bytes": [
+            189125,
+            189125
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 980975,
+            "main_items": 271,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 173.680296,
+              "samples_ms": [
+                171.767087,
+                167.01954,
+                164.064489,
+                203.20023,
+                174.297657,
+                179.242844,
+                177.864748,
+                173.680296,
+                170.085683
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 363.663135,
+              "samples_ms": [
+                363.663135,
+                346.394897,
+                344.470113,
+                344.990496,
+                388.439634,
+                359.48682,
+                365.422014,
+                371.92114,
+                369.949418
+              ]
+            }
+          }
+        },
+        "v0.24.0": {
+          "transaction_bytes": 818109,
+          "output_lock_bytes": [
+            218258,
+            218263
+          ],
+          "unlock_bytes": [
+            190731,
+            190731
+          ],
+          "stack_input_zero": {
+            "alt_items": 259,
+            "combined_payload_bytes": 877927,
+            "main_items": 296,
+            "source": "development evaluator; native CHECKSIG modeled as true"
+          },
+          "verification": {
+            "chain_gang": {
+              "median_ms": 173.60389,
+              "samples_ms": [
+                173.60389,
+                165.908072,
+                166.143948,
+                165.404682,
+                170.198509,
+                174.128041,
+                180.850324,
+                174.052323,
+                180.103297
+              ],
+              "transaction": true
+            },
+            "bsv_node": {
+              "inputs": [
+                true,
+                true
+              ],
+              "median_ms": 378.018702,
+              "samples_ms": [
+                368.612602,
+                378.018702,
+                430.584415,
+                390.660877,
+                374.274718,
+                371.538862,
+                380.591369,
+                385.746202,
+                377.435828
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "validation": {
+    "reference_tests_passed": 61,
+    "native_arithmetic_suite_tests_passed": 4,
+    "acvp_vectors_per_profile": 15,
+    "acvp_backends": [
+      "script",
+      "forth-wasm"
+    ],
+    "portable_bundle_reproduced": true,
+    "same_lock_for_bip143_and_otda": true,
+    "wallet_replays_per_language": 6,
+    "synthetic_transactions": {
+      "pure-ml-dsa-44": {
+        "accepted_transactions": 16,
+        "rejected_controls": 2
+      },
+      "pure-ml-dsa-65": {
+        "accepted_transactions": 16,
+        "rejected_controls": 2
+      },
+      "pure-ml-dsa-87": {
+        "accepted_transactions": 16,
+        "rejected_controls": 2
+      }
+    }
+  }
+}

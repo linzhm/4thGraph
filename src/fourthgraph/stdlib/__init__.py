@@ -273,6 +273,10 @@ LIBRARIES = {
                         failure="The spend stack must contain twice the build count."),
         script_fragment("script-restore-items", takes=("script", "cell"),
                         failure="The alternate stack must contain the build count."),
+        script_fragment("script-push-tiled", takes=("script", "bytes", "cell"),
+                        build_parameters=(Parameter("seed", "bytes", "Byte string repeated on the main stack"),
+                                          Parameter("count", "cell", "Positive number of copies")),
+                        failure="The build count must be positive."),
         script_fragment("script-reverse32", (Parameter("value", "bytes", "Exactly 32 bytes"),),
                         failure="Pass a 32-byte element."),
         script_fragment("script-uint256be", (Parameter("value", "bytes", "Exactly 32 bytes"),),
@@ -380,6 +384,7 @@ LIBRARIES = {
             build_parameters=PELS_SUCCESSOR_BUILD_PARAMETERS,
             transaction_context=PELS_SUCCESSOR_TRANSACTION_CONTEXT),
     ), WALLET_BACKEND),
+    "std/wallet/r1-points": wallet_library("r1-points", (), accumulator="script"),
     "std/wallet/r1": wallet_library("r1", ("r1-lock",), accumulator="script", parameters=(
         ("owner-hash", "20-byte P-256 public-key hash"), ("optimize", "Select the R1 doubling rewrite"),
     )),

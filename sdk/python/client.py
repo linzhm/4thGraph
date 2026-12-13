@@ -100,13 +100,15 @@ class WalletClient:
         result = self._bridge._call("prevoutFromFunding", dict(funding=funding.hex(), vout=vout))
         return Prevout(result["txid"], result["vout"], int(result["valueSats"]), bytes.fromhex(result["script"]))
 
-    def create_lock(self, *, public_key: bytes | None = None, owner_hash160: bytes | None = None,
+    def create_lock(self, *, public_key: bytes | None = None, owner_hash160: bytes | None = None, owner_sha256: bytes | None = None,
                     value_sats: int | None = None) -> bytes:
         request = dict(template=self._template)
         if public_key is not None:
             request["publicKey"] = public_key.hex()
         if owner_hash160 is not None:
             request["ownerHash160"] = owner_hash160.hex()
+        if owner_sha256 is not None:
+            request["ownerSha256"] = owner_sha256.hex()
         if value_sats is not None:
             request["valueSats"] = str(value_sats)
         return bytes.fromhex(self._bridge._call("createLock", request))

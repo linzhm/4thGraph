@@ -47,6 +47,6 @@ Namespace 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规�
 
 本项目包含合约和构建器。[解析器](../resolver/README.md)提供[拍卖回放](../resolver/fourthgraph/namespace/auction.html)、[宿主解析](../resolver/scripts/namespace-host/README.md)和[交付来源核验](../resolver/docs/direct-fixed-zone-replay.md)。解析命令从 `projects/namespace/resolver` 执行。已有协议域、证明镜像标识、Python 模块和环境变量保留原值。五份源码预览文件仍指向原快照，未发布本次集成。
 
-Namespace 显式使用当前检出的 `fourthgraph.workflow.public_contract`。Python 与 WASI 宿主文件和打包器提交 `5ab83547dbf0ff930943b916a921c0287ef5837a` 的公开 ABI 一致。其他项目沿用各自的模块，不做 ABI 回退。隔离构建器用该 Git 对象编译当前合约源码。请准备好该对象、Go、Node、uv 和 Rust，从仓库根目录执行[复验命令](verification.en.md#integrated-namespace-developer-checkout)。首项仅准备未签名的主动 RELEASE，与参考实现核对唯一 Free 输出、费用及摘要，不签名，也不代表节点验收。
+Namespace 直接使用当前检出的标准 `fourthgraph.workflow.project_contract`。它采用与打包器提交 `5ab83547dbf0ff930943b916a921c0287ef5837a` 相同的 `4thgraph.project-contract` 公开 ABI；该提交已进入 `dev` 历史并由所有调用方共用。隔离构建器用该 Git 对象编译当前合约源码。请准备好该对象、Go、Node、uv 和 Rust，从仓库根目录执行[复验命令](verification.en.md#integrated-namespace-developer-checkout)。首项仅准备未签名的主动 RELEASE，与参考实现核对唯一 Free 输出、费用及摘要，不签名，也不代表节点验收。
 
 [奖励参数容量](reward-proof.md#plonk-capacity) · [STARK 传输](stark-transfer.md)

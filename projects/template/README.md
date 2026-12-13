@@ -42,6 +42,8 @@ projects/my-project/
 
 [Project manifest schema](manifest.schema.json) · [Starter manifest](manifest.example.yaml) · [Schnorr example](../p2pkh-schnorr/manifest.yaml)
 
+Before a version is selected, a tracked project can use `{"schema_version": 1, "current": null, "versions": []}` as `versions/index.json`; it must have no version directories. The README generator renders it without a release label.
+
 ## Record the first version
 
 Build and replay the implementation. When selecting the first baseline, populate `versions/index.json` and `versions/v0.1.0/manifest.json` from these examples. Use the selected version consistently in the directory name, index and manifest. [Catalog example](versions/index.example.json) · [Release manifest example](versions/manifest.example.json)

@@ -127,7 +127,12 @@ class SyntheticReplayTests(unittest.TestCase):
                 context["utxo_heights"] = [height + 1 for height in context["utxo_heights"]]
             shifted = out / "shifted-context.json"
             shifted.write_text(json.dumps(handoff))
-            self.assertEqual(compare(shifted)["reasons"], ["starting_state_mismatch", "starting_fixture_mismatch"])
+            shifted_report = compare(shifted)
+            self.assertEqual(shifted_report["reasons"], ["starting_state_mismatch", "starting_fixture_mismatch"])
+            shifted_fixture = out / "shifted-starting-fixture.json"
+            shifted_fixture.write_text(json.dumps(shifted_report["candidate"]["start"]))
+            self.assertEqual(compare(out / "handoff-receipt.json", shifted_fixture)["reasons"],
+                             ["starting_fixture_mismatch"])
             self.assertEqual(compare(out / "atomic-direct-receipt.json")["reasons"], ["workload_or_policy_mismatch"])
             self.check_decision_views(run, out, shifted)
 
@@ -135,14 +140,19 @@ class SyntheticReplayTests(unittest.TestCase):
             modified["ordered_utxos"][0]["satoshis"] += 1
             wrong_fixture = out / "wrong-amount.json"
             wrong_fixture.write_text(json.dumps(modified))
-            self.assertEqual(compare(out / "handoff-receipt.json", wrong_fixture)["reasons"],
-                             ["starting_fixture_mismatch"])
+            malformed = run(sys.executable, "-m", "fourthgraph.workflow.protocol", "cpn", "verify",
+                            str(out / "direct-receipt.json"), "--report", str(out / "report.json"),
+                            "--compare-start", str(out / "handoff-receipt.json"),
+                            "--starting-fixture", str(wrong_fixture))
+            self.assertNotEqual(malformed.returncode, 0)
+            self.assertIn("starting fixture inputs do not match their serialized parent outputs", malformed.stderr)
+            self.assertFalse(malformed.stdout)
             result = run(sys.executable, "-m", "fourthgraph.workflow.protocol", "cpn", "replay",
                          str(out / "workflow.fth"), "--report", str(out / "report.json"),
                          "--backend-catalog", str(out / "catalog.json"), "--candidate", "path/direct",
                          "--synthetic", "--starting-fixture", str(wrong_fixture), "--output", str(out / "invalid.json"))
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("starting fixture does not match", result.stderr)
+            self.assertIn("starting fixture inputs do not match their serialized parent outputs", result.stderr)
             self.assertFalse((out / "invalid.json").exists())
 
     def check_decision_views(self, run, out, shifted):
