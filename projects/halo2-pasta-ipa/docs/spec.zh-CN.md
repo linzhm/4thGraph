@@ -78,8 +78,11 @@ PYTHONPATH=src:. python3 "$project/reference/verify.py" check --alternate "$proj
 PYTHONPATH=src:. python3 -m unittest discover -s "$project/reference" -p test_profile.py
 ```
 
-用 Rust 1.94.1 和固定的 Cargo 锁文件可重新生成三份原生证明。上游证明器验证每份
-生成的证明，并确认切换到另一条公开声明后会拒绝。
+用 Rust 1.94.1 和固定的 Cargo 锁文件可重新生成三份原生证明。证明器使用上游
+参数编解码做往返，验证每份证明，并检查另一条公开声明、移位的 instance 行和错误的
+instance 列数。项目矩阵检查完整见证推入和两笔合成交易的序列化往返，并覆盖公开输入
+宽度、字节序、Fq 边界以及固定参数和验证密钥指纹。当前接口只接受一个公开输入，
+没有多输入排序用例。
 
 ```sh
 project=projects/halo2-pasta-ipa
@@ -92,6 +95,20 @@ for fixture in square square-alternate square-sixteen; do
   cmp "workspace/$fixture.json" "$project/reference/fixtures/$fixture.json" || exit
 done
 ```
+
+在仓库根目录使用同一环境，可以用三份固定夹具重新构建已测的压缩版本。
+
+```sh
+PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/compare_passes.py --chain-gang --jobs 3
+```
+
+命令校验此前记录的公开量 9 锁指纹，并用旋转优化前的基线及 12 个 MSM 方案各重放
+六种声明与证明组合。加上 `--timing-trials 5` 可在并行回放完成后，串行交错测量
+本地解释器耗时中位数。首选 `unit-copy` 为 446,758 字节，主备栈同时峰值 1,028 项。
+低栈档 `unit-copy-batch3` 为 474,434 字节，主备栈同时峰值 426 项，其主栈和备用栈
+各自峰值出现在不同步骤。按夹具 9、9、16 的顺序，完整本地解释器中位数分别为
+343.89、345.84、349.19 ms，以及 377.60、379.09、376.80 ms。
+[候选、保留方案与实测记录](../versions/unreleased-compression-passes.json)
 
 ## 验收与限制
 
@@ -131,8 +148,28 @@ done
 Genesis 与 Chronicle。
 
 当前锁比 BSV Node 1.2.3 源码规定的默认单脚本上限 500,000 字节少 53,242 字节。
-节点执行与策略验收仍待验证。下一阶段需要可认证的本机 BSV Node 1.2.3 regtest，
-在适用默认限制下用相同完整输入取得 `verifyscript` 判定。[默认策略源码](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/policy/policy.h#L82-L83)
+[默认策略源码](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/policy/policy.h#L82-L83)
+
+| 验收层 | 结果 |
+| --- | --- |
+| 离线正确性 | 两条不同公开声明，两个完整离线 Script 环境均接受三项匹配、拒绝三项跨声明组合。 |
+| 适用时代的节点执行 | 等待适用时代的链上下文。隔离 regtest 高度 0 自动使用 Genesis 前标志（`81930`），三份匹配见证都因推入 1,152 字节被拒。显式 Genesis（`868395`）与 Chronicle（`4014123`）分别回放三项匹配和三项跨声明组合，全部超时，未取得 Script 判定。 |
+| 默认本地入池 | 使用 RPC 默认参数提交三笔原合成花费，均返回 `-25 Missing inputs`，交易池前后为空。节点未走到输入标准性或已注资 Script 检查。适用时代的已注资入池仍待验证。 |
+| 入块 | 未验证。 |
+
+1.2.3 的只读 `verifyscript` 用节点默认的 3 ms 预算分别执行每个输入 Script。
+该 RPC 不检查交易标准性，也不做入池。超时只表明执行被中止，未形成 Script
+或共识判定。带限时的交易验证中，高／普通优先级默认 3 ms，低优先级默认 1 s。
+调度优先级与交易标准性分别判定。本次逐笔 `sendrawtransaction` 的初始优先级为
+normal，源码将单项批次派给同步验证，关闭计时取消。不能据此认定夹具获得 1 s 预算。
+[只读 RPC](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rpc/misc.cpp#L855-L884) · [交易验证](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/validation.cpp) · [单项派发](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rawtxvalidator.cpp#L26-L42) · [同步验证](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/txn_validator.cpp#L169-L188)
+
+隔离实例查询 `testmempoolaccept` 帮助时返回 `help: unknown command: testmempoolaccept`。
+查询两个合成 prevout 的 `gettxout` 均无可用输出。检查到的本地区块数据中，连接到
+创世块的区块头最高为 409，低于这个版本 regtest 默认 Genesis 与 Chronicle
+激活高度 10,000 和 15,000。后续验收需要已有、合法、隔离的 regtest 快照，
+其中适用时代已有合成资金输出，再用同一锁和证明构造按默认费率付费的普通花费。
+主网策略需另行取证。[节点 RPC 原始结果与设置](../versions/unreleased-bsv-node-1.2.3.json) · [regtest 激活参数](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/chainparams.cpp)
 
 当前构建输出原始 Script。通过 project-contract ABI v1 组装仍需 Pasta verifier package 接入。
 固定的 4thGraph 基线提供 BLS12-381 的源码链接入口。[ABI issue](https://github.com/linzhm/4thGraph/issues/205)

@@ -100,8 +100,13 @@ PYTHONPATH=src:. python3 -m unittest discover -s "$project/reference" -p test_pr
 ```
 
 Rust 1.94.1 and the committed Cargo lock regenerate the three native proofs.
-The prover independently verifies each generated proof and rejects it with
-the other public statement.
+The prover round-trips the upstream parameter wire encoding, verifies each
+proof against its public input and checks the other statement, a displaced
+instance row, and the wrong number of instance columns. The project matrix
+round-trips the complete witness push and both serialized transactions.
+It also checks public input width, endianness and the Fq boundary, plus the
+pinned parameter and VK fingerprints. The single-public-input interface
+has no multi-input ordering case.
 
 ```sh
 project=projects/halo2-pasta-ipa
@@ -114,6 +119,26 @@ for fixture in square square-alternate square-sixteen; do
   cmp "workspace/$fixture.json" "$project/reference/fixtures/$fixture.json" || exit
 done
 ```
+
+The recorded compression passes can be rebuilt with the same three
+fixtures. Run this from the repository root in the same environment as
+the acceptance matrix.
+
+```sh
+PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/compare_passes.py --chain-gang --jobs 3
+```
+
+The command checks the lock fingerprints recorded for public 9. It replays
+all six statement/proof pairings for the pre-rotation baseline and the 12
+MSM plans. Append `--timing-trials 5` to measure serial, interleaved local
+evaluator medians after the parallel replays finish. The preferred
+`unit-copy` lock measures 446,758 bytes and peaks at 1,028 simultaneous
+stack items. The lower-stack `unit-copy-batch3` lock measures 474,434 bytes
+and peaks at 426 simultaneous items. Its main and alternate peaks occur at
+different steps. In fixture order 9, 9 and 16, the complete local evaluator
+medians were 343.89, 345.84 and 349.19 ms for the preferred lock and 377.60,
+379.09 and 376.80 ms for the lower-stack lock.
+[Plans, retained variants, and measured evidence](../versions/unreleased-compression-passes.json)
 
 ## Acceptance and limits
 
@@ -157,11 +182,36 @@ witnesses, and their 17 BLAKE2b compression inputs and outputs match
 across both builds. Both builds accepted the proofs in the local evaluator
 and offline chain-gang under Genesis and Chronicle.
 
-The lock is 53,242 bytes below the 500,000-byte default per-script cap in the
-BSV Node 1.2.3 source. Node execution and policy acceptance remain
-unverified. The next stage requires an authenticated local BSV Node 1.2.3
-regtest with applicable default limits and a `verifyscript` verdict for the
-same complete inputs. [Default policy source](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/policy/policy.h#L82-L83)
+The lock is 53,242 bytes below the 500,000-byte default per-script cap in
+the BSV Node 1.2.3 source. [Default policy source](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/policy/policy.h#L82-L83)
+
+| Acceptance layer | Evidence |
+| --- | --- |
+| Offline correctness | Two distinct public statements, three matching proofs, and three cross-statement rejections in both complete offline Script contexts. |
+| Node execution under applicable-era rules | Pending an applicable chain context. On isolated height-zero regtest, the automatic pre-Genesis flags (`81930`) rejected the 1,152-byte push for three matching inputs. Explicit Genesis (`868395`) and Chronicle (`4014123`) replays each timed out for three matching and three cross-statement inputs. The explicit replays yielded no Script verdict. |
+| Default local mempool admission | The unchanged synthetic spends returned RPC `-25 Missing inputs` for all three submissions under default RPC arguments. The pool was empty before and after. The node did not reach input standardness or funded Script checks. Funded admission in the applicable era remains pending. |
+| Block inclusion | Unverified. |
+
+The read-only `verifyscript` RPC in 1.2.3 uses the node's 3 ms default
+budget per input Script. This RPC performs no admission or transaction
+standardness checks. Its timeout records cancellation without a Script or
+consensus verdict. For time-limited transaction validation, the
+high/normal-priority default is 3 ms and the low-priority default is 1 s.
+The scheduler priority and transaction standardness are separate. The
+observed one-at-a-time `sendrawtransaction` call starts at normal priority
+and the source dispatches single-item batches through synchronous validation
+with timed cancellation disabled. These facts provide no 1 s allowance
+for the fixtures. [Read-only RPC](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rpc/misc.cpp#L855-L884) · [Transaction validation](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/validation.cpp) · [Single-item dispatch](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/rawtxvalidator.cpp#L26-L42) · [Synchronous validation](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/txn_validator.cpp#L169-L188)
+
+The isolated instance returned `help: unknown command: testmempoolaccept`.
+Its `gettxout` calls found neither synthetic prevout. The inspected local
+block data reached a connected header height of 409, below this release's
+default regtest Genesis and Chronicle activations at 10,000 and 15,000.
+The remaining node test needs a legal, already-provisioned isolated
+regtest snapshot with funded synthetic outputs under the applicable era,
+and an ordinary fee-paying spend using the same lock and proof. A
+mainnet-policy conclusion would require separate evidence.
+[Node RPC responses and settings](../versions/unreleased-bsv-node-1.2.3.json) · [Regtest activation parameters](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/chainparams.cpp)
 
 The current proof build emits raw Script. Project-contract ABI v1 assembly
 requires a Pasta verifier-package route. The pinned 4thGraph base exposes a

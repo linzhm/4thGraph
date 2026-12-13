@@ -42,12 +42,18 @@ def script_accepts(lock, unlock, *, observe_stack=None):
         return False
 
 
-def chain_gang_accepts(lock, unlock, *, activation_height):
-    from fourthgraph.bsv.chain_gang import validate_at_heights
+def synthetic_transactions(lock, unlock):
     from fourthgraph.bsv.transaction import Input, Output, Transaction
 
     parent = Transaction((Input(b"\x01" * 32, 0),), (Output(0, lock),))
     spend = Transaction((Input(parent.txid_wire(), 0, unlock),), (Output(0, asm("OP_1")),))
+    return parent, spend
+
+
+def chain_gang_accepts(lock, unlock, *, activation_height):
+    from fourthgraph.bsv.chain_gang import validate_at_heights
+
+    parent, spend = synthetic_transactions(lock, unlock)
     try:
         validate_at_heights(spend, (parent,), spend_height=4, activation_height=activation_height, utxo_heights=(3,))
     except (RuntimeError, ValueError):

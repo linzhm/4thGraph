@@ -97,7 +97,17 @@ fn main() {
     };
     let other_public = Fq::from(if public == 9 { 16 } else { 9 });
     let public = Fq::from(public);
-    let params = Params::<Affine>::new(K);
+    let mut params_bytes = Vec::new();
+    Params::<Affine>::new(K).write(&mut params_bytes).unwrap();
+    let mut params_reader = Cursor::new(&params_bytes);
+    let params = Params::<Affine>::read(&mut params_reader).unwrap();
+    assert_eq!(params_reader.position(), params_bytes.len() as u64);
+    let mut roundtrip = Vec::new();
+    params.write(&mut roundtrip).unwrap();
+    assert_eq!(roundtrip, params_bytes);
+    let public_encoding = public.to_repr();
+    assert_eq!(Fq::from_repr(public_encoding).unwrap(), public);
+
     let empty = Square::default();
     let vk = keygen_vk(&params, &empty).unwrap();
     let mut vk_scalar = KeyScalar::default();
@@ -117,29 +127,29 @@ fn main() {
     let proof = writer.finalize();
     assert_eq!(proof.len(), PROOF_BYTES);
 
-    let accepts = |bytes: &[u8], instance: Fq| {
+    let accepts = |bytes: &[u8], instances: &[&[Fq]]| {
         let mut reader = Cursor::new(bytes);
         verify_proof(
             &params,
             pk.get_vk(),
             SingleVerifier::new(&params),
-            &[&[&[instance]]],
+            &[instances],
             &mut Blake2bRead::<_, Affine, Challenge255<_>>::init(&mut reader),
         )
         .is_ok()
             && reader.position() == bytes.len() as u64
     };
-    assert!(accepts(&proof, public));
-    assert!(!accepts(&proof, other_public));
-    assert!(!accepts(&proof[..proof.len() - 1], public));
+    assert!(accepts(&proof, &[&[public]]));
+    assert!(!accepts(&proof, &[&[other_public]]));
+    assert!(!accepts(&proof, &[]));
+    assert!(!accepts(&proof, &[&[public], &[other_public]]));
+    assert!(!accepts(&proof, &[&[other_public, public]]));
+    assert!(!accepts(&proof[..proof.len() - 1], &[&[public]]));
     let mut changed = proof.clone();
     changed[proof.len() - 32] ^= 1;
-    assert!(!accepts(&changed, public));
-
-    let mut params_bytes = Vec::new();
-    params.write(&mut params_bytes).unwrap();
+    assert!(!accepts(&changed, &[&[public]]));
     println!("{{");
-    println!("  \"public_le\": \"{}\",", hex(&public.to_repr()));
+    println!("  \"public_le\": \"{}\",", hex(&public_encoding));
     println!(
         "  \"vk_scalar_le\": \"{}\",",
         hex(&vk_scalar.0.unwrap().to_repr())
