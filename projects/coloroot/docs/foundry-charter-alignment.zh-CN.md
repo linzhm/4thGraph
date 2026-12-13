@@ -1,6 +1,6 @@
 # Coloroot、Charter 与 Token Foundry 对齐
 
-两个协议通过 Foundry 调用各自的原生构造器，共用操作入口、外部签名交接、收款证据结构及验收口径。代币单位、发行权、管理权限和证明关系由各自批准的配置定义。对齐基线为 4thGraph `main` 的 `75b35d1f`、`charter/dev` 的 `7c5a07f1` 和 `coloroot/dev` 的 `5f8f18a8`。 [Foundry SDK](https://github.com/linzhm/4thGraph/blob/75b35d1f9b456242986e000de8f137fde96d528a/shared/sdk/README.md) · [Charter](https://github.com/linzhm/4thGraph/tree/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token) · [Coloroot 研究线](https://github.com/linzhm/4thGraph/tree/5f8f18a8c5666272094677692da6e668aaabefa4/projects/coloroot)
+两个协议通过 Foundry 调用各自的原生构造器，共用操作入口、外部签名交接、收款证据结构及验收口径。代币单位、发行权、管理权限和证明关系由各自批准的配置定义。当前开发入口：[Charter 应用](../../../apps/charter/) · [Coloroot 项目](../README.zh-CN.md) · [共用 Foundry](../../../shared/sdk/README.md)。下列历史对照仍分别引用当时的 Foundry、Charter 和 Coloroot 归档，不代表当前分支的全部验收范围。
 
 ## 原生协议对照
 
@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | Charter 单发行权 Demo-70 | 获准发行锚先创建一份发行权，再由发行者签名铸造 30 单位的启用币。后继单位写入锁状态，原生聪数单独记账。单币支付实际消费代币 `vin 0` 和带正聪的验证器 `vin 1`。验证器由赞助方签名，原生示例每次从代币载体扣 100 聪，有代币找零时另分配 1,200 聪载体 | 管理者签名冻结或解冻，保持持有人和单位，载体按原规则计费。启用币的持有人可销毁部分或全部单位。收款材料构造覆盖单输入的普通管理型配置转账，续证所需父收据和已批准的 prover 由宿主提供 |
 | Charter 双槽归档 | 独立 BSV regtest 与本地 Anvil 实验以已认证入金推动发行状态，按 nonce 发行 300、200、150 单位。`vin 0` 为伴随资金，`vin 1` 为验证器，`vin 2/3` 为本动作的代币、发行或获准普通资金槽。已实测异父 `2→2`。这是另一份部署配置 | 归档实测冻结、解冻、部分和全额销毁及储备释放。源链最终性、入金授权及赎回去重属于桥应用。已发布的双槽 Foundry 模板适配器在静态 regtest 实物上执行构锁和识别 |
-| Coloroot CR03／CR04 本分支归档 | 发行者花费本地批准的精确锚，首枚币为 10,000 染色聪。单位直接取代币 `TxOut.value`。转账输入先排列代币，再接支付矿工费的普通 P2PKH 赞助和获准零聪验证器，后两者各贡献零代币单位。持有人分别为自己的实际 `vin` 签名。已保存 `1→1`、`1→2`、异父 `2→1` 的原始交易证据 | CR04 管理者签名切换单枚币的冻结状态，保留持有人及全部染色聪。冻结币不能正常转移，管理和普通花费仍需要赞助者及验证器授权。归档收据使用各自批准的证明镜像和精确出点。本地原生管理回放与当前 Foundry 适配验收分别记录 |
-| 当前 `coloroot/dev` 单证明研究 | 合成参考从精确锚发行 100 单位，以真实序列化规则回放转移、拆分、异父合并和输入分组。参考以普通 P2PKH 归类费用输入。独立 BN254 试验以同一验证程序检查两组不同 ForkID 公共字段 | 单证明参考帧为公开合成编码。BN254 实测范围为离线解释器，真实输入的共识绑定、冷钱包递归及真实双协议验收仍待执行 |
+| Coloroot CR03／CR04 历史归档 | 发行者花费本地批准的精确锚，首枚币为 10,000 染色聪。单位直接取代币 `TxOut.value`。转账输入先排列代币，再接支付矿工费的普通 P2PKH 赞助和获准零聪验证器，后两者各贡献零代币单位。持有人分别为自己的实际 `vin` 签名。已保存 `1→1`、`1→2`、异父 `2→1` 的原始交易证据 | CR04 管理者签名切换单枚币的冻结状态，保留持有人及全部染色聪。冻结币不能正常转移，管理和普通花费仍需要赞助者及验证器授权。归档收据使用各自批准的证明镜像和精确出点。本地原生管理回放与当前 Foundry 适配验收分别记录 |
+| `coloroot/dev` 历史单证明研究 | 合成参考从精确锚发行 100 单位，以真实序列化规则回放转移、拆分、异父合并和输入分组。参考以普通 P2PKH 归类费用输入。独立 BN254 试验以同一验证程序检查两组不同 ForkID 公共字段 | 单证明参考帧为公开合成编码。BN254 实测范围为离线解释器，真实输入的共识绑定、冷钱包递归及真实双协议验收仍待执行 |
 
 [Charter 管理发行](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/client/managed_issuance.py#L41-L71) · [Charter 单币交易](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/client/managed_lifecycle.py#L61-L95) · [双槽验收](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/docs/two-slot-lifecycle.md) · [Coloroot 归档](../acceptance/README.md) · [共享 ForkID 研究](https://github.com/linzhm/4thGraph/tree/5f8f18a8c5666272094677692da6e668aaabefa4/projects/coloroot/experiments/forkid-shared-statement)
 
@@ -24,7 +24,7 @@
 
 Foundry 宿主操作 `build_lock` 对应当前项目 WASM 的可选 `build_script_pubkey`。主干项目 ABI 标识为 `4thgraph.project-contract`，输入端导出为 `recognize`、`prepare_spend`、`build_script_sig`。一次输入准备绑定一个实际 `vin`，多输入通过协议宿主冻结同一个候选并协调各角色。能力枚举提供发现与 `UnsupportedCapability`，验收依据是真实适配器注册和运行结果。 [Foundry 协议接口](https://github.com/linzhm/4thGraph/blob/75b35d1f9b456242986e000de8f137fde96d528a/shared/token_foundry.py) · [构造 ABI](https://github.com/linzhm/4thGraph/blob/75b35d1f9b456242986e000de8f137fde96d528a/docs/script-sig-abi.md)
 
-先为本次收到的精确输出准备证明，再独立构造下一笔付款。Charter 的钱包在验收并保存该输出后调度，Foundry 接口读取已验真收据或工作所需的本地引用。Coloroot 本分支的 CR04 可在收到已签定稿原文、复验所有实际输入且验证前序收据后提前开工，待采用链证明包含同一交易后发布确认收据。收据先行、采用链确认、带链尖的可用性分别记录。入块前准备的证明保存在待确认状态。 [Charter 收据准备](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/spv-token/docs/received-output-preparation.md) · [Coloroot 续证时序](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
+先为本次收到的精确输出准备证明，再独立构造下一笔付款。Charter 的钱包在验收并保存该输出后调度，Foundry 接口读取已验真收据或工作所需的本地引用。Coloroot 的 CR04 可在收到已签定稿原文、复验所有实际输入且验证前序收据后提前开工，待采用链证明包含同一交易后发布确认收据。收据先行、采用链确认、带链尖的可用性分别记录。入块前准备的证明保存在待确认状态。 [Charter 收据准备](../../../apps/charter/projects/charter/docs/received-output-preparation.md) · [Coloroot 续证时序](../acceptance/README.md#start-receipt-work-before-choosing-a-spend)
 
 ## 验收顺序
 
