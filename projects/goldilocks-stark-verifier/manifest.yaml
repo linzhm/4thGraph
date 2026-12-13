@@ -39,8 +39,10 @@ sections:
     en:
       - |-
         `generate` writes a complete `verifier.fth` from the public inputs in Python. Compile it independently with `4thgraph script-build`. Use `compare` to replay all four compiler plans with the same witness. [Forth build and compiler options](docs/spec.en.md#generate-and-compile-forth)
+      - The `running-sum` AIR verifies 15 additions over Goldilocks with an explicit `[step, initial, result]` statement. [Development profile and offline replay](docs/spec.en.md#running-sum-air)
     zh-CN:
       - 用 Python 的 `generate` 根据公开输入输出完整 `verifier.fth`，可独立交给 `4thgraph script-build` 编译。`compare` 用同一见证复放四种编译方案。 [Forth 构建与编译选项](docs/spec.zh-CN.md#生成与编译-forth)
+      - '`running-sum` AIR 以 `[step, initial, result]` 为公开声明，在 Goldilocks 域上核验 15 次加法。 [开发配置与离线复放](docs/spec.zh-CN.md#定长累加-air)'
   script_sizes:
     en:
       - For the public statement `(0, 1, 987)`, the lock is **137,656 B** and the unlock is **73,013 B**. The exported proof alone is 71,984 B. [Replay measurements](versions/v0.2.0/replay.json) · [Lock](versions/v0.2.0/lock.bin) · [Unlock](versions/v0.1.0/unlock.bin)

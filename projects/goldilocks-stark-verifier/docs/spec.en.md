@@ -47,3 +47,48 @@ PYTHONPATH=src:. python "$project/reference/verify.py" verify \
 ```
 
 The project overview gives the fixture build and funded regtest commands. The recorded rejection cases include a shifted AIR with the same public values, a valid proof for a different statement, corrupted Merkle openings and malformed witness packets. [Project overview](../README.md) · [Native prover source](../../plonky3-stark-verifier/reference/prover/src/main.rs) · [Fixture statements](../versions/v0.1.0/statements.json)
+
+## Running-sum AIR
+
+The development profile `goldilocks-running-sum` verifies 15 additions in a fixed 16-row, two-column trace. The public inputs are `[step, initial, result]`, in that order. The ordered constraints are `first.left = step`, `first.right = initial`, `next.left = left`, `next.right = left + right`, and `last.right = result`. The transition constraints apply to the first 15 rows. The relation is `result = initial + 15 × step (mod p)`. The lock compiles the expected tuple and absorbs its three canonical 8-byte little-endian values in the transcript. The witness supplies the proof packet. [AIR and exporter](../../plonky3-stark-verifier/reference/prover/src/main.rs) · [Script lowering](../../../src/fourthgraph/verification/stark/script.py)
+
+The ASCII program domain `4thgraph/running-sum-stark/v1/goldilocks` precedes the encoded `(4, 4, 0)`, trace root and public inputs. The rest of the transcript, hash tags, Goldilocks extension, 128-point coset, one quotient chunk, four binary folds, constant final polynomial, 64 queries with replacement and zero grinding follow the fixed profile above. Script checks canonical coefficients, the AIR quotient, all PCS and FRI Merkle paths, all inverse hints and the final polynomial. The native layout is a 304-byte header and 64 × 1,120-byte queries. The Script query adds a 16-byte checked reciprocal before the native query bytes. The unlock pushes one 73,008-byte packet with a five-byte push header. [Transcript and packet order](../../plonky3-stark-verifier/docs/spec.en.md#verification) · [Script witness codec](../../../src/fourthgraph/verification/stark/proof.py)
+
+The prover uses Rust 1.95.0 and the checked-in Cargo lockfile with Plonky3 0.5.3. The `p3-uni-stark`, `p3-fri` and `p3-goldilocks` crates identify upstream revision `cf8b088497b87ff83cd1d80349e8bba370907c03`. Verification assumes SHA-256 commitment binding, the Fiat–Shamir random-oracle model and soundness of the batched AIR and PCS checks and FRI at these dimensions. The repeated-query term for a fixed inconsistent fraction `δ` under ideal independent sampling is `(1 − δ)^64`. An end-to-end bound also requires bounds on that fraction, the extension-field and batching errors, and adaptive transcript attempts. The trace is public and the profile requires no trusted setup. [Pinned dependencies](../../plonky3-stark-verifier/reference/prover/Cargo.lock) · [Upstream FRI notes](https://github.com/Plonky3/Plonky3/blob/cf8b088497b87ff83cd1d80349e8bba370907c03/fri/src/prover.rs)
+
+### Reproduce both statements
+
+Use a fresh workspace from the repository root. The offline flags use cached dependencies. The Rust command generates and verifies the proof before export. `verify` assembles and locally executes the witness. `script-build` independently compiles the emitted Forth.
+
+```sh
+project=projects/goldilocks-stark-verifier
+out=workspace/running-sum
+export PYTHONPATH=src:.
+mkdir -p "$out/ordinary" "$out/wrap"
+CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR="$PWD/$out/target" cargo +1.95 build \
+  --offline --locked --release \
+  --manifest-path projects/plonky3-stark-verifier/reference/prover/Cargo.toml
+prover="$out/target/release/fourthgraph-stark-prover"
+"$prover" goldilocks-running-sum 3 7 "$out/ordinary/native.proof"
+"$prover" goldilocks-running-sum 1 18446744069414584313 "$out/wrap/native.proof"
+python3 "$project/reference/verify.py" verify --air running-sum --public 3 7 52 \
+  --proof "$out/ordinary/native.proof" --output "$out/ordinary"
+python3 "$project/reference/verify.py" verify --air running-sum --public 1 18446744069414584313 7 \
+  --proof "$out/wrap/native.proof" --output "$out/wrap"
+for case in ordinary wrap; do
+  python3 -m fourthgraph.cli script-build "$out/$case/verifier.fth" \
+    --entry stark-lock --output "$out/$case/compiled.bin"
+  cmp "$out/$case/lock.bin" "$out/$case/compiled.bin"
+done
+uv run --offline --no-project --python 3.14 --with-requirements tools/requirements-chronicle.txt \
+  python "$project/reference/check_running_sum.py" "$out" > "$out/replay.json"
+```
+
+Pinned chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` replayed both complete synthetic inputs offline. Each lock rejected the other statement's witness. Both fixtures use a version-2 parent and spend with one input and one output each, at supplied creation and spend heights 120 and 121 and Chronicle activation height 200. Peak stacks in the local evaluator were 63 main items, zero alternate items and 77,267/77,270 total payload bytes. One local Script sample per statement took about 84 ms. Node acceptance and a project-contract ABI v1 assembly package remain separate milestones. [Replay checker](../reference/check_running_sum.py) · [Offline validation](../../../src/fourthgraph/bsv/spend_validation.py)
+
+| Statement | Native proof | Lock | Unlock | Lock + unlock | Parent transaction | Spend transaction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `(3, 7, 52)` | 71,984 B | 137,670 B | 73,013 B | 210,683 B | 137,734 B | 73,078 B |
+| `(1, p − 8, 7)` | 71,984 B | 137,678 B | 73,013 B | 210,691 B | 137,742 B | 73,078 B |
+
+Native proof SHA-256 values in table order are `b86699b019f7b4621c31877dfcff3919135bc11d73b7a5c71c9d3f66140da671` and `59cb7fca4417c9982e39c176b034535c5f4e686bb65a9dca2f11cb640159c138`.

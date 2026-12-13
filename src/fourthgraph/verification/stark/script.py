@@ -9,7 +9,7 @@ from fourthgraph.compiler.packed_lookup import PackedLookup
 from fourthgraph.compiler.script.builder import ScriptBuilder
 from fourthgraph.compiler.script.graph import Graph
 
-from .proof import DIGEST, LOG_LDE, LOG_TRACE, QUERIES, Packet, Transcript, read_header
+from .proof import Air, DIGEST, LOG_LDE, LOG_TRACE, QUERIES, Packet, Transcript, read_header
 
 PLANS = ("baseline", "schedule", "lookup", "affine")
 DEFAULT_PLAN = PLANS[-1]
@@ -164,10 +164,11 @@ class Script:
         a, b, result = map(self.base, public)
         left, right = local
         next_left, next_right = following
+        expected_left = left if self.profile.air == Air.RUNNING_SUM else right
         terms = (
             (first_selector, self.sub(left, a)),
             (first_selector, self.sub(right, b)),
-            (transition_selector, self.sub(right, next_left)),
+            (transition_selector, self.sub(expected_left, next_left)),
             (transition_selector, self.sub(self.add(left, right), next_right)),
             (last_selector, self.sub(right, result)),
         )

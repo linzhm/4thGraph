@@ -47,3 +47,20 @@ PYTHONPATH=src:. python "$project/reference/verify.py" verify \
 ```
 
 项目首页给出夹具构建和入金 regtest 命令。已记录的负例包括公开值相同而 AIR 不同的证明、另一声明的有效证明、篡改 Merkle 开口及错误格式的见证包。 [项目首页](../README.zh-CN.md) · [原生证明器源码](../../plonky3-stark-verifier/reference/prover/src/main.rs) · [夹具声明](../versions/v0.1.0/statements.json)
+
+## 定长累加 AIR
+
+开发配置 `goldilocks-running-sum` 在固定的 16 行两列轨迹内验证 15 次加法。公开输入依序为 `[step, initial, result]`。五项约束依次为 `first.left = step`、`first.right = initial`、`next.left = left`、`next.right = left + right` 和 `last.right = result`。转移约束作用于前 15 行，验证的关系为 `result = initial + 15 × step (mod p)`。锁在编译时固定期望的输入，并依序将三个规范的八字节无符号小端系数吸收进 transcript。证明包由见证提供。 [AIR 与证明导出](../../plonky3-stark-verifier/reference/prover/src/main.rs) · [Script 编译](../../../src/fourthgraph/verification/stark/script.py)
+
+程序域为 ASCII `4thgraph/running-sum-stark/v1/goldilocks`，后接编码的 `(4, 4, 0)`、轨迹根和公开输入。后续 transcript、哈希标签、Goldilocks 二次扩域、128 点陪集、一个商分块、四轮二元折叠、常数末多项式、64 次有放回查询和零 grinding 均沿用上面的固定配置。Script 检查系数编码、AIR 商等式、全部 PCS 和 FRI 的 Merkle 路径、逆元提示及末多项式。原生证明含 304 字节头与 64 条 1,120 字节查询。Script 在每条原生查询前插入一个 16 字节且需核验的逆元。见证用五字节指令头将 73,008 字节证明包一次入栈。 [Transcript 与证明布局](../../plonky3-stark-verifier/docs/spec.zh-CN.md#验证) · [见证编码](../../../src/fourthgraph/verification/stark/proof.py)
+
+证明器使用 Rust 1.95.0 与锁定的 Plonky3 0.5.3 依赖。`p3-uni-stark`、`p3-fri` 和 `p3-goldilocks` 对应上游版本 `cf8b088497b87ff83cd1d80349e8bba370907c03`。验证依赖 SHA-256 承诺的绑定性、Fiat–Shamir 随机预言模型，以及该配置下 AIR 和 PCS 批量检查及 FRI 的可靠性。理想独立抽样下，固定错误比例 `δ` 对应的漏检项为 `(1 − δ)^64`。完整可靠性界还需约束该比例、扩域及批量检查误差和自适应 transcript 尝试。轨迹公开，无需可信设置。 [固定依赖](../../plonky3-stark-verifier/reference/prover/Cargo.lock) · [固定版本 FRI 说明](https://github.com/Plonky3/Plonky3/blob/cf8b088497b87ff83cd1d80349e8bba370907c03/fri/src/prover.rs)
+
+在仓库根目录使用新工作目录，按[英文复现命令](spec.en.md#reproduce-both-statements)构建。Rust 原生出证并验证后才导出，`verify` 组装见证并用本地求值器验证，`script-build` 独立编译生成的 Forth。固定版本 chain-gang `74676b9c002c452e7f21a9ed9265f4972bef03f6` 离线复放了两组完整的合成输入，两个锁均拒绝另一声明的见证。父交易和花费均为版本 2、单输入单输出，给定创建高度 120、花费高度 121、Chronicle 激活高度 200。两个样本主栈峰值均为 63 项，备用栈均为零项，载荷峰值分别为 77,267 和 77,270 字节。本地求值每例约 84 毫秒。节点验收与 project-contract ABI v1 见证组装包仍是独立阶段。 [复放脚本](../reference/check_running_sum.py) · [离线验收入口](../../../src/fourthgraph/bsv/spend_validation.py)
+
+| 公开声明 | 原生证明 | 锁 | 解锁 | 锁加解锁 | 父交易 | 花费交易 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `(3, 7, 52)` | 71,984 B | 137,670 B | 73,013 B | 210,683 B | 137,734 B | 73,078 B |
+| `(1, p − 8, 7)` | 71,984 B | 137,678 B | 73,013 B | 210,691 B | 137,742 B | 73,078 B |
+
+按表中顺序，两份原生证明的 SHA-256 为 `b86699b019f7b4621c31877dfcff3919135bc11d73b7a5c71c9d3f66140da671` 与 `59cb7fca4417c9982e39c176b034535c5f4e686bb65a9dca2f11cb640159c138`。
