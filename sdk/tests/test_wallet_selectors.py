@@ -1,8 +1,10 @@
 """Bridge selector presence, using a passive adapter and no signing."""
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
 from sdk.python.bridge import run, run_wallet
+from sdk.python.client import Client, WalletClient
 
 
 class WalletSelectorTests(unittest.TestCase):
@@ -54,3 +56,25 @@ class WalletSelectorTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         run(dict(request, operation="recognize", request={"script": "51", "publicKey": malformed}))
         self.assertFalse(self.adapter.mock_calls)
+
+
+class WalletSelectorSerializationTests(unittest.TestCase):
+    def test_real_clients_with_passive_bridge(self):
+        bridge = Path(__file__).with_name("selector_bridge.py")
+        project = "p2pk-p2pkh-baseline"
+        wallet = WalletClient(project, bridge=bridge)
+        deferred = WalletClient("p2pkh-r1-deferred", bridge=bridge)
+        legacy = Client(project, bridge=bridge)
+        self.assertEqual(wallet.create_lock(public_key=b"\x01"), b"\x51")
+        self.assertIsNotNone(wallet.recognize(b"\x51"))
+        self.assertEqual(deferred.create_lock(public_key=b"\x01", value_sats=0), b"\x52")
+        self.assertIsNotNone(deferred.recognize(b"\x52", public_key=b"\x01", value_sats=0))
+        empty_template = WalletClient(project, bridge=bridge, template="")
+        for call in (
+            lambda: empty_template.create_lock(public_key=b"\x01"),
+            lambda: wallet.recognize(b"\x51", public_key=b""),
+            lambda: wallet.create_lock(public_key=b"", owner_hash160=b"\x00" * 20),
+            lambda: legacy.lock(b"\x01", profile=""),
+        ):
+            with self.assertRaises(ValueError):
+                call()

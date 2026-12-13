@@ -61,22 +61,26 @@ func TestWalletSignerArity(t *testing.T) {
 
 func TestWalletSelectorPresence(t *testing.T) {
 	ctx := context.Background()
-	bridge := os.Getenv("SCRIPT_LAB_SDK_BRIDGE")
-	if bridge == "" {
-		t.Skip("run sdk/verify_wallet.sh to check selector handling through the wallet bridge")
-	}
-	config := Config{Python: os.Getenv("SCRIPT_LAB_SDK_PYTHON"), Bridge: bridge}
+	config := Config{Python: os.Getenv("SCRIPT_LAB_SDK_PYTHON"), Bridge: filepath.Join("..", "tests", "selector_bridge.py")}
 	const project = "p2pk-p2pkh-baseline"
 	empty, zero := "", "0"
 	suppliedTemplate := ""
 	explicitEmptyTemplate := NewWallet(project, config, &suppliedTemplate)
 	suppliedTemplate = "p2pk"
-	key := "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
+	key := "01"
 	owner := "0000000000000000000000000000000000000000"
 	wallet := NewWallet(project, config, nil)
-	lock, err := wallet.CreateLock(ctx, LockRequest{PublicKey: &key, ValueSats: &zero})
-	if err != nil {
-		t.Fatal(err)
+	lock, err := wallet.CreateLock(ctx, LockRequest{PublicKey: &key})
+	if err != nil || lock != "51" {
+		t.Fatalf("omitted template lock=%q err=%v", lock, err)
+	}
+	deferred := NewWallet("p2pkh-r1-deferred", config, nil)
+	zeroLock, err := deferred.CreateLock(ctx, LockRequest{PublicKey: &key, ValueSats: &zero})
+	if err != nil || zeroLock != "52" {
+		t.Fatalf("explicit zero lock=%q err=%v", zeroLock, err)
+	}
+	if recognized, err := deferred.Recognize(ctx, RecognizeRequest{Script: zeroLock, PublicKey: &key, ValueSats: &zero}); err != nil || recognized == nil {
+		t.Fatalf("explicit zero recognition failed: %v", err)
 	}
 	if recognized, err := wallet.Recognize(ctx, RecognizeRequest{Script: lock}); err != nil || recognized == nil {
 		t.Fatalf("an omitted expected key should allow unscoped recognition: %v", err)
