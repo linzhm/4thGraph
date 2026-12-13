@@ -16,6 +16,45 @@ PYTHONPATH=src python3 -m fourthgraph.cli validate-spend "$REPORT/crossed-statem
 
 Without `--replay`, the command builds and checks the package using Go, Python and Node.js. The package manifest pins the lock, ASM, WASM, descriptor and fixtures. The host verifies the bytes returned by `build_script_pubkey` against the Forth-linked lock. With `--replay`, the package recognizes both outpoints, runs `prepare_spend` and builds both scriptSigs through the v1 WASM exports. The replay uses those returned scriptSigs in complete transactions with their serialized parent transactions. Chain-gang accepts both spends at synthetic heights 2 (activation), 3 (UTXO creation) and 4 (spend). The same engine rejects the first proof presented with the second statement and its matching folded VK point. The WASM fixture also checks truncated authorizations, stale preparation and changed lock bytes. [Replay receipt](../versions/four-input-v1-replay.json)
 
+### Four-input acceptance matrix
+
+The matrix covers the fixed-key, unsigned Chronicle test package. Use `--replay` above to build the package, run the WASM and Script checks, and generate a new `replay-report.json` plus three complete spend requests. The command exits unsuccessfully on an unexpected result, including a Script-engine error. The separate CLI calls replay the same transactions directly from the emitted requests. The observed results below come from the existing receipt.
+
+| Check | Expected result | Recorded result |
+| --- | --- | --- |
+| Build the pinned package and construct its lock through WASM | The WASM lock equals the linked Script byte for byte, and the package reproduces the pinned baseline. | Passed. The manifest, lock, listing, descriptor and WASM digests are recorded. |
+| Assemble and replay case 1 | `Match`, `Prepared` and `Built`. The emitted scriptSig equals the reference encoding. Pinned chain-gang accepts the complete spend. | Passed. The standalone replay exits 0. |
+| Assemble and replay case 2 under the same lock | The same results for a different proof, ordered public vector and outpoint. | Passed. The standalone replay exits 0. |
+| Cross proof 1 with statement 2 and its matching folded VK point | WASM assembles the well-framed packet. Script rejects the proof and statement combination. | Passed. The standalone replay exits 3 with a Script rejection. |
+| Truncate the authorization, reuse stale preparation, or change a lock byte | The ABI returns `InvalidWitnessEncoding`, `CandidateMismatch` and `NoMatch`, respectively. | Passed. |
+| Verify both archived proofs independently | snarkjs 0.7.5 accepts both with the pinned VK using the separate commands below. | Passed for both archived JSON files. |
+
+On the recorded Go 1.25.14 Darwin/arm64 build, compare the generated manifest with the receipt's package pin. The manifest includes the Go version and build platform, so keep those fixed for this byte comparison.
+
+```sh
+python3 - "$REPORT/package/manifest.json" <<'PY'
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+
+receipt = Path("projects/groth16-bls12-381/versions/four-input-v1-replay.json")
+expected = json.loads(receipt.read_bytes())["package_manifest_sha256"]
+actual = sha256(Path(sys.argv[1]).read_bytes()).hexdigest()
+if actual != expected:
+    raise SystemExit(f"package manifest hash mismatch: {actual}")
+print(actual)
+PY
+```
+
+The fixed four-input offline stage passes when the package bytes match the pin, both WASM-built spends pass independent Script replay, and the ordinary mismatch controls produce the expected rejection at their declared stage. The byte comparison against the host witness establishes encoding parity. The independent transaction replays establish Script acceptance and rejection. [Replay receipt](../versions/four-input-v1-replay.json)
+
+| Open acceptance item | Evidence needed |
+| --- | --- |
+| Fresh proof and prover interoperability | Use an independently generated proof with the exact circuit and proving artifacts for the pinned VK, or qualify a separately versioned package for a new VK. Record the prover version, artifact digests and the complete WASM-to-Script replay. |
+| Node verification and regtest mining | Record node `verifyscript` and, separately, admission and mining of the same spends on an isolated node under the approved rules. The current receipt records each stage as unrun. |
+| Five-input WASM acceptance | A separately scoped acceptance record must show WASM build, recognition and assembly followed by complete Script replay. The five-input Script layout comparison is evidence for the Script replays. |
+
 ### Authorization encoding
 
 The fixed lock takes an empty parameter map. The unsigned `verify` path takes exactly one `authorizations` byte string of 1,312 bytes. The WASM splits it into two canonical Script pushes, in table order. A missing, surplus or incorrectly sized authorization returns `InvalidWitnessEncoding`. [WASM reactor](../contract/main.go)
@@ -54,5 +93,19 @@ PYTHONPATH=src python3 projects/groth16-bls12-381/reference/compare_layouts.py \
 此测试包固定四输入中立电路的验证密钥。锁要求 UTXO 创建和花费时均启用 Chronicle。上面的命令使用 Go 1.25.14、支持 WASI Preview 1 的 Node.js 和固定的 chain-gang。Forth 链接器生成锁，宿主逐字节核对 WASM 的 `build_script_pubkey` 结果。加 `--replay` 后，WASM 识别两个不同的上一输出、准备候选交易并组装两个 scriptSig。完整交易及其父交易由 chain-gang 按激活高度 2、UTXO 高度 3 与花费高度 4 独立验证。两笔有效花费均通过。将第一份证明与第二组公开输入及其对应的折叠 VK 点配对后，Script 拒绝该花费。WASM 同时拒绝截短的授权、过期的候选准备数据与改动过的锁。 [回放回执](../versions/four-input-v1-replay.json)
 
 无签名的 `verify` 路径接收一个 1,312 字节的授权元素，WASM 拆成 1,248 字节的证明与辅助数据 push，以及 64 字节的公开输入 push。证明依次为 A、B、C 的仿射坐标，随后是宿主生成的 Fp12 配对余数、A 与 C 的 G1 余因子原像和折叠 VK 点。所有 Fp 坐标项使用小于模数的 48 字节无符号小端编码。公开值按 `product, shiftedProduct, leftSquare, rightSquare` 排列，每个是 `[0, 2^128)` 内的 16 字节无符号小端整数。Script 核对字段编码、子群关系、公开输入的折叠 VK 点与配对余数。应用须自行确认公开值描述其认可的交易或状态。
+
+### 四输入验收矩阵
+
+用上方的 `--replay` 命令在新目录运行构建、WASM 和 Script 各项检查。命令生成回放回执及三份完整花费请求。任何结果与预期不符，或 Script 引擎执行出错，命令都会失败。单独运行 `validate-spend` 可直接复查这些请求。使用回执所记的 Go 1.25.14 Darwin/arm64 时，可用上面的脚本核对包清单摘要。
+
+| 检查 | 已记录结果 |
+| --- | --- |
+| 固定包复现及 WASM 构锁 | 通过。WASM 返回值与链接锁逐字节相同，包与基线一致。 |
+| 两组不同证明、公开向量与上一输出 | 两组均得到 `Match`、`Prepared` 和 `Built`，WASM 见证与参考编码逐字节一致，完整交易均获固定 chain-gang 接受。独立命令的退出码均为 0。 |
+| 证明 1 配声明 2 及其对应折叠 VK | WASM 成功组装，Script 按预期拒绝，独立命令退出码为 3。 |
+| 授权截短、沿用过期准备数据、改动锁字节 | ABI 分别返回预期的 `InvalidWitnessEncoding`、`CandidateMismatch` 和 `NoMatch`。 |
+| 归档证明独立校验 | snarkjs 0.7.5 接受两份归档 JSON 证明。 |
+
+四输入固定 VK 离线阶段以包字节匹配、两笔 WASM 组装的完整花费通过独立 Script 回放、普通错配用例在预期阶段被拒绝为门槛。宿主见证比较确认编码等价，交易回放确认 Script 判定。新出证需使用与固定 VK 匹配的电路及出证产物，并记录独立 prover 的版本、产物摘要和完整回放。节点阶段分别记录批准规则下的 `verifyscript`、入池和 regtest 入块。五输入尚缺 WASM 构锁、识别、组装至 Script 的整段验收。 [回放回执](../versions/four-input-v1-replay.json)
 
 两份归档证明均通过 snarkjs 0.7.5 独立验证。本次回放沿用测试设置，未验证仪式记录，因此该设置是安全性声明最薄弱的假设。两次本地构建与原四输入包逐字节一致。每笔锁为 282,273 字节，scriptSig 为 1,316 字节，合成部署交易为 282,337 字节，花费交易为 1,379 字节，合计 283,716 字节。开发求值器测得主栈最多 610 项，备用栈最多 2 项，合计有效载荷最高 35,891 字节。回执记录验证与辅助编码耗时。节点 `verifyscript` 和 regtest 入块未运行。v0.13.0 的 nChain 对照和 v0.14.0 的布局对照使用独立的五输入夹具。 [回放回执](../versions/four-input-v1-replay.json) · [历史对照](verification.zh-CN.md#nchain-与-scrypt-对照)
