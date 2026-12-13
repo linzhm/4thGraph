@@ -1,0 +1,8 @@
+{
+  "anchor": "c40e1c953b58b1c7eb86844624e870fe429099099d63448ce87264f9e9afef76:0",
+  "artifact_sha256": "a4832ea3b407540dc9589622697dcabf414d1ce2f8378311fdb35de1c3db3cce",
+  "issuer": "022bd7c7bf29f7ac8fdcf65a05cb6449e65fbeb5dca591acdc1249ca7ba1537488",
+  "network": "bsv-regtest",
+  "supply": 10000,
+  "version": 1
+}
