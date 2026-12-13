@@ -1,6 +1,7 @@
 """Proof packet, public inputs and the SHA-256 Fiat–Shamir transcript."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from enum import StrEnum
 from hashlib import sha256
 
 LOG_TRACE = 4
@@ -8,6 +9,11 @@ LOG_BLOWUP = 3
 LOG_LDE = LOG_TRACE + LOG_BLOWUP
 QUERIES = 64
 DIGEST = 32
+
+
+class Air(StrEnum):
+    FIBONACCI = "fibonacci"
+    RUNNING_SUM = "running-sum"
 
 
 @dataclass(frozen=True)
@@ -18,6 +24,13 @@ class Profile:
     dimension: int
     nonresidue: int
     width: int
+    air: Air = Air.FIBONACCI
+
+    @property
+    def public_names(self):
+        if self.air == Air.RUNNING_SUM:
+            return ("step", "initial", "result")
+        return ("seed_a", "seed_b", "result")
 
     @property
     def extension_width(self):
@@ -25,7 +38,7 @@ class Profile:
 
     @property
     def domain(self):
-        return f"4thgraph/fibonacci-stark/v1/{self.name}".encode()
+        return f"4thgraph/{self.air}-stark/v1/{self.name}".encode("ascii")
 
     @property
     def header_size(self):
@@ -55,6 +68,7 @@ class Profile:
 
 BABYBEAR = Profile("babybear", 0x78000001, 31, 4, 11, 4)
 GOLDILOCKS = Profile("goldilocks", 0xFFFFFFFF00000001, 7, 2, 7, 8)
+GOLDILOCKS_RUNNING_SUM = replace(GOLDILOCKS, air=Air.RUNNING_SUM)
 
 
 class Packet:
@@ -89,8 +103,8 @@ class Transcript:
         self.profile = profile
         self.script = script
         initial = profile.domain + b"".join(map(profile.encode, (LOG_TRACE, LOG_TRACE, 0)))
-        if len(public) != 3:
-            raise ValueError("expected the two Fibonacci seeds and the final right value")
+        if len(public) != len(profile.public_names):
+            raise ValueError(f"expected public inputs in order: {', '.join(profile.public_names)}")
         public_bytes = b"".join(map(profile.encode, public))
         self.pending = initial
         self.observe(header.trace, public_bytes)

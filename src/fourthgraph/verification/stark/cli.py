@@ -102,6 +102,8 @@ def build_artifacts(profile, source, public, proof, *, plan=DEFAULT_PLAN):
     unlock = push(witness_packet(profile, public, proof))
     report = {
         "profile": profile.name,
+        "air": profile.air,
+        "transcript_domain": profile.domain.decode("ascii"),
         "field_modulus": str(profile.modulus),
         "extension_degree": profile.dimension,
         "trace_rows": 1 << LOG_TRACE,
@@ -113,6 +115,7 @@ def build_artifacts(profile, source, public, proof, *, plan=DEFAULT_PLAN):
         "forth_sha256": digest(forth.encode("utf-8")),
         "forth_template_sha256": digest(source.read_bytes()),
         "libraries": [asdict(library) for library in builder.library_imports],
+        "public_input_order": profile.public_names,
         "public": list(map(str, public)),
         "proof_bytes": len(proof),
         "proof_sha256": digest(proof),
@@ -120,6 +123,7 @@ def build_artifacts(profile, source, public, proof, *, plan=DEFAULT_PLAN):
         "lock_sha256": digest(lock),
         "unlock_bytes": len(unlock),
         "unlock_sha256": digest(unlock),
+        "lock_plus_unlock_bytes": len(lock) + len(unlock),
     }
     return Build(forth, lock, unlock, report)
 
@@ -189,7 +193,7 @@ def script_verdict(lock, unlock, *, observe=None):
         return False
 
 
-def check(profile, source, cases, lock, unlock, rejected, *, plan=DEFAULT_PLAN):
+def measure_stack(lock, unlock):
     peaks = {"main_items": 0, "alt_items": 0, "combined_payload_bytes": 0}
 
     def observe(main, alt):
@@ -198,10 +202,15 @@ def check(profile, source, cases, lock, unlock, rejected, *, plan=DEFAULT_PLAN):
         peaks["combined_payload_bytes"] = max(peaks["combined_payload_bytes"],
                                               sum(map(len, main)) + sum(map(len, alt)))
 
+    return script_verdict(lock, unlock, observe=observe), peaks
+
+
+def check(profile, source, cases, lock, unlock, rejected, *, plan=DEFAULT_PLAN):
+    valid, peaks = measure_stack(lock, unlock)
     public, proof = cases["wrap"]
     wrapped_lock, wrapped_unlock, _ = artifacts(profile, source, public, proof, plan=plan)
     verified = {
-        "valid": script_verdict(lock, unlock, observe=observe),
+        "valid": valid,
         "wrapping_statement": script_verdict(wrapped_lock, wrapped_unlock),
         **{name: script_verdict(lock, witness) for name, witness in rejected.items()},
     }
@@ -266,15 +275,22 @@ def replay(lock, unlock, rejected):
     }
 
 
-def main(profile, project):
+def main(profile, project, *, additional_profiles=()):
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="command", required=True)
     build = commands.add_parser("build", help="emit the lock and the encoded witness")
     verify = commands.add_parser("verify", help="verify an exported proof with the local Script evaluator")
     generate = commands.add_parser("generate", help="generate a complete Forth verifier for a public statement")
+    statement_profiles = {item.air: item for item in (profile, *additional_profiles)}
+    labels = ("INPUT_0", "INPUT_1", "RESULT") if additional_profiles else ("SEED_A", "SEED_B", "RESULT")
     for parser in (build, verify, generate):
-        parser.add_argument("--public", nargs=3, type=int, metavar=("SEED_A", "SEED_B", "RESULT"),
+        parser.add_argument("--public", nargs=3, type=int, metavar=labels,
+                            help="ordered public values for the selected AIR",
                             required=parser is verify)
+        if additional_profiles:
+            parser.add_argument("--air", choices=statement_profiles, default=profile.air,
+                                help=" / ".join(f"{air}: {' '.join(item.public_names)}"
+                                                for air, item in statement_profiles.items()))
     for parser in (build, verify):
         parser.add_argument("--proof", type=Path, help="raw proof exported by the pinned native prover",
                             required=parser is verify)
@@ -286,6 +302,11 @@ def main(profile, project):
     for parser in (build, verify, generate, check_cli, replay_cli, compare_cli):
         parser.add_argument("--output", type=Path, default=project / "workspace" / "build")
     args = cli.parse_args()
+    selected_air = getattr(args, "air", profile.air)
+    if selected_air != profile.air:
+        if args.public is None:
+            cli.error("provide --public for the selected AIR")
+        profile = statement_profiles[selected_air]
     source = project / "verifier.fth"
     try:
         if args.command == "compare":

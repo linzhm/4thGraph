@@ -5,13 +5,24 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from fourthgraph.verification.stark.cli import build_artifacts, check, controls, digest, fixture, publish_output
-from fourthgraph.verification.stark.proof import BABYBEAR, GOLDILOCKS
+from fourthgraph.verification.stark.cli import (
+    build_artifacts, check, controls, digest, fixture, publish_output, script_verdict,
+)
+from fourthgraph.verification.stark.proof import BABYBEAR, GOLDILOCKS, GOLDILOCKS_RUNNING_SUM
 
 PROJECTS = Path(__file__).resolve().parents[1] / "projects"
 
 
 class StarkVerifierTests(unittest.TestCase):
+    def test_running_sum_rejects_fibonacci_proof_with_same_public_values(self):
+        project = PROJECTS / "goldilocks-stark-verifier"
+        public, proof = fixture(project)["valid"]
+        build = build_artifacts(GOLDILOCKS_RUNNING_SUM, project / "verifier.fth", public, proof)
+
+        self.assertEqual(build.report["public_input_order"], ("step", "initial", "result"))
+        self.assertEqual(build.report["transcript_domain"], "4thgraph/running-sum-stark/v1/goldilocks")
+        self.assertFalse(script_verdict(build.lock, build.unlock))
+
     def test_generate_rejects_binary_only_output_directories(self):
         for name in ("lock.bin", "unlock.bin"):
             with self.subTest(artifact=name), TemporaryDirectory() as temporary:

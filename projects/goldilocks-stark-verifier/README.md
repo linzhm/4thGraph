@@ -41,3 +41,5 @@ For the public statement `(0, 1, 987)`, the lock is **137,656 B** and the unlock
 ## Developer and wallet integration
 
 `generate` writes a complete `verifier.fth` from the public inputs in Python. Compile it independently with `4thgraph script-build`. Use `compare` to replay all four compiler plans with the same witness. [Forth build and compiler options](docs/spec.en.md#generate-and-compile-forth)
+
+The `running-sum` AIR verifies 15 additions over Goldilocks with an explicit `[step, initial, result]` statement. [Development profile and offline replay](docs/spec.en.md#running-sum-air)
