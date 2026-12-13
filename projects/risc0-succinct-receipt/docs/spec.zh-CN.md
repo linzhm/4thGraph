@@ -81,3 +81,18 @@ PYTHONPATH=src:. python3 "$project/reference/first_challenge_replay.py" \
 ```
 
 完全展开的比较锁为 2,347,198 字节，带 push 编码的见证为 2,188 字节。2,180 字节输入全部来自已有密封。[实测](../versions/v0.1.0/first-challenge-measurements.json)
+
+### 比较 S-box 延后取模
+
+逐字节重建的 `c4f32470` 基线包含 72 次 Poseidon2 置换，每次 32,022 字节。两棵树的顶层折叠各为 1,011,592 字节，各含 31 次置换。整个基线锁中，栈指令占 610,246 字节，栈深度常量占 249,198 字节，模数常量占 656,045 字节，其他压栈指令及数据占 352,384 字节。两棵树的折叠区段与这些指令分类统计的是同一份字节码。[字节归因和偏移](../versions/v0.1.0/sbox-pass-measurements.json)
+
+`check-first-transcript-challenge-deferred` 入口沿用 S-box 的四次乘法幂链，先算完整七次幂，再取余。状态单元和轮常量均为规范域元素，其和 `x` 满足 `0 <= x <= 2p - 2`。由于取模同余关系在乘法下保持，前后两条幂链均得到规范余数 `x^7 mod p`。所有中间值非负，最大的值小于 2²²⁴，可用 29 字节的有符号 ScriptNum 表示。前后使用同一固定 chain-gang 引擎及规则复放。
+
+把基线置换中的 S-box 片段换成延后取模的片段，即可逐字节得到优化产物。15,336 个 S-box 各节省四次、每次六字节的取模，比较锁从 2,347,198 缩到 **1,979,134 字节**。两次复放使用相同的 2,188 字节见证及原始收据前缀，并继续从密封的顶层节点重算两个根。[Forth 入口](../first-challenge.fth) · [前后实测](../versions/v0.1.0/sbox-pass-measurements.json)
+
+```sh
+PYTHONPATH=src:. python3 "$project/reference/sbox_pass.py" \
+  --binary "$out/target/debug/risc0-transcript-reference" --native --check
+```
+
+比较对每份收据、每个版本取三次运行的时间中位数，另用一次带统计的开发解释器运行记录峰值栈。chain-gang 仅在内存使用零值合成输入。比较范围限于本段 Script，节点策略和其余验证阶段尚未覆盖。

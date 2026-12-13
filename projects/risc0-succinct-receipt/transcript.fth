@@ -10,20 +10,29 @@ REQUIRE ./forth/poseidon2-constants.fth
 ( Runtime cells are normal, reduced ScriptNums with cell 23 on top. )
 ( Temporary state rows are put on altstack from cell 23 down to cell 0. )
 
-: append-sbox ( script -- script )
+: eager-sbox ( -- script )
+    bsv-empty append-babybear-reduce
     op-dup op-dup append-babybear-multiply
     op-dup op-dup append-babybear-multiply
     append-babybear-multiply append-babybear-multiply ;
 
-: append-round-sbox ( script cell -- script )
-    bsv-num op-add append-babybear-reduce append-sbox ;
+( The round sum satisfies 0 <= x <= 2p - 2. )
+( The same x^7 addition chain needs at most 29 signed ScriptNum bytes. )
+: deferred-sbox ( -- script )
+    bsv-empty op-dup op-dup op-mul
+    op-dup op-dup op-mul
+    op-mul append-babybear-multiply ;
 
-: append-full-sboxes ( script cell -- script )
-    { code round -- }
+: append-round-sbox ( script cell script -- script )
+    { code constant sbox -- }
+    code constant bsv-num op-add sbox bsv-cat-code ;
+
+: append-full-sboxes ( script cell script -- script )
+    { code round sbox -- }
     code
     24 0 do
         i script-pick-depth
-        poseidon-full-constants round 24 * 23 i - + poseidon-u32-at append-round-sbox
+        poseidon-full-constants round 24 * 23 i - + poseidon-u32-at sbox append-round-sbox
         op-toaltstack
     loop
     12 script-drop-pairs 24 script-restore-items ;
@@ -59,10 +68,10 @@ REQUIRE ./forth/poseidon2-constants.fth
     14 script-drop-pairs 24 script-restore-items ;
 
 ( Internal linear layer: shared sum plus one weighted cell per row. )
-: append-partial-sbox ( script cell -- script )
-    { code round -- }
+: append-partial-sbox ( script cell script -- script )
+    { code round sbox -- }
     code 23 bsv-num op-roll
-    poseidon-partial-constants round poseidon-u32-at append-round-sbox
+    poseidon-partial-constants round poseidon-u32-at sbox append-round-sbox
     bsv-empty op-swap op-toaltstack 23 script-append-repeated
     23 script-restore-items ;
 
@@ -75,11 +84,12 @@ REQUIRE ./forth/poseidon2-constants.fth
     loop
     op-drop 12 script-drop-pairs 24 script-restore-items ;
 
-: append-poseidon2-permutation ( script -- script )
-    append-external-layer
-    4 0 do i append-full-sboxes append-external-layer loop
-    21 0 do i append-partial-sbox append-internal-layer loop
-    8 4 do i append-full-sboxes append-external-layer loop ;
+: poseidon2-permutation ( script -- script )
+    { sbox -- }
+    bsv-empty append-external-layer
+    4 0 do i sbox append-full-sboxes append-external-layer loop
+    21 0 do i sbox append-partial-sbox append-internal-layer loop
+    8 4 do i sbox append-full-sboxes append-external-layer loop ;
 
 : append-from-montgomery ( script -- script )
     943718400 bsv-num append-babybear-multiply ;
@@ -108,16 +118,20 @@ REQUIRE ./forth/poseidon2-constants.fth
 
 ( Emit the digest passed to ReadIOP::commit for the 33-word receipt seal prefix. )
 ( Runtime stack: raw-seal-prefix -- commitment-bytes. )
-: transcript-commitment ( -- script )
-    bsv-empty op-size 132 bsv-num op-numequalverify
-    append-rate-words 8 0 do op-0 loop append-poseidon2-permutation
+: append-transcript-commitment ( script script -- script )
+    { code permutation -- }
+    code op-size 132 bsv-num op-numequalverify
+    append-rate-words 8 0 do op-0 loop permutation bsv-cat-code
     append-drop-rate op-fromaltstack append-rate-words
-    append-rate-before-capacity append-poseidon2-permutation
+    append-rate-before-capacity permutation bsv-cat-code
     append-drop-rate op-fromaltstack script-le-unsigned
     ( Check the raw trace exponent, then convert the same word for hashing. )
     op-dup 24 bsv-num op-lessthanorequal op-verify append-from-montgomery
-    15 0 do op-0 loop append-rate-before-capacity append-poseidon2-permutation
+    15 0 do op-0 loop append-rate-before-capacity permutation bsv-cat-code
     append-poseidon-digest ;
+
+: transcript-commitment ( -- script )
+    bsv-empty eager-sbox poseidon2-permutation append-transcript-commitment ;
 
 ( Runtime stack: expected-commitment raw-seal-prefix -- true. )
 : check-transcript-commitment ( -- script )

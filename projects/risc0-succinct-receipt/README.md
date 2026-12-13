@@ -16,6 +16,7 @@ Verify a pinned Poseidon2 STARK receipt on the host and replay the receipt's pub
 | `check-claim-output` | Compile the public-output check from Forth with a pinned image ID and journal hash. |
 | `transcript-commitment` | Compute the first receipt-specific Poseidon2 transcript digest from the 132-byte seal prefix in Script. |
 | `first-transcript-challenge` | Absorb the globals digest and both computed trace roots, then derive the first official mix element in Script. |
+| `check-first-transcript-challenge-deferred` | Compare the first challenge using the smaller Script with deferred S-box reduction. |
 
 ## Algorithm and execution
 
@@ -35,3 +36,5 @@ Both neutral receipts pass host verification and their complete claim-binding Sc
 The 132-byte prefixes of both receipts produce the official Poseidon2 commitment in Script. [Commitment replay](versions/v0.1.0/transcript-measurements.json)
 
 Script and the pinned SDK agree on the first Fiat–Shamir challenge of both receipts. [Challenge replay](versions/v0.1.0/first-challenge-measurements.json)
+
+One S-box pass reduces the first-challenge lock by 368,064 bytes across the same two fixtures. [Byte attribution and replay](versions/v0.1.0/sbox-pass-measurements.json)

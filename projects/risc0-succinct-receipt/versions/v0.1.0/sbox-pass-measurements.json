@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "c4f32470b01f97a686a44a726eb9be477465724c",
+  "bytes_saved": 368064,
+  "sbox_reduction_pass": {
+    "sbox_sites": 15336,
+    "modulus_reductions_removed_per_sbox": 4,
+    "bytes_removed_per_sbox": 24,
+    "maximum_round_sum": 4026531840,
+    "maximum_intermediate_scriptnum_bytes": 29,
+    "checked_round_sums": [
+      0,
+      1,
+      2013265920,
+      2013265921,
+      2013265922,
+      4026531840
+    ]
+  },
+  "attribution": {
+    "baseline": {
+      "lock_bytes": 2347198,
+      "lock_sha256": "6d38f6cc4467f6af96042f11660131faf64f2459ef10367658749f0e9728b4dc",
+      "permutation_count": 72,
+      "permutation_bytes": 32022,
+      "permutation_bytes_total": 2305584,
+      "permutations_in_each_root_fold": 31,
+      "root_fold_ranges": {
+        "code": {
+          "start": 259108,
+          "end": 1270700,
+          "bytes": 1011592,
+          "sha256": "690adca75b39eed9dcc6b78adb30dc261f70f08a488679b50605b2d925963a77"
+        },
+        "data": {
+          "start": 1303146,
+          "end": 2314738,
+          "bytes": 1011592,
+          "sha256": "690adca75b39eed9dcc6b78adb30dc261f70f08a488679b50605b2d925963a77"
+        }
+      },
+      "bytes_outside_both_root_folds": 324014,
+      "byte_roles": {
+        "other_opcodes": 349180,
+        "other_pushes": 352384,
+        "stack_opcodes": 610246,
+        "modulus_pushes": 656045,
+        "mod_opcodes": 130145,
+        "stack_index_pushes": 249198
+      }
+    },
+    "deferred": {
+      "lock_bytes": 1979134,
+      "lock_sha256": "e96ac45bc2950a13f63fd2092cf100e4c31fcd4419e52a4922414071d0ebd0ed",
+      "permutation_count": 72,
+      "permutation_bytes": 26910,
+      "permutation_bytes_total": 1937520,
+      "permutations_in_each_root_fold": 31,
+      "root_fold_ranges": {
+        "code": {
+          "start": 218212,
+          "end": 1071332,
+          "bytes": 853120,
+          "sha256": "9d549207287c29c2b31a93c1d8640301e366add435b359ff7a86f2ece85d2409"
+        },
+        "data": {
+          "start": 1098666,
+          "end": 1951786,
+          "bytes": 853120,
+          "sha256": "9d549207287c29c2b31a93c1d8640301e366add435b359ff7a86f2ece85d2409"
+        }
+      },
+      "bytes_outside_both_root_folds": 272894,
+      "byte_roles": {
+        "other_opcodes": 349180,
+        "other_pushes": 352384,
+        "stack_opcodes": 610246,
+        "modulus_pushes": 349325,
+        "mod_opcodes": 68801,
+        "stack_index_pushes": 249198
+      }
+    }
+  },
+  "statements": [
+    {
+      "receipt": "demo.receipt",
+      "first_challenge_u32": 1034213469,
+      "baseline": {
+        "witness_bytes": 2188,
+        "peak_stack": {
+          "main_items": 70,
+          "alt_items": 27,
+          "combined_payload_bytes": 2422
+        }
+      },
+      "deferred": {
+        "witness_bytes": 2188,
+        "peak_stack": {
+          "main_items": 70,
+          "alt_items": 27,
+          "combined_payload_bytes": 2422
+        }
+      }
+    },
+    {
+      "receipt": "test.receipt",
+      "first_challenge_u32": 32053389,
+      "baseline": {
+        "witness_bytes": 2188,
+        "peak_stack": {
+          "main_items": 70,
+          "alt_items": 27,
+          "combined_payload_bytes": 2422
+        }
+      },
+      "deferred": {
+        "witness_bytes": 2188,
+        "peak_stack": {
+          "main_items": 70,
+          "alt_items": 27,
+          "combined_payload_bytes": 2422
+        }
+      }
+    }
+  ],
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "timings_ms": {
+    "samples_per_median": 3,
+    "statements": [
+      {
+        "receipt": "demo.receipt",
+        "baseline": {
+          "development_script_median_ms": 1274.22,
+          "chain_gang_input_median_ms": 72.567
+        },
+        "deferred": {
+          "development_script_median_ms": 1188.564,
+          "chain_gang_input_median_ms": 68.085
+        }
+      },
+      {
+        "receipt": "test.receipt",
+        "baseline": {
+          "development_script_median_ms": 1278.332,
+          "chain_gang_input_median_ms": 74.356
+        },
+        "deferred": {
+          "development_script_median_ms": 1193.497,
+          "chain_gang_input_median_ms": 69.296
+        }
+      }
+    ]
+  }
+}

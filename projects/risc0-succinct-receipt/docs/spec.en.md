@@ -113,3 +113,18 @@ PYTHONPATH=src:. python3 "$project/reference/first_challenge_replay.py" \
 ```
 
 The fully unrolled comparison lock is 2,347,198 bytes and the push-framed witness is 2,188 bytes. The 2,180-byte payload consists entirely of existing seal material. [Measurements](../versions/v0.1.0/first-challenge-measurements.json)
+
+### Compare the S-box reduction pass
+
+The byte-identical `c4f32470` baseline contains 72 copies of the 32,022-byte Poseidon2 permutation. Each 1,011,592-byte top-row fold contains 31 copies. Across the baseline lock, 610,246 bytes are stack opcodes, 249,198 are stack index pushes, 656,045 are modulus pushes, and 352,384 are other pushes. The two top-row ranges are part of the same bytecode totals. [Byte attribution and offsets](../versions/v0.1.0/sbox-pass-measurements.json)
+
+The `check-first-transcript-challenge-deferred` entry keeps the four-multiply S-box addition chain and computes the full seventh power before taking its remainder. For a reduced state cell and round constant, their sum `x` satisfies `0 <= x <= 2p - 2`. The original chain and the deferred chain return the same canonical residue `x^7 mod p`, since multiplication preserves congruence under each intermediate reduction. All intermediates are nonnegative, and the biggest is below 2²²⁴ and fits in 29 signed ScriptNum bytes. The same fixed chain-gang engine checks both versions with the same rules.
+
+Rebuilding both artifacts and replacing only the S-box fragment inside the baseline permutations accounts for the entire byte difference. The 15,336 S-boxes save four six-byte reductions each, reducing the comparison lock from 2,347,198 to **1,979,134 bytes**. The 2,188-byte witness and the original receipt prefix are identical in the two replays. Both implementations still reconstruct both roots from the seal's top rows. [Forth entry](../first-challenge.fth) · [Paired measurements](../versions/v0.1.0/sbox-pass-measurements.json)
+
+```sh
+PYTHONPATH=src:. python3 "$project/reference/sbox_pass.py" \
+  --binary "$out/target/debug/risc0-transcript-reference" --native --check
+```
+
+The comparison reports the median of three runs per receipt and variant, and the peak stack in a separate instrumented development run. Chain-gang runs in memory on zero-valued synthetic inputs. Node policy and the rest of the verifier remain outside the comparison.

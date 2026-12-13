@@ -16,6 +16,7 @@
 | `check-claim-output` | 从 Forth 编译公开输出检查，绑定映像 ID 和日志哈希。 |
 | `transcript-commitment` | 在 Script 中从 132 字节密封前缀计算收据的首个 Poseidon2 transcript 摘要。 |
 | `first-transcript-challenge` | 在 Script 中吸收全局量摘要和重算的两个轨迹根，再推导官方 mix 的第一个元素。 |
+| `check-first-transcript-challenge-deferred` | 用延后 S-box 取模的较小 Script 比较首个 challenge。 |
 
 ## 算法与执行
 
@@ -35,3 +36,5 @@ PYTHONPATH=src:. python3 projects/risc0-succinct-receipt/reference/replay.py --b
 用两份收据的 132 字节前缀在 Script 中复现官方 Poseidon2 承诺。[承诺复放](versions/v0.1.0/transcript-measurements.json)
 
 两份收据的首个 Fiat–Shamir challenge 在 Script 和固定 SDK 中一致。[首个 challenge 回放](versions/v0.1.0/first-challenge-measurements.json)
+
+首轮 S-box 优化在同两份夹具上将首个 challenge 的锁缩小 368,064 字节。[字节归因和复放](versions/v0.1.0/sbox-pass-measurements.json)
