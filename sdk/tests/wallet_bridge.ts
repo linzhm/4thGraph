@@ -38,3 +38,20 @@ for (const mode of ["missing", "0", "1", "2", "3"]) {
     }
   });
 }
+
+test("wallet selector serialization through the passive bridge", () => {
+  const project = "p2pk-p2pkh-baseline";
+  const passive = { ...config, bridge: fileURLToPath(new URL("selector_bridge.py", import.meta.url)) };
+  const wallet = new WalletClient(project, passive);
+  const deferred = new WalletClient("p2pkh-r1-deferred", passive);
+  const legacy = new LocalClient(project, passive);
+  assert.equal(wallet.createLock({ publicKey: "01" }), "51");
+  assert.equal(wallet.recognize({ script: "51" })?.template, "p2pkh");
+  assert.equal(deferred.createLock({ publicKey: "01", valueSats: "0" }), "52");
+  assert.equal(deferred.recognize({ script: "52", publicKey: "01", valueSats: "0" })?.template, "p2pkh");
+  assert.throws(() => new WalletClient(project, { ...passive, template: "" }).createLock({ publicKey: "01" }),
+    /template must be a nonempty string/);
+  assert.throws(() => wallet.recognize({ script: "51", publicKey: "" }), /publicKey must be a nonempty string/);
+  assert.throws(() => wallet.createLock({ publicKey: "01", valueSats: "" }), /valueSats must be a nonempty string/);
+  assert.throws(() => legacy.lock("01", ""), /profile must be a nonempty string/);
+});

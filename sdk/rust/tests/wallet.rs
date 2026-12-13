@@ -217,3 +217,69 @@ fn wallet_signer_arity() {
         assert_eq!(calls.get(), if count > 0 { 2 } else { 0 });
     }
 }
+
+#[test]
+fn selector_presence() {
+    let config = || Config {
+        python: env::var_os("SCRIPT_LAB_SDK_PYTHON")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("python3")),
+        bridge: env::var_os("SCRIPT_LAB_SDK_SELECTOR_BRIDGE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/selector_bridge.py")
+            }),
+    };
+    let project = "p2pk-p2pkh-baseline";
+    let wallet = WalletClient::new(project, config(), None);
+    let deferred = WalletClient::new("p2pkh-r1-deferred", config(), None);
+    let lock = |value_sats| LockRequest {
+        public_key: Some("01".into()),
+        value_sats,
+        ..Default::default()
+    };
+    let recognize = |script: &str, public_key, value_sats| RecognizeRequest {
+        script: script.into(),
+        public_key,
+        value_sats,
+    };
+    assert_eq!(wallet.create_lock(lock(None)).unwrap(), "51");
+    assert!(wallet
+        .recognize(recognize("51", None, None))
+        .unwrap()
+        .is_some());
+    assert_eq!(deferred.create_lock(lock(Some("0".into()))).unwrap(), "52");
+    assert!(deferred
+        .recognize(recognize("52", Some("01".into()), Some("0".into())))
+        .unwrap()
+        .is_some());
+
+    for (error, field) in [
+        (
+            WalletClient::new(project, config(), Some(String::new()))
+                .create_lock(lock(None))
+                .unwrap_err(),
+            "template",
+        ),
+        (
+            wallet
+                .recognize(recognize("51", Some(String::new()), None))
+                .unwrap_err(),
+            "publicKey",
+        ),
+        (
+            wallet.create_lock(lock(Some(String::new()))).unwrap_err(),
+            "valueSats",
+        ),
+        (
+            LocalClient::new(project, config())
+                .lock("01", Some(""))
+                .unwrap_err(),
+            "profile",
+        ),
+    ] {
+        assert!(error
+            .to_string()
+            .contains(&format!("{field} must be a nonempty string")));
+    }
+}
