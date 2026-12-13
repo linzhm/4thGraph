@@ -8,7 +8,7 @@ CCTP 从实际交易构造公开声明和私有输入，Python 生成 snarkjs `.
 
 ```sh
 cctp_build=$(mktemp -d)
-circom projects/spv-token/circuits/freeze_transition.circom --prime bls12381 --r1cs --wasm -o "$cctp_build"
+circom projects/charter/circuits/freeze_transition.circom --prime bls12381 --r1cs --wasm -o "$cctp_build"
 snarkjs groth16 setup "$cctp_build/freeze_transition.r1cs" "$CCTP_PTAU" "$cctp_build/initial.zkey"
 snarkjs zkey contribute "$cctp_build/initial.zkey" "$cctp_build/freeze.zkey" --name "CCTP phase 2"
 snarkjs zkey verify "$cctp_build/freeze_transition.r1cs" "$CCTP_PTAU" "$cctp_build/freeze.zkey"
@@ -26,8 +26,8 @@ snarkjs zkey export verificationkey "$cctp_build/freeze.zkey" "$cctp_build/verif
 从仓库根目录运行。Python 环境包含 chain-gang、`wasmtime`、`wgpu` 和 `py-arkworks-bls12381`。令 `CCTP_NTT_SHADER` 指向 [通用出证器锁定指纹的 WGSL 文件](../../groth16/docs/toolchain.md#python-prover-with-metal-transforms)。
 
 ```sh
-export PYTHONPATH=.:projects/spv-token:projects/groth16/reference:projects/spv-token/reference:projects/spv-token/recursion
-python3 projects/spv-token/recursion/run_freeze_split_regtest.py \
+export PYTHONPATH=.:projects/charter:projects/groth16/reference:projects/charter/reference:projects/charter/recursion
+python3 projects/charter/recursion/run_freeze_split_regtest.py \
   --zkey "$cctp_build/freeze.zkey" --wasm "$cctp_build/freeze_transition_js/freeze_transition.wasm" \
   --ntt-shader "$CCTP_NTT_SHADER" --node-url "$REGTEST_URL" --cookie "$REGTEST_COOKIE" \
   --out "$cctp_build/freeze-test"

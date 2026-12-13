@@ -23,8 +23,8 @@ The recursive experiments used the same bounded business shape. Separate approve
 The index base is [`e4ea7467bb75ccf4091c9a3dad8b7b6fb4516e70`](https://github.com/linzhm/4thGraph/commit/e4ea7467bb75ccf4091c9a3dad8b7b6fb4516e70), the #178 merge. From that tree's root in a Python environment with [the pinned chain-gang dependency](../../../shared/requirements-chronicle.txt), replay the historical baseline.
 
 ```sh
-export PYTHONPATH=.:projects/spv-token/reference:projects/spv-token/recursion:projects/groth16/reference
-python3 projects/spv-token/reference/replay_single_archive.py
+export PYTHONPATH=.:projects/charter/reference:projects/charter/recursion:projects/groth16/reference
+python3 projects/charter/reference/replay_single_archive.py
 python3 -m unittest -v test_single_archive_replay
 ```
 

@@ -16,7 +16,7 @@ from shared.token_foundry import (
 
 
 ROOT = Path(__file__).resolve().parents[3]
-CLIENT = Path("projects/spv-token/client")
+CLIENT = Path("projects/charter/client")
 BUILDER = CLIENT / "build_cli.py"
 PRODUCTION = (
     Path("shared/token_foundry.py"), Path("shared/transaction.py"),
@@ -32,7 +32,7 @@ import sys
 from importlib.util import find_spec
 
 archive = sys.argv[1]
-sys.path[:0] = [archive, archive + "/projects/spv-token/client"]
+sys.path[:0] = [archive, archive + "/projects/charter/client"]
 import foundry_receipt
 import foundry_signing
 import shared.token_foundry as sdk

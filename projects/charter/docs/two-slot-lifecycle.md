@@ -53,14 +53,14 @@
 从仓库根目录运行。令 `CCTP_ASSIGNMENTS` 指向已生成的生命周期赋值规则文件，`CCTP_ZKEY` 指向同一份标准 `.r1cs` 经第二阶段设置得到的 BLS12-381 `.zkey`，`CCTP_NTT_SHADER` 指向校验过指纹的 WGSL 文件。Python 环境包含 chain-gang、`wgpu` 及 `py-arkworks-bls12381`，本地储备使用 Foundry。独立 BSV Node 1.2.3 regtest 从高度 2 激活 Chronicle。
 
 ```sh
-export PYTHONPATH=.:projects/spv-token:projects/groth16/reference:projects/spv-token/reference:projects/spv-token/recursion
+export PYTHONPATH=.:projects/charter:projects/groth16/reference:projects/charter/reference:projects/charter/recursion
 cctp_run=$(mktemp -d)
-python3 projects/spv-token/recursion/run_prepared_lifecycle_regtest.py \
+python3 projects/charter/recursion/run_prepared_lifecycle_regtest.py \
   --layout prefix \
   --assignments "$CCTP_ASSIGNMENTS" --zkey "$CCTP_ZKEY" --ntt-shader "$CCTP_NTT_SHADER" \
   --out "$cctp_run/receipts" --node-url "$REGTEST_URL" --cookie "$REGTEST_COOKIE"
-python3 projects/spv-token/recursion/run_prepared_lifecycle_regtest.py \
-  --out projects/spv-token/fixtures/two-slot-lifecycle-regtest --replay
+python3 projects/charter/recursion/run_prepared_lifecycle_regtest.py \
+  --out projects/charter/fixtures/two-slot-lifecycle-regtest --replay
 ```
 
 上述历史双槽电路的 `.r1cs` 包含 13,787,986 条约束，按该 BLS12-381 后端重新设置密钥时需要 `2^24` 档第一阶段参数。标准 witness 生成已用归档的实际交易校验九个动作。该版本使用标准参数重新出证及入块仍待实测。当前 Demo 按选定电路与出证后端实测所需域。 [Python 出证与验收进度](python-proving.md) · [出证验收 #228](https://github.com/linzhm/4thGraph/issues/228)

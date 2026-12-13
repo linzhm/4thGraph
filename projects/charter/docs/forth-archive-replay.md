@@ -14,7 +14,7 @@ environment used below. The runner does not fetch, sign, prove or broadcast:
 
 ```sh
 git -C /path/to/compiler fetch --no-tags origin 77c46a1f7ef81f5c9a16ac51d784abea2a16dd66
-python3 projects/spv-token/reference/replay_forth_archive.py --compiler-root /path/to/compiler
+python3 projects/charter/reference/replay_forth_archive.py --compiler-root /path/to/compiler
 ```
 
 The test checks the archive file digests, rebuilds holder, companion and

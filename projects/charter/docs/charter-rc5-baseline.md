@@ -11,7 +11,7 @@
 
 `client/build_cli.py` selects Python modules from `client`, `reference`, `recursion`, `projects/groth16/reference`, and `shared`, excluding the `test_`, `run_`, and `build_` prefixes. It also includes the Two-Slot `packets.json.xz`, `summary.json`, and nine `*-proof.json` archive members. The reference executable has 108 source members and two generated entries. Of these source members, 19 require updates from rc.5. The checkout launcher, executable builder, and installation requirements account for three further files.
 
-The following paths, relative to `projects/spv-token`, take their exact rc.5 contents and modes.
+The following paths, relative to `projects/charter`, take their exact rc.5 contents and modes.
 
 | Change | Files |
 | --- | --- |

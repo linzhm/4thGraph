@@ -80,7 +80,7 @@ The same fixture runner can report the initial Charter and Coloroot interface
 slice before either protocol supplies full WASM spend or receipt flows.
 
 ```sh
-export PYTHONPATH=.:projects/spv-token/recursion:projects/spv-token/reference:projects/groth16/reference
+export PYTHONPATH=.:projects/charter/recursion:projects/charter/reference:projects/groth16/reference
 python3 -B shared/sdk/tests/run_token_foundry.py --interface-parity
 python3 -B shared/sdk/tests/test_charter_two_slot.py
 ```
@@ -147,7 +147,7 @@ The real parity gate still requires the genuine CR03 bundle and case to run.
 Run the focused SDK and Test Kit tests from the repository root.
 
 ```sh
-PYTHONPATH=.:projects/spv-token/client:projects/spv-token/fixtures/foundry \
+PYTHONPATH=.:projects/charter/client:projects/charter/fixtures/foundry \
   python3 -B -m unittest discover -s shared/sdk/tests -p 'test_token_foundry*.py'
 ```
 

@@ -49,7 +49,7 @@ This check consumes no authorization and invokes no prover or wallet.
 From the repository root run:
 
 ```sh
-PYTHONPATH=.:projects/spv-token/client:projects/spv-token/fixtures/foundry \
+PYTHONPATH=.:projects/charter/client:projects/charter/fixtures/foundry \
   python3 -B shared/sdk/tests/run_token_foundry.py
 ```
 
@@ -84,7 +84,7 @@ unset.
 Run the interface and projection checks from the repository root.
 
 ```sh
-PYTHONPATH=.:projects/spv-token/client python3 -B shared/sdk/tests/test_token_foundry.py
+PYTHONPATH=.:projects/charter/client python3 -B shared/sdk/tests/test_token_foundry.py
 ```
 
 The test checks the host contract and fixture graph with inert responses. Full

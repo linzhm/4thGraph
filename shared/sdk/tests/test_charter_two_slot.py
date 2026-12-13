@@ -17,7 +17,7 @@ from shared.token_foundry import UnsupportedCapability
 
 
 HERE = Path(__file__).resolve().parent
-ARCHIVE = HERE.parents[2] / "projects/spv-token/fixtures/two-slot-lifecycle-regtest"
+ARCHIVE = HERE.parents[2] / "projects/charter/fixtures/two-slot-lifecycle-regtest"
 BUILDER = ARCHIVE.parents[1] / "client/build_cli.py"
 
 ARCHIVE_PROBE = """
@@ -32,7 +32,7 @@ from zipfile import ZipFile
 
 archive = sys.argv[1]
 configuration, codec_sha256, request = json.load(sys.stdin)
-project = "/projects/spv-token/"
+project = "/projects/charter/"
 archive_bytes = Path(archive).read_bytes()
 assert sha256(archive_bytes).hexdigest() == configuration["artifact_sha256"]
 with ZipFile(BytesIO(archive_bytes)) as packed:

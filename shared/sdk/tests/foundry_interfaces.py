@@ -29,7 +29,7 @@ CHARTER_PIN = AdapterPin(
     "3117d7086959de30f9de355f8d860ad446900b2045eddcf520969d30345f1426",
     "2a90dbbd519ba4058e4a1d7226e34771e10d777809b420fd0bc0fca3f14b9101",
 )
-CHARTER_VECTOR = "projects/spv-token/fixtures/foundry/spv_foundry_split.json"
+CHARTER_VECTOR = "projects/charter/fixtures/foundry/spv_foundry_split.json"
 
 
 def name(capability):

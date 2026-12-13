@@ -7,7 +7,7 @@ Use a separate, clean 4thGraph checkout at [`a83f59c8a2a5c23fd30b1bb9def1e87dd51
 ```sh
 python -m pip install -r "$FOURTHGRAPH/tools/requirements-chronicle.txt"
 reports=$(mktemp -d)
-python projects/spv-token/acceptance/run.py --toolchain "$FOURTHGRAPH" --output "$reports/run"
+python projects/charter/acceptance/run.py --toolchain "$FOURTHGRAPH" --output "$reports/run"
 ```
 
 Set `FOURTHGRAPH` to the path of the pinned toolchain checkout. Review `summary.json` and the individual 4thGraph receipts in the output directory. The launcher supplies fixtures, adapts the pinned archive to the native spend-request format, and checks expected results. The 4thGraph CLI owns the model, Forth, outpoint and Script verdicts. The entry point is offline and uses the existing Token archive in place.

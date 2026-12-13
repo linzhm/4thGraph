@@ -51,7 +51,7 @@ Bitcoin inclusion evidence establishes that the receiving transaction appeared i
 From the repository root, pass `--sha256` to print the SHA-256 of the executable after it is built.
 
 ```sh
-python3 projects/spv-token/client/build_cli.py --output /tmp/spv-token --sha256
+python3 projects/charter/client/build_cli.py --output /tmp/spv-token --sha256
 ```
 
 ## Replay the evidence
@@ -61,8 +61,8 @@ python3 projects/spv-token/client/build_cli.py --output /tmp/spv-token --sha256
 The original [checkpoint](fixtures/testnet-preflight/chronicle-checkpoint.json) and [coinbase probe](fixtures/testnet-preflight/chronicle-coinbase.json) from [#252](https://github.com/linzhm/4thGraph/pull/252) let you check one known Testnet output against the recorded Chronicle activation block. Run this from the repository root.
 
 ```sh
-fixture=projects/spv-token/fixtures/testnet-preflight
-python3 projects/spv-token/spv-token testnet-preflight \
+fixture=projects/charter/fixtures/testnet-preflight
+python3 projects/charter/spv-token testnet-preflight \
   --checkpoint "$fixture/chronicle-checkpoint.json" \
   --probe "$fixture/chronicle-coinbase.json" \
   --outpoint 6982aca1a5eb4172b5a5b34e07c3a76500e333c103d9c1778a90ad072c5cfba5:0
@@ -78,9 +78,9 @@ From the Script Lab root, use a Python environment with the pinned chain-gang de
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r shared/requirements-chronicle.txt ecdsa pycryptodome
-export PYTHONPATH=.:projects/spv-token:projects/spv-token/reference:projects/spv-token/recursion:projects/groth16/reference
-python projects/spv-token/recursion/run_prepared_lifecycle_regtest.py \
-  --out projects/spv-token/fixtures/two-slot-lifecycle-regtest --replay
+export PYTHONPATH=.:projects/charter:projects/charter/reference:projects/charter/recursion:projects/groth16/reference
+python projects/charter/recursion/run_prepared_lifecycle_regtest.py \
+  --out projects/charter/fixtures/two-slot-lifecycle-regtest --replay
 ```
 
 For the Two-Slot proving experiments and their optional GPU dependencies, use the [proving guide](docs/python-proving.md). See the [recorded negative cases](fixtures/two-slot-lifecycle-regtest/summary.json) and [public testnet preflight](fixtures/two-slot-lifecycle-regtest/public-preflight.json) for the underlying evidence.
