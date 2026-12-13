@@ -23,7 +23,7 @@ snarkjs zkey export verificationkey "$cctp_build/freeze.zkey" "$cctp_build/verif
 
 ## Python 入口
 
-从仓库根目录运行。Python 环境包含 chain-gang、`wasmtime`、`wgpu` 和 `py-arkworks-bls12381`。令 `CCTP_NTT_SHADER` 指向 [通用出证器锁定指纹的 WGSL 文件](../../groth16/docs/toolchain.md#python-prover-with-metal-transforms)。
+从仓库根目录运行。Python 环境包含 chain-gang、`wasmtime`、`wgpu` 和 `py-arkworks-bls12381`。令 `CCTP_NTT_SHADER` 指向 [通用出证器锁定指纹的 WGSL 文件](https://github.com/linzhm/4thGraph/blob/7c5a07f1fd88e94d98b27e783152ace9198f42f6/projects/groth16/docs/toolchain.md#python-prover-with-metal-transforms)。
 
 ```sh
 export PYTHONPATH=.:projects/charter:projects/groth16/reference:projects/charter/reference:projects/charter/recursion
