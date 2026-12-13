@@ -1,4 +1,5 @@
 """Offline comparison only. Never replace a mined profile or publish a package."""
+from argparse import ArgumentParser
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -107,23 +108,45 @@ def measure(project, target, count):
     return stats, (outputs, effects, policy.auction_code.split(code), policy.lease_code)
 
 
+def export_rewards(effects, path):
+    # The last BID in these fixtures pays each prior bidder a positive amount.
+    rows = len(effects) - 2
+    table = effects[rows-1][0]
+    payments = b"".join(effects[rows][2][-rows:])
+    if len(table) != rows * 28 or len(payments) != rows * 34:
+        raise ValueError("expected one P2PKH reward per row")
+    total = sum(int.from_bytes(table[i+20:i+28], "little") for i in range(0, len(table), 28))
+    old, new = (int.from_bytes(effects[i][1][0][2][52:60], "little") for i in (rows-1, rows))
+    pot = new - old - sum(new // 64 + (new % 64 > i) - old // 64 - (old % 64 > i) for i in range(6))
+    if sha256(table).digest() + total.to_bytes(8, "little") != effects[rows-1][1][0][2][-40:]:
+        raise ValueError("prior table commitment differs")
+    with path.open("xb") as file:
+        file.write(total.to_bytes(8, "little") + pot.to_bytes(8, "little") + table + payments)
+
+
 def main():
+    parser = ArgumentParser()
+    parser.add_argument("--reward-sample", type=Path)
+    parser.add_argument("--participants", type=int, choices=(8, 32), default=8)
+    args = parser.parse_args()
     with TemporaryDirectory() as temp:
         root = Path(temp)
         trial = root / "trial"
         for name in ("forth", "contract", "reference"):
-            shutil.copytree(PROJECT / name, trial / name)
+            shutil.copytree(PROJECT / name, trial / name, ignore=shutil.ignore_patterns("target", "__pycache__"))
         path = trial / "forth" / "direct-fixed-experiment" / WEIGHTS
         prefix, marker, _ = path.read_text().partition(": direct-reward-step ")
         if not marker:
             raise ValueError("reward word missing")
         path.write_text(prefix + (PROJECT / "compact-rewards.fth").read_text())
-        original, expected = measure(PROJECT, root / "original", 8)
-        compact, actual = measure(trial, root / "compact", 8)
+        original, expected = measure(PROJECT, root / "original", args.participants)
+        compact, actual = measure(trial, root / "compact", args.participants)
         if original["code_sha256"] != json.loads(PROFILE.read_bytes())["auction_lock_sha256"]:
             raise ValueError("baseline differs from archived policy")
         if expected != actual or original["capacity"] != compact["capacity"] or compact["lock"] >= original["lock"]:
             raise ValueError("compact comparison failed")
+        if args.reward_sample:
+            export_rewards(actual[1], args.reward_sample)
         print(json.dumps({"original": original, "compact": compact}, indent=2))
 
 

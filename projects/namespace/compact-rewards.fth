@@ -2,8 +2,7 @@
 : direct-reward-step ( script -- script )
     ( Runtime: limit head tail pot total prefix paid outputs remaining. )
     op-size op-if
-        28 bsv-num op-split op-toaltstack
-        20 bsv-num op-split
+        20 bsv-num op-split op-8 op-split op-toaltstack
         ( Exactly eight LE bytes. A set sign bit would exceed MAX_QUOTE )
         ( unsigned, and is nonpositive signed, including negative zero. )
         op-bin2num op-dup op-1 op-11 op-pick op-within op-verify
