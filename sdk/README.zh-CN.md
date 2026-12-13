@@ -8,6 +8,8 @@
 
 <a name="quickstart"></a>
 
+[SDK 角色与模块 ABI](docs/project-contract-sdk.zh-CN.md)
+
 ## 运行离线示例
 
 在仓库根目录用 Python 3.12 创建本地环境，用公开测试密钥签署一笔原生 P2PKH 付款。
