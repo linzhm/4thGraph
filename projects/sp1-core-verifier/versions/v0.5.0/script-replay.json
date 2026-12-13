@@ -1,0 +1,60 @@
+{
+  "n10": {
+    "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+    "public_values_hex": "0a0000003700000059000000",
+    "passes": 15,
+    "zeta_coefficients": [
+      1184112461,
+      1451475606,
+      1868923368,
+      1282736476
+    ],
+    "peak_stack": {
+      "main_items": 27,
+      "alt_items": 17,
+      "combined_items": 39,
+      "combined_payload_bytes": 4528
+    },
+    "lock_bytes": 924751,
+    "lock_sha256": "9c514b43bea35a78e91b748e30626d9dd8e425ab5c8a868875791f288c866b09",
+    "unlock_bytes": 2255,
+    "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+    "quotient_absorb_bytes": 11399,
+    "local_cumulative_sum_bytes": 1805,
+    "rejected_controls": {
+      "different_quotient_commitment": true,
+      "different_expected_zeta": true,
+      "nonzero_local_cumulative_sum": true,
+      "short_packet": true
+    }
+  },
+  "n11": {
+    "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3",
+    "public_values_hex": "0b0000005900000090000000",
+    "passes": 15,
+    "zeta_coefficients": [
+      619354166,
+      48398488,
+      1520035714,
+      849388409
+    ],
+    "peak_stack": {
+      "main_items": 27,
+      "alt_items": 17,
+      "combined_items": 39,
+      "combined_payload_bytes": 4528
+    },
+    "lock_bytes": 924751,
+    "lock_sha256": "7756c03c32af574c89ad3f02074ded0a75c7a539ff50f6232466115ea2f26b99",
+    "unlock_bytes": 2255,
+    "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+    "quotient_absorb_bytes": 11399,
+    "local_cumulative_sum_bytes": 1805,
+    "rejected_controls": {
+      "different_quotient_commitment": true,
+      "different_expected_zeta": true,
+      "nonzero_local_cumulative_sum": true,
+      "short_packet": true
+    }
+  }
+}

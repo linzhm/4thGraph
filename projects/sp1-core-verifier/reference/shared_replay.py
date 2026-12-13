@@ -1,4 +1,4 @@
-"""Replay the pinned SP1 alpha locks with the shared synthetic spend fixture."""
+"""Replay the pinned SP1 transcript locks with the shared synthetic spend fixture."""
 
 import argparse
 from hashlib import sha256
@@ -19,7 +19,10 @@ from fourthgraph.verification.stark.cli import script_verdict
 from check_acceptance import EVIDENCE, INDEPENDENT_PUBLIC
 from measure_pass_matrix import BASELINE, fixture, write_report
 from measure_quotient import measure_layout
-from verify import QUOTIENT_SOURCE, emit_quotient, encode_quotient_export, quotient_packet
+from verify import (
+    QUOTIENT_SOURCE, ZETA, ZETA_SOURCE, emit_quotient, emit_zeta, encode_quotient_export,
+    encode_zeta_export, measure_zeta, quotient_packet,
+)
 
 FRAMEWORK = "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1"
 NEW_LOCK_SHA256 = "b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83"
@@ -100,6 +103,7 @@ def compare_case(lock, unlock, parent, spend, path, framework, interpreters):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--zeta", action="store_true", help="continue the transcript through zeta")
     parser.add_argument("--framework", required=True, type=Path, help="detached #452 checkout")
     parser.add_argument("--old-python", required=True, type=Path, help="Python with the pinned 0.13.2 installed")
     parser.add_argument("--new-python", required=True, type=Path, help="Python with the pinned 0.14.0 installed")
@@ -122,25 +126,44 @@ def main():
     other_profile = {**profile, "public_values_hex": INDEPENDENT_PUBLIC}
     other_packet, other_args = encode_quotient_export(other_profile, order, independent)
     statements = {"n10": (packet, compiler_args), "n11": (other_packet, other_args)}
+    source = QUOTIENT_SOURCE
+    emitter = emit_quotient
+    if args.zeta:
+        exports = json.loads((ZETA / "host-zeta.json").read_bytes())
+        statements = {
+            "n10": encode_zeta_export(profile, order, original, exports["n10"]),
+            "n11": encode_zeta_export(other_profile, order, independent, exports["n11"]),
+        }
+        source = ZETA_SOURCE
+        emitter = emit_zeta
     witnesses = {name: push(data) for name, (data, _) in statements.items()}
     acceptance = json.loads((EVIDENCE / "acceptance.json").read_bytes())
     matrix = json.loads((EVIDENCE / "pass-matrix.json").read_bytes())
     layouts = {"n10": matrix["candidates"], "n11": acceptance["independent"]["quotient_replays"]}
-    builder = ScriptBuilder(QUOTIENT_SOURCE.read_text(), source_path=QUOTIENT_SOURCE)
+    builder = ScriptBuilder(source.read_text(), source_path=source)
     shared_unlock_budget = max(map(len, witnesses.values()))
     cases = {}
+    zeta_measurements = {}
     for mask in (BASELINE, matrix["smallest_verified_mask"]):
         for lock_case, (data, build_args) in statements.items():
-            lock = emit_quotient(builder, build_args, mask)
+            lock = emitter(builder, build_args, mask)
             expected = layouts[lock_case][mask]
             unlock = witnesses[lock_case]
-            if (sha256(lock).hexdigest(), sha256(unlock).hexdigest()) != (
-                expected["script_sha256"], expected["witness_sha256"],
-            ):
-                raise ValueError("compiled lock or witness does not match the accepted fixture")
-            measured, _ = measure_layout(builder, lock, unlock, expected["alpha_coefficients"], data, mask)
-            if measured["peak_stack"] != expected["peak_stack"]:
-                raise ValueError("Script stack peaks differ from the accepted fixture")
+            if args.zeta:
+                measured = measure_zeta(builder, lock, data, build_args, mask)
+                measured["lock_growth_from_alpha_bytes"] = len(lock) - expected["script_bytes"]
+                measured["unlock_growth_from_alpha_bytes"] = len(unlock) - expected.get(
+                    "witness_bytes", expected.get("serialized_witness_bytes"),
+                )
+                zeta_measurements[f"mask{mask}-{lock_case}"] = measured
+            else:
+                if (sha256(lock).hexdigest(), sha256(unlock).hexdigest()) != (
+                    expected["script_sha256"], expected["witness_sha256"],
+                ):
+                    raise ValueError("compiled lock or witness does not match the accepted fixture")
+                measured, _ = measure_layout(builder, lock, unlock, expected["alpha_coefficients"], data, mask)
+                if measured["peak_stack"] != expected["peak_stack"]:
+                    raise ValueError("Script stack peaks differ from the accepted fixture")
             parent, unsigned = synthetic_spend(lock, max_unlock_bytes=shared_unlock_budget)
             for witness_case, witness in witnesses.items():
                 case = f"mask{mask}-{lock_case}-with-{witness_case}"
@@ -149,14 +172,17 @@ def main():
                 expected_local = "accepted" if lock_case == witness_case else "rejected"
                 if row["local_script"] != expected_local:
                     raise ValueError(f"unexpected local Script result for {case}")
+                if args.zeta and any(entry["receipt"]["status"] != expected_local for entry in row["chain_gang"].values()):
+                    raise ValueError(f"Chain-gang disagreed with the zeta Script result for {case}")
                 cases[case] = {
                     **row,
-                    "lock_sha256": expected["script_sha256"],
+                    "lock_sha256": sha256(lock).hexdigest(),
                     "unlock_sha256": sha256(witness).hexdigest(),
                     "local_matching_stack_peak": measured["peak_stack"] if lock_case == witness_case else None,
                 }
     print(json.dumps({
-        "scope": "complete synthetic input replay for the SP1 native Core transcript through alpha",
+        "scope": "complete synthetic input replay for the SP1 native Core transcript through "
+                 + ("zeta and the local cumulative sum" if args.zeta else "alpha"),
         "framework_commit": FRAMEWORK,
         "chain_gang_0_14_0_cargo_lock_sha256": NEW_LOCK_SHA256,
         "request_schema": REQUEST_SCHEMA,
@@ -164,6 +190,7 @@ def main():
         "n11_receipt_digest_checked": args.independent_receipt is not None,
         "timing_environment": {"system": platform.system(), "machine": platform.machine(),
                                "local_python": platform.python_version()},
+        **({"zeta_measurements": zeta_measurements} if args.zeta else {}),
         "cases": cases,
     }, indent=2))
 

@@ -84,7 +84,7 @@ Script 节省 75,348 字节，降幅为 7.04%。两种布局的序列化见证�
 
 ## 验证边界
 
-固定的上游 SDK CPU 验证器认证完整的原生 Core 收据，并在宿主导出 transcript 输入和挑战系数。4thGraph 求值器独立执行编译后的公开陈述检查与截至 `alpha` 的 transcript。复放依赖 SDK 导出值与收据的绑定。Script 若要认证见证，仍需接入 AIR 与累计和约束、Merkle 与 FRI 开封和全局内存检查。下一步吸收 quotient 承诺并采样 `zeta`。节点、WASM 组装和 ABI v1 包仍在本阶段范围之外。[宿主导出](../versions/v0.2.0/host-oracle.json) · [Script 复放](../versions/v0.2.0/script-replay.json)
+固定的上游 SDK CPU 验证器认证完整的原生 Core 收据，并在宿主导出 transcript 输入和挑战系数。4thGraph 求值器独立执行编译后的公开陈述检查、截至 `zeta` 的 transcript 和局部 lookup 累计和检查。复放依赖 SDK 导出值与收据的绑定。Script 若要认证见证，仍需接入 AIR 与累计和约束、Merkle 与 FRI 开封和全局内存检查。节点、WASM 组装和 ABI v1 包仍在本阶段范围之外。[宿主导出](../versions/v0.2.0/host-oracle.json) · [Script 复放](../versions/v0.2.0/script-replay.json)
 
 ## 验收矩阵与完整验证门槛
 
@@ -94,12 +94,64 @@ Script 节省 75,348 字节，降幅为 7.04%。两种布局的序列化见证�
 | --- | --- | --- |
 | 固定 CPU SDK 原生 Core 验证 | 两份收据通过 | 宿主 SDK 认证原生 Core 证明和公开值，归档导出经复核，另一有效收据与预期陈述不符时被拒绝。 |
 | 离线 Script 陈述、查表挑战至 `alpha` | 两条陈述通过 | 沿用原 16 项矩阵。16 种布局同样复放独立收据，覆盖等价编译、原有输入检查和普通不匹配控制。 |
-| quotient commitment 与 `zeta` | 未实现 | 从待认证证明数据读取 quotient 承诺并继续固定 transcript。 |
+| quotient commitment 与 `zeta` | 两份收据通过 | Script 吸收承诺并重算四个 SDK 系数，仍需认证证明开封。 |
 | 每个 chip 的 AIR 与 quotient 一致性 | 未实现 | 重算并比对约束求值与 quotient 开封。 |
 | PCS、FRI 与 Merkle 开封 | 未实现 | 认证证明开封并绑定到 transcript、验证密钥与承诺。 |
-| 查表累计和与全局内存认证 | 未实现 | 认证累计和、作用域和全局内存约束。现有 `alpha` 切片吸收累计和。 |
+| 查表累计和与全局内存认证 | 部分实现 | Script 检查四个局部累计坐标的总和为零。lookup 认证及全局内存检查仍待实现。 |
 | 通用分片连续性 | 暂不支持 | 当前夹具和局部陈述覆盖一个 CPU 分片，多分片 Core 有单独的连续性要求。 |
-| 完整 Script Core 验证与节点执行 | 阻塞 | 补齐固定配置的 Script 证明阶段，再用两份普通收据和不匹配夹具按默认规则复验。最短的 `n=10` 局部 Script 已超默认尺寸线 411,516 字节，节点执行与策略仍未验证。 |
+| 完整 Script Core 验证与节点执行 | 阻塞 | 补齐固定配置的 Script 证明阶段，再用两份普通收据和不匹配夹具按默认规则复验。最短的 `zeta` 局部 Script 已超默认尺寸线 424,751 字节，节点执行与策略仍未验证。 |
+
+## Quotient 承诺与 zeta
+
+v0.5.0 见证从偏移 2,220 开始追加 quotient 承诺的八个规范 BabyBear 字段，数据包共 2,252 B，解锁脚本共 2,255 B。Script 比较 `alpha` 时保留 16 条 challenger lane。后续八个观测值替换 rate lane，按上游规则作废 `alpha` 未用的输出缓存，再做一次 Poseidon2 置换，取四个 `zeta` 系数。预期系数只作为复放锁里的测试预言值。见证提供真实 quotient 承诺和此前的原始 transcript 字段。 [Forth 实现](../forth/zeta-transcript.fth) · [固定 SP1 验证器](https://github.com/succinctlabs/sp1/blob/2a51f3dd370e4c5f74d04dfd89359a13a7e93f99/crates/stark/src/verifier.rs#L128-L135)
+
+Script 同时直接检查包里 20 个局部 lookup 累计值之和。扩域四个坐标分别相加并对 BabyBear 取模。无符号上界 `20(p-1) = 40,265,318,400` 可用五字节有符号 ScriptNum 表示。独立验证这个检查时，两份匹配包均通过，各自改单一坐标后被拒绝。累计值和 quotient 承诺仍需开封认证来约束。 [回归测试](../tests/test_zeta.py)
+
+固定 CPU SDK 认证两份原生 receipt，并导出 quotient 承诺和 `zeta`，此前的宿主数据逐项匹配旧归档。两种 Script 布局各自为两份陈述重算全部四个系数。替换 quotient 承诺、错配 `zeta`、非零局部累计和与截断包在正常复放入口被拒绝。共用夹具在高度 120、121、200 下，4thGraph 与两版 Chain-gang 均接受四笔匹配花费、拒绝四笔交换见证的花费。 [SDK 导出](../versions/v0.5.0/host-zeta.json) · [Script 对照](../versions/v0.5.0/script-replay.json) · [共用夹具实证](../versions/v0.5.0/shared-replay.json)
+
+| 布局 | 锁 B | 相对 alpha 增量 B | 解锁 B | 前序／花费交易 B | 主栈／备用栈／合计峰值项数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 掩码 1 | 1,010,385 | 15,057 | 2,255 | 1,010,449／2,318 | 27／17／38 |
+| 掩码 15 | 924,751 | 13,235 | 2,255 | 924,815／2,318 | 27／17／39 |
+
+掩码 15 的增量包括八字段吸收块 11,399 B、局部累计和检查 1,805 B、包结构和系数校验变动净增 31 B。两种布局本地两栈载荷峰值均为 4,528 B。串行各采样三次，匹配用例的本地 Script 中位数为 645.416–718.110 ms，Chain-gang CLI 中位数为 183.189–187.318 ms，含进程和请求开销。真实节点尚未运行此夹具。
+
+### 完整验证的体积依赖
+
+当前锁已超出 500,000 B 参考值 424,751 B。两份原生夹具各有 20 个 AIR chip、PCS transcript 中 3,150 个扩域求值、19 个 FRI 承诺和 100 个 FRI 查询。宿主 bincode 封装中的 PCS 开封为 1,737,452 B。这个数是宿主编码尺寸。若按当前实测 11,399 B 的展开吸收块处理这 12,600 个底域系数，仅吸收 PCS 求值就需 17,953,425 B。该估算只针对当前展开方式，还未计开封归约、FRI 折叠、Merkle 和 AIR 约束。 [原生开封清单](../versions/v0.5.0/host-zeta.json) · [实测吸收块](../versions/v0.5.0/shared-replay.json)
+
+后续实现依赖能在既有预算内处理 PCS 开封 transcript 的代码生成，同时保留对原证明字段的精确绑定。再用经认证的开封实现扩域 quotient 恒等式、逐 chip AIR 和完整 lookup／全局内存检查。当前单一脚本路径没有覆盖这些阶段的实测预算。回归沿用原生直接验证配置和原证明参数。
+
+### 复跑 zeta
+
+从仓库根目录使用归档的 `n=10` receipt 和导出字段。
+
+```sh
+PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py \
+  --zeta --shared-modulus --pass deferred-sbox --pass bounded-linear --pass stack-schedule
+```
+
+两个宿主模式均先离线验证 receipt，再导出。复跑已固定的 `n=11` 原生收据请使用原二进制。仅运行 Script 回归时可使用其归档 SDK 导出。
+
+```sh
+export SP1_HOST_TOOLCHAIN_BIN=/absolute/path/to/installed/rust-1.95.0/bin
+host=projects/sp1-core-verifier/reference/host.sh
+mkdir -p workspace/sp1-zeta
+bash "$host" zeta projects/sp1-core-verifier/versions/v0.1.0/fibonacci.core > workspace/sp1-zeta/n10.json
+bash "$host" zeta-acceptance workspace/sp1-acceptance/independent.core > workspace/sp1-zeta/n11.json
+PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py \
+  --zeta --shared-modulus --pass deferred-sbox --pass bounded-linear --pass stack-schedule \
+  --receipt workspace/sp1-acceptance/independent.core --oracle workspace/sp1-zeta/n11.json
+```
+
+沿用共用夹具小节的 #452 独立工作树、`PYTHONPATH` 和两个已有 Python 环境，添加 `--zeta` 即可复跑新版交易。
+
+```sh
+"$new" projects/sp1-core-verifier/reference/shared_replay.py --zeta \
+  --framework "$framework" --old-python "$old" --new-python "$new" \
+  --output workspace/sp1-zeta/requests > workspace/sp1-zeta/shared-replay.json
+```
+
 
 ## 离线回归
 

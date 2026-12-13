@@ -1,0 +1,60 @@
+{
+  "n10": {
+    "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+    "public_values_hex": "0a0000003700000059000000",
+    "zeta_transcript": {
+      "opening_footprint": {
+        "air_chips": 20,
+        "fri_commit_phases": 19,
+        "fri_queries": 100,
+        "pcs_extension_evaluations": 3150,
+        "pcs_serialized_opening_bytes": 1737452
+      },
+      "quotient_commitment": [
+        1836701502,
+        1841878390,
+        110495616,
+        1853466539,
+        617729930,
+        1617167102,
+        472838376,
+        1488856455
+      ],
+      "zeta_coefficients": [
+        1184112461,
+        1451475606,
+        1868923368,
+        1282736476
+      ]
+    }
+  },
+  "n11": {
+    "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3",
+    "public_values_hex": "0b0000005900000090000000",
+    "zeta_transcript": {
+      "opening_footprint": {
+        "air_chips": 20,
+        "fri_commit_phases": 19,
+        "fri_queries": 100,
+        "pcs_extension_evaluations": 3150,
+        "pcs_serialized_opening_bytes": 1737452
+      },
+      "quotient_commitment": [
+        1617922131,
+        1499391347,
+        1240501543,
+        323298487,
+        156776797,
+        408872042,
+        14690668,
+        1103357146
+      ],
+      "zeta_coefficients": [
+        619354166,
+        48398488,
+        1520035714,
+        849388409
+      ]
+    }
+  }
+}

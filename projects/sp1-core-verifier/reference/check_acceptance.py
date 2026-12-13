@@ -12,10 +12,9 @@ from fourthgraph.verification.stark.cli import script_verdict
 
 from measure_pass_matrix import BASELINE, fixture, transaction_sizes
 from measure_quotient import measure_layout
-from verify import QUOTIENT_SOURCE, emit_quotient, quotient_packet, replay, replay_quotient
+from verify import ACCEPTANCE, INDEPENDENT_PUBLIC, QUOTIENT_SOURCE, emit_quotient, quotient_packet, replay, replay_quotient
 
-INDEPENDENT_PUBLIC = "0b0000005900000090000000"
-EVIDENCE = QUOTIENT_SOURCE.parents[1] / "versions/v0.4.0"
+EVIDENCE = ACCEPTANCE
 
 
 def check_candidate(mask, profile, order, oracle, receipt):

@@ -84,7 +84,7 @@ The deterministic size-and-stack frontier retains masks **6, 7 and 15**, with 37
 
 ## Verification boundary
 
-The pinned SDK CPU verifier authenticates the complete native Core receipt and exports its transcript inputs and challenge coefficients. The 4thGraph evaluator independently executes the compiled statement and transcript through `alpha`. The replay trusts the SDK export for the link to the receipt. Authenticating the Script witness requires the remaining AIR and cumulative sum constraints, Merkle and FRI opening verification, and global memory checks. The next transcript operation is to absorb the quotient commitment and sample `zeta`. Node results, WASM assembly, and ABI v1 packaging remain outside this slice. [Host export](../versions/v0.2.0/host-oracle.json) · [Script replay](../versions/v0.2.0/script-replay.json)
+The pinned SDK CPU verifier authenticates the complete native Core receipt and exports its transcript inputs and challenge coefficients. The 4thGraph evaluator independently executes the compiled statement, transcript through `zeta` and local lookup sum check. The replay trusts the SDK export for the link to the receipt. Authenticating the Script witness requires the remaining AIR and cumulative sum constraints, Merkle and FRI opening verification, and global memory checks. Node results, WASM assembly, and ABI v1 packaging remain outside this slice. [Host export](../versions/v0.2.0/host-oracle.json) · [Script replay](../versions/v0.2.0/script-replay.json)
 
 ## Acceptance matrix and completion gate
 
@@ -94,12 +94,64 @@ The fixed `n=10` native receipt remains the benchmark fixture. A separate offlin
 | --- | --- | --- |
 | Pinned CPU SDK native Core verification | Passed for both receipts | The SDK authenticates native Core proofs and public values. The host rechecks the archived export and rejects a valid receipt under the other expected statement. |
 | Offline Script statement, lookup and quotient challenge `alpha` | Passed for both statements | The original 16-case matrix is retained. All 16 layouts also replay the independent receipt with deterministic compilation, original input checks and ordinary mismatch controls. |
-| Quotient commitment and `zeta` | Unimplemented | Obtain the quotient commitment from authenticated proof data and continue the pinned transcript. |
+| Quotient commitment and `zeta` | Passed for both receipts | Script absorbs the commitment and reproduces the four SDK coefficients. Opening authentication is still required. |
 | Per-chip AIR and quotient consistency | Unimplemented | Recompute and compare the constraint evaluations and quotient openings. |
 | PCS, FRI and Merkle openings | Unimplemented | Authenticate the proof openings and bind them to the transcript, verification key and commitments. |
-| Lookup accumulators and global memory | Unimplemented | Authenticate the cumulative sums, their scopes and global memory constraints. The current `alpha` slice absorbs these sums. |
+| Lookup accumulators and global memory | Partial | Script requires the four local sum coordinates to total zero. Lookup authentication and global memory checks remain unimplemented. |
 | General shard continuity | Unsupported | The fixture and local statements cover a single CPU shard. Multi-shard Core verification has a separate continuity requirement. |
-| Complete Script Core verification and node execution | Blocked | Complete the Script proof stages for the pinned profile, then replay both ordinary receipts and mismatch cases under the default node rules. The smallest `n=10` Script slice already exceeds the default size reference by 411,516 B. Node execution and policy remain unverified. |
+| Complete Script Core verification and node execution | Blocked | Complete the Script proof stages for the pinned profile, then replay both ordinary receipts and mismatch cases under the default node rules. The smallest `zeta` Script slice already exceeds the default size reference by 424,751 B. Node execution and policy remain unverified. |
+
+## Quotient commitment and zeta
+
+The v0.5.0 witness appends the eight canonical BabyBear quotient commitment fields at byte 2,220, giving a 2,252-byte packet and a 2,255-byte unlock. The Script preserves all 16 challenger lanes through the `alpha` comparison. The next eight observations replace the rate lanes and invalidate the unused `alpha` output buffer, as in the upstream challenger. One Poseidon2 permutation produces the state from which Script extracts all four `zeta` coefficients. The expected values are test oracles embedded in the replay lock. The witness contains the actual quotient commitment and the raw preceding transcript fields. [Forth](../forth/zeta-transcript.fth) · [Pinned SP1 verifier](https://github.com/succinctlabs/sp1/blob/2a51f3dd370e4c5f74d04dfd89359a13a7e93f99/crates/stark/src/verifier.rs#L128-L135)
+
+The Script also checks the sum of the 20 local lookup cumulative sums directly in the packet. Each of the four extension coordinates is summed and reduced modulo BabyBear. The unsigned bound `20(p-1) = 40,265,318,400` fits in five signed ScriptNum bytes. The stand-alone sum check on both matching packets succeeds and rejects a packet with one changed coordinate. Binding these cumulative sums and the quotient commitment to authenticated openings is still required. [Regression](../tests/test_zeta.py)
+
+The pinned CPU SDK authenticated both native receipts and exported their quotient commitments and `zeta` coefficients. The preceding host data matched the archived exports. Both Script layouts reproduced all four coefficients for each statement. A substituted quotient commitment, different expected `zeta`, nonzero local sum and a short packet fail the normal replay assertions. The common synthetic fixture at heights 120, 121 and 200 accepted four matching spends and rejected all four swaps in 4thGraph and both pinned Chain-gang versions. [SDK evidence](../versions/v0.5.0/host-zeta.json) · [Script controls](../versions/v0.5.0/script-replay.json) · [Shared cases](../versions/v0.5.0/shared-replay.json)
+
+| Layout | Lock B | Increase from alpha B | Unlock B | Parent / spend B | Peak main / alt / combined |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mask 1 | 1,010,385 | 15,057 | 2,255 | 1,010,449 / 2,318 | 27 / 17 / 38 |
+| Mask 15 | 924,751 | 13,235 | 2,255 | 924,815 / 2,318 | 27 / 17 / 39 |
+
+Mask 15 adds 11,399 B for the eight-field absorb block, 1,805 B for the local sum check and 31 B for the changed framing and sample checks. Peak local combined payload is 4,528 B on both layouts. The serial three-sample matching medians are 645.416–718.110 ms for local Script and 183.189–187.318 ms for the Chain-gang CLI, including process and request overhead. A real node has yet to run this fixture.
+
+### Full verification feasibility
+
+The current lock already exceeds 500,000 B by 424,751 B. Each authenticated native fixture has 20 AIR chips, 3,150 extension evaluations in the PCS transcript, 19 FRI commitments and 100 FRI queries. Its bincode PCS opening consumes 1,737,452 B in the native envelope. That byte count describes the host encoding. Using the existing emitted 11,399 B rate block for the 12,600 base coefficients would consume 17,953,425 Script bytes in the PCS evaluation absorption alone, before any opening reductions, FRI folds, Merkle work or AIR constraints. This estimate is specific to the current unrolled emitter. [SDK opening inventory](../versions/v0.5.0/host-zeta.json) · [Measured rate block](../versions/v0.5.0/shared-replay.json)
+
+The next implementation requires a lowering that can execute the PCS opening transcript under the unchanged budget while preserving the exact binding to these proof fields. The authenticated openings must then drive the extension-domain quotient identity and each chip's AIR, followed by full lookup and global memory checks. The existing one-script path has no measured budget for these stages. The regression retains the direct native profile and its original proof parameters.
+
+### Reproduce zeta
+
+Run from the repository root using the archived `n=10` receipt and exported fields.
+
+```sh
+PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py \
+  --zeta --shared-modulus --pass deferred-sbox --pass bounded-linear --pass stack-schedule
+```
+
+The two host modes verify receipts offline before exporting. Use the original independent binary for the pinned `n=11` replay. The regression can rebuild its Script from recorded SDK exports without the binary.
+
+```sh
+export SP1_HOST_TOOLCHAIN_BIN=/absolute/path/to/installed/rust-1.95.0/bin
+host=projects/sp1-core-verifier/reference/host.sh
+mkdir -p workspace/sp1-zeta
+bash "$host" zeta projects/sp1-core-verifier/versions/v0.1.0/fibonacci.core > workspace/sp1-zeta/n10.json
+bash "$host" zeta-acceptance workspace/sp1-acceptance/independent.core > workspace/sp1-zeta/n11.json
+PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py \
+  --zeta --shared-modulus --pass deferred-sbox --pass bounded-linear --pass stack-schedule \
+  --receipt workspace/sp1-acceptance/independent.core --oracle workspace/sp1-zeta/n11.json
+```
+
+With the detached #452 checkout, the `PYTHONPATH`, and the two existing Python environments from the shared fixture section, add `--zeta` to replay the new transactions.
+
+```sh
+"$new" projects/sp1-core-verifier/reference/shared_replay.py --zeta \
+  --framework "$framework" --old-python "$old" --new-python "$new" \
+  --output workspace/sp1-zeta/requests > workspace/sp1-zeta/shared-replay.json
+```
+
 
 ## Offline regression suite
 

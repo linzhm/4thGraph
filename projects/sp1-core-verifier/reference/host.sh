@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 2 || ( $1 != prove && $1 != verify && $1 != transcript && $1 != prove-acceptance && $1 != roundtrip && $1 != roundtrip-acceptance ) ]]; then
-    echo 'usage: host.sh prove|verify|transcript|prove-acceptance|roundtrip|roundtrip-acceptance RECEIPT' >&2
+if [[ $# != 2 || ( $1 != prove && $1 != verify && $1 != transcript && $1 != prove-acceptance && $1 != roundtrip && $1 != roundtrip-acceptance && $1 != zeta && $1 != zeta-acceptance ) ]]; then
+    echo 'usage: host.sh prove|verify|transcript|prove-acceptance|roundtrip|roundtrip-acceptance|zeta|zeta-acceptance RECEIPT' >&2
     exit 2
 fi
 mode=$1
@@ -14,7 +14,7 @@ work="$root/workspace/sp1-v5.2.4"
 source="$work/source"
 fixture="$reference/../versions/v0.1.0"
 
-if [[ $mode == transcript || $mode == prove-acceptance || $mode == roundtrip || $mode == roundtrip-acceptance ]]; then
+if [[ $mode == transcript || $mode == prove-acceptance || $mode == roundtrip || $mode == roundtrip-acceptance || $mode == zeta || $mode == zeta-acceptance ]]; then
     toolchain="${SP1_HOST_TOOLCHAIN_BIN:?set SP1_HOST_TOOLCHAIN_BIN to the installed Rust 1.95.0 bin directory}"
     if [[ $toolchain != /* || ! -x "$toolchain/cargo" || ! -x "$toolchain/rustc" || ! -f "$source/Cargo.lock" ]]; then
         echo 'offline replay requires installed Rust 1.95.0 binaries and cached SP1 source' >&2
@@ -59,10 +59,10 @@ guest = fixture / 'fibonacci.elf'
 profile = json.loads((fixture / 'profile.json').read_bytes())
 if sha256(guest.read_bytes()).hexdigest() != profile['elf_sha256']:
     raise SystemExit('unexpected fixture guest ELF')
-if sys.argv[3] == 'transcript':
+if sys.argv[3] in {'transcript', 'zeta'}:
     if sha256(Path(sys.argv[4]).read_bytes()).hexdigest() != profile['receipt_sha256']:
         raise SystemExit('offline replay requires the exact archived Core receipt')
-if sys.argv[3] in {'transcript', 'prove-acceptance', 'roundtrip', 'roundtrip-acceptance'}:
+if sys.argv[3] in {'transcript', 'prove-acceptance', 'roundtrip', 'roundtrip-acceptance', 'zeta', 'zeta-acceptance'}:
     # The upstream build script downloads this file if the cached copy is unavailable.
     vk_map = source / 'crates/prover/src/vk_map.bin'
     if not vk_map.is_file() or sha256(vk_map.read_bytes()).hexdigest() != '5e735f6e44f56e9eee91e5626252663afcc5263287d1c5980367b3f9f930a0e8':

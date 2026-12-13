@@ -4,12 +4,19 @@ REQUIRE core-prefix.fth
 : sp1-quotient-blocks ( -- cell ) 46 ;
 
 ( Continue from the prefix state with a packet tail on top. )
-( Return the four alpha coefficients, first coefficient on top. )
-: sp1-core-quotient-challenge-with-passes ( script cell -- script )
+: sp1-core-alpha-state-with-passes ( script cell -- script )
     { code passes }
     code bsv-empty passes sp1-absorb-block-with-passes sp1-quotient-blocks script-append-repeated
+;
+
+( Discard the packet tail and capacity lanes. Return four coefficients, first on top. )
+: sp1-extract-sample ( script -- script )
     op-drop bsv-empty op-toaltstack 4 script-append-repeated
     6 script-drop-pairs 4 script-restore-items
+;
+
+: sp1-core-quotient-challenge-with-passes ( script cell -- script )
+    sp1-core-alpha-state-with-passes sp1-extract-sample
 ;
 
 : sp1-core-quotient-challenge-with-modulus ( script cell -- script ) sp1-core-quotient-challenge-with-passes ;

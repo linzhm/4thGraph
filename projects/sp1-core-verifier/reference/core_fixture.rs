@@ -111,7 +111,7 @@ fn inspect(
 
 fn quotient_transcript(
     shard: &ShardProof<BabyBearPoseidon2>,
-    mut challenger: Challenger,
+    challenger: &mut Challenger,
 ) -> Result<Value> {
     let permutation_commitment = shard.commitment.permutation_commit.clone();
     challenger.observe(permutation_commitment.clone());
@@ -148,6 +148,43 @@ fn quotient_transcript(
     }))
 }
 
+fn zeta_transcript(
+    shard: &ShardProof<BabyBearPoseidon2>,
+    challenger: &mut Challenger,
+) -> Result<Value> {
+    let commitment = shard.commitment.quotient_commit.clone();
+    challenger.observe(commitment.clone());
+    let zeta: Challenge = challenger.sample_ext_element();
+
+    let machine = RiscvAir::machine(BabyBearPoseidon2::new());
+    let pcs_evaluations: usize = machine
+        .shard_chips_ordered(&shard.chip_ordering)
+        .zip(&shard.opened_values.chips)
+        .map(|(chip, opening)| {
+            let local = opening.preprocessed.local.len() + opening.main.local.len();
+            let next = if chip.local_only() {
+                0
+            } else {
+                opening.preprocessed.next.len() + opening.main.next.len()
+            };
+            local + next + opening.permutation.local.len() + opening.permutation.next.len()
+                + opening.quotient.iter().map(Vec::len).sum::<usize>()
+        })
+        .sum();
+    let opening = &shard.opening_proof;
+    Ok(json!({
+        "quotient_commitment": canonical(commitment.as_ref()),
+        "zeta_coefficients": canonical(zeta.as_base_slice()),
+        "opening_footprint": {
+            "air_chips": shard.opened_values.chips.len(),
+            "pcs_extension_evaluations": pcs_evaluations,
+            "pcs_serialized_opening_bytes": bincode::serialized_size(opening)?,
+            "fri_commit_phases": opening.fri_proof.commit_phase_commits.len(),
+            "fri_queries": opening.fri_proof.query_proofs.len(),
+        },
+    }))
+}
+
 fn decode_receipt(receipt: &[u8]) -> Result<SP1ProofWithPublicValues> {
     Ok(bincode::DefaultOptions::new()
         .with_fixint_encoding()
@@ -160,7 +197,7 @@ fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     ensure!(
         args.len() == 2,
-        "usage: fourthgraph_core_fixture prove|verify|transcript|prove-acceptance|roundtrip|roundtrip-acceptance RECEIPT"
+        "usage: fourthgraph_core_fixture prove|verify|transcript|prove-acceptance|roundtrip|roundtrip-acceptance|zeta|zeta-acceptance RECEIPT"
     );
     ensure!(
         env::var("FRI_QUERIES").is_err(),
@@ -171,19 +208,21 @@ fn main() -> Result<()> {
         matches!(
             mode,
             "prove" | "verify" | "transcript" | "prove-acceptance" | "roundtrip" | "roundtrip-acceptance"
+                | "zeta" | "zeta-acceptance"
         ),
         "invalid mode"
     );
     let path = Path::new(&args[1]);
     let acceptance = mode == "prove-acceptance";
     let roundtrip = matches!(mode, "roundtrip" | "roundtrip-acceptance");
+    let zeta = matches!(mode, "zeta" | "zeta-acceptance");
     if acceptance {
         ensure!(
             !path.exists(),
             "use a fresh output path for the acceptance receipt"
         );
     }
-    let (input, expected_public) = if acceptance || mode == "roundtrip-acceptance" {
+    let (input, expected_public) = if acceptance || matches!(mode, "roundtrip-acceptance" | "zeta-acceptance") {
         (ACCEPTANCE_INPUT, &ACCEPTANCE_PUBLIC)
     } else {
         (INPUT, &PUBLIC)
@@ -217,24 +256,27 @@ fn main() -> Result<()> {
     );
     let receipt = fs::read(path)?;
     let bundle = decode_receipt(&receipt)?;
-    let (mut derived, challenger) = inspect(&bundle, &vk, expected_public)?;
+    let (mut derived, mut challenger) = inspect(&bundle, &vk, expected_public)?;
     client.verify(&bundle, &vk)?;
-    if mode == "transcript" || acceptance || roundtrip {
+    if mode == "transcript" || acceptance || roundtrip || zeta {
         let SP1Proof::Core(shards) = &bundle.proof else {
             anyhow::bail!("expected an SP1 Core proof");
         };
-        derived["quotient_transcript"] = quotient_transcript(&shards[0], challenger)?;
+        derived["quotient_transcript"] = quotient_transcript(&shards[0], &mut challenger)?;
+        if zeta {
+            derived["zeta_transcript"] = zeta_transcript(&shards[0], &mut challenger)?;
+        }
     }
     if roundtrip {
         // The SDK's save() uses this bincode encoding. Maps may serialize in a
         // different order, so compare normalized exports and verify the entire proof again.
         let encoded = bincode::serialize(&bundle)?;
         let decoded = decode_receipt(&encoded)?;
-        let (mut reread, challenger) = inspect(&decoded, &vk, expected_public)?;
+        let (mut reread, mut challenger) = inspect(&decoded, &vk, expected_public)?;
         let SP1Proof::Core(shards) = &decoded.proof else {
             anyhow::bail!("expected an SP1 Core proof");
         };
-        reread["quotient_transcript"] = quotient_transcript(&shards[0], challenger)?;
+        reread["quotient_transcript"] = quotient_transcript(&shards[0], &mut challenger)?;
         ensure!(reread == derived, "encoding changed the normalized SDK export");
         client.verify(&decoded, &vk)?;
         derived["encoding_roundtrip"] = json!({

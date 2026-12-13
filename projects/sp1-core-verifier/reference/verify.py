@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 from struct import pack
 
-from fourthgraph.bsv.script import number, push
+from fourthgraph.bsv.evaluate import evaluate
+from fourthgraph.bsv.script import decode_num, number, push
 from fourthgraph.compiler.script.builder import ScriptBuilder
 from fourthgraph.verification.stark.cli import script_verdict
 
@@ -15,6 +16,10 @@ SOURCE = PROJECT / "forth/core-prefix.fth"
 FIXTURE = PROJECT / "versions/v0.1.0"
 QUOTIENT = PROJECT / "versions/v0.2.0"
 QUOTIENT_SOURCE = PROJECT / "forth/quotient-transcript.fth"
+ZETA_SOURCE = PROJECT / "forth/zeta-transcript.fth"
+ZETA = PROJECT / "versions/v0.5.0"
+ACCEPTANCE = PROJECT / "versions/v0.4.0"
+INDEPENDENT_PUBLIC = "0b0000005900000090000000"
 CHIP_FIELDS = 18
 PREFIX_PACKET_BYTES = 748
 PERMUTATION_FIELDS = 8
@@ -219,28 +224,110 @@ def replay_quotient(profile, chip_order, oracle, receipt, *, shared_modulus=Fals
     }
 
 
+def encode_zeta_export(profile, chip_order, oracle, zeta_export):
+    if zeta_export["receipt_sha256"] != oracle["receipt_sha256"]:
+        raise ValueError("zeta and alpha exports must use the same receipt")
+    if zeta_export["public_values_hex"] != oracle["public_values_hex"]:
+        raise ValueError("zeta and alpha exports must use the same public values")
+    packet, args = encode_quotient_export(profile, chip_order, oracle)
+    transcript = zeta_export["zeta_transcript"]
+    commitment = fields(transcript["quotient_commitment"], 8)
+    expected_zeta = fields(transcript["zeta_coefficients"], 4)
+    return packet + commitment, (*args, expected_zeta)
+
+
+def emit_zeta(builder, args, passes):
+    return builder.emit("sp1-core-zeta-check-with-passes", *args, int(passes))
+
+
+def measure_zeta(builder, lock, packet, args, passes):
+    witness = push(packet)
+    stack, alt = evaluate(witness)
+    sample = builder.emit("sp1-core-zeta-sample-with-passes", *args[:-1], int(passes))
+    computed, computed_alt = evaluate(sample, stack)
+    coefficients = [decode_num(item) for item in reversed(computed)]
+    if alt or computed_alt or fields(coefficients, 4) != args[-1]:
+        raise ValueError("Script produced different zeta coefficients")
+
+    peak = dict.fromkeys(("main_items", "alt_items", "combined_items", "combined_payload_bytes"), 0)
+
+    def observe(main, alt):
+        peak["main_items"] = max(peak["main_items"], len(main))
+        peak["alt_items"] = max(peak["alt_items"], len(alt))
+        peak["combined_items"] = max(peak["combined_items"], len(main) + len(alt))
+        peak["combined_payload_bytes"] = max(peak["combined_payload_bytes"], sum(map(len, main)) + sum(map(len, alt)))
+
+    if not script_verdict(lock, witness, observe=observe):
+        raise ValueError("zeta replay rejected its matching packet")
+    return {
+        "zeta_coefficients": coefficients,
+        "peak_stack": peak,
+        "lock_bytes": len(lock),
+        "lock_sha256": sha256(lock).hexdigest(),
+        "unlock_bytes": len(witness),
+        "unlock_sha256": sha256(witness).hexdigest(),
+        "quotient_absorb_bytes": len(builder.emit("sp1-core-zeta-state-with-passes", b"", int(passes))),
+        "local_cumulative_sum_bytes": len(builder.emit("sp1-core-check-local-sum", b"")),
+    }
+
+
+def replay_zeta(profile, chip_order, oracle, zeta_export, receipt, passes):
+    receipt_sha256 = _check_receipt_digest(oracle, receipt)
+    if receipt_sha256 != profile["receipt_sha256"]:
+        raise ValueError("zeta replay requires a pinned Core receipt")
+    packet, args = encode_zeta_export(profile, chip_order, oracle, zeta_export)
+    builder = ScriptBuilder(ZETA_SOURCE.read_text(), source_path=ZETA_SOURCE)
+    lock = emit_zeta(builder, args, passes)
+    result = measure_zeta(builder, lock, packet, args, passes)
+    changed = (*args[:-1], change_field(args[-1], 0))
+    local_sum_offset = PREFIX_PACKET_BYTES + PERMUTATION_FIELDS * 4
+    commitment_offset = len(packet) - 32
+    controls = {
+        "different_quotient_commitment": (lock, change_field(packet, commitment_offset)),
+        "different_expected_zeta": (emit_zeta(builder, changed, passes), packet),
+        "nonzero_local_cumulative_sum": (lock, change_field(packet, local_sum_offset)),
+        "short_packet": (lock, packet[:-1]),
+    }
+    rejected = {name: not script_verdict(code, push(data)) for name, (code, data) in controls.items()}
+    if not all(rejected.values()):
+        raise ValueError("a zeta regression control was accepted")
+    return {"receipt_sha256": receipt_sha256, "public_values_hex": args[0].hex(), "passes": passes,
+            **result, "rejected_controls": rejected}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quotient", action="store_true", help="replay through the quotient challenge")
+    stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--quotient", action="store_true", help="replay through the quotient challenge alpha")
+    stages.add_argument("--zeta", action="store_true", help="replay through zeta and check the local lookup sum")
     parser.add_argument("--shared-modulus", action="store_true", help="reuse the modulus in tail permutations")
     parser.add_argument("--pass", dest="passes", choices=tuple(PASS_FLAGS)[1:], action="append", default=[])
     parser.add_argument("--oracle", type=Path, help="fresh verified SDK export")
     parser.add_argument("--receipt", type=Path, help="Core receipt corresponding to the fresh export")
     args = parser.parse_args()
-    if (args.shared_modulus or args.passes) and not args.quotient:
-        parser.error("optimization passes require --quotient")
+    if (args.shared_modulus or args.passes) and not (args.quotient or args.zeta):
+        parser.error("optimization passes require --quotient or --zeta")
     if (args.oracle is None) != (args.receipt is None):
         parser.error("pass --oracle and --receipt together")
     profile = json.loads((FIXTURE / "profile.json").read_bytes())
-    oracle_dir = QUOTIENT if args.quotient else FIXTURE
+    oracle_dir = QUOTIENT if args.quotient or args.zeta else FIXTURE
     oracle = json.loads((args.oracle or oracle_dir / "host-oracle.json").read_bytes())
     receipt = (args.receipt or FIXTURE / "fibonacci.core").read_bytes()
     if args.receipt is None and sha256(receipt).hexdigest() != profile["receipt_sha256"]:
         raise ValueError("archived Core receipt SHA-256 mismatch")
-    if args.quotient:
+    if args.quotient or args.zeta:
         chip_order = json.loads((QUOTIENT / "chip-order.json").read_bytes())
-        passes = sum(PASS_FLAGS[name] for name in set(args.passes))
-        result = replay_quotient(profile, chip_order, oracle, receipt, shared_modulus=args.shared_modulus, passes=passes)
+        passes = sum(PASS_FLAGS[name] for name in set(args.passes)) | int(args.shared_modulus)
+        if args.zeta:
+            records = json.loads((ZETA / "host-zeta.json").read_bytes())
+            export = next((row for row in records.values() if row["receipt_sha256"] == oracle["receipt_sha256"]), None)
+            if export is None:
+                raise ValueError("zeta replay requires an archived native receipt")
+            if export["public_values_hex"] == INDEPENDENT_PUBLIC:
+                profile = {**profile, "public_values_hex": INDEPENDENT_PUBLIC, "receipt_sha256": export["receipt_sha256"]}
+            result = replay_zeta(profile, chip_order, oracle, export, receipt, passes)
+        else:
+            result = replay_quotient(profile, chip_order, oracle, receipt, passes=passes)
     else:
         result = replay(profile, oracle, receipt)
     print(json.dumps(result, indent=2))
