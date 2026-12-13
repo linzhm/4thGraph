@@ -1,0 +1,227 @@
+{
+  "baseline_commit": "54787c7",
+  "bsv_node_version": 101020300,
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "python_version": "3.12.14",
+  "openssl_version": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+  "acvp_commit": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+  "synthetic_profile": "raised",
+  "artifacts": {
+    "ML-DSA-44": {
+      "artifact_bytes": 11010,
+      "template_sha256": "677dc21d617ae933e2e5e93ac17ebc550bfeec2ad61f6325957527c10dfd2c62",
+      "operand_slots": 5121,
+      "key_header_bytes": 1372
+    },
+    "ML-DSA-65": {
+      "artifact_bytes": 11319,
+      "template_sha256": "5cc298e959be3cd87c3b17281195e6acf634cb053844875222df3a14ee251ac9",
+      "operand_slots": 9217,
+      "key_header_bytes": 2012
+    },
+    "ML-DSA-87": {
+      "artifact_bytes": 12207,
+      "template_sha256": "44c8f6a5aa9829bc65a019b74fe029d3bd1c739f3577914d99b658cdfc661ddb",
+      "operand_slots": 16385,
+      "key_header_bytes": 2652
+    }
+  },
+  "components": {
+    "payment_script_bytes": {
+      "ML-DSA-44": {
+        "decode_signature": 6007,
+        "sample_challenge": 25357,
+        "verify_equation": 121089,
+        "apply_hints": 11829,
+        "hash_mu": 10518,
+        "hash_challenge": 72763,
+        "authorization": 208,
+        "input_binding": 506,
+        "payment_lock": 249740
+      },
+      "ML-DSA-65": {
+        "decode_signature": 5547,
+        "sample_challenge": 26497,
+        "verify_equation": 169825,
+        "apply_hints": 13506,
+        "hash_mu": 10518,
+        "hash_challenge": 72763,
+        "authorization": 208,
+        "input_binding": 506,
+        "payment_lock": 301473
+      },
+      "ML-DSA-87": {
+        "decode_signature": 8312,
+        "sample_challenge": 27751,
+        "verify_equation": 248343,
+        "apply_hints": 17762,
+        "hash_mu": 10518,
+        "hash_challenge": 93512,
+        "authorization": 208,
+        "input_binding": 506,
+        "payment_lock": 409655
+      }
+    }
+  },
+  "templates": {
+    "pure-ml-dsa-44": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 504772,
+          "3x2": 507407,
+          "2x3": 754516
+        },
+        "extra_input_bytes": 2635,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 249744,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 499665,
+            "exit": 5340
+          },
+          "turnover": {
+            "funding": 499659,
+            "turnover": 504771,
+            "exit": 5340
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 505005,
+          "turnover": 1009770
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 750734,
+          "3x2": 876475,
+          "2x3": 1098084
+        },
+        "extra_input_bytes": 125741,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 347350,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 499663,
+            "exit": 5308
+          },
+          "turnover": {
+            "funding": 499660,
+            "turnover": 750820,
+            "exit": 5308
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 504971,
+          "turnover": 1255788
+        }
+      }
+    },
+    "pure-ml-dsa-65": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 610045,
+          "3x2": 613559,
+          "2x3": 911531
+        },
+        "extra_input_bytes": 3514,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 301486,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 603148,
+            "exit": 7118
+          },
+          "turnover": {
+            "funding": 603144,
+            "turnover": 610047,
+            "exit": 7118
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 610266,
+          "turnover": 1220309
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 998676,
+          "3x2": 1196595,
+          "2x3": 1469235
+        },
+        "extra_input_bytes": 197919,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 470559,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 603159,
+            "exit": 7086
+          },
+          "turnover": {
+            "funding": 603158,
+            "turnover": 999215,
+            "exit": 7086
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 610245,
+          "turnover": 1609459
+        }
+      }
+    },
+    "pure-ml-dsa-87": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 828986,
+          "3x2": 833830,
+          "2x3": 1238646
+        },
+        "extra_input_bytes": 4844,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 409660,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 819479,
+            "exit": 9754
+          },
+          "turnover": {
+            "funding": 819437,
+            "turnover": 829000,
+            "exit": 9754
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 829233,
+          "turnover": 1658191
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 1456370,
+          "3x2": 1775468,
+          "2x3": 2152979
+        },
+        "extra_input_bytes": 319098,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 696609,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 819455,
+            "exit": 9722
+          },
+          "turnover": {
+            "funding": 819481,
+            "turnover": 1456648,
+            "exit": 9722
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 829177,
+          "turnover": 2285851
+        }
+      }
+    }
+  }
+}

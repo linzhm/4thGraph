@@ -1,0 +1,227 @@
+{
+  "baseline_commit": "dfb209cc0baa322bd01eea45fa5a1e6769e6ef56",
+  "bsv_node_version": 101020300,
+  "chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "python_version": "3.12.14",
+  "openssl_version": "OpenSSL 3.5.7 9 Jun 2026 (Library: OpenSSL 3.5.7 9 Jun 2026)",
+  "acvp_commit": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+  "synthetic_profile": "raised",
+  "artifacts": {
+    "ML-DSA-44": {
+      "artifact_bytes": 10892,
+      "template_sha256": "e14516856b85b384ca9d1b79b914b6d0ba629f68d294cc7c5044c1cce96863b6",
+      "operand_slots": 5121,
+      "key_header_bytes": 1372
+    },
+    "ML-DSA-65": {
+      "artifact_bytes": 11142,
+      "template_sha256": "c0746178143813dc1ef43bebdf7d95d11efa695199bd1aabbe64e23630714baf",
+      "operand_slots": 9217,
+      "key_header_bytes": 2012
+    },
+    "ML-DSA-87": {
+      "artifact_bytes": 12000,
+      "template_sha256": "21287c1dbd2fdca79ce1be531368fdbaf131fcef4ff99f99d74a9133b6b9a50f",
+      "operand_slots": 16385,
+      "key_header_bytes": 2652
+    }
+  },
+  "components": {
+    "payment_script_bytes": {
+      "ML-DSA-44": {
+        "decode_signature": 4164,
+        "sample_challenge": 24928,
+        "verify_equation": 120320,
+        "apply_hints": 11829,
+        "hash_mu": 10518,
+        "hash_challenge": 72763,
+        "authorization": 126,
+        "input_binding": 457,
+        "payment_lock": 246568
+      },
+      "ML-DSA-65": {
+        "decode_signature": 3711,
+        "sample_challenge": 25958,
+        "verify_equation": 169056,
+        "apply_hints": 13506,
+        "hash_mu": 10518,
+        "hash_challenge": 72763,
+        "authorization": 126,
+        "input_binding": 457,
+        "payment_lock": 298198
+      },
+      "ML-DSA-87": {
+        "decode_signature": 4911,
+        "sample_challenge": 27091,
+        "verify_equation": 247574,
+        "apply_hints": 17762,
+        "hash_mu": 10518,
+        "hash_challenge": 93512,
+        "authorization": 126,
+        "input_binding": 457,
+        "payment_lock": 404694
+      }
+    }
+  },
+  "templates": {
+    "pure-ml-dsa-44": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 498428,
+          "3x2": 501063,
+          "2x3": 745000
+        },
+        "extra_input_bytes": 2635,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 246572,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 493322,
+            "exit": 5340
+          },
+          "turnover": {
+            "funding": 493314,
+            "turnover": 498427,
+            "exit": 5340
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 498662,
+          "turnover": 997081
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 743184,
+          "3x2": 868301,
+          "2x3": 1087396
+        },
+        "extra_input_bytes": 125117,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 344212,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 493320,
+            "exit": 5308
+          },
+          "turnover": {
+            "funding": 493317,
+            "turnover": 743230,
+            "exit": 5308
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 498628,
+          "turnover": 1241855
+        }
+      }
+    },
+    "pure-ml-dsa-65": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 603495,
+          "3x2": 607009,
+          "2x3": 901706
+        },
+        "extra_input_bytes": 3514,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 298211,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 596598,
+            "exit": 7118
+          },
+          "turnover": {
+            "funding": 596594,
+            "turnover": 603497,
+            "exit": 7118
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 603716,
+          "turnover": 1207209
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 990640,
+          "3x2": 1187870,
+          "2x3": 1457972
+        },
+        "extra_input_bytes": 197230,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 467332,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 596609,
+            "exit": 7086
+          },
+          "turnover": {
+            "funding": 596607,
+            "turnover": 991239,
+            "exit": 7086
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 603695,
+          "turnover": 1594932
+        }
+      }
+    },
+    "pure-ml-dsa-87": {
+      "41": {
+        "batch_bytes": {
+          "2x2": 819064,
+          "3x2": 823908,
+          "2x3": 1223763
+        },
+        "extra_input_bytes": 4844,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 404699,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 809557,
+            "exit": 9754
+          },
+          "turnover": {
+            "funding": 809515,
+            "turnover": 819078,
+            "exit": 9754
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 819311,
+          "turnover": 1638347
+        }
+      },
+      "61": {
+        "batch_bytes": {
+          "2x2": 1444686,
+          "3x2": 1762996,
+          "2x3": 2136412
+        },
+        "extra_input_bytes": 318310,
+        "extra_activation_pair_bytes": null,
+        "extra_output_bytes": 691726,
+        "lifecycle_bytes": {
+          "direct-exit": {
+            "funding": 809532,
+            "exit": 9722
+          },
+          "turnover": {
+            "funding": 809559,
+            "turnover": 1445028,
+            "exit": 9722
+          }
+        },
+        "lifecycle_total_bytes": {
+          "direct-exit": 819254,
+          "turnover": 2264309
+        }
+      }
+    }
+  }
+}

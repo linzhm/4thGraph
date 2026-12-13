@@ -67,7 +67,7 @@ Each candidate maps source assertions to their emitted checks and to the source 
 - **Workflow builds.** The build report describes the selected layout, transaction graph, and output Script. Use `--cpn-plan` to export the canonical transaction plan.
 - **Wallet project bundles.** A versioned bundle pairs the exact lock template and instruction listing with a WASM module, manifest, and executable fixtures. The manifest records template parameter slots and signing anchors where applicable. The bundle's verification run produces a test receipt.
 
-The wallet module uses actual prevouts and the selected named path through `recognize`, `prepare_spend`, and `assemble_unlock`. The host checks the request and signs when required. Final independent validation uses the completed transaction and its real parents.
+The wallet module uses actual prevouts and the selected named path through `recognize`, `prepare_spend`, and `build_script_sig`. The optional `build_script_pubkey` operation constructs an output's Script from approved parameters. The host checks the request and signs when required. Final independent validation uses the completed transaction and its real parents. [Project Script ABI](script-sig-abi.md)
 
 The functional profile identifies a supported family. A template version identifies the exact accepted bytes and witness layout. The candidate identifies one proposed spend. Keep approved versions available for earlier outputs and record the applicable digest algorithm, chain context, and `scriptCode` per path.
 

@@ -25,7 +25,8 @@ const (
 	fieldPacketBytes = 6 * limbBytes
 )
 
-var baseModulus, scalarModulus, templateConfig []byte
+var baseModulus, scalarModulus []byte
+var templateCfg abi.TemplateConfig
 
 func init() {
 	var spec struct {
@@ -43,11 +44,7 @@ func init() {
 	}
 	baseModulus = littleEndianModulus(spec.BaseModulus, limbBytes)
 	scalarModulus = littleEndianModulus(spec.ScalarModulus, scalarBytes)
-	var err error
-	templateConfig, err = json.Marshal(abi.TemplateConfig{Template: spec.Profile + "@" + spec.ID, Script: lock})
-	if err != nil {
-		panic(err)
-	}
+	templateCfg = abi.TemplateConfig{Template: spec.Profile + "@" + spec.ID, Script: lock}
 }
 
 func littleEndianModulus(encoded string, size int) []byte {
@@ -105,16 +102,16 @@ func (project) Prepare(r abi.Request) abi.Result {
 	return abi.Result{Status: "Prepared", Prepared: prepared}
 }
 
-func (project) Assemble(r abi.Request, _ *abi.Prepared) abi.Result {
+func (project) BuildScriptSig(r abi.Request, _ *abi.Prepared) abi.Result {
 	if len(r.Authorizations) != 1 || !validPacket(r.Authorizations[0]) {
 		return abi.Fail("InvalidWitnessEncoding", "expected one canonical BW6-761 proof packet")
 	}
 	witness := abi.Push(r.Authorizations[0])
-	return abi.Result{Status: "Assembled", Unlock: &witness}
+	return abi.Result{Status: "Built", ScriptSig: &witness}
 }
 
-//go:wasmexport build_lock
-func buildLock(length uint32) uint64 { return abi.BuildLock(templateConfig, length) }
+//go:wasmexport build_script_pubkey
+func buildScriptPubkey(length uint32) uint64 { return abi.BuildScriptPubkey(templateCfg, length) }
 
 //go:wasmexport recognize
 func recognize(length uint32) uint64 { return abi.Run(project{}, "recognize", length) }
@@ -122,7 +119,7 @@ func recognize(length uint32) uint64 { return abi.Run(project{}, "recognize", le
 //go:wasmexport prepare_spend
 func prepare(length uint32) uint64 { return abi.Run(project{}, "prepare_spend", length) }
 
-//go:wasmexport assemble_unlock
-func assemble(length uint32) uint64 { return abi.Run(project{}, "assemble_unlock", length) }
+//go:wasmexport build_script_sig
+func buildScriptSig(length uint32) uint64 { return abi.BuildScriptSig(project{}, length) }
 
 func main() {}

@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 import unittest
 
-from fips204 import _hints, _pack, _unpack
+from fourthgraph.wallet.ml_dsa.fips204 import _hints, _pack, _unpack
 from mldsa import test_only_vector
-from polynomial import DEGREE, MODULUS
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE, MODULUS
 from signature_script import (
     CHALLENGE_BYTES, GAMMA1, HINT_WEIGHT_LIMIT, RESPONSE_BITS, RESPONSE_COUNT,
     RESPONSE_NORM_LIMIT, RESPONSE_PACKED_BYTES, hint_decode_script,

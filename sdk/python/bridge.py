@@ -1,4 +1,4 @@
-"""Local JSON bridge for wallet SDKs that share the Script Lab reference code."""
+"""Local JSON bridge for wallet SDKs that share the Script Lab payment code."""
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
@@ -13,10 +13,11 @@ from fourthgraph.bsv.transaction import (  # noqa: E402
 )
 
 PROJECTS = frozenset(("p2pk-p2pkh-baseline", "p2pkh-sm2", "p2pkh-schnorr", "lamport-ots", "wots-plus", "ml-dsa"))
-WALLET_PROJECTS = PROJECTS | {"p2pkh-r1", "p2pkh-r1-deferred"}
+WALLET_PROJECTS = PROJECTS | {"p2pkh-r1", "p2pkh-r1-deferred", "p2pkh-p384"}
 SIGNATURE_FORMATS = {
     "p2pk-p2pkh-baseline": ("ecdsa-secp256k1", "der-low-s"),
     "p2pkh-r1": ("ecdsa-p256", "raw-rs"),
+    "p2pkh-p384": ("ecdsa-p384", "der"),
     "p2pkh-sm2": ("sm2", "raw-rs"),
     "p2pkh-schnorr": ("schnorr-secp256k1", "bip340"),
     "lamport-ots": ("lamport-ots", "raw"),
@@ -50,6 +51,9 @@ def boolean(options, name):
 def adapter_for(project):
     if project not in WALLET_PROJECTS:
         raise ValueError("unknown SDK project")
+    if project == "ml-dsa":
+        from fourthgraph.wallet.ml_dsa import adapter
+        return adapter
     root = ROOT / "projects" / project
     spec = spec_from_file_location("sdk_adapter", root / "reference/sdk_adapter.py")
     adapter = module_from_spec(spec)
@@ -100,7 +104,7 @@ def signing_options(project, options, default=0x41):
     compress = boolean(options, "compressOtda")
     if sighash & CHRONICLE and not chronicle_active:
         raise ValueError("Chronicle authorization requires an active spend context")
-    if compress and project not in ("p2pkh-sm2", "wots-plus", "p2pkh-r1", "lamport-ots", "p2pkh-schnorr"):
+    if compress and project not in ("p2pkh-sm2", "wots-plus", "p2pkh-r1", "p2pkh-p384", "lamport-ots", "p2pkh-schnorr", "ml-dsa"):
         raise ValueError("this SDK project does not support OTDA reconstruction")
     if compress and not chronicle_active:
         raise ValueError("functional unlocking requires an active spend context")
@@ -109,8 +113,8 @@ def signing_options(project, options, default=0x41):
             raise ValueError("signerIdentifier is only used for SM2 SignedData authorization")
         options["signerIdentifier"] = hex_bytes(options["signerIdentifier"])
 
-    if boolean(options, "signMessage") and project != "p2pkh-r1":
-        raise ValueError("signMessage is only used for P-256 devices that hash internally")
+    if boolean(options, "signMessage") and project not in ("p2pkh-r1", "p2pkh-p384"):
+        raise ValueError("signMessage is only used for P-256 and P-384 signers that hash internally")
     return sighash
 
 
@@ -161,16 +165,23 @@ def run_wallet(project, adapter, operation, options, message):
         return {"txid": funding.txid(), "vout": vout, "valueSats": str(previous.value),
                 "script": previous.script.hex()}
     if operation == "createLock":
-        key = "publicKey" in options
-        if key == ("ownerHash160" in options):
+        fields = {"publicKey", "ownerHash160", "ownerSha256"} & options.keys()
+        if len(fields) != 1:
             raise ValueError("provide either a public key or an owner hash")
+        field, = fields
+        key = field == "publicKey"
         profile = options.get("template")
+        if project == "p2pkh-p384" and profile is None and field == "ownerSha256":
+            profile = "v0.1.0"
+        expected_owner = "ownerSha256" if project == "p2pkh-p384" and profile == "v0.1.0" else "ownerHash160"
+        if not key and field != expected_owner:
+            raise ValueError(f"this SDK project uses {expected_owner} for the owner commitment")
         if not key and not hasattr(adapter, "lock_owner"):
             raise ValueError("this SDK project requires a full public key")
         args = (profile, sats(options["valueSats"])) if project == "p2pkh-r1-deferred" else (profile,)
         if key:
             return adapter.lock(hex_bytes(options["publicKey"]), *args).hex()
-        return adapter.lock_owner(hex_bytes(options["ownerHash160"]), *args).hex()
+        return adapter.lock_owner(hex_bytes(options[field]), *args).hex()
     if operation == "recognizeLock":
         key = hex_bytes(options["publicKey"]) if "publicKey" in options else None
         args = (sats(options["valueSats"]),) if project == "p2pkh-r1-deferred" else ()
@@ -187,12 +198,12 @@ def run_wallet(project, adapter, operation, options, message):
     if project == "p2pkh-r1-deferred":
         raise ValueError("use activate for a Deferred input")
     sighash = signing_options(project, options)
-    if sighash & 31 == SIGHASH_SINGLE and index >= len(tx.outputs):
+    if project != "p2pkh-p384" and sighash & 31 == SIGHASH_SINGLE and index >= len(tx.outputs):
         raise ValueError("wallet SINGLE requires a same-index output")
 
     algorithm, fmt = SIGNATURE_FORMATS[project]
     public_key = hex_bytes(options["publicKey"])
-    if project == "lamport-ots":
+    if project in ("lamport-ots", "ml-dsa"):
         algorithm = adapter.signing_algorithm(public_key)
     if "signerIdentifier" in options:
         fmt = "signed-data"

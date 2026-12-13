@@ -15,7 +15,7 @@ from fourthgraph.bsv import transaction as tx
 from fourthgraph.bsv.native_payments import p2pk_lock
 from fourthgraph.bsv.script import push
 from fourthgraph.bsv.spend_validation import validate_spend
-from fourthgraph.workflow.public_contract import ContractError, ProjectContract
+from fourthgraph.workflow.project_contract import ContractError, ProjectContract
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 

@@ -107,7 +107,7 @@ def same_replay_workload(baseline, candidate):
 
 def verify_replay_start(receipt, *, original=None, selected=None):
     row = verify_replay(receipt, original=original, selected=selected)
-    start = observed_start(receipt)
+    start = observed_start(receipt, require_synthetic=False)
     build = receipt["build"]
     row.update(start_id=start_id(start), start=start, compiler_version=build["compiler_version"],
                source_sha256=build["schedule_explanation"]["source_sha256"],

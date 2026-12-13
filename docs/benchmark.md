@@ -77,6 +77,172 @@ chain-gang revision. Both revisions must be installed directly from their
 commit so the runner can verify the package provenance. `--chain-only` and
 `--bench-only` provide diagnostic reports with an incomplete acceptance status.
 
+<a name="compare-builds-and-spends"></a>
+
+## Compare builds and spends
+
+`4thg compare` runs standard build requests and compares each named variant with
+`baseline`. It reads `4thgraph.compare-request/1` from a file or from stdin with
+`-`, and writes a `4thgraph.comparison/1` JSON report to stdout. Use `--output DIR`
+to keep each WASM bundle in a named subdirectory. Relative build paths resolve
+from the comparison request file's directory, or from the working directory
+when using stdin.
+For a build-only comparison, omit `spend`, `script_test` and the variant `options`, then run
+`4thg compare request.json` directly. Editors and Python tools can call
+`fourthgraph.benchmark.compare.compare(document, directory=...)`.
+
+This example compares literal and compressed OTDA witnesses for the same ML-DSA
+build. Run it from the repository root after installing the Wasmtime build
+dependency and the ML-DSA benchmark dependencies above. [Wasmtime dependency](../tools/requirements-linear-wasm.txt)
+
+```sh
+bash tools/verify_node.sh --profile raised -- \
+  4thg compare - --output workspace/ml-dsa-comparison <<'JSON'
+{
+  "schema": "4thgraph.compare-request/1",
+  "baseline": "literal",
+  "variants": {
+    "literal": {
+      "build": "projects/ml-dsa/build-request.json",
+      "options": {"compress_otda": false}
+    },
+    "compressed": {
+      "build": "projects/ml-dsa/build-request.json",
+      "options": {"compress_otda": true}
+    }
+  },
+  "spend": {
+    "project": "ml-dsa",
+    "shapes": [[2, 2]],
+    "engines": ["chain_gang", "bsv_node"],
+    "samples": 5,
+    "stack": true
+  }
+}
+JSON
+```
+
+The optional `spend` section uses the project benchmark adapter. Positions
+match by template, sighash and input/output shape. Each shape lists inputs
+first and outputs second, with `[[2, 2]]` as the default. `chain_gang` runs for
+every spend comparison. Include `bsv_node` to add node verification. `samples`
+requests timing repetitions, defaulting to zero. `stack` enables measurement
+of the first input, defaulting to false.
+
+The report's `variants` object records each named build and its measurements.
+`comparisons` is keyed by candidate and holds the deltas from `baseline`.
+Artifacts include raw Script, WASM, ABI, template and slot-table bytes when the
+build supplies them. Artifact comparisons report `delta_bytes` and
+`percent_change`. Scalar spend metrics use `delta` and `percent_change`,
+including complete serialized transaction size and sizes by input and output
+position. Deltas are candidate minus baseline, so a negative byte delta
+indicates a reduction.
+
+Spend fixtures share the same keys, amounts, input/output shape and sighash.
+Each variant builds and signs its own transactions, including new parent
+outpoints and signing digests when funding lock bytes change.
+
+Each engine rotates the order of variants within a case and reports its samples
+and median. Timings include the engine's Python adapter or RPC overhead. Stack
+measurements count data payload on the main and alternate stacks in the
+development evaluator. Use separate measurements for node memory and network
+admission policy.
+
+<a name="compare-script-vectors"></a>
+
+### Compare Script stack vectors
+
+Add `script_test` to compare `word` or `script-builder` builds against the
+same vectors. Each vector has an `id`, `inputs_hex` and `outputs_hex`. List
+stack items from bottom to top as raw hex strings. `""` represents one empty
+byte item and `[]` represents an empty stack. `expect` defaults to
+`"accepted"` and can be set to `"rejected"`. The runner wraps each compiled
+Script in a synthetic spend that checks the exact item count and bytes of the
+expected main stack. Use fragments without `OP_RETURN` so execution reaches
+the appended checks. A rejected outcome covers a failure in the fragment or
+in the appended checks.
+
+This example compares a literal 128-byte XOR mask with the same mask emitted
+by `bsv-push-constant`. Both entries XOR the all-zero input to the mask. The
+one-byte input exercises XOR's equal-width requirement. Keep the expected
+output in that rejection vector so a variant that produces the expected bytes
+reports an unexpected acceptance. Run from the repository root with `4thg`
+and the pinned chain-gang installed. [Chain-gang dependencies](../tools/requirements-chronicle.txt)
+
+```sh
+mkdir -p workspace/mask-compare
+cat > workspace/mask-compare/mask.fth <<'FORTH'
+REQUIRE BSV
+: mask-literal ( -- script )
+    bsv-empty bytes-hex 0000ffff 32 bytes-repeat bsv-push op-xor ;
+: mask-compact ( -- script )
+    bsv-empty bytes-hex 0000ffff 32 bytes-repeat bsv-push-constant op-xor ;
+FORTH
+
+python3 - <<'PY'
+from json import dumps
+from pathlib import Path
+
+directory = Path("workspace/mask-compare")
+for name in ("literal", "compact"):
+    build = {
+        "schema": "4thgraph.build-request/1",
+        "kind": "script-builder",
+        "source": "mask.fth",
+        "entry": f"mask-{name}",
+    }
+    (directory / f"{name}.json").write_text(dumps(build), encoding="utf-8")
+
+mask = "0000ffff" * 32
+request = {
+    "schema": "4thgraph.compare-request/1",
+    "baseline": "literal",
+    "variants": {"literal": {"build": "literal.json"}, "compact": {"build": "compact.json"}},
+    "script_test": {
+        "vectors": [
+            {"id": "zero-input", "inputs_hex": ["00" * 128], "outputs_hex": [mask]},
+            {"id": "short-input", "inputs_hex": ["00"], "outputs_hex": [mask], "expect": "rejected"},
+        ],
+    },
+}
+(directory / "compare.json").write_text(dumps(request), encoding="utf-8")
+PY
+
+4thg compare workspace/mask-compare/compare.json > workspace/mask-compare/report.json
+python3 - <<'PY'
+from json import loads
+from pathlib import Path
+
+report = loads(Path("workspace/mask-compare/report.json").read_text(encoding="utf-8"))
+script = report["comparisons"]["compact"]["artifacts"]["script"]
+print(report['status'], f"{script['baseline']['bytes']} -> {script['candidate']['bytes']} bytes",
+      f"({script['delta_bytes']:+d})")
+for name in ("literal", "compact"):
+    cases = report["variants"][name]["script_test"]["cases"]
+    print(name, *(cases[vector]["engines"]["chain_gang"]["status"]
+                  for vector in ("zero-input", "short-input")))
+PY
+```
+
+Expected output with `chain_gang`.
+
+```text
+passed 131 -> 16 bytes (-115)
+literal accepted rejected
+compact accepted rejected
+```
+
+`chain_gang` runs by default. To add BSV Node, set `script_test.engines` to
+`["chain_gang", "bsv_node"]` and run the comparison through
+`bash tools/verify_node.sh -- 4thg compare workspace/mask-compare/compare.json`.
+
+The report retains Script byte counts and SHA-256 hashes, and records each
+vector's expected result, case status and engine statuses under
+`variants.<name>.script_test.cases.<id>`. A mismatch or an engine error
+sets the report status to `failed` and gives the CLI a nonzero exit code.
+Engine errors are recorded separately from rejection. These are local
+Script checks against synthetic prevouts.
+
 ## Compare compiled CPN candidates
 
 From the checkout root, use a Python virtual environment to replay the Counter layouts from one fixed starting UTXO. [Counter fixture](../projects/proof-counter/docs/cpn-layout-comparison.md#fixed-starting-utxo)

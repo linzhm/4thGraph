@@ -78,6 +78,60 @@
 
 `"enumerate":"binding-combinations"` 依次尝试基线、单个替换和不同调用点的组合。每个调用点只选一个内核，最多接纳 32 个计划。每个组合先链接、实测花费，再参加排名。`max_payload_bytes` 用固定开发向量上的主栈与备用栈载荷观测值筛选，包含调用方的哨兵值。超过预算的候选仍记录花费回执和排除原因。重放会核对预算和排名。四种方案各通过 24 个正例和 24 个内容变更的拒绝用例，两套引擎也拒绝了畸形字段长度。
 
+<a name="compact-record-prefixes"></a>
+
+### 定宽记录前缀压缩
+
+`bsv-compact-record-prefixes ( script cell cell cell -- script )` 在构建期依次接收
+记录数、记录宽度和保留的前缀宽度。运行时要求主栈顶项恰好为 `记录数 × 记录宽度` 字节，
+按输入顺序拼接各记录的前缀并替换栈顶项。调用方的其他主栈项和备用栈均保留。
+构建期要求记录数为 1–16,384，记录宽度为正，前缀宽度为零至记录宽度，输入最多为
+750,000 字节。
+
+前缀宽度为零时返回空字节串，等于记录宽度时保留通过长度检查的原输入。其余情况下，
+记录数为奇数或前缀超过半条记录时使用直接切分。其他形状也尝试先用掩码清除舍弃的
+字节，再通过移位和位运算分组压紧。构建器选择较短的 Script，等长时选择直接切分。
+
+下面的例子从 192 条 52 字节记录中各保留前 3 字节。安装 `4thg` 和 `jq` 后，在仓库根目录运行。
+
+```sh
+mkdir -p workspace/record-prefix-comparison
+cat > workspace/record-prefix-comparison/records.fth <<'FORTH'
+REQUIRE BSV
+
+: slice-record-prefixes ( script cell cell cell -- script )
+    { code count width prefix | trim:script split:script restore:script -- }
+    bsv-empty prefix bsv-num op-split op-drop to trim
+    bsv-empty width bsv-num op-split op-swap trim bsv-cat-code op-toaltstack to split
+    bsv-empty op-fromaltstack op-swap op-cat to restore
+    code op-size count width * bsv-num op-numequalverify
+    count 1- 0 ?do split bsv-cat-code loop
+    trim bsv-cat-code
+    count 1- 0 ?do restore bsv-cat-code loop ;
+
+: split-records ( -- script )
+    bsv-empty 192 52 3 slice-record-prefixes ;
+
+: compact-records ( -- script )
+    bsv-empty 192 52 3 bsv-compact-record-prefixes ;
+FORTH
+
+for entry in split-records compact-records; do
+  4thg build workspace/record-prefix-comparison/records.fth --kind script-builder --entry "$entry" |
+    jq -r '"\(.entry) \(.artifact.script_bytes) B"'
+done
+```
+
+```text
+split-records 2109 B
+compact-records 224 B
+```
+
+上面是含精确长度检查的原始 Script 大小。两个入口均接收 9,984 字节，输出一个 576 字节项。
+构造 Script 向量时，可用从零开始的单字节记录索引填满每条 52 字节记录，期望输出按顺序重复
+每个索引字节三次。长度为 9,983 字节的输入应被拒绝。
+[用 `4thg compare` 运行原生 Script 向量](benchmark.zh-CN.md#compare-script-vectors)
+
 ## secp256k1 倍点窗口
 
 `doubling-window` 暴露第一轮倍点后的精确坐标，再执行独立的九轮窗口。每种绑定都检查栈底的 secp256k1 域模数。就近方案把模数复制到 `X Y Z` 下方，窗口结束后移除副本，保留调用方的栈。报告记录字段检查、搬运成本和链接后的内核范围。[Forth 调用方](../src/fourthgraph/benchmark/fixtures/doubling-window.fth) · [现有曲线内核](../src/fourthgraph/stdlib/secp256k1.fth)

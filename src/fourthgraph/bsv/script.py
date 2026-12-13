@@ -33,6 +33,16 @@ def number(n):
     return bytes([0x50+n]) if 1 <= n <= 16 else b'\x4f' if n == -1 else push(encode_num(n))
 
 
+def minimal_push(data):
+    """Push the exact bytes, using a small-integer opcode where equivalent."""
+    if len(data) == 1:
+        if 1 <= data[0] <= 16:
+            return number(data[0])
+        if data[0] == 0x81:
+            return number(-1)
+    return push(data)
+
+
 def token(t):
     if t.startswith('OP_'): return bytes([OPS[t]])
     if t.startswith('0x'): return push(bytes.fromhex(t[2:]))

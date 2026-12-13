@@ -1,7 +1,6 @@
-"""Complete ML-DSA-44 payments across Chronicle activation contexts."""
+"""Complete ML-DSA payments across Chronicle activation contexts."""
 
 from dataclasses import replace
-from hashlib import sha256
 from itertools import product
 import json
 import os
@@ -10,14 +9,19 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from fips204 import CHALLENGE_BYTES, GAMMA1, RESPONSE_BITS, RESPONSE_NORM_LIMIT, SIGNATURE_BYTES, _pack, _unpack
+from fourthgraph.wallet.ml_dsa.fips204 import (
+    CHALLENGE_BYTES, GAMMA1, ML_DSA_44, ML_DSA_65, ML_DSA_87, PARAMETER_SETS, RESPONSE_BITS, RESPONSE_NORM_LIMIT,
+    SIGNATURE_BYTES,
+    _pack, _unpack,
+)
 from mldsa import test_only_vector as make_test_vector
-from payment import authorization, sign_spend
-from script import _VerifierVersion, _historical_forth_lock, _historical_lock, locking_script
-from sdk_adapter import recognize
+from fourthgraph.wallet.ml_dsa.payment import authorization, sign_spend
+from fourthgraph.wallet.ml_dsa.payment_template import key_header, locking_script, read_payment_template
+from fourthgraph.wallet.ml_dsa.adapter import lock, recognize
 from signature_script import HINT_ROWS, HINT_WEIGHT_LIMIT, RESPONSE_COUNT, RESPONSE_PACKED_BYTES
-from polynomial import DEGREE
+from fourthgraph.wallet.ml_dsa.polynomial import DEGREE
 from fourthgraph.bsv.chain_gang import validate_at_heights
+from fourthgraph.bsv.script import asm, script_operations
 from fourthgraph.bsv.transaction import SIGHASH_TYPES, Input, Output, Transaction
 
 
@@ -47,7 +51,10 @@ class PaymentTests(unittest.TestCase):
     def setUpClass(cls):
         cls.openssl = os.environ.get('ML_DSA_OPENSSL', 'openssl')
         cls.public_key, _ = make_test_vector(TEST_SEED, bytes(32), openssl=cls.openssl)
-        funding = Transaction((Input(b'\x61' * 32, 0),), (Output(10_000, locking_script(cls.public_key)),))
+        bundle = os.environ.get('ML_DSA_TEST_PAYMENT_BUNDLE')
+        cls.template = read_payment_template(ML_DSA_44, Path(bundle) / 'ml-dsa-44.zlib') if bundle else None
+        cls.script = locking_script(cls.public_key, template=cls.template)
+        funding = Transaction((Input(b'\x61' * 32, 0),), (Output(10_000, cls.script),))
         other = Transaction((Input(b'\x42' * 32, 0),), (Output(1_000, b'\x51'),))
         cls.parents = other, funding
         cls.funding_raw = funding.serialize()
@@ -61,19 +68,59 @@ class PaymentTests(unittest.TestCase):
         inputs = tuple(Input(parent.txid_wire(), 0) for parent in self.parents)
         outputs = (Output(500, b'\x51'), Output(10_400, b'\x51')) if paired else (Output(10_900, b'\x51'),)
         tx = Transaction(inputs, outputs, version=version)
-        return sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer, sighash=flag)
+        return self.sign_fixture(tx, flag)
 
-    def check_spend(self, spend, expected, height, creation_heights):
+    def sign_fixture(self, tx, flag, *, compress_otda=True):
+        return sign_spend(tx, 1, self.funding_raw, self.public_key, self.signer,
+                          sighash=flag, compress_otda=compress_otda, template=self.template)
+
+    def check_spend(self, spend, expected, height, creation_heights, *, parents=None,
+                    rejection="Error evaluating the script"):
+        if parents is None:
+            parents = self.parents
         arguments = {'spend_height': height, 'activation_height': 3, 'utxo_heights': creation_heights}
         if expected:
-            validate_at_heights(spend, self.parents, **arguments)
+            validate_at_heights(spend, parents, **arguments)
         else:
-            with self.assertRaisesRegex(ValueError, 'Error evaluating the script'):
-                validate_at_heights(spend, self.parents, **arguments)
+            with self.assertRaisesRegex(ValueError, rejection):
+                validate_at_heights(spend, parents, **arguments)
         if executable := os.environ.get('ML_DSA_BSVS'):
-            self.check_lean(executable, spend, self.parents, expected, height, creation_heights)
+            self.check_lean(executable, spend, parents, expected, height, creation_heights)
         if cookie_path := os.environ.get('REGTEST_COOKIE'):
-            self.check_node(cookie_path, spend, self.parents, expected, height, creation_heights)
+            self.check_node(cookie_path, spend, parents, expected, height, creation_heights)
+
+    def test_larger_parameter_sets_bind_actual_spends(self):
+        for parameters in (ML_DSA_65, ML_DSA_87):
+            def vector(message):
+                return make_test_vector(TEST_SEED, message, openssl=self.openssl, parameters=parameters)
+
+            key, placeholder = vector(bytes(32))
+            profile = f'pure-{parameters.name.lower()}'
+            script = lock(key, profile)
+            self.assertEqual(recognize(script, key)['template'], profile)
+            self.assertEqual(recognize(script, None)['publicKey'], key.hex())
+            with self.assertRaisesRegex(ValueError, 'does not match'):
+                lock(key, 'pure-ml-dsa-44')
+            other = self.parents[0]
+            funding = Transaction((Input(b'\x61' * 32, 0),), (Output(10_000, script),))
+            parents = (other, funding)
+            inputs = tuple(Input(parent.txid_wire(), 0) for parent in parents)
+            modes = ((0x41, 1, 2, 1), (0x41, 2, 4, 3), (0x61, 2, 4, 3), (0x63, 2, 4, 3))
+            for flag, version, height, creation in modes:
+                with self.subTest(parameters=parameters.name, sighash=flag, version=version):
+                    # Input 1 has no same-index output in the SINGLE case.
+                    tx = Transaction(inputs, (Output(10_900, b'\x51'),), version=version)
+                    spend = sign_spend(tx, 1, funding.serialize(), key, lambda digest: vector(digest)[1], sighash=flag)
+                    auth = authorization(spend, 1, funding.outputs[0].value, flag)
+                    self.assertEqual(auth.companion, flag == 0x63)
+                    self.check_spend(spend, True, height, (creation,) * 2, parents=parents)
+                    self.check_spend(spend.with_script(1, auth.witness(placeholder)), False, height,
+                                     (creation,) * 2, parents=parents)
+                    self.check_spend(spend.with_script(1, auth.witness(self.signer(auth.checked_digest()))), False,
+                                     height, (creation,) * 2, parents=parents)
+                    if flag != 0x63:
+                        changed = replace(spend, outputs=(Output(10_899, b'\x51'),))
+                        self.check_spend(changed, False, height, (creation,) * 2, parents=parents)
 
     def check_lean(self, executable, spend, parents, expected, height, creation_heights):
         prevouts = []
@@ -101,7 +148,8 @@ class PaymentTests(unittest.TestCase):
         index = len(parents) - 1
         prevout = parents[index].outputs[spend.inputs[index].vout]
         creation = creation_heights[index]
-        flags = sum(1 << bit for bit in (1, 2, 3, 16, 18, 19))
+        # Include the relay policy's MINIMALDATA flag for version-one spends.
+        flags = sum(1 << bit for bit in (1, 2, 3, 6, 16, 18, 19))
         flags |= (1 << 20) if height >= 3 else 0
         flags |= (1 << 21) if creation >= 3 else 0
         request = dict(tx=spend.serialize().hex(), n=index, flags=flags, reportflags=True,
@@ -165,7 +213,28 @@ class PaymentTests(unittest.TestCase):
         signed = self.payment(0x41, 2, True)
         unsigned = signed.with_script(1, b'')
         with self.assertRaisesRegex(ValueError, 'invalid ML-DSA-44 signature'):
-            sign_spend(unsigned, 1, self.funding_raw, self.public_key, lambda digest: b'')
+            sign_spend(unsigned, 1, self.funding_raw, self.public_key, lambda digest: b'', template=self.template)
+
+    def test_same_lock_accepts_bip143_and_both_otda_witnesses(self):
+        inputs = tuple(Input(parent.txid_wire(), 0) for parent in self.parents)
+        outputs = (Output(10_900, self.script),)
+        for version in TRANSACTION_VERSIONS:
+            with self.subTest(version=version):
+                tx = Transaction(inputs, outputs, version=version)
+                bip143 = self.sign_fixture(tx, 0x41)
+                signed = self.sign_fixture(tx, 0x61)
+                literal = self.sign_fixture(tx, 0x61, compress_otda=False)
+                self.assertNotEqual(bip143.inputs[1].script, literal.inputs[1].script)
+                if version == 1:
+                    self.assertEqual(signed, literal)
+                else:
+                    self.assertIn(asm("OP_CAT"), script_operations(signed.inputs[1].script))
+                    self.assertLess(len(signed.serialize()), len(literal.serialize()))
+                rejection = "Unlock script must be push-only" if version == 2 else "Error evaluating the script"
+                self.check_spend(signed, False, 2, (1, 1), rejection=rejection)
+                self.check_spend(signed, True, 3, (1, 1))
+                for spend in (bip143, signed, literal):
+                    self.check_spend(spend, True, 4, (1, 3))
 
     def test_signature_boundaries_in_complete_payments(self):
         response_end = CHALLENGE_BYTES + RESPONSE_PACKED_BYTES
@@ -196,45 +265,21 @@ class PaymentTests(unittest.TestCase):
                     candidate = spend.with_script(1, auth.witness(malformed))
                     self.check_spend(candidate, False, height, creation)
 
-    def test_historical_locks_remain_recognizable_and_spendable(self):
-        earlier = (
-            (_historical_lock(self.public_key, compact=False),
-             '3905094cfb41cad09a939cfe8c8264400faf264a6db0cb30851c7dbdefd93295'),
-            (_historical_lock(self.public_key, compact=True),
-             '899fc5fd435d593e37fe00af3c834d814d57af4abcd63bf632d0e7870c7fc77f'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V02),
-             'f579d4c51555f5e5b7820250af52c091112827b8ae9daa2c6500b37fa3832a2e'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V03),
-             '1be9cf198ad5fdb4ac6355ad6826b1eaca4390180f2d5b4d76510db34b2a4a8c'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V04),
-             '5ce650cd40ac69c56016541b107328ff45e03d1bfbd9053ae499ecf5d9721799'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V05),
-             '4d88ce30f46434e769bbd4ace945758079e881800f999c1b56e263706789bbce'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V06),
-             '9a27ff151a0f078aa50d15597067a07aade2a61265b3b34cad86362b3b62beac'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V07),
-             '45bb991c7cb90c80e8ce91ba2d58f8569a89dadd068107e14a058b55c1c43547'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V08),
-             '7be7166abb197839427b20ba9115a63f4432cc581caff5d527d638abea6ada58'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V09),
-             'b31c775465ff2767848e7ced89784f64d36d3146f4c66e3952c06d72bf491f59'),
-            (_historical_forth_lock(self.public_key, version=_VerifierVersion.V10),
-             '2588e18265ec05730b7b72db4eb73c426fde9112719fccb161ffa765ed465af9'),
-        )
-        for previous_lock, fingerprint in earlier:
-            self.assertEqual(sha256(previous_lock).hexdigest(), fingerprint)
-            self.assertLess(len(locking_script(self.public_key)), len(previous_lock))
-            self.assertEqual(recognize(previous_lock, self.public_key), {'template': 'pure-ml-dsa-44'})
-            funding = replace(self.parents[1], outputs=(Output(10_000, previous_lock),))
-            parents = self.parents[0], funding
-            inputs = tuple(Input(parent.txid_wire(), 0) for parent in parents)
-            tx = Transaction(inputs, (Output(10_900, b'\x51'),), version=2)
-            for flag in (0x41, 0x61, 0x63):
-                with self.subTest(previous_lock_bytes=len(previous_lock), sighash=hex(flag)):
-                    spend = sign_spend(tx, 1, funding.serialize(), self.public_key, self.signer, sighash=flag)
-                    validate_at_heights(spend, parents, spend_height=4, activation_height=3, utxo_heights=(1, 3))
-                    if cookie_path := os.environ.get('REGTEST_COOKIE'):
-                        self.check_node(cookie_path, spend, parents, True, 4, (1, 3))
+    def test_embedded_key_must_match_executable_lock_before_signing(self):
+        def unexpected_signer(_):
+            self.fail("a mismatched lock reached the external signer")
+
+        for parameters in PARAMETER_SETS:
+            with self.subTest(parameters=parameters.name):
+                key, _ = make_test_vector(TEST_SEED, bytes(32), openssl=self.openssl, parameters=parameters)
+                other_key = bytes((key[0] ^ 1,)) + key[1:]
+                mismatched = key_header(key) + locking_script(other_key)[len(key_header(other_key)):]
+                self.assertIsNone(recognize(mismatched, None))
+                self.assertIsNone(recognize(mismatched, key))
+                funding = replace(self.parents[1], outputs=(Output(10_000, mismatched),))
+                unsigned = Transaction((Input(funding.txid_wire(), 0),), (Output(9_900, b"\x51"),))
+                with self.assertRaisesRegex(ValueError, "canonical template"):
+                    sign_spend(unsigned, 0, funding.serialize(), key, unexpected_signer)
 
     def test_unrecognized_lock_is_rejected_before_signing(self):
         funding = replace(self.parents[1], outputs=(Output(10_000, b'\x51'),))

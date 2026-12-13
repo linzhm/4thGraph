@@ -1,0 +1,11 @@
+{
+  "version": "0.24.0",
+  "previous": "0.23.0",
+  "artifacts": ["templates/ml-dsa-44.zlib", "templates/ml-dsa-65.zlib", "templates/ml-dsa-87.zlib"],
+  "fixtures": [],
+  "evidence": ["measurements.json", "funded.json"],
+  "payment_profiles": ["pure-ml-dsa-44", "pure-ml-dsa-65", "pure-ml-dsa-87"],
+  "integration": "docs/sdk.en.md",
+  "build": "4thg build --request projects/ml-dsa/build-request.json --output workspace/ml-dsa-bundle",
+  "verify": "REGTEST_CHRONICLE_HEIGHT=3 bash tools/verify_node.sh --profile raised -- python -m unittest discover -s projects/ml-dsa/reference"
+}

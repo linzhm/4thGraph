@@ -346,7 +346,7 @@ def write_project_manifest(bundle, descriptor):
     manifest = {
         "abi": PROJECT_ABI, "profile": descriptor["profile"], "template_version": descriptor["template_id"],
         "script_era": descriptor["script_era"], "vk_sha256": digest(canonical(descriptor["verification_key"])),
-        "parameters": [], "optional_exports": ["build_lock"],
+        "parameters": [], "optional_exports": ["build_script_pubkey"],
         "paths": {"verify": {"mode": 0x41, "script_code_offset": 0, "signatures": 0,
                              "authorizations": ["groth16-proof-packet"]}},
         **artifacts,
@@ -354,8 +354,8 @@ def write_project_manifest(bundle, descriptor):
     (bundle / "manifest.json").write_bytes(canonical(manifest))
 
 
-def build(spec, output, *, optimize=True, script_only=False, abi_v1=False, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER):
-    if abi_v1 and (script_only or not isinstance(spec, dict) or spec.get("profile") != RESIDUE_PROFILE):
+def build(spec, output, *, optimize=True, script_only=False, project_abi=False, layout=BASE_LAYOUT, final_power=BASE_FINAL_POWER):
+    if project_abi and (script_only or not isinstance(spec, dict) or spec.get("profile") != RESIDUE_PROFILE):
         raise ValueError("the project ABI requires the single-input residue profile and a WASM reactor")
     extra_artifacts = {}
     lock, descriptor, formulas = compile_template(
@@ -374,7 +374,7 @@ def build(spec, output, *, optimize=True, script_only=False, abi_v1=False, layou
             (scratch / name).write_bytes(artifact)
         if not script_only:
             source = {RUNTIME_PROFILE: "runtime/main.go", RESIDUE_PROFILE: "residue/main.go"}.get(spec["profile"], "main.go")
-            if abi_v1:
+            if project_abi:
                 source = "residue-v1/main.go"
             (scratch / "main.go").write_bytes((PROJECT / "contract" / source).read_bytes())
             env = dict(os.environ, GOOS="wasip1", GOARCH="wasm", CGO_ENABLED="0", GOTOOLCHAIN="local",
@@ -388,7 +388,7 @@ def build(spec, output, *, optimize=True, script_only=False, abi_v1=False, layou
         for name in ("template.script", "descriptor.json", "verifier.wasm", *extra_artifacts):
             if (scratch / name).exists():
                 (scratch / name).rename(bundle / name)
-        if abi_v1:
+        if project_abi:
             write_project_manifest(bundle, descriptor)
         bundle.rename(output)
     return {
@@ -412,10 +412,10 @@ def main():
     parser.add_argument("--final-power", choices=FINAL_POWERS, default=BASE_FINAL_POWER)
     packaging = parser.add_mutually_exclusive_group()
     packaging.add_argument("--script-only", action="store_true")
-    packaging.add_argument("--abi-v1", action="store_true", help="package the residue profile using the project contract ABI")
+    packaging.add_argument("--project-abi", action="store_true", help="package the residue profile using the project contract ABI")
     args = parser.parse_args()
     print(json.dumps(build(json.loads(args.spec.read_bytes()), args.output, optimize=not args.baseline,
-                           script_only=args.script_only, abi_v1=args.abi_v1, layout=args.layout,
+                           script_only=args.script_only, project_abi=args.project_abi, layout=args.layout,
                            final_power=args.final_power), sort_keys=True))
 
 

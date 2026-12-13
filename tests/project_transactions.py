@@ -28,7 +28,7 @@ PAYMENT_TEMPLATES = {
     "p2pkh-sm2": ("v1.2.0",),
     "lamport-ots": ("committed-key-forth-compact",),
     "wots-plus": ("cached-steps-reconstructed",),
-    "ml-dsa": ("pure-ml-dsa-44",),
+    "ml-dsa": ("pure-ml-dsa-44", "pure-ml-dsa-65", "pure-ml-dsa-87"),
 }
 PROJECTS = (*PAYMENT_TEMPLATES, "pels-counter", "workflow-examples", "proof-counter")
 BIP143_ALL = 0x41
