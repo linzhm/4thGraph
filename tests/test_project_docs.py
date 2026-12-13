@@ -121,6 +121,29 @@ class ProjectDocsTests(unittest.TestCase):
             self.assertIn("required property", invalid.stderr)
             self.assertEqual(english.read_text(encoding="utf-8"), first + "\nDrift.\n")
 
+    def test_empty_catalog_is_unreleased_and_rejects_ambiguous_catalogs(self):
+        from yaml import safe_dump
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout_fixture(root)
+            project = root / "projects/example"
+            (project / "versions").mkdir(parents=True)
+            (project / "manifest.yaml").write_text(safe_dump(MANIFEST, allow_unicode=True), encoding="utf-8")
+            index = project / "versions/index.json"
+            index.write_text(json.dumps({"schema_version": 1, "current": None, "versions": []}))
+            result = run(root, TOOL, "example", "--write")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("# Example\n", (project / "README.md").read_text())
+            self.assertEqual(run(root, TOOL, "example", "--check").returncode, 0)
+            for invalid in ({"schema_version": True, "current": None, "versions": []},
+                            {"schema_version": 1, "current": None, "versions": ["1.0.0"]},
+                            {"schema_version": 1, "current": None, "versions": [], "next": "1.0.0"}):
+                index.write_text(json.dumps(invalid))
+                result = run(root, TOOL, "example", "--check")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("needs a current version", result.stderr)
+
     def test_checked_in_readmes_match_manifest_outputs(self):
         for project in project_directories(ROOT):
             with self.subTest(project=project.name):

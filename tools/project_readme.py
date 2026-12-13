@@ -37,8 +37,11 @@ def load(path):
 def readme_context(project, manifest):
     data = {"manifest": manifest.name}
     index = project / "versions" / "index.json"
-    if index.is_file():
-        version = load(index).get("current")
+    catalog = load(index) if index.is_file() else None
+    empty_catalog = {"schema_version": 1, "current": None, "versions": []}
+    is_empty_catalog = (catalog == empty_catalog and type(catalog.get("schema_version")) is int)
+    if catalog is not None and not is_empty_catalog:
+        version = catalog.get("current")
         if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
             raise ValueError(f"{index.relative_to(ROOT)} needs a current version in X.Y.Z format")
         release = Path("versions") / f"v{version}"
