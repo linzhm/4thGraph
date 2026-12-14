@@ -111,6 +111,27 @@ deployment domain, terminal, round, Lease outpoint, SHA-256 of the full
 serialized Lease output and share outpoint. No receipt enters this
 derivation. The CLI separately restricts the fixture snapshot.
 
+The [v10 relation vectors](../reference/fixtures/claim-v10/) use the two JSON
+lines as expected public bytes, excluding the final LF. Encode ASCII JSON
+with sorted keys, no whitespace, lowercase hex and integer credits.
+Outpoints are [display txid, integer vout]. Hash the complete serialized
+TxOut once with SHA-256, including value, CompactSize and lock. Bind the
+configured root and domain, exact ASCII terminal including the dot, round,
+actual input 0 outpoint and output hash. Derive initial_credits at SETTLE
+(52,500) and endpoint_credits at that Lease (52,500) or after the authorized
+TRANSFER (105,000). These are term lengths. Neither supplies a chain clock.
+
+The witness is history.hex.gz (one raw hex transaction per line after
+decompression). In one-based order use root 1, m through money 2–6,
+money. OPEN/SETTLE 7–8, g/o/d 9–11 and moneygod. OPEN/SETTLE 12–13.
+Stop there for issued.json or include TRANSFER 14 for transferred.json.
+Use the original input witnesses and compiled fixture rules. claim.hex.gz
+supplies the final consumer context separately. The earlier consumer is a
+reconstructed candidate. Accept only byte equality with the replay projection
+and the consumer bindings above. The [vector test](../reference/check_claim_statement.py)
+checks lineage only. CLAIM authorization, chain inclusion, unspentness and
+expiry require separate checks.
+
 Both CLAIM Scripts pass on a copied lock with a disconnected parent.
 The derived outpoint rejects that copy. Substituting it in the transcript
 breaks the predecessor edge instead. A transcript ending before TRANSFER

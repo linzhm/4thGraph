@@ -189,6 +189,7 @@ def check(directory):
           history, "share input differs")
     fails(wrong_index, history, "Lease input differs")
     (directory/"history.hex").write_text("".join(t.serialize().hex()+"\n" for t in history))
+    (directory/"claim.hex").write_text(signed.serialize().hex()+"\n")
     apply(signed,funds)
     fresh = sponsor(signed, 0)
     duplicate = authorize(candidate(signed, sale, fresh, buyer[2]), signed, buyer)

@@ -1,4 +1,5 @@
 """Uncompressed, fixture-only v10 relation. No chain, heights, or pinned Lease IDs."""
+import json
 from hashlib import sha256
 from pathlib import Path
 
@@ -23,6 +24,10 @@ def read_history(file):
     # Same raw hex lines as path-open, with no new witness or attestation format.
     with file.open("rb") as stream:
         data = stream.read(8388609)
+    return parse_history(data)
+
+
+def parse_history(data):
     if len(data) > 8388608 or data.count(b"\n") > 64:
         raise ValueError("oversized fixture history")
     rows = []
@@ -48,6 +53,7 @@ def verify_lineage(claim, rows, policies, path):
     parent, vout, prefix = root, 0, ""
     heads = {}
     sale = None
+    initial = None
     for raw in rows[1:]:
         point = raw.inputs[0].outpoint()
         if point == tx.Input(parent.txid_wire(), vout).outpoint() and len(prefix) < len(CHILD):
@@ -63,6 +69,8 @@ def verify_lineage(claim, rows, policies, path):
         for name, (role, previous) in heads.items():
             if point == tx.Input(previous.txid_wire(), 0).outpoint():
                 next_role = replay(policies[name], role, previous, raw)
+                if name == TARGET and role == "opened":
+                    initial = lease_state(policies[name], raw.outputs[0]).credits
                 if name == CHILD and next_role == "opened":
                     sale = raw
                 heads[name] = (next_role, raw)
@@ -70,7 +78,7 @@ def verify_lineage(claim, rows, policies, path):
         else:
             raise ValueError("disconnected source outpoint")
 
-    if sale is None or any(heads.get(k, (None,))[0] != "lease" for k in (TARGET, CHILD)):
+    if initial is None or sale is None or any(heads.get(k, (None,))[0] != "lease" for k in (TARGET, CHILD)):
         raise ValueError("incomplete terminal histories")
     lease = heads[TARGET][1]
     if len(claim.inputs) != 3 or claim.inputs[0].outpoint() != tx.Input(lease.txid_wire(), 0).outpoint():
@@ -86,4 +94,13 @@ def verify_lineage(claim, rows, policies, path):
         raise ValueError("CLAIM changed rooted state")
     return dict(root=[root.txid(), 0], domain=domain.hex(), terminal=terminal.decode(), round=origin.hex(),
                 lease=[lease.txid(), 0], lease_output_sha256=sha256(output.serialize()).hexdigest(),
+                initial_credits=initial, endpoint_credits=state.credits,
                 share=[sale.txid(), 7], transactions=len(rows))
+
+
+def statement(replay_result):
+    """Canonical fixture bytes derived after replay. No attestation or proof."""
+    fields = ("root", "domain", "terminal", "round", "lease", "lease_output_sha256",
+              "initial_credits", "endpoint_credits")
+    return json.dumps({key: replay_result[key] for key in fields}, sort_keys=True,
+                      separators=(",", ":"), ensure_ascii=True).encode("ascii")

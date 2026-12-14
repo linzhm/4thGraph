@@ -43,6 +43,10 @@ Lease 承诺 Zone 根。即使不信任发送记录的服务，读取方也能�
 
 [未压缩关系检查](../reference/claim_lineage.py) 在宿主上重放 14 笔原始交易。它从本地选定的 v10 根和代码出发，核对 8 次扩展、两组 OPEN 与 SETTLE、一次 TRANSFER。重放按真实输入定位前驱，重构输出并执行对应 Script。它将推导出的 Lease:0 和分润:7 分别与 CLAIM 的输入 0 和 1 比较，并核对原样续出的 Lease。输出的根出点、部署域、规范终止名、轮次、Lease 出点、完整序列化 Lease 输出的 SHA-256 和分润出点是可核对的关系结果，没有独立证明效力。历史收据不参与推导。CLI 另做固定测试快照限制。
 
+[v10 关系向量](../reference/fixtures/claim-v10/) 的两个 JSON 文件去掉末尾换行后即预期公开字节。ASCII JSON 键排序、无空白，十六进制小写，出点用 [显示顺序 txid, 整数 vout]。对含金额、CompactSize 和全锁的序列化 TxOut 做一次 SHA-256。绑定配置根出点、部署域、含句点的规范名、轮次、实际输入 0 的出点和状态哈希。首次 SETTLE 得到 initial_credits 52,500，endpoint_credits 在首次交割时为 52,500，授权转让后为 105,000。两者是区块额度，无法提供链时。
+
+见证 history.hex.gz 解压后每行一笔原始十六进制交易。按一开始计数，根为第 1 笔，m 到 money 为 2–6，money. 开拍和交割为 7–8，g/o/d 为 9–11，moneygod. 开拍和交割为 12–13。issued.json 取前 13 笔，transferred.json 另含第 14 笔 TRANSFER。使用原输入见证和已编译的夹具规则。claim.hex.gz 单列最终消费上下文，早期消费候选由测试重构。要求公开字节与回放投影完全相同且满足上述输入输出绑定。[向量测试](../reference/check_claim_statement.py) 只验历史关系，领取授权、收录、未花费和有效期另验。
+
 反例中把完整真锁复制到无关前驱的交易，再按复制品生成领取交易。两份 CLAIM Script 单独执行都通过。真实历史导出的出点与复制品不符，同时替换历史末端也因前驱断开而失败。截断转让记录时旧 Lease 仍是那段历史的合法末端，说明来源与当前可花费性必须分开核验。
 
 已有 [YNSDIR08](../resolver/fourthgraph/lineage_snark/recursive_bid/src/direct_namespace_fixed_delivery.rs) 使用另一套固定交付策略，20 个区块额度，首次 SETTLE 后封存。它没有 v10 具名路径和转让后继关系。最小缺口是该关系的可验证延续，以及在分润锁中把经验证的公开输入同实际 Lease 输入、对应状态和目标身份相等绑定。当前未接入压缩证明，不能用宿主重放结果替代合约验证。
