@@ -21,6 +21,7 @@ def _commitment(policy, pair):
     state, quote, gate = _pair_state(pair, policy)
     lease = _lease_output(policy, state[1:85])
     return lease, gate, {
+        "round_id": state[1:33].hex(), "table_sha256": state[97:129].hex(),
         "winner": state[33:53].hex(), "quote_sats": quote,
         "lease_output_sha256": sha256(lease.serialize()).hexdigest(),
     }
@@ -35,8 +36,8 @@ def preview_open(policy, *args, **kwargs):
 
 def preview_step(policy, previous_raw, *, action, assumed, claim_blocks, **construction):
     """Evaluate next-block inclusion only. Return no transaction or signing material."""
-    if action not in ("bid", "settle"):
-        raise ValueError("expected bid or settle")
+    if action not in ("bid", "settle", "observe"):
+        raise ValueError("expected bid, settle or observe")
     if type(claim_blocks) is not int or claim_blocks < 1:
         raise ValueError("explicit positive claim duration required")
     report = {"scope": "offline_model", "enforced": False, "action": action}
@@ -55,16 +56,24 @@ def preview_step(policy, previous_raw, *, action, assumed, claim_blocks, **const
     report.update(binding, next_height=next_height, first_claim=first_claim,
                   reopen=reopen, fixed_gate=gate)
     if next_height >= reopen:
-        return dict(report, phase="reopened", outcome=(
-            "economics_unresolved" if action == "bid" else "claim_expired"))
-    bidding = next_height < first_claim
-    report["phase"] = "bidding" if bidding else "exclusive_claim"
-    if bidding != (action == "bid"):
+        phase = "reopened"
+    elif next_height < first_claim:
+        phase = "bidding"
+    else:
+        phase = "exclusive_claim"
+    report.update(phase=phase, pair_txid=assumed.txid)
+    if action == "observe":
+        return dict(report, outcome="unchanged")
+    if action == "settle" and phase == "reopened":
+        return dict(report, outcome="claim_expired")
+    if (action == "settle") != (phase == "exclusive_claim"):
         return dict(report, outcome="outside_phase")
 
-    if bidding:
+    if action == "bid":
+        # Expiry leaves the pair intact. The ordinary builder checks its committed table.
         bid = prepare_bid(policy, previous_raw, **construction)
         report["successor"] = _commitment(policy, bid.transaction)[2]
+        report["unsigned_bid_sha256"] = sha256(bid.transaction.serialize()).hexdigest()
         # A prepared transaction never advances H. Re-evaluate from its actual confirmation.
     else:
         settlement = prepare_settle(policy, previous_raw, **construction)

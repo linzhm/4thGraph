@@ -23,20 +23,33 @@ the existing domain. This proposal does not repurpose that constant.
 | B ≤ H | No same-block successor | Unavailable |
 | H+1 through H+3 | Spend both outputs and create the next pair. Confirmation gives the new H | Reject |
 | H+4 through H+3+C | Reject even a correctly funded raise | Deliver exactly the committed Lease |
-| H+4+C onward if still live | Reopen bidding, economics pending | Reject expired delivery |
+| H+4+C onward if still live | Same-round BID under the existing increase and payout rules | Reject expired delivery |
 
 No CLOSE transaction or second winner action occurs. A successful SETTLE
 consumes the pair permanently. A BID confirmed at H+3 moves first delivery
 to H+7. Inclusion decides eligibility even when a transaction was built
 earlier. Reorganisation requires rechecking ancestry, height and spends.
 
-**Reopening is unresolved.** Continuing the existing price and round would
-retain participant weights and the existing increase and refund rules.
-A new round requires a defined starting price, round identifier, treatment
-of paid amounts, reserve, refunds and weights, and authority to reset.
-Neither has approval. The model reports `economics_unresolved` and emits
-no reopened transaction. C has no default. The long example 4320 is test
-data only. A missing fee payer can let the claim expire.
+**Expiry keeps the same round.** At H+4+C the old delivery right expires.
+There is no transaction, refund, automatic payment or reset. The original pair
+remains live with its round, leader, price, Zone, participant weights and
+committed table. The same state persists indefinitely without another BID.
+The model exposes this as `observe`, which invokes neither spend builder.
+C has no default. The long example 4320 is test data only.
+
+The next qualified BID spends the original pair through the ordinary
+direct-pay path. No second OPEN or new Free is involved. For example,
+raising 67,200 to 71,400 sat reimburses the old leader 67,200 sat. Of the
+4,200 sat increase, the six prefix outputs each pay 66 sat and the remaining
+3,804 sat follows the existing weights. In the one-opener fixture that
+entire reward goes to the opener. The 22,000 sat pair and funding fee
+are accounted for separately. The new committed table is used only after
+confirmation. A stale table, underbid or unacceptable fee fails construction.
+
+If H=200 and C=4320, delivery is exclusive through 4523. From 4524 onward
+the same round accepts bids. If a BID confirms at 4624, new bids may
+confirm at 4625–4627 and the new winner can receive delivery from 4628.
+The expired delivery stays unavailable even before the next BID confirms.
 
 ## Construction and authorization
 
@@ -86,22 +99,25 @@ this. The UTXO check must also apply to the exact pair in the evaluating chain.
 From projects/namespace/reference with cached dependencies, run
 
 ```sh
-uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 \\
-  python -m unittest -v test_direct_claim_model
+PYTHONPATH=.:../../../src GOPROXY=off GOTOOLCHAIN=local uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 \\
+  python -m unittest -v test_direct_claim_model test_direct_fixed_wasm
 ```
 
 Tests compile the existing 4thGraph source and exercise unsigned
 prepare_open, prepare_bid and prepare_settle. AssumedPair contains synthetic
 facts only. Missing or inconsistent pair facts return insufficient_evidence.
 Unsigned template equality says nothing about confirmation, authorization,
-freshness or consensus. No WASM, node or network validation is claimed.
+freshness or consensus. The WASM test compares the ordinary unsigned BID and successor table with
+the reopened model using the public fixture. WASM receives no trusted
+height. No node or network validation is claimed.
 
 ## 中文摘要
 
 最新有效 OPEN 或 BID 在 H 确认后，H+1 至 H+3 可加价。新 BID 确认时才重置 H。
 H+4 至 H+3+C 只允许交付预先绑定的赢家 Lease，禁止加价。无需 CLOSE 或赢家再次确认，
-提交者须自行取得费用输入授权。未交付时 H+4+C 重开，旧领取权失效。延续原价与权重，
-或另开轮次并处理既付金额、退款和准备金，仍须决定。C 独立配置，4320 仅为测试值。
+提交者须自行取得费用输入授权。未交付时 H+4+C 同轮续拍，旧领取权失效。
+到期本身无交易、无退款。原输出对、报价、权重和付款表保持不变。下一笔合格 BID
+按原规则补偿旧报价并分配增量，确认后重新计时。C 独立配置，4320 仅为测试值。
 
 现有脚本无法按实际入块高度与前序确认高度之差同时执行上下界。离线模型只比较构造模板，
 不提供交易授权。上线前首先需要两个消费分支均可强制执行的可信相对块龄区间判断。

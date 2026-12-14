@@ -1,11 +1,13 @@
 """4thGraph WASM auction witnesses against the public transaction fixture."""
 from dataclasses import replace
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from build_direct_fixed import build
+from namespace_project.direct_claim_model import AssumedPair, preview_step
 from namespace_project.direct_fixed_bid import tx
 from namespace_project.direct_fixed_delivery import free_output, prepare_open, prepare_settle
 from namespace_project.direct_fixed_source import compile_source
@@ -135,6 +137,20 @@ class DirectAuctionWasmTest(unittest.TestCase):
             request = self.request(index)
             prepared = self.adapter.prepare(request, self.parent, self.funding, self.candidate, index)
             self.assertEqual(self.adapter.witness(request, prepared), self.actual.inputs[index].script)
+
+    def test_reopened_model_matches_ordinary_wasm_bid(self):
+        # Synthetic phase, existing public transaction bytes. WASM checks only the template.
+        h, duration = 200, 4320
+        previous, funding = self.parent.serialize(), self.funding.serialize()
+        vout = self.actual.inputs[2].vout
+        result = preview_step(self.policy, previous, action="bid", claim_blocks=duration,
+                              assumed=AssumedPair(self.parent.txid(), h, h + 3 + duration, (True, True)),
+                              funding_raw=funding, funding_vout=vout, table=self.table, **self.options)
+        built = self.adapter.construct_bid(self.policy, previous, funding, vout, self.table, **self.options)
+        self.assertEqual(result["phase"], "reopened")
+        self.assertEqual(result["unsigned_bid_sha256"], sha256(built.transaction.serialize()).hexdigest())
+        self.assertEqual(result["successor"]["table_sha256"], sha256(built.successor_table).hexdigest())
+        self.assertEqual(built.transaction.serialize(), self.candidate.serialize())
 
     def test_later_bid_updates_existing_participant_weight(self):
         first = self.adapter.construct_bid(self.policy, self.parent.serialize(), self.funding.serialize(),

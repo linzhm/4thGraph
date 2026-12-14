@@ -1,5 +1,7 @@
 """Synthetic heights and unsigned transactions only. No node or wallet."""
+from hashlib import sha256
 import unittest
+from unittest.mock import patch
 
 import test_direct_fixed_delivery as delivery
 from namespace_project.direct_claim_model import AssumedPair, preview_open, preview_step
@@ -58,7 +60,7 @@ class ClaimModel(unittest.TestCase):
                 for action, expected in (("bid", "outside_phase"), ("settle", "unsigned_template_matches")):
                     result = self.step(parent, 200, height, action, claim_blocks=duration)
                     self.assertEqual(result["outcome"], expected)
-            for action, expected in (("bid", "economics_unresolved"), ("settle", "claim_expired")):
+            for action, expected in (("bid", "unsigned_template_matches"), ("settle", "claim_expired")):
                 result = self.step(parent, 200, 204 + duration, action, claim_blocks=duration)
                 self.assertEqual((result["phase"], result["outcome"]), ("reopened", expected))
 
@@ -106,3 +108,48 @@ class ClaimModel(unittest.TestCase):
         self.assertEqual(self.step(parent, 200, 204, "settle")["outcome"], "unsigned_template_matches")
         with self.assertRaises(ValueError):
             self.step(parent, 200, 204, "close")
+
+    def test_expiry_is_idle_until_a_same_round_raise_confirms(self):
+        parent = self.opened.transaction
+        reopen = 204 + LONG_TEST_ONLY
+        with patch("namespace_project.direct_claim_model.prepare_bid") as bid, \
+                patch("namespace_project.direct_claim_model.prepare_settle") as settle:
+            for height in (reopen - 1, reopen, reopen + 100):
+                idle = self.step(parent, 200, height, "observe")
+                self.assertEqual(idle["outcome"], "unchanged")
+                self.assertEqual(idle["pair_txid"], parent.txid())
+                self.assertEqual(idle["quote_sats"], 67200)
+                self.assertEqual(idle["table_sha256"], sha256(self.opened.opening_table).hexdigest())
+            self.assertEqual(self.step(parent, 200, reopen + 100, "settle")["outcome"], "claim_expired")
+            bid.assert_not_called()
+            settle.assert_not_called()
+
+        h = reopen + 100
+        result = self.step(parent, 200, h, "bid")
+        self.assertEqual(result["phase"], "reopened")
+        self.assertEqual(result["round_id"], result["successor"]["round_id"])
+        self.assertEqual(result["successor"]["quote_sats"], 71400)
+        self.assertEqual(result["successor"]["table_sha256"], sha256(self.bid.successor_table).hexdigest())
+        self.assertEqual(self.bid.successor_table, self.opened.opening_table + self.fixture.winner
+                         + (71400).to_bytes(8, "little"))
+        new = self.bid.transaction
+        self.assertEqual(result["unsigned_bid_sha256"], sha256(new.serialize()).hexdigest())
+        self.assertEqual([(i.txid, i.vout) for i in new.inputs[:2]], [(parent.txid_wire(), j) for j in (0, 1)])
+        self.assertEqual([o.value for o in new.outputs], [21999, 1, 67200, *([66] * 6), 3804])
+        self.assertEqual([o.script for o in new.outputs[2:]], [payments.p2pkh_lock(k) for k in
+                         (self.fixture.opener, *self.fixture.payees, self.fixture.opener)])
+        for age in (1, 2, 3):
+            self.assertEqual(self.step(new, h, h + age, "settle")["outcome"], "outside_phase")
+        self.assertEqual(self.step(new, h, h + 4, "settle")["outcome"], "unsigned_template_matches")
+        self.assertEqual(self.step(new, h, h + 4 + LONG_TEST_ONLY, "settle")["outcome"], "claim_expired")
+
+    def test_reopened_bid_rejects_invalid_predecessor_or_price(self):
+        parent = self.opened.transaction
+        height = 204 + LONG_TEST_ONLY
+        for options in (dict(quote=71399), dict(table=self.bid.successor_table), dict(max_fee_sats=4999)):
+            with self.assertRaises(ValueError):
+                self.step(parent, 200, height, "bid", **options)
+        for pair in ((True, False), (False, True)):
+            facts = AssumedPair(parent.txid(), 200, height - 1, pair)
+            self.assertEqual(self.step(parent, 200, height, "bid", assumed=facts)["outcome"],
+                             "insufficient_evidence")
