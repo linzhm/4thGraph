@@ -57,6 +57,19 @@ def source(label):
     policy = compile_source(bytes.fromhex(profile["chain_id"]), tuple(map(bytes.fromhex, profile["prefix_payees"])))
     free = free_output(policy)
     require(tx.hash256(free.serialize()).hex() == profile["free_output_sha256d"], "unexpected policy")
+    records = issue_open(policy, label)
+    funding, opened = records[0], records[-1]
+    fee = dict(min_fee_sats=5000, max_fee_sats=5000)
+    settled = prepare_settle(policy, opened.serialize(), funding.serialize(), len(label) + 2, **fee).assemble(sponsor)
+    replay(settled, (opened, funding))
+    state = lease_state(policy, settled.outputs[0])
+    require(state.round_id == sha256(policy.domain + opened.inputs[0].outpoint() + pack("<I", 112)).digest(),
+            "allocation and settlement differ")
+    return policy, records + [settled]
+
+
+def allocate_path(policy, label):
+    free = free_output(policy)
     path = compile_path(free)
     amounts = [RESERVE + path.path_amount + 5000] * len(label) + [policy.price_floor + 5000, 5000, 5000, 5000, 7000]
     funding = tx.Transaction((tx.Input(sha256(DOMAIN).digest(), 0),),
@@ -71,17 +84,18 @@ def source(label):
         parent = child
     require(path.state(parent.outputs[2]).prefix == label.encode("ascii") and parent.outputs[0] == free,
             "unexpected name allocation")
+    return records
+
+
+def issue_open(policy, label):
+    records = allocate_path(policy, label)
+    funding, parent = records[0], records[-1]
     owner = new("ripemd160", sha256(GENERATOR).digest()).digest()
     fee = dict(min_fee_sats=5000, max_fee_sats=5000)
     opened = prepare_open(policy, parent.serialize(), 0, funding.serialize(), len(label) + 1,
                           bidder=owner, zone=sha256(b"initial").digest(), gate_height=112, **fee).assemble(sponsor)
     replay(opened, (parent, funding))
-    settled = prepare_settle(policy, opened.serialize(), funding.serialize(), len(label) + 2, **fee).assemble(sponsor)
-    replay(settled, (opened, funding))
-    state = lease_state(policy, settled.outputs[0])
-    require(state.round_id == sha256(policy.domain + opened.inputs[0].outpoint() + pack("<I", 112)).digest(),
-            "allocation and settlement differ")
-    return policy, records + [opened, settled]
+    return records + [opened]
 
 
 def outpoint(parent):

@@ -51,6 +51,10 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200):
     The 20-block lease is a test fixture. The fixed gate is an absolute
     transaction height, not a delay from opening or latest bid confirmation.
     """
+    return _compile_source(chain_id, prefix_payees, price_floor, b"")
+
+
+def _compile_source(chain_id, prefix_payees, price_floor, settle_gate):
     if type(chain_id) is not bytes or len(chain_id) != 32:
         raise ValueError("expected a 32-byte chain ID")
     if type(prefix_payees) not in (list, tuple) or len(prefix_payees) != 6:
@@ -82,10 +86,14 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200):
                                            bindings=bindings, vocabulary=vocabulary)
     lease_code = lease.emit("direct-split-credit-lease", b"")
     vocabulary["direct-split-lease-code"] = builder.build_word("", "bytes", lambda: lease_code)
+    filename, entry = "direct_fixed_delivery.fth", "direct-fixed-delivery"
+    if settle_gate:
+        filename, entry = SOURCE.parent / "gated-v8.fth", "gated-v8"
+        vocabulary["settle-gate"] = builder.build_word("", "script", lambda: settle_gate)
     auction = builder.ScriptBuilder.from_file(
-        SOURCE / "direct_fixed_delivery.fth",
+        SOURCE / filename,
         bindings=bindings | {"fixed-delivery-sequence": pack("<I", SETTLEMENT_SEQUENCE)},
         vocabulary=vocabulary,
     )
-    return DirectFixedSource(domain, lease_code, auction.emit("direct-fixed-delivery", b""),
+    return DirectFixedSource(domain, lease_code, auction.emit(entry, b""),
                              tuple(prefix_payees), price_floor, rows)

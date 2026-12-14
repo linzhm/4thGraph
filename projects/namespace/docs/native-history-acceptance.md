@@ -136,3 +136,30 @@ verifier must authenticate those exact public words within the full seal and
 enforce the approved issuance context before native settlement. The oracle
 file must never be supplied as proof. Neither a missing proof nor a valid
 proof has been tested inside a combined SETTLE spend.
+
+### Gated V8 construction boundary
+
+Use the pinned adapter built by the [Groth16 comparison](../resolver/docs/direct-fixed-provenance.md#replay-the-official-pairing-with-the-signed-settle-context).
+Run under the same offline Python environment from the repository root.
+
+```sh
+PYTHONPATH=src:.:projects/namespace/reference python projects/namespace/reference/check_gated_auction.py workspace/two-bid-groth16-script/adapter
+```
+
+The gated-v1 construction places the official MSM and pairing before
+fixed-delivery-settle. Proof data belongs in the witness. The gate rejects
+a missing proof on both role stacks using the original OPEN context.
+The reference auction code measures 1,143,073 bytes. Chain-gang accepted
+the rebuilt Path allocations of 2,290,471 and 2,290,473 bytes. The OPEN
+constructor rejects the last allocation above its 2,000,000-byte cap.
+The locked V8 guest also limits each transaction to 262,144 bytes.
+
+This is a negative construction test. The approved context includes the
+root outpoint, Path code and Free commitment. Embedding those values in
+the auction changes the Free commitment, Path and root itself. The
+previous approved context deliberately fails closed for the rebuilt graph.
+A viable integration needs an independently authenticated issuance anchor
+without that cycle and a transaction representation supported by both
+constructors and guest. Then regenerate OPEN, both BIDs, frontier journal,
+receipt and outer seal before testing the combined SETTLE inputs and
+wrong-predecessor and wrong-winner cases. Node acceptance remains untested.

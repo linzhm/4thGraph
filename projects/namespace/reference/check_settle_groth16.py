@@ -53,29 +53,34 @@ def key_digest(key):
     return tagged("risc0_groth16.VerifyingKey", *public, ic).hex()
 
 
-def compile_comparison(adapter, workspace):
-    statement = json.loads((FIXTURE / "statement.json").read_bytes())
+def gate_parts(adapter, workspace, context):
     key = (FIXTURE / "verification_key.json").read_bytes()
-    require(key_digest(json.loads(key)) == VK_DIGEST == statement["verifying_key_digest"], "wrong official key")
-    require(bytes.fromhex(statement["image_id"]) == IMAGE, "wrong V8 profile")
+    require(key_digest(json.loads(key)) == VK_DIGEST, "wrong official key")
     static = {0: CONTROL_ROOT[:16], 1: CONTROL_ROOT[16:], 4: CONTROL_ID}
-    values = [str(int(value, 16)) for value in statement["public_inputs_be_hex"]]
     pins = {slot: str(int.from_bytes(value, "little")) for slot, value in static.items()}
-    require(all(values[slot] == value for slot, value in pins.items()), "wrong official control values")
     backend = ScriptVerifier(adapter, key, workspace)
     pairing = backend.emit(None, runtime_claim_pins=pins)
-    require(values[2:4] == claim_inputs((FIXTURE / "frontier.journal").read_bytes()), "wrong SDK claim")
-    proof = proof_from_seal((FIXTURE / "confirmation.seal").read_bytes())
-    witness = backend.emit(values, proof, runtime_claim_pins=pins)
-    # The trusted compile-time context is taken from the independent approved OPEN statement.
-    opening = (FIXTURE / "open.journal").read_bytes()
-    alternate = values[:2] + claim_inputs(opening) + values[4:]
-    wrong_witness = backend.emit(alternate, proof, runtime_claim_pins=pins)
-    context = sha256(opening[40:104] + opening[136:180] + opening[368:580]).digest()
     bindings = {"image-id": IMAGE, "approved-auction-context": context}
     prefix = ScriptBuilder.from_file(ROOT / "forth/settle-v8-groth16.fth", bindings=bindings).emit(
         "settle-v8-groth16-inputs", b"")
     finish = script.asm("OP_VERIFY OP_2DROP OP_2DROP OP_DROP OP_1")
+    return prefix, pairing, finish, backend, pins
+
+
+def compile_comparison(adapter, workspace):
+    opening = (FIXTURE / "open.journal").read_bytes()
+    context = sha256(opening[40:104] + opening[136:180] + opening[368:580]).digest()
+    prefix, pairing, finish, backend, pins = gate_parts(adapter, workspace, context)
+    statement = json.loads((FIXTURE / "statement.json").read_bytes())
+    require(statement["verifying_key_digest"] == VK_DIGEST, "wrong key digest")
+    require(bytes.fromhex(statement["image_id"]) == IMAGE, "wrong image")
+    values = [str(int(value, 16)) for value in statement["public_inputs_be_hex"]]
+    require(all(values[slot] == value for slot, value in pins.items()), "wrong official control values")
+    require(values[2:4] == claim_inputs((FIXTURE / "frontier.journal").read_bytes()), "wrong SDK claim")
+    proof = proof_from_seal((FIXTURE / "confirmation.seal").read_bytes())
+    witness = backend.emit(values, proof, runtime_claim_pins=pins)
+    alternate = values[:2] + claim_inputs(opening) + values[4:]
+    wrong_witness = backend.emit(alternate, proof, runtime_claim_pins=pins)
     return prefix + pairing + finish, witness, wrong_witness, len(prefix)
 
 
