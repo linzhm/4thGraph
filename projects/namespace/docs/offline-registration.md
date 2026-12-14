@@ -286,10 +286,14 @@ The current registration CLI is pinned to mo.yes. Five-character end-to-end
 auction, resolver and Testnet authority remain unverified.
 
 Proposed issuance schedule v1, disabled and separate from live profiles:
-bind H to the selected root confirmation, then admit first public offers
-for 5+ at H, 4 at H+26,250, 3 at H+52,500 and 1–2 at H+78,750.
+D is the deployment height. Reserve [D, H) for an extended warm-up
+without public auctions. Eight to twelve weeks is a planning suggestion
+only. H > D is the first public auction opening height for labels of five
+or more characters. Measure every shorter tier from H. Proposed openings
+are H+26,250 for four characters, H+52,500 for three, and H+78,750 for
+both two and one.
 These are eligibility floors in blocks, subject to actual path availability.
-Exact anchor and offsets need approval. Current Path commits to one identical
+The value of H and offsets need approval. Current Path commits to one identical
 Free hash. [prepare_open](../reference/namespace_project/direct_fixed_delivery.py#L92)
 has no authenticated label-length release check. Its delivery gate cannot
 enforce this schedule. Enforced staging would require binding the appropriate
