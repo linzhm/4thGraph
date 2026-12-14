@@ -279,3 +279,20 @@ Each cell gives ordinary / wrap. Both builds of each package matched. Local Scri
 | parents | 133,576 / 133,584 | 206,718 / 206,726 | 77,267 / 77,270 | 167.75 / 166.92 |
 | arithmetic | 126,860 / 126,868 | 200,002 / 200,010 | 77,387 / 77,393 | 171.60 / 176.57 |
 | compact | 122,766 / 122,774 | 195,908 / 195,916 | 77,387 / 77,393 | 176.15 / 177.03 |
+
+#### Reuse FRI sibling bytes and combine opening sums
+
+Two more [layouts](../reference/compact_script.py) build on `compact`. With `rows`, the verifier hashes the original fixed-width sibling bytes when the same decoded limbs are requested. All range checks remain. Computed folds still use canonical encoding. With `fused`, the verifier also evaluates each opening limb as `bias + Σ (p − weight) × sample` modulo p. Each sample is a base-field scalar. The at most four terms are nonnegative and the accumulator stays below `p + 4p²`. The graph shares weight complements across queries and reduces once per resulting limb.
+
+Use the separate replay checkout above and select the same layout for package build and replay.
+
+```sh
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay --layouts rows fused
+```
+
+| Layout | Lock B | Parent + spend B | Peak stack payload B | CLI ms |
+| --- | ---: | ---: | ---: | ---: |
+| rows | 120,462 / 120,470 | 193,604 / 193,612 | 77,387 / 77,393 | 297.70 / 230.70 |
+| fused | 113,644 / 113,652 | 186,786 / 186,794 | 77,335 / 77,335 | 174.40 / 178.22 |
+
+Ordinary / wrap, one CLI sample per match. Both new layouts built deterministically, kept the original unlock bytes and passed the same ABI checks. Local Script and pinned Chain-gang each accepted four matches and rejected four swaps. Compared with `compact`, `fused` saves 9,122 bytes per pair. Peak main stack depth rises from 63 to 64 items, while peak payload falls by 52 / 58 bytes. Neither layout used the alternate stack. Timing varies and no Node tests were run.

@@ -32,3 +32,47 @@ class CompactParents(Script):
 
 class CompactScript(DeferredArithmetic, CompactParents):
     """Combine both independent lowerings."""
+
+
+class ReuseRows(CompactScript):
+    """Reuse the checked packet bytes when hashing an unchanged FRI sibling."""
+
+    def __init__(self, profile, source):
+        super().__init__(profile, source)
+        self.rows = {}
+
+    def decode(self, data, count):
+        limbs = super().decode(data, count)
+        self.rows[limbs] = data
+        return limbs
+
+    def encode(self, values):
+        if values in self.rows:
+            return self.rows[values]
+        return super().encode(values)
+
+
+class OpeningSum:
+    """Evaluate a weighted difference with one reduction per output limb."""
+
+    def __init__(self, script, form):
+        self.script = script
+        self.bias = form.bias
+        # Graph sharing computes each complement once across all queries.
+        self.weights = tuple((column, tuple(script.op("OP_SUB", script.p, w) if w != 0 else 0
+                                            for w in weight)) for column, weight in form.weights)
+
+    def evaluate(self, samples, *, scale, subtract):
+        # Each limb is below p + 4*p^2. Even w=0 represented as p is safe.
+        result = list(self.bias)
+        for column, weight in self.weights:
+            for i, limb in enumerate(weight):
+                term = self.script.mul_base(limb, samples[column])
+                result[i] = self.script.add_base(result[i], term)
+        return tuple(map(self.script.mod, result))
+
+
+class FusedOpenings(ReuseRows):
+    def check_query(self, index, header, opened, final, transcript, weights, forms):
+        sums = tuple(OpeningSum(self, form) for form in forms)
+        super().check_query(index, header, opened, final, transcript, weights, sums)

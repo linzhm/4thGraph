@@ -10,7 +10,7 @@ import sys
 from time import perf_counter
 from tempfile import TemporaryDirectory
 
-from compact_script import CompactParents, CompactScript, DeferredArithmetic
+from compact_script import CompactParents, CompactScript, DeferredArithmetic, FusedOpenings, ReuseRows
 
 from fourthgraph.bsv.artifacts import script_listing
 from fourthgraph.bsv.script import push
@@ -36,7 +36,10 @@ def describe(path):
     return {"file": path.name, "bytes": len(raw), "sha256": digest(raw)}
 
 
-LAYOUTS = {"original": Script, "parents": CompactParents, "arithmetic": DeferredArithmetic, "compact": CompactScript}
+LAYOUTS = {
+    "original": Script, "parents": CompactParents, "arithmetic": DeferredArithmetic,
+    "compact": CompactScript, "rows": ReuseRows, "fused": FusedOpenings,
+}
 
 
 def compile_lock(public, layout="original"):

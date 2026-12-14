@@ -1,4 +1,4 @@
-"""Compare the two project-local lowerings independently and together."""
+"""Compare selected running-sum layouts on both pinned fixtures."""
 
 import argparse
 import json
@@ -12,11 +12,11 @@ import running_sum_package as package
 from running_sum_matrix import STATEMENTS, abi_swap, proof_bytes
 
 
-def check(fixtures, replay_root, go):
+def check(fixtures, replay_root, go, layouts=package.LAYOUTS):
     for case in STATEMENTS:
         proof_bytes(case, fixtures / case / "native.proof")
     with TemporaryDirectory() as temp:
-        for layout in package.LAYOUTS:
+        for layout in layouts:
             packages = Path(temp) / layout
             for case, other in (("ordinary", "wrap"), ("wrap", "ordinary")):
                 public = STATEMENTS[case]
@@ -41,5 +41,6 @@ if __name__ == "__main__":
     parser.add_argument("fixtures", type=Path)
     parser.add_argument("replay_root", type=Path)
     parser.add_argument("--go", default="go")
+    parser.add_argument("--layouts", nargs="+", choices=package.LAYOUTS, default=tuple(package.LAYOUTS))
     args = parser.parse_args()
-    print(json.dumps(list(check(args.fixtures, args.replay_root, args.go)), indent=2))
+    print(json.dumps(list(check(args.fixtures, args.replay_root, args.go, args.layouts)), indent=2))
