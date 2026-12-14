@@ -87,9 +87,17 @@ Namespace 不在链上维护一张汇总所有名称、报价和持有人的全�
 3. NFT 动作 09 必须强制一次证明验证。两份分润各自核对同一有序输入集合和全部输出，原样续出唯一 NFT 并付款给持有人。普通转让不能进入此路径。换根、名字、轮次、出点、受益人及复制锁按所涉层分别测。当前同锁假 NFT 仍能通过局部 Script。
 4. claim-proof compare 成功只表示对照完成。claim-proof verify 当前返回 native_verifier_unavailable 和退出码 3。缺能力、输入无效和验证通过必须分开。无数据的大小、出证耗时、峰值内存和节点政策保留未知。
 
-**BASE 留档。** [离线求值](../reference/check_base_air.py) 的 Plonky3 0.5.3 [BoundBase](../reference/base-air/src/sha.rs) 与固定布局解析器共享八笔交易的 508,048 字节变量。逐字节约束填充、布尔位、消息扩展、轮运算与进位，绑定八个双 SHA-256 txid 和最终 15,232 字节序列化 TxOut 的单 SHA-256。原九个结构反例在解析层被拒。改 SETTLE 签名前像的 hashPrevouts 沿用旧 txid，或改输出重算 txid 但沿用旧状态摘要，单独解析均通过，组合约束均拒绝。该历史无 BID，与竞价测试分开。
+**BASE 留档。** [离线求值](../reference/check_base_air.py) 的 Plonky3 0.5.3 [Compression](../reference/base-air/src/sha.rs) 与固定布局解析器共享八笔交易的 508,048 字节变量。逐字节约束填充、布尔位、消息扩展、轮运算与进位，绑定八个双 SHA-256 txid 和最终 15,232 字节序列化 TxOut 的单 SHA-256。原九个结构反例在解析层被拒。改 SETTLE 签名前像的 hashPrevouts 沿用旧 txid，或改输出重算 txid 但沿用旧状态摘要，单独解析均通过，组合约束均拒绝。该历史无 BID，与竞价测试分开。
 
-8,192 个压缩块展开为单行 56,934,832 列，仅供调试。尚缺完整脚本执行、授权及资金来源约束，也没有出证。目标是 BASE 认证交割，STEP 仅接上个认证终点和本次授权交易，原生 CLAIM 在域名 NFT 输入终验一次，解锁所选匹配分润并原样续出 NFT。保持 191 字节声明，不逐步重带前缀树。
+SHA 每块一行，共 8,192 行，每行 7,240 个见证列与 130 个仅由固定长度表决定的预处理列。块间传递八个状态字，消息结束重置 IV，首次摘要直接约束下一行的二次哈希输入。改解析字节、跨行状态、IV 重置、二次哈希输入或填充均被拒。调试器只保留相邻两行，解析仍占独立一行 508,336 列。复制约束直接读取同一解析行，出证前还需对跨表复制关系作承诺并验证，固定预处理必须由验证端绑定。单独验证 Compression 无法证明来源。
+
+本地 release 二进制一次测量，正例含五项局部反例 0.947 秒，全套 2.94 秒，峰值 RSS 13,172,736 字节。该内存值只适用于流式调试求值。未生成证明，尚缺完整脚本、ECDSA 授权、资金来源及 STEP。目标是 BASE 认证交割，STEP 仅接上个认证终点和本次授权交易，原生 CLAIM 在域名 NFT 输入终验一次，解锁所选匹配分润并原样续出 NFT。保持 191 字节声明，不逐步重带前缀树。
+
+```sh
+# projects/namespace, macOS
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build python3 reference/check_base_air.py
+gzip -dc reference/fixtures/claim-v11/base.hex.gz | xxd -r -p | /usr/bin/time -l /tmp/namespace-v11-air-build/release/namespace-v11-base-air
+```
 
 ## Namespace 应用入口（#378）
 

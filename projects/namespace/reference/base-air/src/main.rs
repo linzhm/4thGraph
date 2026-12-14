@@ -1,4 +1,4 @@
-//! v11 fixed-layout debug AIR. BoundBase binds the parser to raw SHA inputs.
+//! v11 fixed-layout debug AIR. Compression binds the parser to raw SHA inputs.
 mod sha;
 use p3_air::{Air, AirBuilder, BaseAir, DebugConstraintBuilder, WindowAccess};
 use p3_field::PrimeCharacteristicRing;
@@ -198,11 +198,7 @@ fn failures(raw: &[u8], public: &[u8], rehash: bool, bind: bool) -> usize {
         trace[begin + 32..].copy_from_slice(&public[151..183]);
     }
     let fields = |v: &[u8]| v.iter().copied().map(F::from_u8).collect::<Vec<_>>();
-    let mut row = fields(&trace);
-    if bind {
-        sha::extend(&mut row, raw);
-        assert_eq!(row.len(), sha::BoundBase.width());
-    }
+    let row = fields(&trace);
     let inputs = fields(public);
     let view = RowMajorMatrixView::new_row(&row);
     let empty = RowMajorMatrixView::new(&[], 0);
@@ -215,12 +211,13 @@ fn failures(raw: &[u8], public: &[u8], rehash: bool, bind: bool) -> usize {
         F::ONE,
         F::ZERO,
     );
-    if bind {
-        sha::BoundBase.eval(&mut builder);
-    } else {
-        BaseEdges.eval(&mut builder);
-    }
+    BaseEdges.eval(&mut builder);
     builder.failures().len()
+        + if bind {
+            sha::evaluate(raw, &row, rehash)
+        } else {
+            0
+        }
 }
 
 fn main() {
@@ -231,7 +228,9 @@ fn main() {
         .read_to_end(&mut raw)
         .unwrap();
     assert_eq!(raw.len(), size);
+    let start = std::time::Instant::now();
     let n = failures(&raw, CHECKPOINT, true, true);
+    println!("positive with controls {:?}", start.elapsed());
     assert_eq!(n, 0, "archived projection");
     println!("Plonky3 debug AIR accepted {size} bytes, 191 public field elements");
     let last = size - LENGTHS[7];
