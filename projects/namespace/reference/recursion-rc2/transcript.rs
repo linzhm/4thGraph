@@ -55,3 +55,15 @@
     emit("before_lookup",&c.sponge_state);
     emit("before_pending",&c.input_buffer);
 }
+if std::env::var_os("V11_CHECK_OPENING").is_some() {
+    let width = p3_lookup::check_bus_widths(&vk.common_data().lookups).unwrap();
+    println!("ConstAir batch bus width {width}");
+    let endpoint = ENDPOINT.map(F::from_u8);
+    vk.verify(&proof, &endpoint).unwrap();
+    let mut changed = raw.clone();
+    changed[200] ^= 1;
+    let bad: BatchStarkProof<Config> = bincode::deserialize(&changed).unwrap();
+    assert_eq!(changed, bincode::serialize(&bad).unwrap());
+    assert!(vk.verify(&bad, &endpoint).is_err());
+    println!("Rust verified original and rejected opening byte 200");
+}

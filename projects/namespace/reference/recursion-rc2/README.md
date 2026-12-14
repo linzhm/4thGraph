@@ -166,3 +166,45 @@ in AIR, quotient and lookup identities and authenticate openings via PCS
 and FRI through the final polynomial. compile_claim() therefore emits
 1,050,680 bytes ending in unconditional rejection, SHA256
 d842a730e78c19411984b0e19622e47796833adb5cff0a5a9e580736669cc34a.
+
+### ConstAir native quotient identity
+
+Run from projects/namespace with the same archive and engine.
+
+```sh
+PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 --with-requirements ../../tools/requirements-chronicle.txt python reference/check_rc2_const.py
+```
+
+For the Rust comparison, set `export V11_CHECK_OPENING=1` before the
+optional observer command above in a fresh workspace. With this flag it
+also runs vk.verify on the original and the canonical byte-200 mutation.
+The original passed and the mutation failed (85.01 s including preparation).
+The batch maximum bus width was 3. No proof generation is needed.
+
+rc2_const.compile_claim() uses the live rate outputs from all three
+squeezes. It never compares them to the observer answers. For table 0
+of 7 the native fragment consumes the following bincode offsets.
+
+| Offset | Consumer |
+|---|---|
+| 138,154 | ConstAir main values x,y |
+| 180,196,212,228 | multiplicity, index, committed constants |
+| 261,277 | one quotient chunk reconstructed over u²=7 |
+| 302,334,374 | current accumulator, fraction, next accumulator |
+| 1151799 | first lookup terminal |
+
+Following rc2 p3-batch-stark verifier/data.rs and p3-lookup protocol.rs,
+fold x-vx, y-vy, fraction times (lookup alpha + beta³ minus the Horner
+payload) minus multiplicity, then first, transition and last accumulator
+constraints in that order. Compare to the quotient times zeta^1024-1.
+Clear both row-selector denominators after excluding the vanishing set.
+The identity fragment was 1,051,834 bytes. It rejected 16 individual
+changes including byte 200 in the index and an additional balanced pair
+of terminal changes. The diagnostic also checked the archived CLAIM
+preimage and unchanged NFT with the original lock suffix. No new signing.
+
+Byte 406 in the next fraction can still change. This table consumes only
+the next accumulator. The six remaining AIRs (starting with PublicAir),
+their lookup layouts and quotient recompositions, plus PCS authentication
+and FRI through the final polynomial remain mandatory. The guarded build
+still rejects the original. This isolated test changes no funded script.
