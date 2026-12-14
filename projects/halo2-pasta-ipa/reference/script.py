@@ -47,13 +47,14 @@ class Ops:
 
 
 class Lock:
-    def __init__(self, profile):
+    def __init__(self, profile, *, compact=False):
         self.profile = profile
+        self.compact = compact
         self.forth = ScriptBuilder.from_file(FORTH)
         self.graph = Graph(1)
         self.ops = Ops(self.graph, self.forth)
         self.packet, = self.graph.inputs
-        self.transcript = Blake2b(self.ops)
+        self.transcript = Blake2b(self.ops, compact=compact)
         self.checks = []
         self.word = 0
         self.y_index = 0
@@ -202,7 +203,7 @@ class Lock:
         for coefficient, base in terms:
             scalars[base] = self.add(scalars[base], coefficient) if base in scalars else coefficient
         windowed = (self.ops.value(value) for (px, py), s in scalars.items() for value in (s, px, py))
-        code = msm_fragment(self.forth, len(scalars), unit_term=True)
+        code = msm_fragment(self.forth, len(scalars), unit_term=True, paired_doubles=self.compact)
         self.checks.append(self.graph.define(code, (*unit_base, *windowed)))
 
     def compile(self, public_raw):
@@ -219,7 +220,7 @@ def pick(depth):
     return number(depth) + asm("OP_PICK")
 
 
-def msm_fragment(forth, count, *, unit_term=False, width=4):
+def msm_fragment(forth, count, *, unit_term=False, width=4, paired_doubles=False):
     """Test a Pallas MSM with an optional unit-coefficient point below its windowed terms."""
     radix = 1 << width
     windows = (R.bit_length() + width - 1) // width
@@ -251,7 +252,12 @@ def msm_fragment(forth, count, *, unit_term=False, width=4):
     addends.extend(asm("OP_FROMALTSTACK") + number(radix) + asm("OP_DIV OP_TOALTSTACK"))
 
     start = number(P) + asm("OP_0 OP_1 OP_0") + number(1 << (width * (windows - 1))) + asm("OP_TOALTSTACK")
-    step = double * width + addends
+    if paired_doubles:
+        pair = forth.emit("halo2-pallas-double-pair", b"")
+        window_doubles = pair * (width // 2) + double * (width % 2)
+    else:
+        window_doubles = double * width
+    step = window_doubles + addends
     end = asm("OP_FROMALTSTACK OP_DROP")
     if unit_term:
         # Consume the saved affine point and add it once after the last window.

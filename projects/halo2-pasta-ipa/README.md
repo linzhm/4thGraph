@@ -27,4 +27,4 @@ Run `PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/matrix.py` from
 
 ## Script sizes
 
-For the statement 9, the raw lock is **446,758 B**, the witness packet is **1,152 B**, and the serialized unlock is **1,155 B**. The upstream proof is **608 B**. [Measurement and replay](docs/spec.en.md#reproduce)
+For the statement 9, the raw lock is **446,758 B** by default or **411,292 B** with `--compact`, the witness packet is **1,152 B**, and the serialized unlock is **1,155 B**. The upstream proof is **608 B**. [Measurement and replay](docs/spec.en.md#reproduce)

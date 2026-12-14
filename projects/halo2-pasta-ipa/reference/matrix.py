@@ -51,7 +51,7 @@ def replay(lock, unlock):
     return script_accepts(lock, unlock, observe_stack=observe), peaks
 
 
-def encoding_checks(directory, profile, public, unlock, raw_file):
+def encoding_checks(directory, profile, public, unlock, raw_file, *, compact):
     # The profile has only one public scalar. Byte order is covered below.
     field_cases = {
         "empty": b"",
@@ -63,7 +63,7 @@ def encoding_checks(directory, profile, public, unlock, raw_file):
     for name, value in field_cases.items():
         cli("verify", value.hex(), raw_file, error=PUBLIC_ERROR)
         try:
-            Lock(profile).compile(value)
+            Lock(profile, compact=compact).compile(value)
         except ValueError as exc:
             if str(exc) != PUBLIC_ERROR:
                 raise
@@ -75,7 +75,8 @@ def encoding_checks(directory, profile, public, unlock, raw_file):
     # R - 1 is a valid encoding but 9's proof cannot verify for it.
     for name, value in (("fq_maximum", le(R - 1)), ("reversed_bytes", public[::-1])):
         cli("verify", value.hex(), raw_file, error="incorrect row-zero selector evaluation")
-        require_verdict("Script", name, script_accepts(Lock(profile).compile(value), unlock), False)
+        lock = Lock(profile, compact=compact).compile(value)
+        require_verdict("Script", name, script_accepts(lock, unlock), False)
 
     fields = json.loads(FIXTURE.read_text(encoding="utf-8"))
     for key in ("parameters", "vk_scalar_le"):
@@ -100,7 +101,7 @@ def encoding_checks(directory, profile, public, unlock, raw_file):
     }
 
 
-def run_matrix(directory, *, chain_gang):
+def run_matrix(directory, *, chain_gang, compact=False):
     profiles, publics, proofs = zip(*(read_fixture(path) for path in FIXTURES), strict=True)
     if not (profiles[0] == profiles[1] == profiles[2] and tuple(map(scalar, publics)) == (9, 9, 16)
             and len(set(proofs)) == 3):
@@ -109,9 +110,10 @@ def run_matrix(directory, *, chain_gang):
     locks = {}
     unlocks = {}
     build_cases = []
+    build_options = ("--compact",) if compact else ()
     for path, public, proof in zip(FIXTURES, publics, proofs, strict=True):
         target = directory / path.stem
-        cli("--fixture", path, "build", target)
+        cli("--fixture", path, "build", target, *build_options)
         lock = (target / "lock.bin").read_bytes()
         unlock = (target / "unlock.bin").read_bytes()
         stack, alt = evaluate(unlock)
@@ -131,7 +133,7 @@ def run_matrix(directory, *, chain_gang):
         mismatch = directory / f"{path.stem}-mismatch.json"
         mismatch.write_text(json.dumps(fields), encoding="utf-8")
         invalid = directory / f"{path.stem}-invalid"
-        cli("--fixture", mismatch, "build", invalid, expected=False)
+        cli("--fixture", mismatch, "build", invalid, *build_options, expected=False)
         if invalid.exists():
             raise AssertionError("a rejected build emitted artifacts")
         build_cases.append({
@@ -153,7 +155,8 @@ def run_matrix(directory, *, chain_gang):
         raise AssertionError("the two statements produced the same lock")
 
     _, canonical_unlock, canonical_proof = unlocks[FIXTURE.stem]
-    encodings = encoding_checks(directory, profiles[0], publics[0], canonical_unlock, canonical_proof)
+    encodings = encoding_checks(directory, profiles[0], publics[0], canonical_unlock, canonical_proof,
+                                compact=compact)
     cases = []
     for target, lock in locks.items():
         for name, (source, unlock, raw) in unlocks.items():
@@ -174,6 +177,7 @@ def run_matrix(directory, *, chain_gang):
 
     return {
         "profile": "Zcash Halo2 0.3.2, Pallas IPA, k=3, fixed VK",
+        "script_kernels": "compact" if compact else "default",
         "locks": [
             {"public": scalar(public), "bytes": len(lock), "sha256": sha256(lock).hexdigest()}
             for public, lock in locks.items()
@@ -200,9 +204,10 @@ def run_matrix(directory, *, chain_gang):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chain-gang", action="store_true", help="check complete synthetic inputs offline")
+    parser.add_argument("--compact", action="store_true", help="replay the opt-in compact Script build")
     args = parser.parse_args()
     with TemporaryDirectory() as directory:
-        report = run_matrix(Path(directory), chain_gang=args.chain_gang)
+        report = run_matrix(Path(directory), chain_gang=args.chain_gang, compact=args.compact)
     print(json.dumps(report, indent=2))
 
 

@@ -35,3 +35,21 @@ REQUIRE stdlib/secp256k1-window.fth
     rot op-dup rot dup rot swap bsv-push op-div op-swap swap bsv-push op-mod
     swap bsv-push op-mul op-add
 ;
+
+( Move the existing zero sign byte behind the rotated word. )
+: halo2-xor-ror64-reuse-sign ( script cell -- script )
+    swap halo2-xor64-bytes swap
+    dup 8 swap - rot rot bsv-num op-split swap bsv-num op-split
+    op-rot op-swap op-cat op-cat op-bin2num
+;
+
+( ROR63 = ROL1. Doubling spills the old high bit into the ninth byte. )
+: halo2-rol64-one ( script -- script )
+    op-dup op-add op-9 op-num2bin op-8 op-split op-bin2num
+    op-swap script-le-unsigned op-add
+;
+
+( XOR three unsigned words and keep the eight output bytes. )
+: halo2-xor-three-le64 ( script -- script )
+    halo2-xor64-bytes op-swap op-9 op-num2bin op-xor op-8 op-split op-drop
+;
