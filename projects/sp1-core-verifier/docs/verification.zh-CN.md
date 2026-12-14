@@ -89,3 +89,21 @@ python3 "$d/reference/assemble.py" --four-pass "$out"
 git apply --no-index --unidiff-zero --directory="$out" "$d/patches/reduction-schedule.patch"
 cp -R "$d/reference/evidence-v0.7.0" "$out/$d/versions/v0.7.0"
 ```
+
+## 低于脚本尺寸参考值的布局归档
+
+`dd3a8cdcd742c7da95783854bc6e1ffe9914cce8` 的源码差分叠加在已归档的 v0.7.0 归约调度上。五种布局沿用两份原生 Core receipt 的 transcript，基线是 660,832 B 的掩码 2047。折叠已检查前缀与部分轮缩放后，2,255 B 的见证和重算的 `zeta` 系数均一致。 [源码差分](../patches/zeta-budget.patch) · [原始矩阵](../reference/evidence-v0.8.0/pass-matrix.json)
+
+| 候选 | 锁脚本 B | 合计栈载荷峰值 B，n=10／n=11 |
+| --- | ---: | ---: |
+| 掩码 14335，最小锁 | 489,686 | 10,737／10,683 |
+| 掩码 16383，部分轮退出时归约 | 495,176 | 6,640／6,638 |
+
+两档均低于 500,000 B 尺寸参考值。低载荷档多用 5,490 B 锁脚本，两份回执的合计栈载荷峰值均降低约 38%。归档记录包括 Chain-gang 0.13.2 和 0.14.0 的匹配与交换见证用例，以及已通过的 20 项项目测试和 12 项仓库布局与文档检查。已验收范围截至 `zeta` 与局部 lookup 累计和检查，完整 Core 与真实 BSV Node 准入仍待验收。 [最小锁复放](../reference/evidence-v0.8.0/shared-replay.json) · [低载荷复放](../reference/evidence-v0.8.0/balanced-shared-replay.json)
+
+在新目录按上文命令组装 v0.7.0，再从仓库根目录应用 v0.8.0 差分并复制原始证据：
+
+```sh
+git apply --no-index --unidiff-zero --directory="$out" "$d/patches/zeta-budget.patch"
+cp -R "$d/reference/evidence-v0.8.0" "$out/$d/versions/v0.8.0"
+```

@@ -89,3 +89,21 @@ python3 "$d/reference/assemble.py" --four-pass "$out"
 git apply --no-index --unidiff-zero --directory="$out" "$d/patches/reduction-schedule.patch"
 cp -R "$d/reference/evidence-v0.7.0" "$out/$d/versions/v0.7.0"
 ```
+
+## Archived layouts below the Script-size reference
+
+The source delta from `dd3a8cdcd742c7da95783854bc6e1ffe9914cce8` overlays the recorded v0.7.0 reduction schedule. The five-layout matrix reuses the two original native Core receipt transcripts and the 660,832 B mask 2047 baseline. The checked-prefix fold and scaled partial rounds preserve the 2,255 B witness and the recomputed `zeta` coefficients. [Source delta](../patches/zeta-budget.patch) · [Recorded matrix](../reference/evidence-v0.8.0/pass-matrix.json)
+
+| Candidate | Lock B | Peak combined stack payload B, n=10 / n=11 |
+| --- | ---: | ---: |
+| Mask 14335, smallest lock | 489,686 | 10,737 / 10,683 |
+| Mask 16383, canonical partial-round exit | 495,176 | 6,640 / 6,638 |
+
+Both locks are below the 500,000 B comparison reference. The second layout uses 5,490 B more Script and reduces peak combined stack payload by about 38% on both receipts. The archived records include matching and exchanged witnesses in Chain-gang 0.13.2 and 0.14.0, plus 20 passing project tests and 12 passing repository layout and documentation checks. The demonstrated scope covers the statement through `zeta` and the local lookup cumulative-sum check. Full Core verification and real BSV Node acceptance remain pending. [Smallest replay](../reference/evidence-v0.8.0/shared-replay.json) · [Lower-payload replay](../reference/evidence-v0.8.0/balanced-shared-replay.json)
+
+To recover the exact measured source and the original evidence, first assemble the v0.7.0 reduction schedule above in a fresh directory. Then apply the v0.8.0 delta from the repository root:
+
+```sh
+git apply --no-index --unidiff-zero --directory="$out" "$d/patches/zeta-budget.patch"
+cp -R "$d/reference/evidence-v0.8.0" "$out/$d/versions/v0.8.0"
+```
