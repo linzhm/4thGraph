@@ -488,12 +488,34 @@ The verifier profile fixes settle.bin, its parent transaction, funding, script a
 
 In the fixed 70-byte DER shape both r and s are positive 32-byte integers without leading zeroes, with low S enforced. Since r exceeds p−n, x(R)=r is the only lift. The AIR checks −R on curve and affine operations using 16-bit limbs, bounded quotients and biased carries. Starting at 17G, each of 256 iterations doubles and conditionally adds G, Q and −R according to the bits of z, r and s. The endpoint must be 2^256·17G, enforcing zG+rQ−sR at infinity. Zero denominators fail closed, so exceptional intermediate points are outside this profile. Host arithmetic supplies witnesses only.
 
-The archived spend satisfies 2,048 rows with 15,489 main columns, 419 preprocessed columns and symbolic degree five. All 16 mutations fail. Buyer, copied parent, signer, signature and payment variants match five exact 4thGraph Chain-gang txids. The copied parent invalidates the original signature. This gives no native CLAIM provenance guarantee. Recursive BASE authentication, production verifier binding and native CLAIM remain open. No proof was generated. The market and node limitations above still apply.
+The archived spend satisfies 2,048 rows with 15,489 main columns, 419 preprocessed columns and symbolic degree five. All 16 mutations fail. Buyer, copied parent, signer, signature and payment variants match five exact 4thGraph Chain-gang txids. The copied parent invalidates the original signature. This gives no native CLAIM provenance guarantee. Recursive BASE authentication, production verifier binding and native CLAIM remain open. The market and node limitations above still apply.
 
 ```sh
 RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --manifest-path reference/base-air/Cargo.toml --release --offline --locked --bin namespace-v11-base-air transfer_binding::gold::step -- --nocapture
 # In the offline fixture environment with the pinned tx-engine
 PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace python reference/check_v11_matrix.py --step-only
+```
+
+#### v11 TRANSFER single-step host proof
+
+Plonky3 0.5.3 uses the same AIR above with a fixed SETTLE predecessor and key Q=G. The verifier rebuilds the preprocessing commitment and maps the 191 canonical endpoint.bin bytes individually to public field elements. The host-fri-v1 transcript binds a profile digest covering sources, locked dependencies and fixtures. Transparent FRI provides no witness hiding. Recursive predecessor provenance, arbitrary owners and native CLAIM remain open.
+
+Generation through serialization took 33.87 seconds for 8,926,893 bytes. Independent disk verification passed in 1.38 seconds including five rejections changing the txid, output index, state digest, profile identity or preprocessing commitment individually. The preprocessing digest below covers the bincode-encoded commitment. Run from projects/namespace. Skip generate when reference/base-air/target/v11-step.bin exists. Generation refuses overwrite. Set V11_STEP_PROOF to select a fresh path.
+
+```sh
+step_test() {
+  RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --offline --locked --release --manifest-path reference/base-air/Cargo.toml --bin namespace-v11-base-air "transfer_binding::gold::step::proof::$1" -- --ignored --nocapture
+}
+step_test generate
+step_test verify_saved
+```
+
+```text
+SHA256
+profile       11835fd471562340d8f636f40dbe520ad3d9a3a359b3cf8c8e8e196059409340
+preprocessing e62b9eb42d2a6bef49caa9babd28a0122f06b848cacc8641bf4165520e39eff5
+endpoint.bin  6df595425212cbcb1e0f7986d7935c37bc445067d46f89e0a64603fdf6d148d1
+v11-step.bin  3955627c39759084a7b425c0609feec007632d97089a5f9fd9c3742a6283816c
 ```
 
 #### Shared project-contract boundary for three candidates

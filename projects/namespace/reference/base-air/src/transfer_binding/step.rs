@@ -534,6 +534,9 @@ enum Fault {
     StaleR,
 }
 fn evaluate(raw: &[u8], endpoint: &[u8; 191], fault: Fault) -> usize {
+    replay(raw, endpoint, fault, |_| {})
+}
+fn replay(raw: &[u8], endpoint: &[u8; 191], fault: Fault, mut collect: impl FnMut(&[F])) -> usize {
     use p3_field::Field as GoldField;
     let fixed = schedule();
     let mut data = padded(raw);
@@ -580,6 +583,7 @@ fn evaluate(raw: &[u8], endpoint: &[u8; 191], fault: Fault) -> usize {
             if fault == Fault::Carry && i == 11 {
                 row[sha::CORE + WIDTH + SCALARS + 7 * WORD + 16 + QUOT] += F::ONE;
             }
+            collect(&row);
         }
         if i > 0 {
             let mut b = DebugConstraintBuilder::<F>::new(
@@ -725,3 +729,6 @@ fn signed_transfer() {
         reject(label, &raw, ENDPOINT, fault);
     }
 }
+
+#[path = "proof.rs"]
+mod proof;

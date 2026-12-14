@@ -251,12 +251,34 @@ PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace py
 
 固定 70 字节 DER 形状下，r 和 s 为无前导零的正 32 字节整数，s 另限低半阶。r 大于 p−n，故只可能有 x(R)=r。约束 −R 在曲线上，用 16 位 limb、有限范围的商及有偏进位验证仿射加倍和加法。自 17G 起，对 z、r、s 的 256 位依次加倍并按位加入 G、Q、−R，终点须为 2^256·17G，即 zG+rQ−sR 为无穷远点。拒绝零分母，特殊中间点未作通用支持。宿主只生成见证，不提供验签结论。
 
-实测 2,048 行，15,489 主列，419 预处理列，符号最高次数 5。原件满足，16 个反例均拒绝。买方、同锁替换父交易、签名者、签名和付款五笔反例与 4thGraph Chain-gang 的 txid 逐一核对。复制父交易后原签名不匹配，不能据此推断 CLAIM 能原生验证溯源。仍缺递归 BASE 认证、生产验证器及原生 CLAIM。未生成证明。市场与节点状态沿用上表。
+实测 2,048 行，15,489 主列，419 预处理列，符号最高次数 5。原件满足，16 个反例均拒绝。买方、同锁替换父交易、签名者、签名和付款五笔反例与 4thGraph Chain-gang 的 txid 逐一核对。复制父交易后原签名不匹配，不能据此推断 CLAIM 能原生验证溯源。仍缺递归 BASE 认证、生产验证器及原生 CLAIM。市场与节点状态沿用上表。
 
 ```sh
 RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --manifest-path reference/base-air/Cargo.toml --release --offline --locked --bin namespace-v11-base-air transfer_binding::gold::step -- --nocapture
 # In the offline fixture environment with the pinned tx-engine
 PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace python reference/check_v11_matrix.py --step-only
+```
+
+#### v11 TRANSFER 单步宿主证明
+
+Plonky3 0.5.3 使用上述同一 AIR 和固定 SETTLE 前驱、公钥 Q=G。验证方重建预处理表承诺，按规范顺序将 endpoint.bin 的 191 个字节逐个映射为公开域元素。host-fri-v1 将源码、锁定依赖及夹具的配置摘要绑定进挑战记录。透明 FRI 不隐藏见证。尚未递归证明前驱来源，不能用于任意持有人或原生 CLAIM。
+
+生成至序列化耗时 33.87 秒，证明 8,926,893 字节。独立进程从磁盘复验通过，连同五个拒绝用例共 1.38 秒。分别更换交易 ID、输出序号、状态摘要、配置身份或预处理承诺均失败。下表 preprocessing 为承诺的 bincode 编码摘要。从 projects/namespace 执行，已有 reference/base-air/target/v11-step.bin 时只运行 verify_saved。生成拒绝覆盖，可用 V11_STEP_PROOF 指定新路径。
+
+```sh
+step_test() {
+  RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --offline --locked --release --manifest-path reference/base-air/Cargo.toml --bin namespace-v11-base-air "transfer_binding::gold::step::proof::$1" -- --ignored --nocapture
+}
+step_test generate
+step_test verify_saved
+```
+
+```text
+SHA256
+profile       11835fd471562340d8f636f40dbe520ad3d9a3a359b3cf8c8e8e196059409340
+preprocessing e62b9eb42d2a6bef49caa9babd28a0122f06b848cacc8641bf4165520e39eff5
+endpoint.bin  6df595425212cbcb1e0f7986d7935c37bc445067d46f89e0a64603fdf6d148d1
+v11-step.bin  3955627c39759084a7b425c0609feec007632d97089a5f9fd9c3742a6283816c
 ```
 
 #### 三条候选路线共用的 project-contract 接口
