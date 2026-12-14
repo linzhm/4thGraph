@@ -1,0 +1,385 @@
+# Offline registration rehearsals
+
+From projects/namespace, with cached Go modules, Rust 1.95 including
+wasm32-wasip1, Node, Python and uv packages available, run
+
+```sh
+export GOPROXY=off GOTOOLCHAIN=local CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.95
+export PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py mo.yes 192.0.2.10 192.0.2.11
+```
+
+For the CLI regression replace the arguments after python with
+`reference/check_offline_registration.py -v`. The first build may take longer.
+Each invocation starts an isolated in-memory history. The local .yes suffix
+selects the mo Path fixture only. There is no DNS or external registration.
+
+The Python Path compiler binds a fixed synthetic root output 0 to the
+experiment Free lock. Expansion consumes each path once, marks siblings
+and rejects a duplicate branch. The test spends the mo Free using the existing
+single-opener OPEN and SETTLE constructors without raises. It uses the public
+fixture floor of 67,200 sat, gate 114 and synthetic fees. There is no live
+fixed-price allocation policy. The project WASM packages check OPEN, SETTLE
+and preparation of the owner UPDATE. Zone WASM verifies both apex A proofs
+and the absence of an offline-policy record against the corresponding Lease
+commitments. The old opening must fail after UPDATE.
+
+The public generator key is a fixture. A matching public key checks intent
+binding only. There is no private-key proof, signing, native script execution,
+chain inclusion, global uniqueness or freshness assertion. The fixture uses
+unsigned transaction IDs throughout. Signed descendants would need rebuilding.
+A real client must authenticate the root, holder authorization and live chain
+view. No changes to auction timing, payments, public resolver or DNS.
+
+旧版演练使用 mo.yes。每次重新建立独立测试根，登记和更新均为未签名候选。
+命令验证路径唯一性、持有人公钥匹配及更新前后的记录证明。不能作为真实持有人
+授权、链上确权或公网解析的证据。
+
+## Auction rehearsal / 竞价演练
+
+Use the same environment. Keep the no-flag command for the original smoke test.
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py mo.yes 192.0.2.10 192.0.2.11 --listing-floor 80000
+```
+
+The flag exercises the existing issuance lock with distinct opener and winner.
+The actual unsigned Free → OPEN → BID → SETTLE candidates spend successive
+fixture outputs. The BID pays the previous 67,200 sat and raises to 71,400.
+The winner resolves the committed record, then prepares an UPDATE. Heights
+107, 110 and 114 illustrate [#495](https://github.com/linzhm/4thGraph/pull/495)
+only. The fixed gate cannot enforce the three-block BID cutoff or a rolling
+delivery minimum.
+
+Two mutually exclusive **requests** reference the resulting same Lease.
+
+- Public OPEN needs expiry and the end of grace. The fixture assumes both.
+  RENEW remains possible until OPEN confirms.
+- Holder OPEN needs explicit owner authorization of the floor, Lease outpoint
+  and first-offer terms. Listing only sets the minimum. No valid offer means
+  no extension or charge. Settlement adds no second term. The local intent digest
+  records those terms for comparison only. Matching a public key is insufficient
+  to authorize them. The separate WASM RENEW preview preserves owner and Zone.
+  Without --deploy this historical preview still adds ten fixture credits.
+
+The first missing transition is an authorized atomic Lease-to-auction spend.
+Current OPEN accepts only Free and pays an issuance remainder. Applying it to
+the holder would silently select a seller payout policy. No seller payment,
+commission, fee collection or production deployment is modeled here.
+
+To test reuse beyond that gap, both requests use the same disconnected
+post-OPEN pair fixture and the same WASM BID and SETTLE builders. Assume an
+initial buyer at the example floor. The public raise is 67,200 → 71,400,
+the holder example 80,000 → 85,000. Compensation goes to the previous buyer.
+The resulting buyer Zone resolves on the same name. These synthetic pairs
+never consume the old Lease or assert that a first buyer has paid. The fixed
+SETTLE template does not carry the renewed term. Neither route is executable.
+
+加上参数后会实际构造首发加价、交付、解析与更新。公开到期拍卖和持有人自愿挂牌
+共用后续竞价构造。旧 Lease 直接开拍尚无合约分支，两种后续样例从隔离的首报价
+输出对起算。挂牌只设底价、首笔有效报价才续一期、成交不再续费均为待授权条件。
+没有把发行余款分给根的规则用于转让，也未假定卖家佣金。
+
+## Versioned deployment rehearsal
+
+Use the environment above and the existing direct contract cases JSON.
+[Version 1](../contract/direct-fixed/cases.deploy-v1.json) is an opt-in
+regtest example. Omitting the flag preserves the original 20-block fixture.
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py mo.yes 192.0.2.10 192.0.2.11 --listing-floor 80000 --deploy contract/direct-fixed/cases.deploy-v1.json
+```
+
+The same flag is available on build_direct_fixed.py and build_direct_fixed_lease.py.
+Both package builders stage the validated JSON as cases.json in a temporary
+checkout. Version 1 hashes sorted compact JSON (SHA-256) into the new auction
+domain. The demo derives a fresh synthetic Path root from that Free lock.
+Keep the approved cases, digest and root together. Changing any parameter
+creates a different domain. The locally derived root supplies no external
+trust. Never reinterpret an old outpoint using a newer profile.
+
+| Parameter | Fixture value | Effect |
+| --- | --- | --- |
+| term_blocks | 52,500 | Fixed initial and renewal credits in Forth, Python and WASM |
+| grace_blocks | 4,320 | Domain commitment and reference public OPEN eligibility |
+| bid_blocks | 3 | Simulated last BID and first delivery at H+4 after each reset |
+| price_floor | 67,200 sat | Compiled issuance floor and synthetic funding |
+| raise_denominator | 16 | Existing minimum increase rounded up. Other denominators rejected |
+| occupancy_sats | 2,000 | One term preview only, independent of price and BID count |
+| occupancy_weights | equal-root-and-eligible-prefixes | For mo assume root and m qualify. Equal shares, root gets any integer remainder once |
+| secondary_platform_bps | 0 | No extra test commission. Seller proceeds remain unspecified |
+
+The regular v1 term is exactly 52,500 blocks. Only the default grace example uses
+30 × 144 blocks. Neither duration guarantees wall-clock time. For this simulation
+expiry is delivery height plus credited blocks and public OPEN is eligible
+at expiry plus grace. Delivery at 114 gives expiry 52,614 and provisional
+OPEN at 56,934 without renewal. The separate RENEW output has 105,000
+credits, giving expiry 105,114 from the same delivery height. RENEW remains possible until OPEN confirms. Neither
+chain age nor the rolling BID cutoff is enforced by this lock. The CLI
+chooses a matching absolute gate for its synthetic sequence only.
+
+The occupancy preview moves no funds. Existing renewal still has its own
+compiled 2,000 sat payment and 52,500-block increment in v1. Neither substitutes for
+occupancy distribution or an atomic 52,500-block first-offer renewal. The owner
+intent remains unsigned. No extra term at SETTLE. Overlay resolution charges
+are outside this profile. Unknown fields, unsupported constants and duplicate
+JSON keys fail validation.
+
+For targeted tests use the same uv prefix with
+`python -m unittest -v test_offline_deploy check_offline_registration.RegistrationCLI.test_deploy`.
+
+部署演练复用原 cases JSON。显式传入新版配置才创建新的测试域和根，旧锁不热改。
+租期额度进入交付输出。宽限期与滚动截止仅按模拟高度检查。占用费仅作分账预览，
+不含 Overlay 解析费。首笔有效报价同步续一期、无报价不收费和成交不重复收费仍需真实授权分支。
+
+### Opt-in short test
+
+For the offline command above, replace only the argument to `--deploy` with
+`contract/direct-fixed/cases.deploy-v1.test-only.json`. This isolated v1
+fixture requires both `test_only: true` and `term_blocks: 12`. Its digest
+selects a separate domain. Never use it as a release default. Regular v1
+keeps 52,500 blocks. Fees, grace and the three-block window stay unchanged.
+
+At simulated delivery 114 the short Lease expires at 126. Ordinary RENEW
+adds 12 credits, moving expiry to 138. Separately, assume an active auction
+with last confirmation 122. A qualifying BID at 125 moves the last bid
+height to 128 and first delivery to 129, past old expiry 126. This example
+tests only the timing model. The first valid offer here predates expiry. Later bids leave its extension intact.
+
+Run the two focused checks with the same environment and uv prefix above
+`python -m unittest -v test_offline_deploy.Deployment.test_short_isolation check_offline_registration.RegistrationCLI.test_short_deploy`.
+
+### Repeated bids and ownership changes
+
+Append `--bid-series` to the regular v1 command with `--listing-floor 80000`.
+Two mutually exclusive simulations start from the same OPEN. One alternates
+two participants, the other introduces a new bidder each round. Each uses
+the previous unsigned pair and successor table, plus distinct synthetic
+funding. The CLI emits every round under `series`. Each step checks the
+decoded quote, table size, previous quote compensation, distribution of
+the full difference and a 5,000 sat fixture miner fee. No occupancy fee
+is charged on subsequent raises. Bytes count serialized unsigned candidates only.
+
+The regular deployment defaults to 4,320 grace blocks (about 30 days),
+67,200 sat public opening, and old + ceil(old / 16) minimum next quote.
+There are 399 reachable quote levels including OPEN at this floor. The
+compiled table therefore allows 399 participants within the 545-row
+source bound. Minimum BID 398 reaches 2,024,566,095,173,673 sat and BID
+399 exceeds MAX_QUOTE. This arithmetic ceiling says nothing about node
+acceptance or resources beyond the measured run.
+
+Every ownership change requires one extension. Direct transfer must
+atomically extend old expiry by 52,500 blocks. Listing sets only the reserve. The first
+valid public OPEN offer or first valid holder-sale BID must fund one term
+and its occupancy fee atomically. Invalid or underfunded offers cannot
+advance. Without an offer neither fee nor extension applies. For a holder
+offer before expiry, extend old expiry once. At or after expiry the anchor
+remains unresolved. Subsequent raises and SETTLE add nothing. The offline
+offer_effect check assumes a classified event and hypothetical funding.
+It cannot authenticate the first offer or enforce payment. The public
+delivery expiry shown above remains the existing fixture calculation. Only the explicit short
+fixture substitutes 12. The CLI reports required_expiry separately from
+ordinary RENEW. Existing TRANSFER preserves credits and cannot enforce
+this combined action. Atomic listing, seller net floor and continuity of
+the extended expiry at sale remain unavailable. The fee preview splits
+2,000 sat per term equally between root and eligible prefixes with any
+remainder going to root once. No extra secondary platform commission.
+Overlay is independent.
+
+
+| BID | Quote sat | Repeat bytes / outputs / people | Fresh bytes / outputs / people | Assumed BID / earliest delivery |
+|---:|---:|---:|---:|---:|
+| 1 | 71400 | 77011 / 10 / 2 | 77011 / 10 / 2 | 110 / 114 |
+| 2 | 75863 | 77045 / 11 / 2 | 77045 / 11 / 3 | 113 / 117 |
+| 8 | 109148 | 77045 / 11 / 2 | 77249 / 17 / 9 | 131 / 135 |
+| 16 | 177280 | 77045 / 11 / 2 | 77521 / 25 / 17 | 155 / 159 |
+| 32 | 467664 | 77045 / 11 / 2 | 78065 / 41 / 33 | 203 / 207 |
+| 64 | 3254361 | 77045 / 11 / 2 | 79153 / 73 / 65 | 299 / 303 |
+
+Both reached 64 without a builder failure. Simulated confirmations use the last eligible block. The absolute gate in the original OPEN does not roll. These heights are reference calculations only.
+
+### Extended series
+
+Use `--series-rounds 256` instead of `--bid-series` on the same regular v1
+command. Use 128 for a shorter run. Both branches reuse the compiled
+auction package and the same OPEN. Each starts from OPEN since the prior
+64-round report retained no transaction chain. The two-byte synthetic
+identifier accommodates round 256. Only checkpoints are reported, with
+per-branch cumulative wall seconds excluding setup and final CLI work.
+Each step consumes its predecessor pair in the unsigned model and checks
+accounting. No raw series archive is written.
+
+The existing builder replaces the weight row for a repeated bidder key.
+Positive prior rewards pay one output per row. Compensation remains a
+separate output even when its recipient also receives a reward. Distinct
+keys model distinct participants, without proving distinct people. See
+[WASM builder](../contract/direct-fixed/main.go) and
+[Python reference](../reference/namespace_project/direct_fixed_bid.py).
+
+| Branch | BID | Quote sat | Participants | Outputs | Unsigned bytes | Seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| fresh | 128 | 157586309 | 129 | 137 | 81329 | 79.153 |
+| fresh | 256 | 369506992200 | 257 | 265 | 85683 | 164.569 |
+| repeat | 128 | 157586309 | 2 | 11 | 77045 | 72.261 |
+| repeat | 256 | 369506992200 | 2 | 11 | 77045 | 144.837 |
+
+All 512 constructions passed. No failure observed through 256 per branch.
+Full CLI wall time was 323.24 seconds on this machine. Fresh 128 to 256
+added 128 × 34 bytes plus two bytes for the CompactSize output count.
+The simulated BID / earliest delivery pairs were 491 / 495 and 875 / 879.
+These measurements exclude signing, attached unlocking witnesses, network
+policy, node execution and confirmation. The synthetic fee is fixed and
+does not estimate an actual fee rate. No change to payment rights or locks.
+
+### Prefix bootstrap capacity
+
+Run `python reference/offline_path_capacity.py` with the same offline uv
+environment above. It samples money and intermediate hyphen alternatives.
+The first policy uses the direct v1 Free with the Python/Forth constructor.
+The second checks the stock character-path WASM package against its own
+legacy Free, including unsigned preparation and exact Path witness parity.
+The package pins a different Free (contract/character-path/build_script.py).
+It rejected missing Free, extra child output and third input. No funding
+signature, node, trusted Testnet root or whole-tree generation was used.
+
+[PathState and candidate](../reference/namespace_project/path.py#L10)
+accept lowercase ASCII letters, digits and internal hyphens, 1–63 bytes.
+[Resolver LABEL](../resolver/fourthgraph/namespace/bsv_zone_io.py#L19)
+also requires canonical input. Count the registrable label without .yes.
+These entry points do no implicit case folding or Unicode conversion.
+Hyphen cannot lead or end a registrable label, but may repeat inside it.
+
+[namespace-context and namespace-rebuild](../forth/namespace-path.fth)
+commit to one parent and one sponsor, a replacement parent and one child.
+A non-hyphen requires the exact Free as well. See also
+[WASM checks](../contract/character-path/main.go#L263). Siblings serialize
+through updated parent outpoints. Independent children may progress in
+parallel. No multi-child, multi-parent expansion or cross-level batch
+exists. Path alone confers no Lease. Free enables OPEN without issuing a
+Lease, so prebuilding ordinary paths also exposes shorter auction entries.
+
+For depth d=1..4 count 36 × 37^(d−1) nodes, respectively 36, 1,332,
+49,284 and 1,823,508. Total 1,874,160 expansions, including 50,652
+hyphen-only children and 1,823,508 Free. Add one transaction if creating
+an isolated root separately. Exclude sponsor preparation, OPEN and later
+business operations. With 3,000 sat per new Path and 22,000 per direct
+Free, full prebuild would allocate 45,739,656,000 sat excluding root and
+fees. This is a synthetic reserve estimate, not pricing.
+
+| Policy | Full unsigned bytes | With Path witness, funding blank | money five steps, same two sizes |
+|---|---:|---:|---:|
+| Direct v1 | 74,763,670,572 | 147,230,636,851 | 204,620 / 403,121 |
+| Legacy WASM | 6,569,941,896 | 10,843,179,499 | 17,635 / 29,151 |
+
+Multiply measured sizes by parent counts at each depth. Each parent has
+36 regular children, of which 19 use a two-byte ordinal instead of one,
+plus one hyphen except at root. The Path witness includes the serialized
+Free again. Full signed size additionally depends on sponsor unlocking
+bytes. These totals are extrapolations, not chain admission tests.
+
+For a Testnet rehearsal prefer one pinned root and five on-demand steps
+to money.yes, leaving four short Free outputs untouched. This exercises
+all four prefix depths. A smaller byte example a---a.yes still takes five
+steps but emits only two Free (89,831 / 173,539 direct bytes inferred
+from branch sizes). Neither option establishes an enforced staged launch.
+The money.yes CLI below exercises an unsigned five-character branch.
+
+Proposed issuance schedule v1, disabled and separate from live profiles:
+D is the deployment height. Reserve [D, H) for an extended warm-up
+without public auctions. Eight to twelve weeks is a planning suggestion
+only. H > D is the first public auction opening height for labels of five
+or more characters. Measure every shorter tier from H. Proposed openings
+are H+26,250 for four characters, H+52,500 for three, and H+78,750 for
+both two and one.
+These are eligibility floors in blocks, subject to actual path availability.
+The value of H and offsets need approval. Current Path commits to one identical
+Free hash. [prepare_open](../reference/namespace_project/direct_fixed_delivery.py#L92)
+has no authenticated label-length release check. Its delivery gate cannot
+enforce this schedule. Enforced staging would require binding the appropriate
+opening restriction to the path-derived Free and validating its spend.
+A UI filter or merely leaving a Free unused provides no such guarantee.
+
+### Five-character Testnet rehearsal (offline only)
+
+Use the exports at the top of this page in projects/namespace, then run
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.deploy-v1.json
+```
+
+[Receipt](offline-money-receipt.json) contains synthetic unsigned transaction
+identifiers. Five Python/Forth Path steps from the locally derived root create
+the final Free at output zero. Four shorter Free outputs remain untouched
+and exposed. The fixture accepts one ordinary example. It implements no
+general short-name embargo, reserved-name policy or production pricing.
+
+* Paid branch uses actual WASM OPEN, BID, SETTLE and UPDATE candidates.
+  Existing issuance payments remain unchanged. Separate first-offer
+  occupancy collection and the rolling cutoff are still requirements.
+* Free branch models zero registration and zero first-term occupancy,
+  preserving the reserve with a separate synthetic miner fee. The real
+  WASM prepare_spend returns InvalidSuccessor. The Free branch of
+  [Forth](../forth/direct-fixed-experiment/direct_fixed_delivery.fth#L20)
+  requires the paid opening pair. Only a hypothetical Lease is passed
+  into the existing UPDATE and ordinary RENEW builders. Renewal adds
+  52,500 credits for the fixture's 2,000 sat. Transfer with atomic renewal
+  is unsupported. No Overlay fees are included.
+* Two copies of the local unspent set check opposite consumption orders
+  using distinct funding outputs and the same Free. The second spend fails
+  in each. This tests conflict accounting only. A real zero-price route
+  needs an approved new Free policy enforcing eligibility and exclusive
+  consumption alongside paid OPEN. Existing locks cannot be reinterpreted.
+* Both branches check owner key mismatch, old and new apex A proofs and
+  stale proof rejection through the local direct resolver and Zone WASM.
+  No 9P transport, external root authentication, signer or network is used.
+  Live Testnet needs an approved Testnet profile and pinned root, selected
+  chain and unspent evidence, enabled spend policy, authorized test funding
+  and a verified resolver transport. This CLI cannot broadcast.
+
+### Isolated Free to Lease v2
+
+With the exports above, run from projects/namespace
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.free-five-v2.json
+```
+
+[Receipt](offline-five-v2.json) · [Path](../forth/namespace-five.fth) ·
+[Free](../forth/free-five.fth) · [local verification](../reference/offline_five.py)
+
+This opt-in offline profile changes the digest, root and locking code.
+The v1 rejection above remains expected. Only use the paired v2 Path
+and Free under the chosen root. First four expansions create parent and
+child controls only. From depth five the canonical Path rules issue Free
+at vout zero for non-hyphen endings. These short branches have no delayed
+release mechanism. A five-character example is the CLI scope.
+
+The same 22,000 sat Free can take the paid OPEN branch or deliver exactly
+one 22,000 sat Lease. Zero registration and zero first-term occupancy
+are demo assumptions. Sponsor input contributes the entire 5,000 sat
+fixture miner fee. The 52-byte claim payload is holder HASH160 plus Zone.
+Lease origin is SHA256(domain || serialized Free outpoint), with 52,500
+credits and the committed Free output hash. The WASM open handler prepares
+the claim and reconstructs the exact witness checked against Python.
+Local Script evaluation checks all five Path spends, claim and alternative
+paid OPEN against their actual candidate digests, including PELS CHECKSIG.
+Later BID, SETTLE, UPDATE and RENEW remain unsigned builder checks.
+The receipt marks executable false because this is an offline rehearsal.
+
+Changed fourth-depth output sets, substituted child names and mismatched
+origin or holder fail local Script even with recomputed preimages. The
+holder is freely chosen before commitment. A different coherent claim can
+compete until one confirms. Actual Auction and Lease prevouts fail WASM
+recognition. Both orders of competing consumption are checked only in
+copies of a synthetic unspent set. Script has no global spentness oracle.
+
+The label is authenticated by Path ancestry, never by a supplied text
+field. A copied Free or one recreated by a release is indistinguishable
+to the Free lock alone. Only an authenticated initial allocation from the
+approved root is in scope. Release/reissue eligibility needs a separate
+decision before rollout. Existing signed contracts are unchanged.
+The demo uses Python/Forth Path candidates, not the historical Path WASM
+manifest. A live Testnet rehearsal still requires a Testnet-specific
+profile, approved root and lineage/currentness verification, authorized
+funding and holder operations, transport and explicit broadcast approval.
+No live traffic, 9P session, wallet signature or DNS change is performed.

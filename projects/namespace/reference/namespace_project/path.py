@@ -40,6 +40,7 @@ class CharacterPath:
     code: bytes
     free_output: object
     path_amount: int
+    minimum: int = 1
 
     def path(self, state):
         return tx.Output(self.path_amount, script.push(state.mask + state.prefix) + b"\xab" + self.code)
@@ -59,7 +60,7 @@ class CharacterPath:
     def outputs(self, state, char):
         _, parent, child = state.expand(char)
         paths = (self.path(parent), self.path(child))
-        return paths if char == "-" else (self.free_output,) + paths
+        return paths if char == "-" or len(child.prefix) < self.minimum else (self.free_output,) + paths
 
     def candidate(self, parent, vout, sponsor, sponsor_vout, char):
         if not (0 <= vout < len(parent.outputs) and 0 <= sponsor_vout < len(sponsor.outputs)):
@@ -92,7 +93,7 @@ class CharacterPath:
         if any(x["op"] == "OP_CODESEPARATOR" for x in script_listing(funding.script)):
             raise ValueError("funding OP_CODESEPARATOR requires an explicit signing path")
         image = tx.preimage_forkid(candidate, 0, previous.value, self.code, SIGHASH)
-        free = b"" if child.prefix.endswith(b"-") else self.free_output.serialize()
+        free = b"" if child.prefix.endswith(b"-") or len(child.prefix) < self.minimum else self.free_output.serialize()
         witness = script.push(b.outpoint()) + script.number(ordinal) + script.push(free) + script.push(image)
         funding_image = tx.preimage_forkid(candidate, 1, funding.value, funding.script, SIGHASH)
         funding_sig = signer(sponsor, candidate, 1, tx.hash256(funding_image))
@@ -101,7 +102,7 @@ class CharacterPath:
         return candidate.with_script(0, witness).with_script(1, funding_sig)
 
 
-def compile_path(free_output, *, path_amount=3000):
+def compile_path(free_output, *, path_amount=3000, five=False):
     """Compile a Path committing to one exact serialized Free output (not its ancestry)."""
     if not isinstance(free_output, tx.Output) or not 0 < free_output.value <= tx.MAX_MONEY:
         raise ValueError("expected a positive native Free output")
@@ -114,5 +115,6 @@ def compile_path(free_output, *, path_amount=3000):
                 "namespace-path-amount": path_amount.to_bytes(8, "little"),
                 "namespace-alphabet": ALPHABET, "namespace-empty-mask": EMPTY,
                 "namespace-free-hash": tx.hash256(free_output.serialize())}
-    code = ScriptBuilder.from_file(SOURCE, bindings=bindings).emit("namespace-path", b"")
-    return CharacterPath(code, free_output, path_amount)
+    code = ScriptBuilder.from_file(SOURCE.with_name("namespace-five.fth") if five else SOURCE,
+                                          bindings=bindings).emit("five-path" if five else "namespace-path", b"")
+    return CharacterPath(code, free_output, path_amount, 5 if five else 1)

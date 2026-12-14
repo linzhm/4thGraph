@@ -56,7 +56,7 @@ REQUIRE lifecycle.fth
         op-else
             0 1 lifecycle-intent-field bytes-hex 02 bsv-push op-equalverify
             lifecycle-same-owner op-verify lifecycle-same-zone op-verify
-            85 4 state-field exit-uint 10 bsv-num op-add
+            85 4 state-field exit-uint direct-renewal-credits bsv-num op-add
             op-2 op-pick 53 4 take-field confirmation-credits op-numequalverify
         op-endif
     op-endif

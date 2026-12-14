@@ -5,6 +5,7 @@ does not enforce a minimum public window relative to an actual confirmation.
 """
 
 from dataclasses import dataclass
+import json
 from hashlib import sha256
 from pathlib import Path
 from struct import pack
@@ -43,9 +44,66 @@ class DirectFixedSource:
     prefix_payees: tuple[bytes, ...]
     price_floor: int
     max_rows: int
+    term_blocks: int = TERM_FIXTURE
+    grace_blocks: int = 0
+    bid_blocks: int = 3
+    deploy_digest: bytes = b""
+    renewal_credits: int = 10  # historical fixture
 
 
-def compile_source(chain_id, prefix_payees, *, price_floor=67_200):
+def load_deploy(path):
+    def unique(items):
+        if len(dict(items)) != len(items):
+            raise ValueError("duplicate deploy parameter")
+        return dict(items)
+
+    data = json.loads(Path(path).read_bytes(), object_pairs_hook=unique)
+    return validate_deploy(data)
+
+
+def validate_deploy(data):
+    fixed = {"term_blocks": 52_500, "deploy_version": 1, "raise_denominator": 16, "secondary_platform_bps": 0,
+             "occupancy_weights": "equal-root-and-eligible-prefixes"}
+    if type(data) is dict and data.get("deploy_version") == 2:
+        fixed.update(deploy_version=2, offline_free_min=5)
+    elif type(data) is dict and "test_only" in data:
+        fixed.update(test_only=True, term_blocks=12)
+    limits = {"grace_blocks": (0, 100_000_000),
+              "bid_blocks": (1, 100_000_000), "occupancy_sats": (1, MAX_MONEY),
+              "price_floor": (1, MAX_QUOTE)}
+    if type(data) is not dict or set(data) != set(fixed) | set(limits) | {"chain_id", "prefix_payees"}:
+        raise ValueError("missing or unknown deploy parameter")
+    for key, value in fixed.items():
+        if type(data[key]) is not type(value) or data[key] != value:
+            raise ValueError(f"unsupported {key}")
+    for key, (low, high) in limits.items():
+        if type(data[key]) is not int or not low <= data[key] <= high:
+            raise ValueError(f"invalid {key}")
+    price = data["price_floor"]
+    if quote_capacity(price) > MAX_ROWS or price + (price + 15) // 16 + 5000 > MAX_QUOTE:
+        raise ValueError("price_floor exceeds fixture row or funded raise capacity")
+    if data["chain_id"] != "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206":
+        raise ValueError("offline fixture requires regtest")
+    keys = data["prefix_payees"]
+    if (type(keys) is not list or len(keys) != 6 or any(
+            type(k) is not str or len(k) != 40 or bytes.fromhex(k).hex() != k or int(k, 16) == 0 for k in keys)):
+        raise ValueError("invalid fixture payees")
+    return data
+
+
+def compile_profile(profile):
+    options = {}
+    if "deploy_version" in profile:
+        validate_deploy(profile)
+        encoded = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
+        options = dict(five=profile["deploy_version"] == 2, term_blocks=profile["term_blocks"], grace_blocks=profile["grace_blocks"],
+                       bid_blocks=profile["bid_blocks"], deploy_digest=sha256(encoded).digest())
+    return compile_source(bytes.fromhex(profile["chain_id"]), tuple(map(bytes.fromhex, profile["prefix_payees"])),
+                          price_floor=profile["price_floor"], **options)
+
+
+def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=TERM_FIXTURE,
+                   grace_blocks=0, bid_blocks=3, deploy_digest=b"", five=False):
     """Build a public fixed-gate experiment for one explicit fixture profile.
 
     The 20-block lease is a test fixture. The fixed gate is an absolute
@@ -59,8 +117,8 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200):
         raise ValueError("expected nonzero 20-byte payee hashes")
     rows = quote_capacity(price_floor)
     domain = sha256(b"YNS/mobile-direct-fixed-delivery/v1\0" + chain_id + GENERATOR
-                    + pack("<IQII", WINDOW_DOMAIN, price_floor, TERM_FIXTURE, 0)
-                    + b"".join(prefix_payees)).digest()
+                    + pack("<IQII", WINDOW_DOMAIN, price_floor, term_blocks, grace_blocks)
+                    + b"".join(prefix_payees) + deploy_digest).digest()
     bindings = {
         "exit-free-state": FREE_STATE, "exit-domain": domain,
         "exit-price-floor": pack("<Q", price_floor), "credential-amount": pack("<Q", RESERVE),
@@ -68,9 +126,11 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200):
         "lease-amount": bytes(8), "paid-transfer-height-slot": pack("<I", 6),
         "rolling-attester-public": GENERATOR, "weighted-empty-root": EMPTY_ROOT,
         "weighted-prefix-payees": b"".join(prefix_payees), "weighted-reward-suffix-hash": bytes(32),
-        "direct-prepaid-term": pack("<I", TERM_FIXTURE), "direct-prepaid-grace": pack("<I", 0),
+        "direct-prepaid-term": pack("<I", term_blocks), "direct-prepaid-grace": pack("<I", grace_blocks),
     }
+    renewal = term_blocks if deploy_digest else 10
     constants = {
+        "direct-renewal-credits": renewal,
         "direct-max-quote": MAX_QUOTE, "direct-max-total-weight": 17 * MAX_QUOTE,
         "direct-max-table-bytes": rows * 28,
     }
@@ -83,9 +143,9 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200):
     lease_code = lease.emit("direct-split-credit-lease", b"")
     vocabulary["direct-split-lease-code"] = builder.build_word("", "bytes", lambda: lease_code)
     auction = builder.ScriptBuilder.from_file(
-        SOURCE / "direct_fixed_delivery.fth",
+        SOURCE.parent / "free-five.fth" if five else SOURCE / "direct_fixed_delivery.fth",
         bindings=bindings | {"fixed-delivery-sequence": pack("<I", SETTLEMENT_SEQUENCE)},
         vocabulary=vocabulary,
     )
-    return DirectFixedSource(domain, lease_code, auction.emit("direct-fixed-delivery", b""),
-                             tuple(prefix_payees), price_floor, rows)
+    return DirectFixedSource(domain, lease_code, auction.emit("free-five" if five else "direct-fixed-delivery", b""),
+                             tuple(prefix_payees), price_floor, rows, term_blocks, grace_blocks, bid_blocks, deploy_digest, renewal)

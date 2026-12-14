@@ -1,0 +1,136 @@
+"""Run the isolated registration CLI as a user and check its output."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from tempfile import TemporaryDirectory
+
+
+class RegistrationCLI(unittest.TestCase):
+    def invoke(self, name, after, *args):
+        return subprocess.run([sys.executable, str(Path(__file__).with_name("offline_registration.py")),
+                               name, "192.0.2.10", after, *args], capture_output=True, text=True, timeout=240)
+
+    def test_roundtrip(self):
+        result = self.invoke("mo.yes", "192.0.2.11")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual((report["before"], report["after"]), ("192.0.2.10", "192.0.2.11"))
+        self.assertNotEqual(report["initial_zone"], report["updated_zone"])
+        for key in ("duplicate_rejected", "wrong_key_rejected", "stale_rejected"):
+            self.assertIs(report[key], True)
+        self.assertFalse(report["chain_verified"] or report["holder_authorized"])
+
+    def test_free_five(self):
+        base = Path(__file__).resolve().parents[1]
+        path = base / "contract/direct-fixed/cases.free-five-v2.json"
+        run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        self.assertEqual(report, json.loads((base / "docs/offline-five-v2.json").read_bytes()))
+        claim = report["free_claim"]
+        self.assertEqual((claim["short_free_outputs"], claim["registration_sats"], claim["occupancy_sats"]),
+                         (0, 0, 0))
+        self.assertEqual((claim["wasm_status"], claim["credits"]), ("Prepared", 52500))
+        self.assertTrue(claim["script_verified"] and claim["paid_open_script_verified"])
+        self.assertTrue(claim["conflict_both_orders"] and claim["non_free_rejected"])
+        self.assertFalse(report["chain_verified"] or claim["funding_signed"])
+
+    def test_money(self):
+        path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.deploy-v1.json"
+        run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        model, paid = report["free_model"], report["issuance"]
+        self.assertEqual((model["registration_sats"], model["occupancy_sats"]), (0, 0))
+        self.assertEqual((model["credits"], model["renewal_credits"], model["renewal_sats"]),
+                         (52500, 105000, 2000))
+        self.assertEqual(model["wasm_status"], "InvalidSuccessor")
+        self.assertFalse(model["executable"] or report["chain_verified"] or report["holder_authorized"])
+        self.assertTrue(model["conflict_both_orders"] and report["stale_rejected"] and report["wrong_key_rejected"])
+        self.assertEqual((paid["open_sats"], paid["bid_sats"]), (67200, 71400))
+        self.assertEqual((model["paid_resolved"], paid["resolved_after"]), ("192.0.2.10", "192.0.2.11"))
+        self.assertNotEqual(model["update"], paid["update"])
+
+    def test_auction(self):
+        run = self.invoke("mo.yes", "192.0.2.11", "--listing-floor", "80000")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        entries = report["lease_entries"]
+        self.assertEqual(report["issuance"]["bid_sats"], 71400)
+        self.assertEqual(report["issuance"]["compensation_sats"], 67200)
+        self.assertFalse(report["issuance"]["cutoff_enforced"])
+        self.assertTrue(entries["invalid_entries_rejected"])
+        self.assertEqual(entries["ordinary_renewal_zone"], report["updated_zone"])
+        self.assertEqual(entries["public"]["lease"], entries["holder"]["lease"])
+        self.assertTrue(entries["public"]["renewal_allowed_until_open"])
+        self.assertEqual(entries["holder"]["blocks_at_first_offer"], 52500)
+        self.assertEqual(entries["holder"]["blocks_at_settle"], 0)
+        for mode, price, raised in (("public", 67200, 71400), ("holder", 80000, 85000)):
+            item = entries[mode]
+            self.assertFalse(item["authorized"] or item["executable"])
+            result = item["conditional"]
+            self.assertEqual(result["previous_buyer_compensation"], price)
+            self.assertEqual(result["raise_to"], raised)
+            self.assertEqual(result["resolved"], "192.0.2.10")
+            self.assertFalse(result["seller_payment_modeled"])
+
+    def test_short_deploy(self):
+        path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.deploy-v1.test-only.json"
+        run = self.invoke("mo.yes", "192.0.2.11", "--listing-floor", "80000", "--deploy", str(path))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        deploy, entries = report["deployment"], report["lease_entries"]
+        self.assertTrue(deploy["test_only"])
+        self.assertEqual(report["issuance"]["assumed_heights"], [107, 110, 114])
+        self.assertEqual((deploy["lease_credits"], deploy["assumed_expiry"]), (12, 126))
+        self.assertEqual((entries["renewal_fixture_credits"], entries["renewed_credits"],
+                          entries["assumed_renewed_expiry"]), (12, 24, 138))
+        self.assertEqual(entries["holder"]["blocks_at_first_offer"], 12)
+        self.assertEqual(entries["holder"]["blocks_at_settle"], 0)
+
+    def test_deploy(self):
+        path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.deploy-v1.json"
+        def simulate(cases):
+            run = self.invoke("mo.yes", "192.0.2.11", "--listing-floor", "80000", "--deploy", str(cases))
+            self.assertEqual(run.returncode, 0, run.stderr)
+            return json.loads(run.stdout)
+
+        first = simulate(path)
+        self.assertEqual(first["issuance"]["assumed_heights"], [107, 110, 114])
+        self.assertEqual(first["deployment"]["lease_credits"], 52500)
+        self.assertEqual(first["deployment"]["assumed_grace_end"], 56934)
+        self.assertEqual(first["deployment"]["assumed_expiry"], 52614)
+        entries = first["lease_entries"]
+        self.assertEqual(entries["required_expiry"], dict(direct_transfer=105114, listing=52614, first_before_expiry=105114,
+                         sold=105114, no_offer=52614, first_after_expiry=None, atomic_transfer_renewal_available=False))
+        self.assertEqual(entries["renewal_fixture_credits"], 52500)
+        self.assertEqual(entries["renewed_credits"], 105000)
+        self.assertEqual(entries["assumed_renewed_expiry"], 105114)
+        self.assertEqual(first["deployment"]["occupancy_preview"], {"root": 1000, "m": 1000, "unassigned": 0})
+        with TemporaryDirectory() as tmp:
+            other = Path(tmp) / "cases.json"
+            other.write_text(json.dumps(dict(json.loads(path.read_bytes()),
+                                             grace_blocks=144, bid_blocks=5, price_floor=70001,
+                                             occupancy_sats=2001)))
+            second = simulate(other)
+        self.assertNotEqual(first["root"], second["root"])
+        self.assertEqual(second["issuance"]["assumed_heights"], [107, 112, 118])
+        self.assertEqual(second["issuance"]["bid_sats"], 74377)
+        self.assertEqual(second["deployment"]["lease_credits"], 52500)
+        self.assertEqual(second["deployment"]["assumed_grace_end"], 52762)
+        self.assertEqual(second["deployment"]["occupancy_preview"], {"root": 1001, "m": 1000, "unassigned": 0})
+        for report in (first, second):
+            self.assertEqual(report["lease_entries"]["public"]["assumed_open"],
+                             report["deployment"]["assumed_grace_end"])
+
+    def test_scope_and_noop(self):
+        for name, error in (("other.yes", "invalid choice"), ("mo.yes", "changed A record")):
+            result = self.invoke(name, "192.0.2.10")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(error, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

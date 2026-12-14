@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from build import REVISION, PROJECT
 
 
-def build_package(checkout, output, *, name, contract, extra_modules=()):
+def build_package(checkout, output, *, name, contract, extra_modules=(), deploy=None):
     checkout = Path(checkout).resolve(strict=True)
     output = Path(output).resolve()
     with TemporaryDirectory(prefix="namespace-direct-bid-") as directory:
@@ -24,6 +24,10 @@ def build_package(checkout, output, *, name, contract, extra_modules=()):
         # Both direct packages compile the same fixture policy.
         shutil.copyfile(PROJECT / "contract" / "direct-fixed" / "cases.json",
                         project / "contract" / "cases.json")
+        if deploy is not None:
+            from namespace_project.direct_fixed_source import validate_deploy
+            validate_deploy(deploy)
+            (project / "contract/cases.json").write_text(json.dumps(deploy, sort_keys=True))
         reference = project / "reference" / "namespace_project"
         reference.mkdir(parents=True)
         modules = ("__init__.py", "_origin.py", "direct_fixed_source.py", "direct_fixed_bid.py",
@@ -39,16 +43,21 @@ def build_package(checkout, output, *, name, contract, extra_modules=()):
         return {"fourthgraph_revision": REVISION, "package": json.loads(result.stdout)}
 
 
-def build(checkout, output):
-    return build_package(checkout, output, name="namespace-direct-fixed", contract="direct-fixed")
+def build(checkout, output, *, deploy=None):
+    return build_package(checkout, output, name="namespace-direct-fixed", contract="direct-fixed", deploy=deploy)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fourthgraph", required=True, type=Path)
+    parser.add_argument("--deploy", type=Path, help="versioned regtest cases JSON")
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    print(json.dumps(build(args.fourthgraph, args.output), sort_keys=True))
+    deploy = None
+    if args.deploy:
+        from namespace_project.direct_fixed_source import load_deploy
+        deploy = load_deploy(args.deploy)
+    print(json.dumps(build(args.fourthgraph, args.output, deploy=deploy), sort_keys=True))
 
 
 if __name__ == "__main__":
