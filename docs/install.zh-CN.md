@@ -33,6 +33,37 @@ WASM 构建请求可通过 `options.script_templates` 一并输出 Script 模板
 
 `validate-spend` 使用提供的父交易离线复放已序列化的测试交易。请求使用 `4thgraph.spend-request/1`。提供 `transaction_hex`、父交易十六进制字符串数组 `parents`、按输入顺序排列的 `utxo_heights`，以及整数 `spend_height` 和 `activation_height`。退出码 0 表示通过，3 表示脚本或交易拒绝（例如输出总额超过输入），2 表示请求错误，1 表示引擎错误（包括安装或执行失败）。回执包含提交的高度和验证引擎的源码版本。用 regtest 工具测试节点接纳和确认。
 
+共用验证器夹具在独立 Python 环境中使用[固定的 Chain-gang 0.14.0](../tools/requirements-verifier-replay.txt)。[参考 Cargo.lock](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/tools/chain-gang/0.14.0/Cargo.lock) 的 SHA-256 为 `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`。CLI 核对安装版本和 Git 提交，不校验构建时的锁文件。版本或提交不符时退出码为 1。Script 判定只用 Chain-gang。若与 BSV Node 存在可复现差异，应保留完全相同的请求和高度，在 Chain-gang 侧补回归并修复。
+
+[夹具](../src/fourthgraph/benchmark/verifier_fixture.py)的创建和花费高度为 120 和 121，Genesis 场景的 Chronicle 激活高度为 200，Chronicle 场景为 119。每条声明各有一份不依赖交易的见证时，可用 `replay_matrix(locks, witnesses, era=...)` 交叉配对。若见证绑定交易，先逐笔组装，再调用 `replay_request(parent, spend, era=...)`。错配用例仅在 Script 明确拒绝时才算符合预期。
+
+[安装脚本](../tools/install-verifier-replay.sh)校验归档锁文件摘要，在 pip 临时检出的 Git 源码中补上缺失的锁文件，使用 Maturin 的 `--frozen` 构建。pip 自行记录 PEP 610 Git 提交。直接安装本地 wheel 会记录归档来源，无法通过 CLI 的提交校验。仅安装 Git 依赖也无法锁定 Cargo 依赖解析。
+
+在仓库根目录运行，需 Python 3.14、Git、curl、shasum、uv 和 Rust。实测使用已有的 uv 和 Cargo 依赖缓存，Git 和锁文件下载需要联网。空缓存可先去掉下方的 `--offline` 安装 Python 依赖，并在另行检出的固定版本 Chain-gang 源码中放入已核对的锁文件，执行 `cargo fetch --locked`。下面取自[夹具测试](../tests/test_verifier_fixture.py)的 Genesis 通用用例。
+
+```sh
+python3.14 -m venv workspace/verifier-replay
+. workspace/verifier-replay/bin/activate
+uv pip install --offline maturin==1.16.0 requests==2.34.2 python-bitcoinrpc==1.0 cryptography==50.0.0
+sh tools/install-verifier-replay.sh
+export PYTHONPATH=src:.
+python - <<'PY'
+import json
+from pathlib import Path
+from fourthgraph.benchmark.verifier_fixture import replay_matrix
+
+values = {1: b"\x51", 2: b"\x52"}
+locks = {k: v + b"\x9d\x51" for k, v in values.items()}
+for statement, witness, request in replay_matrix(locks, values, era="Genesis"):
+    if statement == 1:
+        Path(f"workspace/fixture-1-{witness}.json").write_text(json.dumps(request))
+PY
+python -m fourthgraph.cli validate-spend --verifier-fixture workspace/fixture-1-1.json
+python -m fourthgraph.cli validate-spend --verifier-fixture workspace/fixture-1-2.json
+```
+
+预期先退出 0（`accepted`），再退出 3（`rejected`，Script 诊断为 `Numbers are not equal`）。退出 1 或 2 均表示检查失败。这两笔仅验证安装及 Script 执行，不证明协议覆盖或 wheel 字节一致。
+
 <a name="strip-wasm-names"></a>
 
 ## 移除 WebAssembly 调试名称

@@ -1,6 +1,6 @@
 """Validate complete inputs offline against explicitly supplied parents and heights."""
 
-from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
+from fourthgraph.bsv.engine import CONTEXT_PIN, VERIFIER_PIN, VERIFIER_VERSION, chain_metadata
 from fourthgraph.bsv.transaction import Transaction
 
 REQUEST_SCHEMA = "4thgraph.spend-request/1"
@@ -66,7 +66,7 @@ def _context(request):
                                            "utxo_heights": heights}
 
 
-def validate_spend(request):
+def validate_spend(request, *, verifier_fixture=False):
     receipt = {"schema": SCHEMA, "scope": "input-scripts-at-supplied-heights"}
     try:
         spend, parents, context = _context(request)
@@ -76,7 +76,10 @@ def validate_spend(request):
     try:
         engine = chain_metadata()
         receipt["engine"] = {"name": "chain-gang", **engine}
-        if engine["commit"] != CONTEXT_PIN:
+        if verifier_fixture:
+            if engine["commit"] != VERIFIER_PIN or engine["version"] != VERIFIER_VERSION:
+                raise ValueError(f"verifier replay requires chain-gang {VERIFIER_VERSION} at {VERIFIER_PIN}")
+        elif engine["commit"] != CONTEXT_PIN:
             raise ValueError(f"offline verification requires chain-gang {CONTEXT_PIN}")
         from fourthgraph.bsv.chain_gang import validate_at_heights
     except Exception as error:

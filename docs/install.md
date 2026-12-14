@@ -33,6 +33,37 @@ A WASM build request can include `options.script_templates` to publish Script te
 
 Use `validate-spend` to replay a serialized test transaction offline against its supplied parent transactions. The request uses schema `4thgraph.spend-request/1`. Supply `transaction_hex`, `parents` as an array of complete parent transaction hex strings, `utxo_heights` in input order, and integer `spend_height` and `activation_height`. Exit codes are 0 for acceptance, 3 for a script or transaction rejection (such as outputs exceeding inputs), 2 for a request error, and 1 for an engine error (including installation or execution failures). The receipt records the supplied heights and the engine's source commit. Use the regtest tools to exercise node admission and confirmation.
 
+For shared verifier fixtures, run the Python CLI in an isolated environment with the [Chain-gang 0.14.0 pin](../tools/requirements-verifier-replay.txt). The [reference Cargo.lock](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/tools/chain-gang/0.14.0/Cargo.lock) has SHA-256 `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`. The CLI checks installed version and Git commit. It does not attest the build's lockfile. A mismatched installation exits with 1. Chain-gang alone decides the Script verdict. Keep any reproducible discrepancy with BSV Node as a Chain-gang regression with the identical request and heights.
+
+The [fixture helper](../src/fourthgraph/benchmark/verifier_fixture.py) uses creation/spend heights 120/121 and Chronicle activation 200 for Genesis or 119 for Chronicle. Use `replay_matrix(locks, witnesses, era=...)` for one transaction-independent witness per statement. For transaction-bound witnesses, assemble each spend before calling `replay_request(parent, spend, era=...)`. Only a Script rejection counts as a rejected crossed witness.
+
+The [installer](../tools/install-verifier-replay.sh) verifies the archived lock digest and supplies the missing lock in pip's temporary Git checkout. Maturin runs with `--frozen`. pip writes the PEP 610 Git commit itself. Installing a local wheel records archive provenance and fails the CLI commit check. Installing the Git requirement alone leaves Cargo resolution unpinned.
+
+Run from the repository root with Python 3.14, Git, curl, shasum, uv and Rust. The tested path uses populated uv and Cargo dependency caches and network access for Git and the lock download. With an empty cache, first install the Python prerequisites below without `--offline` and run `cargo fetch --locked` in a separate checkout of the pinned Chain-gang revision containing the verified lock. The following pair uses the neutral Genesis case in [the fixture tests](../tests/test_verifier_fixture.py).
+
+```sh
+python3.14 -m venv workspace/verifier-replay
+. workspace/verifier-replay/bin/activate
+uv pip install --offline maturin==1.16.0 requests==2.34.2 python-bitcoinrpc==1.0 cryptography==50.0.0
+sh tools/install-verifier-replay.sh
+export PYTHONPATH=src:.
+python - <<'PY'
+import json
+from pathlib import Path
+from fourthgraph.benchmark.verifier_fixture import replay_matrix
+
+values = {1: b"\x51", 2: b"\x52"}
+locks = {k: v + b"\x9d\x51" for k, v in values.items()}
+for statement, witness, request in replay_matrix(locks, values, era="Genesis"):
+    if statement == 1:
+        Path(f"workspace/fixture-1-{witness}.json").write_text(json.dumps(request))
+PY
+python -m fourthgraph.cli validate-spend --verifier-fixture workspace/fixture-1-1.json
+python -m fourthgraph.cli validate-spend --verifier-fixture workspace/fixture-1-2.json
+```
+
+Expect exit 0 (`accepted`) then 3 (`rejected`, Script diagnostic `Numbers are not equal`). Exit 1 or 2 fails this check. These two calls exercise the installation and Script execution only. They do not establish proof coverage or byte-identical wheels.
+
 <a name="strip-wasm-names"></a>
 
 ## Strip WebAssembly debug names

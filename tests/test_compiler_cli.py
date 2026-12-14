@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from fourthgraph.benchmark.experiment import build_pinned_plan, digest, pin_candidate, run, select_candidates
-from fourthgraph.bsv.engine import CONTEXT_PIN, chain_metadata
+from fourthgraph.bsv.engine import CONTEXT_PIN, VERIFIER_PIN, VERIFIER_VERSION, chain_metadata
 from fourthgraph.bsv.spend_validation import REQUEST_SCHEMA, validate_spend
 from fourthgraph.bsv.script import asm
 from fourthgraph.bsv.transaction import Input, Output, Transaction
@@ -170,6 +170,28 @@ class OfflineSpendTests(unittest.TestCase):
             with patch("sys.stdin", StringIO(json.dumps(self.request))):
                 status, receipt = invoke(["validate-spend", "-"])
         self.assertEqual((status, receipt["status"]), (1, "engine_error"))
+
+    def test_fixture_engine_selection_is_explicit_and_requires_both_pins(self):
+        cases = [
+            ([], VERIFIER_VERSION, VERIFIER_PIN),
+            (["--verifier-fixture"], "0.13.2", CONTEXT_PIN),
+            (["--verifier-fixture"], "0.13.2", VERIFIER_PIN),
+            (["--verifier-fixture"], VERIFIER_VERSION, None),
+        ]
+        for flags, version, commit in cases:
+            metadata = {"version": version, "commit": commit}
+            with self.subTest(flags=flags, engine=metadata), patch(
+                "fourthgraph.bsv.spend_validation.chain_metadata", return_value=metadata
+            ), patch("sys.stdin", StringIO(json.dumps(self.request))):
+                status, receipt = invoke(["validate-spend", *flags, "-"])
+                self.assertEqual((status, receipt["status"]), (1, "engine_error"))
+                self.assertEqual(receipt["engine"], {"name": "chain-gang", **metadata})
+
+    def test_fixture_still_requires_a_matching_parent(self):
+        request = {**self.request, "parents": []}
+        with patch("sys.stdin", StringIO(json.dumps(request))):
+            status, receipt = invoke(["validate-spend", "--verifier-fixture", "-"])
+        self.assertEqual((status, receipt["status"]), (2, "request_error"))
 
     def test_engine_execution_errors_keep_their_diagnostics(self):
         errors = (ValueError("A provided data is not valid `utxo not found`"),
