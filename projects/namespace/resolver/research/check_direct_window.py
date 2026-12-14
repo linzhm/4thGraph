@@ -41,7 +41,10 @@ def assess(receipts, target, height):
 
 def main():
     sys.path[:0] = [str(ROOT / "python"), str(ROOT / "fourthgraph" / "namespace")]
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] == ["preflight"]:
+        from preflight_direct_window import main as run_preflight
+        return run_preflight(sys.argv[2:], WINDOW)
+    parser = argparse.ArgumentParser(description=__doc__, epilog="For pre-spend checks use preflight --help.")
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--view-sha256", required=True, help="independently approved settlement view digest")
     parser.add_argument("--checkout", type=Path, required=True)

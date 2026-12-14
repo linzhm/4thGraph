@@ -649,7 +649,7 @@ does not authorize settlement or close bidding after the protected interval.
 
 ### Reading the CLI result / 读取命令行结果
 
-The CLI always labels its JSON report with `scope=historical_settlement`.
+The historical command labels its JSON report with `scope=historical_settlement`.
 Use `candidate_status` for the proposal and retain `status` for the raw boundary.
 
 | candidate_status | Meaning / 含义 | Exit |
@@ -663,19 +663,64 @@ SETTLE and checks the Lease at that block. It cannot establish which auction
 pair remains unspent before construction. Never use a past verdict as approval
 for another transaction.
 
-Before adding construction checks, approve a product Profile for the window,
-late bids and competing spends. Require an independently selected tip with
-verified ancestry, latest eligible quote and both current unspent outputs.
-Compare the proposed inclusion height (tip + 1) with the deadline. Discard
-the result on branch or pair changes and recheck before construction.
-Missing coverage must yield insufficient evidence. Share that check ahead of
-[the existing BID and SETTLE builders](../../reference/namespace_project/direct_fixed_wasm.py)
-without duplicating their payment logic.
+### Offline pair preflight / 构造前离线检查
 
-矩阵回放要求 SETTLE 已入块，无法证明构造前的竞价输出对仍未花费。
-接入构造前需确认产品 Profile 对窗口、逾期报价和竞争花费的处理，核验所选链尖、
-祖先、最新合格报价及两个未花费输出。按链尖下一块判断，换链或换输出后重新核验。
-证据不全时返回证据不足。CLI 与 WASM 应共用检查，沿用原支付构造逻辑。
+Run from the resolver directory with the same offline environment as above.
+Supply the independently approved matrix view digest and selected tip hash
+(endpoint or ancestor on that branch). Use the same previous transaction
+bytes as Python `prepare_settle` or `DirectAuctionWasm.construct_settle`,
+hex encoded in a file. The quotes file contains only root, path_m, path_mo,
+OPEN and consecutive BIDs in matrix event format. No SETTLE is needed.
+
+```sh
+uv run --offline --no-project --python 3.14 \
+  --with-requirements "$v/tools/requirements-chronicle.txt" \
+  --with cryptography==50.0.0 --with ecdsa==0.19.1 \
+  python research/check_direct_window.py preflight --checkout "$v" \
+  --corpus "$MATRIX_TRIAL" --view-sha256 "$APPROVED_VIEW_SHA256" \
+  --target "$SELECTED_TIP_HASH" --quotes "$QUOTE_EVENTS" \
+  --previous-hex "$PREVIOUS_HEX" --coverage "$PAIR_BLOCKS"
+```
+
+The scope is `offline_pair_preflight`. Read `candidate_status` and the same
+exit codes as above. This covers only the initial mo Path round.
+`ConfirmedEvents` and BEEF prove inclusion on the pinned branch.
+[verify_direct_quotes](../python/yns_direct_fixed_source.py) checks the
+Path Free and rebuilds each quote with the same reference builders as
+historical replay. The requested transaction must match the final quote.
+
+[prepare_spend_checkpoint](../python/yns_spend_checkpoint.py) verifies the
+ordered full blocks (header_hex and transactions) from the quote block
+inclusive through the target against header links, counts and Merkle roots.
+The CLI scans all verified inputs for either output 0 or 1. Missing coverage
+or a spent pair gives no deadline. Only then compare target height + 1 to
+H+1009. The existing [observe_current](../python/yns_outpoint_observation.py)
+uses an independent gettxout transport for a Lease. It supplies no offline
+pair result. No RPC, signing or WASM execution occurs here.
+
+The caller must independently approve chain validity, counts and freshness.
+Recheck on any pair or branch change. A stale snapshot cannot establish
+current availability. Product approval for late bids and competing spends,
+live construction integration and consensus enforcement remain open.
+
+For the three archives below, omit the final SETTLE event and select its
+parent header. The last confirmed quote heights were 105, 112 and 136.
+The required ranges were 105–111, 112–117 and 136–141. Each archive supplies
+only the settlement block, so all three return `insufficient_evidence`.
+To reproduce the eight-party negative and explicitly synthetic boundary
+and spend tests, set YNS_MATRIX_8 to the archived trial directory and
+YNS_DIRECT_FOURTHGRAPH to the approved checkout. With the same uv prefix
+run `python -m unittest discover -s tests -p test_direct_preflight.py`.
+The synthetic headers exercise the verifier only and have no chain authority.
+
+该子命令只处理 mo 首轮。输入与 Python/WASM 构造器共用的上一笔交易原文，
+独立指定链视图摘要和目标块。无需 SETTLE。核验报价来源后，从报价所在块起
+逐块检查到目标块，任一出点已花费或覆盖不完整均返回证据不足。只有两个出点
+均通过检查才按目标块下一高度判断时间。三组归档只保存成交块，均缺前驱区间。
+时间边界成功样例来自合成单测。链选择及新鲜度由调用方确认，换链或换出点须重查。
+该离线入口不执行 WASM、不授权交易。产品规则、构造接入与链上强制仍待确认。
+
+### Historical results / 历史回放结果
 
 Retained isolated trial results using the previously recorded cold replay
 view pins follow. The raw trial directories are external inputs. These
