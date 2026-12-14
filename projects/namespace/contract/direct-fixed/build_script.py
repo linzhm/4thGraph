@@ -34,6 +34,7 @@ def build():
                 "script_pubkey_sha256": sha256(free_script).hexdigest(),
             },
             **({"free_five": True} if profile.get("deploy_version") == 2 else {}),
+            **({"variable_open": True} if policy.variable_open else {}),
             "open_domain": policy.domain.hex(),
             "free_state": FREE_STATE.hex(),
             "price_floor": policy.price_floor, "max_rows": policy.max_rows,

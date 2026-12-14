@@ -1,33 +1,38 @@
 # Offline registration rehearsals
 
-### Current public issuance · auction-only v3
+### Current public issuance · auction-only v4
 
 Run from projects/namespace with the cached tools listed below.
 
 ```sh
 export GOPROXY=off GOTOOLCHAIN=local CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.95
 export PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace
-uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.auction-five-v3.json
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.auction-five-v4.json --opening-sats 67201
 ```
 
-[Unsigned receipt](offline-auction-five-v3.json) · [Deployment fixture](../contract/direct-fixed/cases.auction-five-v3.json)
+[Unsigned receipt](offline-auction-five-v4.json) · [Deployment fixture](../contract/direct-fixed/cases.auction-five-v4.json)
 
 Once public issuance opens, every eligible 5+ label starts at zero reserve.
 Only first-term occupancy is waived. The fixture interprets zero reserve
 as accepting the smallest positive integer offer. OPEN is the first bid.
-The existing fixed-quote constructor pins it to 1 sat. Arbitrary higher
-opening quotes and a zero-value bid are outside this demo. Subsequent BID
-uses old + ceil(old / 16), here 2 sat, including 1 sat compensation.
+V4 accepts positive whole satoshi opening bids within contract and funding
+limits. Omit --opening-sats to use the minimum of 1 sat. The initial amount
+drives the weight commitment, payments and funding fee checks. Subsequent BID
+uses old + ceil(old / 16). The examples are 1 → 2 and 67,201 → 71,402,
+with full compensation of the preceding quote. The CLI also funds the next
+raise, so it needs headroom beyond the opening bid. The standalone OPEN
+constructor does not require a later bid. The [v3 receipt](offline-auction-five-v3.json)
+preserves the historical fixed opening of 1 sat.
 All auction outputs remain positive. The existing paired reserve of
 22,000 sat is contract value, unrelated to the auction reserve price.
 Miner fees remain separate.
 
-V3 pairs [five-character Path](../forth/namespace-five.fth) with the
-[auction-only lock](../forth/direct-fixed-experiment/direct_fixed_delivery.fth).
+V4 pairs [five-character Path](../forth/namespace-five.fth) with the
+[auction-only lock](../forth/auction-five-v4.fth).
 Only historical v2 enables the direct-claim wrapper and WASM exception.
 The CLI checks the five Path expansions and executes all five OPEN, BID
 and SETTLE covenant inputs locally with their WASM witnesses. A rebuilt
-v2-style claim against the actual v3 Free fails both WASM and Script.
+v2-style claim against the actual v4 Free fails both WASM and Script.
 The winning Lease has 52,500 blocks. Local Zone proofs, unsigned UPDATE
 and a separate 2,000 sat RENEW preview follow. Heights 107, 110, 114
 are assumptions. Neither launch timing nor the rolling deadline has been
@@ -57,6 +62,31 @@ existing distribution rules. A seller payout commitment is still missing.
 A simple proposal is to route offers reaching the buyout price to explicit
 buyout confirmation while bidding remains open. Price equality, crossing
 and expiry of this option still need approval.
+
+#### Buyout distribution example
+
+Use the entire buyout amount as the target base for each eligible root
+or prefix slot. For slot i the existing prefixShare is floor(q / 64)
+plus one if q mod 64 exceeds i. Credit only the same round's verified
+payments for that slot. Exclude principal, occupancy, bidder rewards and
+issuance remainder, even if they go to the same address.
+
+For six eligible fixture slots, OPEN 6,400 pays 100 per slot. BID 6,800
+adds 7 per slot, including rounding. A buyout of 12,800 targets 200 per
+slot. Pay 93 more per slot, 558 total. Cumulative payments are
+600 + 42 + 558 = 1,200. Repeating the full 1,200 would overpay by 642.
+Under existing direct BID accounting the 12,800 decomposes into 6,800
+leader compensation, 558 prefix top-ups and 5,442 residual for distribution,
+excluding separate miner fees and occupancy. This residual is not a
+promised seller payout. The 6,800 is already paid out by the preceding
+transaction, not available in escrow.
+
+The difference formula telescopes for an authenticated chain of exact
+payments to unchanged slots. The current pair alone does not prove that
+a secondary listing used those recipients and paid those amounts.
+A buyout needs that binding and a verified seller distribution before
+it can guarantee conservation without duplicate payments. This example
+adds no buyout implementation or ledger.
 
 Current [OPEN](../reference/namespace_project/direct_fixed_delivery.py)
 requires a Free and issues a new Lease at settlement. The current

@@ -66,7 +66,7 @@ def register(policy, sponsor, live, anchor, label, five):
     return parent
 
 
-def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=False, series_rounds=None):
+def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=False, series_rounds=None, opening_sats=None):
     require(name in ("mo.yes", "money.yes"), "unknown fixture")
     label, relative = direct_query(name[:-4], "A")
     demo = name == "money.yes"
@@ -76,7 +76,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
     profile = cases or json.loads((PROJECT / "contract/direct-fixed/cases.json").read_bytes())
-    auction_only = profile.get("deploy_version") == 3
+    auction_only = profile.get("deploy_version") in (3, 4)
     five = profile.get("deploy_version") == 2 or auction_only
     require(not five or demo, "five-character demo required")
     policy = compile_profile(profile)
@@ -84,8 +84,11 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     if cases:
         path = compile_path(free_output(policy), five=five)
         anchor = tx.Transaction((tx.Input(b"R" * 32, 0),), (path.path(PathState()),)).txid()
-    quote = policy.price_floor + (policy.price_floor + 15) // 16
-    amounts = (30000, 30000, policy.price_floor + 5000, 5000, 5000)
+    require(opening_sats is None or policy.variable_open, "custom OPEN requires v4")
+    initial_quote = policy.price_floor if opening_sats is None else opening_sats
+    require(type(initial_quote) is int and initial_quote >= 1, "expected a positive opening quote")
+    quote = initial_quote + (initial_quote + 15) // 16
+    amounts = (30000, 30000, initial_quote + 5000, 5000, 5000)
     if listing_floor is not None or demo:
         amounts += (quote + 5000, 7000)
     if demo:
@@ -135,7 +138,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         h_settle = 114  # Original fixed-gate smoke fixture.
     opening = auction.construct_open(policy, free.serialize(), 0, sponsor.serialize(), 2,
                                      bidder=opener, zone=bytes(32) if competing else root,
-                                     gate_height=h_settle, **FEES)
+                                     gate_height=h_settle, opening_sats=initial_quote, **FEES)
     available = live.copy()
     latest = opening.transaction
     advance(live, latest)
@@ -154,7 +157,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         latest = bid.transaction
         advance(live, latest)
         require(phase(h_bid, h_settle, policy.bid_blocks) == "settle", "not due")
-        extra["issuance"] = dict(open_sats=policy.price_floor, bid_sats=quote,
+        extra["issuance"] = dict(open_sats=initial_quote, bid_sats=quote,
                                  compensation_sats=latest.outputs[2].value, winner=owner.hex(),
                                  assumed_heights=[107, h_bid, h_settle], cutoff_enforced=False)
     settlement = auction.construct_settle(policy, latest.serialize(), sponsor.serialize(), 3, **FEES)
@@ -288,6 +291,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
+    parser.add_argument("--opening-sats", type=int, help="v4 first bid in satoshis")
     parser.add_argument("--deploy", type=Path, help="versioned offline cases JSON for a fresh deployment")
     parser.add_argument("--listing-floor", type=int, help="exercise BID and preview separate Lease entry terms")
     parser.add_argument("name", choices=["mo.yes", "money.yes"])

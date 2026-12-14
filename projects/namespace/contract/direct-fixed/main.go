@@ -48,6 +48,7 @@ type policy struct {
 	Payees             []abi.Bytes `json:"prefix_payees"`
 	Open               openRule    `json:"open"`
 	FreeFive           bool        `json:"free_five"`
+	VariableOpen       bool        `json:"variable_open"`
 	OpenDomain         abi.Bytes   `json:"open_domain"`
 	FreeState          abi.Bytes   `json:"free_state"`
 	LeaseTemplate      abi.Bytes   `json:"lease_template"`
@@ -471,23 +472,27 @@ func (p policy) open(r request, op string) result {
 		return p.finish(r, op, sponsor, 0, payload, nil)
 	}
 	state, valid := p.successorPair(t.Outputs)
-	if !valid || binary.LittleEndian.Uint64(state[85:93]) != p.PriceFloor {
+	if !valid {
 		return fail("InvalidSuccessor", "opening pair or floor differs")
+	}
+	amount := binary.LittleEndian.Uint64(state[85:93])
+	if amount < p.PriceFloor || amount > maxQuote || (!p.VariableOpen && amount != p.PriceFloor) {
+		return fail("InvalidSuccessor", "opening quote differs from policy")
 	}
 	round := sha256.Sum256(bytes.Join([][]byte{p.OpenDomain, r.Prevout.Outpoint, state[93:97]}, nil))
 	table := append(bytes.Clone(state[33:53]), state[85:93]...)
 	weightRoot := sha256.Sum256(table)
 	if !bytes.Equal(state[1:33], round[:]) || !bytes.Equal(state[97:129], weightRoot[:]) ||
-		binary.LittleEndian.Uint64(state[129:137]) != p.PriceFloor {
+		binary.LittleEndian.Uint64(state[129:137]) != amount {
 		return fail("InvalidSuccessor", "opening round or weight commitment differs")
 	}
 	payments := make([]abi.Output, 0, len(p.Payees)+1)
-	remainder := p.PriceFloor
+	remainder := amount
 	for i, key := range p.Payees {
-		amount := prefixShare(p.PriceFloor, i)
-		if amount != 0 {
-			payments = append(payments, abi.Output{Amount: amount, Lock: p2pkh(key)})
-			remainder -= amount
+		share := prefixShare(amount, i)
+		if share != 0 {
+			payments = append(payments, abi.Output{Amount: share, Lock: p2pkh(key)})
+			remainder -= share
 		}
 	}
 	if remainder != 0 {
@@ -496,7 +501,7 @@ func (p policy) open(r request, op string) result {
 	if !matchesPayments(t.Outputs[2:], payments) {
 		return fail("InvalidSuccessor", "ordered opening payments differ")
 	}
-	return p.finish(r, op, sponsor, p.PriceFloor, state[33:], table)
+	return p.finish(r, op, sponsor, amount, state[33:], table)
 }
 
 func (p policy) settle(r request, op string, state []byte, sponsor abi.Output) result {

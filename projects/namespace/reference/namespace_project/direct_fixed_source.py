@@ -49,6 +49,7 @@ class DirectFixedSource:
     bid_blocks: int = 3
     deploy_digest: bytes = b""
     renewal_credits: int = 10  # historical fixture
+    variable_open: bool = False
 
 
 def load_deploy(path):
@@ -66,14 +67,14 @@ def validate_deploy(data):
              "occupancy_weights": "equal-root-and-eligible-prefixes"}
     if type(data) is dict and data.get("deploy_version") == 2:
         fixed.update(deploy_version=2, offline_free_min=5)
-    elif type(data) is dict and data.get("deploy_version") == 3:
-        fixed.update(deploy_version=3, auction_min_chars=5, reserve_sats=0, first_term_occupancy_sats=0)
+    elif type(data) is dict and type(data.get("deploy_version")) is int and data["deploy_version"] in (3, 4):
+        fixed.update(deploy_version=data["deploy_version"], auction_min_chars=5, reserve_sats=0, first_term_occupancy_sats=0)
     elif type(data) is dict and "test_only" in data:
         fixed.update(test_only=True, term_blocks=12)
     limits = {"grace_blocks": (0, 100_000_000),
               "bid_blocks": (1, 100_000_000), "occupancy_sats": (1, MAX_MONEY),
               "price_floor": (1, MAX_QUOTE)}
-    if fixed["deploy_version"] == 3:
+    if fixed["deploy_version"] in (3, 4):
         # No seller reserve. OPEN is itself the first positive integer offer.
         limits.update(price_floor=(1, 1), occupancy_sats=(2000, 2000), bid_blocks=(3, 3))
     if type(data) is not dict or set(data) != set(fixed) | set(limits) | {"chain_id", "prefix_payees"}:
@@ -101,14 +102,15 @@ def compile_profile(profile):
     if "deploy_version" in profile:
         validate_deploy(profile)
         encoded = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
-        options = dict(five=profile["deploy_version"] == 2, term_blocks=profile["term_blocks"], grace_blocks=profile["grace_blocks"],
+        options = dict(variable_open=profile["deploy_version"] == 4,
+                       five=profile["deploy_version"] == 2, term_blocks=profile["term_blocks"], grace_blocks=profile["grace_blocks"],
                        bid_blocks=profile["bid_blocks"], deploy_digest=sha256(encoded).digest())
     return compile_source(bytes.fromhex(profile["chain_id"]), tuple(map(bytes.fromhex, profile["prefix_payees"])),
                           price_floor=profile["price_floor"], **options)
 
 
 def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=TERM_FIXTURE,
-                   grace_blocks=0, bid_blocks=3, deploy_digest=b"", five=False):
+                   grace_blocks=0, bid_blocks=3, deploy_digest=b"", five=False, variable_open=False):
     """Build a public fixed-gate experiment for one explicit fixture profile.
 
     The 20-block lease is a test fixture. The fixed gate is an absolute
@@ -147,10 +149,17 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=T
                                            bindings=bindings, vocabulary=vocabulary)
     lease_code = lease.emit("direct-split-credit-lease", b"")
     vocabulary["direct-split-lease-code"] = builder.build_word("", "bytes", lambda: lease_code)
+    source, word = SOURCE / "direct_fixed_delivery.fth", "direct-fixed-delivery"
+    if variable_open:
+        if five or price_floor != 1:
+            raise ValueError("variable opening requires auction-only minimum of one sat")
+        source, word = SOURCE.parent / "auction-five-v4.fth", "auction-five-v4"
+    elif five:
+        source, word = SOURCE.parent / "free-five.fth", "free-five"
     auction = builder.ScriptBuilder.from_file(
-        SOURCE.parent / "free-five.fth" if five else SOURCE / "direct_fixed_delivery.fth",
+        source,
         bindings=bindings | {"fixed-delivery-sequence": pack("<I", SETTLEMENT_SEQUENCE)},
         vocabulary=vocabulary,
     )
-    return DirectFixedSource(domain, lease_code, auction.emit("free-five" if five else "direct-fixed-delivery", b""),
-                             tuple(prefix_payees), price_floor, rows, term_blocks, grace_blocks, bid_blocks, deploy_digest, renewal)
+    return DirectFixedSource(domain, lease_code, auction.emit(word, b""),
+                             tuple(prefix_payees), price_floor, rows, term_blocks, grace_blocks, bid_blocks, deploy_digest, renewal, variable_open)

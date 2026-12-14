@@ -101,11 +101,11 @@ class DirectAuctionWasm:
         return replace(candidate, covenant_script_sigs=tuple(outputs))
 
     def construct_open(self, policy, free_raw, free_vout, funding_raw, funding_vout, *, bidder, zone,
-                       gate_height, min_fee_sats, max_fee_sats):
+                       gate_height, min_fee_sats, max_fee_sats, opening_sats=None):
         if self.open_rule is None:
             raise ValueError("approved WASM manifest does not support OPEN")
         candidate = prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, bidder=bidder, zone=zone,
-                                 gate_height=gate_height, min_fee_sats=min_fee_sats, max_fee_sats=max_fee_sats)
+                                 gate_height=gate_height, opening_sats=opening_sats, min_fee_sats=min_fee_sats, max_fee_sats=max_fee_sats)
         built = self._check_candidate(candidate, free_raw, funding_raw, None, min_fee_sats, max_fee_sats, path="open")
         if built.covenant_script_sigs != candidate.covenant_script_sigs:
             raise ValueError("WASM opening witness differs from the reference")

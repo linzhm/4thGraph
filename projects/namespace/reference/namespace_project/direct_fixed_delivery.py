@@ -5,7 +5,7 @@ from hashlib import sha256
 from struct import pack
 
 from .direct_fixed_bid import SIGHASH, _pair_state, artifacts, payments, script, tx
-from .direct_fixed_source import DirectFixedSource, FREE_STATE, RESERVE, SETTLEMENT_SEQUENCE
+from .direct_fixed_source import DirectFixedSource, FREE_STATE, MAX_QUOTE, RESERVE, SETTLEMENT_SEQUENCE
 
 MAX_RAW_BYTES = 2_000_000
 
@@ -90,8 +90,8 @@ def _prepare(policy, candidate, previous, funding, sponsor, payloads, fee_sats):
 
 
 def prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, *, bidder, zone,
-                 gate_height, min_fee_sats, max_fee_sats):
-    """Prepare fixed-floor OPEN with an absolute gate and exact no-change outputs.
+                 gate_height, min_fee_sats, max_fee_sats, opening_sats=None):
+    """Prepare versioned OPEN with an absolute gate and exact no-change outputs.
 
     Caller approves the policy, actual namespace lineage, spendability,
     payee eligibility and fee. The gate is an absolute height.
@@ -110,20 +110,24 @@ def prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, *, bidd
     funding_input = tx.Input(funding.txid_wire(), funding_vout)
     if protocol_input.outpoint() == funding_input.outpoint():
         raise ValueError("funding cannot repeat the Free input")
-    fee = _fee(sponsor.value - policy.price_floor, min_fee_sats, max_fee_sats)
+    amount = policy.price_floor if opening_sats is None else opening_sats
+    if (type(amount) is not int or not policy.price_floor <= amount <= MAX_QUOTE
+            or (not policy.variable_open and amount != policy.price_floor)):
+        raise ValueError("invalid opening quote for profile")
+    fee = _fee(sponsor.value - amount, min_fee_sats, max_fee_sats)
 
     gate = pack("<I", gate_height)
-    quote = pack("<Q", policy.price_floor)
+    quote = pack("<Q", amount)
     table = bidder + quote
     descriptor = sha256(table).digest() + quote
     payload = bidder + zone + quote + gate + descriptor
     round_id = sha256(policy.domain + protocol_input.outpoint() + gate).digest()
     outputs = [tx.Output(amount, script.push(bytes((role,)) + round_id + payload) + b"\xab" + policy.auction_code)
                for role, amount in ((0, RESERVE - 1), (1, 1))]
-    shares = [policy.price_floor // 64 + int(policy.price_floor % 64 > i) for i in range(6)]
+    shares = [amount // 64 + int(amount % 64 > i) for i in range(6)]
     outputs.extend(tx.Output(amount, payments.p2pkh_lock(payee))
                    for payee, amount in zip(policy.prefix_payees, shares, strict=True) if amount)
-    remainder = policy.price_floor - sum(shares)
+    remainder = amount - sum(shares)
     if remainder:
         outputs.append(tx.Output(remainder, payments.p2pkh_lock(policy.prefix_payees[0])))
     candidate = tx.Transaction((protocol_input, funding_input), tuple(outputs))

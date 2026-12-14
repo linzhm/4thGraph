@@ -22,6 +22,30 @@ class RegistrationCLI(unittest.TestCase):
             self.assertIs(report[key], True)
         self.assertFalse(report["chain_verified"] or report["holder_authorized"])
 
+    def test_variable_open(self):
+        base = Path(__file__).resolve().parents[1]
+        path = base / "contract/direct-fixed/cases.auction-five-v4.json"
+        reports = []
+        for first, second in ((1, 2), (67201, 71402)):
+            run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path), "--opening-sats", str(first))
+            self.assertEqual(run.returncode, 0, run.stderr)
+            report = json.loads(run.stdout)
+            reports.append(report)
+            item = report["issuance"]
+            self.assertEqual((item["open_sats"], item["bid_sats"], item["compensation_sats"]),
+                             (first, second, first))
+            self.assertEqual((item["credits"], item["covenant_inputs_verified"]), (52500, 5))
+            self.assertTrue(item["direct_claim_rejected"] and report["stale_rejected"])
+            self.assertEqual(item["assumed_heights"], [107, 110, 114])
+            self.assertFalse(item["cutoff_enforced"])
+        self.assertEqual(reports[0]["root"], reports[1]["root"])
+        self.assertEqual(reports[1], json.loads((base / "docs/offline-auction-five-v4.json").read_bytes()))
+        for version, amount, error in ((4, 0, "positive opening quote"), (3, 67201, "requires v4")):
+            config = path.with_name(f"cases.auction-five-v{version}.json")
+            run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(config), "--opening-sats", str(amount))
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn(error, run.stderr)
+
     def test_auction_five(self):
         base = Path(__file__).resolve().parents[1]
         path = base / "contract/direct-fixed/cases.auction-five-v3.json"
