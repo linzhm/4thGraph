@@ -61,7 +61,7 @@ def register(policy, sponsor, live, anchor):
     return parent
 
 
-def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=False):
+def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=False, series_rounds=None):
     require(name == "mo.yes" and direct_query(name[:-4], "A") == ("mo", "@"), "fixture requires mo.yes")
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
@@ -124,10 +124,10 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     latest = opening.transaction
     advance(live, latest)
     extra = {}
-    if bid_series:
+    if bid_series or series_rounds:
         require(cases and competing, "series requires --deploy and --listing-floor")
         from offline_auction import bid_series as series
-        extra["series"] = {mode: series(policy, auction, opening, opener, FEES, mode == "fresh")
+        extra["series"] = {mode: series(policy, auction, opening, opener, FEES, mode == "fresh", series_rounds or 64)
                            for mode in ("repeat", "fresh")}
     if competing:
         # The offline fixture chooses the last eligible BID block.
@@ -199,6 +199,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
     parser.add_argument("--deploy", type=Path, help="versioned offline cases JSON for a fresh deployment")
     parser.add_argument("--listing-floor", type=int, help="exercise BID and preview separate Lease entry terms")

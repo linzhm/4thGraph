@@ -104,21 +104,28 @@ def downstream_fixture(policy, auction, lease, terms, winner, zone, fees):
                            seller_payment_modeled=False, renewed_term_carried=False)
 
 
-def bid_series(policy, auction, opening, opener, fees, fresh):
+def bid_series(policy, auction, opening, opener, fees, fresh, rounds):
     """Independent unsigned branch from the same OPEN, with synthetic heights."""
+    from time import perf_counter
+    import sys
     from namespace_project.direct_fixed_bid import tx, _read_pair
 
     parent, table = opening.transaction, opening.opening_table
     old, height = policy.price_floor, 107
     rows = []
-    for i in range(1, 65):
+    started = perf_counter()
+    for i in range(1, rounds + 1):
         quote = old + (old + 15) // 16
-        bidder = sha256(bytes([i if fresh else 1])).digest()[:20] if fresh or i % 2 else opener
-        funding = tx.Transaction((tx.Input(sha256(bytes([fresh, i])).digest(), 0),),
+        bidder = sha256((i if fresh else 1).to_bytes(2, "little")).digest()[:20] if fresh or i % 2 else opener
+        funding = tx.Transaction((tx.Input(sha256(bytes([fresh]) + i.to_bytes(2, "little")).digest(), 0),),
                                  (tx.Output(quote + 5000, b"\x51"),))
-        bid = auction.construct_bid(policy, parent.serialize(), funding.serialize(), 0, table,
-                                    bidder=bidder, zone=bytes(32), quote=quote,
-                                    prefix_payees=policy.prefix_payees, **fees)
+        try:
+            bid = auction.construct_bid(policy, parent.serialize(), funding.serialize(), 0, table,
+                                        bidder=bidder, zone=bytes(32), quote=quote,
+                                        prefix_payees=policy.prefix_payees, **fees)
+        except Exception as exc:
+            exc.add_note(f"BID {i}, fresh={fresh}, quote={quote}, elapsed={perf_counter()-started:.2f}s")
+            raise
         child, table = bid.transaction, bid.successor_table
         _, actual, people, _ = _read_pair(child, policy, table)
         paid = sum(o.value for o in child.outputs)
@@ -130,9 +137,12 @@ def bid_series(policy, auction, opening, opener, fees, fresh):
         h = height + policy.bid_blocks
         if phase(height, h, policy.bid_blocks) != "bid" or phase(h, h + policy.bid_blocks + 1, policy.bid_blocks) != "settle":
             raise ValueError("unexpected reference window")
-        rows.append(dict(round=i, quote=quote, participants=len(people), outputs=len(child.outputs),
-                         unsigned_bytes=len(child.serialize()), fee=supplied-paid, assumed_bid=h,
-                         first_settle=h + policy.bid_blocks + 1))
+        if rounds == 64 or i in (1, 2, 8, 16, 32, 64, 128, 256):
+            rows.append(dict(round=i, quote=quote, participants=len(people), outputs=len(child.outputs),
+                             unsigned_bytes=len(child.serialize()), fee=supplied-paid, assumed_bid=h,
+                             first_settle=h + policy.bid_blocks + 1, elapsed_s=round(perf_counter()-started, 3)))
+            if i >= 64 and rounds > 64:
+                print("fresh" if fresh else "repeat", rows[-1], file=sys.stderr, flush=True)
         parent, old, height = child, quote, h
     return rows
 

@@ -197,3 +197,36 @@ Overlay is independent.
 | 64 | 3254361 | 77045 / 11 / 2 | 79153 / 73 / 65 | 299 / 303 |
 
 Both reached 64 without a builder failure. Simulated confirmations use the last eligible block. The absolute gate in the original OPEN does not roll. These heights are reference calculations only.
+
+### Extended series
+
+Use `--series-rounds 256` instead of `--bid-series` on the same regular v1
+command. Use 128 for a shorter run. Both branches reuse the compiled
+auction package and the same OPEN. Each starts from OPEN since the prior
+64-round report retained no transaction chain. The two-byte synthetic
+identifier accommodates round 256. Only checkpoints are reported, with
+per-branch cumulative wall seconds excluding setup and final CLI work.
+Each step consumes its predecessor pair in the unsigned model and checks
+accounting. No raw series archive is written.
+
+The existing builder replaces the weight row for a repeated bidder key.
+Positive prior rewards pay one output per row. Compensation remains a
+separate output even when its recipient also receives a reward. Distinct
+keys model distinct participants, without proving distinct people. See
+[WASM builder](../contract/direct-fixed/main.go) and
+[Python reference](../reference/namespace_project/direct_fixed_bid.py).
+
+| Branch | BID | Quote sat | Participants | Outputs | Unsigned bytes | Seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| fresh | 128 | 157586309 | 129 | 137 | 81329 | 79.153 |
+| fresh | 256 | 369506992200 | 257 | 265 | 85683 | 164.569 |
+| repeat | 128 | 157586309 | 2 | 11 | 77045 | 72.261 |
+| repeat | 256 | 369506992200 | 2 | 11 | 77045 | 144.837 |
+
+All 512 constructions passed. No failure observed through 256 per branch.
+Full CLI wall time was 323.24 seconds on this machine. Fresh 128 to 256
+added 128 × 34 bytes plus two bytes for the CompactSize output count.
+The simulated BID / earliest delivery pairs were 491 / 495 and 875 / 879.
+These measurements exclude signing, attached unlocking witnesses, network
+policy, node execution and confirmation. The synthetic fee is fixed and
+does not estimate an actual fee rate. No change to payment rights or locks.
