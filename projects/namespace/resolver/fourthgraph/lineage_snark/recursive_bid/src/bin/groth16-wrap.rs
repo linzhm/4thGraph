@@ -1,4 +1,4 @@
-//! Export the official witness and import a locally generated Groth16 proof.
+//! Derive the public statement, export the official witness, and verify the Groth16 receipt.
 
 use std::{
     env,
@@ -14,9 +14,9 @@ use bincode::Options;
 use risc0_binfmt::Digestible;
 use risc0_groth16::{prove::to_json, ProofJson, Seal};
 use risc0_zkvm::{
-    sha::{Digest, Impl},
+    sha::{Digest, Impl, Sha256},
     ApiClient, Asset, AssetRequest, Groth16Receipt, Groth16ReceiptVerifierParameters, InnerReceipt,
-    ProverOpts, Receipt,
+    ProverOpts, Receipt, ReceiptClaim,
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -50,19 +50,71 @@ fn codec() -> impl Options {
         .reject_trailing_bytes()
 }
 
-fn authenticate_source(image_path: &Path, source: &Path) -> Result<(Digest, Receipt)> {
+fn authenticate_source(image_path: &Path, source: &Path) -> Result<(Digest, Receipt, Digest)> {
     let image: [u8; 32] = read_bounded(image_path, 32)?
         .try_into()
         .map_err(|_| "expected a 32-byte approved guest image ID")?;
     let image = Digest::from(image);
-    let receipt: Receipt = codec().deserialize(&read_bounded(source, MAX_RECEIPT_BYTES)?)?;
+    let source = read_bounded(source, MAX_RECEIPT_BYTES)?;
+    let receipt: Receipt = codec().deserialize(&source)?;
     receipt.inner.succinct()?;
     receipt.verify(image)?;
-    Ok((image, receipt))
+    Ok((image, receipt, *Impl::hash_bytes(&source)))
+}
+
+// The SDK consumes each 16-byte digest half (and the full control ID) as
+// little-endian. Display 32-byte big-endian scalars for verifier adapters.
+fn scalar_hex(little_endian: &[u8]) -> String {
+    let mut big_endian = [0u8; 32];
+    for (out, byte) in big_endian.iter_mut().rev().zip(little_endian) {
+        *out = *byte;
+    }
+    Digest::from(big_endian).to_string()
+}
+
+fn statement(image: &Path, expected_journal: &Path, source: &Path) -> Result<()> {
+    let (image, receipt, source_sha256) = authenticate_source(image, source)?;
+    let journal = read_bounded(expected_journal, MAX_RECEIPT_BYTES)?;
+    if receipt.journal.bytes != journal {
+        return Err("source receipt journal differs from the expected statement".into());
+    }
+    let journal_sha256 = *Impl::hash_bytes(&journal);
+    let claim = ReceiptClaim::ok(image, journal).digest::<Impl>();
+    if receipt.inner.succinct()?.claim.digest::<Impl>() != claim {
+        return Err("source receipt does not carry the expected successful claim".into());
+    }
+
+    let params = Groth16ReceiptVerifierParameters::default();
+    let (root_lo, root_hi) = params.control_root.as_bytes().split_at(16);
+    let (claim_lo, claim_hi) = claim.as_bytes().split_at(16);
+    let public_inputs = [
+        scalar_hex(root_lo),
+        scalar_hex(root_hi),
+        scalar_hex(claim_lo),
+        scalar_hex(claim_hi),
+        scalar_hex(params.bn254_control_id.as_bytes()),
+    ];
+    let report = serde_json::json!({
+        "schema": "4thgraph.risc0-groth16-statement/1",
+        "risc0_zkvm": "3.1.0",
+        "risc0_groth16": "3.0.6",
+        "source_receipt_sha256": source_sha256.to_string(),
+        "image_id": image.to_string(),
+        "journal_bytes": receipt.journal.bytes.len(),
+        "journal_sha256": journal_sha256.to_string(),
+        "claim_digest": claim.to_string(),
+        "verifier_parameters_digest": params.digest::<Impl>().to_string(),
+        "verifying_key_digest": params.verifying_key.digest::<Impl>().to_string(),
+        "control_root": params.control_root.to_string(),
+        "bn254_control_id": params.bn254_control_id.to_string(),
+        "public_inputs_be_hex": public_inputs,
+    });
+    println!("{}", serde_json::to_string_pretty(&report)?);
+    Ok(())
 }
 
 fn export(engine: &Path, image: &Path, source: &Path, output: &Path) -> Result<()> {
-    let (_, receipt) = authenticate_source(image, source)?;
+    let (_, receipt, _) = authenticate_source(image, source)?;
     let version = Command::new(engine).arg("--version").output()?;
     if !version.status.success()
         || std::str::from_utf8(&version.stdout)?.trim() != "risc0-r0vm 3.1.0"
@@ -98,7 +150,7 @@ fn export(engine: &Path, image: &Path, source: &Path, output: &Path) -> Result<(
 }
 
 fn import(image: &Path, source: &Path, proof: &Path, output: &Path) -> Result<()> {
-    let (image, original) = authenticate_source(image, source)?;
+    let (image, original, _) = authenticate_source(image, source)?;
     let proof: ProofJson = serde_json::from_slice(&read_bounded(proof, MAX_PROOF_JSON_BYTES)?)?;
     let seal = Seal::try_from(proof)?.to_vec();
     let seal_bytes = seal.len();
@@ -126,6 +178,9 @@ fn import(image: &Path, source: &Path, proof: &Path, output: &Path) -> Result<()
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     match args.as_slice() {
+        [operation, image, journal, source] if operation == "statement" => {
+            statement(Path::new(image), Path::new(journal), Path::new(source))
+        }
         [operation, engine, image, source, output] if operation == "export" => export(
             Path::new(engine),
             Path::new(image),
@@ -139,7 +194,8 @@ fn main() -> Result<()> {
             Path::new(output),
         ),
         _ => Err(concat!(
-            "usage: groth16-wrap export R0VM APPROVED_GUEST_ID STARK_RECEIPT INPUT_JSON",
+            "usage: groth16-wrap statement APPROVED_GUEST_ID EXPECTED_JOURNAL STARK_RECEIPT",
+            " | groth16-wrap export R0VM APPROVED_GUEST_ID STARK_RECEIPT INPUT_JSON",
             " | groth16-wrap import APPROVED_GUEST_ID STARK_RECEIPT PROOF_JSON OUTPUT_RECEIPT"
         )
         .into()),

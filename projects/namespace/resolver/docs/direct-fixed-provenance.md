@@ -143,6 +143,104 @@ python3 fourthgraph/lineage_snark/wrap_confirmation_groth16.py \
   /tmp/yns-v8-compact.seal
 ```
 
+## Wrap the signed two-BID frontier
+
+Use the original `confirmation.receipt` after the two signed BID transactions
+(`c7e7e5fb`, with the host and Forth globals check at `61f10c77`). Use the
+independently reconstructed `frontier` journal as the expected statement.
+The pinned guest image is
+`89803af6b448c6d4b9ff745e994f05c4d6c9be51eab699957165da43907e043c`.
+The source receipt is 224,394 bytes with SHA-256
+`2b4cce1db79a8be70718a2aa1c66ab3d9819d6d014324f335ded30bff1bd40f2`.
+The 584-byte journal has SHA-256
+`20e06e62298a586be27aa9108f6a2ae01853eac6f615aa454c6b858871bc05f2`.
+The frontier's last BID txid is
+`3b80c56afe14f05081db9833eea40354f5bb24128acc2d043a9ca9e517ba4caf`.
+The two SETTLE inputs spend outputs 0 and 1 of that BID.
+
+From the repository root, set `BIDS` to the existing `bid-proof` directory
+containing `frontier`, `open` and `proved-bids/`. Set `YNS_V8_PACKAGE` to the
+existing approved V8 package. Use a new `out` directory. With cached
+dependencies the host tools can be rebuilt under Rust 1.94.1. On macOS this
+build skips local accelerator kernels because the wrapper invokes the pinned
+`r0vm` to produce the identity proof.
+
+```sh
+set -eu
+out="$PWD/workspace/two-bid-groth16"
+mkdir -p workspace
+mkdir "$out"
+crate=projects/namespace/resolver/fourthgraph/lineage_snark/recursive_bid
+RISC0_SKIP_BUILD_KERNELS=1 cargo +1.94.1 build --offline --locked -j1 \
+  --manifest-path "$crate/Cargo.toml" --target-dir "$out/target" \
+  --features groth16-wrap --bin groth16-wrap --bin direct-namespace-fixed
+wrapper="$out/target/debug/groth16-wrap"
+host="$out/target/debug/direct-namespace-fixed"
+img="$YNS_V8_PACKAGE/image-id.bin"
+src="$BIDS/proved-bids/confirmation.receipt"
+journal="$BIDS/frontier"
+test "$(xxd -p -c 32 "$img")" = 89803af6b448c6d4b9ff745e994f05c4d6c9be51eab699957165da43907e043c
+cmp "$journal" "$BIDS/proved-bids/confirmation.journal"
+"$wrapper" statement "$img" "$journal" "$src" > "$out/statement.json"
+"$host" verify "$img" "$journal" "$src"
+```
+
+The statement command verifies the original receipt and requires the expected
+journal. Its JSON reports the SDK's `ReceiptClaim::ok(image, journal)` digest
+and the digest of the SDK's built-in Groth16 key and verifier parameters.
+Decode `public_inputs_be_hex` as five field scalars in this order. The first
+four values are the two little-endian 128-bit halves of the control root and
+then the two halves of the claim digest. The last value is the little-endian
+BN254 identity control ID. The output serializes each value as 32 bytes of
+big-endian hex. Only the two claim halves vary for this fixed SDK profile.
+[SDK 3.1.0 receipt](https://docs.rs/risc0-zkvm/3.1.0/src/risc0_zkvm/receipt/groth16.rs.html) · [SDK 3.0.6 scalar mapping](https://docs.rs/risc0-groth16/3.0.6/src/risc0_groth16/verifier.rs.html)
+
+Run the existing wrapper when the exact Linux AMD64 prover image is cached.
+The image supplies the witness generator and the established proving key.
+The wrapper runs it with networking disabled and imports the result using the
+SDK's built-in verifier parameters. The last command checks a separate
+584-byte statement from the same graph, at OPEN.
+
+```sh
+container image inspect \
+  docker.io/risczero/risc0-groth16-prover@sha256:49093ed164b82aca9305dd80e4a6eb996bd443201ac7bd50b52909b2761ef583 >/dev/null
+RAYON_NUM_THREADS=2 python3 \
+  projects/namespace/resolver/fourthgraph/lineage_snark/wrap_confirmation_groth16.py \
+  --wrapper "$wrapper" --engine "$YNS_V8_PACKAGE/r0vm" \
+  --guest-id "$img" --stark "$src" --output "$out/wrapped" --cpus 4 --memory 24G
+receipt="$out/wrapped/confirmation.groth16.receipt"
+"$host" verify "$img" "$journal" "$receipt"
+"$host" compact "$img" "$journal" "$receipt" "$out/confirmation.seal"
+"$host" verify-compact "$img" "$journal" "$out/confirmation.seal"
+if "$host" verify-compact "$img" "$BIDS/open" "$out/confirmation.seal" > "$out/open-control.log" 2>&1; then
+  exit 1
+fi
+rg -x 'Error: verification indicates proof is invalid' "$out/open-control.log"
+```
+
+In one offline replay the SDK accepted the 1,665-byte Groth16 receipt and
+its 256-byte raw seal against the same frontier. The raw seal failed SDK
+proof verification against the OPEN journal. Elapsed times were 177.4 s for
+identity export, 63.3 s for outer proving, and 0.52 s for import and host
+verification. The raw seal SHA-256 was
+`9ec0fb32a99bbb2dded8e32ae77368cdede0add1b74e92817b1dfb1c392c98d1`.
+
+The existing 4thGraph compact Groth16 Script checks the full pairing equation
+for its fixture key and all five fixed public inputs. It folds the fixed
+public-input MSM into the pairing constant. For this V8 profile Script would
+need the official key, the pinned control inputs, and both claim halves
+derived from the runtime journal. The pre-SETTLE Forth globals check derives
+recursion metadata. A combined SETTLE lock still needs to authenticate the
+journal under that key and bind its endpoint to the spent outpoints and
+state. The raw 256-byte SDK seal carries the proof points. The existing
+4thGraph Script also requires the checked Miller and residue witnesses.
+[4thGraph verification trace](../../../groth16-bn254/docs/verification.en.md) · [Fixed-input backend](../../../../src/fourthgraph/verification/runar/compact_groth16.go)
+
+This comparison inherits the official Groth16 circuit and trusted setup.
+The BN254 pairing assumption has an estimated classical security level of
+approximately 100 bits. This is host evidence for one native transaction
+graph before SETTLE. [IRTF pairing-friendly curves draft](https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/)
+
 ## Verify the research receipt
 
 The client checks the approved image, reconstructs the policy from the
