@@ -107,3 +107,25 @@ To recover the exact measured source and the original evidence, first assemble t
 git apply --no-index --unidiff-zero --directory="$out" "$d/patches/zeta-budget.patch"
 cp -R "$d/reference/evidence-v0.8.0" "$out/$d/versions/v0.8.0"
 ```
+
+## Compact external-layer stack scheduling
+
+The source delta from `971fad1cef6256178b1779275f4148a695365ea6` overlays the recorded v0.8.0 layouts. The eight-layout matrix compares consuming M4 inputs at their last use and moving deferred column lanes in pairs. It uses both original SP1 v5.2.4 Core receipts. Each layout preserves both witness digests, recomputes all four SDK `zeta` coefficients per receipt, and matches all 16 permutation outputs on eight differential vectors. [Source delta](../patches/external-layer-stack.patch) · [Recorded matrix](../reference/evidence-v0.9.0/pass-matrix.json)
+
+| Candidate | Lock B | Peak combined stack payload B, n=10 / n=11 |
+| --- | ---: | ---: |
+| Mask 63487, smallest lock | 476,714 | 10,737 / 10,683 |
+| Mask 65535, lower stack payload | 482,204 | 6,640 / 6,638 |
+
+Each combined layout saves 12,972 B from its corresponding v0.8.0 lock, with the same peak stack payload and 2,255 B unlocks. The recorded `verify.py` replay checked both original receipt digests and ten rejection controls per receipt on mask 63487. Both layouts accepted matching spends and rejected exchanged witnesses in pinned Chain-gang 0.13.2 and 0.14.0. The original run also passed 20 project tests and 12 layout and documentation checks. Script scope reaches `zeta` and the local lookup cumulative sum. Full Core verification and real BSV Node acceptance remain pending. [CLI results](../reference/evidence-v0.9.0/cli-replay.json) · [Smallest replay](../reference/evidence-v0.9.0/shared-replay.json) · [Lower-payload replay](../reference/evidence-v0.9.0/balanced-shared-replay.json)
+
+To reproduce the layout comparison, assemble v0.8.0 above in a fresh directory, then apply the v0.9.0 delta and copy the recorded evidence. From the repository root:
+
+```sh
+git apply --no-index --unidiff-zero --directory="$out" "$d/patches/external-layer-stack.patch"
+cp -R "$d/reference/evidence-v0.9.0" "$out/$d/versions/v0.9.0"
+r="$out/$d"
+PYTHONPATH="$compiler/src" python3 "$r/reference/measure_zeta_passes.py" --mix-matrix --jobs 2
+```
+
+The comparison accepts `--independent-receipt PATH` to check the original `n=11` receipt digest. The shared fixture uses `--zeta-mask 63487` or `--zeta-mask 65535` for the two archived layouts.

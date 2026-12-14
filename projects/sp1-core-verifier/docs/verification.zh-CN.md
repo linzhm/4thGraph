@@ -107,3 +107,25 @@ cp -R "$d/reference/evidence-v0.7.0" "$out/$d/versions/v0.7.0"
 git apply --no-index --unidiff-zero --directory="$out" "$d/patches/zeta-budget.patch"
 cp -R "$d/reference/evidence-v0.8.0" "$out/$d/versions/v0.8.0"
 ```
+
+## 外部线性层栈调度归档
+
+`971fad1cef6256178b1779275f4148a695365ea6` 的源码差分叠加在已归档的 v0.8.0 上。八种布局用两份原始 SP1 v5.2.4 Core receipt 对照 M4 输入在最后一次使用时出栈，以及延后归约的列混合成对搬运。各布局保留两份见证摘要，分别重算四个 SDK `zeta` 系数，并在八组差分向量上逐一比对置换的 16 个输出。 [源码差分](../patches/external-layer-stack.patch) · [原始矩阵](../reference/evidence-v0.9.0/pass-matrix.json)
+
+| 候选 | 锁脚本 B | 合计栈载荷峰值 B，n=10／n=11 |
+| --- | ---: | ---: |
+| 掩码 63487，最小锁 | 476,714 | 10,737／10,683 |
+| 掩码 65535，低载荷档 | 482,204 | 6,640／6,638 |
+
+两种组合均比对应 v0.8.0 锁少 12,972 B，峰值栈载荷及 2,255 B 解锁脚本一致。原 `verify.py` 记录核对了两份原始回执的摘要，掩码 63487 对每份回执均通过 10 项拒绝用例。固定的 Chain-gang 0.13.2 和 0.14.0 均接受两档的匹配花费并拒绝交换见证。原测量另通过 20 项项目测试与 12 项布局和文档检查。Script 验证范围截至 `zeta` 与局部 lookup 累计和，完整 Core 验证和真实 BSV 节点准入仍待验收。 [CLI 记录](../reference/evidence-v0.9.0/cli-replay.json) · [最小锁复放](../reference/evidence-v0.9.0/shared-replay.json) · [低载荷复放](../reference/evidence-v0.9.0/balanced-shared-replay.json)
+
+如需复跑对照，先按上文在新目录组装 v0.8.0，再从仓库根目录应用 v0.9.0 差分并复制原始证据。
+
+```sh
+git apply --no-index --unidiff-zero --directory="$out" "$d/patches/external-layer-stack.patch"
+cp -R "$d/reference/evidence-v0.9.0" "$out/$d/versions/v0.9.0"
+r="$out/$d"
+PYTHONPATH="$compiler/src" python3 "$r/reference/measure_zeta_passes.py" --mix-matrix --jobs 2
+```
+
+可用 `--independent-receipt PATH` 核对 `n=11` 原回执摘要。共用夹具用 `--zeta-mask 63487` 或 `--zeta-mask 65535` 选择归档的两种布局。

@@ -1,0 +1,139 @@
+diff --git a/projects/sp1-core-verifier/forth/poseidon2.fth b/projects/sp1-core-verifier/forth/poseidon2.fth
+index 3679cf19b5a6549290dfefb8e457a843a4a4bfa7..5c4043dddcd5f5945b84dd32a15a8ea79d7457ef 100644
+--- a/projects/sp1-core-verifier/forth/poseidon2.fth
++++ b/projects/sp1-core-verifier/forth/poseidon2.fth
+@@ -56,0 +57,14 @@ REQUIRE round-constants.fth
++( Same M4, consuming each original lane at its last use. Altstack order is y3 y2 y1 y0. )
++: sp1-m4-block-consuming ( script -- script )
++    ( Build u=a+b, v=c+d, s=u+v, and w=s+d. )
++    op-2over op-add 2 script-pick-depth 2 script-pick-depth op-add op-2dup op-add
++    3 bsv-num op-roll op-over op-add
++    ( Move a above w; consume v when forming y2. Preserve b c u s. )
++    6 bsv-num op-roll op-dup op-add op-over op-add op-toaltstack
++    op-rot op-add op-toaltstack
++    ( Use w=s+b for y1=w+2c and y0=w+u. )
++    3 bsv-num op-roll op-add
++    op-rot op-dup op-add op-over op-add op-toaltstack
++    op-add op-toaltstack
++;
++
+@@ -77,0 +92,12 @@ REQUIRE round-constants.fth
++( Without a live modulus, rotate two lanes above the four column sums at once. )
++: sp1-mix-deferred-pairs ( script -- script )
++    4 0 do
++        op-2rot
++        2 script-pick-depth op-add op-toaltstack
++        2 script-pick-depth op-add op-toaltstack
++        op-2rot
++        4 script-pick-depth op-add op-toaltstack
++        4 script-pick-depth op-add op-toaltstack
++    loop
++;
++
+@@ -81 +107,3 @@ REQUIRE round-constants.fth
+-        4 0 do sp1-m4-block loop 16 script-restore-items
++        4 0 do
++            passes 16384 and if sp1-m4-block-consuming else sp1-m4-block then
++        loop 16 script-restore-items
+@@ -87,6 +115,10 @@ REQUIRE round-constants.fth
+-    16 0 do
+-        passes 8 and if 15 i - shared-modulus consume sp1-mix-from-column-sums else
+-            15 i - shared-modulus sp1-mix-column
+-        then
+-        passes 1024 and 0= if shared-modulus sp1-field-reduce then op-toaltstack
+-    loop
++    consume passes 1024 and 0<> and passes 32768 and 0<> and if
++        sp1-mix-deferred-pairs
++    else
++        16 0 do
++            passes 8 and if 15 i - shared-modulus consume sp1-mix-from-column-sums else
++                15 i - shared-modulus sp1-mix-column
++            then
++            passes 1024 and 0= if shared-modulus sp1-field-reduce then op-toaltstack
++        loop
++    then
+diff --git a/projects/sp1-core-verifier/reference/measure_zeta_passes.py b/projects/sp1-core-verifier/reference/measure_zeta_passes.py
+index 9808732282bc3a9ff6225ec0c3b849c0884aa93d..df83b9f450734bc0a0e8531f4550d4ea75243b1c 100644
+--- a/projects/sp1-core-verifier/reference/measure_zeta_passes.py
++++ b/projects/sp1-core-verifier/reference/measure_zeta_passes.py
+@@ -23,0 +24 @@ from verify import (
++    MIX_PASS_FLAGS,
+@@ -28,0 +30 @@ from verify import (
++    ZETA_BUDGET,
+@@ -114,0 +117,2 @@ def main():
++    experiments.add_argument("--mix-matrix", action="store_true", help="compare external mixes from the v0.8.0 layouts")
++    parser.add_argument("--independent-receipt", type=Path, help="check the original n=11 receipt digest")
+@@ -117 +121,10 @@ def main():
+-    if args.budget_matrix:
++    exports = json.loads((ZETA / "host-zeta.json").read_bytes())
++    if args.independent_receipt is not None:
++        if sha256(args.independent_receipt.read_bytes()).hexdigest() != exports["n11"]["receipt_sha256"]:
++            raise ValueError("n=11 receipt must match the archived SDK export")
++    if args.mix_matrix:
++        switches = MIX_PASS_FLAGS
++        matrix = json.loads((ZETA_BUDGET / "pass-matrix.json").read_bytes())
++        baseline_mask = matrix["smallest_mask"]
++        old = next(row["statements"] for row in matrix["layouts"] if row["mask"] == baseline_mask)
++    elif args.budget_matrix:
+@@ -133,0 +147,2 @@ def main():
++    if args.mix_matrix:
++        masks.append(baseline_mask | exit_flag)
+@@ -143 +157,0 @@ def main():
+-    exports = json.loads((ZETA / "host-zeta.json").read_bytes())
+@@ -153,0 +168 @@ def main():
++        **({"n11_receipt_digest_checked": True} if args.independent_receipt else {}),
+diff --git a/projects/sp1-core-verifier/reference/shared_replay.py b/projects/sp1-core-verifier/reference/shared_replay.py
+index 7b52e6dc7f4802514ef3734b2c5ac88df3fa2843..82491607c0996ef3e1f9646cb2b8b20174990fd2 100644
+--- a/projects/sp1-core-verifier/reference/shared_replay.py
++++ b/projects/sp1-core-verifier/reference/shared_replay.py
+@@ -23 +23 @@ from verify import (
+-    BUDGET_PASS_FLAGS, PASS_FLAGS, QUOTIENT_SOURCE, REDUCTION_PASS_FLAGS, ZETA,
++    BUDGET_PASS_FLAGS, MIX_PASS_FLAGS, PASS_FLAGS, QUOTIENT_SOURCE, REDUCTION_PASS_FLAGS, ZETA,
+@@ -108 +108,2 @@ def main():
+-    max_zeta_mask = sum((PASS_FLAGS | ZETA_PASS_FLAGS | REDUCTION_PASS_FLAGS | BUDGET_PASS_FLAGS).values())
++    zeta_flags = PASS_FLAGS | ZETA_PASS_FLAGS | REDUCTION_PASS_FLAGS | BUDGET_PASS_FLAGS | MIX_PASS_FLAGS
++    max_zeta_mask = sum(zeta_flags.values())
+diff --git a/projects/sp1-core-verifier/reference/verify.py b/projects/sp1-core-verifier/reference/verify.py
+index e75eb2727d3c861bbed0aa5a02f906598827af6a..8214c82854935f4af661713e244c673b5586307b 100644
+--- a/projects/sp1-core-verifier/reference/verify.py
++++ b/projects/sp1-core-verifier/reference/verify.py
+@@ -22,0 +23 @@ REDUCED_ZETA = PROJECT / "versions/v0.7.0"
++ZETA_BUDGET = PROJECT / "versions/v0.8.0"
+@@ -38,0 +40 @@ BUDGET_PASS_FLAGS = {"fold-bound-prefix": 4096, "scaled-partial-rounds": 8192}
++MIX_PASS_FLAGS = {"consume-m4-inputs": 16384, "pair-deferred-columns": 32768}
+@@ -352 +354 @@ def main():
+-    zeta_flags = ZETA_PASS_FLAGS | REDUCTION_PASS_FLAGS | BUDGET_PASS_FLAGS
++    zeta_flags = ZETA_PASS_FLAGS | REDUCTION_PASS_FLAGS | BUDGET_PASS_FLAGS | MIX_PASS_FLAGS
+@@ -369,0 +372,3 @@ def main():
++        ("consume-m4-inputs", "factored-m4"),
++        ("pair-deferred-columns", "consume-external-lanes"),
++        ("pair-deferred-columns", "defer-full-mix"),
+diff --git a/projects/sp1-core-verifier/tests/test_zeta.py b/projects/sp1-core-verifier/tests/test_zeta.py
+index 128d784f589ec0a978f9118464f606636abb03c4..22856652ca2a6f4804a40e465d77aa07ee057a22 100644
+--- a/projects/sp1-core-verifier/tests/test_zeta.py
++++ b/projects/sp1-core-verifier/tests/test_zeta.py
+@@ -95 +94,0 @@ class CoreZetaTests(TestCase):
+-        code = self.builder.emit("sp1-m4-block", b"") + asm("OP_FROMALTSTACK") * 4
+@@ -99,7 +98,9 @@ class CoreZetaTests(TestCase):
+-        for lane in vectors:
+-            with self.subTest(lane=lane):
+-                stack, alt = evaluate(code, [b"unchanged", *map(encode_num, lane)])
+-                expect = [sum(lane) + lane[index] + 2 * lane[(index + 1) % 4] for index in range(4)]
+-                self.assertEqual(stack[0], b"unchanged")
+-                self.assertEqual(list(map(decode_num, stack[1:])), expect)
+-                self.assertEqual(alt, [])
++        for word in ("sp1-m4-block", "sp1-m4-block-consuming"):
++            code = self.builder.emit(word, b"") + asm("OP_FROMALTSTACK") * 4
++            for lane in vectors:
++                with self.subTest(word=word, lane=lane):
++                    stack, alt = evaluate(code, [b"unchanged", *map(encode_num, lane)])
++                    expect = [sum(lane) + lane[index] + 2 * lane[(index + 1) % 4] for index in range(4)]
++                    self.assertEqual(stack[0], b"unchanged")
++                    self.assertEqual(list(map(decode_num, stack[1:])), expect)
++                    self.assertEqual(alt, [])
+@@ -155 +156 @@ class CoreZetaTests(TestCase):
+-    def test_budget_layouts_reproduce_the_zeta_oracle_for_both_receipts(self):
++    def test_sub_budget_layouts_reproduce_the_zeta_oracle_for_both_receipts(self):
+@@ -158 +159 @@ class CoreZetaTests(TestCase):
+-            for mask, length in ((14335, 489686), (16383, 495176)):
++            for mask, length in ((14335, 489686), (16383, 495176), (63487, 476714), (65535, 482204)):
