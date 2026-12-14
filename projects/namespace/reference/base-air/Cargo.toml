@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+flate2 = "=1.1.11"
 p3-air = "=0.5.3"
 p3-field = "=0.5.3"
 p3-goldilocks = "=0.5.3"

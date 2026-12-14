@@ -1,4 +1,4 @@
-//! One SHA compression per row. Debug copy constraints connect the fixed parser.
+//! One SHA compression per row. Fixed v11 parser gates share the compression input bytes.
 use super::*;
 use p3_sha256::H256_256 as IV;
 // FIPS 180-4 constants from apps/charter/projects/groth16/circuits/sha256_bytes.circom.
@@ -17,8 +17,20 @@ fn blocks(n: usize) -> usize {
     (n + 72) / 64
 }
 const HEIGHT: usize = 8192;
-const WIDTH: usize = 64 + 32 + 256 + 16 * 32 + 48 * 34 + 64 * 70 + 8 * 33;
-const FIXED: usize = 2 + 64 * 2;
+const CORE: usize = 64 + 32 + 256 + 16 * 32 + 48 * 34 + 64 * 70 + 8 * 33;
+const SAVED: usize = CORE;
+const PREV: usize = SAVED + 256;
+const AUCTION: usize = PREV + 32;
+const WIDTH: usize = AUCTION + 136;
+const FIXED: usize = 139 + 3 * 4;
+const START: usize = 131381;
+const SETTLE: usize = 146617;
+const OPEN: usize = 197207;
+const FIELDS: [(usize, usize, usize); 3] = [
+    (OPEN, 65835, 136),
+    (OPEN, 65835 + 65573, 136),
+    (SETTLE, 131395, 84),
+];
 // Witness generation. Store the full integer sum, including carry bits.
 fn emit(row: &mut Vec<F>, sum: u64, n: usize) -> u32 {
     row.extend((0..n).map(|i| F::from_bool(sum >> i & 1 != 0)));
@@ -77,7 +89,7 @@ fn compress(row: &mut Vec<F>, chunk: &[u8], mut state: [u32; 8]) -> [u32; 8] {
     {
         *v = F::from_u8(x);
     }
-    assert_eq!(row.len(), WIDTH);
+    assert_eq!(row.len(), CORE);
     state
 }
 type Word<E> = [E; 32];
@@ -119,65 +131,88 @@ fn read<B: AirBuilder>(
     std::array::from_fn(|i| bits[i].clone())
 }
 
-// Deterministic preprocessing uses lengths only. No transaction bytes or
-// hash advice are part of the fixed columns.
+// Every output data block is sandwiched between the two SETTLE
+// compressions that contain its 11-byte prefix and 53-byte suffix.
 #[derive(Clone, Copy)]
 struct Block {
     offset: usize,
     len: usize,
     index: usize,
     second: bool,
-    target: Option<usize>,
 }
 fn schedule() -> Vec<Block> {
     let mut result = Vec::new();
     let mut offset = 0;
-    let size = LENGTHS.iter().sum::<usize>();
-    for (i, n) in LENGTHS.into_iter().enumerate() {
+    for n in LENGTHS {
         for index in 0..blocks(n) {
             result.push(Block {
                 offset,
                 len: n,
                 index,
                 second: false,
-                target: None,
             });
+            if n == SETTLE && (START / 64..START / 64 + blocks(OUTPUT)).contains(&index) {
+                result.push(Block {
+                    offset: offset + START,
+                    len: OUTPUT,
+                    index: index - START / 64,
+                    second: false,
+                });
+            }
         }
         result.push(Block {
-            offset: 0,
-            len: 32,
+            offset,
+            len: n,
             index: 0,
             second: true,
-            target: Some(size + i * 32),
         });
         offset += n;
-    }
-    for index in 0..blocks(OUTPUT) {
-        result.push(Block {
-            offset: size - 4 - OUTPUT,
-            len: OUTPUT,
-            index,
-            second: false,
-            target: (index + 1 == blocks(OUTPUT)).then_some(size + 256),
-        });
     }
     assert_eq!(result.len(), HEIGHT);
     result
 }
 impl Block {
-    fn fixed(self) -> [F; FIXED] {
+    fn fixed(self, rules: &[Option<u8>]) -> [F; FIXED] {
         let mut fixed = [F::ZERO; FIXED];
-        fixed[0] = F::from_bool(self.index + 1 == blocks(self.len)); // reset next IV
-        fixed[1] = F::from_bool(fixed[0] == F::ONE && self.target.is_none()); // SHA256d bridge
-        let end = blocks(self.len) * 64;
+        let n = self.len;
+        let r = self.index;
+        let last = self.second || r + 1 == blocks(n);
+        let out = n == OUTPUT;
+        let paired =
+            n == SETTLE && !self.second && (START / 64..START / 64 + blocks(OUTPUT)).contains(&r);
+        fixed[0] = F::from_bool(last);
+        fixed[1] = F::from_bool(last && !self.second && !out);
+        fixed[130] = F::from_bool(paired || out);
+        fixed[131] = F::from_bool(paired && r < START / 64 + OUTPUT / 64);
+        fixed[132] = F::from_bool(out && !last);
+        fixed[133] = F::from_bool(self.second);
+        fixed[134] = F::from_bool(self.second && n == LENGTHS[0]);
+        fixed[135] = F::from_bool(self.second && n == SETTLE);
+        fixed[136] = F::from_bool(out && last);
+        fixed[137] = F::from_bool(!self.second && !out && r == 0 && n != LENGTHS[0]);
+        fixed[138] = F::from_bool(!self.second && n == SETTLE && r == 65672 / 64);
+        for (i, (len, start, count)) in FIELDS.into_iter().enumerate() {
+            // Include deployment and name beyond the 84 owner bytes.
+            let span = if i == 2 { 168 } else { count };
+            if !self.second && n == len && (start / 64..=(start + span - 1) / 64).contains(&r) {
+                fixed[139 + 4 * i + r - start / 64] = F::ONE;
+            }
+        }
+        let len = if self.second { 32 } else { n };
+        let end = blocks(len) * 64;
         for j in 0..64 {
             let k = self.index * 64 + j;
-            if k >= self.len {
+            if k < len && !self.second {
+                if let Some(value) = rules[self.offset + k] {
+                    fixed[2 + j] = F::ONE;
+                    fixed[66 + j] = F::from_u8(value);
+                }
+            } else if k >= len {
                 fixed[2 + j] = F::ONE;
-                fixed[66 + j] = F::from_u8(if k == self.len {
+                fixed[66 + j] = F::from_u8(if k == len {
                     128
                 } else if k >= end - 8 {
-                    ((self.len as u64) * 8).to_be_bytes()[k + 8 - end]
+                    ((len as u64) * 8).to_be_bytes()[k + 8 - end]
                 } else {
                     0
                 });
@@ -191,9 +226,16 @@ impl BaseAir<F> for Compression {
     fn width(&self) -> usize {
         WIDTH
     }
+    fn num_public_values(&self) -> usize {
+        191
+    }
     fn preprocessed_trace(&self) -> Option<p3_matrix::dense::RowMajorMatrix<F>> {
+        let rules = framing();
         Some(p3_matrix::dense::RowMajorMatrix::new(
-            schedule().into_iter().flat_map(Block::fixed).collect(),
+            schedule()
+                .into_iter()
+                .flat_map(|v| v.fixed(&rules))
+                .collect(),
             FIXED,
         ))
     }
@@ -204,7 +246,7 @@ impl<B: AirBuilder<F = F>> Air<B> for Compression {
         let row = main.current_slice();
         let next = main.next_slice();
         let fixed = b.preprocessed().current_slice().to_vec();
-        let mut advice = &row[96..];
+        let mut advice = &row[96..CORE];
         let aux = &mut advice;
         let mut state: [Word<B::Expr>; 8] = std::array::from_fn(|_| read(b, aux, 32, None));
         let iv =
@@ -267,14 +309,70 @@ impl<B: AirBuilder<F = F>> Air<B> for Compression {
 
         assert!(aux.is_empty());
         let reset: B::Expr = fixed[0].into();
-        for ((x, y), &z) in state
-            .iter()
-            .flatten()
-            .zip(iv.iter().flatten())
-            .zip(&next[96..352])
-        {
+
+        // On a lane switch the current result goes to the saved register
+        // and the other chain resumes. The saved IV starts the output chain.
+        let swap: B::Expr = fixed[130].into();
+        for (i, (x, y)) in state.iter().flatten().zip(iv.iter().flatten()).enumerate() {
+            let saved: B::Expr = row[SAVED + i].into();
+            b.when_first_row().assert_eq(saved.clone(), y.clone());
+            let result = x.clone() + reset.clone() * (y.clone() - x.clone());
+            let diff = swap.clone() * (saved.clone() - result.clone());
             b.when_transition()
-                .assert_eq(z, x.clone() + reset.clone() * (y.clone() - x.clone()));
+                .assert_eq(next[96 + i], result + diff.clone());
+            b.when_transition().assert_eq(next[SAVED + i], saved - diff);
+        }
+        for j in 0..11 {
+            b.when(fixed[131]).assert_eq(row[53 + j], next[j]);
+        }
+        for j in 0..53 {
+            b.when(fixed[132]).assert_eq(row[11 + j], next[j]);
+        }
+        let public: [B::PublicVar; 191] = b.public_values().try_into().unwrap();
+        for (start, bytes) in [
+            (0, &CHECKPOINT[..83]),
+            (147, &[0u8; 4][..]),
+            (183, &52500u32.to_le_bytes()[..]),
+            (187, &52500u32.to_le_bytes()[..]),
+        ] {
+            for (j, &v) in bytes.iter().enumerate() {
+                b.when_first_row()
+                    .assert_eq(public[start + j], B::Expr::from_u8(v));
+            }
+        }
+        for j in 0..32 {
+            let old: B::Expr = row[PREV + j].into();
+            let digest: B::Expr = row[64 + j].into();
+            let update: B::Expr = fixed[133].into();
+            b.when_transition()
+                .assert_eq(next[PREV + j], old.clone() + update * (digest - old));
+            for (gate, pos) in [(134, 8), (135, 115), (136, 151)] {
+                b.when(fixed[gate]).assert_eq(row[64 + j], public[pos + j]);
+            }
+            b.when(fixed[137]).assert_eq(row[5 + j], row[PREV + j]);
+            b.when(fixed[138]).assert_eq(row[8 + j], row[PREV + j]);
+            b.when_first_row()
+                .assert_eq(row[AUCTION + j], public[83 + j]);
+        }
+        for j in 0..136 {
+            b.when_transition()
+                .assert_eq(row[AUCTION + j], next[AUCTION + j]);
+        }
+        for (i, (_, start, count)) in FIELDS.into_iter().enumerate() {
+            for j in 0..count {
+                let k = start % 64 + j;
+                b.when(fixed[139 + 4 * i + k / 64])
+                    .assert_eq(row[k % 64], row[AUCTION + j]);
+            }
+        }
+        // NFT script begins at a block boundary. Select its second/third
+        // blocks with the same fixed selectors as the owner bytes.
+        for (start, pos, len) in [(87, 183, 4), (133, 44, 32), (165, 77, 6)] {
+            for j in 0..len {
+                let k = start + j;
+                b.when(fixed[147 + k / 64])
+                    .assert_eq(row[k % 64], public[pos + j]);
+            }
         }
         for (j, x) in state
             .iter()
@@ -286,28 +384,8 @@ impl<B: AirBuilder<F = F>> Air<B> for Compression {
         }
     }
 }
-// In debug mode the other side of every copy gate is the very same parser
-// row. A prover still needs a committed cross-table permutation argument.
-fn link<B: AirBuilder<F = F>>(b: &mut B, block: Block, parser: &[B::Var]) {
-    let main = b.main();
-    let row = main.current_slice();
-    if !block.second {
-        let start = block.index * 64;
-        for j in 0..64.min(block.len.saturating_sub(start)) {
-            b.assert_eq(row[j], parser[block.offset + start + j]);
-        }
-    }
-    if let Some(at) = block.target {
-        for j in 0..32 {
-            b.assert_eq(row[64 + j], parser[at + j]);
-        }
-    }
-}
-
-fn check(i: usize, plan: &[Block], a: &[F], b: &[F], parser: &[F]) -> usize {
+fn check(i: usize, fixed: &[[F; FIXED]], a: &[F], b: &[F], public: &[F]) -> usize {
     let last = i + 1 == HEIGHT;
-    let fixed = plan[i].fixed();
-    let successor = plan[(i + 1) % HEIGHT].fixed();
     let mut builder = DebugConstraintBuilder::<F>::new(
         i,
         ViewPair::new(
@@ -315,87 +393,131 @@ fn check(i: usize, plan: &[Block], a: &[F], b: &[F], parser: &[F]) -> usize {
             RowMajorMatrixView::new_row(b),
         ),
         ViewPair::new(
-            RowMajorMatrixView::new_row(&fixed),
-            RowMajorMatrixView::new_row(&successor),
+            RowMajorMatrixView::new_row(&fixed[i]),
+            RowMajorMatrixView::new_row(&fixed[(i + 1) % HEIGHT]),
         ),
-        &[],
+        public,
         F::from_bool(i == 0),
         F::from_bool(last),
         F::from_bool(!last),
     );
     Compression.eval(&mut builder);
-    link(&mut builder, plan[i], parser);
     builder.failures().len()
 }
-pub fn evaluate(raw: &[u8], parser: &[F], controls: bool) -> usize {
+pub fn evaluate(raw: &[u8], statement: &[u8], controls: bool) -> usize {
+    let public = statement
+        .iter()
+        .copied()
+        .map(F::from_u8)
+        .collect::<Vec<_>>();
     let plan = schedule();
+    let rules = framing();
+    let fixed = plan.iter().map(|v| v.fixed(&rules)).collect::<Vec<_>>();
     let mut previous = Vec::with_capacity(WIDTH);
     let mut current = Vec::with_capacity(WIDTH);
     let mut state = IV;
+    let mut saved = IV;
+    let mut prev = [0u8; 32];
+    let mut first = [0u8; 32];
+    let auction = LENGTHS[..6].iter().sum::<usize>() + 65835;
     let mut bad = 0;
     for (i, &block) in plan.iter().enumerate() {
         let mut chunk = [0u8; 64];
         let start = block.index * 64;
-        let count = 64.min(block.len.saturating_sub(start));
+        let len = if block.second { 32 } else { block.len };
+        let count = 64.min(len.saturating_sub(start));
         if block.second {
-            chunk[..32].copy_from_slice(
-                &state
-                    .into_iter()
-                    .flat_map(u32::to_be_bytes)
-                    .collect::<Vec<_>>(),
-            );
+            chunk[..32].copy_from_slice(&first);
         } else if count > 0 {
             chunk[..count].copy_from_slice(&raw[block.offset + start..][..count]);
         }
-        if count < 64 && start <= block.len {
+        if count < 64 && start <= len {
             chunk[count] = 128;
         }
-        if block.index + 1 == blocks(block.len) {
-            chunk[56..].copy_from_slice(&(block.len as u64 * 8).to_be_bytes());
-        }
-        if block.index == 0 {
-            state = IV;
+        if block.index + 1 == blocks(len) {
+            chunk[56..].copy_from_slice(&(len as u64 * 8).to_be_bytes());
         }
         state = compress(&mut current, &chunk, state);
-        if i > 0 {
-            bad += check(i - 1, &plan, &previous, &current, parser);
-            if controls && (i == 1 || i == blocks(LENGTHS[0])) {
-                // Only change next-row cells. No reevaluation of that row can mask
-                // a missing transition constraint.
-                for &j in if block.second {
-                    &[0usize, 96][..]
-                } else {
-                    &[96][..]
-                } {
-                    current[j] = F::ONE - current[j];
-                    assert!(check(i - 1, &plan, &previous, &current, parser) > 0);
-                    current[j] = F::ONE - current[j];
+        for word in saved {
+            emit(&mut current, word as u64, 32);
+        }
+        current.extend(prev.map(F::from_u8));
+        current.extend(raw[auction..auction + 136].iter().copied().map(F::from_u8));
+        assert_eq!(current.len(), WIDTH);
+        if fixed[i][0] == F::ONE {
+            if block.len != OUTPUT {
+                for (dst, x) in (if block.second { &mut prev } else { &mut first })
+                    .iter_mut()
+                    .zip(state.into_iter().flat_map(u32::to_be_bytes))
+                {
+                    *dst = x;
                 }
             }
-            if controls && i == 1 {
-                let mut altered = parser.to_vec();
-                altered[0] += F::ONE;
-                assert_eq!(check(0, &plan, &previous, &current, &altered), 1);
+            state = IV;
+        }
+        if fixed[i][130] == F::ONE {
+            std::mem::swap(&mut state, &mut saved);
+        }
+        if i > 0 {
+            let errors = check(i - 1, &fixed, &previous, &current, &public);
+            if errors > 0 && controls {
+                println!("unexpected row {} failures {errors}", i - 1);
             }
-            if controls && i == blocks(LENGTHS[0]) + 1 {
-                // Recompute consistent advice for a second hash with broken padding.
-                let mut fake = [0u8; 64];
-                fake[..32].copy_from_slice(&Sha256.hash_iter(raw[..LENGTHS[0]].iter().copied()));
-                fake[62] = 1;
-                let mut row = Vec::new();
-                compress(&mut row, &fake, IV);
-                let mut copied = parser.to_vec();
-                copied[raw.len()..raw.len() + 32].copy_from_slice(&row[64..96]);
-                assert_eq!(check(i - 1, &plan, &row, &current, &copied), 1);
+            bad += errors;
+            if controls {
+                let test = |a: &[F], b: &[F]| assert!(check(i - 1, &fixed, a, b, &public) > 0);
+                if i == 1 || i == blocks(LENGTHS[0]) || i == blocks(LENGTHS[0]) + 1 {
+                    for j in [96, SAVED, PREV] {
+                        current[j] += F::ONE;
+                        test(&previous, &current);
+                        current[j] -= F::ONE;
+                    }
+                    if block.second {
+                        current[0] += F::ONE;
+                        test(&previous, &current);
+                        current[0] -= F::ONE;
+                    }
+                    if i == 1 {
+                        previous[0] += F::ONE;
+                        test(&previous, &current);
+                        previous[0] -= F::ONE;
+                    }
+                    if i == blocks(LENGTHS[0]) + 1 {
+                        let mut fake = [0u8; 64];
+                        fake[..32]
+                            .copy_from_slice(&Sha256.hash_iter(raw[..LENGTHS[0]].iter().copied()));
+                        let mut row = Vec::new();
+                        fake[62] = 1;
+                        compress(&mut row, &fake, IV);
+                        row.extend_from_slice(&previous[CORE..]);
+                        test(&row, &current);
+                    }
+                }
+                if block.len == OUTPUT && block.index == 0 {
+                    current[10] += F::ONE;
+                    test(&previous, &current);
+                    current[10] -= F::ONE;
+                }
+                if plan[i - 1].len == OUTPUT && plan[i - 1].index == 0 {
+                    current[52] += F::ONE;
+                    test(&previous, &current);
+                    current[52] -= F::ONE;
+                }
+                if plan[i - 1].len == SETTLE && plan[i - 1].index == 131392 / 64 {
+                    // Change the parser's owner byte under unchanged SHA advice.
+                    previous[35] += F::ONE;
+                    // One digest decomposition and one auction-register equality.
+                    assert_eq!(check(i - 1, &fixed, &previous, &current, &public), 2);
+                    println!("rejected substituted NFT owner under unchanged SHA advice");
+                    previous[35] -= F::ONE;
+                }
             }
         }
         std::mem::swap(&mut current, &mut previous);
     }
-    bad += check(HEIGHT - 1, &plan, &previous, &previous, parser);
+    bad += check(HEIGHT - 1, &fixed, &previous, &previous, &public);
     if controls {
-        println!(
-            "SHA trace {HEIGHT} x {WIDTH} + {FIXED} fixed, rejected parser copy, state, IV reset, SHA256d bridge and padding mutations"
-        );
+        println!("shared parser/SHA trace {HEIGHT} x {WIDTH} + {FIXED} fixed");
     }
     bad
 }

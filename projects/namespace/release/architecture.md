@@ -23,8 +23,7 @@ An intact old SETTLE passes its old locks. The fixture view rejects the
 already consumed slots. The fixed gate stays 114 after BID. SETTLE forces
 nLockTime 113 and nonfinal sequences, so ordinary height finality permits
 inclusion from block 114. BID requires zero locktime. Neither reads the
-last confirmation H or enforces a rolling H+3 upper bound or H+4 lower
-bound. No node or actual confirmation was used.
+last confirmation H or enforces a rolling H+4 settlement floor. No node or actual confirmation was used.
 
 BSV Node v1.2.3 IsFinalTx (validation.cpp lines 208–226) uses nLockTime < nBlockHeight for height locks. All-final inputs bypass the lock. Given authenticated bid confirmation H, earliest H+4 settlement requires locktime H+3 and at least one nonfinal input. H=110 only illustrates the fixed 113 and is unauthenticated. Output assertions do not read block height. Locktime cannot cap BID inclusion.
 
@@ -217,11 +216,11 @@ The [issue](https://github.com/linzhm/4thGraph/issues/486) defines handoffs for 
 3. NFT intent 09 must require one successful proof check. Each share independently binds the same ordered inputs and complete outputs, one unchanged NFT and payment to the holder. Exclude ordinary transfers. Test substitutions of root, name, round, outpoint, beneficiary and copied lock at the relevant layers. The copied NFT still passes the current local Scripts.
 4. Successful claim-proof compare means comparison completed. claim-proof verify currently reports native_verifier_unavailable and exits 3. Distinguish unavailable, invalid input and verified. Keep unmeasured sizes, prover time, peak memory and node policy unknown.
 
-**BASE evidence.** [Offline evaluation](../reference/check_base_air.py) uses Plonky3 0.5.3 [Compression](../reference/base-air/src/sha.rs). The fixed parser and SHA constraints share 508,048 raw byte variables. Byte decomposition, padding, Boolean bits, schedule, rounds and carries bind eight double-SHA256 txids and the single SHA256 of the final 15,232-byte serialized TxOut. Nine structural mutations fail at the parser. Changing hashPrevouts in the SETTLE signing preimage while retaining the txid, or changing the output and refreshing only the txid, passes parsing alone and fails the combined constraints. This zero-BID history is separate from the auction test.
+**BASE evidence.** [Offline evaluation](../reference/check_base_air.py) runs a [single Plonky3 0.5.3 AIR](../reference/base-air/src/sha.rs) over eight transactions totaling 508,048 bytes. The former 508,336-column parser row is gone. Fixed framing reads the SHA input columns directly. There are 8,192 rows with 7,664 main and 151 preprocessed columns. The extra 424 main columns carry 256 suspended SHA state bits, 32 previous txid bytes and 136 auction bytes. Double hashes feed subsequent prevouts. Both auction roles and the Lease share applicable fields. Root, settlement txid and state digest bind directly to the 191-byte statement.
 
-SHA uses 8,192 rows of 7,240 witness columns plus 130 fixed columns derived solely from lengths. Each compression carries eight state words forward. Message boundaries reset the IV and the first digest constrains the next double-hash input. Mutations of parser copies, state, IV reset, second input and padding fail. Debug evaluation streams two rows. The separate parser still has one 508,336-column row. Copy gates directly reference that parser row here. Proving still requires committed cross-table equality and verifier-bound preprocessing. Compression alone cannot establish provenance.
+At zero-based SETTLE offset 131,381 the 15,232-byte TxOut spans 238 data blocks. Each sits between two transaction compressions, with all 11 leading and 53 trailing bytes constrained across adjacent rows. One more row handles padding. The two chains swap compression states. Fixed preprocessing specializes shared Path and Free/auction code tails to the embedded archive, independently of witness data. A verifier must still bind this preprocessing and AIR identity.
 
-One local release binary run took 0.947 s for the positive with five local controls and 2.94 s for the suite with peak RSS 13,172,736 bytes. This measures streaming debug evaluation only. No proof was generated. Full Script execution, ECDSA authorization, funding provenance and STEP remain open. The target keeps the 191-byte statement. BASE authenticates settlement. STEP consumes only the last authenticated endpoint and this authorized transaction. Native CLAIM verifies once at the domain NFT input, unlocks selected matching shares and recreates the NFT unchanged. Steps need no repeated prefix tree.
+Nine structural mutations fail, as do stale txid after preimage mutation and stale state digest after refreshing the txid. Replacing an NFT owner byte under unchanged SHA advice violates both byte decomposition and auction equality. One release run took 0.999 s with local controls and 13.56 s for the suite at 28,475,392 bytes peak RSS. This is streaming debug evaluation only. No proof was generated. This zero-BID history is separate from the auction test. Full Script execution, ECDSA authorization, funding provenance and STEP remain open. The target keeps the 191-byte statement. BASE authenticates settlement. STEP consumes only the last authenticated endpoint and this authorized transaction. Native CLAIM verifies once at the domain NFT input, unlocks selected matching shares and recreates the NFT unchanged. Steps need no repeated prefix tree.
 
 ```sh
 # projects/namespace, macOS
@@ -284,12 +283,11 @@ and transaction counts. Check inclusion, provenance, current spendability
 and term separately. Incomplete evidence means unknown. Neither a historical
 receipt nor an Overlay answer determines freshness.
 
-The target allows raises at H+1 through H+3 after an offer confirms at H.
-A confirmed raise restarts the window. Earliest delivery is H+4. The
-absolute gate only provides a lower bound. Expiry uses the initial delivery
-confirmation plus accumulated credits, normally 52,500 blocks per term.
-After grace the owner may still renew until a new OPEN wins the same
-Lease input. Both that race and trustworthy timing remain release gaps.
+After the latest valid bid confirms at H, settlement is unavailable at H+1 through H+3 and permitted from H+4. Bidding remains possible. A valid BID confirmed first consumes the current state and restarts timing at its own height. A SETTLE confirmed first ends bidding. The selected chain's confirmed spend governs, independent of local arrival order.
+
+Targeted regression plan pending authenticated heights. Reject SETTLE separately at H+1, H+2 and H+3, then accept eligible H+4 settlement. Confirm BID first at H+3, H+4 and H+5 in separate runs. The old settlement must fail and the new floors are H+7, H+8 and H+9 respectively. Confirm SETTLE first at H+4 or later and reject a subsequent BID on those slots. Reverse arrival order and repeat. Without trustworthy H report timing unavailable.
+
+The winner's new term starts at SETTLE confirmation S and expires at S+52,500 with 4,320 blocks of grace. The first offer may prepay any applicable occupancy fee and commit one term. Later bids and settlement do not charge it again. Zone changes, use and share claims do not reset the term. Expiry never reclaims automatically. After grace OPEN competes with valid owner RENEW on the same Lease until OPEN confirms. Carryover of remaining time on voluntary transfer is undecided. Test delayed settlement, grace boundaries and both confirmation orders separately. The fixture does not authenticate S.
 Delegated child authority also ends with the parent or delegation.
 
 **`.yes` is the native Namespace suffix.** MOSAIC resolves names such as `orion.yes` through its built-in Namespace resolver, without consulting the public DNS root. **YES.name — Your Entry Service for Namespace names.** YES.name is the planned compatibility entry for conventional clients. It is optional; this source preview does not ship or activate it.
