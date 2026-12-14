@@ -1,4 +1,4 @@
-"""Uncompressed, fixture-only v10 relation. No chain, heights, or pinned Lease IDs."""
+"""Uncompressed, fixture-only v10/v11 relation. No chain, heights, or pinned Lease IDs."""
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -41,17 +41,29 @@ def parse_history(data):
     return rows
 
 
-def _heads(rows, policies, path):
+GATES = {TARGET:114, CHILD:130}
+
+
+def named_bid(policy, previous, table, bidder, zone, quote):
+    from namespace_project.direct_fixed_bid import prepare_bid
+    from offline_path_terminal import sponsor, witnessed, FEES
+    prepared = prepare_bid(policy, previous.serialize(), sponsor(previous, quote).serialize(), 0, table,
+                           bidder=bidder, zone=zone, quote=quote, prefix_payees=policy.prefix_payees, **FEES)
+    return witnessed(policy, previous, prepared), prepared.successor_table
+
+
+def _heads(rows, policies, path, *, application=False):
     """Independently derive the actual inputs from host-selected compiled fixture rules.
 
-    One straight Path and no intervening auction BID. Only OPEN, SETTLE and
-    holder TRANSFER are accepted as terminal edges in this fixture.
+    One straight Path. Only application replay accepts intervening BIDs.
+    The pinned proof input relation stays restricted to the original shape.
     """
     root = tx.Transaction((tx.Input(b"R"*32, 0),), (path.path(PathState()),))
     if not rows or rows[0] != root:
-        raise ValueError("wrong compiled v10 root")
+        raise ValueError("wrong compiled v11 root" if application else "wrong compiled v10 root")
     parent, vout, prefix = root, 0, ""
     heads = {}
+    controls, tables = {"": (root,0)}, {}
     sale = None
     initial = None
     for raw in rows[1:]:
@@ -62,13 +74,30 @@ def _heads(rows, policies, path):
             policy = edge(path, policies, prefix)
             parent = checked_edge(policy, parent, vout, char, raw=raw)
             vout = len(parent.outputs)-1
+            controls[prefix[:-1]] = (parent, vout-1)
+            controls[prefix] = (parent, vout)
             if prefix in policies:
                 heads[prefix] = ("free", parent)
             continue
 
         for name, (role, previous) in heads.items():
             if point == tx.Input(previous.txid_wire(), 0).outpoint():
+                if application and role == "opened" and len(raw.outputs) > 1:
+                    from namespace_project.direct_fixed_bid import _pair_state
+                    state, quote, _ = _pair_state(raw, policies[name])
+                    expected, tables[name] = named_bid(policies[name], previous, tables[name],
+                                                        state[33:53], state[53:85], quote)
+                    if raw != expected:
+                        raise ValueError("BID differs from approved spend")
+                    heads[name] = ("opened", raw)
+                    break
                 next_role = replay(policies[name], role, previous, raw)
+                if application and next_role == "opened":
+                    from namespace_project.direct_fixed_bid import _pair_state, _encode_table
+                    state, quote, gate = _pair_state(raw, policies[name])
+                    if gate != GATES[name]:
+                        raise ValueError("different v11 fixture gate")
+                    tables[name] = _encode_table([(state[33:53],quote)])
                 if name == TARGET and role == "opened":
                     initial = lease_state(policies[name], raw.outputs[0]).credits
                 if name == CHILD and next_role == "opened":
@@ -78,6 +107,8 @@ def _heads(rows, policies, path):
         else:
             raise ValueError("disconnected source outpoint")
 
+    if application:
+        return controls, heads, tables
     return root, heads, initial, sale
 
 

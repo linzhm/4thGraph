@@ -96,6 +96,14 @@ Lease 承诺 Zone 根。即使不信任发送记录的服务，读取方也能�
 
 各版本是独立夹具，不能串成一个已部署合约。absent_in_history 仅表示提供的历史未找到，history_unverified 表示有材料但链状态未验，preview 表示可离线检查的模板，unavailable 表示缺少能力或证据。所有结果均为 chain_verified=false、currentness=unknown。只有可信链视图才能报告已确认当前状态。[回归](../reference/check_namespace_app.py) 分别在同一 OPEN 上准备 BID 与 SETTLE，并在交割分支验证 Zone。
 
+### 同一部署的连续离线路径
+
+运行 `python reference/offline_registration.py app --v11 root`，或调用 `namespace_app.execute("root", v11=True)`。每次都把 --v11 放在动作前。将返回的 history 字段按原始十六进制行保存，后续用 `--history FILE` 传入。仅用成功预览返回的 history 更新文件。后端重建根，与存档交割身份核对，逐笔验证前驱和合约见证。下一步直接使用历史推导的竞价对和参与表，不由调用方另选根、门槛或验证器。
+
+[CLI 连续回归](../reference/check_namespace_v11.py) 扩展 money，money. 以 6,400 sat 开拍，加价到 6,800，交割消费最新两个出点。查询得到赢家、Zone 和 52,500 块额度。zone 准备花该 Lease 的未签模板，不推进历史。moneygod. 以该锁规定的 6,400 sat 开拍，从保留的 money 控制槽 2 扩展。子名 OPEN 在槽 7 产生一份 100 sat 分润。CLAIM 缺第二份分润和原生验证器，不从其他历史补入注资。
+
+沿用存档 isolated-two-share-v11 根。原 Path 已固定中间控制层的通用 Free 哈希，应用仅开放 money.、moneygod. 两个具名终止点。绝对夹具门槛分别保持 114、130，不推断相对截止或确认。资金为合成材料。含 BID 的历史独立于零 BID 证明向量。不支持的市场和 BEEF 动作返回 unavailable（3），损坏历史或错误根失败（2）。不带 --v11 时仍保留旧独立示例。
+
 ## CLI、证据与链上时序
 
 `offline_registration.py` 提供 path-init、path-expand、path-query、path-open、挂牌与成交、transfer、inspect-lease 和 claim 等隔离入口。不同版本支持的动作不同。[复跑命令](../docs/offline-registration.md) 标明各入口边界。读名只需锁本身。BEEF 可携带交易与已有证据，无证明的传输包只提供交易字节。收录验证仍要独立选择同链区块头和交易树形状。确认收录、从根到指定出点的合法来源、当前可花费性和期限分别核对。缺少任何必要证据时返回未知，不得将旧收据或 Overlay 答复当作证明。

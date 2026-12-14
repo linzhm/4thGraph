@@ -41,6 +41,10 @@ def _path(action, *, name=None, history=b"", bidder=None, zone=None, quote=None,
     result = json.loads(raw)
     if result["outpoint"] is None:
         return dict(result, status="absent_in_history")
+    return _resolve(action, result, opening)
+
+
+def _resolve(action, result, opening):
     if action != "resolve":
         return dict(result, status="history_unverified")
     if result["role"] != "lease" or not opening:
@@ -77,10 +81,9 @@ def _sale(action, *, lease=None, listing=None, beef=None, outpoint=None, funding
     return dict(result, status="preview" if "unsigned_tx" in result else "history_unverified")
 
 
-def _spend(action, *, previous, funding, funding_vout, fee_sats, public_key=None, recipient_hash=None,
+def _spend(policy, action, *, previous, funding, funding_vout, fee_sats, public_key=None, recipient_hash=None,
            zone=None, bidder=None, quote=None, table=None):
     owner_action = action in ("transfer","renew","zone")
-    policy = _policy("transfer-five-v8" if owner_action else "raises-five-v9")
     args = (policy, previous.serialize(), funding.serialize(), funding_vout)
     fees = dict(min_fee_sats=fee_sats, max_fee_sats=fee_sats)
     if action == "transfer":
@@ -138,14 +141,138 @@ def _shares(action, *, name, sources, lease=None, selected=None):
                 owner=state.owner.hex(), lease=[lease.txid(),0], currentness="unknown")
 
 
-def execute(action, **materials):
+def _named(action, *, history=b"", name=None, bidder=None, zone=None, quote=None, public_key=None,
+           recipient_hash=None, opening=None, selected=None):
+    """One offline graph. Only witnessed predecessors advance the supplied history."""
+    from claim_lineage import CHILD, TARGET, GATES, _heads, named_bid, parse_history
+    from namespace_project.path import PathState
+    from namespace_project.single_claim import edge
+    from namespace_project.direct_fixed_bid import _pair_state
+    from namespace_project.direct_fixed_delivery import prepare_open, prepare_settle
+    from namespace_project.direct_fixed_lease import RENEWAL_PRICE
+    from offline_path_cli import checked_edge
+    from offline_path_terminal import opening as open_pair, sponsor, witnessed, FEES
+
+    policies, path = rules(batch=True)
+    root = tx.Transaction((tx.Input(b"R"*32,0),), (path.path(PathState()),))
+    pin = json.loads((BASE.parents[1]/"reference/fixtures/claim-v11/settle.json").read_bytes())
+    if pin["root"] != [root.txid(),0] or pin["domain"] != policies[TARGET].domain.hex():
+        raise ValueError("unrecognized named deployment")
+    common = dict(root=root.txid(), deployment="isolated-two-share-v11", time_eligibility="unknown")
+
+    def unavailable(reason):
+        return dict(common, status="unavailable", reason=reason)
+
+    if action in ("query","list","buyout","cancel","import-beef"):
+        return unavailable("unsupported_v11_market_path")
+    if action == "root":
+        if history:
+            raise ValueError("root initialization does not import history")
+        return dict(common, status="preview", history=root.serialize().hex())
+    rows = parse_history(history)
+    controls, heads, tables = _heads(rows, policies, path, application=True)
+    label = name.removesuffix(".")
+    if not label or not CHILD.startswith(label):
+        return unavailable("unsupported_v11_path")
+    if action in ("prefix","expand"):
+        if label != name:
+            raise ValueError("expected a public control")
+    elif name != label+"." or label not in policies:
+        return unavailable("unsupported_v11_terminal")
+    plan = []
+
+    def append(kind, raw):
+        plan.append(dict(action=kind, txid=raw.txid(), inputs=[[i.txid[::-1].hex(),i.vout] for i in raw.inputs],
+                         line=len(rows)+1))
+        rows.append(raw)
+
+    def preview():
+        encoded = "\n".join(t.serialize().hex() for t in rows)
+        if len(encoded)+1 > 8388608 or len(rows)>64:
+            raise ValueError("offline history limit")
+        return dict(common, history=encoded, plan=plan, status="preview", funding="synthetic")
+
+    if action in ("expand","open"):
+        for n in range(1,len(label)+1):
+            prefix = label[:n]
+            if prefix in controls:
+                continue
+            parent, slot = controls[prefix[:-1]]
+            raw = checked_edge(edge(path, policies, prefix), parent, slot, prefix[-1])
+            append("EXPAND",raw)
+            controls[prefix] = (raw,len(raw.outputs)-1)
+            if prefix in policies:
+                heads[prefix] = ("free",raw)
+        if action == "expand":
+            return preview()
+    if action == "prefix":
+        if label not in controls:
+            return dict(common, status="absent_in_history")
+        parent, slot = controls[label]
+        return dict(common, status="history_unverified", role="control", outpoint=[parent.txid(),slot])
+    if action == "shares":
+        return dict(common, **_shares(action, name=name, sources=rows))
+    if label not in heads:
+        return dict(common, status="absent_in_history") if action=="lookup" else unavailable("missing_predecessor")
+    role, previous = heads[label]
+    policy = policies[label]
+    if action in ("lookup","resolve"):
+        result = dict(common, role=role, name=name, outpoint=[previous.txid(),0])
+        if role == "opened":
+            state, amount, gate = _pair_state(previous, policy)
+            result.update(leader=state[33:53].hex(), quote_sats=amount, gate=gate)
+        if role == "lease":
+            state = lease_state(policy,previous.outputs[0])
+            result.update(owner=state.owner.hex(), zone=state.zone.hex(), origin=state.round_id.hex(),
+                          credits=state.credits, domain=policy.domain.hex())
+        return _resolve(action,result,opening)
+    if action == "open":
+        if role != "free":
+            return unavailable("terminal_already_allocated")
+        if policy.locked_share and quote != 6400:
+            return unavailable("locked_share_open_requires_6400")
+        raw = open_pair(policy,previous,prepare_open,bytes.fromhex(bidder),bytes.fromhex(zone),quote,GATES[label])
+        append("OPEN",raw)
+        return preview()
+    if action in ("bid","settle"):
+        if role != "opened":
+            return unavailable("missing_current_pair")
+        if action == "bid":
+            raw, _ = named_bid(policy,previous,tables[label],bytes.fromhex(bidder),bytes.fromhex(zone),quote)
+        else:
+            prep = prepare_settle(policy,previous.serialize(),sponsor(previous,0).serialize(),0,**FEES)
+            raw = witnessed(policy,previous,prep)
+        append(action.upper(),raw)
+        return preview()
+    if role != "lease":
+        return unavailable("missing_current_lease")
+    if action == "claim":
+        if label != TARGET:
+            return unavailable("unsupported_share_target")
+        points = _shares("shares",name=name,sources=rows)["shares"]
+        if not selected or len(set(selected))!=len(selected) or not set(selected)<=points.keys():
+            raise ValueError("select distinct matching historical shares")
+        return dict(unavailable("native_verifier_unavailable"), selected=selected, required_shares=2,
+                    selection_complete=len(selected)==2)
+    if action not in ("zone","transfer","renew"):
+        return unavailable("unsupported_v11_action")
+    cost = {"zone":0, "transfer":policy.transfer_occupancy, "renew":RENEWAL_PRICE}[action]
+    prepared = _spend(policy,action,previous=previous,funding=sponsor(previous,cost),funding_vout=0,
+                      fee_sats=5000,public_key=public_key,recipient_hash=recipient_hash,zone=zone)
+    return dict(common, **prepared, funding="synthetic")
+
+
+def execute(action, *, v11=False, **materials):
     """One in-process entry for CLI and applications. No policy or proof override."""
-    if action in ("root","prefix","lookup","resolve","expand","open"):
+    if v11:
+        result = _named(action, **materials)
+    elif action in ("root","prefix","lookup","resolve","expand","open"):
         result = _path(action, **materials)
     elif action in ("query","import-beef","list","buyout","cancel"):
         result = _sale(action, **materials)
     elif action in ("bid","settle","transfer","renew","zone"):
-        result = _spend(action, **materials)
+        policy = _policy("raises-five-v9" if action in ("bid","settle") else "transfer-five-v8")
+        result = _spend(policy, action, **materials)
     elif action in ("shares","claim"):
         result = _shares(action, **materials)
     else:
@@ -155,10 +282,31 @@ def execute(action, **materials):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--v11",action="store_true",help="use only the isolated named graph (before action)")
+    named = bool(argv) and argv[0] == "--v11"
     actions = parser.add_subparsers(dest="action", required=True)
     for op in ("root","prefix","lookup","resolve","expand","open","query","import-beef","list","buyout",
                "cancel","bid","settle","transfer","renew","zone","shares","claim"):
         sub = actions.add_parser(op, allow_abbrev=False)
+        if named:
+            if op in ("root","query","list","buyout","cancel","import-beef"):
+                continue
+            sub.add_argument("name")
+            sub.add_argument("--history", required=True, type=Path)
+            if op in ("open","bid"):
+                sub.add_argument("--bidder",required=True)
+                sub.add_argument("--quote",type=int,required=True)
+            if op in ("open","bid","zone"):
+                sub.add_argument("--zone",required=True)
+            if op in ("zone","transfer","renew"):
+                sub.add_argument("--public-key",required=True)
+            if op=="transfer":
+                sub.add_argument("--recipient-hash",required=True)
+            if op=="resolve":
+                sub.add_argument("--opening",type=Path)
+            if op=="claim":
+                sub.add_argument("--select",dest="selected",action="append",required=True)
+            continue
         if op in ("prefix","lookup","resolve","expand","open","shares","claim"):
             sub.add_argument("name")
         if op in ("prefix","lookup","resolve","expand","open"):

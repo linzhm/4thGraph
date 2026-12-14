@@ -212,6 +212,35 @@ The [issue](https://github.com/linzhm/4thGraph/issues/486) defines handoffs for 
 
 These are separate fixture versions. absent_in_history means no match in supplied material. history_unverified means evidence exists without a verified view. preview marks local templates. unavailable indicates missing capabilities or evidence. All return chain_verified=false and currentness=unknown. Only a trusted view could report confirmed current state. The [regression](../reference/check_namespace_app.py) prepares BID and SETTLE separately on one OPEN and verifies the Zone on the settlement branch.
 
+### One pinned deployment for a continuous offline path
+
+Use `python reference/offline_registration.py app --v11 root` or
+`namespace_app.execute("root", v11=True)`. Keep the switch before each
+action. Save the returned history field as raw hex lines and pass
+`--history FILE` to subsequent actions. Replace that file only with the
+history from a successful preview. The serverless fixture reconstructs
+the root, compares it with the archived SETTLE identity and checks every
+edge and covenant witness. No caller-supplied previous pair, participant
+table, root, gate or verifier selects the next state.
+
+[The CLI test](../reference/check_namespace_v11.py) expands money, opens
+money. at 6,400 sat, raises to 6,800 and settles both latest outputs.
+Lookup reads the winner, Zone and 52,500 credits. Zone returns an unsigned
+template against that Lease. No unsigned owner change advances history.
+Opening moneygod. at its required 6,400 sat uses the retained money
+control at slot 2. The child OPEN produces one matching 100 sat share at
+slot 7. CLAIM lacks both a second share and a native verifier. No deposit
+from a different transcript is added.
+
+This deployment is the existing isolated-two-share-v11 root. Its original
+Path already pins a generic Free hash for intermediate controls. Only
+money. and moneygod. are exposed as named terminals. Their absolute
+fixture gates remain 114 and 130. No relative cutoff or confirmation
+is inferred. Funding is synthetic. The BID history is separate from the
+zero-BID proof vector. Unsupported market and BEEF actions return
+unavailable (3). Malformed history or a different root fails (2).
+Without --v11 the older individual examples remain available.
+
 ## CLI, evidence and time
 
 The [offline CLI](../docs/offline-registration.md) exposes path-init,
