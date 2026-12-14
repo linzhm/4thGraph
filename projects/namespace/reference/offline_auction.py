@@ -28,7 +28,7 @@ def entry(policy, lease, live, *, public_key=None, floor=None, epoch=None, inclu
         raise ValueError("wrong listing owner")
     if type(floor) is not int or not policy.price_floor <= floor <= MAX_QUOTE:
         raise ValueError("unsupported fixture floor")
-    terms = dict(common, mode="holder", floor_sats=floor, blocks_at_listing=52_500,
+    terms = dict(common, mode="holder", floor_sats=floor, blocks_at_listing=policy.term_blocks if policy.deploy_digest else 52_500,
                  blocks_at_settle=0, retain_renewed_lease_if_unsold=True)
     raw = json.dumps(terms, sort_keys=True, separators=(",", ":")).encode()
     return dict(terms, intent_sha256=sha256(b"offline/mo.yes/listing/v1\0" + raw).hexdigest())

@@ -45,6 +45,20 @@ class RegistrationCLI(unittest.TestCase):
             self.assertEqual(result["resolved"], "192.0.2.10")
             self.assertFalse(result["seller_payment_modeled"])
 
+    def test_short_deploy(self):
+        path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.deploy-v1.test-only.json"
+        run = self.invoke("mo.yes", "192.0.2.11", "--listing-floor", "80000", "--deploy", str(path))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        deploy, entries = report["deployment"], report["lease_entries"]
+        self.assertTrue(deploy["test_only"])
+        self.assertEqual(report["issuance"]["assumed_heights"], [107, 110, 114])
+        self.assertEqual((deploy["lease_credits"], deploy["assumed_expiry"]), (12, 126))
+        self.assertEqual((entries["renewal_fixture_credits"], entries["renewed_credits"],
+                          entries["assumed_renewed_expiry"]), (12, 24, 138))
+        self.assertEqual(entries["holder"]["blocks_at_listing"], 12)
+        self.assertEqual(entries["holder"]["blocks_at_settle"], 0)
+
     def test_deploy(self):
         path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.deploy-v1.json"
         def simulate(cases):

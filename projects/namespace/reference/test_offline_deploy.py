@@ -26,6 +26,27 @@ class Deployment(unittest.TestCase):
         self.assertEqual(sha256(legacy.lease_code).hexdigest(), old["lease_lock_sha256"])
         self.assertEqual(tx.hash256(free_output(legacy).serialize()).hex(), old["free_output_sha256d"])
 
+    def test_short_isolation(self):
+        from offline_auction import phase
+
+        regular = load_deploy(CASES / "cases.deploy-v1.json")
+        short = load_deploy(CASES / "cases.deploy-v1.test-only.json")
+        self.assertEqual(regular["term_blocks"], 52_500)
+        self.assertEqual(short, dict(regular, test_only=True, term_blocks=12))
+        for invalid in (dict(regular, term_blocks=12), dict(regular, test_only=True),
+                        dict(short, test_only=1), dict(short, test_only=False)):
+            with self.assertRaises(ValueError):
+                validate_deploy(invalid)
+        self.assertNotEqual(compile_profile(short).domain, compile_profile(regular).domain)
+
+        # Timing only. Assume the last eligible BID confirms just before expiry.
+        expiry = 114 + short["term_blocks"]
+        window = short["bid_blocks"]
+        self.assertEqual(phase(122, 125, window), "bid")
+        self.assertEqual(phase(122, expiry, window), "settle")
+        self.assertEqual(phase(125, expiry + 2, window), "bid")
+        self.assertEqual(phase(125, expiry + 3, window), "settle")
+
     def test_invalid_policy(self):
         profile = load_deploy(CASES / "cases.deploy-v1.json")
         for key, bad in (("deploy_version", 2), ("term_blocks", True), ("term_blocks", 52501),

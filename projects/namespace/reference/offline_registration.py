@@ -143,6 +143,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None):
         require(old.credits == policy.term_blocks, "compiled Lease term mismatch")
         share, pending = divmod(cases["occupancy_sats"], 2)
         extra["deployment"] = dict(profile_sha256=policy.deploy_digest.hex(), version=cases["deploy_version"],
+                                   test_only=cases.get("test_only", False),
                                    lease_credits=old.credits, assumed_expiry=h_settle + old.credits,
                                    assumed_grace_end=h_settle + old.credits + policy.grace_blocks,
                                    occupancy_preview={"root": share, "m": share, "unassigned": pending},

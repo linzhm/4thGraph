@@ -64,6 +64,8 @@ def load_deploy(path):
 def validate_deploy(data):
     fixed = {"term_blocks": 52_500, "deploy_version": 1, "raise_denominator": 16, "secondary_platform_bps": 0,
              "occupancy_weights": "equal-root-and-eligible-prefixes"}
+    if type(data) is dict and "test_only" in data:
+        fixed.update(test_only=True, term_blocks=12)
     limits = {"grace_blocks": (0, 100_000_000),
               "bid_blocks": (1, 100_000_000), "occupancy_sats": (1, MAX_MONEY),
               "price_floor": (1, MAX_QUOTE)}

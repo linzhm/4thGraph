@@ -131,3 +131,21 @@ For targeted tests use the same uv prefix with
 部署演练复用原 cases JSON。显式传入新版配置才创建新的测试域和根，旧锁不热改。
 租期额度进入交付输出。宽限期与滚动截止仅按模拟高度检查。占用费仅作分账预览，
 不含 Overlay 解析费。挂牌续 52,500 块、流拍保留和成交不重复收费仍需真实授权分支。
+
+### Opt-in short test
+
+For the offline command above, replace only the argument to `--deploy` with
+`contract/direct-fixed/cases.deploy-v1.test-only.json`. This isolated v1
+fixture requires both `test_only: true` and `term_blocks: 12`. Its digest
+selects a separate domain. Never use it as a release default. Regular v1
+keeps 52,500 blocks. Fees, grace and the three-block window stay unchanged.
+
+At simulated delivery 114 the short Lease expires at 126. Ordinary RENEW
+adds 12 credits, moving expiry to 138. Separately, assume an active auction
+with last confirmation 122. A qualifying BID at 125 moves the last bid
+height to 128 and first delivery to 129, past old expiry 126. This example
+tests only the timing model. How to anchor a voluntary listing extension
+across expiry remains open.
+
+Run the two focused checks with the same environment and uv prefix above
+`python -m unittest -v test_offline_deploy.Deployment.test_short_isolation check_offline_registration.RegistrationCLI.test_short_deploy`.
