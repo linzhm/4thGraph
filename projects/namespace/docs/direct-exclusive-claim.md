@@ -25,12 +25,54 @@ and delivers the Lease in one transaction. Without a fee payer and inclusion,
 delivery can remain pending indefinitely. No timeout, automatic refund or
 auction restart is available on an undelivered pair.
 
-Participation pays rent through the existing OPEN and BID payment paths.
-The precise accounting designation of the 1/64 shares remains undecided.
-Keep the ordered payments and Lease term unchanged. A raise from 67,200
-to 71,400 sat compensates the prior leader 67,200, pays six shares of 66
-and distributes 3,804 under existing weights. SETTLE collects no second
-rent payment.
+### Auction and occupancy accounting
+
+**Decided.** Prior leader compensation and 1/64 shares are auction payments.
+A fixed occupancy fee F(T) depends on the covered Lease term T, independently
+of the winning price. It discourages persistent low-cost occupation. No timer
+debits a wallet. Explicitly funded participation can pay it. SETTLE delivers
+without a second charge. Preserve existing payment scripts, ratios and term
+defaults. Current templates do not implement this additional accounting.
+
+**Conservation.** For a BID from Q to P, compensation Q plus prefix shares A
+and participant rewards W equals P, with A + W = P − Q. In the fixture,
+67,200 + 6 × 66 + 3,804 = 71,400 sat. None of these amounts pays F(T).
+Every transaction must balance inputs against outputs plus miner fees.
+Count the carried reserve once on each side. Any new occupancy payment needs
+separate funding. Neither the reserve nor miner fees are an occupancy credit.
+
+Track one obligation by name, allocation lineage and distinct covered term.
+It survives BID replacements and leader changes. Sum confirmed new occupancy
+charges on the canonical path exactly once per obligation. At all prefixes
+the cumulative charge cannot exceed F(T). By delivery it must equal F(T)
+with zero new charge in SETTLE. A reimbursement between payers would be a
+transfer, never a second credit. Replay is idempotent. Roll back disconnected
+charges before applying another branch. Renewal for a new interval has a
+separate obligation. Reusing a receipt across intervals is invalid.
+
+Gross fee collected equals proportional allocations to eligible earlier
+participants plus any unresolved balance. An unresolved balance blocks
+acceptance and does not authorize custody, burning or an implicit beneficiary.
+
+**Open decisions.** No production rate, payment checkpoint, eligibility rule,
+weight formula or snapshot, rounding and remainder rule, empty-recipient
+fallback, final payer after a lead change, or renewal distribution is selected.
+The auction table cannot silently decide any of these.
+
+| Candidate acceptance case | Required result |
+| --- | --- |
+| Same term, different prices or BID counts | Same F(T), unchanged auction distribution |
+| Duplicate payment, lost credit, or SETTLE surcharge | Reject |
+| Leader changes or confirmation is reorganized | Reconcile one canonical obligation, preserve compensation |
+| No earlier participant or undefined weights | Report unresolved, block payout approval |
+| Rounding or allocation mismatch | Require exact satoshi conservation and approved proportional rule |
+| Renewal or competing OPEN | Count only confirmed successor intervals and reject reuse |
+| No SETTLE | No automatic charge, refund or restart |
+
+[Arithmetic tests](../reference/test_occupancy_accounting.py) check totals only.
+They do not validate receipts, reorg handling, proportional eligibility or
+on-chain collection. Run `python3 -m unittest test_occupancy_accounting`
+from projects/namespace/reference.
 
 ### Delivered Lease
 
@@ -107,8 +149,10 @@ height. No node or network validation is claimed.
 
 ## 中文摘要
 
-参拍随 OPEN 和 BID 付款，按既有规则补偿前任。1/64 的租金归属仍在讨论，
-不改付款表或默认租期。有效报价在 H 确认后，只有 H+1 至 H+3 能继续加价，
+前任补偿与 1/64 均属拍卖分润。固定占用费按租期独立计收，抑制长期低成本占用。
+可随参拍交易支付，同一租期只记一次，成交交付不再收费，不自动扣款。
+按比例分给前序参与者的方向已定。资格、权重及截点、取整、无前序时的处理、
+换领先者后由谁承担和续期分配待定。保留原付款表、比例和默认租期。有效报价在 H 确认后，只有 H+1 至 H+3 能继续加价，
 新 BID 确认即消费旧输出对并重新计时。H+4 起只能向已承诺赢家交付。
 SETTLE 确认即成交并交付 Lease，无需赢家二次操作。未交付不另设超时重拍。
 
