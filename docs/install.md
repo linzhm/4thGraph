@@ -33,6 +33,16 @@ A WASM build request can include `options.script_templates` to publish Script te
 
 Use `validate-spend` to replay a serialized test transaction offline against its supplied parent transactions. The request uses schema `4thgraph.spend-request/1`. Supply `transaction_hex`, `parents` as an array of complete parent transaction hex strings, `utxo_heights` in input order, and integer `spend_height` and `activation_height`. Exit codes are 0 for acceptance, 3 for a script or transaction rejection (such as outputs exceeding inputs), 2 for a request error, and 1 for an engine error (including installation or execution failures). The receipt records the supplied heights and the engine's source commit. Use the regtest tools to exercise node admission and confirmation.
 
+For shared verifier fixtures, run the Python CLI in an isolated environment with the [Chain-gang 0.14.0 pin](../tools/requirements-verifier-replay.txt). The [reference Cargo.lock](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/tools/chain-gang/0.14.0/Cargo.lock) has SHA-256 `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`. The CLI checks installed version and Git commit. It does not attest the build's lockfile. A mismatched installation exits with 1. Chain-gang alone decides the Script verdict. Keep any reproducible discrepancy with BSV Node as a Chain-gang regression with the identical request and heights.
+
+The [fixture helper](../src/fourthgraph/benchmark/verifier_fixture.py) uses creation/spend heights 120/121 and Chronicle activation 200 for Genesis or 119 for Chronicle. Use `replay_matrix(locks, witnesses, era=...)` for one transaction-independent witness per statement. For transaction-bound witnesses, assemble each spend before calling `replay_request(parent, spend, era=...)`. Only a Script rejection counts as a rejected crossed witness.
+
+```sh
+python -m pip install -r tools/requirements-verifier-replay.txt
+PYTHONPATH=src:. python -m unittest -v tests.test_verifier_fixture
+PYTHONPATH=src:. python -m fourthgraph.cli validate-spend --verifier-fixture spend.json
+```
+
 <a name="strip-wasm-names"></a>
 
 ## Strip WebAssembly debug names

@@ -33,6 +33,16 @@ WASM 构建请求可通过 `options.script_templates` 一并输出 Script 模板
 
 `validate-spend` 使用提供的父交易离线复放已序列化的测试交易。请求使用 `4thgraph.spend-request/1`。提供 `transaction_hex`、父交易十六进制字符串数组 `parents`、按输入顺序排列的 `utxo_heights`，以及整数 `spend_height` 和 `activation_height`。退出码 0 表示通过，3 表示脚本或交易拒绝（例如输出总额超过输入），2 表示请求错误，1 表示引擎错误（包括安装或执行失败）。回执包含提交的高度和验证引擎的源码版本。用 regtest 工具测试节点接纳和确认。
 
+共用验证器夹具在独立 Python 环境中使用[固定的 Chain-gang 0.14.0](../tools/requirements-verifier-replay.txt)。[参考 Cargo.lock](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/tools/chain-gang/0.14.0/Cargo.lock) 的 SHA-256 为 `b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83`。CLI 核对安装版本和 Git 提交，不校验构建时的锁文件。版本或提交不符时退出码为 1。Script 判定只用 Chain-gang。若与 BSV Node 存在可复现差异，应保留完全相同的请求和高度，在 Chain-gang 侧补回归并修复。
+
+[夹具](../src/fourthgraph/benchmark/verifier_fixture.py)的创建和花费高度为 120 和 121，Genesis 场景的 Chronicle 激活高度为 200，Chronicle 场景为 119。每条声明各有一份不依赖交易的见证时，可用 `replay_matrix(locks, witnesses, era=...)` 交叉配对。若见证绑定交易，先逐笔组装，再调用 `replay_request(parent, spend, era=...)`。错配用例仅在 Script 明确拒绝时才算符合预期。
+
+```sh
+python -m pip install -r tools/requirements-verifier-replay.txt
+PYTHONPATH=src:. python -m unittest -v tests.test_verifier_fixture
+PYTHONPATH=src:. python -m fourthgraph.cli validate-spend --verifier-fixture spend.json
+```
+
 <a name="strip-wasm-names"></a>
 
 ## 移除 WebAssembly 调试名称
