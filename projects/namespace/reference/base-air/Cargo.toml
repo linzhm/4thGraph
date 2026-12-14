@@ -14,8 +14,10 @@ p3-sha256 = "=0.5.3"
 p3-symmetric = "=0.5.3"
 
 [dev-dependencies]
+ark-crypto-primitives = { version = "=0.5.1", features = ["crh", "r1cs"] }
 ark-ec = "=0.5.0"
 ark-ff = "=0.5.0"
 ark-r1cs-std = "=0.5.0"
 ark-relations = "=0.5.1"
 ark-secp256k1 = { version = "=0.5.0", features = ["r1cs"] }
+num-bigint = "=0.4.8"

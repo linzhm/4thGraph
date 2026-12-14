@@ -222,3 +222,6 @@ fn main() {
     assert!(state > 0);
     println!("stale TxOut digest with fresh txid rejected ({state} failures)");
 }
+
+#[cfg(test)]
+mod transfer_binding;

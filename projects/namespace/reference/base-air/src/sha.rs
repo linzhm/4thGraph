@@ -17,7 +17,7 @@ fn blocks(n: usize) -> usize {
     (n + 72) / 64
 }
 const HEIGHT: usize = 8192;
-const CORE: usize = 64 + 32 + 256 + 16 * 32 + 48 * 34 + 64 * 70 + 8 * 33;
+pub(super) const CORE: usize = 64 + 32 + 256 + 16 * 32 + 48 * 34 + 64 * 70 + 8 * 33;
 const SAVED: usize = CORE;
 const PREV: usize = SAVED + 256;
 const AUCTION: usize = PREV + 32;
@@ -36,7 +36,7 @@ fn emit(row: &mut Vec<F>, sum: u64, n: usize) -> u32 {
     row.extend((0..n).map(|i| F::from_bool(sum >> i & 1 != 0)));
     sum as u32
 }
-fn compress(row: &mut Vec<F>, chunk: &[u8], mut state: [u32; 8]) -> [u32; 8] {
+pub(super) fn compress(row: &mut Vec<F>, chunk: &[u8], mut state: [u32; 8]) -> [u32; 8] {
     row.clear();
     row.extend(chunk.iter().copied().map(F::from_u8));
     row.resize(96, F::ZERO);
@@ -246,68 +246,9 @@ impl<B: AirBuilder<F = F>> Air<B> for Compression {
         let row = main.current_slice();
         let next = main.next_slice();
         let fixed = b.preprocessed().current_slice().to_vec();
-        let mut advice = &row[96..CORE];
-        let aux = &mut advice;
-        let mut state: [Word<B::Expr>; 8] = std::array::from_fn(|_| read(b, aux, 32, None));
-        let iv =
-            IV.map(|x| std::array::from_fn::<_, 32, _>(|i| B::Expr::from_bool(x >> i & 1 != 0)));
-        for (x, y) in state.iter().flatten().zip(iv.iter().flatten()) {
-            b.when_first_row().assert_eq(x.clone(), y.clone());
-        }
-        for j in 0..64 {
-            b.when(fixed[2 + j]).assert_eq(row[j], fixed[66 + j]);
-        }
-        let chunk = row[..64]
-            .iter()
-            .copied()
-            .map(Into::<B::Expr>::into)
-            .collect::<Vec<_>>();
-        let mut w = Vec::with_capacity(64);
-        for bytes in chunk.chunks_exact(4) {
-            let word = read(b, aux, 32, None);
-            for (v, bits) in bytes.iter().zip(word.chunks_exact(8).rev()) {
-                b.assert_eq(v.clone(), pack(bits));
-            }
-            w.push(word);
-        }
-        for i in 16..64 {
-            let s = sigma(&w[i - 15], 7, 18, 3, true)
-                + sigma(&w[i - 2], 17, 19, 10, true)
-                + pack(&w[i - 16])
-                + pack(&w[i - 7]);
-            w.push(read(b, aux, 34, Some(s)));
-        }
-        let start = state.clone();
-        for i in 0..64 {
-            let [a, x, c, d, e, f, g, h] = state;
-            let ch: Word<B::Expr> = std::array::from_fn(|j| {
-                g[j].clone() + e[j].clone() * (f[j].clone() - g[j].clone())
-            });
-            let maj: Word<B::Expr> = std::array::from_fn(|j| {
-                a[j].clone() * x[j].clone() + xor(a[j].clone(), x[j].clone()) * c[j].clone()
-            });
-            let t1 = pack(&h)
-                + sigma(&e, 6, 11, 25, false)
-                + pack(&ch)
-                + B::Expr::from_u32(K[i])
-                + pack(&w[i]);
-            let t2 = sigma(&a, 2, 13, 22, false) + pack(&maj);
-            state = [
-                read(b, aux, 35, Some(t1.clone() + t2)),
-                a,
-                x,
-                c,
-                read(b, aux, 35, Some(t1 + pack(&d))),
-                e,
-                f,
-                g,
-            ];
-        }
-        for j in 0..8 {
-            state[j] = read(b, aux, 33, Some(pack(&start[j]) + pack(&state[j])));
-        }
-
-        assert!(aux.is_empty());
+        let state = compression(b, row, &fixed);
+        let iv: [Word<B::Expr>; 8] =
+            IV.map(|x| std::array::from_fn(|i| B::Expr::from_bool(x >> i & 1 != 0)));
         let reset: B::Expr = fixed[0].into();
 
         // On a lane switch the current result goes to the saved register
@@ -374,12 +315,7 @@ impl<B: AirBuilder<F = F>> Air<B> for Compression {
                     .assert_eq(row[k % 64], public[pos + j]);
             }
         }
-        for (j, x) in state
-            .iter()
-            .flat_map(|w| w.chunks_exact(8).rev().map(pack))
-            .enumerate()
-        {
-            b.assert_eq(row[64 + j], x);
+        for j in 0..32 {
             b.when(fixed[1]).assert_eq(row[64 + j], next[j]);
         }
     }
@@ -520,4 +456,79 @@ pub fn evaluate(raw: &[u8], statement: &[u8], controls: bool) -> usize {
         println!("shared parser/SHA trace {HEIGHT} x {WIDTH} + {FIXED} fixed");
     }
     bad
+}
+
+pub(super) fn compression<B: AirBuilder<F = F>>(
+    b: &mut B,
+    row: &[B::Var],
+    fixed: &[B::Var],
+) -> [Word<B::Expr>; 8] {
+    let mut advice = &row[96..CORE];
+    let aux = &mut advice;
+    let mut state: [Word<B::Expr>; 8] = std::array::from_fn(|_| read(b, aux, 32, None));
+    let iv = IV.map(|x| std::array::from_fn::<_, 32, _>(|i| B::Expr::from_bool(x >> i & 1 != 0)));
+    for (x, y) in state.iter().flatten().zip(iv.iter().flatten()) {
+        b.when_first_row().assert_eq(x.clone(), y.clone());
+    }
+    for j in 0..64 {
+        b.when(fixed[2 + j]).assert_eq(row[j], fixed[66 + j]);
+    }
+    let chunk = row[..64]
+        .iter()
+        .copied()
+        .map(Into::<B::Expr>::into)
+        .collect::<Vec<_>>();
+    let mut w = Vec::with_capacity(64);
+    for bytes in chunk.chunks_exact(4) {
+        let word = read(b, aux, 32, None);
+        for (v, bits) in bytes.iter().zip(word.chunks_exact(8).rev()) {
+            b.assert_eq(v.clone(), pack(bits));
+        }
+        w.push(word);
+    }
+    for i in 16..64 {
+        let s = sigma(&w[i - 15], 7, 18, 3, true)
+            + sigma(&w[i - 2], 17, 19, 10, true)
+            + pack(&w[i - 16])
+            + pack(&w[i - 7]);
+        w.push(read(b, aux, 34, Some(s)));
+    }
+    let start = state.clone();
+    for i in 0..64 {
+        let [a, x, c, d, e, f, g, h] = state;
+        let ch: Word<B::Expr> =
+            std::array::from_fn(|j| g[j].clone() + e[j].clone() * (f[j].clone() - g[j].clone()));
+        let maj: Word<B::Expr> = std::array::from_fn(|j| {
+            a[j].clone() * x[j].clone() + xor(a[j].clone(), x[j].clone()) * c[j].clone()
+        });
+        let t1 = pack(&h)
+            + sigma(&e, 6, 11, 25, false)
+            + pack(&ch)
+            + B::Expr::from_u32(K[i])
+            + pack(&w[i]);
+        let t2 = sigma(&a, 2, 13, 22, false) + pack(&maj);
+        state = [
+            read(b, aux, 35, Some(t1.clone() + t2)),
+            a,
+            x,
+            c,
+            read(b, aux, 35, Some(t1 + pack(&d))),
+            e,
+            f,
+            g,
+        ];
+    }
+    for j in 0..8 {
+        state[j] = read(b, aux, 33, Some(pack(&start[j]) + pack(&state[j])));
+    }
+
+    assert!(aux.is_empty());
+    for (j, x) in state
+        .iter()
+        .flat_map(|w| w.chunks_exact(8).rev().map(pack))
+        .enumerate()
+    {
+        b.assert_eq(row[64 + j], x);
+    }
+    state
 }
