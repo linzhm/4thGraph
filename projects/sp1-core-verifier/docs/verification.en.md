@@ -38,3 +38,33 @@ for request in "$out"/requests/*.json; do
   PYTHONPATH=src "$PY" -m fourthgraph.cli validate-spend "$request"
 done
 ```
+
+## Four-pass comparison
+
+The `--four-pass` profile applies the already measured source delta from `0d6de10a` to the same read-only archive. It packages the 16-layout matrix and the independent replay as recorded. The compiler build applies prefix scheduling, a shorter integer `x^7` schedule, factored four-lane M4 sums, and full rounds that consume the old lanes. Each pass can be selected independently. [Source patch](../patches/four-pass-zeta.patch) · [Recorded matrix](../reference/evidence-v0.6.0/pass-matrix.json)
+
+The 16 layouts all replayed both SP1 v5.2.4 Core receipt transcripts and reproduced the SDK's four `zeta` coefficients. The public guest statements are `(10, 55, 89)` and `(11, 89, 144)`. Their original receipt SHA-256 digests are `c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8` and `33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3`. Each layout also matched all 16 lanes of the baseline permutation on eight differential vectors. The evidence for selected mask 255 includes two matching spends and two witness exchanges, with identical results in the development evaluator and pinned Chain-gang 0.13.2 and 0.14.0. The native SDK verification of the original receipts is the source of the archived transcript values. [Four shared spends and both engine identities](../reference/evidence-v0.6.0/shared-replay.json)
+
+| Added pass | Standalone lock bytes saved |
+| --- | ---: |
+| Prefix scheduling | 89,960 |
+| Shorter S-box | 41,172 |
+| Factored M4 | 65,043 |
+| Consume old lanes in full rounds | 22,192 |
+| All four, mask 255 | 218,367 |
+
+Mask 255 reduces the 924,751 B baseline to **706,384 B**, saving 23.61%. Its unlock is 2,255 B, the synthetic parent is 706,448 B, and the synthetic spend is 2,318 B. Peak main, alt and combined stacks are 27, 17 and 39 items. Local matching medians are 517.688 ms for `n=10` and 516.526 ms for `n=11`, from three serial interleaved samples per layout and receipt. The lock exceeds the 500,000 B size reference by **206,384 B**. Verification reaches `zeta` and the arithmetic local lookup cumulative-sum check. Full Core verification, ABI v1 and real BSV Node acceptance remain pending.
+
+The default assembly command above still selects the nine-layout comparison. To assemble the 16-layout candidate, use the following commands. Use the archived compiler source for exact reproduction and the shared #452 fixture separately for Chain-gang.
+
+```sh
+d=projects/sp1-core-verifier
+out=workspace/sp1-four-pass-zeta
+compiler=workspace/sp1-archived-compiler
+archive=edbe4cba7c094c494f17e4828453fb8c499a254d
+python3 "$d/reference/assemble.py" --four-pass "$out"
+mkdir -p "$compiler"
+git archive "$archive" src | tar -x -C "$compiler"
+r="$out/$d"
+PYTHONPATH="$compiler/src" python3 "$r/reference/measure_zeta_passes.py" --jobs 3
+```

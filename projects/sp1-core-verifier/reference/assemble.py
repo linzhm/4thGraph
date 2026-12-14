@@ -30,6 +30,19 @@ FILES = (
     "versions/v0.5.0/host-zeta.json",
     "versions/v0.5.0/shared-replay.json",
 )
+FOUR_PASS_FILES = (
+    "reference/check_acceptance.py",
+    "reference/shared_replay.py",
+    "tests/test_alpha.py",
+    "versions/v0.1.0/fibonacci.elf",
+    "versions/v0.1.0/host-oracle.json",
+    "versions/v0.3.0/measurement.json",
+    "versions/v0.3.0/script-replay.json",
+    "versions/v0.4.0/acceptance.json",
+    "versions/v0.4.0/encoding-roundtrip.json",
+    "versions/v0.4.0/pass-matrix.json",
+    "versions/v0.5.0/script-replay.json",
+)
 
 
 def git_blob(path):
@@ -39,7 +52,7 @@ def git_blob(path):
     )
 
 
-def assemble(output):
+def assemble(output, *, four_pass=False):
     if output.exists():
         raise FileExistsError(f"output already exists: {output}")
     if subprocess.run(
@@ -52,14 +65,18 @@ def assemble(output):
     with TemporaryDirectory(prefix="4thgraph-sp1-zeta-") as directory:
         assembly = Path(directory)
         source = assembly / PROJECT
-        for path in FILES:
+        for path in FILES + (FOUR_PASS_FILES if four_pass else ()):
             destination = source / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(git_blob(path))
-        patch = REFERENCE.parent / "patches/compact-zeta.patch"
+        patch_name = "four-pass-zeta.patch" if four_pass else "compact-zeta.patch"
+        patch = REFERENCE.parent / "patches" / patch_name
         subprocess.run(["git", "apply", "--no-index", "--unidiff-zero", str(patch)], cwd=assembly, check=True)
-        shutil.copy2(REFERENCE / "measure_zeta_layouts.py", source / "reference")
-        shutil.copytree(REFERENCE / "evidence", source / "reference/evidence")
+        if four_pass:
+            shutil.copytree(REFERENCE / "evidence-v0.6.0", source / "versions/v0.6.0")
+        else:
+            shutil.copy2(REFERENCE / "measure_zeta_layouts.py", source / "reference")
+            shutil.copytree(REFERENCE / "evidence", source / "reference/evidence")
         output.parent.mkdir(parents=True, exist_ok=True)
         # Refuse to replace another directory, including one created while assembling.
         output.mkdir()
@@ -70,4 +87,6 @@ def assemble(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    assemble(parser.parse_args().output.resolve())
+    parser.add_argument("--four-pass", action="store_true", help="assemble the 16-layout v0.6.0 candidate")
+    args = parser.parse_args()
+    assemble(args.output.resolve(), four_pass=args.four_pass)

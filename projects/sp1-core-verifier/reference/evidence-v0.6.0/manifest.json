@@ -1,0 +1,22 @@
+{
+  "version": "0.6.0",
+  "previous": "0.5.0",
+  "artifacts": [],
+  "fixtures": [],
+  "evidence": [
+    "pass-matrix.json",
+    "shared-replay.json"
+  ],
+  "shared_data": [
+    "versions/v0.1.0/fibonacci.core",
+    "versions/v0.1.0/profile.json",
+    "versions/v0.2.0/chip-order.json",
+    "versions/v0.2.0/host-oracle.json",
+    "versions/v0.4.0/independent-host-oracle.json",
+    "versions/v0.5.0/host-zeta.json",
+    "versions/v0.5.0/script-replay.json"
+  ],
+  "integration": "docs/verification.en.md#zeta-script-optimization",
+  "build": "PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py --zeta --shared-modulus --pass deferred-sbox --pass bounded-linear --pass stack-schedule --pass prefix-schedule --pass compact-sbox --pass factored-m4 --pass consume-full-round",
+  "verify": "PYTHONPATH=src:projects/sp1-core-verifier/reference python3 -m unittest discover -s projects/sp1-core-verifier/tests -v"
+}

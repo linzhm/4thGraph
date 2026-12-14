@@ -38,3 +38,33 @@ for request in "$out"/requests/*.json; do
   PYTHONPATH=src "$PY" -m fourthgraph.cli validate-spend "$request"
 done
 ```
+
+## 四项 Pass 对照
+
+`--four-pass` 选项将已验收的 `0d6de10a` 源码改动应用到同一只读归档，并带上原始 16 布局矩阵和独立复放证据。四项 Pass 分别是前缀调度、缩短整数 `x^7` 调度、复用 M4 中间和，以及全轮直接消费旧 lane。每项均可独立选择。 [源码补丁](../patches/four-pass-zeta.patch) · [原始矩阵](../reference/evidence-v0.6.0/pass-matrix.json)
+
+16 种布局均复放两份 SP1 v5.2.4 Core receipt 的 transcript，各自重算四个 SDK `zeta` 系数。两组公开陈述分别为 `(10, 55, 89)` 与 `(11, 89, 144)`，原生回执的 SHA-256 分别是 `c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8` 与 `33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3`。每种布局还用八组向量比对基线置换的全部 16 条 lane。掩码 255 另在 4thGraph 本地求值器和固定 Chain-gang 0.13.2、0.14.0 上复放，均接受两笔匹配花费并拒绝两笔交换见证的花费。归档 transcript 值来自 SDK 对原生回执的验证。 [四笔共用夹具与两版引擎的证据](../reference/evidence-v0.6.0/shared-replay.json)
+
+| Pass | 单项节省锁字节 |
+| --- | ---: |
+| 前缀调度 | 89,960 |
+| 缩短 S-box | 41,172 |
+| 复用 M4 中间和 | 65,043 |
+| 全轮直接消费旧 lane | 22,192 |
+| 四项合用，掩码 255 | 218,367 |
+
+掩码 255 将锁从 924,751 B 降到 **706,384 B**，节省 23.61%。解锁脚本为 2,255 B，合成前序交易为 706,448 B，花费交易为 2,318 B。主栈、备用栈、合计峰值分别为 27、17、39 项。本地匹配的中位数为 `n=10` 的 517.688 ms 和 `n=11` 的 516.526 ms，每个布局和回执串行交错采样三次。最小锁仍超出 500,000 B 参考值 **206,384 B**。Script 覆盖至 `zeta` 与局部 lookup 累计和的算术检查。完整 Core、ABI v1 和真实 BSV Node 的接纳仍未验收。
+
+上文默认命令继续组装原九布局实验。加入 `--four-pass` 可组装 16 布局候选。精确复跑用归档编译器的源码，Chain-gang 对照使用 #452 的共用夹具。
+
+```sh
+d=projects/sp1-core-verifier
+out=workspace/sp1-four-pass-zeta
+compiler=workspace/sp1-archived-compiler
+archive=edbe4cba7c094c494f17e4828453fb8c499a254d
+python3 "$d/reference/assemble.py" --four-pass "$out"
+mkdir -p "$compiler"
+git archive "$archive" src | tar -x -C "$compiler"
+r="$out/$d"
+PYTHONPATH="$compiler/src" python3 "$r/reference/measure_zeta_passes.py" --jobs 3
+```
