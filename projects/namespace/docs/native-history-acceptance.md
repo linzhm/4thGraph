@@ -248,3 +248,57 @@ is an existing independently authorized output whose lock enforces the proof
 and whose outpoint both roles can authenticate without embedding its own
 creation commitments. No such output was found in this fixture. Keep the
 current root check and transaction bounds until that dependency is resolved.
+
+### Delegation timing and the missing proof authorization
+
+Run with the exported gated graph above, without a signer or a node.
+
+```sh
+PYTHONPATH=src:.:projects/namespace/reference python projects/namespace/reference/check_gated_delegation.py "$graph"
+python3 -m unittest projects/namespace/resolver/tests/test_direct_delegation_authority.py
+```
+
+The [recorded mo → pay example](measurements/direct-fixed-delegation-regtest.json)
+has a shorter authorization path than an issuance covenant. The order below
+uses recorded heights. The regression checks identities and ordering only.
+It does not reauthenticate block inclusion, signatures or Zone membership.
+
+```text
+parent SETTLE:0 (112) ---------------------------------+
+parent root:6 → child Root (113) → child Path (114–116) |
+                      |                    |           |
+                      |                    +→ Free → planned round
+                      +→ funding:7 --------------------+
+                                                       ↓
+                            parent UPDATE with exact cut (117)
+                                                       ↓
+                                           confirmed child OPEN (118)
+```
+
+The child round is computable from domain, Free outpoint and gate before
+OPEN confirms. The parent owner can authorize that exact root and round
+after allocation but strictly before OPEN. Both ordinary and compact
+selectors require the cut to be effective then. The resolver also requires
+the same cut at lookup. Funding the child from parent root output 6 conveys
+no authority. The recorded cut covers pay under mo, never the gated ab
+fixture. The latter has a unique initial Path at output zero, two BID
+frames and a SETTLE that uses its own root output 4 as ordinary funding.
+
+**Versioned prerequisite for Script.** Keep the existing four-field cut.
+A new verifier relation would need explicit policy approval to authenticate
+a prior parent Lease control point, its live owner-authorized UPDATE lineage
+and cut at the correct positions, and bind the derived unique Path origin,
+label, rules and both rounds to the same spend. An independent proof output
+must already have its exact outpoint and enforcing lock bound by an approved
+rule before constructing the auction. Both roles must require that output.
+The present cut has no proof-output field and the existing guest begins at
+the child root. Simply appending a field fails the closed schema. Neither
+the parent UPDATE txid nor the cut belongs in the earlier proof lock.
+Any new authorization requires the existing parent owner's actual grant and
+explicit approval of the changed verifier policy. No such grant is inferred
+or issued by this regression.
+
+现有委托允许在子根生成后、子 OPEN 确认前，由父 Lease 所有者更新
+Zone 并认可确切子根和轮次。已记录的 pay.mo 授权不能移用于 ab。
+新版本仍需显式批准父 Lease 授权链与独立证明输出的绑定规则。
+本回归仅核对记录时序、唯一初始 Path 和实际交易引用，不签发授权。
