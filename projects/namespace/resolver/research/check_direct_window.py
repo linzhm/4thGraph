@@ -41,18 +41,25 @@ def assess(receipts, target, height):
 
 def main():
     sys.path[:0] = [str(ROOT / "python"), str(ROOT / "fourthgraph" / "namespace")]
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] == ["preflight"]:
+        from preflight_direct_window import main as run_preflight
+        return run_preflight(sys.argv[2:], WINDOW)
+    parser = argparse.ArgumentParser(description=__doc__, epilog="For pre-spend checks use preflight --help.")
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--view-sha256", required=True, help="independently approved settlement view digest")
     parser.add_argument("--checkout", type=Path, required=True)
     args = parser.parse_args()
+    result = {"scope": "historical_settlement"}
     try:
         report = assess(*replay(args, window_only=True))
     except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError) as error:
-        print(json.dumps({"status": "insufficient_evidence", "reason": str(error)}))
+        print(json.dumps({**result, "status": "insufficient_evidence",
+                          "candidate_status": "insufficient_evidence", "reason": str(error)}))
         return 2
-    print(json.dumps(dict(report, view_sha256=args.view_sha256), sort_keys=True))
-    return 0 if report["status"] == "elapsed" else 1
+    elapsed = report["candidate"]["window_elapsed"]
+    result["candidate_status"] = "time_condition_met" if elapsed else "not_due"
+    print(json.dumps({**result, **report, "view_sha256": args.view_sha256}, sort_keys=True))
+    return 0 if elapsed else 1
 
 
 if __name__ == "__main__":

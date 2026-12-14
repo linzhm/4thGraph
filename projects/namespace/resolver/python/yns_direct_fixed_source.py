@@ -236,12 +236,11 @@ def _release_candidate(indexed, release, previous, profile, tx):
                           (profile.path.free_output,))
 
 
-def _verify_round(indexed, feed, policy, free, auction_chain, successors, spent, receipts):
-    source = import_module("namespace_project.direct_fixed_source")
+def _verify_quotes(indexed, feed, policy, free, quotes, spent, receipts):
     delivery = import_module("namespace_project.direct_fixed_delivery")
     auction = import_module("namespace_project.direct_fixed_bid")
     fees = {"min_fee_sats": 1, "max_fee_sats": feed.tx.MAX_MONEY}
-    opening, *bids, closing = auction_chain
+    opening, *bids = quotes
 
     # Pair fields select the proposed values only. The builders below
     # reconstruct the actual inputs, full locking outputs and time fields.
@@ -267,6 +266,37 @@ def _verify_round(indexed, feed, policy, free, auction_chain, successors, spent,
         receipts.append(_receipt("bid", current))
         table, previous = prepared.successor_table, current
 
+    return previous, gate
+
+
+@_feed_operation
+def verify_direct_quotes(payload, feed, *, target, root_outpoint, label, path_txids, quote_txids, profile):
+    """Authenticate one initial Path round through OPEN or BID. No unspent claim."""
+    _require_revision()
+    if type(profile) is not DirectFixedProfile or profile._checkout != feed._checkout:
+        raise ValueError("expected a locally compiled direct profile")
+    indexed = _confirmed_transactions(payload, feed, target)
+    path = _path_request(root_outpoint, label, path_txids, profile.path)
+    free_id, _ = _verified_free(path, profile.path, indexed, feed.tx)
+    free = indexed[free_id]
+    if not quote_txids or free.tx.outputs[0] != profile.path.free_output:
+        raise ValueError("expected an initial direct auction from the Path Free")
+    quotes = [indexed[_outpoint("quote", {"txid": txid, "vout": 0})[0]] for txid in quote_txids]
+    for parent, child in zip([free, *quotes[:-1]], quotes):
+        if _control_parent(indexed, child, "quote") is not parent:
+            raise ValueError("disconnected auction quote")
+    receipts = []
+    _verify_quotes(indexed, feed, profile._auction, free, quotes, set(), receipts)
+    return tuple(receipts)
+
+
+def _verify_round(indexed, feed, policy, free, auction_chain, successors, spent, receipts):
+    source = import_module("namespace_project.direct_fixed_source")
+    delivery = import_module("namespace_project.direct_fixed_delivery")
+    auction = import_module("namespace_project.direct_fixed_bid")
+    fees = {"min_fee_sats": 1, "max_fee_sats": feed.tx.MAX_MONEY}
+    *quotes, closing = auction_chain
+    previous, gate = _verify_quotes(indexed, feed, policy, free, quotes, spent, receipts)
     sponsor, sponsor_vout = _funding(indexed, closing, 3)
     prepared = delivery.prepare_settle(policy, previous.tx.serialize(), sponsor, sponsor_vout, **fees)
     _candidate("SETTLE", closing.tx, prepared.transaction, spent)
