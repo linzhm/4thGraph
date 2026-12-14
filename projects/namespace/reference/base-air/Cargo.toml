@@ -1,0 +1,13 @@
+[package]
+name = "namespace-v11-base-air"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+p3-air = "=0.5.3"
+p3-field = "=0.5.3"
+p3-goldilocks = "=0.5.3"
+p3-matrix = "=0.5.3"
+p3-sha256 = "=0.5.3"
+p3-symmetric = "=0.5.3"
