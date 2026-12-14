@@ -439,6 +439,8 @@ The [offline reproduction](../reference/recursion-rc2/README.md) pins Plonky3-re
 
 The resulting transparent outer proof is 1,154,161 bytes. It composes one fixed eight-transaction issuance history and one authorized transfer. Local pinned templates and compiled code reconstruct the verifier relation. The admitted synthetic history and Q=G remain fixed. Arbitrary owners, indefinite STEP composition, current spendability and native CLAIM remain open. The separate 0.5.3 baseline follows.
 
+The [native CLAIM diagnostic](../reference/recursion-rc2/README.md#native-claim-boundary) parses the actual outer file in isolated Chain-gang Script context, binds the NFT outpoint from the signing preimage and unchanged Lease, and checks both lookup terminal sums across seven tables. Opposite terminal changes can preserve the sums. The guarded candidate always fails pending native trusted preprocessing, Poseidon2 transcript, AIR identities, PCS and FRI verification. The original v11 transaction does not contain this fragment.
+
 #### Paired fixed-archive BASE and TRANSFER host verification
 
 The eight money. transactions cover a synthetic root, five expansions, OPEN and SETTLE without an intervening BID. Archived fills every free byte from the verifier-compiled history, including unlocking scripts and payout outputs. The AIR still constrains SHA, parsing, both auction inputs and the sole delivery output. This assumes an independently admitted history. It cannot establish arbitrary Script execution, funding provenance or confirmation height.

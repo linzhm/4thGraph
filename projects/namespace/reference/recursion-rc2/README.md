@@ -81,3 +81,49 @@ The accepted v11-fixed.outer.bin contains one serialized batch proof,
 `97889b0667bf03cdcfb85787d1617b7e16b79891d3ed29e500a01de53da5a6e9`.
 The local files under target/ are ignored by Git. This demonstrates one
 recursive composition, with no claim of unbounded folding or proof privacy.
+
+## Native CLAIM boundary
+
+From projects/namespace, with the archived outer file in
+reference/recursion-rc2/target/v11-fixed.outer.bin, run
+
+```sh
+PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 --with-requirements ../../tools/requirements-chronicle.txt python reference/check_rc2_claim.py
+```
+
+[The diagnostic](../check_rc2_claim.py) uses Chain-gang
+74676b9c002c452e7f21a9ed9265f4972bef03f6. Complete transaction validation
+covers only archived CLAIM
+59286a08858dca713d1478d95345c8df6e5f1b16ccc2ca2b283421afb1960427
+with its original v11 inputs. The [Forth fragment](../../forth/claim-rc2.fth)
+is separately evaluated in two-phase Script context before the archived
+Lease suffix, using the original witness and ForkID digest. This preserves
+the digest checked after the code separator for the experiment. Changing a
+funding lock would change its txid and require new transaction material.
+There is no deployed successor lock or node result.
+
+The test uses fixed offsets in this single bincode artifact. At offset 0
+it checks the three cap encodings, absence of masking and seven instances.
+At 1151790 it checks seven present lookup terminals, the degree vector and
+zero grinding fields. Script verifies both D2 coordinate sums modulo
+18446744069414584321. At 1152308 it checks the Statement descriptor,
+then decodes 191 canonical byte values from 1528 bytes at 1152341.
+It compares the root, domain, terminal, round, outpoint, serialized
+successor SHA256 and credits with the pinned root, CLAIM input zero
+preimage and unchanged Lease output. It reconstructs hashOutputs including
+the 200 sat payout. A copied Lease at
+0ef1841c3ecb513c12c431223a68b391f84a23539c539a5e3ab49f38b49ece52:0
+fails the outpoint comparison before file integrity and owner checks.
+
+All 14 individual terminal changes failed. Opposite changes to two
+terminals passed the sum check. A changed canonical cap passed decoding.
+The test-only file digest catches these changes without establishing any
+cryptographic opening. The 4643-byte rc2-claim fragment ends in an
+unconditional failure even for the real file. Its SHA256 is
+4278352864a269a56d4fe05b6e9f010c9064245b8ccbdafb7bc04c8fb8900016.
+
+The installed fixed SHA256 STARK project lacks this seven-table D2
+profile. Still required in Script are verifier-owned AIR and preprocessing
+identity, Poseidon2 transcript replay, quotient and lookup identities at
+the sampled points, PCS authentication and FRI folds through the final
+polynomial. Never use proof-supplied common data as the trust anchor.
