@@ -64,6 +64,27 @@ PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/optimize_frontier.py
   --shared-checkout workspace/stwo-frontier/shared-452 --plans truncation fused-truncation
 ```
 
+## Rotate a repeated word
+
+For a little-endian word x, concatenating two copies and appending a zero sign byte gives x × (2^32 + 1). Divide by 2^r and keep the low four bytes. The two contributions occupy disjoint bits and give ROR(x, r). For r = 7 or 12 the quotient is below 2^57 and fits in eight signed bytes. Byte rotations stay unchanged.
+
+| Lock bytes | 62 leaves | 58 leaves |
+| --- | ---: | ---: |
+| Rotation alone | 3,677,951 | 3,390,110 |
+| Fusion and truncation | 3,073,955 | 2,834,530 |
+| All three | 2,684,195 | 2,475,010 |
+
+Adding rotation saves 389,760 / 359,520 bytes (12.7%). Combined parents measure 2,684,259 / 2,475,074 bytes. Unlocks remain 4,483 / 4,099 bytes and spends 4,546 / 4,162 bytes. Local peak stack remains 104 / 100 main items, zero alternate items and 5,593 / 5,145 payload bytes. Matching local samples took 1,634 / 1,771 ms. Timings vary between runs.
+
+Both plans accepted matching rows and rejected exchanged rows in 8 local and 16 Chain-gang decisions. These [receipts](frontier-window.json) cover fixed first-layer openings only. Locks still exceed the illustrative 500,000-byte allocation by a factor of 4.95–5.37. Full verification and node admission remain untested.
+
+With the pinned shared checkout above, run from the repository root.
+
+```sh
+PYTHONPATH=src:. python3 -m unittest discover -s projects/stwo-circle-fri/reference -p test_frontier.py -k window
+PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/optimize_frontier.py --shared-checkout workspace/stwo-frontier/shared-452 --plans window fused-truncation-window
+```
+
 ## Reproduce
 
 From the repository root, use the nightly toolchain from the multiquery baseline and install the binding pinned in `tools/requirements-chronicle.txt`:

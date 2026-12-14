@@ -83,6 +83,24 @@ class FrontierShapeTests(unittest.TestCase):
                     result = le(sum(inputs) % (1 << 32))
                     self.assertEqual(evaluate(encoded + fragment), ([result], []))
 
+    def test_window_rotations_at_every_bit(self):
+        builder = ScriptBuilder(FORTH.read_text(encoding="utf-8"), source_path=FORTH)
+        mask = (1 << 32) - 1
+        for bits in (7, 12):
+            fragment = builder.emit(f"stwo-ror-{bits}-window", b"")
+            for word in (0, mask, 0x89abcdef, *(1 << i for i in range(32))):
+                with self.subTest(bits=bits, word=word):
+                    expected = (word >> bits) | ((word << (32 - bits)) & mask)
+                    self.assertEqual(evaluate(push(le(word)) + fragment), ([le(expected)], []))
+
+    def test_window_kernels_with_and_without_prior_passes(self):
+        for size in (16, 64):
+            for prior in (False, True):
+                kernel = blake_kernel(size, prior, prior, window_rotations=True)
+                self.assertLess(len(kernel), len(blake_kernel(size, prior, prior)))
+                for data in (bytes(size), bytes([255]) * size, bytes(range(size))):
+                    self.assertEqual(evaluate(push(data) + kernel), ([blake2s(data).digest()], []))
+
     def test_truncated_kernels_match_blake2s_with_and_without_fusion(self):
         for size in (16, 64):
             for fused in (False, True):

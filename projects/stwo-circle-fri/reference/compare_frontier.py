@@ -62,20 +62,23 @@ def packet_shape(depth, report):
 
 
 @lru_cache(maxsize=8)
-def blake_kernel(size, fused_additions=False, truncate_additions=False):
+def blake_kernel(size, fused_additions=False, truncate_additions=False, window_rotations=False):
     """Lower each BLAKE2s width once and reuse its Forth-derived Script bytes."""
-    compiler = AuthCompiler(fused_additions=fused_additions, truncate_additions=truncate_additions)
+    compiler = AuthCompiler(fused_additions=fused_additions, truncate_additions=truncate_additions,
+                            window_rotations=window_rotations)
     digest = compiler.blake2s(compiler.packet, size)
     return compiler.graph.emit([digest], compact=True)
 
 
 class FrontierCompiler(AuthCompiler):
-    def __init__(self, *, fused_additions=False, optimize_layout=False, truncate_additions=False):
-        super().__init__(fused_additions=fused_additions, truncate_additions=truncate_additions)
+    def __init__(self, *, fused_additions=False, optimize_layout=False, truncate_additions=False, window_rotations=False):
+        super().__init__(fused_additions=fused_additions, truncate_additions=truncate_additions,
+                        window_rotations=window_rotations)
         self.optimize_layout = optimize_layout
 
     def digest(self, value, size):
-        return self.graph.define(blake_kernel(size, self.fused_additions, self.truncate_additions), (value,))
+        kernel = blake_kernel(size, self.fused_additions, self.truncate_additions, self.window_rotations)
+        return self.graph.define(kernel, (value,))
 
     def node(self, left, right):
         return self.digest(self.op("OP_CAT", left, right), 2 * HASH_BYTES)

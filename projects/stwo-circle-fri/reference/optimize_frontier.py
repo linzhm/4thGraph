@@ -32,6 +32,8 @@ PLANS = {
 }
 DEFAULT_PLANS = tuple(PLANS)
 PLANS.update({
+    "window": {"window_rotations": True},
+    "fused-truncation-window": {"fused_additions": True, "truncate_additions": True, "window_rotations": True},
     "truncation": {"truncate_additions": True},
     "fused-truncation": {"fused_additions": True, "truncate_additions": True},
 })

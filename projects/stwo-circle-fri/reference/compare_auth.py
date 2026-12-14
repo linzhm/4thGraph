@@ -46,8 +46,9 @@ MIX_GROUPS = ((0, 4, 8, 12), (1, 5, 9, 13), (2, 6, 10, 14), (3, 7, 11, 15),
 
 
 class AuthCompiler:
-    def __init__(self, *, fused_additions=False, truncate_additions=False):
+    def __init__(self, *, fused_additions=False, truncate_additions=False, window_rotations=False):
         self.source = FORTH.read_text(encoding="utf-8")
+        self.window_rotations = window_rotations
         self.fused_additions = fused_additions
         self.truncate_additions = truncate_additions
         suffix = "-low32" if truncate_additions else ""
@@ -92,7 +93,8 @@ class AuthCompiler:
                 a = self.word_add(self.word_add(a, b), message)
             d = self.fragment(f"stwo-ror-{r1}", self.op("OP_XOR", d, a))
             c = self.word_add(c, d)
-            b = self.fragment(f"stwo-ror-{r2}", self.op("OP_XOR", b, c))
+            rotation = f"stwo-ror-{r2}" + ("-window" if self.window_rotations else "")
+            b = self.fragment(rotation, self.op("OP_XOR", b, c))
         for index, value in zip(indices, (a, b, c, d), strict=True):
             state[index] = value
 
