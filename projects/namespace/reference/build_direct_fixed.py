@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from build import REVISION, PROJECT
 
 
-def build_package(checkout, output, *, name, contract, extra_modules=(), deploy=None):
+def build_package(checkout, output, *, name, contract, extra_modules=(), deploy=None, batch_fixture=False):
     checkout = Path(checkout).resolve(strict=True)
     output = Path(output).resolve()
     with TemporaryDirectory(prefix="namespace-direct-bid-") as directory:
@@ -28,6 +28,11 @@ def build_package(checkout, output, *, name, contract, extra_modules=(), deploy=
             from namespace_project.direct_fixed_source import validate_deploy
             validate_deploy(deploy)
             (project / "contract/cases.json").write_text(json.dumps(deploy, sort_keys=True))
+        if batch_fixture:
+            if contract != "direct-lease" or not deploy or deploy.get("deploy_version") != 10:
+                raise ValueError("expected isolated named Lease fixture")
+            spec = project / "contract/project.json"
+            spec.write_text(json.dumps(dict(json.loads(spec.read_bytes()), profile="yns-batch-claim-v11")))
         reference = project / "reference" / "namespace_project"
         reference.mkdir(parents=True)
         modules = ("__init__.py", "_origin.py", "direct_fixed_source.py", "direct_fixed_bid.py",

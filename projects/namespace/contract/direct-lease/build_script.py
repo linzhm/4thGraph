@@ -20,7 +20,7 @@ def build():
     payees = tuple(bytes.fromhex(key) for key in fixture["prefix_payees"])
     if "deploy_version" in fixture:
         fixture = load_deploy(CONTRACT / "cases.json")
-    policy = compile_profile(fixture)
+    policy = compile_profile(fixture, batch=spec["profile"] == "yns-batch-claim-v11")
     template = _lease_output(policy, bytes(84)).script
     prefix = len(template) - len(policy.lease_code)
     rule = {"mode": 65, "signatures": 1, "script_code_offset": prefix}
