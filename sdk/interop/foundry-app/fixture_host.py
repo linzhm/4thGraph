@@ -30,9 +30,11 @@ def accepted(transaction):
 
 ISSUED = accepted(ISSUE)
 CHANGE = accepted(BURN)
+SECOND = Transaction((Input(BURN.txid_wire(), 0),), (Output(20, SCRIPT),))
+REMAINDER = accepted(SECOND)
 ISSUE_INTENT = {"units": "100", "recipient": "local:holder"}
 BURN_INTENT = {"inputs": [asdict(ISSUED)], "units": "40"}
-OUTPUTS = {output.outpoint: (output, units) for output, units in ((ISSUED, 100), (CHANGE, 60))}
+OUTPUTS = {output.outpoint: (output, units) for output, units in ((ISSUED, 100), (CHANGE, 60), (REMAINDER, 20))}
 
 
 def prepare(request, intent, transaction):
@@ -71,14 +73,14 @@ def receipt(request):
 
 
 def plan(output):
-    if output != CHANGE:
+    if output not in (CHANGE, REMAINDER):
         raise ValueError("expected the fixture change output")
     return PrepareReceipt(output, (f"local:{output.outpoint}",))
 
 
 def recognize(request):
     parent, vout = request["parent"], request["vout"]
-    if vout != 0 or parent not in (ISSUE, BURN):
+    if vout != 0 or parent not in (ISSUE, BURN, SECOND):
         return {"status": "NoMatch"}
     output = accepted(parent)
     return {"status": "Match", "outpoint": output.outpoint}
@@ -90,15 +92,17 @@ def build_lock(request):
     return {"status": "Built", "script_pubkey": SCRIPT.hex()}
 
 
-def create_host():
+def create_host(*, second=False):
+    parent, tx, output = (CHANGE, SECOND, REMAINDER) if second else (ISSUED, BURN, CHANGE)
+    intent = {"inputs": [asdict(parent)], "units": "40"} if second else BURN_INTENT
     handlers = {
         (Operation.ISSUE, Phase.PREPARE): lambda request: prepare(request, ISSUE_INTENT, ISSUE),
         (Operation.ISSUE, Phase.ASSEMBLE): lambda request: assemble(
             request, ISSUE, ISSUED, minted="100", burned="0", consumed=[],
         ),
-        (Operation.BURN, Phase.PREPARE): lambda request: prepare(request, BURN_INTENT, BURN),
+        (Operation.BURN, Phase.PREPARE): lambda request: prepare(request, intent, tx),
         (Operation.BURN, Phase.ASSEMBLE): lambda request: assemble(
-            request, BURN, CHANGE, minted="0", burned="40", consumed=[ISSUED.outpoint],
+            request, tx, output, minted="0", burned="40", consumed=[parent.outpoint],
         ),
         (Operation.RECEIVE, Phase.VALIDATE): receipt,
         (Operation.VERIFY, Phase.VALIDATE): receipt,

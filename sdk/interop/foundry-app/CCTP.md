@@ -32,3 +32,23 @@ No distributed exactly-once guarantee follows from this. The fixture outputs are
 unspendable. Recognition, quantity checking and a receipt preparation plan leave
 provenance, inclusion and spend status unknown. Real signed settlement and usable
 change require #376. This example has no Circle or external reserve integration.
+
+## Two burns and independent request references
+
+Start with a fresh fixture database using the setup above. After release, run
+
+```sh
+python3 -B "$demo/cctp_cycle.py" "$db" burn2
+python3 -B "$demo/cctp_cycle.py" "$db" release2
+```
+
+The second burn takes the first 60-unit remainder, burns another 40 and leaves
+20. Pending reserve is 40 until the second release. Both balances then equal 20.
+The process test retries each event with new references after reopening SQLite.
+
+The trusted synthetic source fixes the network, asset and approved rules.
+Each checked transaction has one aggregate burn at ordinal zero. Its raw txid
+and that ordinal identify the event within this scope. A protocol supporting
+several events must supply its verified event identifiers. Request references
+bind immutable payloads separately. Neither the client reference nor the change
+output authorizes a release. Only the local fixture shares this SQLite commit.
