@@ -59,6 +59,28 @@ Lease 承诺 Zone 根。即使不信任发送记录的服务，读取方也能�
 
 计划只在动作 09 成功前验一次合法延续证明。须独立固定获准根，将公开声明与认证的当前出点、完整状态、身份和期限逐项绑定，并让所有分润锁固定含该验证器的代码。逐份验真会重复计算。当前每份仍重复携带 Lease 父交易，正例只在宿主回放一次。同锁假 NFT 通过三个局部 Script，回放拒绝。尚无原生证明、到期或未花费检查。连续领取还需让证明关系支持 CLAIM 后继。
 
+## 4thGraph 共同接口与能力合同（#486）
+
+[能力合同](https://github.com/linzhm/4thGraph/issues/486)规定一次领取的职责交接。调用方只处理部署配置、交易、规范声明、见证和证明包。后端在已选配置内处理递归、曲线和编码。表中动作是能力名，沿用现有本地入口与 [project-contract ABI](../../../src/fourthgraph/workflow/project_contract.py)，不增加服务、注册中心或每条路线的业务 API。
+
+| 责任方与能力 | 输入和交付物 | 实现与不可用条件 |
+| --- | --- | --- |
+| Namespace 读取 Lease | 实际父交易、指定出点及部署配置 → 可读名字、轮次、持有人、Zone、期限和 191 字节声明 | [identity](../reference/namespace_project/single_claim.py) 与 [lease_state](../reference/namespace_project/direct_fixed_lease.py) 读取锁。[lineage_bytes](../reference/claim_abi.py) 编码 YNSLIN01。获准根及首期额度来自发行上下文。仅有 NFT 可读名，缺上下文不能给出已认证声明。 |
+| 交易构造器准备见证 | 首次交割用八笔真实前驱。续证用原交割交易、授权变更和上一个已认证端点 → 交易见证及预期声明 | [read](../reference/claim_v11_fixture.py) 读归档， [issuance](../reference/claim_lineage.py) 推导 BASE， [continue_transfer](../reference/check_claim_continuation.py) 条件推导后继。settle.bin 与 endpoint.bin 是预期字节。续证需要上份证明，且其端点须等于新交易实际消费的出点。 |
+| 证明后端出证或续证 | 固定配置、声明、见证及适用的上份证明 → 绑定同一声明的证明包 | 缺完整 BASE 或续证实现时返回不可用且无证明。外层封装只在配置要求时执行，须验证内层且保留相同规范字节。直接证明路线自行覆盖完整关系。 |
+| 部署方固定制品 | 关系版本、编码、认可的程序与预处理承诺或验证密钥、验证代码和锁 → 受认可的清单摘要、Script 与 WASM | [claim_profiles](../reference/claim_profiles.py) 的 PINS 固定候选描述，rebuild 仅重建 Lease 模板。[require_native](../reference/claim_abi.py) 没有已批准组合。证明包无权选择根、验证器或降级。新锁需对应新发行。 |
+| 构造器与持有人准备及组装 | 一个实际 NFT、两份指定同名分润、证明、持有人收款目标和赞助输入 → 冻结的未签交易、待签摘要 → 完整交易 | [批量夹具](../reference/check_batch_claim.py) 已有真实交易和局部 Script。[现有 WASM](../contract/direct-lease/main.go) 没有带证明的 CLAIM 路径。缺路径或授权时停止组装。 |
+| 独立复验方 | 同一材料、制品、正反例 → 分层结果 | [共用检查](../reference/check_claim_profiles.py) 比较编码和构造。归档回放、宿主验真、原生 Script、节点验收分别报告。节点处理双花，时效需独立可信链时。 |
+
+### 最小接线与失败语义
+
+1. 部署方从可信配置选定制品摘要。构造器按实际父交易调用 recognize，用同一未签交易逐输入调用 ProjectContract.prepare（WASM prepare_spend）。证明的终点是转让后的 Lease 输入，领取交易 ID 不进入声明。
+2. 待补一条统一出证能力和一个受认可的 CLAIM 路径。路径清单须定义证明与持有人授权的次序、编码和长度，以及分润输入所需父交易材料。通过 build_script_sig 传入对应 authorizations，按输入装入返回的解锁脚本，复验整笔。现有单签 spend 不能直接代替多输入组装。无需为每个后端增加导出。
+3. NFT 动作 09 必须强制一次证明验证。两份分润各自核对同一有序输入集合和全部输出，原样续出唯一 NFT 并付款给持有人。普通转让不能进入此路径。换根、名字、轮次、出点、受益人及复制锁按所涉层分别测。当前同锁假 NFT 仍能通过局部 Script。
+4. claim-proof compare 成功只表示对照完成。claim-proof verify 当前返回 native_verifier_unavailable 和退出码 3。缺能力、输入无效和验证通过必须分开。无数据的大小、出证耗时、峰值内存和节点政策保留未知。
+
+**BASE 留档。** [check_base_air.py](../reference/check_base_air.py) 使用 Plonky3 0.5.3 调试求值，前八笔共 508,048 字节。固定布局约束覆盖字符槽、掩码、竞价双出点、赢家和单一交割输出，九个变更反例被拒。更改解锁见证并沿用旧哈希列仍可通过。交易哈希和状态摘要来自宿主，尚缺域内哈希绑定、完整字节范围及授权约束。未出证，未据此批准任何路线。
+
 ## CLI、证据与链上时序
 
 `offline_registration.py` 提供 path-init、path-expand、path-query、path-open、挂牌与成交、transfer、inspect-lease 和 claim 等隔离入口。不同版本支持的动作不同。[复跑命令](../docs/offline-registration.md) 标明各入口边界。读名只需锁本身。BEEF 可携带交易与已有证据，无证明的传输包只提供交易字节。收录验证仍要独立选择同链区块头和交易树形状。确认收录、从根到指定出点的合法来源、当前可花费性和期限分别核对。缺少任何必要证据时返回未知，不得将旧收据或 Overlay 答复当作证明。

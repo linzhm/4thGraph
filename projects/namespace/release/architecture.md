@@ -175,6 +175,28 @@ runs one host replay for the valid batch. Copied locks pass all three local
 Scripts and fail replay. No native proof check, expiry or UTXO view exists
 here. A subsequent claim also needs a proven CLAIM continuation edge.
 
+## Shared 4thGraph capability contract (#486)
+
+The [issue](https://github.com/linzhm/4thGraph/issues/486) defines handoffs for one CLAIM. Applications handle deployment policy, transactions, canonical statements, witnesses and proof packages. Backends own recursion, curves and encoding within the selected profile. These are capabilities over existing local entry points and the [project-contract ABI](../../../src/fourthgraph/workflow/project_contract.py). No service, registry or backend-specific business API is required.
+
+| Owner and capability | Inputs and result | Implementation and availability |
+| --- | --- | --- |
+| Namespace reader | Actual parent, selected outpoint and deployment policy → readable name, round, owner, Zone, credits and 191-byte statement | [identity](../reference/namespace_project/single_claim.py) and [lease_state](../reference/namespace_project/direct_fixed_lease.py) read the lock. [lineage_bytes](../reference/claim_abi.py) encodes YNSLIN01. The approved root and initial credits require issuance context. Reading a name alone cannot establish provenance. |
+| Transaction builder | Eight issuance rows for BASE, or the previous authenticated endpoint, parent and authorized change for continuation → witness and expected statement | [read](../reference/claim_v11_fixture.py) loads the archive. [issuance](../reference/claim_lineage.py) derives BASE and [continue_transfer](../reference/check_claim_continuation.py) derives a conditional successor. settle.bin and endpoint.bin are expected bytes. Continuation requires a prior proof whose endpoint matches the actual spent outpoint. |
+| Proving backend | Pinned profile, statement, witness and prior proof where applicable → proof package for that statement | A missing BASE or continuation implementation yields unavailable with no proof. A configured wrapper must verify its inner proof and preserve canonical bytes. Direct proving covers the entire relation itself. |
+| Deployment owner | Relation version, encoding, trusted program and preprocessing commitments or verification key, verifier and locks → approved manifest digest, Script and WASM | [claim_profiles](../reference/claim_profiles.py) pins candidate descriptors. rebuild reproduces only the Lease template. [require_native](../reference/claim_abi.py) has no approved combination. A proof cannot choose a root, verifier or downgrade. New locks need corresponding issuance. |
+| Builder and holder | One NFT, two selected matching shares, proof, holder destination and sponsor → frozen unsigned transaction and signing digests → assembled transaction | The [batch fixture](../reference/check_batch_claim.py) has actual transactions and local Script checks. The [current WASM](../contract/direct-lease/main.go) lacks a proof-bearing CLAIM path. Stop assembly without the path or authorization. |
+| Independent reviewer | Same material, artifacts and controls → separate outcomes | [Shared checks](../reference/check_claim_profiles.py) compare encoding and construction. Report archive replay, host proof verification, native Script and node acceptance separately. Nodes handle double spends. Time eligibility requires independent chain evidence. |
+
+### Minimal integration and failure semantics
+
+1. Select the artifact digest from trusted deployment policy. Use recognize on real parents and ProjectContract.prepare (WASM prepare_spend) for each input of the same unsigned transaction. The proof ends at the transferred Lease consumed by CLAIM. Exclude the CLAIM txid from the statement.
+2. Add one common proving capability and an approved CLAIM path. Specify proof and owner authorization ordering, encoding, bounds and share parent material in its manifest. Pass the corresponding authorizations through build_script_sig, install each returned unlock and verify the complete transaction. The single-signature spend helper cannot assemble this multi-input case by itself. Reuse exports across backends.
+3. NFT intent 09 must require one successful proof check. Each share independently binds the same ordered inputs and complete outputs, one unchanged NFT and payment to the holder. Exclude ordinary transfers. Test substitutions of root, name, round, outpoint, beneficiary and copied lock at the relevant layers. The copied NFT still passes the current local Scripts.
+4. Successful claim-proof compare means comparison completed. claim-proof verify currently reports native_verifier_unavailable and exits 3. Distinguish unavailable, invalid input and verified. Keep unmeasured sizes, prover time, peak memory and node policy unknown.
+
+**BASE evidence.** [check_base_air.py](../reference/check_base_air.py) evaluates the eight rows (508,048 bytes) with Plonky3 0.5.3 debug constraints. Fixed layout covers character slots, masks, both auction outpoints, winner and one settlement output. Nine mutations fail. Changing witness bytes while retaining old hash columns still passes. Host-supplied transaction and state hashes need in-field binding, complete byte ranges and authorization constraints. No proof or route approval follows from this run.
+
 ## CLI, evidence and time
 
 The [offline CLI](../docs/offline-registration.md) exposes path-init,
