@@ -77,10 +77,13 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
     profile = cases or json.loads((PROJECT / "contract/direct-fixed/cases.json").read_bytes())
-    buyout_only = profile.get("deploy_version") == 5
-    if buyout_only:
+    mixed = profile.get("deploy_version") == 6
+    buyout_only = profile.get("deploy_version") == 5 or mixed
+    if mixed:
+        require(sale_start is not None and sale_buyout is not None, "v6 requires both prices")
+    elif buyout_only:
         require(sale_buyout is not None and sale_start is None, "v5 requires buyout only")
-    auction_only = profile.get("deploy_version") in (3, 4, 5)
+    auction_only = profile.get("deploy_version") in (3, 4, 5, 6)
     five = profile.get("deploy_version") == 2 or auction_only
     require(not five or demo, "five-character demo required")
     policy = compile_profile(profile)
@@ -228,15 +231,19 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     require(old.owner == owner and resolve(lease, initial) == str(before), "initial resolution failed")
     controller = GENERATOR
     if buyout_only:
-        from offline_buyout import exercise_buyout
-        funding, listing, purchased, controller, sale = exercise_buyout(policy, lease, sale_buyout)
-        live.update((funding.txid_wire(), i) for i in range(2))
-        advance(live, listing)
-        advance(live, purchased)
+        if mixed:
+            from offline_mixed import exercise_mixed
+            purchased, controller, sale = exercise_mixed(policy, lease, sale_start, sale_buyout, live, advance)
+        else:
+            from offline_buyout import exercise_buyout
+            funding, listing, purchased, controller, sale = exercise_buyout(policy, lease, sale_buyout)
+            live.update((funding.txid_wire(), i) for i in range(2))
+            advance(live, listing)
+            advance(live, purchased)
         lease = purchased
         old = lease_state(policy, purchased.outputs[0])
         owner = old.owner
-        require((listing.txid_wire(), 0) not in live, "listing still spendable")
+        require((bytes.fromhex(sale["listing"])[::-1], 0) not in live, "listing still spendable")
         require(resolve(purchased, initial) == str(before), "buyer Zone mismatch")
         sale["resolved"] = str(before)
         extra["buyout"] = sale
@@ -331,8 +338,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, epilog="Independent v5 actions: list, query, buyout (use ACTION --help)")
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
-    parser.add_argument("--sale-start", type=int, help="v4 unsigned listing preview, starting bid in satoshis")
-    parser.add_argument("--sale-buyout", type=int, help="v4 preview or v5 offline fixture buyout in satoshis")
+    parser.add_argument("--sale-start", type=int, help="v4 preview or v6 first bid in satoshis")
+    parser.add_argument("--sale-buyout", type=int, help="v4 preview or v5/v6 fixture buyout in satoshis")
     parser.add_argument("--opening-sats", type=int, help="v4 first bid in satoshis")
     parser.add_argument("--deploy", type=Path, help="versioned offline cases JSON for a fresh deployment")
     parser.add_argument("--listing-floor", type=int, help="exercise BID and preview separate Lease entry terms")

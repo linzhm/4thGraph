@@ -615,3 +615,56 @@ current prefix eligibility are outside this offline check. Currentness
 remains unknown. The five payees are fixed test slots. Returned amounts
 are proposed delivery terms, not evidence of payment. This reference CLI
 has no Hosted endpoint, wallet, relay or mixed auction support.
+
+### V6 mixed listing with one secondary BID
+
+Use the exports above in projects/namespace.
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.mixed-five-v6.json --sale-start 6400 --sale-buyout 12800
+```
+
+[Receipt](offline-mixed-five-v6.json) · [Forth](../forth/mixed-six.fth) ·
+[Offline execution](../reference/offline_mixed.py)
+
+[Direct BID](../reference/namespace_project/direct_fixed_bid.py#L135)
+retains 22,000 sat in the protocol outputs, compensates the prior leader
+from new funding and distributes the remaining increase. It does not hold
+the quoted principal. Its public pair cannot establish a seller-authorized
+v5 listing or five-slot payments. V6 uses a distinct single secondary
+state output with the same reserve, the v5 five-slot distribution and the
+one-participant specialization of direct BID rewards. No public pair is
+accepted in place of an authenticated secondary state.
+
+The fixture seller signs LIST from the issuance Lease. Role 06 binds
+the start, buyout and absolute gate. A direct purchase uses the v5
+distribution. Alternatively the first BID must equal the start. It pays
+the seller net, all five shares and occupancy and adds one term. Only that
+exact transaction can create the role 07 successor **in this lineage**.
+That output carries the leader in place of the fully paid seller. The
+start is now the paid quote. An untrusted copy of role 07 alone proves
+nothing. Verify the root and ancestor spends before relying on this fact.
+
+| Action | Seller | Leader compensation | Leader reward | Five shares | Separate occupancy |
+|---|---:|---:|---:|---:|---:|
+| BID 6,400 | 5,900 | 0 | 0 | 500 | 2,000 |
+| BUYOUT 12,800 | 0 | 6,400 | 5,900 | 500 | 0 |
+
+The role 07 spend uses per-slot target minus first payment, carrying the
+same 105,000 credits and origin into exactly one Lease. The only prior
+bidder receives the full residual reward. The seller receives no second
+payment. Each transaction also has a 5,000 sat fixture fee. Script rejects
+a short initial distribution, a missing top-up redirected to compensation,
+duplicate compensation, wrong successor and replay of the discounted
+distribution against 06. The valid full direct purchase and alternative
+SETTLE pass Script in isolation. Only the synthetic unspent view rejects
+them after their common input is consumed.
+
+Scope is one secondary BID followed by BUYOUT or SETTLE. For this vector
+the signed buyout must leave at least a 1/16 raise. This is a fixture
+constraint, not a price-crossing decision. The signed absolute gate 124
+models a first BID assumed at 120. SETTLE uses locktime 123 and nonfinal
+sequence. Actual confirmation-relative deadlines and a buyout upper bound
+are unverified. The five eligible keys remain fixed. No arbitrary further
+raises, live chain, independent mixed-mode WASM or wallet interface.
+Standalone list/query/buyout commands still target v5 only.

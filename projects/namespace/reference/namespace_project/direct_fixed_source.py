@@ -67,14 +67,14 @@ def validate_deploy(data):
              "occupancy_weights": "equal-root-and-eligible-prefixes"}
     if type(data) is dict and data.get("deploy_version") == 2:
         fixed.update(deploy_version=2, offline_free_min=5)
-    elif type(data) is dict and type(data.get("deploy_version")) is int and data["deploy_version"] in (3, 4, 5):
+    elif type(data) is dict and type(data.get("deploy_version")) is int and data["deploy_version"] in (3, 4, 5, 6):
         fixed.update(deploy_version=data["deploy_version"], auction_min_chars=5, reserve_sats=0, first_term_occupancy_sats=0)
     elif type(data) is dict and "test_only" in data:
         fixed.update(test_only=True, term_blocks=12)
     limits = {"grace_blocks": (0, 100_000_000),
               "bid_blocks": (1, 100_000_000), "occupancy_sats": (1, MAX_MONEY),
               "price_floor": (1, MAX_QUOTE)}
-    if fixed["deploy_version"] in (3, 4, 5):
+    if fixed["deploy_version"] in (3, 4, 5, 6):
         # No seller reserve. OPEN is itself the first positive integer offer.
         limits.update(price_floor=(1, 1), occupancy_sats=(2000, 2000), bid_blocks=(3, 3))
     if type(data) is not dict or set(data) != set(fixed) | set(limits) | {"chain_id", "prefix_payees"}:
@@ -102,7 +102,7 @@ def compile_profile(profile):
     if "deploy_version" in profile:
         validate_deploy(profile)
         encoded = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
-        options = dict(variable_open=profile["deploy_version"] in (4, 5), buyout=profile["deploy_version"] == 5,
+        options = dict(variable_open=profile["deploy_version"] in (4, 5, 6), mixed=profile["deploy_version"] == 6, buyout=profile["deploy_version"] == 5,
                        five=profile["deploy_version"] == 2, term_blocks=profile["term_blocks"], grace_blocks=profile["grace_blocks"],
                        bid_blocks=profile["bid_blocks"], deploy_digest=sha256(encoded).digest())
     return compile_source(bytes.fromhex(profile["chain_id"]), tuple(map(bytes.fromhex, profile["prefix_payees"])),
@@ -110,7 +110,7 @@ def compile_profile(profile):
 
 
 def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=TERM_FIXTURE,
-                   grace_blocks=0, bid_blocks=3, deploy_digest=b"", five=False, variable_open=False, buyout=False):
+                   grace_blocks=0, bid_blocks=3, deploy_digest=b"", five=False, variable_open=False, buyout=False, mixed=False):
     """Build a public fixed-gate experiment for one explicit fixture profile.
 
     The 20-block lease is a test fixture. The fixed gate is an absolute
@@ -146,9 +146,11 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=T
     vocabulary = {name: builder.build_word("", "cell", lambda value=value: value)
                   for name, value in constants.items()}
     lease_source = SOURCE.parent / "buyout-five-v5.fth" if buyout else SOURCE / "direct_split_credit_lease.fth"
+    if mixed:
+        lease_source = SOURCE.parent / "mixed-six.fth"
     lease = builder.ScriptBuilder.from_file(lease_source,
                                            bindings=bindings, vocabulary=vocabulary)
-    lease_code = lease.emit("lease-buyout-v5" if buyout else "direct-split-credit-lease", b"")
+    lease_code = lease.emit("lease-mixed-v6" if mixed else "lease-buyout-v5" if buyout else "direct-split-credit-lease", b"")
     vocabulary["direct-split-lease-code"] = builder.build_word("", "bytes", lambda: lease_code)
     source, word = SOURCE / "direct_fixed_delivery.fth", "direct-fixed-delivery"
     if variable_open:

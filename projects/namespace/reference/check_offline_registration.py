@@ -22,6 +22,27 @@ class RegistrationCLI(unittest.TestCase):
             self.assertIs(report[key], True)
         self.assertFalse(report["chain_verified"] or report["holder_authorized"])
 
+    def test_mixed_one_bid(self):
+        base = Path(__file__).resolve().parents[1]
+        config = base / "contract/direct-fixed/cases.mixed-five-v6.json"
+        run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(config),
+                          "--sale-start", "6400", "--sale-buyout", "12800")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        self.assertEqual(report, json.loads((base / "docs/offline-mixed-five-v6.json").read_bytes()))
+        sale = report["buyout"]
+        self.assertEqual(sale["source"], [report["issuance"]["settlement"], 0])
+        self.assertEqual(sale["spent_high"], [sale["first_bid"], 0])
+        self.assertEqual(sale["seller_at_bid"] + sum(sale["shares_at_bid"]), 6400)
+        self.assertEqual(sale["compensation"] + sale["reward"] + sum(sale["topups"]), 12800)
+        self.assertEqual([a + b for a, b in zip(sale["shares_at_bid"], sale["topups"])], [200]*5)
+        self.assertEqual((sale["occupancy_at_bid"], sale["occupancy_at_buyout"]), (2000, 0))
+        self.assertEqual(sale["credits_after"] - sale["credits_before"], 52500)
+        for flag in ("initial_short_rejected", "direct_conflict", "settle_conflict", "missing_topup_rejected",
+                     "duplicate_compensation_rejected", "stale_distribution_rejected", "buyer_update_verified"):
+            self.assertTrue(sale[flag])
+        self.assertFalse(sale["cutoff_enforced"] or report["chain_verified"])
+
     def test_buyout_only(self):
         base = Path(__file__).resolve().parents[1]
         path = base / "contract/direct-fixed/cases.buyout-five-v5.json"
