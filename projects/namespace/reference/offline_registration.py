@@ -77,7 +77,10 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
     profile = cases or json.loads((PROJECT / "contract/direct-fixed/cases.json").read_bytes())
-    auction_only = profile.get("deploy_version") in (3, 4)
+    buyout_only = profile.get("deploy_version") == 5
+    if buyout_only:
+        require(sale_buyout is not None and sale_start is None, "v5 requires buyout only")
+    auction_only = profile.get("deploy_version") in (3, 4, 5)
     five = profile.get("deploy_version") == 2 or auction_only
     require(not five or demo, "five-character demo required")
     policy = compile_profile(profile)
@@ -223,20 +226,44 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
                                    occupancy_preview={"root": share + pending, "m": share, "unassigned": 0},
                                    secondary_platform_bps=cases["secondary_platform_bps"], payments_applied=False)
     require(old.owner == owner and resolve(lease, initial) == str(before), "initial resolution failed")
+    controller = GENERATOR
+    if buyout_only:
+        from offline_buyout import exercise_buyout
+        funding, listing, purchased, controller, sale = exercise_buyout(policy, lease, sale_buyout)
+        live.update((funding.txid_wire(), i) for i in range(2))
+        advance(live, listing)
+        advance(live, purchased)
+        lease = purchased
+        old = lease_state(policy, purchased.outputs[0])
+        owner = old.owner
+        require((listing.txid_wire(), 0) not in live, "listing still spendable")
+        require(resolve(purchased, initial) == str(before), "buyer Zone mismatch")
+        sale["resolved"] = str(before)
+        extra["buyout"] = sale
     updated, *replacement = commit(after)
     def update_and_check(lease, old, live):
         def prepare(public_key):
-            return holder.prepare_lease(policy, lease.serialize(), sponsor.serialize(), 4, action="update",
+            prepared = holder.prepare_lease(policy, lease.serialize(), sponsor.serialize(), 4, action="update",
                                         owner=old.owner, owner_public_key=public_key, zone=updated,
-                                        credits=old.credits, **FEES).transaction
+                                        credits=old.credits, **FEES)
+            if buyout_only:
+                from namespace_project._fixture import _key, sign_digest
+                from offline_five import verify_input
+                # The WASM assembler expects a nonempty funding field. Drop its
+                # placeholder before checking the synthetic OP_TRUE-funded spend.
+                signed = prepared.assemble(lambda *args: sign_digest(_key(2)[0], args[-1]),
+                                           lambda *args: b"\x00").with_script(1, b"")
+                verify_input(signed, lease.outputs[0], policy.lease_code, signed.inputs[0].script)
+                return signed
+            return prepared.transaction
 
         try:
-            prepare(b"\x03" + GENERATOR[1:])
+            prepare(GENERATOR if buyout_only else b"\x03" + GENERATOR[1:])
         except ValueError as exc:
             require("owner public key" in str(exc), "unexpected owner rejection")
         else:
             raise ValueError("wrong holder accepted")
-        change = prepare(GENERATOR)
+        change = prepare(controller)
         advance(live, change)
         current = lease_state(policy, change.outputs[0])
         require((change.inputs[0].txid, change.inputs[0].vout) == (lease.txid_wire(), 0)
@@ -252,7 +279,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         return change, current
 
     change, current = update_and_check(lease, old, live)
-    if preview:
+    if preview and not buyout_only:
         from offline_auction import listing_preview
         extra["listing_preview"] = listing_preview(policy, change, live, GENERATOR, sale_start, sale_buyout)
     if demo and not auction_only:
@@ -260,7 +287,10 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         extra["issuance"].update(update=paid_change.txid(), resolved_after=resolve(paid_change, replacement),
                                  first_offer_occupancy_required=cases["occupancy_sats"],
                                  first_offer_occupancy_applied=False)
-    if demo:
+    if buyout_only:
+        extra["buyout"].update(buyer_update=change.txid(), buyer_resolved=resolve(change, replacement),
+                               seller_update_rejected=True, listing_consumed=True, buyer_update_verified=True)
+    elif demo:
         renewal = holder.prepare_lease(policy, change.serialize(), sponsor.serialize(), 6,
                                        action="renew", owner=owner, owner_public_key=GENERATOR, zone=updated,
                                        credits=current.credits + policy.renewal_credits, **FEES).transaction
@@ -298,7 +328,7 @@ if __name__ == "__main__":
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
     parser.add_argument("--sale-start", type=int, help="v4 unsigned listing preview, starting bid in satoshis")
-    parser.add_argument("--sale-buyout", type=int, help="v4 unsigned listing preview, buyout in satoshis")
+    parser.add_argument("--sale-buyout", type=int, help="v4 preview or v5 offline fixture buyout in satoshis")
     parser.add_argument("--opening-sats", type=int, help="v4 first bid in satoshis")
     parser.add_argument("--deploy", type=Path, help="versioned offline cases JSON for a fresh deployment")
     parser.add_argument("--listing-floor", type=int, help="exercise BID and preview separate Lease entry terms")

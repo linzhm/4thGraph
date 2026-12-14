@@ -1,0 +1,92 @@
+{
+    "after": "192.0.2.11",
+    "before": "192.0.2.10",
+    "buyout": {
+        "buyer": "06afd46bcdfd22ef94ac122aa11f241244a37ecc",
+        "buyer_resolved": "192.0.2.11",
+        "buyer_update": "ff01f3f062679813fa6cd97295aba0bc932f32cc864a0f1ce57a8c2f3d436e3c",
+        "buyer_update_verified": true,
+        "credits_after": 105000,
+        "credits_before": 52500,
+        "delivery": "9b8e4ff66da2cc3fc6921b8a4251abc7edffa96f3865199ca6989a65324d2360",
+        "fee_per_step": 5000,
+        "fixture_signatures_only": true,
+        "listing": "6167bb9da563df92c5a30de5fe5810cf460a0edee5de15b7fc5af2361a7905b3",
+        "listing_consumed": true,
+        "occupancy_sats": [
+            400,
+            400,
+            400,
+            400,
+            400
+        ],
+        "origin": "f51a1c6ef040cd4ab0b73cf8337e1a535857381b21d6437b3566dd299e65398c",
+        "price_sats": 12800,
+        "rejected": [
+            "wrong_signature",
+            "wrong_seller",
+            "changed_price",
+            "changed_buyer",
+            "changed_origin",
+            "no_extension",
+            "missing_share",
+            "missing_occupancy",
+            "missing_seller",
+            "underpaid_seller",
+            "duplicate_lease"
+        ],
+        "resolved": "192.0.2.10",
+        "seller": "751e76e8199196d454941c45d1b3a323f1433bd6",
+        "seller_sats": 11800,
+        "seller_update_rejected": true,
+        "shares_sats": [
+            200,
+            200,
+            200,
+            200,
+            200
+        ],
+        "source": [
+            "5c5a4303534a2ec80726f1227db3b6359b7d7e16e19ca0aa27ffe3fcbbf59ebf",
+            0
+        ],
+        "spent_listing": [
+            "6167bb9da563df92c5a30de5fe5810cf460a0edee5de15b7fc5af2361a7905b3",
+            0
+        ]
+    },
+    "chain_verified": false,
+    "duplicate_rejected": true,
+    "holder_authorized": false,
+    "initial_zone": "60b41d4ca1f88444e5e879b1b68a06f8a1961bb0cc6f06802d2c791e81431ff1",
+    "issuance": {
+        "assumed_heights": [
+            107,
+            110,
+            114
+        ],
+        "bid": "7988f9569cff6cced0c8d18157d32c8db6336df8bec0713cdc53a9f58c81bbb9",
+        "bid_sats": 2,
+        "compensation_sats": 1,
+        "covenant_inputs_verified": 5,
+        "cutoff_enforced": false,
+        "direct_claim_rejected": true,
+        "first_term_occupancy_sats": 0,
+        "free": [
+            "8ed48d21fc701e4a497ddd0edffc9ff6e55ce869117783ca63a7d5717d513f35",
+            0
+        ],
+        "open_sats": 1,
+        "opening": "730cc3c8f9ad7e9a561b4ecac63af7dba07354a5e8daac4c2f708460d7e3aeed",
+        "reserve_sats": 0,
+        "settlement": "5c5a4303534a2ec80726f1227db3b6359b7d7e16e19ca0aa27ffe3fcbbf59ebf",
+        "short_free_outputs": 0,
+        "winner": "751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    "name": "money.yes",
+    "root": "e4ffc6f2cf95d78fbc8c8ddd1f447d5d59ebaa2ecec8b0b10eda80ba9931137c",
+    "scope": "unsigned_offline_fixture",
+    "stale_rejected": true,
+    "updated_zone": "115e7a51900148ebfa4ca7c11c925253e384ebdc1a4bd7af2712198bf78813fb",
+    "wrong_key_rejected": true
+}

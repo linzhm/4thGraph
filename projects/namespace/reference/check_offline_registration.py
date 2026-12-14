@@ -22,6 +22,31 @@ class RegistrationCLI(unittest.TestCase):
             self.assertIs(report[key], True)
         self.assertFalse(report["chain_verified"] or report["holder_authorized"])
 
+    def test_buyout_only(self):
+        base = Path(__file__).resolve().parents[1]
+        path = base / "contract/direct-fixed/cases.buyout-five-v5.json"
+        for price in (12800, 12801):
+            run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path), "--sale-buyout", str(price))
+            self.assertEqual(run.returncode, 0, run.stderr)
+            report = json.loads(run.stdout)
+            if price == 12800:
+                self.assertEqual(report, json.loads((base / "docs/offline-buyout-five-v5.json").read_bytes()))
+            self.assertNotIn("listing_preview", report)
+            sale = report["buyout"]
+            self.assertEqual(sale["source"], [report["issuance"]["settlement"], 0])
+            self.assertEqual(sale["spent_listing"], [sale["listing"], 0])
+            self.assertEqual(sale["seller"], report["issuance"]["winner"])
+            self.assertNotEqual(sale["seller"], sale["buyer"])
+            self.assertEqual(sale["shares_sats"], [price - 12600, 200, 200, 200, 200])
+            self.assertEqual(sale["seller_sats"], 11800)
+            self.assertEqual(sale["occupancy_sats"], [400]*5)
+            self.assertEqual(sale["credits_after"] - sale["credits_before"], 52500)
+            self.assertTrue(sale["buyer_update_verified"] and sale["seller_update_rejected"])
+            self.assertEqual(sale["buyer_resolved"], report["after"])
+            self.assertEqual(set(sale["rejected"]), {"wrong_seller", "wrong_signature", "changed_price",
+                             "changed_buyer", "changed_origin", "no_extension", "missing_share",
+                             "missing_occupancy", "missing_seller", "underpaid_seller", "duplicate_lease"})
+
     def test_listing_modes(self):
         path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.auction-five-v4.json"
         digests = set()

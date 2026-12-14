@@ -38,7 +38,52 @@ and a separate 2,000 sat RENEW preview follow. Heights 107, 110, 114
 are assumptions. Neither launch timing nor the rolling deadline has been
 verified on chain. No live name, wallet authorization or relay is implied.
 
-### Secondary CLI preview and required contract
+### Isolated v5 buyout only
+
+Use the exports above and run from projects/namespace
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.buyout-five-v5.json --sale-buyout 12800
+```
+
+[Receipt](offline-buyout-five-v5.json) · [Lease lock](../forth/buyout-five-v5.fth) ·
+[Fixture builder](../reference/offline_buyout.py)
+
+The auction-only issuer embeds a distinct Lease suffix. The actual unsigned
+SETTLE output zero feeds LIST. The existing public fixture holder signs ALL
+with ForkID. Role 05 retains origin, holder, Zone, credits and Free hash,
+replacing the eight unused bytes with the signed little-endian price.
+The only spend of that listing is BUYOUT. Its buyer signs ALL and the
+public key hash becomes the next controller. The covenant reconstructs
+and hashes every ordered output. A single role 03 Lease retains the origin,
+Zone and Free hash, clears the price and adds 52,500 credits. This assumes
+a sale before expiry. Absolute age and chain currentness remain unverified.
+
+For this money.yes exercise the first five configured keys represent root,
+m, mo, mon and mone. Eligibility is assumed at compilation. Dynamic prefix
+ownership is outside scope. The lock uses the existing per-slot 1/64
+rounding. For 12,800, five shares of 200 leave 11,800 payable to the
+seller. Occupancy is five additional outputs of 400. The 22,000 Lease
+reserve carries through. LIST consumes 5,000 synthetic funding and BUYOUT
+consumes 19,800, including 5,000 miner fee each. This fixture requires
+a positive seller remainder and has no prior secondary BID, escrow,
+commission or independent listing fee.
+
+The Python builder executes compiled Forth locally for both new spends.
+Existing WASM prepares issuance and constructs the new buyer's UPDATE
+witness. LIST and BUYOUT have no standalone WASM or wallet entry yet.
+The synthetic unspent set consumes the exact listing once. Public fixture
+keys and synthetic OP_TRUE funding are for offline testing only. No
+signed chain history, network receipt or production permission is implied.
+The top-level chain and authorization flags remain false for live use.
+
+V5 only allows UPDATE, ordinary RENEW and LIST on the Lease side. It
+disables historical transfer, paid transfer and release branches. It
+has no listing cancellation or bid path, so never deploy this fixture.
+Existing ordinary RENEW remains separate from the buyout occupancy split.
+Prior profiles and their v4 preview below remain unchanged.
+
+### V4 secondary CLI preview and remaining market contract
 
 Append one of the following to the v4 command. These flags describe the
 holder's offer after the synthetic UPDATE. They leave the public OPEN unchanged.
