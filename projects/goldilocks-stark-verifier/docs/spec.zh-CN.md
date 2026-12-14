@@ -131,3 +131,56 @@ BSV 1.2.3 用 `IsStandardTx` 按下一块高度判断标准性，另按已分配
 在另一台独立、无对等节点、链高为 0 的 regtest 上，`help testmempoolaccept` 返回未知命令。两份原夹具的父输出经 `gettxout` 查询均为空。逐笔调用普通 `sendrawtransaction`，仅传入原始交易，均返回 `-25 Missing inputs`。两次调用后池均为空，`getmempoolentry` 均返回 `-5 Transaction not in mempool`。两份父交易本身都引用占位输入。这次结果仅覆盖普通 RPC 入口到缺输入退出，目标时代的标准性、Script 判定与低优先级执行仍未验证。 [输入可用性检查](https://github.com/bitcoin-sv/bitcoin-sv/blob/v1.2.3/src/validation.cpp#L1160-L1189)
 
 可在上述隔离实例退出前运行[默认入池诊断命令](spec.en.md#default-admission-diagnostic)。普通入口只接收原始交易参数，使用默认费用检查和优先级。完成入池测试需要一份已获准、位于预期时代且为两份验证锁提供可花费父输出的合成链快照。基于这些真实合成父输出构造候选花费时须满足原有费率策略。现有父交易和花费字节继续用于只读输入复放。
+
+### 可选的累加器 Script 布局
+
+在[包构建与回放](../reference/running_sum_package.py)中都指定 `--layout compact`。每个锁单独批准清单，默认仍是 `original`。四种布局保留 73,008 字节证明包、73,013 字节解锁、原 transcript 和 64 次查询。
+
+[parents](../forth/compact.fth) 先取兄弟节点，方向位为零时交换，用 OP_1 压入内部节点标签字节 01。[arithmetic](../reference/compact_script.py) 在结果仍会取模的加法和标量乘法中，省去操作数紧邻的同模取余。本固定图的被除数非负，规范系数的减法也使用 x+p−y。减法、相等判断和编码仍使用已约简系数。组合后每组父交易加花费减少 14,904 字节。
+
+使用两组固定证明和 Chain-gang 0.14.0 的 `a984c80ccdf40d7c33a3323725d22dec6f1c261f` 运行[对照](../reference/check_compact.py)。首次创建独立 CLI 工作树以显式选择引擎。单独回放包时传入 `--replay-root workspace/replay`，平台默认版本不变。
+
+```sh
+git worktree add --detach workspace/replay fc9dd581d03807f046b4ed1a6a6da73430e2ce35
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay
+```
+
+各列按普通／回绕排列。每个包两次构建一致。本地 Script 和独立完整输入回放均通过 8 次匹配、拒绝 8 次错配。主栈和备用栈峰值分别为 63 和 0 项。每次匹配的 CLI 耗时仅采样一次，含进程启动，不能据此判定提速。优化版尚未验证节点执行、入池与入块。
+
+| 布局 | 锁 B | 父交易 + 花费 B | 栈载荷峰值 B | CLI 毫秒 |
+| --- | ---: | ---: | ---: | ---: |
+| original | 137,670 / 137,678 | 210,812 / 210,820 | 77,267 / 77,270 | 179.34 / 161.37 |
+| parents | 133,576 / 133,584 | 206,718 / 206,726 | 77,267 / 77,270 | 167.75 / 166.92 |
+| arithmetic | 126,860 / 126,868 | 200,002 / 200,010 | 77,387 / 77,393 | 171.60 / 176.57 |
+| compact | 122,766 / 122,774 | 195,908 / 195,916 | 77,387 / 77,393 | 176.15 / 177.03 |
+
+#### 复用 FRI 兄弟行字节并合并开口求和
+
+在 `compact` 上增加两个[布局](../reference/compact_script.py)。`rows` 在所需系数与解码结果完全相同时直接使用原始定宽兄弟行字节计算哈希。所有范围检查保留，计算得到的折叠值仍按规范编码。`fused` 进一步把每个开口系数写成 `bias + Σ (p − weight) × sample` 后对 p 取模。各样本是基域标量，最多四项均非负，累加值小于 `p + 4p²`。各查询共用权重的补数，每个结果系数只需取模一次。
+
+沿用上面的独立回放工作树，包构建和回放时指定相同布局。
+
+```sh
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay --layouts rows fused
+```
+
+| 布局 | 锁 B | 父交易 + 花费 B | 栈载荷峰值 B | CLI 毫秒 |
+| --- | ---: | ---: | ---: | ---: |
+| rows | 120,462 / 120,470 | 193,604 / 193,612 | 77,387 / 77,393 | 297.70 / 230.70 |
+| fused | 113,644 / 113,652 | 186,786 / 186,794 | 77,335 / 77,335 | 174.40 / 178.22 |
+
+各列按普通／回绕排列，每次匹配仅采样一次。两个新布局均重复构建一致，解锁字节不变，通过相同 ABI 检查。本地 Script 和固定版本 Chain-gang 均接受 4 次匹配、拒绝 4 次错配。相对 `compact`，`fused` 每组父交易加花费节省 9,122 字节。主栈峰值由 63 项增至 64 项，峰值载荷减少 52／58 字节。两者均未使用备用栈。耗时有波动，未进行节点测试。
+
+#### 延后查询中乘法输入的取模
+
+可选的 [products 布局](../reference/compact_script.py) 继承 `fused`。仅在单次查询内，扩域乘法可使用紧邻域取模前的非负被除数。乘法与加法保持同余，减法仍用规范系数并先加 p，编码与相等判断仍用约简值。每次查询结束即清空映射。
+
+令 N = 2⁶⁴。由于 u² = 7，扩域乘积每个系数最多为两输入系数上界乘积的八倍。开口和小于 5N²，两个求值差的系数均小于 N⁵（计入 256 位挑战值乘域常数），倒数系数小于 N。因此首次折叠前的被除数小于 640N⁸。若本轮输入上界为 B，偶数项与挑战值乘缩放差之和至多为 (B + N)N + 16N⁴。该固定配置的四轮折叠中间值均小于 2¹⁰²⁴。
+
+构建和回放均指定 `--layout products`，沿用上面的夹具和独立 CLI 工作树。
+
+```sh
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay --layouts products
+```
+
+两组声明各自重复构建一致。本地 Script 和 Chain-gang 0.14.0 均接受两次匹配、拒绝两次错配。普通／回绕锁为 108,715／108,723 B，相对 fused 各省 4,929 B。解锁仍为 73,013 B，父交易加花费为 181,857／181,865 B。两组的主栈峰值均为 63 项，备用栈为零，栈载荷峰值为 77,335 B。含启动时间的 CLI 单次采样为 208.92／169.54 毫秒。离线结果不能证明提速或节点接纳。

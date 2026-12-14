@@ -98,11 +98,13 @@ def run_script(args, rows):
                 rows[entry] = {"status": "blocked", "reason": "both lowering cases are needed for the swap"}
 
 
-def abi_swap(case, other, args, approved):
+def abi_swap(case, other, args, approved, *, expected_lock=None, replay_root=None):
     manifest = args.packages / case / "manifest.json"
     host = ProjectContract(manifest, approved)
     lock = host.template
-    package.require(lock == (args.fixtures / case / "lock.bin").read_bytes(), "approved lock differs from fixture")
+    if expected_lock is None:
+        expected_lock = (args.fixtures / case / "lock.bin").read_bytes()
+    package.require(lock == expected_lock, "approved lock differs from expected layout")
     other_proof = proof_bytes(other, args.fixtures / other / "native.proof")
     packet = witness_packet(package.PROFILE, STATEMENTS[other], other_proof)
     parent = Transaction((Input(b"\x01" * 32, 0),), (Output(2, lock),))
@@ -122,7 +124,8 @@ def abi_swap(case, other, args, approved):
     spend_request = {"schema": REQUEST_SCHEMA, "parents": [request["parent_hex"]],
                      "transaction_hex": candidate.with_script(0, unlock).serialize().hex(),
                      "utxo_heights": [120], "spend_height": 121, "activation_height": 200}
-    independent = json.loads(run(*CLI, "validate-spend", "-", request=spend_request, expected=3))
+    independent = (json.loads(run(*CLI, "validate-spend", "-", request=spend_request, expected=3))
+                   if replay_root is None else package.replay_input(spend_request, replay_root, matched=False))
     package.require(independent["status"] == "rejected", "independent Script did not reject the swapped statement")
     return {"assembly": receipt["status"], "receipt": verified["status"], "local_script": "rejected",
             "chain_gang": independent["status"], "engine": independent["engine"], "witness_from": other}

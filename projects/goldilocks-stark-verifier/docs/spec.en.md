@@ -257,3 +257,56 @@ done
 ```
 
 Completing admission requires an authorized synthetic chain snapshot in the intended era with spendable prevouts for the two tested locks. A candidate built from those real synthetic prevouts must meet the unchanged fee policy. The existing parent and spend files remain fixtures for read-only input replay.
+
+### Optional running-sum Script layouts
+
+Use the same `--layout compact` on [package build and replay](../reference/running_sum_package.py). Each lock requires its own approved manifest. The default stays `original`. All layouts preserve the 73,008-byte packet, 73,013-byte unlock, transcript and 64 queries.
+
+[parents](../forth/compact.fth) takes the sibling first, swaps on a zero direction bit and pushes the internal hash tag byte 01 with OP_1. [arithmetic](../reference/compact_script.py) skips immediate modulo-p reductions inside sums and scalar products whose outputs are reduced again. This fixed graph has nonnegative dividends, including x+p−y for canonical x,y. Subtraction, equality and encoding still receive reduced limbs. The combined layout saves 14,904 bytes per parent and spend pair.
+
+Run the [comparison](../reference/check_compact.py) with both pinned proof fixtures and Chain-gang 0.14.0 at `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. Create the separate CLI checkout once for explicit engine selection. For individual package replay pass `--replay-root workspace/replay`. The platform default pin stays unchanged.
+
+```sh
+git worktree add --detach workspace/replay fc9dd581d03807f046b4ed1a6a6da73430e2ce35
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay
+```
+
+Each cell gives ordinary / wrap. Both builds of each package matched. Local Script and independent full-input replay accepted all eight matches and rejected all eight swaps. Main/alternate stack peaks were 63/0 items. CLI times include startup, one sample per match. No speedup is established. Node execution, admission and inclusion remain untested for these optimizations.
+
+| Layout | Lock B | Parent + spend B | Peak stack payload B | CLI ms |
+| --- | ---: | ---: | ---: | ---: |
+| original | 137,670 / 137,678 | 210,812 / 210,820 | 77,267 / 77,270 | 179.34 / 161.37 |
+| parents | 133,576 / 133,584 | 206,718 / 206,726 | 77,267 / 77,270 | 167.75 / 166.92 |
+| arithmetic | 126,860 / 126,868 | 200,002 / 200,010 | 77,387 / 77,393 | 171.60 / 176.57 |
+| compact | 122,766 / 122,774 | 195,908 / 195,916 | 77,387 / 77,393 | 176.15 / 177.03 |
+
+#### Reuse FRI sibling bytes and combine opening sums
+
+Two more [layouts](../reference/compact_script.py) build on `compact`. With `rows`, the verifier hashes the original fixed-width sibling bytes when the same decoded limbs are requested. All range checks remain. Computed folds still use canonical encoding. With `fused`, the verifier also evaluates each opening limb as `bias + Σ (p − weight) × sample` modulo p. Each sample is a base-field scalar. The at most four terms are nonnegative and the accumulator stays below `p + 4p²`. The graph shares weight complements across queries and reduces once per resulting limb.
+
+Use the separate replay checkout above and select the same layout for package build and replay.
+
+```sh
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay --layouts rows fused
+```
+
+| Layout | Lock B | Parent + spend B | Peak stack payload B | CLI ms |
+| --- | ---: | ---: | ---: | ---: |
+| rows | 120,462 / 120,470 | 193,604 / 193,612 | 77,387 / 77,393 | 297.70 / 230.70 |
+| fused | 113,644 / 113,652 | 186,786 / 186,794 | 77,335 / 77,335 | 174.40 / 178.22 |
+
+Ordinary / wrap, one CLI sample per match. Both new layouts built deterministically, kept the original unlock bytes and passed the same ABI checks. Local Script and pinned Chain-gang each accepted four matches and rejected four swaps. Compared with `compact`, `fused` saves 9,122 bytes per pair. Peak main stack depth rises from 63 to 64 items, while peak payload falls by 52 / 58 bytes. Neither layout used the alternate stack. Timing varies and no Node tests were run.
+
+#### Delay reductions at query product inputs
+
+The optional [products layout](../reference/compact_script.py) extends `fused`. Only during a query, an extension multiplication may use the nonnegative dividend of an immediately preceding field reduction. Congruence is preserved under multiplication and addition. Subtraction still uses canonical operands and adds p before subtracting. Encoding and equality still use reduced values. The dividend map is discarded after each query.
+
+For a coarse bound let N = 2⁶⁴. Each extension product limb is at most eight times the product of the input limb bounds because u² = 7. The opening sums are below 5N², both evaluation deltas below N⁵ (allowing a 256-bit challenge times a field constant), and the reciprocal below N. Thus the initial fold dividend is below 640N⁸. For an incoming bound B, each of the four folds needs at most (B + N)N + 16N⁴, from the even term and the challenge times the scaled difference. This keeps the intermediates below 2¹⁰²⁴ for this fixed profile.
+
+Use `--layout products` for build and replay. With the same fixtures and CLI checkout, run:
+
+```sh
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay --layouts products
+```
+
+Both builds per statement matched. Local Script and Chain-gang 0.14.0 accepted both matches and rejected both swaps. Ordinary / wrap locks are 108,715 / 108,723 B, saving 4,929 B over fused. The 73,013 B unlocks are unchanged. Parent plus spend totals are 181,857 / 181,865 B. Both peak at 63 main items, zero alternate items and 77,335 B of stack payload. Single CLI samples including startup were 208.92 / 169.54 ms. These offline results establish no speedup or Node acceptance.
