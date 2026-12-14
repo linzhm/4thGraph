@@ -50,3 +50,20 @@ Namespace 的 regtest 在统一 Overlay 解析入口启用固定门槛直付规�
 Namespace 直接使用当前检出的标准 `fourthgraph.workflow.project_contract`。它采用与打包器提交 `5ab83547dbf0ff930943b916a921c0287ef5837a` 相同的 `4thgraph.project-contract` 公开 ABI；该提交已进入 `dev` 历史并由所有调用方共用。隔离构建器用该 Git 对象编译当前合约源码。请准备好该对象、Go、Node、uv 和 Rust，从仓库根目录执行[复验命令](verification.en.md#integrated-namespace-developer-checkout)。首项仅准备未签名的主动 RELEASE，与参考实现核对唯一 Free 输出、费用及摘要，不签名，也不代表节点验收。
 
 [奖励参数容量](reward-proof.md#plonk-capacity) · [STARK 传输](stark-transfer.md)
+
+## #486 合成历史输入
+
+使用从 Git 提交 `a984c80ccdf40d7c33a3323725d22dec6f1c261f` 安装的 Chain-gang 0.14.0 运行[夹具检查](../reference/check_history_input.py)。省略 `--wire` 可只输出摘要。
+
+```sh
+mkdir -p workspace
+PYTHONPATH=src:. python projects/namespace/reference/check_history_input.py --wire > workspace/lease-history.json
+```
+
+新合成名称为 `ab`，对照名称为 `ac`。两组是同一固定合成根的替代花费，不能拼成一条链。根为测试假设。Chain-gang 对两个名称分别验证两次字符分配、OPEN 和单人 SETTLE 的全部输入。赞助输出只校验常量 1，无需资金或钱包密钥。高度 119/120、激活高度 2 仅定义 Script 执行上下文。
+
+#392 两个原生构造入口产生相同的未签名更新、转让和续期字节。续期增加 10 个额度并支付 2,000 sat，省略付款会在重构比对时被拒绝。未执行持有人授权。SETTLE 之后的交易 ID 均为暂定值，最终见证会改变交易 ID，须重建后续交易。
+
+每份 100 字节测试声明按顺序拼接上下文哈希、历史终点 outpoint 和完整终点输出序列化的双 SHA-256。上下文按顺序拼接以零字节结尾的 ASCII 标签 `4thgraph/namespace/history-input/test-v1`、策略域、单字节名称长度、规范 ASCII 名称、根及分配 outpoint、轮次 ID、SETTLE outpoint、SETTLE 第零输出双 SHA-256、LE32 深度，再取 SHA-256。outpoint 使用线序交易 ID 与 LE32 零索引。深度 2 供续期前使用，深度 3 表示续期后的候选终点。分别固定来源、候选交易和有序声明摘要。
+
+独立[绑定测试脚本](../forth/history-input.fth)使用自身的锁和 outpoint，认证 ForkID ALL 原像，从锁内状态和执行代码还原自身输出，并核对固定上下文和声明。四个深度各拒绝九种错配，包含相同锁不同 outpoint 的旧原像。测试锁不提供授权或证明安全性，禁止注资。原生 Lease 锁未变。最终必须在真实 Lease 花费内完整验证 Goldilocks 递归历史和终点，再执行当步原生操作，并为新终点生成接续证明。缺证明拒绝、持有人花费、节点入池与入块仍待验证。

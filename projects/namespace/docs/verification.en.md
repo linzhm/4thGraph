@@ -78,3 +78,20 @@ echo '{"command":"demo"}' | python3 python/namespace.py
 ```
 
 [Reward SRS sizing](reward-proof.md#plonk-capacity) · [STARK transport](stark-transfer.md)
+
+## Synthetic history input for #486
+
+Run the [fixture check](../reference/check_history_input.py) with Chain-gang 0.14.0 installed from Git commit `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. Omit `--wire` for a summary.
+
+```sh
+mkdir -p workspace
+PYTHONPATH=src:. python projects/namespace/reference/check_history_input.py --wire > workspace/lease-history.json
+```
+
+The new synthetic name is `ab`, with `ac` as an independent control on the same synthetic root. Both are alternative spends, never a shared chain. The root is a pinned test assumption. Chain-gang checks both character steps, OPEN and single-participant SETTLE for each name. Sponsor outputs compare a constant to one. No funds or wallet keys are needed. Supplied heights 119/120 with activation 2 define Script context only.
+
+The native #392 constructors agree on unsigned UPDATE, TRANSFER and RENEW bytes. The renewal adds ten credits and pays 2,000 sat. Reconstruction rejects an omitted payout. No owner spend is authorized. After SETTLE every head txid is provisional. Final witnesses change those txids and require regenerating all descendants.
+
+Each 100-byte test statement is the context hash, head outpoint and SHA-256d of the exact serialized head output. The context is SHA-256 of the NUL-terminated ASCII tag `4thgraph/namespace/history-input/test-v1`, policy domain, one-byte name length, canonical ASCII label, root and allocation outpoints, round ID, SETTLE outpoint, SHA-256d of SETTLE output zero and depth LE32, concatenated in order. Outpoints use wire txid and LE32 index zero. Depth 2 precedes renewal. Depth 3 models its successor. The checker pins the source, candidates and ordered statements separately.
+
+The standalone [binding Script](../forth/history-input.fth) has its own outpoints and locks. It authenticates the ForkID ALL preimage, reconstructs its own output from the pushed state and executing suffix, and checks the statement against a fixed context. Each of four probes rejects nine mismatches including a stale preimage for a different outpoint with the identical lock. This test lock supplies no authorization or proof security. Never fund it. The native Lease lock is unchanged. The full recursive Goldilocks verifier must check the history and its endpoint inside the actual Lease spend before the native operation, then the new head needs a successor proof. Missing-proof rejection, actual owner spends, node admission and inclusion remain open.
