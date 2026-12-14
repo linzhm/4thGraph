@@ -1,0 +1,147 @@
+{
+  "cases": [
+    {
+      "independent_paths": {
+        "chain_gang": {
+          "chronicle": {
+            "engine": {
+              "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+              "name": "chain-gang",
+              "version": "0.13.2"
+            },
+            "exchanged_row": "reject",
+            "matched": "accept",
+            "scope": "input-scripts-at-supplied-heights"
+          },
+          "genesis": {
+            "engine": {
+              "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+              "name": "chain-gang",
+              "version": "0.13.2"
+            },
+            "exchanged_row": "reject",
+            "matched": "accept",
+            "scope": "input-scripts-at-supplied-heights"
+          }
+        },
+        "exchanged_row": "reject",
+        "lock_bytes": 12323896,
+        "lock_sha256": "2b3263b8da51456944938b1f5d7243e8bb72d23409060a1492f889f371290ee6",
+        "matching": "accept",
+        "peak_alt_items": 0,
+        "peak_main_items": 104,
+        "peak_stack_payload_bytes": 21945,
+        "unlock_bytes": 20835,
+        "unlock_sha256": "5245c4395a9c1f3669a75d989e91132bfc1c865e30c4ea5ef8c6aa4b8b6c6d4d"
+      },
+      "native_hashes": 109,
+      "native_root": "dc49c19f017278e9cb12d0a93924bd1b9f7236245fa9eb2bb88439f98900e580",
+      "opened_leaves": 62,
+      "shared_frontier": {
+        "chain_gang": {
+          "chronicle": {
+            "engine": {
+              "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+              "name": "chain-gang",
+              "version": "0.13.2"
+            },
+            "exchanged_row": "reject",
+            "matched": "accept",
+            "scope": "input-scripts-at-supplied-heights"
+          },
+          "genesis": {
+            "engine": {
+              "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+              "name": "chain-gang",
+              "version": "0.13.2"
+            },
+            "exchanged_row": "reject",
+            "matched": "accept",
+            "scope": "input-scripts-at-supplied-heights"
+          }
+        },
+        "exchanged_row": "reject",
+        "lock_bytes": 4067711,
+        "lock_sha256": "08599f61e1ec0dfb82565686a2819e52e4d8f3fdfb1dbf1f1f0c93c573e45dd1",
+        "matching": "accept",
+        "peak_alt_items": 0,
+        "peak_main_items": 103,
+        "peak_stack_payload_bytes": 5593,
+        "unlock_bytes": 4483,
+        "unlock_sha256": "b11670e73cc276a9ddfd319cdb94efb54b8f2f689d7ce746d7e067fe01513534"
+      }
+    },
+    {
+      "independent_paths": {
+        "chain_gang": {
+          "chronicle": {
+            "engine": {
+              "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+              "name": "chain-gang",
+              "version": "0.13.2"
+            },
+            "exchanged_row": "reject",
+            "matched": "accept",
+            "scope": "input-scripts-at-supplied-heights"
+          },
+          "genesis": {
+            "engine": {
+              "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+              "name": "chain-gang",
+              "version": "0.13.2"
+            },
+            "exchanged_row": "reject",
+            "matched": "accept",
+            "scope": "input-scripts-at-supplied-heights"
+          }
+        },
+        "exchanged_row": "reject",
+        "lock_bytes": 11528810,
+        "lock_sha256": "890ca86b9079e24302b8345ce0c52a762aad66f037b385e44cf0c75c7dded3f4",
+        "matching": "accept",
+        "peak_alt_items": 0,
+        "peak_main_items": 100,
+        "peak_stack_payload_bytes": 20537,
+        "unlock_bytes": 19491,
+        "unlock_sha256": "2f80c761e9f28713275805fb15ea376f59ad04f55aa6ab9761882d4110f9d70b"
+      },
+      "native_hashes": 99,
+      "native_root": "69af9fe7cb1400d4d9cc958bbe2f5a99dfb1ddbf64b88974e92977c39bb0c16f",
+      "opened_leaves": 58,
+      "shared_frontier": {
+        "chain_gang": {
+          "chronicle": {
+            "engine": {
+              "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+              "name": "chain-gang",
+              "version": "0.13.2"
+            },
+            "exchanged_row": "reject",
+            "matched": "accept",
+            "scope": "input-scripts-at-supplied-heights"
+          },
+          "genesis": {
+            "engine": {
+              "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+              "name": "chain-gang",
+              "version": "0.13.2"
+            },
+            "exchanged_row": "reject",
+            "matched": "accept",
+            "scope": "input-scripts-at-supplied-heights"
+          }
+        },
+        "exchanged_row": "reject",
+        "lock_bytes": 3749630,
+        "lock_sha256": "590dd20b09b95952936ad6b89d9bd915bc2bd1e039503670714984e2b55ef464",
+        "matching": "accept",
+        "peak_alt_items": 0,
+        "peak_main_items": 99,
+        "peak_stack_payload_bytes": 5145,
+        "unlock_bytes": 4099,
+        "unlock_sha256": "d6c5b3812963ae5ea55a812e75118811984962b23dc3a39cc1858734a0bd3468"
+      }
+    }
+  ],
+  "scope": "complete first-layer Merkle opening, fixed query positions only"
+}

@@ -1,0 +1,227 @@
+{
+  "scope": "input-scripts-at-supplied-heights",
+  "verified_stage": "all actual first-layer leaf openings at fixed native positions",
+  "shared_checkout": "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1",
+  "chain_gang_0.14.0_cargo_lock_sha256": "b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83",
+  "native_fixture_sha256": "958d9913023ecfa9e13d70b6b6fbe21e7ca6c9dd7648f107f69fdd468ae5cf9e",
+  "context": {
+    "schema": "4thgraph.spend-request/1",
+    "utxo_heights": [
+      120
+    ],
+    "spend_height": 121,
+    "activation_height": 200
+  },
+  "chain_gang_commits": {
+    "0.13.2": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+    "0.14.0": "a984c80ccdf40d7c33a3323725d22dec6f1c261f"
+  },
+  "fixtures": [
+    {
+      "native_root": "dc49c19f017278e9cb12d0a93924bd1b9f7236245fa9eb2bb88439f98900e580",
+      "opened_leaves": 62,
+      "native_hashes": 109,
+      "unlock_bytes": 4483,
+      "unlock_sha256": "b11670e73cc276a9ddfd319cdb94efb54b8f2f689d7ce746d7e067fe01513534",
+      "plans": {
+        "truncation": {
+          "lock_bytes": 3340271,
+          "lock_sha256": "34dd9d4fb6db475691378dd3705edb2d5005aa89d2d2836776bf78f4d073ada1",
+          "lock_delta_bytes": -727440,
+          "parent_bytes": 3340335,
+          "cases": {
+            "matching": {
+              "status": "accepted",
+              "local_script_ms": 1721.64,
+              "spend_bytes": 4546,
+              "request_sha256": "e8ef398a4a0991819bb54bb0426838f6f2d687d2a6c09411ceb15bcf40a7f176",
+              "spend_txid": "18510a12c50b6df9e909c1f1b905fe51c2fab0ec26c795bb275c4600a4cf03d2",
+              "chain_gang": {
+                "0.13.2": {
+                  "status": "accepted",
+                  "subprocess_wall_ms": 658.38
+                },
+                "0.14.0": {
+                  "status": "accepted",
+                  "subprocess_wall_ms": 546.56
+                }
+              }
+            },
+            "exchanged_row": {
+              "status": "rejected",
+              "local_script_ms": 1714.34,
+              "spend_bytes": 4546,
+              "request_sha256": "6991907efe28fce76917735fff66b40be41805c0fcf6c848da9a1d9781703e19",
+              "spend_txid": "7ef815a9bb1a41200625954c76ef449233c7f5003a360361c74f9960d2a07975",
+              "chain_gang": {
+                "0.13.2": {
+                  "status": "rejected",
+                  "subprocess_wall_ms": 457.76
+                },
+                "0.14.0": {
+                  "status": "rejected",
+                  "subprocess_wall_ms": 432.64
+                }
+              }
+            }
+          },
+          "peak_stack": {
+            "main_items": 103,
+            "alt_items": 0,
+            "payload_bytes": 5593
+          }
+        },
+        "fused-truncation": {
+          "lock_bytes": 3073955,
+          "lock_sha256": "1dbeab9e8f833bb206a838fa2cca97ffaa8b9e86516f0e7654ceb405988082c8",
+          "lock_delta_bytes": -993756,
+          "parent_bytes": 3074019,
+          "cases": {
+            "matching": {
+              "status": "accepted",
+              "local_script_ms": 1641.71,
+              "spend_bytes": 4546,
+              "request_sha256": "7c05755da99838eb4d37aad4060f151094b1d45574c50f3e23fa3d53ea8e5677",
+              "spend_txid": "c7f78250bf867278100b628bf4685b78b4fe8effbf3365d75a366d41e6ca86de",
+              "chain_gang": {
+                "0.13.2": {
+                  "status": "accepted",
+                  "subprocess_wall_ms": 701.03
+                },
+                "0.14.0": {
+                  "status": "accepted",
+                  "subprocess_wall_ms": 440.68
+                }
+              }
+            },
+            "exchanged_row": {
+              "status": "rejected",
+              "local_script_ms": 1629.28,
+              "spend_bytes": 4546,
+              "request_sha256": "ae28b5695d752bfe33bab6b9baf3d8bf9d5b77ff9f8955831156f39e04a0cd34",
+              "spend_txid": "b65e0c2b2064568534c4f7403a6f9c9bf964a9cb25c7387f2f265252bf404e0d",
+              "chain_gang": {
+                "0.13.2": {
+                  "status": "rejected",
+                  "subprocess_wall_ms": 454.66
+                },
+                "0.14.0": {
+                  "status": "rejected",
+                  "subprocess_wall_ms": 420.39
+                }
+              }
+            }
+          },
+          "peak_stack": {
+            "main_items": 104,
+            "alt_items": 0,
+            "payload_bytes": 5593
+          }
+        }
+      }
+    },
+    {
+      "native_root": "69af9fe7cb1400d4d9cc958bbe2f5a99dfb1ddbf64b88974e92977c39bb0c16f",
+      "opened_leaves": 58,
+      "native_hashes": 99,
+      "unlock_bytes": 4099,
+      "unlock_sha256": "d6c5b3812963ae5ea55a812e75118811984962b23dc3a39cc1858734a0bd3468",
+      "plans": {
+        "truncation": {
+          "lock_bytes": 3079310,
+          "lock_sha256": "a36b514c56f142252972272b953ebf9a79de8c98b3296dd2bc2026fd2f7e2ae4",
+          "lock_delta_bytes": -670320,
+          "parent_bytes": 3079374,
+          "cases": {
+            "matching": {
+              "status": "accepted",
+              "local_script_ms": 1719.45,
+              "spend_bytes": 4162,
+              "request_sha256": "b12a99688082b549622f412f27a19bb94db4cd913e74e414ffcea75d3a646f7c",
+              "spend_txid": "5d2bf00bc05e772d91aeda1398fb3d3707df0b51ee4661b24db50b6d5eb04c5f",
+              "chain_gang": {
+                "0.13.2": {
+                  "status": "accepted",
+                  "subprocess_wall_ms": 404.39
+                },
+                "0.14.0": {
+                  "status": "accepted",
+                  "subprocess_wall_ms": 424.81
+                }
+              }
+            },
+            "exchanged_row": {
+              "status": "rejected",
+              "local_script_ms": 1603.1,
+              "spend_bytes": 4162,
+              "request_sha256": "6d8c3d909aef75e605867bc816cddb7025fec42c0f3652cdaa1b7699a4e7b7f8",
+              "spend_txid": "fad93d1144a5387cae465a6b744f7b884fc920fa1a59079587bd5c6131a1de83",
+              "chain_gang": {
+                "0.13.2": {
+                  "status": "rejected",
+                  "subprocess_wall_ms": 401.9
+                },
+                "0.14.0": {
+                  "status": "rejected",
+                  "subprocess_wall_ms": 410.67
+                }
+              }
+            }
+          },
+          "peak_stack": {
+            "main_items": 99,
+            "alt_items": 0,
+            "payload_bytes": 5145
+          }
+        },
+        "fused-truncation": {
+          "lock_bytes": 2834530,
+          "lock_sha256": "cdbb350434131e3c13b3ab5affecb4dbb826da4c32a605a9deb322f0b34be27b",
+          "lock_delta_bytes": -915100,
+          "parent_bytes": 2834594,
+          "cases": {
+            "matching": {
+              "status": "accepted",
+              "local_script_ms": 1496.84,
+              "spend_bytes": 4162,
+              "request_sha256": "124fb7066f7ebc2bac7f314cae0025f8c5fc99d45a3a8b1b109ca85153ca8685",
+              "spend_txid": "69a8135447c2703a9e04c27031c476edb4c6ab9adb3f0edf0389939240012355",
+              "chain_gang": {
+                "0.13.2": {
+                  "status": "accepted",
+                  "subprocess_wall_ms": 410.52
+                },
+                "0.14.0": {
+                  "status": "accepted",
+                  "subprocess_wall_ms": 387.93
+                }
+              }
+            },
+            "exchanged_row": {
+              "status": "rejected",
+              "local_script_ms": 1481.25,
+              "spend_bytes": 4162,
+              "request_sha256": "e4c336838a1eb34e796476eac931553ac7d00e2f3e87a7370c9c6f7c60b40717",
+              "spend_txid": "cf1f870ff22cf493a21976931acb561d7c87529199be8fdfcf15eb832e6da3da",
+              "chain_gang": {
+                "0.13.2": {
+                  "status": "rejected",
+                  "subprocess_wall_ms": 621.75
+                },
+                "0.14.0": {
+                  "status": "rejected",
+                  "subprocess_wall_ms": 519.15
+                }
+              }
+            }
+          },
+          "peak_stack": {
+            "main_items": 100,
+            "alt_items": 0,
+            "payload_bytes": 5145
+          }
+        }
+      }
+    }
+  ]
+}

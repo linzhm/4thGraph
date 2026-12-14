@@ -1,0 +1,9 @@
+[package]
+name = "fourthgraph-stwo-circle-fri-fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json = "1"
+stwo = { version = "=2.3.0", features = ["prover"] }
