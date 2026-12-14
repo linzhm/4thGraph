@@ -37,7 +37,7 @@ def checked_edge(path, parent, index, char, *, wasm=None, raw=None):
     return child
 
 
-def run(args):
+def run(args, *, data=None, structured=False):
     opening = args.action == "path-open"
     v9 = opening or args.v9
     version = "raises-five-v9" if v9 else "auction-five-v4"
@@ -60,7 +60,8 @@ def run(args):
         label = args.name.removesuffix(".yes")
         if not args.name.endswith(".yes") or not LABEL.fullmatch(label):
             raise ValueError("expected a canonical name under .yes")
-    data = sys.stdin.buffer.read(8388609)
+    if data is None:
+        data = sys.stdin.buffer.read(8388609)
     lines = data.splitlines()
     if len(data) > 8388608 or len(lines) > 513 or not lines or lines[0] != root.serialize().hex().encode():
         raise ValueError("expected bounded history from the pinned root")
@@ -116,6 +117,10 @@ def run(args):
             if terminal:
                 role, head = terminals.get(label, ("absent", None))
                 result.update(role=role, outpoint=[head.txid(), 0] if head else None)
+                if structured and role == "opened":
+                    from namespace_project.direct_fixed_bid import _pair_state
+                    state, quote, gate = _pair_state(head, policy)
+                    result.update(quote_sats=quote, gate=gate, leader=state[33:53].hex())
                 if role == "lease":
                     from namespace_project.direct_fixed_lease import lease_state
                     state = lease_state(policy, head.outputs[0])
@@ -148,6 +153,14 @@ def run(args):
     result = "\n".join(history)
     if len(result) + 1 > 8388608:
         raise ValueError("offline byte limit")
+    if structured:
+        result = dict(root=root.txid(), deepest=deepest, plan=plan, history=result,
+                      role=terminals[label][0] if opening else "control")
+        if need_open:
+            from namespace_project.direct_fixed_bid import _encode_table, _pair_state
+            state, amount, gate = _pair_state(opened, policy)
+            result.update(table=_encode_table([(state[33:53], amount)]).hex(), quote_sats=amount, gate=gate)
+        return result
     if opening:
         print(json.dumps(dict(root=root.txid(), deepest=deepest, terminal=args.name, role=terminals[label][0],
                               plan=plan, chain_verified=False, currentness="unknown")), file=sys.stderr)

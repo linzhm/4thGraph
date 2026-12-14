@@ -51,11 +51,22 @@ def run(args):
             raise ValueError("expected local transaction files or --beef-stdin with --outpoint")
         lease = read_tx(args.lease)
         listing = None if args.action == "list" else read_tx(args.listing)
+    return market(policy, args.action, lease, listing, beef_stdin=args.beef_stdin,
+                  funding=read_tx(args.funding) if hasattr(args, "funding") else None,
+                  candidate_check=read_tx(args.candidate) if getattr(args, "candidate", None) else None,
+                  **{key:vars(args)[key] for key in ("public_key","funding_vout","fee_sats","price_sats")
+                     if key in vars(args)})
+
+
+def market(policy, action, lease, listing, *, beef_stdin=False, funding=None, candidate_check=None,
+           public_key=None, funding_vout=None, fee_sats=None, price_sats=None):
+    if action not in ("query","list","buyout","cancel","pack") or (action == "list") != (listing is None):
+        raise ValueError("missing or incompatible listing")
     original = lease.outputs[0]
     old = lease_state(policy, original)
     if listing is not None:
         old, sale = read_listing(policy, lease, listing)
-        if args.action == "pack":
+        if action == "pack":
             from yns_beef import encode_unconfirmed_pair
             return encode_unconfirmed_pair(lease, listing, tx)
         witness = listing.inputs[0].script
@@ -63,28 +74,27 @@ def run(args):
             raise ValueError("expected signed LIST witness")
         verify_input(listing, original, policy.lease_code, witness)
 
-    result = dict(action=args.action, profile=policy.deploy_digest.hex(), chain_verified=False,
+    result = dict(action=action, profile=policy.deploy_digest.hex(), chain_verified=False,
                   currentness="unknown", prefix_eligibility="fixed_fixture", seller=old.owner.hex(),
                   origin=old.round_id.hex(), credits=old.credits, listing_authorization_verified=listing is not None)
-    if args.beef_stdin:
+    if beef_stdin:
         result.update(transport="BEEF-v1", inclusion_verified=False, ancestry_verified=False,
                       funding_verified=False)
-    if args.action != "query":
-        funding = read_tx(args.funding)
-        public = bytes.fromhex(args.public_key)
+    if action != "query":
+        public = bytes.fromhex(public_key)
         if len(public) != 33:
             raise ValueError("expected compressed public key")
         ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256K1(), public)
         actor = new("ripemd160", sha256(public).digest()).digest()
-        index, fee = args.funding_vout, args.fee_sats
+        index, fee = funding_vout, fee_sats
         if not 0 <= index < len(funding.outputs):
             raise ValueError("invalid funding index")
         if listing is None:
             if actor != old.owner:
                 raise ValueError("expected holder key")
-            candidate, sale = prepare_listing(policy, lease, args.price_sats, funding, index, fee)
+            candidate, sale = prepare_listing(policy, lease, price_sats, funding, index, fee)
             previous, intent = lease, sale.intent()
-        elif args.action == "cancel":
+        elif action == "cancel":
             if actor != old.owner:
                 raise ValueError("expected holder key")
             candidate = prepare_cancel(policy, lease, listing, funding, index, fee)
@@ -93,7 +103,7 @@ def run(args):
             candidate = prepare_purchase(policy, lease, listing, actor, funding, index, fee)
             previous, intent = listing, b""
         raw = candidate.serialize()
-        if args.candidate and read_tx(args.candidate).serialize() != raw:
+        if candidate_check is not None and candidate_check.serialize() != raw:
             raise ValueError("candidate differs from required unsigned transaction")
         sponsor = funding.outputs[index]
         if any(op["op"] == "OP_CODESEPARATOR" for op in artifacts.script_listing(sponsor.script)):
@@ -110,7 +120,7 @@ def run(args):
     result.update(price_sats=sale.price, seller_sats=sale.net, shares_sats=sale.shares,
                   occupancy_sats=[400]*5, credits_on_delivery=sale.credits,
                   payees=[key.hex() for key in policy.prefix_payees[:5]])
-    if args.action == "cancel":
+    if action == "cancel":
         result.update(seller_sats=0, shares_sats=[], occupancy_sats=[], payees=[], credits_on_delivery=old.credits)
     if listing is not None:
         result["listing"] = [listing.txid(), 0]

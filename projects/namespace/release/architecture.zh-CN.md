@@ -81,6 +81,21 @@ Lease 承诺 Zone 根。即使不信任发送记录的服务，读取方也能�
 
 **BASE 留档。** [check_base_air.py](../reference/check_base_air.py) 使用 Plonky3 0.5.3 调试求值，前八笔共 508,048 字节。固定布局约束覆盖字符槽、掩码、竞价双出点、赢家和单一交割输出，九个变更反例被拒。更改解锁见证并沿用旧哈希列仍可通过。交易哈希和状态摘要来自宿主，尚缺域内哈希绑定、完整字节范围及授权约束。未出证，未据此批准任何路线。
 
+## Namespace 应用入口（#378）
+
+[namespace_app.execute](../reference/namespace_app.py) 是本地业务入口。应用传入动作、已解析的父交易及业务材料。CLI 用 `python reference/offline_registration.py app --help` 查看动作，读取交易十六进制文件或标准输入并调用同一函数。4thGraph 提供锁识别、状态断言、Script 和 WASM 构造。Namespace 选择相容合约、准备证据、费用及交易模板。调用方钱包负责签署和广播。应用不能传入验证器、根策略或证明路线。`claim-proof` 仅用于开发对照。
+
+| 应用动作 | Namespace 使用的现有能力 | 离线交付边界 |
+| --- | --- | --- |
+| root、prefix、lookup、expand、open | v9 [Path](../reference/offline_path_cli.py) 与拍卖 WASM | root 返回 history。将该字段按原始十六进制行保存给 --history。money 是公共控制，money. 是终止名。从最深控制点返回逐笔计划，使用合成赞助。OPEN 返回报价表和绝对高度门槛。 |
+| resolve | [Zone 开启验证](../resolver/fourthgraph/namespace/bsv_direct_lookup.py) | 给定终止 Lease 历史和 --opening JSON 的 record、offline_guard，验证顶点 A 记录。Overlay 提供材料，不判定权属。本入口不联网。 |
+| bid、settle | v9 prepare_bid、prepare_settle | 输入当前竞价对与资金交易，BID 另需参与表。返回未签交易、合约解锁材料、费用及资金签名摘要。时间资格未知。Path 历史读端尚不支持插入 BID 后的回放。 |
+| query、import-beef、list、buyout、cancel | v7 [挂牌构造器](../reference/offline_sale_cli.py) | 一口价挂牌。用父交易文件或 --outpoint 与标准输入的 BEEF 核对卖家授权，导入返回两笔材料。收录、完整祖先与当前可花费性未验。 |
+| transfer、renew、zone | v8 [持有人构造器](../reference/namespace_project/direct_fixed_lease.py) | 返回模板、签署摘要及费用。zone 更新承诺根，解析收费另计。 |
+| shares、claim | v11 锁与 [require_native](../reference/claim_abi.py) | 只扫描指定 --source 中匹配 money. 的输出。对显式选取的两份与一份 Lease，缺认可验证器时退出 3，无交易。 |
+
+各版本是独立夹具，不能串成一个已部署合约。absent_in_history 仅表示提供的历史未找到，history_unverified 表示有材料但链状态未验，preview 表示可离线检查的模板，unavailable 表示缺少能力或证据。所有结果均为 chain_verified=false、currentness=unknown。只有可信链视图才能报告已确认当前状态。[回归](../reference/check_namespace_app.py) 分别在同一 OPEN 上准备 BID 与 SETTLE，并在交割分支验证 Zone。
+
 ## CLI、证据与链上时序
 
 `offline_registration.py` 提供 path-init、path-expand、path-query、path-open、挂牌与成交、transfer、inspect-lease 和 claim 等隔离入口。不同版本支持的动作不同。[复跑命令](../docs/offline-registration.md) 标明各入口边界。读名只需锁本身。BEEF 可携带交易与已有证据，无证明的传输包只提供交易字节。收录验证仍要独立选择同链区块头和交易树形状。确认收录、从根到指定出点的合法来源、当前可花费性和期限分别核对。缺少任何必要证据时返回未知，不得将旧收据或 Overlay 答复当作证明。

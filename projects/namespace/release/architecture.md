@@ -197,6 +197,21 @@ The [issue](https://github.com/linzhm/4thGraph/issues/486) defines handoffs for 
 
 **BASE evidence.** [check_base_air.py](../reference/check_base_air.py) evaluates the eight rows (508,048 bytes) with Plonky3 0.5.3 debug constraints. Fixed layout covers character slots, masks, both auction outpoints, winner and one settlement output. Nine mutations fail. Changing witness bytes while retaining old hash columns still passes. Host-supplied transaction and state hashes need in-field binding, complete byte ranges and authorization constraints. No proof or route approval follows from this run.
 
+## Namespace application entry (#378)
+
+[namespace_app.execute](../reference/namespace_app.py) takes an action, parsed parents and business materials. Run `python reference/offline_registration.py app --help` for the CLI, which reads transaction hex files or stdin and calls the same function. 4thGraph supplies lock recognition, assertions, Script and WASM construction. Namespace selects compatible contracts and prepares evidence, fees and templates. The caller's wallet signs and broadcasts. Applications cannot supply a verifier, root policy or proof route. Keep `claim-proof` for developer comparisons.
+
+| Action | Reused capability | Offline result |
+| --- | --- | --- |
+| root, prefix, lookup, expand, open | v9 [Path](../reference/offline_path_cli.py) and auction WASM | Save the returned history field as raw hex lines for --history. money is public control and money. is terminal. Plan one transaction per missing edge from the deepest control, with synthetic funding. OPEN returns the participant table and absolute gate. |
+| resolve | [Zone opening verification](../resolver/fourthgraph/namespace/bsv_direct_lookup.py) | Use terminal Lease history and --opening JSON fields record and offline_guard for an apex A record. Overlay supplies material without deciding ownership. No connection is made. |
+| bid, settle | v9 prepare_bid and prepare_settle | Supply the actual pair, funding and the participant table for BID. Receive unsigned bytes, covenant witnesses, fees and funding digest. Time eligibility is unknown. Path history replay does not yet follow an intervening BID. |
+| query, import-beef, list, buyout, cancel | v7 [sale builder](../reference/offline_sale_cli.py) | Buyout-only listings. Check LIST authorization from parent files or --outpoint plus stdin BEEF. Import returns both transactions. Inclusion, full ancestry and spendability remain unknown. |
+| transfer, renew, zone | v8 [holder builder](../reference/namespace_project/direct_fixed_lease.py) | Templates, digests and fees. Zone updates the commitment. Resolution pricing stays separate. |
+| shares, claim | v11 locks and [require_native](../reference/claim_abi.py) | Scan only supplied --source outputs for money. Select two distinct shares and one Lease. Without an approved verifier, exit 3 with no transaction. |
+
+These are separate fixture versions. absent_in_history means no match in supplied material. history_unverified means evidence exists without a verified view. preview marks local templates. unavailable indicates missing capabilities or evidence. All return chain_verified=false and currentness=unknown. Only a trusted view could report confirmed current state. The [regression](../reference/check_namespace_app.py) prepares BID and SETTLE separately on one OPEN and verifies the Zone on the settlement branch.
+
 ## CLI, evidence and time
 
 The [offline CLI](../docs/offline-registration.md) exposes path-init,
