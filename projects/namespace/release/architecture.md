@@ -446,6 +446,18 @@ export GOPROXY=off GOTOOLCHAIN=local CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.9
 RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-owner-step cargo test --manifest-path resolver/Cargo.toml --offline --locked --lib owner_step -- --nocapture
 ```
 
+#### Isolated curve constraints for the archived signature
+
+[enforce](../reference/base-air/src/owner_curve.rs) reuses the cached ark-secp256k1 0.5 R1CS group gadget. It takes caller-owned byte variables for the compressed 33-byte key, 70-byte DER plus 0x41 and 32-byte digest. This fixed shape requires positive 32-byte r and s without leading zeroes and enforces low S. Both Q and R must be finite curve points. The key binds x and parity. Since n is prime and s nonzero, sR = zG + rQ is equivalent to the inverse form. Scalar multiplication consumes all 256 digest bits. Two 128-bit integer equations with Boolean carry and no top overflow enforce x(R) = r + b·n for a single bit b.
+
+The [targeted regression](../reference/base-air/tests/owner_curve.rs) reads the signed TRANSFER and checks the prior outpoint, endpoint and digest of the 15,248-byte image. The original satisfies 8,411 constraints with 6,958 witness variables. Changing the buyer and refreshing intent, output commitment, preimage and txid fails with both refreshed and stale R. Including encoding, scalar, signer, point and digest mutations gives 13 negative cases.
+
+SHA and transaction extraction here remain host operations. STEP must derive digest, signature, key and owner HASH160 from the same authenticated transaction constraints and link the 191-byte endpoints. R1CS over the secp256k1 base field cannot be directly composed with Goldilocks AIR or used as a BLS12-381 scalar-field circuit. No cross-field proof composition, recursion or proof generation is implemented.
+
+```sh
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --offline --locked --release --manifest-path reference/base-air/Cargo.toml --test owner_curve -- --nocapture
+```
+
 #### Shared project-contract boundary for three candidates
 
 Run `python reference/offline_registration.py claim-proof compare --wasm`

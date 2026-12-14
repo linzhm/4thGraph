@@ -209,6 +209,18 @@ export GOPROXY=off GOTOOLCHAIN=local CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.9
 RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-owner-step cargo test --manifest-path resolver/Cargo.toml --offline --locked --lib owner_step -- --nocapture
 ```
 
+#### 归档签名的独立曲线约束
+
+[enforce](../reference/base-air/src/owner_curve.rs) 复用本机 ark-secp256k1 0.5 的 R1CS 曲线组件。输入为调用方的 33 字节压缩公钥、70 字节 DER 加 0x41 和 32 字节摘要变量。仅支持归档中 r、s 各为 32 字节无前导零的正整数形状，并约束低 S。检查有限曲线点 Q 与 R、公钥横坐标及奇偶。因群阶 n 为素数且 s 非零，直接约束 sR = zG + rQ 等价于逆元形式。摘要全部 256 位参与标量乘。两个 128 位整数等式用布尔进位约束 x(R) = r + b·n，b 为一位，最高位不允许溢出。
+
+[定向回归](../reference/base-air/tests/owner_curve.rs) 读取已签 TRANSFER，核对前驱、端点与 15,248 字节前像的摘要。原签名满足 8,411 条约束（6,958 个见证变量）。换接收者并重算意图、付款承诺、前像及 txid 后，无论重算 R 还是沿用旧 R 均不满足。另测编码、标量、签名者、见证点和摘要，共 13 个反例。
+
+此处 SHA 与交易提取仍在宿主。后续 STEP 必须从同一已认证交易约束派生摘要、签名、公钥和持有人 HASH160，再关联 191 字节端点。secp256k1 基域上的 R1CS 与 Goldilocks AIR 不能直接拼接，也不能直接使用 BLS12-381 标量域电路。尚未实现跨域证明组合或递归验证，未出证。
+
+```sh
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --offline --locked --release --manifest-path reference/base-air/Cargo.toml --test owner_curve -- --nocapture
+```
+
 #### 三条候选路线共用的 project-contract 接口
 
 离线构建环境运行 `python reference/offline_registration.py claim-proof compare --wasm`。用 `claim-proof verify --route stark`、`groth16` 或 `plonk` 请求原生验证，当前均返回退出码 3。`python reference/check_claim_profiles.py` 覆盖这些调用。固定的 4thGraph 构造器重建三个 Lease 锁。CLI 固定候选描述并逐字节检查编码。验证器哈希留空。反例 ID 沿用原见证，仅用于对照，未对变更交易重新签名。
