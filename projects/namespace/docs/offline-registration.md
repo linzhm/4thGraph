@@ -230,3 +230,68 @@ The simulated BID / earliest delivery pairs were 491 / 495 and 875 / 879.
 These measurements exclude signing, attached unlocking witnesses, network
 policy, node execution and confirmation. The synthetic fee is fixed and
 does not estimate an actual fee rate. No change to payment rights or locks.
+
+### Prefix bootstrap capacity
+
+Run `python reference/offline_path_capacity.py` with the same offline uv
+environment above. It samples money and intermediate hyphen alternatives.
+The first policy uses the direct v1 Free with the Python/Forth constructor.
+The second checks the stock character-path WASM package against its own
+legacy Free, including unsigned preparation and exact Path witness parity.
+The package pins a different Free (contract/character-path/build_script.py).
+It rejected missing Free, extra child output and third input. No funding
+signature, node, trusted Testnet root or whole-tree generation was used.
+
+[PathState and candidate](../reference/namespace_project/path.py#L10)
+accept lowercase ASCII letters, digits and internal hyphens, 1–63 bytes.
+[Resolver LABEL](../resolver/fourthgraph/namespace/bsv_zone_io.py#L19)
+also requires canonical input. Count the registrable label without .yes.
+These entry points do no implicit case folding or Unicode conversion.
+Hyphen cannot lead or end a registrable label, but may repeat inside it.
+
+[namespace-context and namespace-rebuild](../forth/namespace-path.fth)
+commit to one parent and one sponsor, a replacement parent and one child.
+A non-hyphen requires the exact Free as well. See also
+[WASM checks](../contract/character-path/main.go#L263). Siblings serialize
+through updated parent outpoints. Independent children may progress in
+parallel. No multi-child, multi-parent expansion or cross-level batch
+exists. Path alone confers no Lease. Free enables OPEN without issuing a
+Lease, so prebuilding ordinary paths also exposes shorter auction entries.
+
+For depth d=1..4 count 36 × 37^(d−1) nodes, respectively 36, 1,332,
+49,284 and 1,823,508. Total 1,874,160 expansions, including 50,652
+hyphen-only children and 1,823,508 Free. Add one transaction if creating
+an isolated root separately. Exclude sponsor preparation, OPEN and later
+business operations. With 3,000 sat per new Path and 22,000 per direct
+Free, full prebuild would allocate 45,739,656,000 sat excluding root and
+fees. This is a synthetic reserve estimate, not pricing.
+
+| Policy | Full unsigned bytes | With Path witness, funding blank | money five steps, same two sizes |
+|---|---:|---:|---:|
+| Direct v1 | 74,763,670,572 | 147,230,636,851 | 204,620 / 403,121 |
+| Legacy WASM | 6,569,941,896 | 10,843,179,499 | 17,635 / 29,151 |
+
+Multiply measured sizes by parent counts at each depth. Each parent has
+36 regular children, of which 19 use a two-byte ordinal instead of one,
+plus one hyphen except at root. The Path witness includes the serialized
+Free again. Full signed size additionally depends on sponsor unlocking
+bytes. These totals are extrapolations, not chain admission tests.
+
+For a Testnet rehearsal prefer one pinned root and five on-demand steps
+to money.yes, leaving four short Free outputs untouched. This exercises
+all four prefix depths. A smaller byte example a---a.yes still takes five
+steps but emits only two Free (89,831 / 173,539 direct bytes inferred
+from branch sizes). Neither option establishes an enforced staged launch.
+The current registration CLI is pinned to mo.yes. Five-character end-to-end
+auction, resolver and Testnet authority remain unverified.
+
+Proposed issuance schedule v1, disabled and separate from live profiles:
+bind H to the selected root confirmation, then admit first public offers
+for 5+ at H, 4 at H+26,250, 3 at H+52,500 and 1–2 at H+78,750.
+These are eligibility floors in blocks, subject to actual path availability.
+Exact anchor and offsets need approval. Current Path commits to one identical
+Free hash. [prepare_open](../reference/namespace_project/direct_fixed_delivery.py#L92)
+has no authenticated label-length release check. Its delivery gate cannot
+enforce this schedule. Enforced staging would require binding the appropriate
+opening restriction to the path-derived Free and validating its spend.
+A UI filter or merely leaving a Free unused provides no such guarantee.
