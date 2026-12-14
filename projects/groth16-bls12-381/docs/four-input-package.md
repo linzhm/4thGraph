@@ -132,6 +132,37 @@ The runner checks the fixture and phase-one hashes, builds the BLS12-381 R1CS an
 
 The historical run reused the approved WASM package and 282,273 B lock. Its two fresh witnesses matched the reference host encoding, each measuring 1,316 B in a 1,379 B synthetic spend. Chain-gang 0.14.0 accepted both and rejected the first fresh proof paired with the second statement and its matching folded VK point. This is offline interoperability for the fixed synthetic profile. The current runner targets the repository pin; the historical fresh-proving receipt has not been regenerated with it. The earlier default Node timeout receipt remains a separate result. The reproduced initial key is a test-only setup. [Fresh replay receipt](../reference/evidence/four-input-v1/four-input-v1-fresh-replay.json)
 
+### Four-input arithmetic pass comparison
+
+Use the retained fresh directory above and an approved build. The measurement used the [recorded fresh receipt](../reference/evidence/four-input-v1/four-input-v1-fresh-replay.json) and its two randomized proof files. A newly generated pair gives a separate experiment with different hashes. The isolated [#452 environment](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture) supplies Chain-gang 0.14.0 for this comparison only. Leave the repository engine pin unchanged. From the project checkout root, with the cached dependencies and the same `APPROVED_SHA256` as above, create the detached checkout once if absent.
+
+```sh
+ROOT=$PWD
+SHARED="$ROOT/workspace/shared-452-b2d4f734"
+git worktree add --detach "$SHARED" b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+(
+  cd "$SHARED" || exit 1
+  PYTHONPATH=src:. uv run --offline --no-project --python 3.14 \
+    --with-requirements tools/requirements-verifier-replay.txt \
+    python "$ROOT/projects/groth16-bls12-381/reference/compare_four_input_passes.py" \
+    --build-dir "$ROOT/workspace/bls381-four-input-build" --approved-sha256 "$APPROVED_SHA256" \
+    --fresh-dir "$ROOT/workspace/bls381-four-input-fresh" --output "$ROOT/workspace/bls381-four-input-passes"
+)
+```
+
+The baseline reproduces the WASM lock and all three original spend requests byte for byte. Each candidate changes only the indicated arithmetic plan fields in the Forth link. The same scriptSigs spend synthetic parents with the corresponding lock and outpoint at Chronicle heights 119/120/121 (activation/creation/spend). All four plans accepted both matches and rejected proof 1 with statement 2 and its folded key point at `OP_VERIFY`. This checks three complete input Scripts per plan. Candidate WASM packages, five inputs and Node were outside this comparison.
+
+| Plan | Lock B | Parent B | Parent + spend B | Case 1 ms | Case 2 ms | Crossed ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 282273 | 282337 | 283716 | 38.917 | 39.350 | 40.887 |
+| `fp2_selection=callsite` | 282244 | 282308 | 283687 | 47.212 | 53.140 | 52.194 |
+| `residue_association=accumulator-frobenius-first` | 282245 | 282309 | 283688 | 48.206 | 44.816 | 42.474 |
+| Both | 282216 | 282280 | 283659 | 38.518 | 40.349 | 42.907 |
+
+Every scriptSig measured 1,316 B and every spend 1,379 B. The development evaluator observed peaks of 610 main items and 2 alt items in every run. Combined payload peaks were 35,866 / 35,867 / 35,868 B in column order, including execution up to the failed VERIFY. Times are median wall milliseconds for three serial in-process `validate_spend` calls after one warmup per cell, including request parsing. They do not measure Node execution. [Raw samples and hashes](../reference/evidence/four-input-v1/four-input-v1-passes.json)
+
+Keep both switches together as a size candidate. Their savings add to 57 B (0.020%) with unchanged stack peaks. The single switches saved less and showed higher medians on all three cases. The combination had mixed timings. These observations give no consistent speed advantage or general proof of equivalence. Keep the published lock unchanged.
+
 ### Authorization encoding
 
 The fixed lock takes an empty parameter map. The unsigned `verify` path takes exactly one `authorizations` byte string of 1,312 bytes. The WASM splits it into two canonical Script pushes, in table order. A missing, surplus or incorrectly sized authorization returns `InvalidWitnessEncoding`. [WASM reactor](../contract/main.go)
@@ -194,3 +225,5 @@ PYTHONPATH=src python3 projects/groth16-bls12-381/reference/compare_layouts.py \
 新出证按 #240 的原始说明，使用 Circom 2.2.3、snarkjs 0.7.6 和经 SHA-256 核对的公开 Cardano 参数重建初始测试出证密钥。导出的四输入 VK 与固定文件逐字节一致后才开始出证。历史两份新证明各自通过 snarkjs，并由固定 WASM 和当时的 Chain-gang 0.14.0 验证；当前入口已改用仓库固定版本，本轮未重跑出证。 [新出证复跑命令](#fresh-proving-under-the-pinned-test-vk) · [新出证回执](../reference/evidence/four-input-v1/four-input-v1-fresh-replay.json)
 
 两份归档证明均通过 snarkjs 0.7.5 独立验证。本次回放沿用测试设置，未验证仪式记录，因此该设置是安全性声明最薄弱的假设。两次本地构建与原四输入包逐字节一致。每笔锁为 282,273 字节，scriptSig 为 1,316 字节，合成部署交易为 282,337 字节，花费交易为 1,379 字节，合计 283,716 字节。开发求值器测得主栈最多 610 项，备用栈最多 2 项，合计有效载荷最高 35,891 字节。初始离线回执记录验证与辅助编码耗时。v0.13.0 的 nChain 对照和 v0.14.0 的布局对照使用独立的五输入夹具。 [回放回执](../reference/evidence/four-input-v1/four-input-v1-replay.json) · [历史对照](verification.zh-CN.md#nchain-与-scrypt-对照)
+
+四输入算术 Pass 对照固定同一 VK 和前述两份新证明，使用独立的 Chain-gang 0.14.0 环境。基线、按调用点选择 Fp2 算法、调整残差乘法顺序及两项组合均接受两个匹配例，并在 `OP_VERIFY` 拒绝普通错配。两项分别节省 29 B 和 28 B，组合节省 57 B。见证均为 1,316 B，花费交易均为 1,379 B。开发求值器的主栈和辅栈峰值分别为 610 项和 2 项，三个用例的合计载荷峰值依次为 35,866、35,867、35,868 B。表中时间为进程内回放预热一次后三次串行测量的中位数。组合只保留作尺寸候选，未观察到稳定提速。发布锁不变，未构建候选 WASM，未运行五输入或节点。 [复跑命令与对照表](#four-input-arithmetic-pass-comparison) · [原始测量](../reference/evidence/four-input-v1/four-input-v1-passes.json)
