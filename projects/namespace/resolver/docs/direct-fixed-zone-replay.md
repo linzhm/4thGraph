@@ -720,6 +720,41 @@ The synthetic headers exercise the verifier only and have no chain authority.
 时间边界成功样例来自合成单测。链选择及新鲜度由调用方确认，换链或换出点须重查。
 该离线入口不执行 WASM、不授权交易。产品规则、构造接入与链上强制仍待确认。
 
+### Missing block inventory / 缺块清单
+
+The [19 required blocks](measurements/direct-preflight-missing.csv) are
+keyed by participant trial, height, exact block hash and pinned transaction
+count. Each quote block has two transactions. Each later block through
+the selected parent has one. The 22 transaction positions include the
+three archived quotes. The full ordered bodies are still required.
+
+| Retained source | Body coverage | Matches in the 19 required blocks |
+| --- | --- | ---: |
+| [#426](https://github.com/linzhm/4thGraph/pull/426) receipt → evidence.json | Separate two-party branch, H112–132 | 0 |
+| [#427](https://github.com/linzhm/4thGraph/pull/427) matrix.json → trial coverage.json | H112, H118 and H142 on their respective branches | 0 |
+
+The [original exporter](https://github.com/linzhm/4thGraph/blob/9f11c7d51a0977c531029e5d97d6a32dedeba765/projects/namespace/reference/verify_direct_fixed_auction_matrix.py#L43-L76)
+used temporary trial directories and started body export at settlement.
+[YNS #106](https://github.com/linzhm/YNS/pull/106) replays this same settlement
+corpus. The useful next source would be a separately retained full-block
+export of those exact #427 runs. Match the CSV hashes and counts before
+checking full bodies with preflight. Neither matching heights nor replaying
+another run establishes identity. Even complete coverage would only test
+early timing here. All three pairs were spent before H+1009.
+
+Reproduce from the original receipt directories. The inventory checks both
+published receipt hashes and follows their digests to the evidence, views
+and coverage. It reads no node state and gives no spend verdict.
+
+```sh
+python3 research/inventory_direct_coverage.py "$RECEIPT_426_DIR" "$MATRIX_427_DIR" \
+  | diff -u docs/measurements/direct-preflight-missing.csv -
+```
+
+两份原始收据对应的完整区块与所缺 19 个区块均无哈希匹配。只能从同次试验
+另存的完整区块中补齐，需逐块核对哈希、交易数及交易内容。即使补齐，三组
+历史样本也只能验证当时未到期，随后已花费。清单本身不证明未花费。
+
 ### Historical results / 历史回放结果
 
 Retained isolated trial results using the previously recorded cold replay
