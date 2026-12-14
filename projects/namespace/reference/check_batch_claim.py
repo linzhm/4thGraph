@@ -43,7 +43,7 @@ def build(policy, parent, shares):
     return tx.Transaction(inputs, (old, tx.Output(200, payments.p2pkh_lock(owner))))
 
 
-def check(*, abi_only=False):
+def check(*, abi_only=False, export_inputs=False):
     policies, path = rules(batch=True)
     rows = history(policies, path)
     policy, parent, sale = policies["money"], rows[-1], rows[11]
@@ -84,6 +84,8 @@ def check(*, abi_only=False):
     assert relation["endpoint_credits"] == 105000
     from check_claim_continuation import check_named_batch
     check_named_batch(rows[7], parent, signed, policy)
+    if export_inputs:
+        return rows, signed, second
     if abi_only:
         return rows, signed, policy, relation
     print(statement(relation).decode(), signed.txid(), len(signed.serialize()))

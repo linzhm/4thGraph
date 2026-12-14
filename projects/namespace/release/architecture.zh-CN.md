@@ -120,3 +120,11 @@ Lease 承诺 Zone 根。即使不信任发送记录的服务，读取方也能�
 运行 `python reference/check_claim_continuation.py`，可加 `--receipt PATH/confirmation.receipt` 对照原 proved1 收据。[归档摘录](../reference/fixtures/claim-v8-edges.json.gz) 含 #487 交割 journal、#488 预期 journal 以及 81d0efed 所固定 history.json 的原始签名交易与四份 100 字节声明。224,394 字节收据从偏移 222857 起包含 #487 的完整 journal。本检查比对归档字节，未重新调用 SDK 验证收据。两份 journal 只有 [8,40) 的 guest image 不同，不能替换。ab 的 [244,276) 线序 txid 加零索引等于 UPDATE 输入 0。之后 TRANSFER、RENEW 逐笔相连，宿主复验每个持有人输入 Script。额度依次为 20、20、20、30。历史证明只到交割。
 
 新发行图须由递归 STARK 验证指定 guest 的前置证明和获准根，才能接受交割声明。V8 根、域、标签哈希、轮次、交割 txid、锁哈希、期限分别从偏移 136、72、436、276、244、516、504 开始，不能直接作为 v11 具名基底。旧 100 字节声明使用双 SHA256，需从原始输出重新计算单 SHA256。191 字节声明保留 [0,115) 和 [183,187)，授权转让后只替换 36 字节出点、32 字节状态哈希及 4 字节当前额度。强制原持有人授权、唯一后继、52,500 到 105,000，以及 CLAIM 输入 0 与不变输出 0。当前未花费和过期另验。宿主以 v10 存档验证条件延续，v11 批量夹具也接入同一检查。两者均没有新基底证明。递归 STARK 为主线，BLS12-381 可选外壳，#492 BN254 仅作历史接口参考。
+
+#### v11 证明输入归档
+
+在夹具环境运行 `python reference/claim_v11_fixture.py`，默认仅读档复验，不签名。仅需从公开合成夹具重新生成时加 `--export 新目录`。[清单](../reference/fixtures/claim-v11/manifest.json) 固定交易次序、配置哈希、两个排除的历史 image 及解压后文件的 SHA256。每个 gzip 文件每行一笔完整小写十六进制交易，以 LF 结束。`claim_v11_fixture.read(ARCHIVE)` 返回交易分组与两份 191 字节声明。
+
+* BASE 仅使用 base 第 1–8 笔，从根到 money. 交割。settle.bin 为预期输出。当前没有获准的 v11 guest 或 BASE 收据。
+* 延续步骤使用最后一笔 BASE 和 transfer 第 1 笔，包含持有人原始授权。endpoint.bin 标识 CLAIM 实际消费的 Lease，JSON 便于核读。
+* child 第 1–5 笔保留 moneygod. 支线，另存 deposit 与 claim。仅第一份分润来自 OPEN。funding 依次对应 base 第 2–8 笔、child 第 1–5 笔、转让和领取。根、赞助和注资的种子输入为合成边界，不具备链上前史。归档不证明当前可用、未过期或已收录。

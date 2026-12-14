@@ -315,3 +315,24 @@ expiry remain separate. The host tests this conditional step on archived
 v10 bytes and integrates it with the v11 batch fixture. Neither supplies
 a new base receipt. Prefer recursive STARK with an optional BLS12-381
 wrapper. The historical #492 BN254 interface is not an approval.
+
+#### Archived v11 prover inputs
+
+Run `python reference/claim_v11_fixture.py` in the fixture environment for
+offline verification without signing. Use `--export NEW_DIRECTORY` only
+to regenerate from the deterministic public batch case. The [manifest](../reference/fixtures/claim-v11/manifest.json)
+pins transaction order, profile hashes, excluded historical images and
+SHA256 of uncompressed files. Each gzip line is one complete transaction
+in lowercase hex with LF. Read with `claim_v11_fixture.read(ARCHIVE)` for
+parsed groups and the two 191-byte statements.
+
+* BASE uses base rows 1–8 only, root through money. SETTLE. Its expected
+  output is settle.bin. There is no authenticated v11 guest or BASE receipt.
+* Continuation uses the last BASE transaction and transfer row 1 with the
+  actual owner witness. endpoint.bin identifies the Lease consumed by CLAIM.
+  The JSON projections are for inspection.
+* Keep child rows 1–5 (moneygod. branch), deposit and claim separately.
+  Only the first share comes from OPEN. Funding lines correspond to base
+  rows 2–8, child rows 1–5, TRANSFER and CLAIM in order. Root, sponsor and
+  deposit seed inputs are synthetic boundaries without chain ancestry.
+  These records do not prove currentness, expiry or chain inclusion.
