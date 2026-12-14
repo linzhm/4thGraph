@@ -87,7 +87,7 @@ WASM for supported witnesses. Authorization comes from the holder or funder.
 Public 5+ issuance starts with a zero reserve and a positive opening quote.
 First-term occupancy is waived. Holders may offer auction, buyout or both.
 Listing adds no term. The first valid secondary offer or immediate buyout
-pays occupancy and adds one term. Later raises and delivery do neither.
+pays occupancy and commits one term. The new auction winner’s term starts at SETTLE confirmation. Later raises and delivery incur no repeat charge.
 The minimum is Q + ceil(Q/16). In a secondary sale the root and eligible
 upstream terminals each earn 1/64. Top up each slot to its cumulative
 target. The seller receives the net and the former bidder receives only
