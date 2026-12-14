@@ -1,0 +1,283 @@
+{
+  "baseline_plan": {
+    "compact_booleans": true,
+    "g1_reductions": "paired-doubles",
+    "miller_kernel": "direct-projective",
+    "miller_reductions": "split-chord-residue",
+    "msm": "signed-radix4",
+    "msm_table": "deferred-doubling-slopes"
+  },
+  "cargo_lock_sha256": "b04ea9ffb711e8b3da9f3b403b986a1f9fa34ce3ac70189665fe6981eeaade83",
+  "engine": {
+    "commit": "a984c80ccdf40d7c33a3323725d22dec6f1c261f",
+    "version": "0.14.0"
+  },
+  "fresh_proofs": {
+    "case-1": {
+      "bytes": 1111,
+      "file": "case-1.proof.json",
+      "sha256": "9b7ebcdd0491a45d643d623075f01040d4bea23a6e523ad05bbaaecad3b5778b"
+    },
+    "case-2": {
+      "bytes": 1115,
+      "file": "case-2.proof.json",
+      "sha256": "7b1ec6c91cd765b16ad0eb777f1ed86708c864c6c4f2c8e3e774ea2b7cb58d38"
+    }
+  },
+  "fresh_receipt_sha256": "728a194ec051971205dfab4728e5786f0e6e0e006b0f9200b755d5fb1fb83399",
+  "package_manifest_sha256": "17a1eae6b42c68ea4d4e0d47a5a2af402c7447b16116cf07498c3a7eea159d2d",
+  "plans": {
+    "baseline": {
+      "cases": {
+        "case-1": {
+          "median_ms": 38.917,
+          "request_sha256": "23f7b533dcf75ecaf83510f7cb52e718de02a75fb4b7c8ca9c257243556de053",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35866,
+            "main_items": 610
+          },
+          "status": "accepted",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            38.917,
+            38.708,
+            49.412
+          ]
+        },
+        "case-2": {
+          "median_ms": 39.35,
+          "request_sha256": "6866f9f7c8082e694de3377d23bf0ddf9357764299a1b6d3ac03667703b44221",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35867,
+            "main_items": 610
+          },
+          "status": "accepted",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            40.441,
+            39.35,
+            38.58
+          ]
+        },
+        "crossed-statement": {
+          "median_ms": 40.887,
+          "request_sha256": "685c0d7b6f938494231fbcc4ddcb13fd2ea4552485d07a5ae8d3c6e0db3ff150",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35868,
+            "main_items": 610
+          },
+          "status": "rejected",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            39.134,
+            40.887,
+            44.454
+          ]
+        }
+      },
+      "lock_bytes": 282273,
+      "lock_sha256": "50bb526714dc2df0f9f3316cfd8e70bdb387a36d140eca0169e1765cfd4e7adf",
+      "overrides": {},
+      "parent_bytes": 282337
+    },
+    "both": {
+      "cases": {
+        "case-1": {
+          "median_ms": 38.518,
+          "request_sha256": "df774a68561ef721547c797c10c209d14ac29c86846f7d2474752e93bbf5550c",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35866,
+            "main_items": 610
+          },
+          "status": "accepted",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            38.581,
+            38.179,
+            38.518
+          ]
+        },
+        "case-2": {
+          "median_ms": 40.349,
+          "request_sha256": "ab60becd1bdc6022c07346e52e667102b2501274e3637e909a08b55abb28557c",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35867,
+            "main_items": 610
+          },
+          "status": "accepted",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            39.475,
+            40.349,
+            44.001
+          ]
+        },
+        "crossed-statement": {
+          "median_ms": 42.907,
+          "request_sha256": "93e36a03cf4e0639e3f6d71d8ef684eb748ae9b6cc17452a97d6769cd51df54f",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35868,
+            "main_items": 610
+          },
+          "status": "rejected",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            41.474,
+            42.907,
+            53.902
+          ]
+        }
+      },
+      "lock_bytes": 282216,
+      "lock_sha256": "b98b4460ea796cd4f532c778f667e05bdfadd2168e8e67dcaabb70d5d19ddb10",
+      "overrides": {
+        "fp2_selection": "callsite",
+        "residue_association": "accumulator-frobenius-first"
+      },
+      "parent_bytes": 282280
+    },
+    "fp2": {
+      "cases": {
+        "case-1": {
+          "median_ms": 47.212,
+          "request_sha256": "103c63a910a879d4becc7bc5d009eb89ce40732f1b016841459da0637035c06c",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35866,
+            "main_items": 610
+          },
+          "status": "accepted",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            38.511,
+            50.094,
+            47.212
+          ]
+        },
+        "case-2": {
+          "median_ms": 53.14,
+          "request_sha256": "8b5e7b1263ab7a5c23aef1406253eee01ab84672f3daff7240b60d53b29e85cc",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35867,
+            "main_items": 610
+          },
+          "status": "accepted",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            63.517,
+            42.997,
+            53.14
+          ]
+        },
+        "crossed-statement": {
+          "median_ms": 52.194,
+          "request_sha256": "46b2ade1ef9afae6c99c4b49c9f097afe066df5e8bb642b0d1ba0f22b1ad6e3c",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35868,
+            "main_items": 610
+          },
+          "status": "rejected",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            54.996,
+            43.251,
+            52.194
+          ]
+        }
+      },
+      "lock_bytes": 282244,
+      "lock_sha256": "4945aca8bf0427c7c04127a5b4e7ce24cb6de24b0ec98709266ea6d1a8054ad9",
+      "overrides": {
+        "fp2_selection": "callsite"
+      },
+      "parent_bytes": 282308
+    },
+    "residue": {
+      "cases": {
+        "case-1": {
+          "median_ms": 48.206,
+          "request_sha256": "dbcc82f28928a5e7edc3634e6c3023fbc71845869719ad90bc4285e385ae86fa",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35866,
+            "main_items": 610
+          },
+          "status": "accepted",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            48.206,
+            45.396,
+            50.886
+          ]
+        },
+        "case-2": {
+          "median_ms": 44.816,
+          "request_sha256": "548c269de4669dc1bde1eb8d8567487e06720c40bb1cca2d8c7f19d173b33c8e",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35867,
+            "main_items": 610
+          },
+          "status": "accepted",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            47.674,
+            44.816,
+            42.622
+          ]
+        },
+        "crossed-statement": {
+          "median_ms": 42.474,
+          "request_sha256": "daf7a80328bde69ad87b3b4364d392ce214c682d5e0a47c9aa9353ab62ff00c8",
+          "spend_bytes": 1379,
+          "stack_peak": {
+            "alt_items": 2,
+            "combined_payload_bytes": 35868,
+            "main_items": 610
+          },
+          "status": "rejected",
+          "unlock_bytes": 1316,
+          "validate_spend_ms": [
+            38.129,
+            42.474,
+            51.594
+          ]
+        }
+      },
+      "lock_bytes": 282245,
+      "lock_sha256": "76902bd5f9af2129b332236344ee72251f6c6c6b30a84cf14e39e1be5dd84d89",
+      "overrides": {
+        "residue_association": "accumulator-frobenius-first"
+      },
+      "parent_bytes": 282309
+    }
+  },
+  "shared_commit": "b2d4f734f199022bd4d0c6c9a5a90f245fc825f1",
+  "stack_source": "development evaluator through success or failing VERIFY",
+  "timing": "in-process validate_spend wall ms, one warmup then three serial samples",
+  "unlock_sha256": {
+    "case-1": "9e0a762d7954f49a298cee3033e3462b819378cd7aaaa9c04d86b918b1cca930",
+    "case-2": "25345e270d4e5ae73ce09b91d68f728af8e57a6bc2f37bc56b8dc045a975cbad",
+    "crossed-statement": "2aa9a30b1d6f285a104a007eb36242d4ca81ee02182a20e45e6e908770093cfe"
+  },
+  "verification_key_sha256": "f3f71d207a5b81a455b141b98f045c0e4e337331b8ee4a21c0b702dc74ae4d40"
+}
