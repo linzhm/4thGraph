@@ -221,6 +221,28 @@ RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-owner-step cargo test 
 RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --offline --locked --release --manifest-path reference/base-air/Cargo.toml --test owner_curve -- --nocapture
 ```
 
+#### v11 TRANSFER 字节绑定及验收
+
+[绑定回归](../reference/base-air/src/transfer_binding/mod.rs) 在固定 SETTLE 与资金父交易的配置下共享 252 个组件字节（买方 20、hashOutputs 32、压缩公钥 33、x² 32、签名含类型 71、交易 ID 32、签名摘要 32）。这些内部输入不替换 191 字节声明。Goldilocks 逐字节约束付款输出、完整交易和 15,248 字节前像的双 SHA-256，固定其余交易模板。公钥横坐标平方使用十六个 16 位 limb、22 位有偏进位和规范范围检查，约束 x² = qp + r，最高进位为零。R1CS 使用同一公钥变量计算 SHA-256 和单块 RIPEMD-160，匹配旧 Lease 持有人，约束前像双哈希并把结果直接传给曲线关系。完整绑定例有 187,895 条 R1CS 约束，包含原曲线检查。交易 ID 由 Goldilocks 侧绑定。
+
+刷新买方及全部哈希后 Goldilocks 满足，原签名失败。换成相反奇偶的有效公钥，持有人检查失败。高位截断、错误进位、x=p+1 与替换前驱也被拒。当前仅在同一输入上分别求值。仍需由验证器绑定两套约束、配置和相同公开字节，并验证从 BASE 到 STEP 的真实递归证明。禁止以宿主布尔值放行。
+
+[同部署矩阵](../reference/check_v11_matrix.py) 使用 4thGraph 的 Chain-gang 适配器及 tools/requirements-chronicle.txt 指定版本。测试高度只选执行规则。根和资金父交易为受控夹具。所有行的真实节点、矿工策略、确认高度及当前可花费性均未测试。
+
+| 动作 | Chain-gang 完整输入 | 离线视图或应用 |
+|---|---|---|
+| Path → OPEN → BID → SETTLE | 6,400 → 6,800 通过，6,799、错付款和旧赢家被拒 | 同一 OPEN 上新 BID 或旧交割先消费，另一笔随后均被拒。加价分支向新赢家交割 |
+| 无加价 SETTLE → TRANSFER | 原签名通过 | 该分支承接归档的 191 字节端点，不能拼接到加价赢家 |
+| RENEW、Zone | 无同图已签样本 | 只准备未签模板，分别延长一期和保留期限 |
+| LIST、BUYOUT、CANCEL | 未接入 v11 | 返回 unsupported_v11_market_path |
+| 一个 NFT 领取两份分润 | 现有局部锁通过，未含来源证明 | 一份来自 moneygod.，另一份为合成存款。真实与复制锁都返回 native_verifier_unavailable，不生成正式模板。仍缺原生拒绝同锁假 NFT |
+
+```sh
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --manifest-path reference/base-air/Cargo.toml --release --offline --locked --bin namespace-v11-base-air transfer_binding -- --nocapture
+# In the offline fixture environment with the pinned tx-engine
+PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace python reference/check_v11_matrix.py
+```
+
 #### 三条候选路线共用的 project-contract 接口
 
 离线构建环境运行 `python reference/offline_registration.py claim-proof compare --wasm`。用 `claim-proof verify --route stark`、`groth16` 或 `plonk` 请求原生验证，当前均返回退出码 3。`python reference/check_claim_profiles.py` 覆盖这些调用。固定的 4thGraph 构造器重建三个 Lease 锁。CLI 固定候选描述并逐字节检查编码。验证器哈希留空。反例 ID 沿用原见证，仅用于对照，未对变更交易重新签名。

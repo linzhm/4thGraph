@@ -15,7 +15,7 @@ from offline_path_terminal import FEES, sponsor, witnessed
 from offline_registration import advance
 
 
-def main():
+def main(native=None):
     policy = rules(batch=True)[0]["money"]
     with gzip.open(ARCHIVE / "base.hex.gz") as stream:
         opened, original = parse_history(stream.read(8388609))[-2:]
@@ -32,11 +32,15 @@ def main():
     def pair(label, raw, parents, payloads, expected):
         # Bind every altered candidate to fresh ForkID ALL images of its actual parents.
         accepted = []
+        complete = raw
         for i, parent in enumerate(parents):
             prev = parent.outputs[i]
             assert raw.inputs[i].outpoint() == tx.Input(parent.txid_wire(), i).outpoint()
             image = tx.preimage_forkid(raw, i, prev.value, policy.auction_code, 65)
             unlock = script.push(raw.inputs[2].outpoint()) + script.push(payloads[i]) + script.push(image)
+            if native is not None:
+                complete = complete.with_script(i, unlock)
+                continue
             try:
                 verify_input(raw, prev, policy.auction_code, unlock, i)
             except vm.ScriptError as exc:
@@ -44,6 +48,8 @@ def main():
                 accepted.append(False)
             else:
                 accepted.append(True)
+        if native is not None:
+            return native(label, complete, parents, expected)
         assert accepted == [expected, expected], (label, accepted)
 
     prepared = bid(6800)
@@ -97,6 +103,9 @@ def main():
     pair("old winner", replace(current,outputs=old.outputs), (raised,raised), empty, False)
     mixed = replace(current, inputs=(current.inputs[0],old.inputs[1],current.inputs[2]))
     pair("mixed slots", mixed, (raised,opened), empty, False)
+
+    if native is not None:
+        return raised, current
 
     # Give the stale spend its own still-available fee output. Only the old
     # auction slots should be missing after BID. Both old Scripts passed above.

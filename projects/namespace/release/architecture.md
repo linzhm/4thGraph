@@ -458,6 +458,28 @@ SHA and transaction extraction here remain host operations. STEP must derive dig
 RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --offline --locked --release --manifest-path reference/base-air/Cargo.toml --test owner_curve -- --nocapture
 ```
 
+#### v11 TRANSFER binding and acceptance
+
+The [binding regression](../reference/base-air/src/transfer_binding/mod.rs) uses a pinned SETTLE and funding parent. The 252 component bytes are buyer (20), hashOutputs (32), compressed key (33), x² (32), signature with type (71), wire txid (32) and signing digest (32). They do not replace the 191-byte statement. Goldilocks constrains double SHA-256 over all serialized outputs, the full transaction and the 15,248-byte preimage, fixing the remaining transaction template. Sixteen 16-bit limbs, biased 22-bit carries, canonical bounds and zero final carry enforce x² = qp + r. R1CS hashes the same key variables through SHA-256 and one RIPEMD-160 block to match the previous Lease owner. It double hashes the preimage into the curve relation. The combined R1CS case has 187,895 constraints including the earlier curve checks. The wire txid is constrained on the Goldilocks side.
+
+Rebinding the buyer and all hashes satisfies Goldilocks while the old signature fails. Reversing parity to a different valid key fails owner binding. High-byte changes, wrong carry, x=p+1 and a substituted prior outpoint fail. These systems are evaluated separately over common bytes. A verifier must still bind both relations, profiles and identical public bytes, then authenticate BASE to STEP recursively. A host verdict cannot authorize spending.
+
+The [deployment matrix](../reference/check_v11_matrix.py) uses the 4thGraph Chain-gang adapter pinned by tools/requirements-chronicle.txt. Synthetic heights select execution rules only. Root and funding parents are fixture anchors. No row checks real nodes, miner policy, confirmed height or live availability.
+
+| Action | Chain-gang complete inputs | Offline view or application |
+|---|---|---|
+| Path → OPEN → BID → SETTLE | 6,400 → 6,800 passes. 6,799, redirected payments and stale winner fail | BID and old settlement conflict in both orders on one OPEN. The raised branch delivers to the new winner |
+| No-raise SETTLE → TRANSFER | Archived signature passes | This branch supplies the archived 191-byte endpoint. It cannot follow the changed winner |
+| RENEW and Zone | No signed same-graph sample | Unsigned templates only, respectively extending and preserving term |
+| LIST, BUYOUT, CANCEL | Unsupported in v11 | unsupported_v11_market_path |
+| One NFT and two shares | Existing local locks pass without provenance proof | One moneygod. share and a synthetic deposit. Both real and copied locks yield native_verifier_unavailable without a spend template. Native rejection of copied NFTs remains open |
+
+```sh
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --manifest-path reference/base-air/Cargo.toml --release --offline --locked --bin namespace-v11-base-air transfer_binding -- --nocapture
+# In the offline fixture environment with the pinned tx-engine
+PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace python reference/check_v11_matrix.py
+```
+
 #### Shared project-contract boundary for three candidates
 
 Run `python reference/offline_registration.py claim-proof compare --wasm`
