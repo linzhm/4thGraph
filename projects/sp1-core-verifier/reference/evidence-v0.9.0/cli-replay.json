@@ -1,0 +1,76 @@
+{
+  "n10": {
+    "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+    "public_values_hex": "0a0000003700000059000000",
+    "passes": 63487,
+    "zeta_coefficients": [
+      1184112461,
+      1451475606,
+      1868923368,
+      1282736476
+    ],
+    "peak_stack": {
+      "main_items": 27,
+      "alt_items": 17,
+      "combined_items": 27,
+      "combined_payload_bytes": 10737,
+      "main_payload_bytes": 8097,
+      "alt_payload_bytes": 8018
+    },
+    "lock_bytes": 476714,
+    "lock_sha256": "5eab1581be641febcb9177177b4a83d66ec47d5ec6e723a18f76a3a6a04f8a47",
+    "unlock_bytes": 2255,
+    "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+    "quotient_absorb_bytes": 7709,
+    "local_cumulative_sum_bytes": 1805,
+    "rejected_controls": {
+      "different_quotient_commitment": true,
+      "different_expected_zeta": true,
+      "nonzero_local_cumulative_sum": true,
+      "short_packet": true,
+      "changed_bound_public_bytes": true,
+      "changed_bound_digest": true,
+      "changed_bound_deferred_digest": true,
+      "changed_bound_start_pc": true,
+      "changed_last_folded_field": true,
+      "changed_checked_field_after_fold": true
+    }
+  },
+  "n11": {
+    "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3",
+    "public_values_hex": "0b0000005900000090000000",
+    "passes": 63487,
+    "zeta_coefficients": [
+      619354166,
+      48398488,
+      1520035714,
+      849388409
+    ],
+    "peak_stack": {
+      "main_items": 27,
+      "alt_items": 17,
+      "combined_items": 27,
+      "combined_payload_bytes": 10683,
+      "main_payload_bytes": 8097,
+      "alt_payload_bytes": 7986
+    },
+    "lock_bytes": 476714,
+    "lock_sha256": "f0359eae54bec07f2eff644bf0ddf66a87e5324ce54b5e6ab9b51e1f9d0c02e4",
+    "unlock_bytes": 2255,
+    "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+    "quotient_absorb_bytes": 7709,
+    "local_cumulative_sum_bytes": 1805,
+    "rejected_controls": {
+      "different_quotient_commitment": true,
+      "different_expected_zeta": true,
+      "nonzero_local_cumulative_sum": true,
+      "short_packet": true,
+      "changed_bound_public_bytes": true,
+      "changed_bound_digest": true,
+      "changed_bound_deferred_digest": true,
+      "changed_bound_start_pc": true,
+      "changed_last_folded_field": true,
+      "changed_checked_field_after_fold": true
+    }
+  }
+}

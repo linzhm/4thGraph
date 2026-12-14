@@ -1,0 +1,412 @@
+{
+  "scope": "SP1 Core statement, local cumulative sum and transcript through zeta",
+  "baseline_mask": 2047,
+  "receipt_sha256": {
+    "n10": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+    "n11": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3"
+  },
+  "policy_reference_bytes": 500000,
+  "timing_environment": {
+    "system": "Darwin",
+    "machine": "arm64",
+    "python": "3.14.11"
+  },
+  "smallest_mask": 14335,
+  "layouts": [
+    {
+      "mask": 2047,
+      "passes": [],
+      "differential_vectors": 8,
+      "statements": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 38,
+            "combined_payload_bytes": 11011,
+            "main_payload_bytes": 7963,
+            "alt_payload_bytes": 8364
+          },
+          "lock_bytes": 660832,
+          "lock_sha256": "a4163da43246b0ecb95b743455a136aedc7f6110b2eb8854f9c4310bfde22fb4",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 9016,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 660896,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 663214,
+          "lock_bytes_saved": 0,
+          "lock_bytes_over_reference": 160832,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              508.213,
+              511.935,
+              500.846
+            ],
+            "median": 508.213
+          }
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 38,
+            "combined_payload_bytes": 11011,
+            "main_payload_bytes": 7961,
+            "alt_payload_bytes": 8364
+          },
+          "lock_bytes": 660832,
+          "lock_sha256": "2eb0cef07876c516e1c5483ec77ace7cfe400792e8dbbc1bcc19b54e34a8dc4f",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 9016,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 660896,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 663214,
+          "lock_bytes_saved": 0,
+          "lock_bytes_over_reference": 160832,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              509.318,
+              515.474,
+              510.207
+            ],
+            "median": 510.207
+          }
+        }
+      }
+    },
+    {
+      "mask": 6143,
+      "passes": [
+        "fold-bound-prefix"
+      ],
+      "differential_vectors": 8,
+      "statements": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 38,
+            "combined_payload_bytes": 10628,
+            "main_payload_bytes": 7963,
+            "alt_payload_bytes": 7976
+          },
+          "lock_bytes": 552577,
+          "lock_sha256": "e1df6001f2f76f00f7fdaec0bb9ec1b23146610f358b6f951ba9120cf0c33189",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 9016,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 552641,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 554959,
+          "lock_bytes_saved": 108255,
+          "lock_bytes_over_reference": 52577,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              435.043,
+              420.945,
+              556.096
+            ],
+            "median": 435.043
+          }
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 38,
+            "combined_payload_bytes": 10623,
+            "main_payload_bytes": 7961,
+            "alt_payload_bytes": 7972
+          },
+          "lock_bytes": 552577,
+          "lock_sha256": "7832892e920a38077ddb94bf39d63b3179af0117d92f0ced0321705cce29fcd5",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 9016,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 552641,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 554959,
+          "lock_bytes_saved": 108255,
+          "lock_bytes_over_reference": 52577,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              428.725,
+              427.341,
+              429.269
+            ],
+            "median": 428.725
+          }
+        }
+      }
+    },
+    {
+      "mask": 10239,
+      "passes": [
+        "scaled-partial-rounds"
+      ],
+      "differential_vectors": 8,
+      "statements": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 27,
+            "combined_payload_bytes": 11071,
+            "main_payload_bytes": 8097,
+            "alt_payload_bytes": 8372
+          },
+          "lock_bytes": 585569,
+          "lock_sha256": "9a55aa88cd0b0b24a9fb985f9af2d3c4a09cb3649be4e595498ae76170bd67d2",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 7985,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 585633,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 587951,
+          "lock_bytes_saved": 75263,
+          "lock_bytes_over_reference": 85569,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              485.761,
+              486.894,
+              495.554
+            ],
+            "median": 486.894
+          }
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 27,
+            "combined_payload_bytes": 11071,
+            "main_payload_bytes": 8097,
+            "alt_payload_bytes": 8372
+          },
+          "lock_bytes": 585569,
+          "lock_sha256": "d6dabfb84a1f77aace8e41259ada93d3ac8db525ecd2eb365a72fa9b321058e5",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 7985,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 585633,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 587951,
+          "lock_bytes_saved": 75263,
+          "lock_bytes_over_reference": 85569,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              485.096,
+              485.645,
+              488.635
+            ],
+            "median": 485.645
+          }
+        }
+      }
+    },
+    {
+      "mask": 14335,
+      "passes": [
+        "fold-bound-prefix",
+        "scaled-partial-rounds"
+      ],
+      "differential_vectors": 8,
+      "statements": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 27,
+            "combined_payload_bytes": 10737,
+            "main_payload_bytes": 8097,
+            "alt_payload_bytes": 8018
+          },
+          "lock_bytes": 489686,
+          "lock_sha256": "1641dd026755cad15586eed6452665c91dba52696faaf223fd0022314640a568",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 7985,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 489750,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 492068,
+          "lock_bytes_saved": 171146,
+          "lock_bytes_over_reference": -10314,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              406.608,
+              508.336,
+              419.04
+            ],
+            "median": 419.04
+          }
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 27,
+            "combined_payload_bytes": 10683,
+            "main_payload_bytes": 8097,
+            "alt_payload_bytes": 7986
+          },
+          "lock_bytes": 489686,
+          "lock_sha256": "318b212fc0d439f4b034bccb954cdfbc82cd7c9de62c943a4382c6b9f5a7743c",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 7985,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 489750,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 492068,
+          "lock_bytes_saved": 171146,
+          "lock_bytes_over_reference": -10314,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              440.527,
+              417.591,
+              407.678
+            ],
+            "median": 417.591
+          }
+        }
+      }
+    },
+    {
+      "mask": 16383,
+      "passes": [
+        "fold-bound-prefix",
+        "scaled-partial-rounds"
+      ],
+      "differential_vectors": 8,
+      "statements": {
+        "n10": {
+          "zeta_coefficients": [
+            1184112461,
+            1451475606,
+            1868923368,
+            1282736476
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 27,
+            "combined_payload_bytes": 6640,
+            "main_payload_bytes": 4528,
+            "alt_payload_bytes": 5072
+          },
+          "lock_bytes": 495176,
+          "lock_sha256": "96bf6eff2172fb8e0fa2f8afa857adf4cc987a14c64efa2c6d77a9a8e9db5279",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "8ace60ad1bb2c72155e9c238809823360bdabb2b605d6f450521c93a87a18cda",
+          "quotient_absorb_bytes": 8075,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 495240,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 497558,
+          "lock_bytes_saved": 165656,
+          "lock_bytes_over_reference": -4824,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              405.488,
+              407.764,
+              397.533
+            ],
+            "median": 405.488
+          }
+        },
+        "n11": {
+          "zeta_coefficients": [
+            619354166,
+            48398488,
+            1520035714,
+            849388409
+          ],
+          "peak_stack": {
+            "main_items": 27,
+            "alt_items": 17,
+            "combined_items": 27,
+            "combined_payload_bytes": 6638,
+            "main_payload_bytes": 4528,
+            "alt_payload_bytes": 5066
+          },
+          "lock_bytes": 495176,
+          "lock_sha256": "7ba7c972829e2973f13326c4ecdb6006905194d00df81d678df66409a36c3bf9",
+          "unlock_bytes": 2255,
+          "unlock_sha256": "97ef6a2145993d158647f0a02d932d6628162d16747f924ac6888be8ede8e6d3",
+          "quotient_absorb_bytes": 8075,
+          "local_cumulative_sum_bytes": 1805,
+          "locking_transaction_bytes": 495240,
+          "spending_transaction_bytes": 2318,
+          "transaction_pair_bytes": 497558,
+          "lock_bytes_saved": 165656,
+          "lock_bytes_over_reference": -4824,
+          "local_uninstrumented_wall_ms": {
+            "samples": [
+              405.174,
+              396.812,
+              399.376
+            ],
+            "median": 399.376
+          }
+        }
+      }
+    }
+  ]
+}

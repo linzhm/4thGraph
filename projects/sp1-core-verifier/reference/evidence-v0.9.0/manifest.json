@@ -1,0 +1,24 @@
+{
+  "version": "0.9.0",
+  "previous": "0.8.0",
+  "artifacts": [],
+  "fixtures": [],
+  "evidence": [
+    "pass-matrix.json",
+    "shared-replay.json",
+    "balanced-shared-replay.json",
+    "cli-replay.json"
+  ],
+  "shared_data": [
+    "versions/v0.1.0/fibonacci.core",
+    "versions/v0.1.0/profile.json",
+    "versions/v0.2.0/chip-order.json",
+    "versions/v0.2.0/host-oracle.json",
+    "versions/v0.4.0/independent-host-oracle.json",
+    "versions/v0.5.0/host-zeta.json",
+    "versions/v0.8.0/pass-matrix.json"
+  ],
+  "integration": "docs/verification.en.md#compact-external-layer-stack-scheduling",
+  "build": "PYTHONPATH=src python3 projects/sp1-core-verifier/reference/verify.py --zeta --shared-modulus --pass deferred-sbox --pass bounded-linear --pass stack-schedule --pass prefix-schedule --pass compact-sbox --pass factored-m4 --pass consume-full-round --pass defer-partial-lanes --pass consume-external-lanes --pass defer-full-mix --pass fold-bound-prefix --pass scaled-partial-rounds --pass consume-m4-inputs --pass pair-deferred-columns",
+  "verify": "PYTHONPATH=src:projects/sp1-core-verifier/reference python3 -m unittest discover -s projects/sp1-core-verifier/tests -v"
+}

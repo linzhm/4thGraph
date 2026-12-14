@@ -1,0 +1,313 @@
+diff --git a/projects/sp1-core-verifier/forth/core-prefix.fth b/projects/sp1-core-verifier/forth/core-prefix.fth
+index b8dd1934d39cf0af9330d5301ea6621cc460b946..913279c212210634eb774e425c488e9f71991399 100644
+--- a/projects/sp1-core-verifier/forth/core-prefix.fth
++++ b/projects/sp1-core-verifier/forth/core-prefix.fth
+@@ -47,2 +47,2 @@ REQUIRE poseidon2.fth
+-: sp1-core-prefix-state ( script bytes -- script )
+-    { code vk-preamble }
++: sp1-core-prefix-state-with-passes ( script bytes cell -- script )
++    { code vk-preamble passes }
+@@ -51 +51 @@ REQUIRE poseidon2.fth
+-    bsv-empty sp1-absorb-block 26 script-append-repeated
++    bsv-empty passes sp1-absorb-block-with-passes 26 script-append-repeated
+@@ -53,0 +54,2 @@ REQUIRE poseidon2.fth
++: sp1-core-prefix-state ( script bytes -- script ) 0 sp1-core-prefix-state-with-passes ;
++
+diff --git a/projects/sp1-core-verifier/forth/poseidon2.fth b/projects/sp1-core-verifier/forth/poseidon2.fth
+index 7ee8773f9c1605da4b3c446578e671d82ea14fca..75a8bff02eec545d4fda08a8d604702309077488 100644
+--- a/projects/sp1-core-verifier/forth/poseidon2.fth
++++ b/projects/sp1-core-verifier/forth/poseidon2.fth
+@@ -15 +15,11 @@ REQUIRE round-constants.fth
+-: sp1-pow-seven ( script cell -- script ) swap sp1-seventh-power swap sp1-field-reduce ;
++( The exponent stacks are [1,1,1,1], [1,1,2], [1,3], [1,3,3], [1,6], [7]. )
++: sp1-seventh-power-with-passes ( script cell -- script )
++    32 and if op-dup op-2dup op-mul op-mul op-dup op-mul op-mul
++    else sp1-seventh-power then
++;
++
++: sp1-apply-sbox ( script cell cell -- script )
++    { code passes shared-modulus }
++    code passes sp1-seventh-power-with-passes
++    passes 2 and 0= if shared-modulus sp1-field-reduce then
++;
+@@ -32,0 +43,14 @@ REQUIRE round-constants.fth
++( Consume the top block a b c d. Send y3 y2 y1 y0 to the altstack. )
++: sp1-m4-block ( script -- script )
++    ( u=a+b, v=c+d, w=s+d where s=u+v. )
++    op-2dup op-add 4 script-pick-depth 4 script-pick-depth op-add
++    op-2dup op-add 3 script-pick-depth op-add
++    op-dup 7 script-pick-depth op-dup op-add op-add op-toaltstack
++    2 script-pick-depth op-add op-toaltstack
++    ( Reuse u and v for w=s+b. The remaining two outputs are w+2c and w+u. )
++    op-2dup op-add 5 script-pick-depth op-add
++    op-dup 5 script-pick-depth op-dup op-add op-add op-toaltstack
++    op-add op-toaltstack
++    op-2drop op-2drop op-drop
++;
++
+@@ -56 +80,5 @@ REQUIRE round-constants.fth
+-    code 16 0 do 15 i - sp1-m4-row op-toaltstack loop sp1-poseidon-restore-state
++    code passes 64 and if
++        4 0 do sp1-m4-block loop 16 script-restore-items
++    else
++        16 0 do 15 i - sp1-m4-row op-toaltstack loop sp1-poseidon-restore-state
++    then
+@@ -76 +104,6 @@ REQUIRE round-constants.fth
+-        i passes sp1-sbox-modulus + script-pick-depth
++        passes 128 and if
++            ( Move the next lane above the shared modulus, when present. )
++            passes sp1-sbox-modulus if op-swap then
++        else
++            i passes sp1-sbox-modulus + script-pick-depth
++        then
+@@ -78 +111 @@ REQUIRE round-constants.fth
+-        passes 2 and if sp1-seventh-power else passes 1 and sp1-pow-seven then
++        passes passes sp1-sbox-modulus sp1-apply-sbox
+@@ -82 +115,2 @@ REQUIRE round-constants.fth
+-    sp1-poseidon-restore-state passes sp1-external-mix
++    passes 128 and if 16 script-restore-items else sp1-poseidon-restore-state then
++    passes sp1-external-mix
+@@ -110 +144 @@ REQUIRE round-constants.fth
+-    passes 2 and if sp1-seventh-power else 0 sp1-pow-seven then
++    passes 0 sp1-apply-sbox
+@@ -120 +154,2 @@ REQUIRE round-constants.fth
+-( factored internal Montgomery sum, and external column-sum scheduling. )
++( factored internal Montgomery sum, column scheduling, compact x^7, factored M4, )
++( and consuming full-round S-box inputs. )
+diff --git a/projects/sp1-core-verifier/forth/zeta-transcript.fth b/projects/sp1-core-verifier/forth/zeta-transcript.fth
+index a3a0fa50a59d258a7fd3626381afb2f77894a1b1..4bad641b274d4b964ff81bb4be201bfa774d2f6f 100644
+--- a/projects/sp1-core-verifier/forth/zeta-transcript.fth
++++ b/projects/sp1-core-verifier/forth/zeta-transcript.fth
+@@ -33,0 +34,7 @@ REQUIRE quotient-transcript.fth
++( The new permutation passes apply to all blocks. Bit 16 also reuses the original tail schedule. )
++: sp1-zeta-prefix-passes ( cell -- cell )
++    { passes }
++    passes 224 and
++    passes 16 and if passes 15 and or then
++;
++
+@@ -39 +46 @@ REQUIRE quotient-transcript.fth
+-    vk-preamble sp1-core-prefix-state
++    vk-preamble passes sp1-zeta-prefix-passes sp1-core-prefix-state-with-passes
+diff --git a/projects/sp1-core-verifier/reference/measure_zeta_passes.py b/projects/sp1-core-verifier/reference/measure_zeta_passes.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..da860ff2b06caf94285031da279afef43a5b3181
+--- /dev/null
++++ b/projects/sp1-core-verifier/reference/measure_zeta_passes.py
+@@ -0,0 +1,130 @@
++"""Compare the optional zeta compiler passes on both archived SDK transcripts."""
++
++import argparse
++from concurrent.futures import ProcessPoolExecutor
++from hashlib import sha256
++import json
++from pathlib import Path
++import platform
++from random import Random
++from statistics import median
++from time import perf_counter_ns
++
++from fourthgraph.bsv.evaluate import evaluate
++from fourthgraph.bsv.script import encode_num, push
++from fourthgraph.compiler.script.builder import ScriptBuilder
++from fourthgraph.verification.stark.cli import script_verdict
++
++from measure_pass_matrix import SCRIPT_POLICY_BYTES, fixture, transaction_sizes
++from verify import (
++    ACCEPTANCE,
++    INDEPENDENT_PUBLIC,
++    MODULUS,
++    PASS_FLAGS,
++    ZETA,
++    ZETA_PASS_FLAGS,
++    ZETA_SOURCE,
++    emit_zeta,
++    encode_zeta_export,
++    measure_zeta,
++)
++
++BASELINE = sum(PASS_FLAGS.values())
++SAMPLES = 3
++
++
++def statement_inputs():
++    profile, order, original, receipt = fixture()
++    exports = json.loads((ZETA / "host-zeta.json").read_bytes())
++    independent = json.loads((ACCEPTANCE / "independent-host-oracle.json").read_bytes())
++    if sha256(receipt).hexdigest() != exports["n10"]["receipt_sha256"]:
++        raise ValueError("unexpected archived Core receipt")
++    return {
++        "n10": encode_zeta_export(profile, order, original, exports["n10"]),
++        "n11": encode_zeta_export({**profile, "public_values_hex": INDEPENDENT_PUBLIC},
++                                  order, independent, exports["n11"]),
++    }
++
++
++def validate_layout(mask, inputs):
++    builder = ScriptBuilder(ZETA_SOURCE.read_text(), source_path=ZETA_SOURCE)
++    current = builder.emit("sp1-core-permute-with-passes", b"", mask)
++    baseline = builder.emit("sp1-core-permute-with-passes", b"", BASELINE)
++    random = Random(447)
++    vectors = [[0] * 16, [MODULUS - 1] * 16, list(range(16))]
++    vectors.extend([random.randrange(MODULUS) for _ in range(16)] for _ in range(5))
++    for vector in vectors:
++        state = [b"below the state", *map(encode_num, vector)]
++        if evaluate(current, state) != evaluate(baseline, state):
++            raise ValueError(f"Poseidon2 permutation differs for mask {mask}")
++    old = json.loads((ZETA / "script-replay.json").read_bytes())
++    rows = {}
++    for name, (packet, args) in inputs.items():
++        lock = emit_zeta(builder, args, mask)
++        row = measure_zeta(builder, lock, packet, args, mask)
++        before = old[name]
++        if row["unlock_sha256"] != before["unlock_sha256"]:
++            raise ValueError("zeta witness differs from the archived fixture")
++        if mask == BASELINE and row["lock_sha256"] != before["lock_sha256"]:
++            raise ValueError("zeta baseline lock differs from the archived fixture")
++        rows[name] = {
++            **row,
++            **transaction_sizes(lock, push(packet)),
++            "lock_bytes_saved": before["lock_bytes"] - row["lock_bytes"],
++            "lock_bytes_over_reference": row["lock_bytes"] - SCRIPT_POLICY_BYTES,
++        }
++    return {"mask": mask, "passes": [name for name, flag in ZETA_PASS_FLAGS.items() if mask & flag],
++            "differential_vectors": len(vectors), "statements": rows}
++
++
++def time_layouts(rows, inputs):
++    builder = ScriptBuilder(ZETA_SOURCE.read_text(), source_path=ZETA_SOURCE)
++    cases = []
++    for row in rows:
++        for name, (packet, args) in inputs.items():
++            measured = row["statements"][name]
++            measured["local_uninstrumented_wall_ms"] = {"samples": []}
++            cases.append((emit_zeta(builder, args, row["mask"]), push(packet), measured))
++    for attempt in range(SAMPLES):
++        offset = attempt * (len(cases) // SAMPLES)
++        order = cases[offset:] + cases[:offset]
++        if attempt % 2:
++            order.reverse()
++        for lock, unlock, row in order:
++            start = perf_counter_ns()
++            accepted = script_verdict(lock, unlock)
++            elapsed = perf_counter_ns() - start
++            if not accepted:
++                raise ValueError("the timed Script rejected its matching fixture")
++            row["local_uninstrumented_wall_ms"]["samples"].append(round(elapsed / 1_000_000, 3))
++    for _, _, row in cases:
++        timing = row["local_uninstrumented_wall_ms"]
++        timing["median"] = median(timing["samples"])
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--jobs", type=int, default=3, choices=range(1, 5))
++    args = parser.parse_args()
++    inputs = statement_inputs()
++    masks = range(BASELINE, BASELINE + sum(ZETA_PASS_FLAGS.values()) + 1, BASELINE + 1)
++    with ProcessPoolExecutor(max_workers=args.jobs) as workers:
++        futures = [workers.submit(validate_layout, mask, inputs) for mask in masks]
++        rows = [run.result() for run in futures]
++    time_layouts(rows, inputs)
++    exports = json.loads((ZETA / "host-zeta.json").read_bytes())
++    best = min(rows, key=lambda row: row["statements"]["n10"]["lock_bytes"])
++    print(json.dumps({
++        "scope": "SP1 Core statement, local cumulative sum and transcript through zeta",
++        "baseline_mask": BASELINE,
++        "receipt_sha256": {name: export["receipt_sha256"] for name, export in exports.items()},
++        "policy_reference_bytes": SCRIPT_POLICY_BYTES,
++        "timing_environment": {"system": platform.system(), "machine": platform.machine(),
++                               "python": platform.python_version()},
++        "smallest_mask": best["mask"],
++        "layouts": rows,
++    }, indent=2))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/projects/sp1-core-verifier/reference/shared_replay.py b/projects/sp1-core-verifier/reference/shared_replay.py
+index d0bdcc2fb765aee1c7681cdebda3cde40190476d..71987cc1ea171e35cb29f755abf3cd034f6ff506 100644
+--- a/projects/sp1-core-verifier/reference/shared_replay.py
++++ b/projects/sp1-core-verifier/reference/shared_replay.py
+@@ -23 +23 @@ from verify import (
+-    QUOTIENT_SOURCE, ZETA, ZETA_SOURCE, emit_quotient, emit_zeta, encode_quotient_export,
++    PASS_FLAGS, QUOTIENT_SOURCE, ZETA, ZETA_PASS_FLAGS, ZETA_SOURCE, emit_quotient, emit_zeta, encode_quotient_export,
+@@ -106,0 +107,2 @@ def main():
++    parser.add_argument("--zeta-mask", type=int, choices=range(sum(PASS_FLAGS.values()) + sum(ZETA_PASS_FLAGS.values()) + 1),
++                        metavar="MASK", help="replay one zeta layout mask")
+@@ -112,0 +115,2 @@ def main():
++    if args.zeta_mask is not None and not args.zeta:
++        parser.error("--zeta-mask requires --zeta")
+@@ -147 +151,3 @@ def main():
+-    for mask in (BASELINE, matrix["smallest_verified_mask"]):
++    alpha_pass_mask = sum(PASS_FLAGS.values())
++    masks = (BASELINE, matrix["smallest_verified_mask"]) if args.zeta_mask is None else (args.zeta_mask,)
++    for mask in masks:
+@@ -150 +156 @@ def main():
+-            expected = layouts[lock_case][mask]
++            expected = layouts[lock_case][mask & alpha_pass_mask]
+diff --git a/projects/sp1-core-verifier/reference/verify.py b/projects/sp1-core-verifier/reference/verify.py
+index 527761fe9ad0005dfe5f5e11e083f50368c0d273..b423cdc7bcaebc143654ca138a1bbe4782416a34 100644
+--- a/projects/sp1-core-verifier/reference/verify.py
++++ b/projects/sp1-core-verifier/reference/verify.py
+@@ -28,0 +29,3 @@ PASS_FLAGS = {"shared-modulus": 1, "deferred-sbox": 2, "bounded-linear": 4, "sta
++ZETA_PASS_FLAGS = {
++    "prefix-schedule": 16, "compact-sbox": 32, "factored-m4": 64, "consume-full-round": 128,
++}
+@@ -304 +307,2 @@ def main():
+-    parser.add_argument("--pass", dest="passes", choices=tuple(PASS_FLAGS)[1:], action="append", default=[])
++    pass_flags = PASS_FLAGS | ZETA_PASS_FLAGS
++    parser.add_argument("--pass", dest="passes", choices=tuple(pass_flags)[1:], action="append", default=[])
+@@ -309,0 +314,2 @@ def main():
++    if not args.zeta and ZETA_PASS_FLAGS.keys() & set(args.passes):
++        parser.error("the zeta optimization passes require --zeta")
+@@ -320 +326 @@ def main():
+-        passes = sum(PASS_FLAGS[name] for name in set(args.passes)) | int(args.shared_modulus)
++        passes = sum(pass_flags[name] for name in set(args.passes)) | int(args.shared_modulus)
+diff --git a/projects/sp1-core-verifier/tests/test_zeta.py b/projects/sp1-core-verifier/tests/test_zeta.py
+index faf2106e73d5cb037ac0f5cde4b2b0e2c9904b95..bc0727dbeb8705cbc8e6c76357da92ce4eb00d42 100644
+--- a/projects/sp1-core-verifier/tests/test_zeta.py
++++ b/projects/sp1-core-verifier/tests/test_zeta.py
+@@ -8 +8 @@ from fourthgraph.bsv.evaluate import ScriptError, evaluate
+-from fourthgraph.bsv.script import push
++from fourthgraph.bsv.script import asm, decode_num, encode_num, push
+@@ -83,0 +84,39 @@ class CoreZetaTests(TestCase):
++
++    def test_compact_sbox_uses_the_same_integer_power(self):
++        code = self.builder.emit("sp1-seventh-power-with-passes", b"", 32)
++        for value in (0, 1, MODULUS - 1, 2 * MODULUS - 2):
++            with self.subTest(value=value):
++                stack, alt = evaluate(code, [b"unchanged", encode_num(value)])
++                self.assertEqual(stack, [b"unchanged", encode_num(value ** 7)])
++                self.assertEqual(alt, [])
++
++    def test_factored_matrix_keeps_unreduced_outputs_and_lane_order(self):
++        code = self.builder.emit("sp1-m4-block", b"") + asm("OP_FROMALTSTACK") * 4
++        large = (2 * MODULUS - 2) ** 7
++        vectors = [[int(row == col) for col in range(4)] for row in range(4)]
++        vectors.append([large, large - 1, 1, 0])
++        for lane in vectors:
++            with self.subTest(lane=lane):
++                stack, alt = evaluate(code, [b"unchanged", *map(encode_num, lane)])
++                expect = [sum(lane) + lane[index] + 2 * lane[(index + 1) % 4] for index in range(4)]
++                self.assertEqual(stack[0], b"unchanged")
++                self.assertEqual(list(map(decode_num, stack[1:])), expect)
++                self.assertEqual(alt, [])
++
++    def test_consuming_full_round_preserves_state_with_and_without_shared_modulus(self):
++        state = [b"unchanged", *map(encode_num, (MODULUS - 1 - n for n in range(16)))]
++        for mask in (0, 1):
++            with self.subTest(mask=mask):
++                code = self.builder.emit("sp1-core-permute-with-passes", b"", mask)
++                optimized = self.builder.emit("sp1-core-permute-with-passes", b"", mask | 128)
++                self.assertEqual(evaluate(optimized, state), evaluate(code, state))
++
++    def test_combined_passes_use_the_same_zeta_and_witness_for_both_receipts(self):
++        for name, (packet, args) in self.inputs.items():
++            with self.subTest(statement=name):
++                lock = emit_zeta(self.builder, args, 255)
++                measured = measure_zeta(self.builder, lock, packet, args, 255)
++                before = self.record["zeta_measurements"][f"mask15-{name}"]
++                self.assertEqual(measured["zeta_coefficients"], before["zeta_coefficients"])
++                self.assertEqual(measured["unlock_sha256"], before["unlock_sha256"])
++                self.assertLess(measured["lock_bytes"], before["lock_bytes"])
