@@ -57,3 +57,49 @@ class DirectWindow(unittest.TestCase):
                 assess(rows, "selected", 1200)
         with self.assertRaises(ValueError):
             assess(sample(105, end=1200), "other", 1200)
+
+
+class WindowCLI(unittest.TestCase):
+    def run_cli(self, directory):
+        import contextlib
+        import io
+        import json
+        from unittest.mock import patch
+        import check_direct_window
+
+        argv = ["check_direct_window.py", "--checkout", directory, "--corpus", directory,
+                "--view-sha256", "0" * 64]
+        output = io.StringIO()
+        with patch.object(sys, "argv", argv), patch.object(sys, "path", sys.path.copy()), \
+                contextlib.redirect_stdout(output):
+            code = check_direct_window.main()
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["scope"], "historical_settlement")
+        return code, result
+
+    def test_verified_receipt_interface(self):
+        from unittest.mock import patch
+
+        for end, status, verdict, expected in (
+                (1114, "too_early", "not_due", 1),
+                (2121, "boundary", "not_due", 1),
+                (2122, "elapsed", "time_condition_met", 0)):
+            with self.subTest(end=end), patch("check_direct_window.replay") as replay:
+                replay.return_value = sample(105, 1113, end=end), "selected", end
+                code, result = self.run_cli(".")
+                self.assertEqual(replay.call_args.kwargs, {"window_only": True})
+                self.assertEqual((code, result["status"], result["candidate_status"]),
+                                 (expected, status, verdict))
+                self.assertFalse(result["candidate"]["production"])
+
+    def test_rejected_view_has_no_deadline(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            Path(directory, "view.json").write_bytes(b"{}")
+            code, result = self.run_cli(directory)
+        self.assertEqual(code, 2)
+        self.assertEqual(result["candidate_status"], "insufficient_evidence")
+        self.assertIn("digest", result["reason"])
+        self.assertNotIn("candidate", result)
+        self.assertNotIn("view_sha256", result)

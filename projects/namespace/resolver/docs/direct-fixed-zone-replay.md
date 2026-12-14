@@ -647,6 +647,36 @@ does not authorize settlement or close bidding after the protected interval.
 `boundary`，候选判断为未满。证据不足时不输出候选判断。当前链上仍执行固定
 高度门槛。本项只读核对不授权结算，也不禁止保护期之后继续加价。
 
+### Reading the CLI result / 读取命令行结果
+
+The CLI always labels its JSON report with `scope=historical_settlement`.
+Use `candidate_status` for the proposal and retain `status` for the raw boundary.
+
+| candidate_status | Meaning / 含义 | Exit |
+| --- | --- | --- |
+| `not_due` | Too early, including H+1008 / 尚未到期，含 H+1008 | 1 |
+| `insufficient_evidence` | No verified deadline / 证据不足，不给出截止高度 | 2 |
+| `time_condition_met` | Historical timing only / 满足候选时间条件，仅限历史样本 | 0 |
+
+[Matrix replay](../research/replay_direct_auction_matrix.py) requires a mined
+SETTLE and checks the Lease at that block. It cannot establish which auction
+pair remains unspent before construction. Never use a past verdict as approval
+for another transaction.
+
+Before adding construction checks, approve a product Profile for the window,
+late bids and competing spends. Require an independently selected tip with
+verified ancestry, latest eligible quote and both current unspent outputs.
+Compare the proposed inclusion height (tip + 1) with the deadline. Discard
+the result on branch or pair changes and recheck before construction.
+Missing coverage must yield insufficient evidence. Share that check ahead of
+[the existing BID and SETTLE builders](../../reference/namespace_project/direct_fixed_wasm.py)
+without duplicating their payment logic.
+
+矩阵回放要求 SETTLE 已入块，无法证明构造前的竞价输出对仍未花费。
+接入构造前需确认产品 Profile 对窗口、逾期报价和竞争花费的处理，核验所选链尖、
+祖先、最新合格报价及两个未花费输出。按链尖下一块判断，换链或换输出后重新核验。
+证据不全时返回证据不足。CLI 与 WASM 应共用检查，沿用原支付构造逻辑。
+
 Retained isolated trial results using the previously recorded cold replay
 view pins follow. The raw trial directories are external inputs. These
 digests identify the samples and cannot replace the archives.
