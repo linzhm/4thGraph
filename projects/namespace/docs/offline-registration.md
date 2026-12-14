@@ -705,3 +705,40 @@ sequence. Actual confirmation-relative deadlines and a buyout upper bound
 are unverified. The five eligible keys remain fixed. No arbitrary further
 raises, live chain, independent mixed-mode WASM or wallet interface.
 Standalone list/query/buyout commands still target v5 only.
+
+### On-demand Path under the v4 root (#378, release checks #433)
+
+With the environment exports above, use a fresh directory for local transaction files.
+
+```sh
+namespace_path() {
+  uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py "$@"
+}
+work=$(mktemp -d)
+namespace_path path-init > "$work/root"
+namespace_path path-expand money.yes < "$work/root" > "$work/money"
+namespace_path path-query mone.yes < "$work/money"
+namespace_path path-query money.yes < "$work/money"
+namespace_path path-expand monex.yes < "$work/money" > "$work/branch"
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python -m unittest check_path_cli
+```
+
+Init reproduces the synthetic Path transaction pinned by the v4 receipt.
+Expand reads raw hex lines, verifies each parent against the updated control
+mask and replays Script. It appends only missing edges, using the existing
+character-path WASM built with the v4 five-path policy. Control expansion
+requires no holder credential. Each input sponsor is a deterministic local
+30,000 sat fixture with OP_TRUE. This changes descendant IDs relative to
+the original bulk sponsor. No coins are created on a network. The CLI limits
+a transcript to 512 expansions and 8 MiB. Keep one history for sibling
+branches. Divergent copies can conflict and have no authoritative ordering.
+
+Query returns the control output and historical Free creation, with no
+claim of present spendability, registration or DNS resolution. Depths 1–4
+remain control-only indefinitely under this lock. No height switch exists.
+The fifth Free feeds direct OPEN. A payer must verify the actual lineage
+before using any Free. The confirmed BEEF verifier in
+resolver/python/yns_path_source.py currently reconstructs a Free at every
+non-hyphen step. It needs a separately selected five-path policy before
+these routes can be authenticated against a confirmed feed. The local
+transcript supplies neither BUMPs nor a selected chain or unspent view.

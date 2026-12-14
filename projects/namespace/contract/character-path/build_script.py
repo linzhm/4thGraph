@@ -13,9 +13,17 @@ from namespace_project.root import compile_root
 
 def build():
     cfg = json.loads((CONTRACT / "cases.json").read_bytes())
-    root = compile_root(chain_id=bytes.fromhex(cfg["chain_id"]), payout_hash=bytes.fromhex(cfg["payout_hash"]))
-    free = tx.Output(root.pair.credential_amount, root.free_lock)
-    path = compile_path(free, path_amount=cfg["path_amount"])
+    five = cfg.get("deploy_version") == 4
+    if five:
+        from namespace_project.direct_fixed_delivery import free_output
+        from namespace_project.direct_fixed_source import compile_profile, validate_deploy
+        validate_deploy(cfg)
+        free = free_output(compile_profile(cfg))
+        path = compile_path(free, five=True)
+    else:
+        root = compile_root(chain_id=bytes.fromhex(cfg["chain_id"]), payout_hash=bytes.fromhex(cfg["payout_hash"]))
+        free = tx.Output(root.pair.credential_amount, root.free_lock)
+        path = compile_path(free, path_amount=cfg["path_amount"])
     template = path.path(PathState()).script
     return template, {
         "template_parameters": [],
@@ -23,7 +31,8 @@ def build():
                          for p in sorted((PROJECT / "forth").rglob("*.fth"))},
         "settlement_policy": {
             "paths": {"expand": {"mode": 65, "signatures": 0, "script_code_offset": 39}},
-            "path_amount": cfg["path_amount"],
+            "path_amount": path.path_amount,
+            **({"five": True} if five else {}),
             "free_amount": free.value,
             "free_script": free.script.hex(),
         },

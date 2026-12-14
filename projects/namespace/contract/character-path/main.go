@@ -27,6 +27,7 @@ const maxMoney = uint64(2100000000000000)
 const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789-"
 
 type policy struct {
+	Five       bool      `json:"five"`
 	Amount     uint64    `json:"path_amount"`
 	FreeAmount uint64    `json:"free_amount"`
 	FreeScript abi.Bytes `json:"free_script"`
@@ -294,7 +295,7 @@ func (p policy) run(r request, op string) result {
 	nextMask[ordinal] = 1
 	child := append(append([]byte(nil), prefix...), ch)
 	expected := []abi.Output{}
-	if ch != '-' {
+	if ch != '-' && (!p.Five || len(child) >= 5) {
 		expected = append(expected, abi.Output{Amount: p.FreeAmount, Lock: p.FreeScript})
 	}
 	expected = append(expected, p.path(nextMask, prefix), p.path(make([]byte, 37), child))
@@ -349,7 +350,7 @@ func (p policy) run(r request, op string) result {
 		witness = append(witness, abi.Push([]byte{byte(ordinal)})...)
 	}
 	free := []byte{}
-	if ch != '-' {
+	if ch != '-' && (!p.Five || len(child) >= 5) {
 		n := len(p.FreeScript)
 		free = put64(p.FreeAmount)
 		if n < 253 {

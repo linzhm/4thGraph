@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from build import REVISION, PROJECT
 
 
-def build(checkout, output):
+def build(checkout, output, *, five=False):
     checkout = Path(checkout).resolve(strict=True)
     output = Path(output).resolve()
     with TemporaryDirectory(prefix="namespace-character-path-") as directory:
@@ -22,6 +22,9 @@ def build(checkout, output):
         shutil.copytree(PROJECT / "contract" / "character-path", project / "contract")
         shutil.copytree(PROJECT / "reference" / "namespace_project", project / "reference" / "namespace_project",
                         ignore=shutil.ignore_patterns("__pycache__"))
+        if five:
+            shutil.copyfile(PROJECT / "contract/direct-fixed/cases.auction-five-v4.json",
+                            project / "contract/cases.json")
         env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(clone / "src"), str(clone))))
         command = ("import json,runpy,sys; "
                    "f=runpy.run_path('tools/build_project_contract.py')['build']; "

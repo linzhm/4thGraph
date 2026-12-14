@@ -16,6 +16,7 @@ class CharacterPathWasm:
         p = m.get("forth_inputs", {}).get("settlement_policy", {})
         if (m.get("profile") != "yns-character-path-experiment" or m.get("role") != "character_path"
                 or m.get("paths") != expected or m.get("parameters") != []
+                or p.get("five", False) != (policy.minimum == 5)
                 or self.host.template != policy.path(PathState()).script
                 or p.get("path_amount") != policy.path_amount or p.get("free_amount") != policy.free_output.value
                 or p.get("free_script") != policy.free_output.script.hex()):

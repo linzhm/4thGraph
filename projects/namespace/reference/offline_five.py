@@ -22,13 +22,19 @@ def verify_input(candidate, previous, code, witness, index=0):
         raise ValueError("expected clean successful covenant stack")
 
 
-def check_path(path, parent, vout, candidate, char):
+def path_witness(path, parent, vout, candidate, char):
     previous = parent.outputs[vout]
     ordinal, _, child = path.state(previous).expand(char)
     free = path.free_output.serialize() if len(child.prefix) >= 5 and char != "-" else b""
     image = tx.preimage_forkid(candidate, 0, previous.value, path.code, 0x41)
     witness = script.push(candidate.inputs[1].outpoint()) + script.number(ordinal) + script.push(free) + script.push(image)
-    verify_input(candidate, previous, path.code, witness)
+    return witness
+
+
+def check_path(path, parent, vout, candidate, char):
+    previous = parent.outputs[vout]
+    _, _, child = path.state(previous).expand(char)
+    verify_input(candidate, previous, path.code, path_witness(path, parent, vout, candidate, char))
     # Recompute the preimage for each malformed output set.
     if len(child.prefix) == 4:
         outputs = (path.free_output,) + candidate.outputs
@@ -40,8 +46,7 @@ def check_path(path, parent, vout, candidate, char):
     else:
         return
     bad = replace(candidate, outputs=outputs)
-    image = tx.preimage_forkid(bad, 0, previous.value, path.code, 0x41)
-    proof = script.push(bad.inputs[1].outpoint()) + script.number(ordinal) + script.push(free) + script.push(image)
+    proof = path_witness(path, parent, vout, bad, char)
     try:
         verify_input(bad, previous, path.code, proof)
     except vm.ScriptError as exc:
