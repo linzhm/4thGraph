@@ -1,0 +1,151 @@
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -231,0 +232,24 @@
++
++#[cfg(test)]
++pub(crate) fn identity() -> [u8; 32] {
++    // Length-independent framing via fixed-size digests. Fail closed across
++    // revisions of the AIR, template, pinned prior or FRI parameters.
++    let parts: &[&[u8]] = &[
++        b"4thGraph/Namespace/pair/3a69ba61f713c8400b14eb3d8f0e52caa13512c7",
++        include_bytes!("main.rs"),
++        include_bytes!("transfer_binding/mod.rs"),
++        include_bytes!("../../fixtures/claim-v11/base.hex.gz"),
++        CHECKPOINT,
++        include_bytes!("transfer_binding/step.rs"),
++        include_bytes!("transfer_binding/gold.rs"),
++        include_bytes!("sha.rs"),
++        include_bytes!("transfer_binding/proof.rs"),
++        include_bytes!("../Cargo.lock"),
++        include_bytes!("../../fixtures/claim-v11/transfer.hex.gz"),
++    ];
++    Sha256.hash_iter(
++        parts
++            .iter()
++            .flat_map(|part| Sha256.hash_iter(part.iter().copied())),
++    )
++}
+--- a/src/sha.rs
++++ b/src/sha.rs
+@@ -242,0 +243,3 @@
++        // Bind the profile via a verifier-owned PCS column. The recursive
++        // transcript starts from the standard unseeded challenger.
++        let tag = crate::identity();
+@@ -246 +249,2 @@
+-                .flat_map(|v| v.fixed(&rules))
++                .enumerate()
++                .flat_map(|(i, v)| v.fixed(&rules).into_iter().chain([F::from_u8(tag[i % 32])]))
+@@ -248 +252 @@
+-            FIXED,
++            FIXED + 1,
+@@ -382,0 +387 @@
++        &[],
+--- a/src/transfer_binding/gold.rs
++++ b/src/transfer_binding/gold.rs
+@@ -266,0 +267 @@
++                &[],
+--- a/src/transfer_binding/proof.rs
++++ b/src/transfer_binding/proof.rs
+@@ -4 +4 @@
+-use p3_challenger::{CanObserve, DuplexChallenger};
++use p3_challenger::DuplexChallenger;
+@@ -9 +9 @@
+-use p3_goldilocks::{Poseidon2Goldilocks, default_goldilocks_poseidon2_8};
++use p3_goldilocks::Poseidon2Goldilocks;
+@@ -11,0 +12 @@
++use p3_recursion::builtin_config::fixed_goldilocks_poseidon2_8;
+@@ -27 +27,0 @@
+-const TAG: &[u8] = b"4thGraph/Namespace/v11/TRANSFER/YNSLIN01/host-fri-pair-v2";
+@@ -35,18 +35 @@
+-fn identity() -> [u8; 32] {
+-    // Length-independent framing via fixed-size digests. Fail closed across
+-    // revisions of the AIR, template, pinned prior or FRI parameters.
+-    let parts: &[&[u8]] = &[
+-        TAG,
+-        include_bytes!("../main.rs"),
+-        include_bytes!("mod.rs"),
+-        include_bytes!("../../../fixtures/claim-v11/base.hex.gz"),
+-        PRIOR,
+-        include_bytes!("step.rs"),
+-        include_bytes!("gold.rs"),
+-        include_bytes!("../sha.rs"),
+-        include_bytes!("proof.rs"),
+-        include_bytes!("../../Cargo.lock"),
+-        include_bytes!("../../../fixtures/claim-v11/transfer.hex.gz"),
+-    ];
+-    Sha256.hash_iter(parts.iter().flat_map(|part| sha256(part)))
+-}
++use crate::identity;
+@@ -54 +37 @@
+-    let perm = default_goldilocks_poseidon2_8();
++    let perm = fixed_goldilocks_poseidon2_8();
+@@ -57,0 +41 @@
++        batch_proof_of_work_bits: 0,
+@@ -66,2 +50,2 @@
+-    let mut challenger = DuplexChallenger::new(perm);
+-    challenger.observe_slice(&domain.map(F::from_u8));
++    let challenger = DuplexChallenger::new(perm);
++    assert_eq!(domain, identity());
+@@ -80,2 +64,2 @@
+-    let (_, vk) = setup_preprocessed(&cfg, &Step, LOG_ROWS).unwrap();
+-    assert_eq!((vk.width, vk.degree_bits), (PP, LOG_ROWS));
++    let (_, vk) = setup_preprocessed(&cfg, &Step, LOG_ROWS).unwrap().unwrap();
++    assert_eq!((vk.width, vk.degree_bits), (PP + 1, LOG_ROWS));
+@@ -121,3 +105 @@
+-    let mut foreign = id;
+-    foreign[0] ^= 1;
+-    assert!(check(&config(foreign), ENDPOINT, &vk).is_err());
++
+@@ -127 +109 @@
+-    println!("rejected changed profile and substituted preprocessing commitment");
++    println!("rejected substituted preprocessing commitment");
+@@ -137 +119 @@
+-    let (prep, _) = setup_preprocessed(&cfg, &Step, LOG_ROWS).unwrap();
++    let (prep, _) = setup_preprocessed(&cfg, &Step, LOG_ROWS).unwrap().unwrap();
+@@ -158 +140,2 @@
+-    );
++    )
++    .unwrap();
+@@ -183 +166 @@
+-    config(sha256(&[b"BASE".as_slice(), &identity()].concat()))
++    config(identity())
+@@ -187,2 +170,4 @@
+-    let (_, vk) = setup_preprocessed(&cfg, &sha::Archived, 13).unwrap();
+-    assert_eq!((vk.width, vk.degree_bits), (151, 13));
++    let (_, vk) = setup_preprocessed(&cfg, &sha::Archived, 13)
++        .unwrap()
++        .unwrap();
++    assert_eq!((vk.width, vk.degree_bits), (152, 13));
+@@ -223 +208,3 @@
+-    let (prep, _) = setup_preprocessed(&cfg, &sha::Archived, 13).unwrap();
++    let (prep, _) = setup_preprocessed(&cfg, &sha::Archived, 13)
++        .unwrap()
++        .unwrap();
+@@ -232 +219,2 @@
+-    );
++    )
++    .unwrap();
+@@ -248,0 +237,3 @@
++
++#[path = "recursive.rs"]
++mod recursive;
+--- a/src/transfer_binding/step.rs
++++ b/src/transfer_binding/step.rs
+@@ -464,0 +465,3 @@
++        // Bind the profile via a verifier-owned PCS column. The recursive
++        // transcript starts from the standard unseeded challenger.
++        let tag = crate::identity();
+@@ -466,2 +469,6 @@
+-            schedule().into_iter().flatten().collect(),
+-            PP,
++            schedule()
++                .into_iter()
++                .enumerate()
++                .flat_map(|(i, v)| v.into_iter().chain([F::from_u8(tag[i % 32])]))
++                .collect(),
++            PP + 1,
+@@ -616,0 +624 @@
++                &[],
+@@ -635 +643 @@
+-    let degree = p3_air::get_max_constraint_degree::<F, _>(&Step, layout);
++    let degree = p3_air::get_max_constraint_degree::<F, _>(&Step, layout, ROWS);
