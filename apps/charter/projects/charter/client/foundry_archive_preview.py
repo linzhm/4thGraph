@@ -218,9 +218,14 @@ def continuation(host, history, refs, *, verify=False):
         if verify:
             if unsigned(archived) != plan["candidate"]:
                 raise ValueError("different burn candidate")
-            effects[name] = dict(consumed_outpoints=[f"{i.txid[::-1].hex()}:{i.vout}"
+            burn = BurnReceipt.parse(archived.outputs[2])
+            effects[name] = dict(network="regtest", profile=POLICY.hex(),
+                                 asset=burn.asset_id.hex(), reserve_domain=burn.reserve_domain,
+                                 burn_txid=archived.txid(), burn_vout=2,
+                                 recipient=burn.recipient.hex(), fee=str(burn.fee),
+                                 consumed_outpoints=[f"{i.txid[::-1].hex()}:{i.vout}"
                                                      for i in archived.inputs[2:]],
-                                 burned_units=str(BurnReceipt.parse(archived.outputs[2]).quantity))
+                                 burned_units=str(burn.quantity))
         if name == "partial-burn":
             if verify:
                 effects[name]["receipts"] = receipts(host, name, archived, plan, [(0, 50), (1, 75)])
@@ -271,4 +276,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify-archive", action="store_true",
                         help="run signed archive replay using the pinned chain-gang environment")
-    print(json.dumps(run(verify=parser.parse_args().verify_archive), indent=2))
+    parser.add_argument("--pending-db", help="record verified events for finality review only")
+    parser.add_argument("--request-ref")
+    args = parser.parse_args()
+    if args.pending_db or args.request_ref:
+        if not (args.verify_archive and args.pending_db and args.request_ref):
+            parser.error("pending intake requires --verify-archive, --pending-db and --request-ref")
+        from sdk.interop.cctp_pending import record
+        print(json.dumps(record(args.pending_db, args.request_ref, run(verify=True)), indent=2))
+    else:
+        print(json.dumps(run(verify=args.verify_archive), indent=2))
