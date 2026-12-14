@@ -296,3 +296,17 @@ PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compa
 | fused | 113,644 / 113,652 | 186,786 / 186,794 | 77,335 / 77,335 | 174.40 / 178.22 |
 
 Ordinary / wrap, one CLI sample per match. Both new layouts built deterministically, kept the original unlock bytes and passed the same ABI checks. Local Script and pinned Chain-gang each accepted four matches and rejected four swaps. Compared with `compact`, `fused` saves 9,122 bytes per pair. Peak main stack depth rises from 63 to 64 items, while peak payload falls by 52 / 58 bytes. Neither layout used the alternate stack. Timing varies and no Node tests were run.
+
+#### Delay reductions at query product inputs
+
+The optional [products layout](../reference/compact_script.py) extends `fused`. Only during a query, an extension multiplication may use the nonnegative dividend of an immediately preceding field reduction. Congruence is preserved under multiplication and addition. Subtraction still uses canonical operands and adds p before subtracting. Encoding and equality still use reduced values. The dividend map is discarded after each query.
+
+For a coarse bound let N = 2⁶⁴. Each extension product limb is at most eight times the product of the input limb bounds because u² = 7. The opening sums are below 5N², both evaluation deltas below N⁵ (allowing a 256-bit challenge times a field constant), and the reciprocal below N. Thus the initial fold dividend is below 640N⁸. For an incoming bound B, each of the four folds needs at most (B + N)N + 16N⁴, from the even term and the challenge times the scaled difference. This keeps the intermediates below 2¹⁰²⁴ for this fixed profile.
+
+Use `--layout products` for build and replay. With the same fixtures and CLI checkout, run:
+
+```sh
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay --layouts products
+```
+
+Both builds per statement matched. Local Script and Chain-gang 0.14.0 accepted both matches and rejected both swaps. Ordinary / wrap locks are 108,715 / 108,723 B, saving 4,929 B over fused. The 73,013 B unlocks are unchanged. Parent plus spend totals are 181,857 / 181,865 B. Both peak at 63 main items, zero alternate items and 77,335 B of stack payload. Single CLI samples including startup were 208.92 / 169.54 ms. These offline results establish no speedup or Node acceptance.

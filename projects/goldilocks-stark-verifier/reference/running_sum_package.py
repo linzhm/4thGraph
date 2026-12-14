@@ -10,7 +10,7 @@ import sys
 from time import perf_counter
 from tempfile import TemporaryDirectory
 
-from compact_script import CompactParents, CompactScript, DeferredArithmetic, FusedOpenings, ReuseRows
+from compact_script import CompactParents, CompactScript, DeferredArithmetic, FusedOpenings, QueryProducts, ReuseRows
 
 from fourthgraph.bsv.artifacts import script_listing
 from fourthgraph.bsv.script import push
@@ -38,7 +38,7 @@ def describe(path):
 
 LAYOUTS = {
     "original": Script, "parents": CompactParents, "arithmetic": DeferredArithmetic,
-    "compact": CompactScript, "rows": ReuseRows, "fused": FusedOpenings,
+    "compact": CompactScript, "rows": ReuseRows, "fused": FusedOpenings, "products": QueryProducts,
 }
 
 

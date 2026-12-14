@@ -170,3 +170,17 @@ PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compa
 | fused | 113,644 / 113,652 | 186,786 / 186,794 | 77,335 / 77,335 | 174.40 / 178.22 |
 
 各列按普通／回绕排列，每次匹配仅采样一次。两个新布局均重复构建一致，解锁字节不变，通过相同 ABI 检查。本地 Script 和固定版本 Chain-gang 均接受 4 次匹配、拒绝 4 次错配。相对 `compact`，`fused` 每组父交易加花费节省 9,122 字节。主栈峰值由 63 项增至 64 项，峰值载荷减少 52／58 字节。两者均未使用备用栈。耗时有波动，未进行节点测试。
+
+#### 延后查询中乘法输入的取模
+
+可选的 [products 布局](../reference/compact_script.py) 继承 `fused`。仅在单次查询内，扩域乘法可使用紧邻域取模前的非负被除数。乘法与加法保持同余，减法仍用规范系数并先加 p，编码与相等判断仍用约简值。每次查询结束即清空映射。
+
+令 N = 2⁶⁴。由于 u² = 7，扩域乘积每个系数最多为两输入系数上界乘积的八倍。开口和小于 5N²，两个求值差的系数均小于 N⁵（计入 256 位挑战值乘域常数），倒数系数小于 N。因此首次折叠前的被除数小于 640N⁸。若本轮输入上界为 B，偶数项与挑战值乘缩放差之和至多为 (B + N)N + 16N⁴。该固定配置的四轮折叠中间值均小于 2¹⁰²⁴。
+
+构建和回放均指定 `--layout products`，沿用上面的夹具和独立 CLI 工作树。
+
+```sh
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay --layouts products
+```
+
+两组声明各自重复构建一致。本地 Script 和 Chain-gang 0.14.0 均接受两次匹配、拒绝两次错配。普通／回绕锁为 108,715／108,723 B，相对 fused 各省 4,929 B。解锁仍为 73,013 B，父交易加花费为 181,857／181,865 B。两组的主栈峰值均为 63 项，备用栈为零，栈载荷峰值为 77,335 B。含启动时间的 CLI 单次采样为 208.92／169.54 毫秒。离线结果不能证明提速或节点接纳。

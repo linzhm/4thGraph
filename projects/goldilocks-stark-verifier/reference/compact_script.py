@@ -76,3 +76,33 @@ class FusedOpenings(ReuseRows):
     def check_query(self, index, header, opened, final, transcript, weights, forms):
         sums = tuple(OpeningSum(self, form) for form in forms)
         super().check_query(index, header, opened, final, transcript, weights, sums)
+
+
+class QueryProducts(FusedOpenings):
+    """Carry nonnegative query intermediates into extension products."""
+
+    def __init__(self, profile, source):
+        super().__init__(profile, source)
+        self._dividends = None
+
+    def check_query(self, index, header, opened, final, transcript, weights, forms):
+        # Leave the AIR, transcript challenges and shared weights outside this pass.
+        self._dividends = {}
+        try:
+            super().check_query(index, header, opened, final, transcript, weights, forms)
+        finally:
+            self._dividends = None
+
+    def mod(self, value):
+        reduced = super().mod(value)
+        if self._dividends is not None and type(value) is not int:
+            self._dividends[reduced] = value
+        return reduced
+
+    def mul(self, left, right):
+        # Only product inputs use the unreduced representatives. Script.mul
+        # still reduces both outputs for encoding, subtraction and equality.
+        if self._dividends is not None:
+            left = tuple(self._dividends.get(x, x) for x in left)
+            right = tuple(self._dividends.get(x, x) for x in right)
+        return super().mul(left, right)
