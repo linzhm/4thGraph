@@ -819,3 +819,43 @@ fee. The credits share the original delivery epoch. No actual confirmation
 height or calendar expiry is inferred. Wrong-name testing changes the round
 ID. Root ancestry, current spendability and dynamic prefix eligibility still
 need independent verification. This command accepts raw local fixtures only.
+
+### Repeated secondary bids under the v9 fixture (#378)
+
+[Receipt](offline-raises-five-v9.json) · [Forth](../forth/raises-nine.fth) ·
+[Deploy](../contract/direct-fixed/cases.raises-five-v9.json)
+
+Use the environment exports above. Both commands use public mock signers.
+The second reruns the CLI and checks the receipt and amounts independently.
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.raises-five-v9.json --sale-start 6400 --sale-buyout 12800 --sale-raises 6849 7278
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/check_raises_cli.py
+```
+
+Role 07 now carries the latest paid quote at offset 129. A raise spends
+that state and replaces only the bidder and quote. The fixture reserves
+the buyout price for BUYOUT and tests ordinary raises strictly below it.
+This collision convention is local to v9. The minimum is old + ceil(old/16).
+The five slots are fixed to the fixture root and four prefix payees.
+
+| Alternative or step | Prior bidder | Slot increments | Seller increment | Seller total |
+|---|---:|---|---:|---:|
+| BID 6,400 | 0 | 100 each | 5,900 | 5,900 |
+| BID 6,849 | 6,400 | 8, 7, 7, 7, 7 | 413 | 6,313 |
+| BUYOUT here at 12,800 | 6,849 | 92, 93, 93, 93, 93 | 5,487 | 11,800 |
+| Continue instead to BID 7,278 | 6,849 | 6, 7, 7, 7, 7 | 395 | 6,708 |
+| SETTLE here | 0 | 0 | 0 | 6,708 |
+| Alternative BUYOUT at 12,800 | 7,278 | 86 each | 5,092 | 11,800 |
+
+Only the first BID pays 2,000 sat occupancy and adds 52,500 credits.
+Each spend has a separate synthetic miner fee of 5,000 sat. The Script
+rejects 6,799 and 7,277 with recalculated distributions and rejects
+redirected compensation, prefix or seller payments. A competing SETTLE
+can pass Script in isolation. The local spent-output view excludes a stale
+settlement, a second settlement with independent funding, and the losing
+branch in both terminal orders. The old absolute gate 124 is preserved.
+No rolling confirmation deadline, live unspent check, or dynamic prefix
+qualification is established. The CLI exercises the secondary Forth
+spends in the offline Script evaluator alongside the existing issuance
+and Lease WASM components.

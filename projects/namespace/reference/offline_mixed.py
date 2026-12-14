@@ -1,16 +1,16 @@
-"""One secondary BID, no escrow. Isolated v6/v7 money.yes vector only."""
+"""Secondary market fixture with direct payments and no escrow."""
 from dataclasses import replace
 from struct import pack
 
 from namespace_project._fixture import _key
-from namespace_project.buyout import terms, lock, payment, spend
+from namespace_project.buyout import terms, lock, payment, spend, prepare_raise, raise_outputs
 from namespace_project.direct_fixed_bid import script, tx
 from namespace_project.direct_fixed_lease import lease_state
 from offline_buyout import fixture_spend
 from offline_five import verify_input, vm
 
 
-def exercise_mixed(policy, lease, start, price, live, advance, *, market=False):
+def exercise_mixed(policy, lease, start, price, live, advance, *, market=False, raises=None):
     seller, leader, buyer = _key(1), _key(3), _key(2)
     original = lease.outputs[0]
     old = lease_state(policy, original)
@@ -18,13 +18,14 @@ def exercise_mixed(policy, lease, start, price, live, advance, *, market=False):
     if price < start + (start + 15) // 16:
         raise ValueError("demo requires room for a qualifying raise")
     payees = policy.prefix_payees[:5]
-    topups = tuple(b - a for a, b in zip(first.shares, final.shares, strict=True))
-    residual = price - start - sum(topups)
+    raises = tuple(raises or ())
+    if any(not start < quote < price for quote in raises):
+        raise ValueError("fixture requires secondary bids below buyout and above start")
     initial_view = live.copy()
     fee = 5000
     gate = 124  # absolute fixture gate, assuming first BID at 120
     funding = tx.Transaction((tx.Input(b"M"*32, 0),), tuple(tx.Output(n+fee, b"\x51")
-                             for n in (0, start+2000, price, price+2000, 0)))
+                             for n in (0, start+2000, price, price+2000, 0, *raises)))
     live.update((funding.txid_wire(), i) for i in range(len(funding.outputs)))
     state = original.script[2:131]
     tail = pack("<QI", start, gate)
@@ -53,31 +54,16 @@ def exercise_mixed(policy, lease, start, price, live, advance, *, market=False):
     bid = fixture_spend(policy, listing, spend(listing, funding, 1, initial(high, first), fee), leader, b"\x01")
     advance(live, bid)
 
-    def conflict(other):
+    def conflict(other, view=live):
         try:
-            advance(live.copy(), other)
+            advance(view.copy(), other)
         except ValueError as exc:
-            if str(exc) == "missing or spent fixture input" and (funding.txid_wire(), other.inputs[1].vout) in live:
+            if str(exc) == "missing or spent fixture input" and (funding.txid_wire(), other.inputs[1].vout) in view:
                 return
             raise
         raise ValueError("spent fixture outpoint reused")
 
     conflict(direct)
-    # Alternative SETTLE shares the latest outpoint with BUYOUT.
-    settle = spend(bid, funding, 4, [lock(policy, original, delivered(leader))], fee)
-    settle = replace(settle, locktime=gate-1, inputs=(replace(settle.inputs[0], sequence=0xfffffffe), settle.inputs[1]))
-    image = tx.preimage_forkid(settle, 0, original.value, policy.lease_code, 0x41)
-    proof = script.push(settle.inputs[1].outpoint()) + script.push(b"") + script.push(image)
-    verify_input(settle, bid.outputs[0], policy.lease_code, proof)
-    advance(live.copy(), settle)
-
-    outputs = [lock(policy, original, delivered(buyer)), payment(start, leader[2]), *shares(topups)]
-    if residual:
-        outputs.append(payment(residual, old.owner if market else leader[2]))
-    purchase = spend(bid, funding, 2, outputs, fee)
-    taken = fixture_spend(policy, bid, purchase, buyer)
-    advance(live, taken)
-    conflict(settle)
 
     def reject(parent, candidate, actor, fields=b""):
         try:
@@ -88,39 +74,132 @@ def exercise_mixed(policy, lease, start, price, live, advance, *, market=False):
             raise
         raise ValueError("invalid mixed outputs accepted")
 
+    def settlement(parent, winner, funds=funding, index=4):
+        candidate = spend(parent, funds, index, [lock(policy, original, delivered(winner))], fee)
+        inputs = replace(candidate.inputs[0], sequence=0xfffffffe), candidate.inputs[1]
+        candidate = replace(candidate, locktime=gate-1, inputs=inputs)
+        image = tx.preimage_forkid(candidate, 0, original.value, policy.lease_code, 0x41)
+        proof = script.push(inputs[1].outpoint()) + script.push(b"") + script.push(image)
+        verify_input(candidate, parent.outputs[0], policy.lease_code, proof)
+        return candidate.with_script(0, proof)
+
+    def take(parent, winner, paid):
+        topups = tuple(b-a for a, b in zip(paid.shares, final.shares, strict=True))
+        residual = final.net-paid.net
+        outputs = [lock(policy, original, delivered(buyer)), payment(paid.price, winner[2]), *shares(topups)]
+        if residual:
+            outputs.append(payment(residual, old.owner if market else winner[2]))
+        purchase = spend(parent, funding, 2, outputs, fee)
+        return fixture_spend(policy, parent, purchase, buyer), purchase, outputs, topups, residual
+
+    first_bid = bid
+    paid = first
+    rounds = []
+    for i, quote in enumerate(raises):
+        bidder = _key(4+i)
+        candidate, fields = prepare_raise(policy, lease, bid, bidder[2], quote, funding, 5+i, fee)
+        target = terms(policy, old, quote)
+        minimum = paid.price + (paid.price+15)//16
+        current = bid.outputs[0].script[2:163]
+        low = terms(policy, old, minimum-1)
+        bad = raise_outputs(policy, original, current, bidder[2], paid, low)
+        try:
+            fixture_spend(policy, bid, replace(candidate, outputs=tuple(bad)), bidder, b"\x01"+pack("<Q", low.price))
+        except vm.ScriptError as exc:
+            if "VERIFY" not in str(exc):
+                raise
+        else:
+            raise ValueError("accepted a subminimum BID")
+        corrupt = list(candidate.outputs)
+        corrupt[1] = payment(paid.price, buyer[2])
+        reject(bid, replace(candidate, outputs=tuple(corrupt)), bidder, fields)
+        if len(candidate.outputs) > 3:
+            corrupt = list(candidate.outputs)
+            corrupt[2] = payment(corrupt[2].value, leader[2])
+            reject(bid, replace(candidate, outputs=tuple(corrupt)), bidder, fields)
+        corrupt = list(candidate.outputs)
+        corrupt[-1] = payment(corrupt[-1].value, leader[2])
+        reject(bid, replace(candidate, outputs=tuple(corrupt)), bidder, fields)
+        previous = bid
+        bid = fixture_spend(policy, previous, candidate, bidder, fields)
+        stale = settlement(previous, leader)
+        if i:
+            early, _, _, early_topups, early_residual = take(previous, leader, paid)
+            advance(live.copy(), early)
+            rounds[-1]["alternative_buyout"] = dict(txid=early.txid(), compensation=paid.price,
+                                                     topups=early_topups, seller_increment=early_residual)
+        advance(live, bid)
+        conflict(stale)
+        if i:
+            conflict(early)
+        deltas = [b-a for a, b in zip(paid.shares, target.shares, strict=True)]
+        if (paid.price + sum(deltas) + target.net-paid.net != quote or
+                bid.outputs[0].script[87:91] != pack("<I", first.credits)):
+            raise ValueError("unbalanced secondary BID or repeated extension")
+        rounds.append(dict(previous=previous.txid(), txid=bid.txid(), quote=quote, minimum=minimum,
+                           compensation=paid.price, topups=deltas, seller_increment=target.net-paid.net,
+                           seller_total=target.net, leader=bidder[2].hex(), occupancy=0, credits=first.credits,
+                           subminimum_rejected=True, redirected_payment_rejected=True, stale_settle_conflict=True))
+        paid, leader = target, bidder
+    # Both terminal spends are valid on the same pre-spend fixture view.
+    settle = settlement(bid, leader)
+    settled_view = live.copy()
+    advance(settled_view, settle)
+    taken, purchase, outputs, topups, residual = take(bid, leader, paid)
+    advance(live, taken)
+    conflict(settle)
+
     # A seller cannot manufacture a paid high state by shorting a slot.
-    unsigned_bid = bid.with_script(0, b"")
-    initial_short = list(bid.outputs)
+    unsigned_bid = first_bid.with_script(0, b"")
+    initial_short = list(first_bid.outputs)
     initial_short.pop(1)
     initial_short[5] = payment(first.net + first.shares[0], old.owner)
-    reject(listing, replace(unsigned_bid, outputs=tuple(initial_short)), leader, b"\x01")
+    reject(listing, replace(unsigned_bid, outputs=tuple(initial_short)), _key(3), b"\x01")
     # Re-sign the post-BID distribution against the original listing.
     reject(listing, spend(listing, funding, 2, outputs, fee), buyer)
-    doubled = replace(purchase, outputs=(*outputs, payment(start, leader[2])))
+    doubled = replace(purchase, outputs=(*outputs, payment(paid.price, leader[2])))
     reject(bid, doubled, buyer)
     # Keep total constant: redirect one share to the compensated leader.
     if sum(topups):
         short = outputs.copy()
         missing = short.pop(2)
-        short[1] = payment(start + missing.value, leader[2])
+        short[1] = payment(paid.price + missing.value, leader[2])
         reject(bid, replace(purchase, outputs=tuple(short)), buyer)
     reject(bid, replace(purchase, outputs=(*outputs, outputs[0])), buyer)
     reject(bid, replace(purchase, outputs=(lock(policy, original, delivered(leader)), *outputs[1:])), buyer)
     reject(bid, replace(purchase, outputs=(original, *outputs[1:])), buyer)
-    reject(listing, replace(bid.with_script(0, b""), outputs=bid.outputs[:-1]), leader, b"\x01")
+    reject(listing, replace(first_bid.with_script(0, b""), outputs=first_bid.outputs[:-1]), _key(3), b"\x01")
     extra = {}
+    if rounds:
+        conflict(taken, settled_view)
+        separate = tx.Transaction((tx.Input(b"D"*32, 0),), (tx.Output(fee, b"\x51"),))
+        duplicate = settlement(bid, leader, separate, 0)
+        settled_view.add((separate.txid_wire(), 0))
+        try:
+            advance(settled_view, duplicate)
+        except ValueError as exc:
+            if str(exc) != "missing or spent fixture input":
+                raise
+        else:
+            raise ValueError("duplicate normal settlement accepted")
+        winner = lease_state(policy, settle.outputs[0])
+        if winner.owner != leader[2] or winner.credits != first.credits or winner.round_id != old.round_id:
+            raise ValueError("wrong normal settlement")
+        extra.update(raises=rounds, normal_settle=settle.txid(), duplicate_settle_rejected=True, settle_owner=winner.owner.hex(),
+                     settle_credits=winner.credits, seller_at_settle=paid.net, shares_at_settle=paid.shares,
+                     buyout_after_settle_rejected=True, prefix_eligibility="fixed_fixture")
     if market:
-        if first.net + residual != final.net or residual <= 0:
+        if paid.net + residual != final.net or residual <= 0:
             raise ValueError("fixture requires a positive seller top-up")
         reject(bid, replace(purchase, outputs=(*outputs[:-1], payment(residual, leader[2]))), buyer)
-        altered = replace(unsigned_bid, outputs=(lock(policy, original, high[:-20] + leader[2]), *bid.outputs[1:]))
-        reject(listing, altered, leader, b"\x01")
+        altered = replace(unsigned_bid, outputs=(lock(policy, original, high[:-20] + _key(3)[2]), *first_bid.outputs[1:]))
+        reject(listing, altered, _key(3), b"\x01")
         extra.update(seller_topup=residual, seller_total=final.net, leader_reward_rejected=True,
                      changed_seller_rejected=True,
                      cancel_only=check_cancel(policy, lease, price, initial_view, advance, listing, bid))
-    return taken, buyer[1], dict(source=[lease.txid(), 0], listing=listing.txid(), first_bid=bid.txid(),
+    return taken, buyer[1], dict(source=[lease.txid(), 0], listing=listing.txid(), first_bid=first_bid.txid(),
         spent_high=[bid.txid(), 0], delivery=taken.txid(), start_sats=start, price_sats=price,
-        seller_at_bid=first.net, shares_at_bid=first.shares, topups=topups, compensation=start,
+        seller_at_bid=first.net, shares_at_bid=first.shares, topups=topups, compensation=paid.price,
         reward=0 if market else residual, **extra, occupancy_at_bid=2000, occupancy_at_buyout=0, fee_per_step=fee,
         credits_before=old.credits, credits_after=lease_state(policy, taken.outputs[0]).credits,
         origin=old.round_id.hex(), buyer=buyer[2].hex(), seller=old.owner.hex(), fixture_signatures_only=True,

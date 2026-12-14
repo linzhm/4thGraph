@@ -96,3 +96,34 @@ def prepare_cancel(policy, lease, listing, funding, index, fee):
     if tx.Input(funding.txid_wire(), index).outpoint() in (i.outpoint() for i in listing.inputs):
         raise ValueError("listing already consumed the funding input")
     return spend(listing, funding, index, [lease.outputs[0]], fee)
+
+
+def raise_outputs(policy, original, high, bidder, paid, target):
+    """Same role 07, replacing only the leader and the paid quote."""
+    seller = lease_state(policy, original).owner
+    successor = high[:33] + bidder + high[53:129] + pack("<Q", target.price) + high[137:]
+    outputs = [lock(policy, original, successor), payment(paid.price, high[33:53])]
+    for key, before, after in zip(policy.prefix_payees[:5], paid.shares, target.shares, strict=True):
+        if after > before:
+            outputs.append(payment(after-before, key))
+    if target.net > paid.net:
+        outputs.append(payment(target.net-paid.net, seller))
+    return outputs
+
+
+def prepare_raise(policy, lease, current, bidder, quote, funding, index, fee):
+    """Unsigned v9 candidate. Caller checks origin and unspentness independently."""
+    original = lease.outputs[0]
+    old = lease_state(policy, original)
+    high = current.outputs[0].script[2:163]
+    if (len(high) != 161 or high[:33] != b"\x07" + old.round_id or high[141:] != old.owner
+            or high[53:85] != old.zone or high[97:129] != original.script[99:131]
+            or current.outputs[0] != lock(policy, original, high)):
+        raise ValueError("expected the current matching mixed high state")
+    paid = terms(policy, old, int.from_bytes(high[129:137], "little"))
+    target = terms(policy, old, quote)
+    if (len(bidder) != 20 or bidder == high[33:53] or int.from_bytes(high[85:89], "little") != paid.credits
+            or quote < paid.price + (paid.price+15)//16 or quote >= int.from_bytes(high[89:97], "little")):
+        raise ValueError("invalid secondary raise")
+    outputs = raise_outputs(policy, original, high, bidder, paid, target)
+    return spend(current, funding, index, outputs, fee), b"\x01" + pack("<Q", quote)

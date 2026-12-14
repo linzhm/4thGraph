@@ -67,7 +67,7 @@ def register(policy, sponsor, live, anchor, label, five):
 
 
 def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=False, series_rounds=None,
-        opening_sats=None, sale_start=None, sale_buyout=None):
+        opening_sats=None, sale_start=None, sale_buyout=None, sale_raises=None):
     require(name in ("mo.yes", "money.yes"), "unknown fixture")
     label, relative = direct_query(name[:-4], "A")
     demo = name == "money.yes"
@@ -77,7 +77,9 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
     profile = cases or json.loads((PROJECT / "contract/direct-fixed/cases.json").read_bytes())
-    transfer = profile.get("deploy_version") == 8
+    repeated = profile.get("deploy_version") == 9
+    require(repeated == bool(sale_raises), "only v9 requires --sale-raises")
+    transfer = profile.get("deploy_version") == 8 or repeated
     market = profile.get("deploy_version") == 7 or transfer
     mixed = profile.get("deploy_version") == 6 or market
     buyout_only = profile.get("deploy_version") == 5 or mixed
@@ -85,7 +87,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         require(sale_start is not None and sale_buyout is not None, "mixed listing requires both prices")
     elif buyout_only:
         require(sale_buyout is not None and sale_start is None, "v5 requires buyout only")
-    auction_only = profile.get("deploy_version") in (3, 4, 5, 6, 7, 8)
+    auction_only = profile.get("deploy_version") in (3, 4, 5, 6, 7, 8, 9)
     five = profile.get("deploy_version") == 2 or auction_only
     require(not five or demo, "five-character demo required")
     policy = compile_profile(profile)
@@ -235,7 +237,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     if buyout_only:
         if mixed:
             from offline_mixed import exercise_mixed
-            purchased, controller, sale = exercise_mixed(policy, lease, sale_start, sale_buyout, live, advance, market=market)
+            purchased, controller, sale = exercise_mixed(policy, lease, sale_start, sale_buyout, live, advance, market=market, raises=sale_raises)
         else:
             from offline_buyout import exercise_buyout
             funding, listing, purchased, controller, sale = exercise_buyout(policy, lease, sale_buyout)
@@ -360,6 +362,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, epilog="Direct: transfer (v8). Path: path-init, path-expand, path-query. Independent v5/v7 actions: list, pack, query, buyout, cancel (v7 only) (use ACTION --help)")
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
+    parser.add_argument("--sale-raises", nargs="+", type=int, help="v9 secondary quotes after first BID")
     parser.add_argument("--sale-start", type=int, help="v4 preview or v6 first bid in satoshis")
     parser.add_argument("--sale-buyout", type=int, help="v4 preview or v5/v6/v7/v8 fixture buyout in satoshis")
     parser.add_argument("--opening-sats", type=int, help="v4 first bid in satoshis")
