@@ -105,3 +105,34 @@ Keep `incremental-pair-prevouts`, output-vector checks and `pels-bind-digest`.
 Any changed auction code changes the pinned policy and graph. Rebuild the
 OPEN proof and both bids for that new graph. This candidate has no such
 on-chain verifier. Host verification and native replay are separate verdicts.
+
+### Compare the V8 recursion globals before SETTLE
+
+Reuse the signed graph and proved BID directory above. No new proof is needed.
+Run both commands in order from the repository root, stopping on error.
+
+```sh
+YNS_HISTORY="$PWD/$d" cargo +1.94.1 test --locked -j1 \
+  --manifest-path projects/namespace/resolver/fourthgraph/lineage_snark/recursive_bid/Cargo.toml \
+  --test settle_globals -- --ignored &&
+PYTHONPATH=src:.:projects/namespace/reference uv run --no-project --python 3.14 \
+  --with 'tx-engine @ git+https://github.com/linzhm/chain-gang.git@a984c80ccdf40d7c33a3323725d22dec6f1c261f' \
+  --with cryptography==50.0.0 --with ecdsa==0.19.2 \
+  python projects/namespace/reference/check_settle_globals.py workspace/native-history.json "$d"
+```
+
+Rust verifies the typed receipt on the host and exports the first 32 seal
+words as a test oracle. Empty receipt bytes fail decoding. Changing the last
+seal word leaves those public words intact but fails host verification.
+
+The 850-byte Forth fragment computes the expected 128 bytes from the runtime
+journal and pinned V8 image. Both roles preserve the actual ALL preimage and
+locking state and match the oracle. An empty journal, previous BID txid and
+previous bidder in the winner field fail. Changing root or name changes the
+expected claim. The fragment does not independently authorize either field.
+
+Never install this fragment as a lock. Its output is data. The missing Script
+verifier must authenticate those exact public words within the full seal and
+enforce the approved issuance context before native settlement. The oracle
+file must never be supplied as proof. Neither a missing proof nor a valid
+proof has been tested inside a combined SETTLE spend.
