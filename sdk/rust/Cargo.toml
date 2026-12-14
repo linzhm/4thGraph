@@ -7,11 +7,17 @@ edition = "2021"
 default = ["wallet-client"]
 wallet-client = []
 project-contract = []
+foundry-client = []
 
 [[test]]
 name = "wallet"
 path = "tests/wallet.rs"
 required-features = ["wallet-client"]
+
+[[test]]
+name = "foundry"
+path = "tests/foundry.rs"
+required-features = ["foundry-client"]
 
 [dependencies]
 hex = "0.4"
