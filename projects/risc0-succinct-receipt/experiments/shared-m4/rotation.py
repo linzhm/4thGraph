@@ -87,6 +87,40 @@ def native_replay(fixture, path, expectation):
     return receipt, elapsed
 
 
+def replay_lock(fixture, directory, name, variant, lock, unlocks, historical):
+    rows = {}
+    peaks = timing = None
+    parent, candidate = synthetic_spend(lock, max_unlock_bytes=max(len(witness) for _, witness, _ in unlocks))
+    for label, unlock, verdict in unlocks:
+        if digest(unlock) != historical["cases"][f"{name}-{label}"]["unlock_sha256"]:
+            raise ValueError(f"historical witness changed for {name}/{label}")
+        if local_accepts(lock, unlock) != (verdict == "accepted"):
+            raise ValueError(f"local verdict differs for {name}/{variant}/{label}")
+        spend = candidate.with_script(0, unlock)
+        body = replay_request(parent, spend)
+        path = directory / f"{name}-{variant}-{label}.json"
+        path.write_text(json.dumps(body, indent=2) + "\n")
+        expected = {
+            "schema": "4thgraph.spend-validation/1", "status": verdict, "txid": spend.txid(),
+            "scope": "input-scripts-at-supplied-heights", "parent_txids": [parent.txid()],
+            "engine": {"name": "chain-gang", "version": "0.14.0", "commit": ENGINE_COMMIT},
+            **{key: body[key] for key in ("utxo_heights", "spend_height", "activation_height")},
+        }
+        receipt, _ = native_replay(fixture, path, expected)
+        parent_bytes, spend_bytes = len(parent.serialize()), len(spend.serialize())
+        rows[f"{name}/{variant}/{label}"] = {
+            "local_script": verdict, "chain_gang": receipt["status"], "request_sha256": digest(path.read_bytes()),
+            "unlock_sha256": digest(unlock), "unlock_bytes": len(unlock), "parent_bytes": parent_bytes,
+            "spend_bytes": spend_bytes, "parent_plus_spend_bytes": parent_bytes + spend_bytes,
+        }
+        if verdict == "accepted":
+            peaks = stack_profile(lock, unlock)
+            if "unavailable" in peaks:
+                raise ValueError(f"stack profile unavailable for {name}/{variant}")
+            timing = (lock, unlock, path, expected)
+    return rows, peaks, timing
+
+
 def replay(source, fixture, directory, image_id, cases, previous, historical):
     builder = compiler(source, image_id, b"")
     base_perm = builder.emit("measured-permutation", 7)
@@ -102,38 +136,12 @@ def replay(source, fixture, directory, image_id, cases, previous, historical):
             unlocks = [(label, push(expected) + push(journal) + push(payload), verdict)
                        for label, journal, payload, expected, verdict in controls(case, other)
                        if variant == "rotated" or verdict == "accepted"]
-            parent, candidate = synthetic_spend(lock, max_unlock_bytes=max(len(witness) for _, witness, _ in unlocks))
-            for label, unlock, verdict in unlocks:
-                if digest(unlock) != historical["cases"][f"{name}-{label}"]["unlock_sha256"]:
-                    raise ValueError(f"historical witness changed for {name}/{label}")
-                if local_accepts(lock, unlock) != (verdict == "accepted"):
-                    raise ValueError(f"local verdict differs for {name}/{variant}/{label}")
-                spend = candidate.with_script(0, unlock)
-                body = replay_request(parent, spend)
-                path = directory / f"{name}-{variant}-{label}.json"
-                path.write_text(json.dumps(body, indent=2) + "\n")
-                expected = {
-                    "schema": "4thgraph.spend-validation/1", "status": verdict, "txid": spend.txid(),
-                    "scope": "input-scripts-at-supplied-heights",
-                    "parent_txids": [parent.txid()],
-                    "engine": {"name": "chain-gang", "version": "0.14.0", "commit": ENGINE_COMMIT},
-                    **{key: body[key] for key in ("utxo_heights", "spend_height", "activation_height")},
-                }
-                receipt, _ = native_replay(fixture, path, expected)
-                parent_bytes, spend_bytes = len(parent.serialize()), len(spend.serialize())
-                rows[f"{name}/{variant}/{label}"] = {
-                    "local_script": verdict, "chain_gang": receipt["status"], "request_sha256": digest(path.read_bytes()),
-                    "unlock_sha256": digest(unlock), "unlock_bytes": len(unlock), "parent_bytes": parent_bytes,
-                    "spend_bytes": spend_bytes, "parent_plus_spend_bytes": parent_bytes + spend_bytes,
-                }
-                if verdict == "accepted":
-                    key = f"{name}/{variant}"
-                    peaks = stack_profile(lock, unlock)
-                    if "unavailable" in peaks:
-                        raise ValueError(f"stack profile unavailable for {key}")
-                    timing_inputs[key] = (lock, unlock, path, expected)
-                    locks[key] = {"lock_bytes": len(lock), "lock_sha256": digest(lock), "receipt_sha256": case["receipt_sha256"],
-                                  "stack_peaks": peaks, "baseline_sites": base_lock.count(base_perm)}
+            outcomes, peaks, timing = replay_lock(fixture, directory, name, variant, lock, unlocks, historical)
+            rows.update(outcomes)
+            key = f"{name}/{variant}"
+            timing_inputs[key] = timing
+            locks[key] = {"lock_bytes": len(lock), "lock_sha256": digest(lock), "receipt_sha256": case["receipt_sha256"],
+                          "stack_peaks": peaks, "baseline_sites": base_lock.count(base_perm)}
     return {"locks": locks, "cases": rows}, timing_inputs
 
 
@@ -154,13 +162,7 @@ def benchmarks(fixture, inputs):
             "medians": {key: {name: round(median(values), 3) for name, values in row.items()} for key, row in timings.items()}}
 
 
-def main():
-    parser = ArgumentParser(description=__doc__)
-    for name in ("host", "extractor", "fixture"):
-        parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    fixture = args.fixture.resolve()
+def fixture_engine(fixture):
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=fixture, text=True).strip()
     if head != FIXTURE_HEAD or subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=fixture):
         raise ValueError("requires the unchanged pinned fixture checkout")
@@ -169,6 +171,21 @@ def main():
     engine = chain_metadata()
     if engine != {"version": "0.14.0", "commit": ENGINE_COMMIT}:
         raise ValueError("requires the pinned Chain-gang 0.14.0 environment")
+    return engine
+
+
+def replay_arguments(description):
+    parser = ArgumentParser(description=description)
+    for name in ("host", "extractor", "fixture"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--check", action="store_true")
+    return parser.parse_args()
+
+
+def main():
+    args = replay_arguments(__doc__)
+    fixture = args.fixture.resolve()
+    engine = fixture_engine(fixture)
     previous = json.loads((HERE / "measurements.json").read_text())
     historical = json.loads(archived("versions/v0.1.0/next-transcript-measurements.json"))
     statements = json.loads(archived("versions/v0.1.0/statements.json"))
@@ -179,7 +196,7 @@ def main():
         matrix, vectors = verify_permutations(source, image_id, previous)
         cases = sdk_fixtures(directory, args.host.resolve(), args.extractor.resolve(), statements, historical)
         report, timing_inputs = replay(source, fixture, directory, image_id, cases, previous, historical)
-        result = {"baseline": BASELINE, "engine": engine, "fixture": head, "engine_lock_sha256": ENGINE_LOCK,
+        result = {"baseline": BASELINE, "engine": engine, "fixture": FIXTURE_HEAD, "engine_lock_sha256": ENGINE_LOCK,
                   "scope": previous["scope"], "vectors_per_pair": vectors, "matrix": matrix, **report,
                   "node_admission": "not-run"}
         if args.check:

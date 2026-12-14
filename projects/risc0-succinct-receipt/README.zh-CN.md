@@ -14,6 +14,7 @@
 | --- | --- |
 | `check-shared-m4-accum-samples` | 使用组合优化复放固定的递归控制与累加器 transcript。 |
 | `check-rotated-m4-accum-samples` | 在 Poseidon2 局部轮保持通道顺序，复放同一 transcript。 |
+| `check-compact-accum-samples` | 用有界的分组归约及外部线性层栈复用复放累加器 transcript。 |
 
 ## 算法与执行
 

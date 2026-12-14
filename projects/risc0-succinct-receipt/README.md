@@ -14,6 +14,7 @@ Compare equivalent Poseidon2 lowerings for an unreleased BSV Script transcript s
 | --- | --- |
 | `check-shared-m4-accum-samples` | Replay the pinned recursion control and accumulator transcript with the combined lowering. |
 | `check-rotated-m4-accum-samples` | Replay the same transcript while retaining lane order across Poseidon2 partial rounds. |
+| `check-compact-accum-samples` | Replay the accumulator transcript with bounded periodic reductions and external-layer stack reuse. |
 
 ## Algorithm and execution
 

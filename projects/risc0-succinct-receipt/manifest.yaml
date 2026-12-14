@@ -15,6 +15,10 @@ entry_points:
     description:
       en: Replay the same transcript while retaining lane order across Poseidon2 partial rounds.
       zh-CN: 在 Poseidon2 局部轮保持通道顺序，复放同一 transcript。
+  - name: check-compact-accum-samples
+    description:
+      en: Replay the accumulator transcript with bounded periodic reductions and external-layer stack reuse.
+      zh-CN: 用有界的分组归约及外部线性层栈复用复放累加器 transcript。
 sections:
   algorithm:
     en:
