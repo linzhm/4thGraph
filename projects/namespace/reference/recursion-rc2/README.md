@@ -123,7 +123,46 @@ unconditional failure even for the real file. Its SHA256 is
 4278352864a269a56d4fe05b6e9f010c9064245b8ccbdafb7bc04c8fb8900016.
 
 The installed fixed SHA256 STARK project lacks this seven-table D2
-profile. Still required in Script are verifier-owned AIR and preprocessing
-identity, Poseidon2 transcript replay, quotient and lookup identities at
-the sampled points, PCS authentication and FRI folds through the final
-polynomial. Never use proof-supplied common data as the trust anchor.
+profile.
+
+### Native transcript through zeta
+
+From projects/namespace with the archived outer file and pinned engine run
+
+```sh
+PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 --with-requirements ../../tools/requirements-chronicle.txt python reference/check_rc2_transcript.py
+```
+
+The compiler pins transcript.json by SHA256. Its BatchShape domain, seven
+degrees and preprocessing cap come from the compiled verifier for the
+program above. The cap commits to the prepared columns. This identifies
+the fixed build locally but does not evaluate its AIR constraints. The
+proof cannot select a different profile. For an optional independent
+comparison from this directory with all three archived binaries in target,
+use a fresh temporary workspace. The observer uses cached transitive
+dependencies directly and exits before host verification.
+
+```sh
+work=$(mktemp -d)
+python3 prepare.py target/rec.tar.gz "$work/run"
+python3 export_transcript.py "$work/run"
+export V11_STEP_PROOF="$PWD/target/v11-fixed.bin" RUSTUP_TOOLCHAIN=1.95
+cargo test --offline --release --manifest-path "$work/run/outer/Cargo.toml" 'proof::recursive::linked_circuit' -- --ignored --nocapture > "$work/observer.log"
+python3 export_transcript.py --check-log "$work/observer.log"
+```
+
+All 14 exported vectors matched. Script uses the seeded Goldilocks
+Poseidon2 permutation (width 8, rate 4, 4+22+4 rounds). It reads main,
+permutation and quotient commitments, 191 public words and 14 lookup
+terminal coordinates directly from the packet. Chain-gang matched all
+eight base coordinates of the two lookup challenges, alpha and zeta.
+The 1,046,070-byte comparison fragment has SHA256
+32e03d87b6ef2bf5b8b1da268a6e51723aa85d8f9efc4e3389efa2806f5dc6ab.
+Changing the NFT txid, any of the three caps, the compiled preprocessing
+cap or two opposing terminal values broke comparison with this fixture.
+Different valid proofs can also change the challenges. A change at opening
+offset 200 still passed this comparison. A verifier must use the challenges
+in AIR, quotient and lookup identities and authenticate openings via PCS
+and FRI through the final polynomial. compile_claim() therefore emits
+1,050,680 bytes ending in unconditional rejection, SHA256
+d842a730e78c19411984b0e19622e47796833adb5cff0a5a9e580736669cc34a.

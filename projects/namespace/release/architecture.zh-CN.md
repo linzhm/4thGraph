@@ -202,7 +202,7 @@ gzip -dc reference/fixtures/claim-v11/base.hex.gz | xxd -r -p | /usr/bin/time -l
 
 该候选已生成一份 1,154,161 字节的透明外层证明。它验证固定八笔发行历史与一次授权转让的组合。验证关系由本地固定模板和编译代码重建。仍依赖已认可的合成历史和 Q=G，未覆盖通用持有人、任意层数的 STEP、实时可花费性或原生 CLAIM。下文保留 0.5.3 的独立基准。
 
-[原生 CLAIM 诊断](../reference/recursion-rc2/README.md#native-claim-boundary) 在 Chain-gang 的独立 Script 上下文中解析真实外层文件，逐字节绑定签名前像中的 NFT 出点和交割后不变的 Lease，并检查七表查表终值的两个坐标和。相反方向修改两个终值仍能通过求和。缺少原生可信预处理绑定、Poseidon2 挑战回放、AIR 恒等式、PCS 和 FRI 验证，故候选入口始终拒绝。原有 v11 交易不包含此片段。
+[原生 CLAIM 诊断](../reference/recursion-rc2/README.md#native-claim-boundary) 在 Chain-gang 的独立 Script 上下文中解析真实外层文件，逐字节绑定签名前像中的 NFT 出点和交割后不变的 Lease，并检查七表查表终值的两个坐标和。相反方向修改两个终值仍能通过求和。固定版本从可信验证器取得域分隔参数和预处理承诺。原生 Poseidon2 回放至 zeta，与存档挑战比对可发现上述抵消修改，但改动开口仍可能通过。尚缺 AIR、查表和商多项式恒等式及 PCS/FRI 开口验证，故候选入口始终拒绝。原有 v11 交易不包含此片段。
 
 #### 固定归档 BASE 与 TRANSFER 双证明复验
 
