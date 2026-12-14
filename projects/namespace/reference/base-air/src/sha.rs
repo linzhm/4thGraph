@@ -222,6 +222,50 @@ impl Block {
     }
 }
 struct Compression;
+// Exact archive specialization. Supply all previously free bytes (including
+// unlocking scripts and payout scripts) from verifier-owned preprocessing.
+// This binds a vetted history, it does not execute arbitrary Script.
+#[cfg(test)]
+pub(crate) struct Archived;
+#[cfg(test)]
+impl BaseAir<F> for Archived {
+    fn width(&self) -> usize {
+        WIDTH
+    }
+    fn num_public_values(&self) -> usize {
+        191
+    }
+    fn preprocessed_trace(&self) -> Option<p3_matrix::dense::RowMajorMatrix<F>> {
+        let mut rules = framing();
+        for (rule, byte) in rules.iter_mut().zip(base_archive()) {
+            assert_eq!(*rule.get_or_insert(byte), byte);
+        }
+        Some(p3_matrix::dense::RowMajorMatrix::new(
+            schedule()
+                .into_iter()
+                .flat_map(|v| v.fixed(&rules))
+                .collect(),
+            FIXED,
+        ))
+    }
+}
+#[cfg(test)]
+impl<B: AirBuilder<F = F>> Air<B> for Archived {
+    fn eval(&self, b: &mut B) {
+        Compression.eval(b)
+    }
+}
+#[cfg(test)]
+pub(crate) fn archived_trace() -> p3_matrix::dense::RowMajorMatrix<F> {
+    let mut values = Vec::with_capacity(WIDTH * HEIGHT);
+    assert_eq!(
+        replay(&base_archive(), CHECKPOINT, false, |r| values
+            .extend_from_slice(r)),
+        0
+    );
+    assert_eq!(values.len(), WIDTH * HEIGHT);
+    p3_matrix::dense::RowMajorMatrix::new(values, WIDTH)
+}
 impl BaseAir<F> for Compression {
     fn width(&self) -> usize {
         WIDTH
@@ -341,6 +385,9 @@ fn check(i: usize, fixed: &[[F; FIXED]], a: &[F], b: &[F], public: &[F]) -> usiz
     builder.failures().len()
 }
 pub fn evaluate(raw: &[u8], statement: &[u8], controls: bool) -> usize {
+    replay(raw, statement, controls, |_| {})
+}
+fn replay(raw: &[u8], statement: &[u8], controls: bool, mut collect: impl FnMut(&[F])) -> usize {
     let public = statement
         .iter()
         .copied()
@@ -380,6 +427,7 @@ pub fn evaluate(raw: &[u8], statement: &[u8], controls: bool) -> usize {
         current.extend(prev.map(F::from_u8));
         current.extend(raw[auction..auction + 136].iter().copied().map(F::from_u8));
         assert_eq!(current.len(), WIDTH);
+        collect(&current);
         if fixed[i][0] == F::ONE {
             if block.len != OUTPUT {
                 for (dst, x) in (if block.second { &mut prev } else { &mut first })

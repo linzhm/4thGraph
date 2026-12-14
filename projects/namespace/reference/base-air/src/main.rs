@@ -15,7 +15,7 @@ const NAME: &[u8] = b"money.";
 // Compile fixed framing and immutable script bodies into verifier preprocessing.
 // Never take these constants from the supplied witness. This specializes the
 // previous path/Free tail equalities to the archived v11 code version.
-fn framing() -> Vec<Option<u8>> {
+fn base_archive() -> Vec<u8> {
     let mut hex = String::new();
     flate2::read::GzDecoder::new(&include_bytes!("../../fixtures/claim-v11/base.hex.gz")[..])
         .read_to_string(&mut hex)
@@ -28,6 +28,10 @@ fn framing() -> Vec<Option<u8>> {
         .map(|v| u8::from_str_radix(std::str::from_utf8(v).unwrap(), 16).unwrap())
         .collect::<Vec<_>>();
     assert_eq!(archive.len(), LENGTHS.iter().sum::<usize>());
+    archive
+}
+fn framing() -> Vec<Option<u8>> {
+    let archive = base_archive();
     let open = LENGTHS[..6].iter().sum::<usize>();
     let code = &archive[open + 65832 + 139..open + 65832 + 65560];
     let mut rules = vec![None; archive.len()];

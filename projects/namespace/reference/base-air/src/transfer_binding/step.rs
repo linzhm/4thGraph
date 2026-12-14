@@ -15,7 +15,8 @@ const PRIOR: &[u8; 191] = include_bytes!("../../../fixtures/claim-v11/settle.bin
 const ENDPOINT: &[u8; 191] = include_bytes!("../../../fixtures/claim-v11/endpoint.bin");
 const ROWS: usize = 2048;
 const LEASE_ROW: usize = ENDS[2] + 2;
-const PP: usize = FIX + 4 + 5 + 256;
+const INPUT: usize = PICK + 256;
+const PP: usize = INPUT + 2;
 const WORD: usize = 528;
 const QUOT: usize = 261;
 const CB: usize = 25;
@@ -86,6 +87,9 @@ fn profile() {
 fn schedule() -> Vec<[F; PP]> {
     profile();
     let mut result = vec![[F::ZERO; PP]; ROWS];
+    // First raw transaction block and second ForkID block (offset 68).
+    result[super::TX / 64][INPUT] = F::ONE;
+    result[super::IMAGE / 64 + 1][INPUT + 1] = F::ONE;
     for (i, row) in fixed().iter().enumerate() {
         result[i][..FIX].copy_from_slice(row);
     }
@@ -455,7 +459,7 @@ impl BaseAir<F> for Step {
         W + 1
     }
     fn num_public_values(&self) -> usize {
-        191
+        382
     }
     fn preprocessed_trace(&self) -> Option<p3_matrix::dense::RowMajorMatrix<F>> {
         Some(p3_matrix::dense::RowMajorMatrix::new(
@@ -473,7 +477,17 @@ impl<T: AirBuilder<F = F>> Air<T> for Step {
         let row = main.current_slice();
         let next = main.next_slice();
         let fixed = b.preprocessed().current_slice().to_vec();
-        let public = b.public_values().to_vec();
+        let pair = b.public_values().to_vec();
+        let (public, prior) = pair.split_at(191);
+        // Explicit join to the archived BASE, including state and term.
+        for (v, byte) in prior.iter().zip(PRIOR) {
+            b.when_first_row().assert_eq(*v, T::Expr::from_u8(*byte));
+        }
+        for j in 0..36 {
+            b.when(fixed[INPUT]).assert_eq(row[5 + j], prior[115 + j]);
+            b.when(fixed[INPUT + 1])
+                .assert_eq(row[4 + j], prior[115 + j]);
+        }
         let reg = &row[sha::CORE..sha::CORE + WIDTH];
         hash_gates(b, row, next, &fixed, reg);
         for j in 0..WIDTH {
@@ -547,7 +561,7 @@ fn replay(raw: &[u8], endpoint: &[u8; 191], fault: Fault, mut collect: impl FnMu
     data.extend((15232u64 * 8).to_be_bytes());
     data.resize(ROWS * 64, 0);
     let v = bridge(raw).0;
-    let public = endpoint.map(F::from_u8);
+    let public = pair_values(endpoint, PRIOR);
     let mut acc = seed();
     let mut r = negative_r(&v);
     match fault {
@@ -732,3 +746,12 @@ fn signed_transfer() {
 
 #[path = "proof.rs"]
 mod proof;
+
+fn pair_values(endpoint: &[u8; 191], prior: &[u8; 191]) -> Vec<F> {
+    endpoint
+        .iter()
+        .chain(prior)
+        .copied()
+        .map(F::from_u8)
+        .collect()
+}

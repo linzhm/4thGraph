@@ -91,7 +91,7 @@ Namespace 不在链上维护一张汇总所有名称、报价和持有人的全�
 
 SETTLE 第 131,381 字节起（从零计）的 15,232 字节 TxOut 占 238 个数据块。每块夹在相邻两行交易压缩之间，逐字节约束前 11 和后 53 字节，另有一行填充。两路交错交换压缩状态。固定预处理从编入程序的归档读取 Path 与 Free/竞价的公共代码段，限定此版脚本，不能由见证指定。仍须在证明验证器中绑定该预处理及 AIR 身份。
 
-原九项结构反例、改前像沿用旧 txid、改输出重算 txid 仍用旧状态摘要均被拒。保持 SHA 见证而替换 NFT 持有人字节同时违反字节分解和竞价字段约束。本机 release 正例含局部检查 0.999 秒，全套 13.56 秒，峰值 RSS 28,475,392 字节。仅为流式调试求值，未出证。零 BID 历史独立于竞价测试。尚缺完整脚本、ECDSA 授权、资金来源及 STEP。目标是 BASE 认证交割，STEP 仅接上个认证终点和本次授权交易，原生 CLAIM 在域名 NFT 输入终验一次，解锁所选匹配分润并原样续出 NFT。保持 191 字节声明，不逐步重带前缀树。
+原九项结构反例、改前像沿用旧 txid、改输出重算 txid 仍用旧状态摘要均被拒。保持 SHA 见证而替换 NFT 持有人字节同时违反字节分解和竞价字段约束。本机 release 正例含局部检查 0.999 秒，全套 13.56 秒，峰值 RSS 28,475,392 字节。仅为流式调试求值，未出证。零 BID 历史独立于竞价测试。后续固定前驱 STEP 见下文双证明复验，仍缺完整脚本和资金来源验证。目标是 BASE 认证交割，STEP 仅接上个认证终点和本次授权交易，原生 CLAIM 在域名 NFT 输入终验一次，解锁所选匹配分润并原样续出 NFT。保持 191 字节声明，不逐步重带前缀树。
 
 ```sh
 # projects/namespace, macOS
@@ -196,7 +196,32 @@ gzip -dc reference/fixtures/claim-v11/base.hex.gz | xxd -r -p | /usr/bin/time -l
 * 延续步骤使用最后一笔 BASE 和 transfer 第 1 笔，包含持有人原始授权。endpoint.bin 标识 CLAIM 实际消费的 Lease，JSON 便于核读。
 * child 第 1–5 笔保留 moneygod. 支线，另存 deposit 与 claim。仅第一份分润来自 OPEN。funding 依次对应 base 第 2–8 笔、child 第 1–5 笔、转让和领取。根、赞助和注资的种子输入为合成边界，不具备链上前史。归档不证明当前可用、未过期或已收录。
 
-#### v11 TRANSFER 授权见证
+#### 固定归档 BASE 与 TRANSFER 双证明复验
+
+八笔 money. 发行历史从合成根经五次扩展、OPEN 到 SETTLE，无中间 BID。Archived 以验证方编译的原始归档补齐所有自由字节，包含解锁脚本和收款输出。SHA、解析、两条拍卖输入及唯一交割输出仍在 AIR 内约束。该证明依赖事先认可的特定历史，不能验证陌生脚本的执行、资金来源或确认高度。
+
+BASE 公开 191 字节 settle.bin。STEP 依次公开 endpoint.bin 和同一 settle.bin，各 191 字节。后者仍固定为合成公钥 Q=G 对应的前驱。421 列预处理中的两个新增选择器在第 242 和 728 行分别将交易输入 0 和 ForkID 前像的 36 字节出点绑定到该前驱的 [115,151) 字节。当前宿主分别验两份证明。下一个递归验证器须在内部验两份对应的 FRI、AIR 和预处理承诺，逐字节约束公共检查点相等，只公开最终 191 字节。离线缓存没有适配此配置的 Plonky3 递归验证器。原生 CLAIM 仍不可用。
+
+在 projects/namespace 运行。复验已有文件时跳过 generate。新生成须指定未占用路径。
+
+```sh
+export V11_STEP_PROOF="$PWD/reference/base-air/target/v11-linked.bin"
+pair_test() {
+  RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --offline --locked --release --manifest-path reference/base-air/Cargo.toml --bin namespace-v11-base-air "transfer_binding::gold::step::proof::$1" -- --ignored --test-threads=1 --nocapture
+}
+pair_test generate
+pair_test verify_pair
+```
+
+```text
+host-fri-pair-v2   SHA256
+profile             af82a14cf1350eb84dffe5abedad2e7a72e5988921556a68a4d3fa0bc0a163ff
+settle.bin          b84d1f39d13fafaaf4fe9557f79b12d9b303fa8ad9ba93aade0bcb27035b4f81
+v11-linked.base.bin be129b2f42af1b0a3affa58320c700936dfc4560bbeb94d64b2aa7b0170f4bdb
+v11-linked.bin      2d84f154278861506fff2197ed42298b538cfa3f0e8825b4c74f27abdaf320c1
+```
+
+#### bcfbee3a · v11 TRANSFER 授权见证
 
 [owner_step](../reference/claim_step.py) 接受受信根、已认证的 SETTLE 声明、实际父交易、已签 TRANSFER、资金父交易和固定策略。返回前后 191 字节声明、输入序号及出点、原始 ForkID 前像、公钥和 DER 签名。夹具仅固定前序声明，尚无 BASE 证明。步骤无需前缀树或未来 CLAIM。测试另核 CLAIM 输入与原样续出。
 

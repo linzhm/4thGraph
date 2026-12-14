@@ -24,7 +24,7 @@ type Ext = BinomialExtensionField<F, 2>;
 type Pcs = TwoAdicFriPcs<F, Radix2DitParallel<F>, Tree, ExtensionMmcs<F, Ext, Tree>>;
 type Config = StarkConfig<Pcs, Ext, DuplexChallenger<F, Perm, 8, 4>>;
 const LOG_ROWS: usize = 11;
-const TAG: &[u8] = b"4thGraph/Namespace/v11/TRANSFER/YNSLIN01/host-fri-v1";
+const TAG: &[u8] = b"4thGraph/Namespace/v11/TRANSFER/YNSLIN01/host-fri-pair-v2";
 
 fn sha256(data: &[u8]) -> [u8; 32] {
     Sha256.hash_iter(data.iter().copied())
@@ -37,6 +37,9 @@ fn identity() -> [u8; 32] {
     // revisions of the AIR, template, pinned prior or FRI parameters.
     let parts: &[&[u8]] = &[
         TAG,
+        include_bytes!("../main.rs"),
+        include_bytes!("mod.rs"),
+        include_bytes!("../../../fixtures/claim-v11/base.hex.gz"),
         PRIOR,
         include_bytes!("step.rs"),
         include_bytes!("gold.rs"),
@@ -67,7 +70,9 @@ fn config(domain: [u8; 32]) -> Config {
 fn path() -> PathBuf {
     std::env::var_os("V11_STEP_PROOF")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/v11-step.bin"))
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/v11-step-pair.bin")
+        })
 }
 fn verify_bytes(bytes: &[u8]) {
     let id = identity();
@@ -78,7 +83,7 @@ fn verify_bytes(bytes: &[u8]) {
     assert_eq!(proof.degree_bits, LOG_ROWS);
     assert_eq!(bincode::serialize(&proof).unwrap(), bytes);
     let check = |cfg: &Config, stmt: &[u8; 191], key| {
-        verify_with_preprocessed(cfg, &Step, &proof, &stmt.map(F::from_u8), Some(key))
+        verify_with_preprocessed(cfg, &Step, &proof, &pair_values(stmt, PRIOR), Some(key))
     };
     check(&cfg, ENDPOINT, &vk).expect("archived statement");
     println!(
@@ -98,6 +103,21 @@ fn verify_bytes(bytes: &[u8]) {
         );
         println!("rejected {field}");
     }
+    for pos in [115, 147, 151] {
+        let mut prior = *PRIOR;
+        prior[pos] ^= 1;
+        assert!(
+            verify_with_preprocessed(
+                &cfg,
+                &Step,
+                &proof,
+                &pair_values(ENDPOINT, &prior),
+                Some(&vk)
+            )
+            .is_err()
+        );
+    }
+    println!("rejected substituted BASE txid, slot and state");
     let mut foreign = id;
     foreign[0] ^= 1;
     assert!(check(&config(foreign), ENDPOINT, &vk).is_err());
@@ -133,7 +153,7 @@ fn generate() {
         &cfg,
         &Step,
         RowMajorMatrix::new(values, Step.width()),
-        &ENDPOINT.map(F::from_u8),
+        &pair_values(ENDPOINT, PRIOR),
         Some(&prep),
     );
     let bytes = bincode::serialize(&proof).unwrap();
@@ -154,4 +174,75 @@ fn generate() {
 fn verify_saved() {
     let bytes = fs::read(path()).unwrap();
     verify_bytes(&bytes);
+}
+
+fn base_path() -> PathBuf {
+    path().with_extension("base.bin")
+}
+fn base_config() -> Config {
+    config(sha256(&[b"BASE".as_slice(), &identity()].concat()))
+}
+fn verify_base(bytes: &[u8]) {
+    let cfg = base_config();
+    let (_, vk) = setup_preprocessed(&cfg, &sha::Archived, 13).unwrap();
+    assert_eq!((vk.width, vk.degree_bits), (151, 13));
+    let proof: Proof<Config> = bincode::deserialize(bytes).unwrap();
+    assert_eq!(proof.degree_bits, 13);
+    assert_eq!(bincode::serialize(&proof).unwrap(), bytes);
+    let check = |stmt: &[u8; 191]| {
+        verify_with_preprocessed(
+            &cfg,
+            &sha::Archived,
+            &proof,
+            &stmt.map(F::from_u8),
+            Some(&vk),
+        )
+    };
+    check(PRIOR).expect("BASE checkpoint");
+    for i in [8, 44, 77, 83, 115, 147, 151, 187] {
+        let mut changed = *PRIOR;
+        changed[i] ^= 1;
+        assert!(check(&changed).is_err());
+    }
+    assert!(check(ENDPOINT).is_err());
+    println!(
+        "BASE preprocessing={} statement={} proof={} bytes={} rejected eight mutations and STEP substitution",
+        hex(&sha256(&bincode::serialize(&vk.commitment).unwrap())),
+        hex(&sha256(PRIOR)),
+        hex(&sha256(bytes)),
+        bytes.len()
+    );
+}
+#[test]
+#[ignore = "explicit local fixed-history proof"]
+fn generate_base() {
+    let file = base_path();
+    assert!(!file.exists());
+    let start = Instant::now();
+    let cfg = base_config();
+    let (prep, _) = setup_preprocessed(&cfg, &sha::Archived, 13).unwrap();
+    let trace = sha::archived_trace();
+    println!("BASE trace 8192 x {} {:?}", trace.width, start.elapsed());
+    let proof = prove_with_preprocessed(
+        &cfg,
+        &sha::Archived,
+        trace,
+        &PRIOR.map(F::from_u8),
+        Some(&prep),
+    );
+    let bytes = bincode::serialize(&proof).unwrap();
+    println!("BASE serialized {:?}", start.elapsed());
+    verify_base(&bytes);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let mut out = fs::File::create_new(&file).unwrap();
+    out.write_all(&bytes).unwrap();
+    out.sync_all().unwrap();
+}
+#[test]
+#[ignore = "requires both saved proofs"]
+fn verify_pair() {
+    // A conjunction of independent proofs sharing one canonical checkpoint.
+    // No recursive verifier is implied.
+    verify_base(&fs::read(base_path()).unwrap());
+    verify_bytes(&fs::read(path()).unwrap());
 }

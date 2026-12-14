@@ -220,7 +220,7 @@ The [issue](https://github.com/linzhm/4thGraph/issues/486) defines handoffs for 
 
 At zero-based SETTLE offset 131,381 the 15,232-byte TxOut spans 238 data blocks. Each sits between two transaction compressions, with all 11 leading and 53 trailing bytes constrained across adjacent rows. One more row handles padding. The two chains swap compression states. Fixed preprocessing specializes shared Path and Free/auction code tails to the embedded archive, independently of witness data. A verifier must still bind this preprocessing and AIR identity.
 
-Nine structural mutations fail, as do stale txid after preimage mutation and stale state digest after refreshing the txid. Replacing an NFT owner byte under unchanged SHA advice violates both byte decomposition and auction equality. One release run took 0.999 s with local controls and 13.56 s for the suite at 28,475,392 bytes peak RSS. This is streaming debug evaluation only. No proof was generated. This zero-BID history is separate from the auction test. Full Script execution, ECDSA authorization, funding provenance and STEP remain open. The target keeps the 191-byte statement. BASE authenticates settlement. STEP consumes only the last authenticated endpoint and this authorized transaction. Native CLAIM verifies once at the domain NFT input, unlocks selected matching shares and recreates the NFT unchanged. Steps need no repeated prefix tree.
+Nine structural mutations fail, as do stale txid after preimage mutation and stale state digest after refreshing the txid. Replacing an NFT owner byte under unchanged SHA advice violates both byte decomposition and auction equality. One release run took 0.999 s with local controls and 13.56 s for the suite at 28,475,392 bytes peak RSS. This is streaming debug evaluation only. No proof was generated. This zero-BID history is separate from the auction test. See the paired host proof below for the subsequent fixed-source STEP. Full Script execution and funding provenance remain open. The target keeps the 191-byte statement. BASE authenticates settlement. STEP consumes only the last authenticated endpoint and this authorized transaction. Native CLAIM verifies once at the domain NFT input, unlocks selected matching shares and recreates the NFT unchanged. Steps need no repeated prefix tree.
 
 ```sh
 # projects/namespace, macOS
@@ -433,7 +433,32 @@ parsed groups and the two 191-byte statements.
   deposit seed inputs are synthetic boundaries without chain ancestry.
   These records do not prove currentness, expiry or chain inclusion.
 
-#### v11 TRANSFER authorization witness
+#### Paired fixed-archive BASE and TRANSFER host verification
+
+The eight money. transactions cover a synthetic root, five expansions, OPEN and SETTLE without an intervening BID. Archived fills every free byte from the verifier-compiled history, including unlocking scripts and payout outputs. The AIR still constrains SHA, parsing, both auction inputs and the sole delivery output. This assumes an independently admitted history. It cannot establish arbitrary Script execution, funding provenance or confirmation height.
+
+BASE exposes the 191 bytes of settle.bin. STEP exposes endpoint.bin followed by the same settle.bin, each 191 bytes. The predecessor remains fixed to synthetic Q=G. Two new selectors among 421 preprocessing columns bind the 36-byte outpoint in transaction input zero and the ForkID preimage to predecessor bytes [115,151) at rows 242 and 728 respectively. The host verifies both proofs separately. A recursive verifier must check both FRI proofs with pinned AIRs and preprocessing commitments internally, equate the full shared checkpoint and expose only the final 191 bytes. No matching Plonky3 recursion verifier was available offline. Native CLAIM remains unavailable.
+
+From projects/namespace, skip generate for existing files. Use a fresh path for generation.
+
+```sh
+export V11_STEP_PROOF="$PWD/reference/base-air/target/v11-linked.bin"
+pair_test() {
+  RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --offline --locked --release --manifest-path reference/base-air/Cargo.toml --bin namespace-v11-base-air "transfer_binding::gold::step::proof::$1" -- --ignored --test-threads=1 --nocapture
+}
+pair_test generate
+pair_test verify_pair
+```
+
+```text
+host-fri-pair-v2   SHA256
+profile             af82a14cf1350eb84dffe5abedad2e7a72e5988921556a68a4d3fa0bc0a163ff
+settle.bin          b84d1f39d13fafaaf4fe9557f79b12d9b303fa8ad9ba93aade0bcb27035b4f81
+v11-linked.base.bin be129b2f42af1b0a3affa58320c700936dfc4560bbeb94d64b2aa7b0170f4bdb
+v11-linked.bin      2d84f154278861506fff2197ed42298b538cfa3f0e8825b4c74f27abdaf320c1
+```
+
+#### bcfbee3a · v11 TRANSFER authorization witness
 
 [owner_step](../reference/claim_step.py) takes an approved root, authenticated SETTLE statement, parent transaction, signed TRANSFER, funding parent and fixed policy. It returns both 191-byte statements, input index and outpoint, exact ForkID image, public key and DER signature. This fixture pins the prior without a BASE proof. STEP needs neither a prefix tree nor a future CLAIM. The test separately checks the CLAIM input and unchanged successor.
 
