@@ -56,3 +56,6 @@ REQUIRE stdlib/secp256k1.fth
 ;
 
 : halo2-pallas-double ( script -- script ) 1 15 secp256k1-double-with-coefficient ;
+
+( The shared double-pair bound for coefficients up to 21 covers Pallas 3*b = 15. )
+: halo2-pallas-double-pair ( script -- script ) 1 15 secp256k1-double-pair-with-coefficient ;

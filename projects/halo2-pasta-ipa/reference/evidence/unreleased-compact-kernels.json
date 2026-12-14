@@ -1,0 +1,364 @@
+{
+  "baseline_4thgraph_commit": "d8ebf172ca4f428723bf09e172e0a9ec23219c73",
+  "default_lock_unchanged": true,
+  "compact_lock_reduction_bytes": 35466,
+  "bytes_under_source_only_policy_cap": 88708,
+  "candidate_screen_scope": "complete local Script for the canonical neutral proof of 9",
+  "candidate_screen_pass_1": [
+    {
+      "name": "baseline",
+      "bytes": 446758,
+      "sha256": "ec992c6f25b1d8161301758be4076d2dee1edb0002879a299015ba49600246f3",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "rotate-one-literal",
+      "bytes": 430438,
+      "sha256": "f421cf60899382f7939babb4b6420230571268709d43fe827b14bd2c8f50fab2",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "rotate-one-constant",
+      "bytes": 423825,
+      "sha256": "c8a6da79eeab0ee4ec5e2d4a24a85182521c239e5d40008707954b7a08b0f663",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "rotate-one-split",
+      "bytes": 422278,
+      "sha256": "e0c602238d46c8ef6c96eb001ec4c8f87c3cbfadd92a0c0f6ba0186ecf374d86",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "pair-double",
+      "bytes": 446380,
+      "sha256": "3b10bf50f871620f77839f293136488b855bc4980a121f3a11a998bbad88814e",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "assertion-layout",
+      "bytes": 446728,
+      "sha256": "bbf6395c80db36814b21b6faa7befae94c0bdae8455b583cf96d2d27daeebc18",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "split-plus-pair",
+      "bytes": 421900,
+      "sha256": "ed3b1fc1d573bf4d0acfc60a7e1692d4873983388ef9ff0b1c10c799f98c4005",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "constant-plus-pair",
+      "bytes": 423447,
+      "sha256": "e0c59973e0cc3b51a98b5645895a18ad2632b48e3971775815d6b42b5d0b8841",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    }
+  ],
+  "candidate_screen_pass_2": [
+    {
+      "name": "baseline",
+      "bytes": 446758,
+      "sha256": "ec992c6f25b1d8161301758be4076d2dee1edb0002879a299015ba49600246f3",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "reuse-sign",
+      "bytes": 436966,
+      "sha256": "fc9b3143a29657f042c71c06177a5f1f8cf21c60d298b40a4ee3707c9f9eecc7",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "final-xor",
+      "bytes": 445942,
+      "sha256": "264dd0efd726fe1ae282a1e0c6df350e6d4d3234c58b0540cee6edc6d3a6bdcc",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "rotations-combined",
+      "bytes": 412486,
+      "sha256": "9417e249b819f38b89546907e5a3cfa89132e10d3c6e71aaf20f8b01083ccc36",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "compact-blake",
+      "bytes": 411670,
+      "sha256": "de6a36833da0ff5892ae416b09b158811d1a7d3eeb7b629c5f2e379cd0585c55",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "name": "compact-blake-plus-pair",
+      "bytes": 411292,
+      "sha256": "d45b9ae18b6ec2419966c5c4bc54cd7ced868052c217694db46a166fc04a5f80",
+      "accepted": true,
+      "peak": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    }
+  ],
+  "full_comparison": {
+    "scope": "complete local Script with original public proof fixtures",
+    "lock_results": {
+      "9": {
+        "default": {
+          "lock_bytes": 446758,
+          "lock_sha256": "ec992c6f25b1d8161301758be4076d2dee1edb0002879a299015ba49600246f3",
+          "blake2b_compression_bytes": 230512,
+          "ipa_msm_bytes": 212028,
+          "other_lock_bytes": 4218,
+          "creation_tx_bytes": 446822,
+          "spending_tx_bytes": 1218
+        },
+        "compact": {
+          "lock_bytes": 411292,
+          "lock_sha256": "d45b9ae18b6ec2419966c5c4bc54cd7ced868052c217694db46a166fc04a5f80",
+          "blake2b_compression_bytes": 195424,
+          "ipa_msm_bytes": 211650,
+          "other_lock_bytes": 4218,
+          "creation_tx_bytes": 411356,
+          "spending_tx_bytes": 1218
+        }
+      },
+      "16": {
+        "default": {
+          "lock_bytes": 446758,
+          "lock_sha256": "d8603fcc54eafa5d0653be1e8ef07ddc56bea839b6afdb7edbd50c39eb9e99b5",
+          "blake2b_compression_bytes": 230512,
+          "ipa_msm_bytes": 212028,
+          "other_lock_bytes": 4218,
+          "creation_tx_bytes": 446822,
+          "spending_tx_bytes": 1218
+        },
+        "compact": {
+          "lock_bytes": 411292,
+          "lock_sha256": "16bd8192c2f8a92c967215f2ccc66d12fa7ee6eb18a6aa1a4ba3773bdc67d9a3",
+          "blake2b_compression_bytes": 195424,
+          "ipa_msm_bytes": 211650,
+          "other_lock_bytes": 4218,
+          "creation_tx_bytes": 411356,
+          "spending_tx_bytes": 1218
+        }
+      }
+    },
+    "equal_blake2b_compressions_per_proof": 17,
+    "ipa_msm_operands": "byte_identical",
+    "outside_selected_kernels": "byte_identical",
+    "local_evaluator_serial_interleaved_median_ms": {
+      "square": {
+        "default": 349.24,
+        "compact": 349.81
+      },
+      "square-alternate": {
+        "default": 349.62,
+        "compact": 354.39
+      },
+      "square-sixteen": {
+        "default": 350.68,
+        "compact": 347.94
+      }
+    },
+    "timing_trials_per_build_and_proof": 10,
+    "timing_environment": {
+      "python": "3.14.11",
+      "os": "Darwin",
+      "architecture": "arm64"
+    }
+  },
+  "default_and_compact_replay": [
+    {
+      "public": 9,
+      "proof": "square",
+      "checks": {
+        "host_cli": "accepted",
+        "local_script": "accepted",
+        "offline_Genesis": "accepted",
+        "offline_Chronicle": "accepted"
+      },
+      "evaluator_peak_stack_items": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "public": 9,
+      "proof": "square-alternate",
+      "checks": {
+        "host_cli": "accepted",
+        "local_script": "accepted",
+        "offline_Genesis": "accepted",
+        "offline_Chronicle": "accepted"
+      },
+      "evaluator_peak_stack_items": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    },
+    {
+      "public": 9,
+      "proof": "square-sixteen",
+      "checks": {
+        "host_cli": "rejected",
+        "local_script": "rejected",
+        "offline_Genesis": "rejected",
+        "offline_Chronicle": "rejected"
+      },
+      "evaluator_peak_stack_items": {
+        "main": 63,
+        "alternate": 0,
+        "simultaneous": 63
+      }
+    },
+    {
+      "public": 16,
+      "proof": "square",
+      "checks": {
+        "host_cli": "rejected",
+        "local_script": "rejected",
+        "offline_Genesis": "rejected",
+        "offline_Chronicle": "rejected"
+      },
+      "evaluator_peak_stack_items": {
+        "main": 63,
+        "alternate": 0,
+        "simultaneous": 63
+      }
+    },
+    {
+      "public": 16,
+      "proof": "square-alternate",
+      "checks": {
+        "host_cli": "rejected",
+        "local_script": "rejected",
+        "offline_Genesis": "rejected",
+        "offline_Chronicle": "rejected"
+      },
+      "evaluator_peak_stack_items": {
+        "main": 63,
+        "alternate": 0,
+        "simultaneous": 63
+      }
+    },
+    {
+      "public": 16,
+      "proof": "square-sixteen",
+      "checks": {
+        "host_cli": "accepted",
+        "local_script": "accepted",
+        "offline_Genesis": "accepted",
+        "offline_Chronicle": "accepted"
+      },
+      "evaluator_peak_stack_items": {
+        "main": 1027,
+        "alternate": 1,
+        "simultaneous": 1028
+      }
+    }
+  ],
+  "offline_context": {
+    "prevout_height": 3,
+    "spend_height": 4,
+    "chronicle_activation_heights": {
+      "Genesis": 5,
+      "Chronicle": 2
+    }
+  },
+  "offline_chain_gang": {
+    "version": "0.13.2",
+    "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6"
+  },
+  "proof_and_witnesses": [
+    {
+      "fixture": "square",
+      "proof_bytes": 608,
+      "proof_sha256": "ecb7827f6076019bf43d54df2c54d3e29a8e6a3defbfe8c918481540c0cec22d",
+      "packet_bytes": 1152,
+      "unlock_bytes": 1155,
+      "unlock_sha256": "7ed4166b508758825be09d97e93dd8df2cb78d808afa66fc8898aa6169902d7d"
+    },
+    {
+      "fixture": "square-alternate",
+      "proof_bytes": 608,
+      "proof_sha256": "e62e75988d9f2de884a7525b829222b446748b5a6f0e44d82978f8e01600ce29",
+      "packet_bytes": 1152,
+      "unlock_bytes": 1155,
+      "unlock_sha256": "9841b749ca4e2e225359b4e4ba07e6fef6e96c3fe33e6a0dbe9a145702515ed6"
+    },
+    {
+      "fixture": "square-sixteen",
+      "proof_bytes": 608,
+      "proof_sha256": "a78af28a156ab6bac3fd11f3d58ba24b5e9705f0342a1acb30dfcd46d8238d7a",
+      "packet_bytes": 1152,
+      "unlock_bytes": 1155,
+      "unlock_sha256": "eaa06799ef6a693ad6c3c5ee640f227a5e1a4f359ec5a7af443a4a313ac9fbff"
+    }
+  ],
+  "compact_bsv_node": "not_run"
+}

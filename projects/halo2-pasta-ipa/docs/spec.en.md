@@ -143,6 +143,39 @@ medians were 343.89, 345.84 and 349.19 ms for the preferred lock and 377.60,
 379.09 and 376.80 ms for the lower-stack lock.
 [Plans, retained variants, and measured evidence](../reference/evidence/unreleased-compression-passes.json)
 
+### Compact Script kernels
+
+`--compact` selects the smaller raw lock for the same fixed Halo2 profile.
+The BLAKE2b kernels reuse the XOR word's zero sign byte, implement the
+63-bit right rotation by doubling and recovering the carry, and fuse the
+three-way output XOR. The MSM uses the existing two-doubling kernel with
+Pallas coefficient `3b = 15`. The default build continues to produce the
+exact lock used by the current ABI packages and shared fixture.
+
+```sh
+project=projects/halo2-pasta-ipa
+PYTHONPATH=src:. python3 "$project/reference/verify.py" build --compact workspace/halo2-compact-nine
+PYTHONPATH=src:. python3 "$project/reference/matrix.py" --compact --chain-gang
+PYTHONPATH=src:. python3 "$project/reference/compare_compact.py"
+```
+
+| Complete raw Script | Default | Compact |
+| --- | ---: | ---: |
+| Lock bytes | 446,758 | 411,292 |
+| BLAKE2b bytes | 230,512 | 195,424 |
+| IPA MSM bytes | 212,028 | 211,650 |
+| Peak main / alternate / simultaneous items | 1,027 / 1 / 1,028 | 1,027 / 1 / 1,028 |
+| Synthetic parent / spending transaction bytes | 446,822 / 1,218 | 411,356 / 1,218 |
+
+The 35,466-byte reduction is 7.94%. The witness packet and serialized
+unlock remain 1,152 and 1,155 bytes. For each of the three native proofs,
+all 17 BLAKE2b compression inputs and outputs, the MSM operands, and the
+Script outside the two kernels match byte for byte. Both builds accept
+three matches and reject three cross-statement pairings in the local and
+Chain-gang Genesis and Chronicle replays. The benchmark measures interleaved,
+serial complete local evaluator runs. The compact lock has no BSV Node
+verdict. [Comparison and test evidence](../reference/evidence/unreleased-compact-kernels.json)
+
 ### Shared verifier fixture
 
 The raw replay and ABI matrix depend on the shared synthetic spend helper

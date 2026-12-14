@@ -111,6 +111,33 @@ PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/compare_passes.py --
 343.89、345.84、349.19 ms，以及 377.60、379.09、376.80 ms。
 [候选、保留方案与实测记录](../reference/evidence/unreleased-compression-passes.json)
 
+### 紧凑 Script 运算
+
+`--compact` 为同一 Halo2 配置选择较小的原始锁。BLAKE2b 复用异或结果的零符号字节，
+将右旋 63 位化为倍增后取回进位，并合并输出的三项异或。MSM 使用现有的成对倍点运算，
+Pallas 系数为 `3b = 15`。默认构建继续产出现有 ABI 包与共享夹具使用的精确锁。
+
+```sh
+project=projects/halo2-pasta-ipa
+PYTHONPATH=src:. python3 "$project/reference/verify.py" build --compact workspace/halo2-compact-nine
+PYTHONPATH=src:. python3 "$project/reference/matrix.py" --compact --chain-gang
+PYTHONPATH=src:. python3 "$project/reference/compare_compact.py"
+```
+
+| 完整原始 Script | 默认档 | 紧凑档 |
+| --- | ---: | ---: |
+| 锁定脚本字节 | 446,758 | 411,292 |
+| BLAKE2b 字节 | 230,512 | 195,424 |
+| IPA MSM 字节 | 212,028 | 211,650 |
+| 主栈／备用栈／同时峰值项数 | 1,027／1／1,028 | 1,027／1／1,028 |
+| 合成前序交易／花费交易字节 | 446,822／1,218 | 411,356／1,218 |
+
+共减少 35,466 字节（7.94%），见证包与序列化解锁仍为 1,152 和 1,155 字节。
+三份原生证明各自的 17 次 BLAKE2b 压缩输入和输出、MSM 实参及两类运算之外的
+Script 均逐字节一致。两版在本地解释器、离线 Genesis 和离线 Chronicle 中均接受
+三项匹配、拒绝三项跨声明组合。计时采用本地完整解释器串行交错回放。
+紧凑档尚无 BSV Node 判定。[对照与测试证据](../reference/evidence/unreleased-compact-kernels.json)
+
 ### 共享验证器夹具
 
 原始复放和 ABI 矩阵均依赖 [#474](https://github.com/linzhm/4thGraph/pull/474)

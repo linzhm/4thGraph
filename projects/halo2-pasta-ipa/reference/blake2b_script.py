@@ -36,7 +36,7 @@ def initial_state():
     return bytes(a ^ b for a, b in zip(b"".join(v.to_bytes(8, "little") for v in IV), parameter_block, strict=True))
 
 
-def compress(ops, state, block, counter, final):
+def compress(ops, state, block, counter, final, *, compact=False):
     h = [ops.unsigned(ops.cut(state, i, 8)) for i in range(0, 64, 8)]
     m = [ops.unsigned(ops.cut(block, i, 8)) for i in range(0, BLOCK, 8)]
     v = h + list(IV)
@@ -48,6 +48,10 @@ def compress(ops, state, block, counter, final):
         return ops.op("OP_MOD", reduce(lambda a, b: ops.op("OP_ADD", a, b), words), MASK + 1)
 
     def rotate_xor(a, b, count):
+        if compact:
+            if count == 63:
+                return ops.fragment("halo2-rol64-one", ops.fragment("halo2-xor64", a, b))
+            return ops.fragment("halo2-xor-ror64-reuse-sign", a, b, parameters=(count // 8,))
         if count % 8 == 0:
             return ops.fragment("halo2-xor-ror64-bytes", a, b, parameters=(count // 8,))
         powers = (encode_num(1 << count), encode_num(1 << (64 - count)))
@@ -63,14 +67,18 @@ def compress(ops, state, block, counter, final):
             v[d] = rotate_xor(v[d], v[a], 16)
             v[c] = add64(v[c], v[d])
             v[b] = rotate_xor(v[b], v[c], 63)
-    output = [ops.le(ops.fragment("halo2-xor64", ops.fragment("halo2-xor64", h[i], v[i]), v[i + 8]), 8)
-              for i in range(8)]
+    if compact:
+        output = [ops.fragment("halo2-xor-three-le64", h[i], v[i], v[i + 8]) for i in range(8)]
+    else:
+        output = [ops.le(ops.fragment("halo2-xor64", ops.fragment("halo2-xor64", h[i], v[i]), v[i + 8]), 8)
+                  for i in range(8)]
     return ops.concat(*output)
 
 
 class Blake2b:
-    def __init__(self, ops):
+    def __init__(self, ops, *, compact=False):
         self.ops = ops
+        self.compact = compact
         self.state = ops.value(initial_state())
         self.offset = 0
         self.pending = None
@@ -80,7 +88,7 @@ class Blake2b:
         # Schedule each compression separately to bound live stack depth across squeezes.
         graph = Graph(2)
         ops = type(self.ops)(graph, self.ops.forth)
-        digest = compress(ops, *graph.inputs, counter, final)
+        digest = compress(ops, *graph.inputs, counter, final, compact=self.compact)
         return graph.emit((digest,), compact=True)
 
     def absorb(self, data, size):

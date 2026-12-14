@@ -36,6 +36,6 @@ sections:
       - 在仓库根目录运行 `PYTHONPATH=src:. python3 projects/halo2-pasta-ipa/reference/matrix.py`。固定版本的 Rust 证明器与可选的离线 chain-gang 复放见协议。[命令](docs/spec.zh-CN.md#复现)
   script_sizes:
     en:
-      - For the statement 9, the raw lock is **446,758 B**, the witness packet is **1,152 B**, and the serialized unlock is **1,155 B**. The upstream proof is **608 B**. [Measurement and replay](docs/spec.en.md#reproduce)
+      - For the statement 9, the raw lock is **446,758 B** by default or **411,292 B** with `--compact`, the witness packet is **1,152 B**, and the serialized unlock is **1,155 B**. The upstream proof is **608 B**. [Measurement and replay](docs/spec.en.md#reproduce)
     zh-CN:
-      - 公开声明为 9 时，锁定脚本 **446,758 B**，见证包 **1,152 B**，序列化解锁脚本 **1,155 B**。上游证明为 **608 B**。[实测与复放](docs/spec.zh-CN.md#复现)
+      - 公开声明为 9 时，默认锁定脚本 **446,758 B**，`--compact` 档 **411,292 B**，见证包 **1,152 B**，序列化解锁脚本 **1,155 B**。上游证明为 **608 B**。[实测与复放](docs/spec.zh-CN.md#复现)

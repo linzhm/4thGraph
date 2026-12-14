@@ -115,11 +115,11 @@ def comparison_compiler(plan):
 ''' + source[stop:]
         group = compiler_namespace(script, partial)["msm_fragment"]
 
-        def fragment(forth, count, *, unit_term):
+        def fragment(forth, count, *, unit_term, paired_doubles=False):
             return batched_fragment(group, forth, count, plan)
     else:
-        def fragment(forth, count, *, unit_term):
-            return kernel(forth, count, unit_term=plan.unit, width=plan.width)
+        def fragment(forth, count, *, unit_term, paired_doubles=False):
+            return kernel(forth, count, unit_term=plan.unit, width=plan.width, paired_doubles=paired_doubles)
 
     words["msm_fragment"] = fragment
     return words["Lock"]

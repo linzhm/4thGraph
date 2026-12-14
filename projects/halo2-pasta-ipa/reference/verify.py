@@ -66,10 +66,10 @@ def require_verdict(engine, label, actual, expected):
         raise AssertionError(f"{engine} {label}: expected {expected}, got {actual}")
 
 
-def check(profile, public, proof, *, alternate, chain_gang):
+def check(profile, public, proof, *, alternate, chain_gang, compact=False):
     verify(profile, public, proof)
     packet = witness(profile, public, proof)
-    lock = Lock(profile).compile(public)
+    lock = Lock(profile, compact=compact).compile(public)
     f_index = PROOF_BYTES // WORD - 1
     changed_f = (scalar(proof[-WORD:]) + 1) % R
     wrong_public = le((scalar(public) + 1) % R)
@@ -98,7 +98,7 @@ def check(profile, public, proof, *, alternate, chain_gang):
     script_cases.update({
         "valid": (lock, push(packet), True),
         "changed-quotient-commitment": (lock, push(moved_packet), False),
-        "wrong-public": (Lock(profile).compile(wrong_public), push(packet), False),
+        "wrong-public": (Lock(profile, compact=compact).compile(wrong_public), push(packet), False),
         "changed-point-sign": (lock, push(replace_word(packet, 0, bad_sign)), False),
         "changed-point-y": (lock, push(replace_word(packet, PROOF_BYTES // WORD,
                                                    int.from_bytes(suffix[:WORD], "little") ^ 2)), False),
@@ -148,6 +148,8 @@ def main():
     check_parser = commands.add_parser("check", help="replay complete proof locks and negative controls")
     check_parser.add_argument("--alternate", type=Path, help="second Rust proof for the same statement")
     check_parser.add_argument("--chain-gang", action="store_true", help="also replay synthetic inputs in offline chain-gang")
+    for command in (build, check_parser):
+        command.add_argument("--compact", action="store_true", help="use the compact BLAKE2b and Pallas kernels")
     args = parser.parse_args()
     try:
         profile, public, proof = read_fixture(args.fixture)
@@ -156,14 +158,14 @@ def main():
             print("Accepted")
         elif args.command == "build":
             verify(profile, public, proof)
-            lock = Lock(profile).compile(public)
+            lock = Lock(profile, compact=args.compact).compile(public)
             unlock = push(witness(profile, public, proof))
             args.output.mkdir(parents=True, exist_ok=False)
             (args.output / "lock.bin").write_bytes(lock)
             (args.output / "unlock.bin").write_bytes(unlock)
         else:
-            print(json.dumps(check(profile, public, proof, alternate=args.alternate, chain_gang=args.chain_gang),
-                             indent=2))
+            print(json.dumps(check(profile, public, proof, alternate=args.alternate,
+                                   chain_gang=args.chain_gang, compact=args.compact), indent=2))
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")
 
