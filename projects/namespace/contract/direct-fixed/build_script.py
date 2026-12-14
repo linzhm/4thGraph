@@ -33,6 +33,7 @@ def build():
                 "script_code_offset": len(free_script) - len(policy.auction_code),
                 "script_pubkey_sha256": sha256(free_script).hexdigest(),
             },
+            **({"free_five": True} if profile.get("deploy_version") == 2 else {}),
             "open_domain": policy.domain.hex(),
             "free_state": FREE_STATE.hex(),
             "price_floor": policy.price_floor, "max_rows": policy.max_rows,

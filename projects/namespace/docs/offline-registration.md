@@ -335,3 +335,51 @@ general short-name embargo, reserved-name policy or production pricing.
   Live Testnet needs an approved Testnet profile and pinned root, selected
   chain and unspent evidence, enabled spend policy, authorized test funding
   and a verified resolver transport. This CLI cannot broadcast.
+
+### Isolated Free to Lease v2
+
+With the exports above, run from projects/namespace
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.free-five-v2.json
+```
+
+[Receipt](offline-five-v2.json) · [Path](../forth/namespace-five.fth) ·
+[Free](../forth/free-five.fth) · [local verification](../reference/offline_five.py)
+
+This opt-in offline profile changes the digest, root and locking code.
+The v1 rejection above remains expected. Only use the paired v2 Path
+and Free under the chosen root. First four expansions create parent and
+child controls only. From depth five the canonical Path rules issue Free
+at vout zero for non-hyphen endings. These short branches have no delayed
+release mechanism. A five-character example is the CLI scope.
+
+The same 22,000 sat Free can take the paid OPEN branch or deliver exactly
+one 22,000 sat Lease. Zero registration and zero first-term occupancy
+are demo assumptions. Sponsor input contributes the entire 5,000 sat
+fixture miner fee. The 52-byte claim payload is holder HASH160 plus Zone.
+Lease origin is SHA256(domain || serialized Free outpoint), with 52,500
+credits and the committed Free output hash. The WASM open handler prepares
+the claim and reconstructs the exact witness checked against Python.
+Local Script evaluation checks all five Path spends, claim and alternative
+paid OPEN against their actual candidate digests, including PELS CHECKSIG.
+Later BID, SETTLE, UPDATE and RENEW remain unsigned builder checks.
+The receipt marks executable false because this is an offline rehearsal.
+
+Changed fourth-depth output sets, substituted child names and mismatched
+origin or holder fail local Script even with recomputed preimages. The
+holder is freely chosen before commitment. A different coherent claim can
+compete until one confirms. Actual Auction and Lease prevouts fail WASM
+recognition. Both orders of competing consumption are checked only in
+copies of a synthetic unspent set. Script has no global spentness oracle.
+
+The label is authenticated by Path ancestry, never by a supplied text
+field. A copied Free or one recreated by a release is indistinguishable
+to the Free lock alone. Only an authenticated initial allocation from the
+approved root is in scope. Release/reissue eligibility needs a separate
+decision before rollout. Existing signed contracts are unchanged.
+The demo uses Python/Forth Path candidates, not the historical Path WASM
+manifest. A live Testnet rehearsal still requires a Testnet-specific
+profile, approved root and lineage/currentness verification, authorized
+funding and holder operations, transport and explicit broadcast approval.
+No live traffic, 9P session, wallet signature or DNS change is performed.

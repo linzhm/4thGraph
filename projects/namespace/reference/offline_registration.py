@@ -42,22 +42,27 @@ def advance(live, candidate):
     live.update((candidate.txid_wire(), i) for i in range(len(candidate.outputs)))
 
 
-def register(policy, sponsor, live, anchor, label):
-    path = compile_path(free_output(policy))
+def register(policy, sponsor, live, anchor, label, five):
+    path = compile_path(free_output(policy), five=five)
     parent = tx.Transaction((tx.Input(b"R" * 32, 0),), (path.path(PathState()),))
     require(parent.txid() == anchor, "unexpected synthetic Path root")
     index = 0
     for i, char in enumerate(label):
+        previous = parent
         parent = path.candidate(parent, index, sponsor, i if i < 2 else i + 5, char)
+        if five:
+            from offline_five import check_path
+            check_path(path, previous, index, parent, char)
         advance(live, parent)
         try:
-            path.state(parent.outputs[1]).expand(char)
+            path.state(parent.outputs[-2]).expand(char)
         except ValueError:
             pass
         else:
             raise ValueError("duplicate character allocation")
-        index = 2
+        index = len(parent.outputs) - 1
     require(path.state(parent.outputs[index]).prefix == label.encode(), "wrong allocated path")
+    require(index == 2, "no Free at this depth")
     return parent
 
 
@@ -71,10 +76,12 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
     profile = cases or json.loads((PROJECT / "contract/direct-fixed/cases.json").read_bytes())
+    five = profile.get("deploy_version") == 2
+    require(not five or demo, "five-character demo required")
     policy = compile_profile(profile)
     anchor = ANCHOR
     if cases:
-        path = compile_path(free_output(policy))
+        path = compile_path(free_output(policy), five=five)
         anchor = tx.Transaction((tx.Input(b"R" * 32, 0),), (path.path(PathState()),)).txid()
     quote = policy.price_floor + (policy.price_floor + 15) // 16
     amounts = (30000, 30000, policy.price_floor + 5000, 5000, 5000)
@@ -86,9 +93,9 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
                              tuple(tx.Output(n, b"\x51") for n in amounts))
     live = {(bytes.fromhex(anchor)[::-1], 0)}
     live.update((sponsor.txid_wire(), i) for i in range(len(sponsor.outputs)))
-    free = register(policy, sponsor, live, anchor, label)
+    free = register(policy, sponsor, live, anchor, label, five)
     try:
-        register(policy, sponsor, live, anchor, label)
+        register(policy, sponsor, live, anchor, label, five)
     except ValueError as exc:
         require(str(exc) == "missing or spent fixture input", "unexpected duplicate error")
     else:
@@ -154,14 +161,21 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     if demo:
         paid = lease_state(policy, lease.outputs[0])
         require(paid.owner == owner and resolve(lease, initial) == str(before), "auction delivery failed")
-        # Counterfactual only. No route in the compiled Free lock delivers this output.
         source = opening.transaction.inputs[0]
-        round_id = sha256(b"offline-free-model/v1" + source.outpoint()).digest()
-        model = tx.Transaction((source, tx.Input(sponsor.txid_wire(), 10)),
-                               (_lease_output(policy, round_id + owner + root),))
-        request = auction.request(free.serialize(), sponsor.serialize(), model, 0, None, 5000, 5000, path="open")
-        rejection = auction.host.call("prepare_spend", request)
-        require(rejection.get("status") == "InvalidSuccessor", "unexpected free OPEN")
+        if five:
+            from offline_five import claim, verify_input
+            verify_input(opening.transaction, free.outputs[0], policy.auction_code, opening.covenant_script_sigs[0])
+            model, status = claim(policy, auction, free, sponsor, owner, root, 5000,
+                                  (opening.transaction, latest, lease))
+            rejection = {"status": status}
+        else:
+            # Historical v1 has no zero-price route.
+            round_id = sha256(b"offline-free-model/v1" + source.outpoint()).digest()
+            model = tx.Transaction((source, tx.Input(sponsor.txid_wire(), 10)),
+                                   (_lease_output(policy, round_id + owner + root),))
+            request = auction.request(free.serialize(), sponsor.serialize(), model, 0, None, 5000, 5000, path="open")
+            rejection = auction.host.call("prepare_spend", request)
+            require(rejection.get("status") == "InvalidSuccessor", "unexpected free OPEN")
         advance(available, model)
         for view, other in ((live, model), (available, opening.transaction)):
             require((source.txid, source.vout) not in view and
@@ -176,7 +190,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
                                    paid_settle=lease.txid(), paid_resolved=resolve(lease, initial),
                                    model_lease=model.txid(), registration_sats=0, occupancy_sats=0,
                                    wasm_status=rejection["status"], detail=rejection.get("detail"),
-                                   executable=False, conflict_both_orders=True, short_free_outputs=4)
+                                   executable=False, conflict_both_orders=True, short_free_outputs=0 if five else 4)
         paid_live, paid_lease = live, lease
         live, lease = available, model
     old = lease_state(policy, lease.outputs[0])
@@ -236,6 +250,14 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         extra["free_model"].update(update=change.txid(), credits=current.credits,
                                    renewal_credits=successor.credits, renewal_sats=renewal.outputs[1].value,
                                    atomic_transfer_renewal=False, profile=policy.deploy_digest.hex())
+        if five:
+            receipt = extra.pop("free_model")
+            receipt["lease"] = receipt.pop("model_lease")
+            receipt.update(script_verified=True, funding_signed=False, path_depth=5,
+                           owner=owner.hex(), origin=old.round_id.hex(), miner_fee_sats=5000,
+                           paid_open_script_verified=True, non_free_rejected=True,
+                           short_free_rejected=True, changed_child_rejected=True)
+            extra["free_claim"] = receipt
     elif competing:
         extra["lease_entries"] = inspect_entries(policy, holder, change, live, sponsor,
                                                  GENERATOR, listing_floor, FEES, h_settle)

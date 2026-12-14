@@ -22,6 +22,21 @@ class RegistrationCLI(unittest.TestCase):
             self.assertIs(report[key], True)
         self.assertFalse(report["chain_verified"] or report["holder_authorized"])
 
+    def test_free_five(self):
+        base = Path(__file__).resolve().parents[1]
+        path = base / "contract/direct-fixed/cases.free-five-v2.json"
+        run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        self.assertEqual(report, json.loads((base / "docs/offline-five-v2.json").read_bytes()))
+        claim = report["free_claim"]
+        self.assertEqual((claim["short_free_outputs"], claim["registration_sats"], claim["occupancy_sats"]),
+                         (0, 0, 0))
+        self.assertEqual((claim["wasm_status"], claim["credits"]), ("Prepared", 52500))
+        self.assertTrue(claim["script_verified"] and claim["paid_open_script_verified"])
+        self.assertTrue(claim["conflict_both_orders"] and claim["non_free_rejected"])
+        self.assertFalse(report["chain_verified"] or claim["funding_signed"])
+
     def test_money(self):
         path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.deploy-v1.json"
         run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path))

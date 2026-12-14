@@ -1,0 +1,63 @@
+{
+    "after": "192.0.2.11",
+    "before": "192.0.2.10",
+    "chain_verified": false,
+    "duplicate_rejected": true,
+    "free_claim": {
+        "atomic_transfer_renewal": false,
+        "changed_child_rejected": true,
+        "conflict_both_orders": true,
+        "credits": 52500,
+        "detail": null,
+        "executable": false,
+        "free": [
+            "3767d3b467e92bda274d3d0b62e149b9ee4ece8fffaeced52402d699aeef2967",
+            0
+        ],
+        "funding_signed": false,
+        "lease": "0d8dc3e8838cba67f9d58d4ba79a5ff0b7e888a8e0aa63076b42745fed154df9",
+        "miner_fee_sats": 5000,
+        "non_free_rejected": true,
+        "occupancy_sats": 0,
+        "origin": "d7c5f99d7c41140d256854213d14abbe3450c7be766fc36c957428aa6eb7b877",
+        "owner": "751e76e8199196d454941c45d1b3a323f1433bd6",
+        "paid_open": "07ce65620b54ccc2e30bdb47d11d0ccc81f806f4fd3cbd02c60e3244dcc7eff2",
+        "paid_open_script_verified": true,
+        "paid_resolved": "192.0.2.10",
+        "paid_settle": "80de312a44590c175001d4e63198365a0ee5dac2d440585b37263ba9274ed5ac",
+        "path_depth": 5,
+        "profile": "3b112dfb9808e931999f0d50a13a319b58c46ac8b5680cd794b06ed958683e8d",
+        "registration_sats": 0,
+        "renewal_credits": 105000,
+        "renewal_sats": 2000,
+        "script_verified": true,
+        "short_free_outputs": 0,
+        "short_free_rejected": true,
+        "update": "c07a2d1df1e28a70193c6861391e6fdcac735c7a1ebdf7aea2f0fcaacb9f4707",
+        "wasm_status": "Prepared"
+    },
+    "holder_authorized": false,
+    "initial_zone": "60b41d4ca1f88444e5e879b1b68a06f8a1961bb0cc6f06802d2c791e81431ff1",
+    "issuance": {
+        "assumed_heights": [
+            107,
+            110,
+            114
+        ],
+        "bid_sats": 71400,
+        "compensation_sats": 67200,
+        "cutoff_enforced": false,
+        "first_offer_occupancy_applied": false,
+        "first_offer_occupancy_required": 2000,
+        "open_sats": 67200,
+        "resolved_after": "192.0.2.11",
+        "update": "e26825ba8cf5504de4432575a33119c8d9ac7250332f7b363712ca791f38ac0a",
+        "winner": "751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    "name": "money.yes",
+    "root": "7498e78b974b3cfdbb3b5b2d681d02a3008c35fda426e3c81134e52e78849d4d",
+    "scope": "unsigned_offline_fixture",
+    "stale_rejected": true,
+    "updated_zone": "115e7a51900148ebfa4ca7c11c925253e384ebdc1a4bd7af2712198bf78813fb",
+    "wrong_key_rejected": true
+}

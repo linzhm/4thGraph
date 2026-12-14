@@ -64,7 +64,9 @@ def load_deploy(path):
 def validate_deploy(data):
     fixed = {"term_blocks": 52_500, "deploy_version": 1, "raise_denominator": 16, "secondary_platform_bps": 0,
              "occupancy_weights": "equal-root-and-eligible-prefixes"}
-    if type(data) is dict and "test_only" in data:
+    if type(data) is dict and data.get("deploy_version") == 2:
+        fixed.update(deploy_version=2, offline_free_min=5)
+    elif type(data) is dict and "test_only" in data:
         fixed.update(test_only=True, term_blocks=12)
     limits = {"grace_blocks": (0, 100_000_000),
               "bid_blocks": (1, 100_000_000), "occupancy_sats": (1, MAX_MONEY),
@@ -94,14 +96,14 @@ def compile_profile(profile):
     if "deploy_version" in profile:
         validate_deploy(profile)
         encoded = json.dumps(profile, sort_keys=True, separators=(",", ":")).encode()
-        options = dict(term_blocks=profile["term_blocks"], grace_blocks=profile["grace_blocks"],
+        options = dict(five=profile["deploy_version"] == 2, term_blocks=profile["term_blocks"], grace_blocks=profile["grace_blocks"],
                        bid_blocks=profile["bid_blocks"], deploy_digest=sha256(encoded).digest())
     return compile_source(bytes.fromhex(profile["chain_id"]), tuple(map(bytes.fromhex, profile["prefix_payees"])),
                           price_floor=profile["price_floor"], **options)
 
 
 def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=TERM_FIXTURE,
-                   grace_blocks=0, bid_blocks=3, deploy_digest=b""):
+                   grace_blocks=0, bid_blocks=3, deploy_digest=b"", five=False):
     """Build a public fixed-gate experiment for one explicit fixture profile.
 
     The 20-block lease is a test fixture. The fixed gate is an absolute
@@ -141,9 +143,9 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=T
     lease_code = lease.emit("direct-split-credit-lease", b"")
     vocabulary["direct-split-lease-code"] = builder.build_word("", "bytes", lambda: lease_code)
     auction = builder.ScriptBuilder.from_file(
-        SOURCE / "direct_fixed_delivery.fth",
+        SOURCE.parent / "free-five.fth" if five else SOURCE / "direct_fixed_delivery.fth",
         bindings=bindings | {"fixed-delivery-sequence": pack("<I", SETTLEMENT_SEQUENCE)},
         vocabulary=vocabulary,
     )
-    return DirectFixedSource(domain, lease_code, auction.emit("direct-fixed-delivery", b""),
+    return DirectFixedSource(domain, lease_code, auction.emit("free-five" if five else "direct-fixed-delivery", b""),
                              tuple(prefix_payees), price_floor, rows, term_blocks, grace_blocks, bid_blocks, deploy_digest, renewal)
