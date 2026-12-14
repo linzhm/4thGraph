@@ -1,0 +1,187 @@
+diff --git a/projects/sp1-core-verifier/forth/poseidon2.fth b/projects/sp1-core-verifier/forth/poseidon2.fth
+index 75a8bff02eec545d4fda08a8d604702309077488..178f213868e2097b31311f87a9c919e12bc996e2 100644
+--- a/projects/sp1-core-verifier/forth/poseidon2.fth
++++ b/projects/sp1-core-verifier/forth/poseidon2.fth
+@@ -62 +61,0 @@ REQUIRE round-constants.fth
+-    shared-modulus sp1-field-reduce
+@@ -72,4 +71,5 @@ REQUIRE round-constants.fth
+-: sp1-mix-from-column-sums ( script cell cell -- script )
+-    { code lane shared-modulus }
+-    code 19 lane - shared-modulus + script-pick-depth
+-    4 lane 4 mod - shared-modulus + script-pick-depth op-add shared-modulus sp1-field-reduce
++: sp1-mix-from-column-sums ( script cell cell cell -- script )
++    { code lane shared-modulus consume }
++    code consume if 4 shared-modulus + bsv-num op-roll
++    else 19 lane - shared-modulus + script-pick-depth then
++    4 lane 4 mod - shared-modulus + script-pick-depth op-add
+@@ -78,2 +78,2 @@ REQUIRE round-constants.fth
+-: sp1-external-mix ( script cell -- script )
+-    { code passes }
++: sp1-external-mix-layout ( script cell cell cell -- script )
++    { code passes shared-modulus consume }
+@@ -86 +86 @@ REQUIRE round-constants.fth
+-    passes 1 and if sp1-push-modulus then
++    shared-modulus if sp1-push-modulus then
+@@ -88,3 +88,4 @@ REQUIRE round-constants.fth
+-        passes 8 and if 15 i - passes 1 and sp1-mix-from-column-sums else
+-            15 i - passes 1 and sp1-mix-column
+-        then op-toaltstack
++        passes 8 and if 15 i - shared-modulus consume sp1-mix-from-column-sums else
++            15 i - shared-modulus sp1-mix-column
++        then
++        passes 1024 and 0= if shared-modulus sp1-field-reduce then op-toaltstack
+@@ -92 +93 @@ REQUIRE round-constants.fth
+-    passes 1 and if op-drop then
++    shared-modulus if op-drop then
+@@ -94 +95,9 @@ REQUIRE round-constants.fth
+-    sp1-poseidon-restore-state
++    consume if 16 script-restore-items else sp1-poseidon-restore-state then
++;
++
++: sp1-external-mix ( script cell -- script )
++    { code passes }
++    code passes
++    passes 1024 and if 0 else passes 1 and then
++    passes 8 and if passes 512 and else 0 then
++    sp1-external-mix-layout
+@@ -116 +125,2 @@ REQUIRE round-constants.fth
+-    passes sp1-external-mix
++    ( Leave one linear layer unreduced before the next canonical full round. )
++    passes round 1 = round 5 = or 0= if dup 1024 and - then sp1-external-mix
+@@ -137 +147,4 @@ REQUIRE round-constants.fth
+-    passes 1 and sp1-field-reduce
++    ( Keep lane 0 canonical. Defer other lanes until the first following full round. )
++    lane 0 = passes 256 and 0= or passes 4 and 0= or if
++        passes 1 and sp1-field-reduce
++    then
+@@ -160 +173,5 @@ REQUIRE round-constants.fth
+-    13 0 do i passes sp1-partial-round loop
++    13 0 do
++        i passes
++        i 12 = passes 2048 and 0<> and if dup 256 and - then
++        sp1-partial-round
++    loop
+diff --git a/projects/sp1-core-verifier/forth/zeta-transcript.fth b/projects/sp1-core-verifier/forth/zeta-transcript.fth
+index 4bad641b274d4b964ff81bb4be201bfa774d2f6f..6c4579f3a4d92b594312d4a2d44758537192f880 100644
+--- a/projects/sp1-core-verifier/forth/zeta-transcript.fth
++++ b/projects/sp1-core-verifier/forth/zeta-transcript.fth
+@@ -37 +37 @@ REQUIRE quotient-transcript.fth
+-    passes 224 and
++    passes 4064 and
+diff --git a/projects/sp1-core-verifier/reference/measure_zeta_passes.py b/projects/sp1-core-verifier/reference/measure_zeta_passes.py
+index da860ff2b06caf94285031da279afef43a5b3181..0cf24011de81ae632dad4791f28f7abe1aa7fd45 100644
+--- a/projects/sp1-core-verifier/reference/measure_zeta_passes.py
++++ b/projects/sp1-core-verifier/reference/measure_zeta_passes.py
+@@ -20,0 +21 @@ from verify import (
++    COMPACT_ZETA,
+@@ -23,0 +25 @@ from verify import (
++    REDUCTION_PASS_FLAGS,
+@@ -32,0 +35 @@ BASELINE = sum(PASS_FLAGS.values())
++COMPACT_BASELINE = BASELINE + sum(ZETA_PASS_FLAGS.values())
+@@ -49 +52 @@ def statement_inputs():
+-def validate_layout(mask, inputs):
++def validate_layout(mask, inputs, baseline_mask, switches, old):
+@@ -52 +55 @@ def validate_layout(mask, inputs):
+-    baseline = builder.emit("sp1-core-permute-with-passes", b"", BASELINE)
++    baseline = builder.emit("sp1-core-permute-with-passes", b"", baseline_mask)
+@@ -60 +62,0 @@ def validate_layout(mask, inputs):
+-    old = json.loads((ZETA / "script-replay.json").read_bytes())
+@@ -68 +70 @@ def validate_layout(mask, inputs):
+-        if mask == BASELINE and row["lock_sha256"] != before["lock_sha256"]:
++        if mask == baseline_mask and row["lock_sha256"] != before["lock_sha256"]:
+@@ -76 +78 @@ def validate_layout(mask, inputs):
+-    return {"mask": mask, "passes": [name for name, flag in ZETA_PASS_FLAGS.items() if mask & flag],
++    return {"mask": mask, "passes": [name for name, flag in switches.items() if mask & flag],
+@@ -107,0 +110 @@ def main():
++    parser.add_argument("--reduction-matrix", action="store_true", help="compare the new reduction passes from mask 255")
+@@ -110 +113,11 @@ def main():
+-    masks = range(BASELINE, BASELINE + sum(ZETA_PASS_FLAGS.values()) + 1, BASELINE + 1)
++    if args.reduction_matrix:
++        baseline_mask = COMPACT_BASELINE
++        switches = REDUCTION_PASS_FLAGS
++        matrix = json.loads((COMPACT_ZETA / "pass-matrix.json").read_bytes())
++        old = next(row["statements"] for row in matrix["layouts"] if row["mask"] == baseline_mask)
++    else:
++        baseline_mask = BASELINE
++        switches = ZETA_PASS_FLAGS
++        old = json.loads((ZETA / "script-replay.json").read_bytes())
++    # Each experiment uses consecutive bits immediately above the baseline mask.
++    masks = range(baseline_mask, baseline_mask + sum(switches.values()) + 1, baseline_mask + 1)
+@@ -112 +125,4 @@ def main():
+-        futures = [workers.submit(validate_layout, mask, inputs) for mask in masks]
++        exit_flag = REDUCTION_PASS_FLAGS["canonical-partial-exit"]
++        defer_flag = REDUCTION_PASS_FLAGS["defer-partial-lanes"]
++        futures = [workers.submit(validate_layout, mask, inputs, baseline_mask, switches, old)
++                   for mask in masks if not mask & exit_flag or mask & defer_flag]
+@@ -119 +135 @@ def main():
+-        "baseline_mask": BASELINE,
++        "baseline_mask": baseline_mask,
+diff --git a/projects/sp1-core-verifier/reference/shared_replay.py b/projects/sp1-core-verifier/reference/shared_replay.py
+index 71987cc1ea171e35cb29f755abf3cd034f6ff506..232f835af36b9c8cfb14005f1b3aaf8886b5636b 100644
+--- a/projects/sp1-core-verifier/reference/shared_replay.py
++++ b/projects/sp1-core-verifier/reference/shared_replay.py
+@@ -23 +23 @@ from verify import (
+-    PASS_FLAGS, QUOTIENT_SOURCE, ZETA, ZETA_PASS_FLAGS, ZETA_SOURCE, emit_quotient, emit_zeta, encode_quotient_export,
++    PASS_FLAGS, QUOTIENT_SOURCE, REDUCTION_PASS_FLAGS, ZETA, ZETA_PASS_FLAGS, ZETA_SOURCE, emit_quotient, emit_zeta, encode_quotient_export,
+@@ -107 +107,2 @@ def main():
+-    parser.add_argument("--zeta-mask", type=int, choices=range(sum(PASS_FLAGS.values()) + sum(ZETA_PASS_FLAGS.values()) + 1),
++    max_zeta_mask = sum((PASS_FLAGS | ZETA_PASS_FLAGS | REDUCTION_PASS_FLAGS).values())
++    parser.add_argument("--zeta-mask", type=int, choices=range(max_zeta_mask + 1),
+diff --git a/projects/sp1-core-verifier/reference/verify.py b/projects/sp1-core-verifier/reference/verify.py
+index b423cdc7bcaebc143654ca138a1bbe4782416a34..5e15d764f8b2d15aedee2832e030c5add612f570 100644
+--- a/projects/sp1-core-verifier/reference/verify.py
++++ b/projects/sp1-core-verifier/reference/verify.py
+@@ -20,0 +21 @@ ZETA = PROJECT / "versions/v0.5.0"
++COMPACT_ZETA = PROJECT / "versions/v0.6.0"
+@@ -31,0 +33,4 @@ ZETA_PASS_FLAGS = {
++REDUCTION_PASS_FLAGS = {
++    "defer-partial-lanes": 256, "consume-external-lanes": 512, "defer-full-mix": 1024,
++    "canonical-partial-exit": 2048,
++}
+@@ -307 +312,2 @@ def main():
+-    pass_flags = PASS_FLAGS | ZETA_PASS_FLAGS
++    zeta_flags = ZETA_PASS_FLAGS | REDUCTION_PASS_FLAGS
++    pass_flags = PASS_FLAGS | zeta_flags
+@@ -314 +320,2 @@ def main():
+-    if not args.zeta and ZETA_PASS_FLAGS.keys() & set(args.passes):
++    selected_passes = set(args.passes)
++    if not args.zeta and zeta_flags.keys() & selected_passes:
+@@ -315,0 +323,7 @@ def main():
++    for name, prerequisite in (
++        ("defer-partial-lanes", "bounded-linear"),
++        ("consume-external-lanes", "stack-schedule"),
++        ("canonical-partial-exit", "defer-partial-lanes"),
++    ):
++        if name in selected_passes and prerequisite not in selected_passes:
++            parser.error(f"--pass {name} requires --pass {prerequisite}")
+@@ -326 +340 @@ def main():
+-        passes = sum(pass_flags[name] for name in set(args.passes)) | int(args.shared_modulus)
++        passes = sum(pass_flags[name] for name in selected_passes) | int(args.shared_modulus)
+diff --git a/projects/sp1-core-verifier/tests/test_zeta.py b/projects/sp1-core-verifier/tests/test_zeta.py
+index bc0727dbeb8705cbc8e6c76357da92ce4eb00d42..5794f46ba18e46e677c1107d33b1255f8f42778e 100644
+--- a/projects/sp1-core-verifier/tests/test_zeta.py
++++ b/projects/sp1-core-verifier/tests/test_zeta.py
+@@ -122,0 +123,23 @@ class CoreZetaTests(TestCase):
++
++    def test_deferred_reductions_restore_canonical_lanes_before_sampling(self):
++        inputs = ([MODULUS - 1] * 16, [0, MODULUS - 1] * 8)
++        for baseline in (254, 255):
++            reference = self.builder.emit("sp1-core-permute-with-passes", b"", baseline)
++            for mask in (512, 1024, 1792, 3840):
++                optimized = self.builder.emit("sp1-core-permute-with-passes", b"", baseline | mask)
++                for lanes in inputs:
++                    with self.subTest(baseline=baseline, mask=mask):
++                        state = [b"unchanged", *map(encode_num, lanes)]
++                        stack, alt = evaluate(optimized, state)
++                        self.assertEqual((stack, alt), evaluate(reference, state))
++                        self.assertTrue(all(0 <= decode_num(lane) < MODULUS for lane in stack[1:]))
++
++    def test_reduced_layout_keeps_both_zeta_oracles_and_witnesses(self):
++        for name, (packet, args) in self.inputs.items():
++            with self.subTest(statement=name):
++                lock = emit_zeta(self.builder, args, 2047)
++                measured = measure_zeta(self.builder, lock, packet, args, 2047)
++                old = self.record["zeta_measurements"][f"mask15-{name}"]
++                self.assertEqual(measured["zeta_coefficients"], old["zeta_coefficients"])
++                self.assertEqual(measured["unlock_sha256"], old["unlock_sha256"])
++                self.assertEqual(measured["lock_bytes"], 660832)

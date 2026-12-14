@@ -68,3 +68,24 @@ git archive "$archive" src | tar -x -C "$compiler"
 r="$out/$d"
 PYTHONPATH="$compiler/src" python3 "$r/reference/measure_zeta_passes.py" --jobs 3
 ```
+
+## 已测归约调度归档
+
+在现有四项 Pass 组装结果上应用 `72dbb6bbf421ae41903787e590a50b920cc4795b` 的源码差分，即可恢复已测的归约调度。原实验以掩码 255 为基线，用同两份 Core receipt 的 transcript 对比 12 种布局。 [源码差分](../patches/reduction-schedule.patch) · [原始矩阵](../reference/evidence-v0.7.0/pass-matrix.json)
+
+| 候选 | 锁脚本 B | 合计栈项峰值 | 合计栈载荷峰值 B |
+| --- | ---: | ---: | ---: |
+| 掩码 2047，最小锁 | 660,832 | 38 | 11,011 |
+| 掩码 4095，部分轮退出时归约 | 663,022 | 38 | 7,019 |
+
+掩码 4095 多用 2,190 B 锁脚本，使栈载荷峰值降低 3,992 B。两者见证均为 2,255 B，锁脚本均超出 500,000 B 参考值。归档共用夹具覆盖 Chain-gang 0.13.2 和 0.14.0 上的匹配及交换见证。Script 范围截至 `zeta` 与局部 lookup 累计和检查，完整 Core 验证与真实 BSV Node 准入仍未验收。 [掩码 2047 复放](../reference/evidence-v0.7.0/shared-replay.json) · [掩码 4095 复放](../reference/evidence-v0.7.0/balanced-shared-replay.json)
+
+将已测源码和原始证据恢复到新目录：
+
+```sh
+d=projects/sp1-core-verifier
+out=workspace/sp1-reduction-schedule
+python3 "$d/reference/assemble.py" --four-pass "$out"
+git apply --no-index --unidiff-zero --directory="$out" "$d/patches/reduction-schedule.patch"
+cp -R "$d/reference/evidence-v0.7.0" "$out/$d/versions/v0.7.0"
+```

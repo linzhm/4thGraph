@@ -68,3 +68,24 @@ git archive "$archive" src | tar -x -C "$compiler"
 r="$out/$d"
 PYTHONPATH="$compiler/src" python3 "$r/reference/measure_zeta_passes.py" --jobs 3
 ```
+
+## Archived reduction schedule
+
+The source delta from `72dbb6bbf421ae41903787e590a50b920cc4795b` overlays the existing four-pass assembly. The recorded experiment compares 12 layouts on the same two Core receipt transcripts, with mask 255 as the baseline. [Source delta](../patches/reduction-schedule.patch) · [Recorded matrix](../reference/evidence-v0.7.0/pass-matrix.json)
+
+| Candidate | Lock B | Combined stack items | Peak combined stack payload B |
+| --- | ---: | ---: | ---: |
+| Mask 2047, smallest lock | 660,832 | 38 | 11,011 |
+| Mask 4095, canonical partial-round exit | 663,022 | 38 | 7,019 |
+
+Mask 4095 uses 2,190 B more lock space and reduces peak stack payload by 3,992 B. Both candidates keep the 2,255 B witness and exceed the 500,000 B size reference. The archived shared-spend results cover both matching and exchanged witnesses under Chain-gang 0.13.2 and 0.14.0. The Script scope reaches `zeta` and the local lookup cumulative-sum check. Full Core verification and real BSV Node acceptance remain pending. [Mask 2047 replay](../reference/evidence-v0.7.0/shared-replay.json) · [Mask 4095 replay](../reference/evidence-v0.7.0/balanced-shared-replay.json)
+
+To recover the measured source and archived evidence in a fresh directory:
+
+```sh
+d=projects/sp1-core-verifier
+out=workspace/sp1-reduction-schedule
+python3 "$d/reference/assemble.py" --four-pass "$out"
+git apply --no-index --unidiff-zero --directory="$out" "$d/patches/reduction-schedule.patch"
+cp -R "$d/reference/evidence-v0.7.0" "$out/$d/versions/v0.7.0"
+```
