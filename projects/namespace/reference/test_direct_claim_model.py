@@ -1,13 +1,15 @@
 """Synthetic heights and unsigned transactions only. No node or wallet."""
+from dataclasses import replace
 from hashlib import sha256
 import unittest
-from unittest.mock import patch
+from namespace_project.direct_claim_model import lease_choices, preview_resumed_bid, reopen_projection
+from namespace_project.direct_fixed_lease import lease_candidate, lease_state, RENEWAL_CREDITS
 
 import test_direct_fixed_delivery as delivery
 from namespace_project.direct_claim_model import AssumedPair, preview_open, preview_step
 from namespace_project.direct_fixed_bid import tx, payments
 
-LONG_TEST_ONLY = 4320
+LONG_TEST_ONLY = 365 * 86400
 
 
 class ClaimModel(unittest.TestCase):
@@ -21,7 +23,7 @@ class ClaimModel(unittest.TestCase):
 
     def step(self, parent, h, inclusion, action, **overrides):
         f = self.fixture
-        options = dict(action=action, claim_blocks=LONG_TEST_ONLY,
+        options = dict(action=action, delay_seconds=LONG_TEST_ONLY, elapsed_seconds=0,
                        assumed=AssumedPair(parent.txid(), h, inclusion - 1, (True, True)),
                        funding_raw=f.sponsor.serialize(), funding_vout=2,
                        min_fee_sats=5000, max_fee_sats=5000)
@@ -53,17 +55,6 @@ class ClaimModel(unittest.TestCase):
         self.assertNotEqual(result["lease_output_sha256"], opened["lease_output_sha256"])
         self.assertFalse(result["enforced"])
 
-    def test_exclusivity_and_reopening(self):
-        parent = self.opened.transaction
-        for duration in (LONG_TEST_ONLY, LONG_TEST_ONLY + 1):
-            for height in (204, 203 + duration):
-                for action, expected in (("bid", "outside_phase"), ("settle", "unsigned_template_matches")):
-                    result = self.step(parent, 200, height, action, claim_blocks=duration)
-                    self.assertEqual(result["outcome"], expected)
-            for action, expected in (("bid", "unsigned_template_matches"), ("settle", "claim_expired")):
-                result = self.step(parent, 200, 204 + duration, action, claim_blocks=duration)
-                self.assertEqual((result["phase"], result["outcome"]), ("reopened", expected))
-
     def test_unrelated_fee_payer_cannot_change_delivery(self):
         parent = self.bid.transaction
         sponsor = tx.Transaction((tx.Input(b"z" * 32, 0),),
@@ -86,7 +77,7 @@ class ClaimModel(unittest.TestCase):
                              "insufficient_evidence")
         for duration in (None, False, 0, -1):
             with self.assertRaises(ValueError):
-                self.step(parent, 200, 204, "settle", claim_blocks=duration)
+                self.step(parent, 200, 204, "settle", delay_seconds=duration)
         with self.assertRaises(ValueError):
             self.step(parent, 200, 203, "bid", quote=71399)
 
@@ -109,47 +100,74 @@ class ClaimModel(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.step(parent, 200, 204, "close")
 
-    def test_expiry_is_idle_until_a_same_round_raise_confirms(self):
-        parent = self.opened.transaction
-        reopen = 204 + LONG_TEST_ONLY
-        with patch("namespace_project.direct_claim_model.prepare_bid") as bid, \
-                patch("namespace_project.direct_claim_model.prepare_settle") as settle:
-            for height in (reopen - 1, reopen, reopen + 100):
-                idle = self.step(parent, 200, height, "observe")
-                self.assertEqual(idle["outcome"], "unchanged")
-                self.assertEqual(idle["pair_txid"], parent.txid())
-                self.assertEqual(idle["quote_sats"], 67200)
-                self.assertEqual(idle["table_sha256"], sha256(self.opened.opening_table).hexdigest())
-            self.assertEqual(self.step(parent, 200, reopen + 100, "settle")["outcome"], "claim_expired")
-            bid.assert_not_called()
-            settle.assert_not_called()
-
-        h = reopen + 100
-        result = self.step(parent, 200, h, "bid")
-        self.assertEqual(result["phase"], "reopened")
-        self.assertEqual(result["round_id"], result["successor"]["round_id"])
-        self.assertEqual(result["successor"]["quote_sats"], 71400)
-        self.assertEqual(result["successor"]["table_sha256"], sha256(self.bid.successor_table).hexdigest())
-        self.assertEqual(self.bid.successor_table, self.opened.opening_table + self.fixture.winner
-                         + (71400).to_bytes(8, "little"))
-        new = self.bid.transaction
-        self.assertEqual(result["unsigned_bid_sha256"], sha256(new.serialize()).hexdigest())
-        self.assertEqual([(i.txid, i.vout) for i in new.inputs[:2]], [(parent.txid_wire(), j) for j in (0, 1)])
-        self.assertEqual([o.value for o in new.outputs], [21999, 1, 67200, *([66] * 6), 3804])
-        self.assertEqual([o.script for o in new.outputs[2:]], [payments.p2pkh_lock(k) for k in
-                         (self.fixture.opener, *self.fixture.payees, self.fixture.opener)])
+    def test_hard_cutoff_and_late_competition(self):
+        parent = self.bid.transaction
         for age in (1, 2, 3):
-            self.assertEqual(self.step(new, h, h + age, "settle")["outcome"], "outside_phase")
-        self.assertEqual(self.step(new, h, h + 4, "settle")["outcome"], "unsigned_template_matches")
-        self.assertEqual(self.step(new, h, h + 4 + LONG_TEST_ONLY, "settle")["outcome"], "claim_expired")
-
-    def test_reopened_bid_rejects_invalid_predecessor_or_price(self):
-        parent = self.opened.transaction
-        height = 204 + LONG_TEST_ONLY
-        for options in (dict(quote=71399), dict(table=self.bid.successor_table), dict(max_fee_sats=4999)):
-            with self.assertRaises(ValueError):
-                self.step(parent, 200, height, "bid", **options)
-        for pair in ((True, False), (False, True)):
-            facts = AssumedPair(parent.txid(), 200, height - 1, pair)
-            self.assertEqual(self.step(parent, 200, height, "bid", assumed=facts)["outcome"],
+            self.assertEqual(self.step(parent, 203, 203 + age, "settle")["outcome"], "outside_phase")
+        for age in (4, 5):
+            self.assertEqual(self.step(parent, 203, 203 + age, "settle")["outcome"], "unsigned_template_matches")
+        for elapsed in (LONG_TEST_ONLY - 1, LONG_TEST_ONLY, LONG_TEST_ONLY + 1):
+            def check(action):
+                return self.step(parent, 203, 60000, action, elapsed_seconds=elapsed)["outcome"]
+            self.assertEqual(check("bid"), "outside_phase")
+            self.assertEqual(check("settle"), "unsigned_template_matches")
+            self.assertEqual(check("reopen"), "outside_phase" if elapsed < LONG_TEST_ONLY else "model_only_reopen")
+        self.assertEqual(self.step(parent, 203, 60000, "reopen", elapsed_seconds=None)["outcome"],
+                         "insufficient_evidence")
+        for action in ("reopen", "settle"):
+            spent = AssumedPair(parent.txid(), 203, 60000, (False, False))
+            self.assertEqual(self.step(parent, 203, 60001, action, assumed=spent)["outcome"],
                              "insufficient_evidence")
+
+    def test_nonpaying_reopen_then_paid_bid(self):
+        parent, f = self.opened.transaction, self.fixture
+        race = self.step(parent, 200, 60000, "reopen", elapsed_seconds=LONG_TEST_ONLY)
+        projection = reopen_projection(f.policy, parent)
+        self.assertEqual(projection.outputs, parent.outputs[:2])
+        self.assertEqual([(i.txid, i.vout) for i in projection.inputs], [(parent.txid_wire(), j) for j in (0, 1)])
+        self.assertEqual(preview_resumed_bid(f.policy, parent, race=race, confirmed_projection=None)["outcome"],
+                         "insufficient_evidence")
+        def resumed(table, price):
+            return preview_resumed_bid(f.policy, parent, race=race, confirmed_projection=projection.txid(),
+                                       funding_raw=f.sponsor.serialize(), funding_vout=1, table=table,
+                                       bidder=f.winner, zone=f.winning_zone, quote=price, prefix_payees=f.payees,
+                                       min_fee_sats=5000, max_fee_sats=5000)
+        result = resumed(self.opened.opening_table, 71400)
+        bid = f.bid(replace(self.opened, transaction=projection)).transaction
+        self.assertEqual(result["unsigned_bid_sha256"], sha256(bid.serialize()).hexdigest())
+        self.assertEqual(result["successor"]["round_id"], race["round_id"])
+        self.assertEqual([o.value for o in bid.outputs], [21999, 1, 67200, *([66] * 6), 3804])
+        self.assertEqual(bid.outputs[2].script, payments.p2pkh_lock(f.opener))
+        for table, price in ((self.bid.successor_table, 71400), (self.opened.opening_table, 71399)):
+            with self.assertRaises(ValueError):
+                resumed(table, price)
+        self.assertEqual(self.step(bid, 60001, 60004, "settle")["outcome"], "outside_phase")
+        self.assertEqual(self.step(bid, 60001, 60005, "settle")["outcome"], "unsigned_template_matches")
+
+    def test_lease_race(self):
+        f = self.fixture
+        lease = f.settlement(self.bid.transaction).transaction
+        old = lease_state(f.policy, lease.outputs[0])
+        renewal = lease_candidate(f.policy, lease.serialize(), f.sponsor.serialize(), 2, action="renew",
+                                  owner=old.owner, zone=old.zone, credits=old.credits + RENEWAL_CREDITS)
+        def choices(live, late):
+            return lease_choices(f.policy, lease, live_txid=live, beyond_grace=late)
+        self.assertEqual(choices(lease.txid(), False)["actions"], ("renew",))
+        race = choices(lease.txid(), True)
+        self.assertEqual(race["actions"], ("renew", "open"))
+        self.assertEqual(race["outpoint"], (renewal.inputs[0].txid[::-1].hex(), 0))
+        for live in (None, renewal.txid(), self.opened.transaction.txid()):
+            self.assertEqual(choices(live, True)["actions"], ())
+        self.assertEqual(choices(lease.txid(), None)["actions"], ())
+
+    def test_last_bid_block_and_missing_clock(self):
+        parent = self.opened.transaction
+        self.assertEqual(self.step(parent, 200, 203, "bid", elapsed_seconds=LONG_TEST_ONLY)["outcome"],
+                         "unsigned_template_matches")
+        self.assertEqual(self.step(parent, 200, 204, "bid")["outcome"], "outside_phase")
+        for action in ("settle", "reopen"):
+            report = self.step(parent, 200, 204, action, elapsed_seconds=None)
+            self.assertEqual((report["execution"], report["outcome"]), ("unavailable", "insufficient_evidence"))
+        self.assertEqual(self.step(parent, 200, 204, "settle",
+                                   assumed=AssumedPair(parent.txid(), 200, 203, (False, False)))["outcome"],
+                         "insufficient_evidence")

@@ -12,44 +12,54 @@ still be unspent. B is the block actually evaluating the spend. The offline
 model predicts only B = selected tip + 1. Every change of tip or pair
 requires re-evaluation. A prepared or relayed BID cannot reset H.
 
-C is an explicitly chosen positive number of claim blocks, independent of
-the Lease term. A deployable policy would have to bind C and the schedule
-version before OPEN and preserve them in every BID. The existing fixed
-profile has no such field. Its WINDOW_DOMAIN constant only contributes to
-the existing domain. This proposal does not repurpose that constant.
+| State | Allowed candidate actions |
+| --- | --- |
+| B ≤ H | No same-block successor |
+| H+1 through H+3 | Qualified BID only. Consume both outputs and restart H on confirmation |
+| From H+4 before the long delay | SETTLE only to the committed winner |
+| From H+4 with delay reached | SETTLE or REOPEN on the same pair. First confirmed spend wins |
+| Confirmed REOPEN successor | Separate same-round BID only. Restart H when that BID confirms |
 
-| Inclusion B | BID | SETTLE |
-| --- | --- | --- |
-| B ≤ H | No same-block successor | Unavailable |
-| H+1 through H+3 | Spend both outputs and create the next pair. Confirmation gives the new H | Reject |
-| H+4 through H+3+C | Reject even a correctly funded raise | Deliver exactly the committed Lease |
-| H+4+C onward if still live | Same-round BID under the existing increase and payout rules | Reject expired delivery |
+The three-block upper bound on the original pair is hard. Neither late
+competition nor passage of time revives a direct BID on those outpoints.
+A BID confirmed at H+3 moves the earliest delivery to H+7 and invalidates
+the old delivery. No CLOSE or additional winner action is needed.
 
-No CLOSE transaction or second winner action occurs. A successful SETTLE
-consumes the pair permanently. A BID confirmed at H+3 moves first delivery
-to H+7. Inclusion decides eligibility even when a transaction was built
-earlier. Reorganisation requires rechecking ancestry, height and spends.
+### Unclaimed pair
 
-**Expiry keeps the same round.** At H+4+C the old delivery right expires.
-There is no transaction, refund, automatic payment or reset. The original pair
-remains live with its round, leader, price, Zone, participant weights and
-committed table. The same state persists indefinitely without another BID.
-The model exposes this as `observe`, which invokes neither spend builder.
-C has no default. The long example 4320 is test data only.
+The proposed delay is independently configurable. Tests assume 365 fixed
+24-hour intervals (31,536,000 seconds) from the actual confirmation of the
+latest qualified BID, or OPEN before any BID. The clock origin and duration
+await approval. Civil calendar days, elapsed chain median-time-past (MTP)
+and absolute nLockTime are different quantities. No block-count conversion
+or Lease term is implied. Missing hypothetical clock data after the bidding
+window yields insufficient_evidence. No caller value establishes chain time.
 
-The next qualified BID spends the original pair through the ordinary
-direct-pay path. No second OPEN or new Free is involved. For example,
-raising 67,200 to 71,400 sat reimburses the old leader 67,200 sat. Of the
-4,200 sat increase, the six prefix outputs each pay 66 sat and the remaining
-3,804 sat follows the existing weights. In the one-opener fixture that
-entire reward goes to the opener. The 22,000 sat pair and funding fee
-are accounted for separately. The new committed table is used only after
-confirmation. A stale table, underbid or unacceptable fee fails construction.
+Time alone makes no transaction. Old delivery remains possible until REOPEN
+confirms. REOPEN consumes outputs 0 and 1 together, preserves the full reserve,
+round, price, leader, Zone and table commitment, and makes no payment or refund.
+If SETTLE wins, REOPEN loses its inputs. If REOPEN wins, old SETTLE loses them.
+Only the later BID pays. Raising 67,200 to 71,400 sat compensates the old leader
+67,200, pays six prefix shares of 66 each and distributes 3,804 by old weights.
 
-If H=200 and C=4320, delivery is exclusive through 4523. From 4524 onward
-the same round accepts bids. If a BID confirms at 4624, new bids may
-confirm at 4625–4627 and the new winner can receive delivery from 4628.
-The expired delivery stays unavailable even before the next BID confirms.
+The zero-fee projection copies the two economic outputs for unsigned BID
+comparison only. Its identifier is synthetic. A deployable successor needs a
+distinct BID-only mode bound by the lock, a REOPEN spend branch, a fee policy
+and authenticated confirmation and unspentness. Copying the old scripts
+cannot enforce that mode. No signed or mineable REOPEN is claimed.
+
+### Delivered Lease
+
+Use a separate grace rule, independent of the unclaimed-pair clock.
+Through grace, only RENEW is modeled among these two actions. After grace,
+RENEW and a fresh-round OPEN both target the same Lease output 0. An
+unconfirmed OPEN leaves renewal eligible. Once OPEN confirms the old Lease
+cannot renew. If RENEW confirms first, OPEN must be reassessed against the
+new Lease. Existing owner authorization and renewal price remain required.
+The [Lease builder](../reference/namespace_project/direct_fixed_lease.py)
+constructs unsigned RENEW. Current OPEN requires Free. Direct Lease-to-OPEN
+needs a new authorized branch. A separate RELEASE would change the race.
+Both races can share spent-output checks, never their economic transitions.
 
 ## Construction and authorization
 
@@ -75,8 +85,8 @@ The expired delivery stays unavailable even before the next BID confirms.
 ## Why this cannot be enforced by the checked lock
 
 The first missing input is a consensus-bound predicate on B minus the
-actual pair creation height H, usable on **both** spending branches with
-lower and upper bounds. Equivalently the lock needs authenticated H and B.
+actual pair creation height H, usable on the original pair with a
+BID upper bound and delivery lower bound. Equivalently the lock needs authenticated H and B.
 A caller-provided age or a proof of inclusion on some branch cannot supply
 this. The UTXO check must also apply to the exact pair in the evaluating chain.
 
@@ -113,11 +123,11 @@ height. No node or network validation is claimed.
 
 ## 中文摘要
 
-最新有效 OPEN 或 BID 在 H 确认后，H+1 至 H+3 可加价。新 BID 确认时才重置 H。
-H+4 至 H+3+C 只允许交付预先绑定的赢家 Lease，禁止加价。无需 CLOSE 或赢家再次确认，
-提交者须自行取得费用输入授权。未交付时 H+4+C 同轮续拍，旧领取权失效。
-到期本身无交易、无退款。原输出对、报价、权重和付款表保持不变。下一笔合格 BID
-按原规则补偿旧报价并分配增量，确认后重新计时。C 独立配置，4320 仅为测试值。
+有效报价在 H 确认后，原输出对只在 H+1 至 H+3 接受 BID，H+4 起才能交付。
+长期未交付达到门槛后，原 SETTLE 与独立 REOPEN 竞争同一输出对，先确认者生效。
+REOPEN 不付款、不退款，保留同轮报价与权重。下一笔独立 BID 才补偿旧报价并分配增量。
+365 天仅为候选，测试假定从最近报价确认起算固定秒数，不等于自然日、链 MTP 或租期。
 
-现有脚本无法按实际入块高度与前序确认高度之差同时执行上下界。离线模型只比较构造模板，
-不提供交易授权。上线前首先需要两个消费分支均可强制执行的可信相对块龄区间判断。
+已交付 Lease 过宽限期后，RENEW 与新轮 OPEN 竞争同一旧出点。OPEN 未确认仍可续费。
+模型不认证链时、高度或未花费状态，链上执行不可用。REOPEN 仅为离线布局，
+现有 OPEN 也不能直接消费 Lease。未修改生产锁。
