@@ -1,0 +1,44 @@
+{
+    "after": "192.0.2.11",
+    "before": "192.0.2.10",
+    "chain_verified": false,
+    "duplicate_rejected": true,
+    "holder_authorized": false,
+    "initial_zone": "60b41d4ca1f88444e5e879b1b68a06f8a1961bb0cc6f06802d2c791e81431ff1",
+    "issuance": {
+        "assumed_heights": [
+            107,
+            110,
+            114
+        ],
+        "atomic_transfer_renewal": false,
+        "bid": "44cea1e1b98161a56e722e1305689a45d1781b24810826d90ebd43eb80486ac4",
+        "bid_sats": 2,
+        "compensation_sats": 1,
+        "covenant_inputs_verified": 5,
+        "credits": 52500,
+        "cutoff_enforced": false,
+        "direct_claim_rejected": true,
+        "first_term_occupancy_sats": 0,
+        "free": [
+            "1a2416afa6603bde5e69507bc0eeac53eb6b47b61acd539472c858543467ae15",
+            0
+        ],
+        "open_sats": 1,
+        "opening": "dc4661fb18a47c3207853dcee918acbfd2cb92729f5556a26b1833ab13d3d00c",
+        "profile": "54bf95cadc1c3201834a3dcdb514c4472b0cb657f6130b1fd5728f5e5b5284fc",
+        "renewal_credits": 105000,
+        "renewal_sats": 2000,
+        "reserve_sats": 0,
+        "settlement": "ebc8fca83a9b0e8b65aa717b211380829c6b75d1e6f1025d5e660cf8d62bdabd",
+        "short_free_outputs": 0,
+        "update": "c6bd2525fd91af1efb89e43b3244b4d05bf28d6bbc34a60416b0a8ac2b08ba6b",
+        "winner": "751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    "name": "money.yes",
+    "root": "1f7b0e6ad1a1bc6e03c4580ee909fd62124f2992857e653aa7e03d8a9d8c5f0c",
+    "scope": "unsigned_offline_fixture",
+    "stale_rejected": true,
+    "updated_zone": "115e7a51900148ebfa4ca7c11c925253e384ebdc1a4bd7af2712198bf78813fb",
+    "wrong_key_rejected": true
+}

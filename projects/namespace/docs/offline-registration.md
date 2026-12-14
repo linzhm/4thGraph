@@ -1,5 +1,76 @@
 # Offline registration rehearsals
 
+### Current public issuance · auction-only v3
+
+Run from projects/namespace with the cached tools listed below.
+
+```sh
+export GOPROXY=off GOTOOLCHAIN=local CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.95
+export PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.auction-five-v3.json
+```
+
+[Unsigned receipt](offline-auction-five-v3.json) · [Deployment fixture](../contract/direct-fixed/cases.auction-five-v3.json)
+
+Once public issuance opens, every eligible 5+ label starts at zero reserve.
+Only first-term occupancy is waived. The fixture interprets zero reserve
+as accepting the smallest positive integer offer. OPEN is the first bid.
+The existing fixed-quote constructor pins it to 1 sat. Arbitrary higher
+opening quotes and a zero-value bid are outside this demo. Subsequent BID
+uses old + ceil(old / 16), here 2 sat, including 1 sat compensation.
+All auction outputs remain positive. The existing paired reserve of
+22,000 sat is contract value, unrelated to the auction reserve price.
+Miner fees remain separate.
+
+V3 pairs [five-character Path](../forth/namespace-five.fth) with the
+[auction-only lock](../forth/direct-fixed-experiment/direct_fixed_delivery.fth).
+Only historical v2 enables the direct-claim wrapper and WASM exception.
+The CLI checks the five Path expansions and executes all five OPEN, BID
+and SETTLE covenant inputs locally with their WASM witnesses. A rebuilt
+v2-style claim against the actual v3 Free fails both WASM and Script.
+The winning Lease has 52,500 blocks. Local Zone proofs, unsigned UPDATE
+and a separate 2,000 sat RENEW preview follow. Heights 107, 110, 114
+are assumptions. Neither launch timing nor the rolling deadline has been
+verified on chain. No live name, wallet authorization or relay is implied.
+
+### Secondary market design only
+
+The first release should let participants browse listings, set a starting
+price and optional buyout as holder, bid or buy, and inspect final delivery.
+No matching service, escrow or new platform charge is proposed.
+
+The holder must authorize the exact Lease outpoint, starting price and
+buyout terms. Listing alone has no extension or payment. Both first BID
+and immediate buyout must consume the same unique listing state. After a
+bid the current pair is the exclusive successor. A buyout and any competing
+BID or SETTLE must conflict on that state. The first valid offer, including
+an immediate buyout, pays occupancy and extends an unexpired Lease from
+old expiry by 52,500 blocks once. Later bids, buyout after a bid and
+delivery preserve it. No valid offer means no extension. First offer
+at or after expiry remains undecided.
+
+Buyout must end the round, refund any still-locked high bid and transfer
+payment and ownership atomically. Existing direct-pay BID pays the previous
+leader immediately. Its quote is not escrow. Never refund a previously
+paid amount twice. Track actual outstanding compensation and preserve
+existing distribution rules. A seller payout commitment is still missing.
+A simple proposal is to route offers reaching the buyout price to explicit
+buyout confirmation while bidding remains open. Price equality, crossing
+and expiry of this option still need approval.
+
+Current [OPEN](../reference/namespace_project/direct_fixed_delivery.py)
+requires a Free and issues a new Lease at settlement. The current
+[Lease operations](../reference/namespace_project/direct_fixed_lease.py)
+lack an authorized listing spend. Releasing to a public Free would lose
+seller terms. Reuse BID accounting and settlement checks only after binding
+those terms, the extension and payouts throughout the successor pair.
+No secondary path is enabled by v3.
+
+### Historical fixtures and measurements
+
+The remaining examples preserve earlier experiments, including paid
+first-term proposals and the retired v2 direct claim.
+
 From projects/namespace, with cached Go modules, Rust 1.95 including
 wasm32-wasip1, Node, Python and uv packages available, run
 
@@ -336,7 +407,7 @@ general short-name embargo, reserved-name policy or production pricing.
   chain and unspent evidence, enabled spend policy, authorized test funding
   and a verified resolver transport. This CLI cannot broadcast.
 
-### Isolated Free to Lease v2
+### Historical isolated Free to Lease v2
 
 With the exports above, run from projects/namespace
 

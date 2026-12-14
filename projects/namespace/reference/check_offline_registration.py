@@ -22,6 +22,26 @@ class RegistrationCLI(unittest.TestCase):
             self.assertIs(report[key], True)
         self.assertFalse(report["chain_verified"] or report["holder_authorized"])
 
+    def test_auction_five(self):
+        base = Path(__file__).resolve().parents[1]
+        path = base / "contract/direct-fixed/cases.auction-five-v3.json"
+        run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        self.assertEqual(report, json.loads((base / "docs/offline-auction-five-v3.json").read_bytes()))
+        self.assertNotIn("free_claim", report)
+        self.assertNotIn("free_model", report)
+        item = report["issuance"]
+        self.assertEqual((item["reserve_sats"], item["first_term_occupancy_sats"]), (0, 0))
+        self.assertEqual((item["open_sats"], item["bid_sats"], item["compensation_sats"]), (1, 2, 1))
+        self.assertEqual((item["credits"], item["renewal_credits"], item["renewal_sats"]), (52500, 105000, 2000))
+        self.assertEqual(item["covenant_inputs_verified"], 5)
+        self.assertTrue(item["direct_claim_rejected"] and report["stale_rejected"])
+        self.assertFalse(item["cutoff_enforced"] or report["chain_verified"])
+        short = self.invoke("mo.yes", "192.0.2.11", "--deploy", str(path))
+        self.assertNotEqual(short.returncode, 0)
+        self.assertIn("five-character demo required", short.stderr)
+
     def test_free_five(self):
         base = Path(__file__).resolve().parents[1]
         path = base / "contract/direct-fixed/cases.free-five-v2.json"

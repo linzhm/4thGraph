@@ -76,7 +76,8 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
     profile = cases or json.loads((PROJECT / "contract/direct-fixed/cases.json").read_bytes())
-    five = profile.get("deploy_version") == 2
+    auction_only = profile.get("deploy_version") == 3
+    five = profile.get("deploy_version") == 2 or auction_only
     require(not five or demo, "five-character demo required")
     policy = compile_profile(profile)
     anchor = ANCHOR
@@ -156,9 +157,17 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         extra["issuance"] = dict(open_sats=policy.price_floor, bid_sats=quote,
                                  compensation_sats=latest.outputs[2].value, winner=owner.hex(),
                                  assumed_heights=[107, h_bid, h_settle], cutoff_enforced=False)
-    lease = auction.construct_settle(policy, latest.serialize(), sponsor.serialize(), 3, **FEES).transaction
+    settlement = auction.construct_settle(policy, latest.serialize(), sponsor.serialize(), 3, **FEES)
+    lease = settlement.transaction
     advance(live, lease)
-    if demo:
+    if auction_only:
+        from offline_five import check_auction_only
+        check_auction_only(policy, auction, free, sponsor, opening, bid, settlement, owner, root)
+        extra["issuance"].update(reserve_sats=profile["reserve_sats"], first_term_occupancy_sats=0,
+                                 free=[free.txid(), 0], opening=opening.transaction.txid(),
+                                 bid=latest.txid(), settlement=lease.txid(), direct_claim_rejected=True,
+                                 covenant_inputs_verified=5, short_free_outputs=0)
+    elif demo:
         paid = lease_state(policy, lease.outputs[0])
         require(paid.owner == owner and resolve(lease, initial) == str(before), "auction delivery failed")
         source = opening.transaction.inputs[0]
@@ -237,20 +246,22 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         return change, current
 
     change, current = update_and_check(lease, old, live)
-    if demo:
+    if demo and not auction_only:
         paid_change, _ = update_and_check(paid_lease, paid, paid_live)
         extra["issuance"].update(update=paid_change.txid(), resolved_after=resolve(paid_change, replacement),
                                  first_offer_occupancy_required=cases["occupancy_sats"],
                                  first_offer_occupancy_applied=False)
+    if demo:
         renewal = holder.prepare_lease(policy, change.serialize(), sponsor.serialize(), 6,
                                        action="renew", owner=owner, owner_public_key=GENERATOR, zone=updated,
                                        credits=current.credits + policy.renewal_credits, **FEES).transaction
         successor = lease_state(policy, renewal.outputs[0])
         require(successor.credits == 2 * policy.term_blocks, "renewal mismatch")
-        extra["free_model"].update(update=change.txid(), credits=current.credits,
+        receipt = extra["issuance" if auction_only else "free_model"]
+        receipt.update(update=change.txid(), credits=current.credits,
                                    renewal_credits=successor.credits, renewal_sats=renewal.outputs[1].value,
                                    atomic_transfer_renewal=False, profile=policy.deploy_digest.hex())
-        if five:
+        if five and not auction_only:
             receipt = extra.pop("free_model")
             receipt["lease"] = receipt.pop("model_lease")
             receipt.update(script_verified=True, funding_signed=False, path_depth=5,

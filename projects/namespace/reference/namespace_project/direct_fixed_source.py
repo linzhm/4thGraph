@@ -66,11 +66,16 @@ def validate_deploy(data):
              "occupancy_weights": "equal-root-and-eligible-prefixes"}
     if type(data) is dict and data.get("deploy_version") == 2:
         fixed.update(deploy_version=2, offline_free_min=5)
+    elif type(data) is dict and data.get("deploy_version") == 3:
+        fixed.update(deploy_version=3, auction_min_chars=5, reserve_sats=0, first_term_occupancy_sats=0)
     elif type(data) is dict and "test_only" in data:
         fixed.update(test_only=True, term_blocks=12)
     limits = {"grace_blocks": (0, 100_000_000),
               "bid_blocks": (1, 100_000_000), "occupancy_sats": (1, MAX_MONEY),
               "price_floor": (1, MAX_QUOTE)}
+    if fixed["deploy_version"] == 3:
+        # No seller reserve. OPEN is itself the first positive integer offer.
+        limits.update(price_floor=(1, 1), occupancy_sats=(2000, 2000), bid_blocks=(3, 3))
     if type(data) is not dict or set(data) != set(fixed) | set(limits) | {"chain_id", "prefix_payees"}:
         raise ValueError("missing or unknown deploy parameter")
     for key, value in fixed.items():
