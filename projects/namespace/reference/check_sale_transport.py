@@ -1,4 +1,5 @@
 """Offline transport regression without signing or accepting unsigned LIST."""
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -24,7 +25,29 @@ def cli(*args, payload=b"", error=None):
     return result.stdout
 
 
+def replay(path):
+    receipt = json.loads((HERE.parent / "docs/offline-buyout-five-v5.json").read_bytes())["buyout"]
+    if [read_tx(LEASE).txid(), 0] != receipt["source"] or read_tx(path).txid() != receipt["listing"]:
+        raise ValueError("expected the original signed v5 LIST and Lease from the receipt")
+    packet = cli("pack", "--lease", LEASE, "--listing", path)
+    result = json.loads(cli("buyout", "--beef-stdin", "--outpoint", receipt["listing"] + ":0",
+                            "--funding", FUNDS, "--funding-vout", 1, "--fee-sats", receipt["fee_per_step"],
+                            "--public-key", BUYER, payload=packet))
+    expected = {key: receipt[key] for key in ("seller", "price_sats", "seller_sats", "occupancy_sats", "shares_sats")}
+    expected.update(listing=[receipt["listing"], 0], credits_on_delivery=receipt["credits_after"],
+                    listing_authorization_verified=True, currentness="unknown", inclusion_verified=False,
+                    chain_verified=False, ancestry_verified=False, funding_verified=False)
+    if any(result[key] != value for key, value in expected.items()):
+        raise ValueError("unexpected BUYOUT terms or verification scope")
+    print(json.dumps(dict(expected, packet_bytes=len(packet), unsigned_candidate=result["candidate_id"])))
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--signed-list", type=Path, help="replay only the archived v5 LIST hex")
+    options = parser.parse_args()
+    if options.signed_list:
+        return replay(options.signed_list)
     funds = ["--funding", FUNDS, "--fee-sats", 5000]
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "list.hex"
