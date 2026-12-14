@@ -108,3 +108,9 @@ Lease 承诺 Zone 根。即使不信任发送记录的服务，读取方也能�
 | [Groth16 Script 链接器](../../../docs/groth16-script-link.md) | 可在编译时固定组件。仍缺本关系电路、密钥、受约束的公开输入适配和动作 09 强制消费验真结果。 |
 
 以上数字来自不同关系，完整证明大小未知。
+
+#### 第一条缺失约束的预算
+
+在 ABI 夹具环境运行 `python reference/check_claim_hash_budget.py`。[SHA 源码](../../../apps/charter/projects/groth16/circuits/sha256_bytes.circom) 依赖的 mimo_relation.circom 在本工作树缺失，[父交易检查点](../../../apps/charter/projects/charter/circuits/parent_checkpoint_relation.circom) 按每项 10 字节定位输出。首先须把规范根交易双哈希和索引零绑定到 ABI [8,44)，解析第一次 EXPAND 对该出点的消费，约束字符边及唯一指定后继，再对 EXPAND 双哈希供下一步引用。宿主测试只核对哈希链接。两笔共需 34 + 99 次 SHA 压缩，估算约 3,673,520 个源码级乘积。14 笔 txid 在 v10 和 v11 分别约 559,577,152 和 560,267,552 个，v11 状态另需 6,601,880 个。
+
+假设 Unsigned 每位一个布尔乘积，化简前每次压缩计 27,112 个乘积。未计线性行、交易解析、字符分支、ForkID 重建或验签，未实测编译后 R1CS。先恢复经审查的依赖并实测首条边，再考虑扩展。完整关系还须约束 secp256k1 持有人授权和唯一后继序列化，现有 Forth 内核不能直接提供 Circom 约束。即使已有兼容第一阶段参数，新的 Groth16 R1CS 仍需电路专用第二阶段和新验证密钥。本次未执行 setup。

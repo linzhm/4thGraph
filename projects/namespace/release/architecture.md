@@ -260,3 +260,26 @@ require replacing the fixed fd script-length parser for subsequent spends.
 | [Groth16 Script linker](../../../docs/groth16-script-link.md) | Build-time component pinning exists. Still need this circuit, key, constrained public input adapter and mandatory successful verification in intent 09. |
 
 Sizes above belong to different relations. No full proof size is known.
+
+#### First missing constraint budget
+
+Run `python reference/check_claim_hash_budget.py` in the ABI fixture environment.
+The [SHA source](../../../apps/charter/projects/groth16/circuits/sha256_bytes.circom)
+includes an absent mimo_relation.circom for Unsigned. The [checkpoint](../../../apps/charter/projects/charter/circuits/parent_checkpoint_relation.circom)
+assumes ten-byte output strides. The first missing composition must hash
+the canonical root bytes to ABI [8,44) with index zero, parse that actual
+input in the first EXPAND, enforce the character edge and unique designated
+outputs, and hash the expansion for its successor. The host test checks
+digest links only. The two txids need 34 + 99 SHA compression calls and
+about 3,673,520 source-level products. All 14 txids need 559,577,152
+(v10) or 560,267,552 (v11). v11 state hashing adds 6,601,880.
+
+This model charges one Boolean product per Unsigned bit and 27,112
+products per compression before simplification. It excludes linear rows,
+parsing, edge constraints, ForkID reconstruction and signature verification.
+No compiled R1CS count is claimed. Restore the audited include and measure
+the first edge before scaling. A full circuit must also constrain secp256k1
+owner authorization and exact successor serialization. Existing Forth
+kernels do not supply Circom constraints. A different Groth16 R1CS needs
+circuit-specific phase two and a new pinned key even if a compatible
+phase one is available. No setup was performed.
