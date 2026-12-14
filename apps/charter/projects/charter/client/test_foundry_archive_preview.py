@@ -18,8 +18,15 @@ class Preview(unittest.TestCase):
         self.assertEqual([o["units"] for o in result["issue"]["outputs"]], ["100"])
         self.assertEqual([o["units"] for o in result["burn"]["outputs"]], ["310", "75"])
 
+        chain = result["continuation"]
+        parent = "ed353904bf431b5ad55ad1d862d1ce7c3af1e49a322ca063549bfb81ff0366fd"
+        self.assertEqual([m["output"]["outpoint"] for m in chain["archived_change"]],
+                         [parent + ":0", parent + ":1"])
+        self.assertEqual(chain["next_candidate_sha256"],
+                         "237d3d31b5a30985627f30e83614070884db869f7ca2bdb4cdf849cf4aedc2c1")
+
     def test_archived_burn(self):
-        host, refs, states = preview()
+        host, refs, states, history, _ = preview()
         self.assertEqual([s.units for s in states], [350, 75])
         packet = json.loads(lzma.decompress((ROOT / "packets.json.xz").read_bytes()))
         raw = packet["actions"]["partial-burn"]["payment"]["raw"]
@@ -33,6 +40,9 @@ class Preview(unittest.TestCase):
             self.assertTrue(plan["original"]["proving"]["statement"])
             if amount == 300:
                 self.assertEqual(draft.outputs, archived.outputs)
+        swapped = [ref(history["partial-burn"], i) for i in (1, 0)]
+        with self.assertRaisesRegex(ValueError, "exact archived inputs"):
+            call(host, "prepare", operation="burn", intent=dict(inputs=swapped, units="125"))
         match = call(host, "recognize", transaction=raw, vout=0)["original"]
         self.assertEqual(match["output"], ref(archived, 0))
         self.assertEqual(match["units"], "50")

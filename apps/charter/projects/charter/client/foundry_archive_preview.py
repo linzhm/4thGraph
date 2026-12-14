@@ -42,17 +42,24 @@ def load():
         for vin in archived.inputs[2:]:
             parent = parents[vin.txid]
             item = dict(transaction=parent.serialize().hex(), vout=vin.vout)
-            if name == "partial-burn":
+            if name != "mint-300":
                 item["companion"] = parents[parent.inputs[0].txid].serialize().hex()
             items.append(item)
         return dict(inputs=items, companion=parents[archived.inputs[0].txid].serialize().hex(),
                     verifier=parents[archived.inputs[1].txid].serialize().hex())
 
-    return config, inputs("mint-300"), inputs("partial-burn")
+    history = {name: Transaction.parse(bytes.fromhex(item["payment"]["raw"]))
+               for name, item in actions.items()}
+    return config, inputs("mint-300"), inputs("partial-burn"), inputs("full-burn"), history
 
 
 def preview():
-    config, mint, spend = load()
+    config, mint, spend, follow, history = load()
+    change = history["partial-burn"]
+    next_refs = [ref(change, i) for i in (0, 1)]
+    if any(x["transaction"] != change.serialize().hex() or x["vout"] != i
+           for i, x in enumerate(follow["inputs"])):
+        raise ValueError("unexpected continuation parents")
     coins = [(Transaction.parse(bytes.fromhex(x["transaction"])), x["vout"]) for x in spend["inputs"]]
     refs = [ref(tx, i) for tx, i in coins]
     states = [read_state(tx.outputs[i], POLICY) for tx, i in coins]
@@ -71,6 +78,9 @@ def preview():
                                      deposit_event=sha256(b"offline-preview-only").hexdigest()))
 
     def burn(intent):
+        if intent == dict(inputs=next_refs, units="125"):
+            return prepare("burn", dict(follow, outputs=[None, None],
+                                        burn=dict(units=125, recipient=config["evm"]["recipient"])))
         if set(intent) != {"inputs", "units"} or intent["inputs"] != refs:
             raise ValueError("expected both exact archived inputs in order")
         amount = int(intent["units"])
@@ -95,7 +105,7 @@ def preview():
         (Operation.BURN, Phase.PREPARE): burn,
         (Operation.RECOGNIZE, Phase.VALIDATE): recognize,
     })
-    return FoundryApplication({"archive": adapter}), refs, states
+    return FoundryApplication({"archive": adapter}), refs, states, history, config["asset"]["issuance_outpoint"]
 
 
 def call(host, method, **payload):
@@ -105,8 +115,47 @@ def call(host, method, **payload):
     return response["result"]
 
 
+def trace(history, anchor):
+    edges = {
+        "mint-300": (), "mint-200": (("mint-300", 0),), "mint-150": (("mint-200", 0),),
+        "alice-to-bob": (("mint-300", 1), ("mint-200", 1)),
+        "bob-to-carol": (("alice-to-bob", 0), ("mint-150", 1)),
+        "freeze-carol": (("bob-to-carol", 0), ("bob-to-carol", 1)),
+        "unfreeze-carol": (("freeze-carol", 0), ("freeze-carol", 1)),
+        "partial-burn": (("unfreeze-carol", 0), ("unfreeze-carol", 1)),
+        "full-burn": (("partial-burn", 0), ("partial-burn", 1)),
+    }
+    if history["mint-300"].inputs[2].outpoint().hex() != anchor:
+        raise ValueError("wrong issuance anchor")
+    for name, links in edges.items():
+        for vin, (parent, slot) in enumerate(links, 2):
+            item = history[name].inputs[vin]
+            if (item.txid, item.vout) != (history[parent].txid_wire(), slot):
+                raise ValueError("archived business input mismatch")
+    return {name: history[name].txid() for name in edges}
+
+
+def continuation(host, history, refs):
+    matches = []
+    for name, amount in (("partial-burn", "300"), ("full-burn", "125")):
+        archived = history[name]
+        plan = call(host, "prepare", operation="burn", intent=dict(inputs=refs, units=amount))
+        draft = Transaction.parse(bytes.fromhex(plan["candidate"]))
+        if (draft.outputs != archived.outputs or
+                [i.outpoint() for i in draft.inputs] != [i.outpoint() for i in archived.inputs]):
+            raise ValueError("different burn inputs or outputs")
+        if name == "partial-burn":
+            matches = [call(host, "recognize", transaction=archived.serialize().hex(),
+                            vout=i)["original"] for i in (0, 1)]
+            if [m.get("units") for m in matches] != ["50", "75"]:
+                raise ValueError("unexpected archived change")
+            refs = [m["output"] for m in matches]
+    return dict(archived_change=matches, next_candidate_sha256=plan["candidate_sha256"],
+                next_operation="full burn 125", matched_archived_inputs_and_outputs=True)
+
+
 def run():
-    host, refs, states = preview()
+    host, refs, states, history, anchor = preview()
     result = {"scope": "independent unsigned previews, provisional outpoints only"}
     for op, intent, indices in (
         ("issue", dict(recipient=states[0].owner.hex(), units="100"), [1]),
@@ -116,6 +165,8 @@ def run():
         raw = plan["candidate"]
         outputs = [call(host, "recognize", transaction=raw, vout=i)["original"] for i in indices]
         result[op] = dict(candidate_sha256=plan["candidate_sha256"], outputs=outputs)
+    result["archived_links"] = trace(history, anchor)
+    result["continuation"] = continuation(host, history, refs)
     return result
 
 
