@@ -1,10 +1,11 @@
 """Host-side Token Foundry adapter contract."""
 
 from dataclasses import dataclass
+from hashlib import sha256
 from enum import StrEnum
 from re import fullmatch
 from types import MappingProxyType
-from typing import Callable, Iterable, Literal, Mapping
+from typing import Callable, Iterable, Literal, Mapping, cast
 
 
 CONTRACT_VERSION = 1
@@ -30,6 +31,12 @@ class Phase(StrEnum):
     PREPARE = "prepare"
     ASSEMBLE = "assemble"
     VALIDATE = "validate"
+
+
+TRANSACTION_OPERATIONS = frozenset({
+    Operation.ISSUE, Operation.TRANSFER, Operation.BURN,
+    Operation.FREEZE, Operation.UNFREEZE, Operation.SEIZE,
+})
 
 
 class UnsupportedCapability(ValueError):
@@ -67,6 +74,8 @@ class ReceiptEvidence:
     provenance: Literal["script-replay", "proof"] | None = None
     inclusion: Inclusion | None = None
     spend: TipSpend | None = None
+    output_sha256: str | None = None
+    units: int | None = None
 
 
 
@@ -122,6 +131,25 @@ class TemplateResult:
     original: Payload
 
 
+@dataclass(frozen=True)
+class PreparedTransaction:
+    operation: Operation
+    pin: AdapterPin
+    candidate: bytes
+    original: Payload
+
+    @property
+    def candidate_sha256(self) -> str:
+        return sha256(self.candidate).hexdigest()
+
+
+@dataclass(frozen=True)
+class AssembledTransaction:
+    preparation: PreparedTransaction
+    transaction: bytes
+    original: Payload
+
+
 Handler = Callable[[Payload], Payload | ReceiptEvidence]
 
 
@@ -165,6 +193,51 @@ class Adapter:
             raise TypeError("validation handlers must return receipt evidence")
         return result
 
+
+    def prepare_transaction(self, operation: str, request: Payload) -> PreparedTransaction:
+        if operation not in TRANSACTION_OPERATIONS:
+            raise UnsupportedCapability(f"unsupported transaction operation: {operation}")
+        op = Operation(operation)
+        result = self.dispatch(op, Phase.PREPARE, request)
+        candidate = result.get("candidate") if isinstance(result, Mapping) else None
+        if not isinstance(candidate, bytes) or not candidate:
+            raise TypeError("transaction preparation must return nonempty candidate bytes")
+        return PreparedTransaction(op, self.pin, candidate, MappingProxyType(dict(result)))
+
+    def assemble_transaction(self, prepared: PreparedTransaction, approvals: Payload) -> AssembledTransaction:
+        if not isinstance(prepared, PreparedTransaction):
+            raise TypeError("expected a prepared transaction")
+        if prepared.pin != self.pin:
+            raise ValueError("prepared transaction uses a different adapter pin")
+        if prepared.operation not in TRANSACTION_OPERATIONS:
+            raise UnsupportedCapability(f"unsupported transaction operation: {prepared.operation}")
+        result = self.dispatch(prepared.operation, Phase.ASSEMBLE,
+                               {"candidate": prepared.candidate, "approvals": approvals})
+        transaction = result.get("transaction") if isinstance(result, Mapping) else None
+        if not isinstance(transaction, bytes) or not transaction:
+            raise TypeError("transaction assembly must return nonempty transaction bytes")
+        if result.get("candidate_sha256") != prepared.candidate_sha256:
+            raise ValueError("assembled transaction uses a different candidate")
+        return AssembledTransaction(prepared, transaction, MappingProxyType(dict(result)))
+
+    def validate_receipt(self, operation: str, output: AcceptedOutput, evidence: Payload, *,
+                         expected_units: int | None = None) -> ReceiptEvidence:
+        if operation not in (Operation.RECEIVE, Operation.VERIFY):
+            raise UnsupportedCapability(f"unsupported receipt operation: {operation}")
+        if not isinstance(output, AcceptedOutput):
+            raise TypeError("expected an exact output under the selected profile")
+        if output.profile_sha256 != self.pin.profile_sha256:
+            raise ValueError("output uses a different profile")
+        if expected_units is not None and (type(expected_units) is not int or expected_units < 0):
+            raise ValueError("expected units must be a nonnegative integer")
+        result = cast(ReceiptEvidence, self.dispatch(
+            operation, Phase.VALIDATE, {"output": output, "evidence": evidence},
+        ))
+        if result.outpoint != output.outpoint or result.output_sha256 != output.output_sha256:
+            raise ValueError("receipt does not match the selected output")
+        if expected_units is not None and (type(result.units) is not int or result.units != expected_units):
+            raise ValueError("receipt does not match the expected units")
+        return result
 
     @property
     def can_prepare_received_output(self) -> bool:

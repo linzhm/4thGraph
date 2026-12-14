@@ -1,0 +1,39 @@
+{
+  "profile": "cctp-fixture",
+  "approvals": {
+    "fixture_ref": "local:cctp-approval"
+  },
+  "evidence": {
+    "fixture_ref": "local:cctp-output"
+  },
+  "issue_intent": {
+    "units": "100",
+    "recipient": "local:holder"
+  },
+  "burn_intent": {
+    "inputs": [
+      {
+        "outpoint": "794b846f450c5b3115a6bc65e3769a6d6abb9eafc4a8971a19d05f19c05eec74:0",
+        "output_sha256": "90fbd4daa53557934a4fde70c9010f4940550dbaf991e1301713774cc027b141",
+        "profile_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    ],
+    "units": "40"
+  },
+  "issued_output": {
+    "outpoint": "794b846f450c5b3115a6bc65e3769a6d6abb9eafc4a8971a19d05f19c05eec74:0",
+    "output_sha256": "90fbd4daa53557934a4fde70c9010f4940550dbaf991e1301713774cc027b141",
+    "profile_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "change_output": {
+    "outpoint": "1af86e23e2db04ac6cb5d8789f3009d1331d9967014b48927e690cd37b9f78ac:0",
+    "output_sha256": "98fbacba3ad224b9de1b2400fa5cd18ca7299d0996905138febe041a1c74d97d",
+    "profile_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "issue_transaction": "020000000133333333333333333333333333333333333333333333333333333333333333330000000000ffffffff016400000000000000016a00000000",
+  "burn_transaction": "020000000174ec5ec0195fd0191a97a8c4af9ebb6a6d9a76e365bca615315b0c456f844b790000000000ffffffff013c00000000000000016a00000000",
+  "build_lock_input": {
+    "template": "cctp-fixture@1",
+    "params": {}
+  }
+}

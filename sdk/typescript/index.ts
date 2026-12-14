@@ -198,3 +198,5 @@ export class WalletClient extends BridgeClient {
     return this.call("activate", request);
   }
 }
+
+export * from "./foundry.ts";
