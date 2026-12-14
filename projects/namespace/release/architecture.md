@@ -207,3 +207,56 @@ Delegated child authority also ends with the parent or delegation.
 
 The resolver returns no usable address if proof is missing, the generation differs
 or the authority has expired. A verified address leaves the peer unauthenticated.
+
+### CLAIM public input ABI and backend decision (#486)
+
+Run `python reference/check_claim_abi.py` in the v10 fixture environment.
+[Measured vectors](../reference/fixtures/claim-abi.json) pin the original
+v10 transcript and independently reconstructed v11 domain. The binary
+projection of the replayed JSON has exactly 191 bytes. Offsets are zero-based.
+
+| Offset | Field |
+| --- | --- |
+| 0 | ASCII YNSLIN01 |
+| 8 | Approved root outpoint, 32-byte wire txid and u32LE index |
+| 44 | Deployment domain, 32 bytes |
+| 76 | 06 followed by ASCII money. |
+| 83 | Issuance round, 32 bytes |
+| 115 | Actual CLAIM input 0 outpoint, same encoding |
+| 151 | SHA256 of serialized Lease TxOut |
+| 183, 187 | Initial and endpoint credits, u32LE each |
+
+For a large scalar field, split consecutively into six 31-byte unsigned
+little-endian integers and one five-byte integer. Constrain each width
+without modular reduction. This is a candidate interface for one name.
+The historical statement excludes proof bytes and current signatures.
+Intent 09 must separately enforce the ordered prevouts, output hash,
+authorization and unchanged successor using the same authenticated image.
+Reordering shares changes hashPrevouts while preserving history. Underpayment
+changes hashOutputs.
+
+[The ABI](../reference/claim_abi.py) indexes deployment approvals by tag and
+SHA256 of the exact Lease scriptCode after CODESEPARATOR and full share lock.
+Pin the SHA256 of the emitted verifier instructions and key file separately.
+Both are absent. Neither measured lock is eligible. A verifier-bearing lock
+changes all dependent hashes and needs fresh issuance and vectors. Root
+selection must be independent of the claimant. Avoid embedding a txid in
+the very code that determines that txid. Establish an independent deployment
+anchor before specialization. No deployment or source proof is implied.
+
+Raw 14-transaction witnesses total 1,294,827 and 1,296,402 B respectively,
+excluding CLAIM, sponsor parents, external policy and proof framing. v11
+CLAIM is 95,113 B with 15,525 + 32,071 + 32,071 B of unlocking scripts.
+A single inline copy of all predecessors plus that transaction starts at
+1,391,515 B before verifier and framing changes. Larger witnesses also
+require replacing the fixed fd script-length parser for subsequent spends.
+
+| Existing evidence | Missing capability |
+| --- | --- |
+| YNSDIR08, 100 MiB reader bound | Stops at initial delivery, lacks named transfer authorization and unique successor continuation. Reader bound gives no proof size. |
+| [Goldilocks](../../goldilocks-stark-verifier/docs/spec.en.md) running sum, 71,984 B proof, 137,670 B example lock | Fixed 15 additions. The [transfer gate](../docs/stark-transfer.md) checks ordinary authorization separately and starts from a synthetic Lease. No root path or history AIR. |
+| [BabyBear](../../plonky3-stark-verifier/versions/v0.2.0/measurements.json) 71,504 B proof | Fixed Fibonacci AIR. A transcript fragment cannot establish all transitions, openings and final verification. |
+| [Reward benchmarks](../docs/stark-rewards.md) 209,774–223,386 B receipts, 192 B Groth16 proof alone | Reward arithmetic lacks the transaction parser, approved character slots, signatures and unique Lease outputs. |
+| [Groth16 Script linker](../../../docs/groth16-script-link.md) | Build-time component pinning exists. Still need this circuit, key, constrained public input adapter and mandatory successful verification in intent 09. |
+
+Sizes above belong to different relations. No full proof size is known.

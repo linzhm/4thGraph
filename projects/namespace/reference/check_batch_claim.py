@@ -43,7 +43,7 @@ def build(policy, parent, shares):
     return tx.Transaction(inputs, (old, tx.Output(200, payments.p2pkh_lock(owner))))
 
 
-def check():
+def check(*, abi_only=False):
     policies, path = rules(batch=True)
     rows = history(policies, path)
     policy, parent, sale = policies["money"], rows[-1], rows[11]
@@ -82,6 +82,8 @@ def check():
     assert signed.outputs[0] == parent.outputs[0]
     assert signed.outputs[1] == tx.Output(sum(t.outputs[n].value for t,n in shares), payments.p2pkh_lock(buyer[2]))
     assert relation["endpoint_credits"] == 105000
+    if abi_only:
+        return rows, signed, policy, relation
     print(statement(relation).decode(), signed.txid(), len(signed.serialize()))
     def refused(label, operation, error=vm.ScriptError):
         try:
