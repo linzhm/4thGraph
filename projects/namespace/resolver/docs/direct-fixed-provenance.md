@@ -158,6 +158,11 @@ The frontier's last BID txid is
 `3b80c56afe14f05081db9833eea40354f5bb24128acc2d043a9ca9e517ba4caf`.
 The two SETTLE inputs spend outputs 0 and 1 of that BID.
 
+The [public fixture](../../reference/fixtures/two-bid-groth16/) contains the
+source and wrapped receipts, seal, image ID, both journals, statement report
+and checksums. It contains the proof artifacts for this synthetic transaction
+graph. The wrapping commands below can be replayed with those inputs.
+
 From the repository root, set `BIDS` to the existing `bid-proof` directory
 containing `frontier`, `open` and `proved-bids/`. Set `YNS_V8_PACKAGE` to the
 existing approved V8 package. Use a new `out` directory. With cached
