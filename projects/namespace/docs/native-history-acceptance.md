@@ -54,3 +54,54 @@ the native transition. Rebuild issuance and re-sign all descendants after
 changing the lock, including its upstream commitments. Never substitute
 this export's txids for that rebuilt graph. No V8 prefix verification,
 recursive proof, combined Script, regtest admission or inclusion is claimed.
+
+## Verify the competitive frontier immediately before SETTLE
+
+This integration consumes #487 at 938ba76b. Use its [pinned V8 tools and
+authenticated OPEN](verification.en.md) and Rust 1.94.1 with the recursive_bid
+dependencies cached. The earlier no-bid SETTLE receipt is not used.
+Set OPEN_DIR to the verified OPEN proof directory and supply the approved
+V8 package and host digest independently. Use a new output directory.
+
+```sh
+set -eu
+run_native() {
+  PYTHONPATH=src:.:projects/namespace/reference uv run --no-project --python 3.14 \
+    --with 'tx-engine @ git+https://github.com/linzhm/chain-gang.git@a984c80ccdf40d7c33a3323725d22dec6f1c261f' \
+    --with cryptography==50.0.0 --with ecdsa==0.19.2 \
+    python projects/namespace/reference/native_settle_v8.py "$@"
+}
+d=workspace/native-frontier
+mkdir -p workspace
+run_native --export "$d"
+b="$YNS_V8_PACKAGE"
+h="$b/direct-namespace-fixed"
+test "$(shasum -a 256 "$h" | cut -d' ' -f1)" = "$YNS_V8_HOST_SHA256"
+test "$("$h" image "$b/direct-namespace-fixed-guest")" = 89803af6b448c6d4b9ff745e994f05c4d6c9be51eab699957165da43907e043c
+cmp "$OPEN_DIR/confirmation.journal" "$d/open"
+"$h" verify "$b/image-id.bin" "$d/open" "$OPEN_DIR/confirmation.receipt"
+RAYON_NUM_THREADS=2 "$h" extend "$b/r0vm" "$b/direct-namespace-fixed-guest" \
+  "$OPEN_DIR/confirmation.receipt" "$d/bids" "$d/proved-bids"
+cmp "$d/frontier" "$d/proved-bids/confirmation.journal"
+run_native --receipt "$d/proved-bids/confirmation.receipt" --host "$h" --host-sha256 "$YNS_V8_HOST_SHA256"
+```
+
+The export reconstructs both role slots from the actual final BID, checks
+both SETTLE input references, and reconstructs the expected 584-byte V8
+journal before delivery. SHA-256 of that journal is
+`20e06e62298a586be27aa9108f6a2ae01853eac6f615aa454c6b858871bc05f2`.
+The Rust test executes the V8 relation through both BIDs, rejects applying
+this SETTLE directly to OPEN, seals delivery, then advances all three signed
+transactions and compares the 68 endpoint bytes at each depth. Chain-gang
+separately rejects a substituted winner with fresh preimages.
+
+The terminal receipt must precede SETTLE. A receipt containing the final
+SETTLE txid cannot serve as that transaction's own witness. For Script
+integration the verifier must consume the proof before the existing
+`fixed-delivery-settle` depth check, retain the existing authenticated ALL
+preimage, bind the journal's auction tip to its prevout txid and the two
+role slots, and bind the policy, approved root, path, round and winner state.
+Keep `incremental-pair-prevouts`, output-vector checks and `pels-bind-digest`.
+Any changed auction code changes the pinned policy and graph. Rebuild the
+OPEN proof and both bids for that new graph. This candidate has no such
+on-chain verifier. Host verification and native replay are separate verdicts.
