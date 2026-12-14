@@ -1,0 +1,185 @@
+{
+  "scope": "candidate assembly and offline complete input Script at supplied heights",
+  "node_utxo_membership": "not_checked",
+  "funding_txid": "043a627030c0d3563c62718ed4591bd7cd622029e28d941c26ed5de978229970",
+  "parent_bytes": 893627,
+  "cases": {
+    "9-with-square": {
+      "public": 9,
+      "witness_public": 9,
+      "vout": 1,
+      "fee_satoshis": 100000,
+      "lock_sha256": "ec992c6f25b1d8161301758be4076d2dee1edb0002879a299015ba49600246f3",
+      "unlock_sha256": "7ed4166b508758825be09d97e93dd8df2cb78d808afa66fc8898aa6169902d7d",
+      "abi_receipt_sha256": "a16b2ebce7090887a6821ff4e16f4601721d9e938fa565fa7a577f9a3f7298a5",
+      "spending_tx_bytes": 1242,
+      "offline_input_script": {
+        "activation_height": 15000,
+        "engine": {
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+          "name": "chain-gang",
+          "version": "0.13.2"
+        },
+        "parent_txids": [
+          "043a627030c0d3563c62718ed4591bd7cd622029e28d941c26ed5de978229970"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 10001,
+        "status": "accepted",
+        "txid": "87ec61578257a60120c6cc032fe21461510b02a184d30f970397ca9a1fbdb801",
+        "utxo_heights": [
+          10000
+        ]
+      }
+    },
+    "9-with-square-alternate": {
+      "public": 9,
+      "witness_public": 9,
+      "vout": 1,
+      "fee_satoshis": 100000,
+      "lock_sha256": "ec992c6f25b1d8161301758be4076d2dee1edb0002879a299015ba49600246f3",
+      "unlock_sha256": "9841b749ca4e2e225359b4e4ba07e6fef6e96c3fe33e6a0dbe9a145702515ed6",
+      "abi_receipt_sha256": "a1ce56c1ca5f8c512a845b71e5738c40d73ff93c213605239f502aa67022a9c2",
+      "spending_tx_bytes": 1242,
+      "offline_input_script": {
+        "activation_height": 15000,
+        "engine": {
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+          "name": "chain-gang",
+          "version": "0.13.2"
+        },
+        "parent_txids": [
+          "043a627030c0d3563c62718ed4591bd7cd622029e28d941c26ed5de978229970"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 10001,
+        "status": "accepted",
+        "txid": "2768d11c26315ab0eefa273e9ceb0e5c4b7955f1962452e63c75eb1428892918",
+        "utxo_heights": [
+          10000
+        ]
+      }
+    },
+    "9-with-square-sixteen": {
+      "public": 9,
+      "witness_public": 16,
+      "vout": 1,
+      "fee_satoshis": 100000,
+      "lock_sha256": "ec992c6f25b1d8161301758be4076d2dee1edb0002879a299015ba49600246f3",
+      "unlock_sha256": "eaa06799ef6a693ad6c3c5ee640f227a5e1a4f359ec5a7af443a4a313ac9fbff",
+      "abi_receipt_sha256": "7004215667d4c32d44c2b77409fa84dc47c50b180b01b80b52e8309d4d772fd5",
+      "spending_tx_bytes": 1242,
+      "offline_input_script": {
+        "activation_height": 15000,
+        "diagnostic": "Error evaluating the script `OP_VERIFY failed`",
+        "engine": {
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+          "name": "chain-gang",
+          "version": "0.13.2"
+        },
+        "parent_txids": [
+          "043a627030c0d3563c62718ed4591bd7cd622029e28d941c26ed5de978229970"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 10001,
+        "status": "rejected",
+        "txid": "e7908e1dce9e8f2deaac372f9ecec4d570fca6f7a593aa46241d66f1ffce93a9",
+        "utxo_heights": [
+          10000
+        ]
+      }
+    },
+    "16-with-square": {
+      "public": 16,
+      "witness_public": 9,
+      "vout": 0,
+      "fee_satoshis": 100000,
+      "lock_sha256": "d8603fcc54eafa5d0653be1e8ef07ddc56bea839b6afdb7edbd50c39eb9e99b5",
+      "unlock_sha256": "7ed4166b508758825be09d97e93dd8df2cb78d808afa66fc8898aa6169902d7d",
+      "abi_receipt_sha256": "b7e0e89dbafd3e8c5c549d7531c9b652d2fd1fbcaed072319b4dde890d6991de",
+      "spending_tx_bytes": 1242,
+      "offline_input_script": {
+        "activation_height": 15000,
+        "diagnostic": "Error evaluating the script `OP_VERIFY failed`",
+        "engine": {
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+          "name": "chain-gang",
+          "version": "0.13.2"
+        },
+        "parent_txids": [
+          "043a627030c0d3563c62718ed4591bd7cd622029e28d941c26ed5de978229970"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 10001,
+        "status": "rejected",
+        "txid": "1a7859b5dfce30408c1820b18a49b45fa43c15aa2a44aaebe17ef66b01b1b7aa",
+        "utxo_heights": [
+          10000
+        ]
+      }
+    },
+    "16-with-square-alternate": {
+      "public": 16,
+      "witness_public": 9,
+      "vout": 0,
+      "fee_satoshis": 100000,
+      "lock_sha256": "d8603fcc54eafa5d0653be1e8ef07ddc56bea839b6afdb7edbd50c39eb9e99b5",
+      "unlock_sha256": "9841b749ca4e2e225359b4e4ba07e6fef6e96c3fe33e6a0dbe9a145702515ed6",
+      "abi_receipt_sha256": "6b40a596843b909d3855b26bb5a3e00a6f9a6435b316e87c42d073c30df5f698",
+      "spending_tx_bytes": 1242,
+      "offline_input_script": {
+        "activation_height": 15000,
+        "diagnostic": "Error evaluating the script `OP_VERIFY failed`",
+        "engine": {
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+          "name": "chain-gang",
+          "version": "0.13.2"
+        },
+        "parent_txids": [
+          "043a627030c0d3563c62718ed4591bd7cd622029e28d941c26ed5de978229970"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 10001,
+        "status": "rejected",
+        "txid": "bf8f49cf55777a16eea3b80d0e61a012fd6518666544d76e062c875fcb0cc217",
+        "utxo_heights": [
+          10000
+        ]
+      }
+    },
+    "16-with-square-sixteen": {
+      "public": 16,
+      "witness_public": 16,
+      "vout": 0,
+      "fee_satoshis": 100000,
+      "lock_sha256": "d8603fcc54eafa5d0653be1e8ef07ddc56bea839b6afdb7edbd50c39eb9e99b5",
+      "unlock_sha256": "eaa06799ef6a693ad6c3c5ee640f227a5e1a4f359ec5a7af443a4a313ac9fbff",
+      "abi_receipt_sha256": "2bbb6f50d5bc2aeba6bfe02d4aabfef5131840ae8907933a02119f729f31719a",
+      "spending_tx_bytes": 1242,
+      "offline_input_script": {
+        "activation_height": 15000,
+        "engine": {
+          "commit": "74676b9c002c452e7f21a9ed9265f4972bef03f6",
+          "name": "chain-gang",
+          "version": "0.13.2"
+        },
+        "parent_txids": [
+          "043a627030c0d3563c62718ed4591bd7cd622029e28d941c26ed5de978229970"
+        ],
+        "schema": "4thgraph.spend-validation/1",
+        "scope": "input-scripts-at-supplied-heights",
+        "spend_height": 10001,
+        "status": "accepted",
+        "txid": "f3a9fba300c86f25aa274fa4a2ba99de33dde7ae7978c731253a36db2983016b",
+        "utxo_heights": [
+          10000
+        ]
+      }
+    }
+  }
+}

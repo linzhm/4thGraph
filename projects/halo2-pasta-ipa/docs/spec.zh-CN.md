@@ -169,6 +169,29 @@ WASM 模块为 5,194,114 B。[矩阵代码](../reference/abi_matrix.py) · [历�
 生成测试包。命令输出清单的 SHA-256 供本地显式批准。WASI 包与合成前序输出
 复放不证明节点入池或入块。
 
+### 共享 regtest 注资交接
+
+[花费候选组装器](../reference/prepare_funded_spends.py) 接收导出的注资交易与两个
+经本地批准的 ABI 包。程序按锁字节查找两个各为 2,000,000 sat 的输出，输出顺序可变，
+然后对实际 outpoint 准备见证，并向所选找零输出的 P2PKH 锁付款。使用隔离共享
+regtest 已确认的父交易和实际高度。下面沿用 Goldilocks 方案中高度 10,000 的
+注资形状和 100,000 sat 手续费。运行时填写实际找零输出位置和批准过的清单摘要。
+
+```sh
+out="$PWD/workspace/halo2-abi-replay"
+PYTHONPATH=src:. uv run --offline --no-project --python 3.14 \
+  --with-requirements tools/requirements-chronicle.txt python \
+  projects/halo2-pasta-ipa/reference/prepare_funded_spends.py \
+  --parent-hex "$FUNDING_HEX" --packages "$out" \
+  --approved-9-sha256 "$APPROVED_9_SHA256" --approved-16-sha256 "$APPROVED_16_SHA256" \
+  --change-vout 2 --fee 100000 --utxo-height 10000 --spend-height 10001 \
+  --activation-height 15000 --output workspace/halo2-funded-spends
+```
+
+[离线演练](../versions/unreleased-funded-rehearsal.json) 使用两个输出位置颠倒的合成父交易。
+六组 ABI 组装都逐字节保留原解锁。Chain-gang 在所给高度接受三项匹配、拒绝三项跨声明组合。
+正式入池前仍需由节点确认链尖、UTXO 是否可用及实际输出内容。
+
 ## 验收与限制
 
 矩阵通过已支持入口检查匹配与跨声明组合。公开量为 9 的两份证明也用于性能对照。
