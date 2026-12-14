@@ -22,6 +22,26 @@ class RegistrationCLI(unittest.TestCase):
             self.assertIs(report[key], True)
         self.assertFalse(report["chain_verified"] or report["holder_authorized"])
 
+    def test_listing_modes(self):
+        path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.auction-five-v4.json"
+        digests = set()
+        for mode, start, buyout in (("auction", 6400, None), ("buyout", None, 12800), ("both", 6400, 12800)):
+            flags = []
+            if start:
+                flags.extend(["--sale-start", str(start)])
+            if buyout:
+                flags.extend(["--sale-buyout", str(buyout)])
+            run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path), *flags)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            report = json.loads(run.stdout)
+            preview = report["listing_preview"]
+            terms = preview["terms"]
+            self.assertEqual(terms["lease"], [report["issuance"]["update"], 0])
+            self.assertEqual((terms["mode"], terms["start_sats"], terms["buyout_sats"]), (mode, start, buyout))
+            self.assertFalse(preview["executable"] or preview["owner_authorized"] or preview["payments_applied"])
+            digests.add(preview["preview_sha256"])
+        self.assertEqual(len(digests), 3)
+
     def test_variable_open(self):
         base = Path(__file__).resolve().parents[1]
         path = base / "contract/direct-fixed/cases.auction-five-v4.json"

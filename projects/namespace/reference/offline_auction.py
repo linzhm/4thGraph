@@ -157,3 +157,25 @@ def offer_effect(event, *, term, fee, valid, funded, old_expiry=None, height=Non
     if event == "holder_first" and (height is None or old_expiry is None or height >= old_expiry):
         raise ValueError("unresolved first-offer expiry boundary")
     return term, fee
+
+
+def listing_preview(policy, lease, live, public_key, start=None, buyout=None):
+    """Classify proposed terms for the current fixture output. No signing digest."""
+    if not policy.variable_open or (lease.txid_wire(), 0) not in live:
+        raise ValueError("expected an unspent v4 fixture Lease")
+    old = lease_state(policy, lease.outputs[0])
+    if new("ripemd160", sha256(public_key).digest()).digest() != old.owner:
+        raise ValueError("listing key differs from current holder")
+    if start is None and buyout is None:
+        raise ValueError("choose auction, buyout or both")
+    for price in (start, buyout):
+        if price is not None and (type(price) is not int or not 1 <= price <= MAX_QUOTE):
+            raise ValueError("expected a positive fixture offer amount")
+    mode = "both" if start is not None and buyout is not None else "buyout" if start is None else "auction"
+    terms = dict(profile=policy.deploy_digest.hex(), lease=[lease.txid(), 0], origin=old.round_id.hex(),
+                 owner=old.owner.hex(), zone=old.zone.hex(), credits=old.credits,
+                 mode=mode, start_sats=start, buyout_sats=buyout, first_offer_blocks=policy.term_blocks)
+    raw = json.dumps(terms, sort_keys=True, separators=(",", ":")).encode()
+    return dict(terms=terms, preview_sha256=sha256(b"offline/listing-preview/v1\0" + raw).hexdigest(),
+                owner_authorized=False, executable=False, status="missing_lease_listing_branch",
+                seller_payout_verified=False, payments_applied=False)

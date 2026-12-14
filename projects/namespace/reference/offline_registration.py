@@ -66,7 +66,8 @@ def register(policy, sponsor, live, anchor, label, five):
     return parent
 
 
-def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=False, series_rounds=None, opening_sats=None):
+def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=False, series_rounds=None,
+        opening_sats=None, sale_start=None, sale_buyout=None):
     require(name in ("mo.yes", "money.yes"), "unknown fixture")
     label, relative = direct_query(name[:-4], "A")
     demo = name == "money.yes"
@@ -80,6 +81,8 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     five = profile.get("deploy_version") == 2 or auction_only
     require(not five or demo, "five-character demo required")
     policy = compile_profile(profile)
+    preview = sale_start is not None or sale_buyout is not None
+    require(not preview or policy.variable_open, "listing preview requires v4")
     anchor = ANCHOR
     if cases:
         path = compile_path(free_output(policy), five=five)
@@ -249,6 +252,9 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
         return change, current
 
     change, current = update_and_check(lease, old, live)
+    if preview:
+        from offline_auction import listing_preview
+        extra["listing_preview"] = listing_preview(policy, change, live, GENERATOR, sale_start, sale_buyout)
     if demo and not auction_only:
         paid_change, _ = update_and_check(paid_lease, paid, paid_live)
         extra["issuance"].update(update=paid_change.txid(), resolved_after=resolve(paid_change, replacement),
@@ -291,6 +297,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
+    parser.add_argument("--sale-start", type=int, help="v4 unsigned listing preview, starting bid in satoshis")
+    parser.add_argument("--sale-buyout", type=int, help="v4 unsigned listing preview, buyout in satoshis")
     parser.add_argument("--opening-sats", type=int, help="v4 first bid in satoshis")
     parser.add_argument("--deploy", type=Path, help="versioned offline cases JSON for a fresh deployment")
     parser.add_argument("--listing-floor", type=int, help="exercise BID and preview separate Lease entry terms")

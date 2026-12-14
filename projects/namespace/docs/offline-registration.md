@@ -38,7 +38,50 @@ and a separate 2,000 sat RENEW preview follow. Heights 107, 110, 114
 are assumptions. Neither launch timing nor the rolling deadline has been
 verified on chain. No live name, wallet authorization or relay is implied.
 
-### Secondary market design only
+### Secondary CLI preview and required contract
+
+Append one of the following to the v4 command. These flags describe the
+holder's offer after the synthetic UPDATE. They leave the public OPEN unchanged.
+
+| CLI flags | Permitted sale mechanisms requested |
+|---|---|
+| `--sale-start 6400` | Auction only |
+| `--sale-buyout 12800` | Buyout only |
+| `--sale-start 6400 --sale-buyout 12800` | Both, sharing one state |
+
+The preview decodes the actual fixture Lease, checks its local outpoint
+and holder key hash and fingerprints the proposed terms. It neither signs
+nor spends. It always reports missing_lease_listing_branch. The fingerprint
+is for comparison only. No seller payout amount or eligibility is certified.
+
+#### Contract and CLI work remaining
+
+1. Add LIST to the Lease covenant and its Python and WASM constructors.
+   Consume the current Lease under the holder's signature committing to
+   the entire transaction. Bind the exact previous outpoint, origin,
+   seller lock, mode, prices, expiry, Zone, distribution rules and eligible
+   recipient commitments into the sole listing successor. Forbid detached
+   listings and mode changes. Historical paid-transfer mode 04 in
+   [split-sale-output](../forth/direct-fixed-experiment/direct_split_lease.fth)
+   preserves expiry and checks one payment. It cannot enforce this sale.
+2. A query command must verify the selected chain, lineage and current
+   outpoint before showing a listing, current high offer or delivered Lease.
+   A stale or missing view must remain indeterminate. Market discovery
+   alone cannot authorize a spend.
+3. BID is legal only with auction enabled. BUYOUT requires buyout enabled.
+   SETTLE must deliver to the committed winner. Each spends the current
+   state and preserves the signed constraints or terminates the round.
+   Require exact ordered outputs including seller entitlement, root and
+   eligible prefix amounts, outstanding compensation and exactly one legal
+   successor Lease with the correct origin, term and owner on completion.
+   Reject missing, substituted or duplicate payments even outside the CLI.
+4. Expose list, query, bid, buyout and settle through the same constructor
+   and verifier interface before building UI. These are planned operations.
+   Current CLI executes the unsigned issuance sequence and previews terms
+   only. The seller payout formula and enforced timing remain prerequisites.
+   Ordinary transfer and release must be audited in the new lock version
+   for bypasses. A contract cannot observe unreported off-chain consideration.
+
 
 The first release should let participants browse listings, set a starting
 price and optional buyout as holder, bid or buy, and inspect final delivery.
