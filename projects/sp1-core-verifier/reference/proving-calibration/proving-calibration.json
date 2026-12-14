@@ -1,0 +1,411 @@
+{
+  "scope": "offline CPU-only SP1 proving calibration for the pinned Fibonacci guest",
+  "sdk_version": "5.2.4",
+  "upstream_revision": "2a51f3dd370e4c5f74d04dfd89359a13a7e93f99",
+  "circuit_version": "v5.0.0",
+  "binary_sha256": "eb46e6df5ffb1b1fd7331686b7cab1ea4de319586d7517008f1be78162a5c5e6",
+  "binary_bytes": 30337104,
+  "host": {
+    "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M1 Max",
+    "ram_bytes": 68719476736,
+    "logical_cpu_count": 10
+  },
+  "case_limits": {
+    "serial_cases": true,
+    "samples_per_case": 3,
+    "timeout_s": 180,
+    "rss_poll_interval_s": 0.25,
+    "sampled_rss_limit_bytes": 17179869184
+  },
+  "runtime_env": {
+    "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    "RAYON_NUM_THREADS": "2",
+    "TRACE_GEN_WORKERS": "1",
+    "FIX_CORE_SHAPES": "true",
+    "FIX_RECURSION_SHAPES": "true",
+    "VERIFY_VK": "true"
+  },
+  "core_prover": {
+    "shard_size": 65536,
+    "shard_batch_size": 1,
+    "guest_cycle_limit": 8192
+  },
+  "cold_definition": "new worker main entry through first serialized receipt; OS caches retained",
+  "hot_definition": "SDK .prove builder and .run after an already verified sample in the same client process",
+  "rss_definition": "Darwin /usr/bin/time -l maximum RSS in bytes for one whole worker process",
+  "receipt_encoding": "SDK save, SP1ProofWithPublicValues, bincode 1.3.3 fixed integers little endian",
+  "cases": [
+    {
+      "statement_n": 10,
+      "mode": "core",
+      "status": "complete",
+      "failure": null,
+      "worker_returncode": 0,
+      "process_wall_s": 74.56882,
+      "peak_rss_bytes": 5523996672,
+      "sampled_rss_bytes": 5509169152,
+      "setup": {
+        "client_init_s": 4.533447125,
+        "elf_sha256": "d94f7498dd2b15620c88d2437698eb09fee85d27eec8ba1095690194b6fbad83",
+        "event": "setup",
+        "program_setup_s": 1.028286459,
+        "program_vk_hash_u32": [
+          1483595038,
+          372702091,
+          795363221,
+          483702417,
+          1729778777,
+          1357613003,
+          1435837275,
+          1272019208
+        ]
+      },
+      "last_event": null,
+      "verified_samples": [
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": 27.999820959,
+          "first_verified_s": 28.181757459,
+          "index": 0,
+          "proof_mode": "core",
+          "prove_s": 21.313057625,
+          "public_values_hex": "0a0000003700000059000000",
+          "read_decode_s": 0.001323166,
+          "receipt_bytes": 1799792,
+          "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+          "serialize_write_s": 1.124318667,
+          "verify_s": 0.180371708,
+          "matches_archived_core_sha256": true
+        },
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": null,
+          "first_verified_s": null,
+          "index": 1,
+          "proof_mode": "core",
+          "prove_s": 21.032955083,
+          "public_values_hex": "0a0000003700000059000000",
+          "read_decode_s": 0.00126875,
+          "receipt_bytes": 1799792,
+          "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+          "serialize_write_s": 1.203369167,
+          "verify_s": 0.180581667,
+          "matches_archived_core_sha256": true
+        },
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": null,
+          "first_verified_s": null,
+          "index": 2,
+          "proof_mode": "core",
+          "prove_s": 21.714372542,
+          "public_values_hex": "0a0000003700000059000000",
+          "read_decode_s": 0.001724209,
+          "receipt_bytes": 1799792,
+          "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8",
+          "serialize_write_s": 1.076093208,
+          "verify_s": 0.1812445,
+          "matches_archived_core_sha256": true
+        }
+      ],
+      "warm_prove_median_s": 21.3736638125
+    },
+    {
+      "statement_n": 10,
+      "mode": "compressed",
+      "status": "complete",
+      "failure": null,
+      "worker_returncode": 0,
+      "process_wall_s": 140.713585,
+      "peak_rss_bytes": 5489852416,
+      "sampled_rss_bytes": 5481922560,
+      "setup": {
+        "client_init_s": 4.757915792,
+        "elf_sha256": "d94f7498dd2b15620c88d2437698eb09fee85d27eec8ba1095690194b6fbad83",
+        "event": "setup",
+        "program_setup_s": 1.052887,
+        "program_vk_hash_u32": [
+          1483595038,
+          372702091,
+          795363221,
+          483702417,
+          1729778777,
+          1357613003,
+          1435837275,
+          1272019208
+        ]
+      },
+      "last_event": null,
+      "verified_samples": [
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": 50.884968417,
+          "first_verified_s": 50.969476917,
+          "index": 0,
+          "proof_mode": "compressed",
+          "prove_s": 44.321145417,
+          "public_values_hex": "0a0000003700000059000000",
+          "read_decode_s": 0.001007708,
+          "receipt_bytes": 1315542,
+          "receipt_sha256": "347d91de2a94031773a34be01e3baa3e9f063076f106a3c32d83a530195d0cd5",
+          "serialize_write_s": 0.752567417,
+          "verify_s": 0.083318542
+        },
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": null,
+          "first_verified_s": null,
+          "index": 1,
+          "proof_mode": "compressed",
+          "prove_s": 43.777964708,
+          "public_values_hex": "0a0000003700000059000000",
+          "read_decode_s": 0.001004625,
+          "receipt_bytes": 1315542,
+          "receipt_sha256": "347d91de2a94031773a34be01e3baa3e9f063076f106a3c32d83a530195d0cd5",
+          "serialize_write_s": 0.765167208,
+          "verify_s": 0.085370959
+        },
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": null,
+          "first_verified_s": null,
+          "index": 2,
+          "proof_mode": "compressed",
+          "prove_s": 43.985150417,
+          "public_values_hex": "0a0000003700000059000000",
+          "read_decode_s": 0.000951041,
+          "receipt_bytes": 1315542,
+          "receipt_sha256": "347d91de2a94031773a34be01e3baa3e9f063076f106a3c32d83a530195d0cd5",
+          "serialize_write_s": 0.767362083,
+          "verify_s": 0.083326875
+        }
+      ],
+      "warm_prove_median_s": 43.8815575625
+    },
+    {
+      "statement_n": 11,
+      "mode": "compressed",
+      "status": "complete",
+      "failure": null,
+      "worker_returncode": 0,
+      "process_wall_s": 140.189905,
+      "peak_rss_bytes": 5521031168,
+      "sampled_rss_bytes": 5521031168,
+      "setup": {
+        "client_init_s": 4.472222291,
+        "elf_sha256": "d94f7498dd2b15620c88d2437698eb09fee85d27eec8ba1095690194b6fbad83",
+        "event": "setup",
+        "program_setup_s": 1.021620959,
+        "program_vk_hash_u32": [
+          1483595038,
+          372702091,
+          795363221,
+          483702417,
+          1729778777,
+          1357613003,
+          1435837275,
+          1272019208
+        ]
+      },
+      "last_event": null,
+      "verified_samples": [
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": 50.383234791,
+          "first_verified_s": 50.468542083,
+          "index": 0,
+          "proof_mode": "compressed",
+          "prove_s": 44.139497625,
+          "public_values_hex": "0b0000005900000090000000",
+          "read_decode_s": 0.001005833,
+          "receipt_bytes": 1315542,
+          "receipt_sha256": "a1b1af49710816b2b7bc0cdef21358a18be07fa31155ba1da93642dbdcd1c845",
+          "serialize_write_s": 0.749451417,
+          "verify_s": 0.08410925
+        },
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": null,
+          "first_verified_s": null,
+          "index": 1,
+          "proof_mode": "compressed",
+          "prove_s": 43.870523542,
+          "public_values_hex": "0b0000005900000090000000",
+          "read_decode_s": 0.001000958,
+          "receipt_bytes": 1315542,
+          "receipt_sha256": "a1b1af49710816b2b7bc0cdef21358a18be07fa31155ba1da93642dbdcd1c845",
+          "serialize_write_s": 0.768896,
+          "verify_s": 0.083575458
+        },
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": null,
+          "first_verified_s": null,
+          "index": 2,
+          "proof_mode": "compressed",
+          "prove_s": 43.998734375,
+          "public_values_hex": "0b0000005900000090000000",
+          "read_decode_s": 0.000964875,
+          "receipt_bytes": 1315542,
+          "receipt_sha256": "a1b1af49710816b2b7bc0cdef21358a18be07fa31155ba1da93642dbdcd1c845",
+          "serialize_write_s": 0.710904833,
+          "verify_s": 0.083250125
+        }
+      ],
+      "warm_prove_median_s": 43.9346289585
+    },
+    {
+      "statement_n": 11,
+      "mode": "core",
+      "status": "complete",
+      "failure": null,
+      "worker_returncode": 0,
+      "process_wall_s": 71.670297,
+      "peak_rss_bytes": 5467521024,
+      "sampled_rss_bytes": 5467521024,
+      "setup": {
+        "client_init_s": 4.447978875,
+        "elf_sha256": "d94f7498dd2b15620c88d2437698eb09fee85d27eec8ba1095690194b6fbad83",
+        "event": "setup",
+        "program_setup_s": 0.998443875,
+        "program_vk_hash_u32": [
+          1483595038,
+          372702091,
+          795363221,
+          483702417,
+          1729778777,
+          1357613003,
+          1435837275,
+          1272019208
+        ]
+      },
+      "last_event": null,
+      "verified_samples": [
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": 27.386571541,
+          "first_verified_s": 27.570971333,
+          "index": 0,
+          "proof_mode": "core",
+          "prove_s": 20.900503541,
+          "public_values_hex": "0b0000005900000090000000",
+          "read_decode_s": 0.001333833,
+          "receipt_bytes": 1799792,
+          "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3",
+          "serialize_write_s": 1.039193375,
+          "verify_s": 0.182824416,
+          "matches_archived_core_sha256": true
+        },
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": null,
+          "first_verified_s": null,
+          "index": 1,
+          "proof_mode": "core",
+          "prove_s": 20.723979333,
+          "public_values_hex": "0b0000005900000090000000",
+          "read_decode_s": 0.001286708,
+          "receipt_bytes": 1799792,
+          "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3",
+          "serialize_write_s": 1.040383458,
+          "verify_s": 0.179824041,
+          "matches_archived_core_sha256": true
+        },
+        {
+          "circuit_version": "v5.0.0",
+          "event": "verified",
+          "first_receipt_s": null,
+          "first_verified_s": null,
+          "index": 2,
+          "proof_mode": "core",
+          "prove_s": 20.714397625,
+          "public_values_hex": "0b0000005900000090000000",
+          "read_decode_s": 0.001412792,
+          "receipt_bytes": 1799792,
+          "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3",
+          "serialize_write_s": 1.07237425,
+          "verify_s": 0.18000675,
+          "matches_archived_core_sha256": true
+        }
+      ],
+      "warm_prove_median_s": 20.719188479
+    }
+  ],
+  "offline_build": {
+    "wall_s": 50.082,
+    "returncode": 0,
+    "maximum_rss_bytes": 858669056,
+    "toolchain": {
+      "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+      "cargo": "cargo 1.95.0 (f2d3ce0bd 2026-03-21)",
+      "target": "aarch64-apple-darwin"
+    },
+    "scope": "offline SDK supplemental binary compilation and copy with a preexisting release cache",
+    "flags": {
+      "jobs": 2,
+      "opt_level": 2,
+      "codegen_units": 16,
+      "no_default_features": true,
+      "locked": true,
+      "offline": true
+    }
+  },
+  "runner_sha256": {
+    "host.sh": "f8204826737ed20d765bc8fc82f37a77e1b90ec9b70229e8165363ebd3c231e1",
+    "proving_benchmark.rs": "e58e7884a3760b267cb23b55719e211eb73efd9c80ea4d8caa086a00e3182df7",
+    "benchmark_proving.py": "aacfc552425e1f9b92946602d3e7b17c7333a21ae0468e7c6c8f1d3ce7aa465b"
+  },
+  "workloads": {
+    "n10": {
+      "guest_instructions": 5314,
+      "elf_sha256": "d94f7498dd2b15620c88d2437698eb09fee85d27eec8ba1095690194b6fbad83",
+      "program_vk_hash_u32": [
+        1483595038,
+        372702091,
+        795363221,
+        483702417,
+        1729778777,
+        1357613003,
+        1435837275,
+        1272019208
+      ],
+      "public_values_hex": "0a0000003700000059000000",
+      "receipt_sha256": "c9fb0b136528cebe95af8e5504963e502e09405f527debf6a5bd542e9f99f7f8"
+    },
+    "n11": {
+      "guest_instructions": 5326,
+      "elf_sha256": "d94f7498dd2b15620c88d2437698eb09fee85d27eec8ba1095690194b6fbad83",
+      "program_vk_hash_u32": [
+        1483595038,
+        372702091,
+        795363221,
+        483702417,
+        1729778777,
+        1357613003,
+        1435837275,
+        1272019208
+      ],
+      "public_values_hex": "0b0000005900000090000000",
+      "receipt_sha256": "33e26d2aa5c555d5dd64a424b29ea13ca8313f7658b59a36267c7bd735122dc3"
+    }
+  },
+  "disk": {
+    "receipt_file_count": 12,
+    "receipt_files_logical_bytes": 18692004,
+    "allocated_size_method": "Darwin du -sk, 1024-byte blocks, measured after the run",
+    "cached_cargo_target_allocated_kib": 2317952,
+    "run_measurement_directory_allocated_kib": 21144
+  }
+}

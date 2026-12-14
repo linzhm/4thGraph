@@ -1,6 +1,6 @@
 # SP1 Core compact zeta replay
 
-[简体中文](verification.zh-CN.md)
+[简体中文](verification.zh-CN.md) · [Fibonacci CPU proving calibration](proving-calibration.en.md)
 
 This draft for [#447](https://github.com/linzhm/4thGraph/issues/447) compares equivalent Forth lowerings on two fixed receipts for the Fibonacci guest. The [closed #457 revision](https://github.com/linzhm/4thGraph/tree/edbe4cba7c094c494f17e4828453fb8c499a254d/projects/sp1-core-verifier) is a read-only fixture source, not a dependency to merge. The [patch](../patches/compact-zeta.patch) shortens the stack schedule for `x^7`, shares each four-lane M4 sum, consumes lanes in full rounds, and optionally uses the same permutation in the first 26 rate blocks. Historical outputs are unchanged.
 

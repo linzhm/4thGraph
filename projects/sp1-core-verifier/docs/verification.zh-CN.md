@@ -1,6 +1,6 @@
 # SP1 Core 紧凑 zeta 复放
 
-[English](verification.en.md)
+[English](verification.en.md) · [Fibonacci CPU 出证明校准](proving-calibration.zh-CN.md)
 
 [#447](https://github.com/linzhm/4thGraph/issues/447) 的这个草稿在两份固定的 Fibonacci 客体收据上比较等价的 Forth 下沉。[已关闭的 #457 固定提交](https://github.com/linzhm/4thGraph/tree/edbe4cba7c094c494f17e4828453fb8c499a254d/projects/sp1-core-verifier) 只提供只读夹具，不是需要合并的前置分支。[补丁](../patches/compact-zeta.patch) 缩短 `x^7` 的栈调度、复用每个四通道的 M4 累计和、在全轮直接消费原栈元素，并可将同一置换用于头部 26 个吸收块。旧布局输出不变。
 
