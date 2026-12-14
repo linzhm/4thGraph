@@ -859,3 +859,55 @@ No rolling confirmation deadline, live unspent check, or dynamic prefix
 qualification is established. The CLI exercises the secondary Forth
 spends in the offline Script evaluator alongside the existing issuance
 and Lease WASM components.
+
+### One v9 CLI operation from a shared prefix to OPEN (#378)
+
+Use the environment exports above. [Outpoint receipt](offline-path-open-v9.json)
+records the separate registration and transfer regression. The shell example
+plans two openings. The final command also settles and transfers the first
+name before extending its public control path.
+
+```sh
+namespace_path() {
+  uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py "$@"
+}
+work=$(mktemp -d)
+namespace_path path-init --v9 > "$work/root"
+namespace_path path-open money. --quote 6400 --gate 114 \
+  --bidder 751e76e8199196d454941c45d1b3a323f1433bd6 \
+  --zone 60b41d4ca1f88444e5e879b1b68a06f8a1961bb0cc6f06802d2c791e81431ff1 \
+  < "$work/root" > "$work/first"
+namespace_path path-open moneygod. --quote 6400 --gate 114 \
+  --bidder 7dd65592d0ab2fe0d0257d571abf032cd9db93dc \
+  --zone 3333333333333333333333333333333333333333333333333333333333333333 \
+  < "$work/first" > "$work/second"
+namespace_path path-query --v9 money < "$work/second"
+namespace_path path-query --v9 money. < "$work/second"
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/check_path_open.py
+```
+
+Path-open requires the pinned v9 history on stdin. Stdout carries the
+extended raw transaction hex lines. Stderr reports the deepest existing
+control and the one-based line for each new transaction. A trailing dot
+selects the terminal. It is not an alphabet character or a separate
+EXPAND. The unchanged five-path Forth generates Free at output 0 and
+the child control at output 2 on an eligible character. The signed owner
+of the terminal Lease has no special right over that control.
+
+* Starting from the root takes five EXPANDs and OPEN. OPEN spends y:0.
+* The regression checks both SETTLE inputs, then a fixture owner TRANSFER.
+  The public control y:2 survives both. The next g consumes y:2, returns
+  an updated money mask at g:1 and creates moneyg control at g:2.
+  The next two steps consume g:2 and o:2. OPEN consumes d:0, preserving d:2.
+* All four new transactions match byte for byte before and after transfer.
+  The Lease outpoint, round and Zone at money. are unchanged by expansion.
+  Opening moneygo. uses the existing o:0 alone. Repeating an opening
+  for an already opened or leased name returns an empty plan.
+
+The bounded local transcript can replay these EXPAND, OPEN, no-bid
+SETTLE and direct TRANSFER steps. Other terminal histories are unsupported.
+Each template uses a deterministic synthetic sponsor, absolute gate and
+the fixed v9 payees, including on the longer label. No dynamic entitlement
+is inferred. Tests verify Script and local transaction edges only. A missing
+or forked history cannot establish global availability, chain inclusion,
+maturity or current spendability. No network transactions are submitted.

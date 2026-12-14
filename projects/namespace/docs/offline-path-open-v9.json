@@ -1,0 +1,256 @@
+{
+  "initial": {
+    "root": "187be6cf5c4815bf5b183a1326f99984aeaab65155628d53fc1fc55a82937c50",
+    "deepest": "",
+    "terminal": "money.",
+    "role": "opened",
+    "plan": [
+      {
+        "action": "EXPAND",
+        "control": "m",
+        "txid": "9b44e7c4410a21cb4d8d55dc3c8516e665e0c3b5d34ef9ed7ae4b7ffac344023",
+        "line": 2,
+        "spent_control": [
+          "187be6cf5c4815bf5b183a1326f99984aeaab65155628d53fc1fc55a82937c50",
+          0
+        ],
+        "parent_successor": [
+          "9b44e7c4410a21cb4d8d55dc3c8516e665e0c3b5d34ef9ed7ae4b7ffac344023",
+          0
+        ],
+        "child_control": [
+          "9b44e7c4410a21cb4d8d55dc3c8516e665e0c3b5d34ef9ed7ae4b7ffac344023",
+          1
+        ],
+        "created_free": null
+      },
+      {
+        "action": "EXPAND",
+        "control": "mo",
+        "txid": "e0bb2d86fe840962e50520450e0cf39afbed13047dcc5a465e2fa18226c18e08",
+        "line": 3,
+        "spent_control": [
+          "9b44e7c4410a21cb4d8d55dc3c8516e665e0c3b5d34ef9ed7ae4b7ffac344023",
+          1
+        ],
+        "parent_successor": [
+          "e0bb2d86fe840962e50520450e0cf39afbed13047dcc5a465e2fa18226c18e08",
+          0
+        ],
+        "child_control": [
+          "e0bb2d86fe840962e50520450e0cf39afbed13047dcc5a465e2fa18226c18e08",
+          1
+        ],
+        "created_free": null
+      },
+      {
+        "action": "EXPAND",
+        "control": "mon",
+        "txid": "6115e7a55ed186ade1b675503121ba46fc23521245ba109ea818e1317e01b487",
+        "line": 4,
+        "spent_control": [
+          "e0bb2d86fe840962e50520450e0cf39afbed13047dcc5a465e2fa18226c18e08",
+          1
+        ],
+        "parent_successor": [
+          "6115e7a55ed186ade1b675503121ba46fc23521245ba109ea818e1317e01b487",
+          0
+        ],
+        "child_control": [
+          "6115e7a55ed186ade1b675503121ba46fc23521245ba109ea818e1317e01b487",
+          1
+        ],
+        "created_free": null
+      },
+      {
+        "action": "EXPAND",
+        "control": "mone",
+        "txid": "f966822d22f9ccfb432e7a06f1525edb1efc88f71706f971225cd4e0c7a8b742",
+        "line": 5,
+        "spent_control": [
+          "6115e7a55ed186ade1b675503121ba46fc23521245ba109ea818e1317e01b487",
+          1
+        ],
+        "parent_successor": [
+          "f966822d22f9ccfb432e7a06f1525edb1efc88f71706f971225cd4e0c7a8b742",
+          0
+        ],
+        "child_control": [
+          "f966822d22f9ccfb432e7a06f1525edb1efc88f71706f971225cd4e0c7a8b742",
+          1
+        ],
+        "created_free": null
+      },
+      {
+        "action": "EXPAND",
+        "control": "money",
+        "txid": "85d900baa903cb6e6ee8554144b093ba5ceba6f9ef691e3369ce48d68261f663",
+        "line": 6,
+        "spent_control": [
+          "f966822d22f9ccfb432e7a06f1525edb1efc88f71706f971225cd4e0c7a8b742",
+          1
+        ],
+        "parent_successor": [
+          "85d900baa903cb6e6ee8554144b093ba5ceba6f9ef691e3369ce48d68261f663",
+          1
+        ],
+        "child_control": [
+          "85d900baa903cb6e6ee8554144b093ba5ceba6f9ef691e3369ce48d68261f663",
+          2
+        ],
+        "created_free": [
+          "85d900baa903cb6e6ee8554144b093ba5ceba6f9ef691e3369ce48d68261f663",
+          0
+        ]
+      },
+      {
+        "action": "OPEN",
+        "terminal": "money.",
+        "txid": "272daf89e6be7058759fc83c6db016909633465df2e56e3367d561e1089e18cb",
+        "line": 7,
+        "spent_free": [
+          "85d900baa903cb6e6ee8554144b093ba5ceba6f9ef691e3369ce48d68261f663",
+          0
+        ],
+        "preserved_control": [
+          "85d900baa903cb6e6ee8554144b093ba5ceba6f9ef691e3369ce48d68261f663",
+          2
+        ]
+      }
+    ],
+    "chain_verified": false,
+    "currentness": "unknown"
+  },
+  "original_lease": "6756dd8590d461ecb61d16ee89d1c21fbeaced3754e924bafec1e753e25f99f0",
+  "transferred": {
+    "root": "187be6cf5c4815bf5b183a1326f99984aeaab65155628d53fc1fc55a82937c50",
+    "name": "money.",
+    "chain_verified": false,
+    "currentness": "unknown",
+    "role": "lease",
+    "outpoint": [
+      "832bb8e3ed8676578e8480bb9a7ee4954b8c9f0924af221e202cee7397b2aa65",
+      0
+    ],
+    "owner": "06afd46bcdfd22ef94ac122aa11f241244a37ecc",
+    "zone": "60b41d4ca1f88444e5e879b1b68a06f8a1961bb0cc6f06802d2c791e81431ff1",
+    "origin": "26a463d04f6d9b8ebfe3ac22d2e29e919d1120677078e39d97b5688cca4f8975"
+  },
+  "extension": {
+    "root": "187be6cf5c4815bf5b183a1326f99984aeaab65155628d53fc1fc55a82937c50",
+    "deepest": "money",
+    "terminal": "moneygod.",
+    "role": "opened",
+    "plan": [
+      {
+        "action": "EXPAND",
+        "control": "moneyg",
+        "txid": "d1882a4f31650e32ca415b8c9f2b1f871fc3b4aef05eaeff20c9666995192f6a",
+        "line": 10,
+        "spent_control": [
+          "85d900baa903cb6e6ee8554144b093ba5ceba6f9ef691e3369ce48d68261f663",
+          2
+        ],
+        "parent_successor": [
+          "d1882a4f31650e32ca415b8c9f2b1f871fc3b4aef05eaeff20c9666995192f6a",
+          1
+        ],
+        "child_control": [
+          "d1882a4f31650e32ca415b8c9f2b1f871fc3b4aef05eaeff20c9666995192f6a",
+          2
+        ],
+        "created_free": [
+          "d1882a4f31650e32ca415b8c9f2b1f871fc3b4aef05eaeff20c9666995192f6a",
+          0
+        ]
+      },
+      {
+        "action": "EXPAND",
+        "control": "moneygo",
+        "txid": "efc1f19802fcbda3b51ce4ecf3266e5a098bca312bd64b568f11bf671bc01cc7",
+        "line": 11,
+        "spent_control": [
+          "d1882a4f31650e32ca415b8c9f2b1f871fc3b4aef05eaeff20c9666995192f6a",
+          2
+        ],
+        "parent_successor": [
+          "efc1f19802fcbda3b51ce4ecf3266e5a098bca312bd64b568f11bf671bc01cc7",
+          1
+        ],
+        "child_control": [
+          "efc1f19802fcbda3b51ce4ecf3266e5a098bca312bd64b568f11bf671bc01cc7",
+          2
+        ],
+        "created_free": [
+          "efc1f19802fcbda3b51ce4ecf3266e5a098bca312bd64b568f11bf671bc01cc7",
+          0
+        ]
+      },
+      {
+        "action": "EXPAND",
+        "control": "moneygod",
+        "txid": "b95a27d02ff76c683bdc52df3ea7d8f87a99887121a3573b234c8378a64cd7e1",
+        "line": 12,
+        "spent_control": [
+          "efc1f19802fcbda3b51ce4ecf3266e5a098bca312bd64b568f11bf671bc01cc7",
+          2
+        ],
+        "parent_successor": [
+          "b95a27d02ff76c683bdc52df3ea7d8f87a99887121a3573b234c8378a64cd7e1",
+          1
+        ],
+        "child_control": [
+          "b95a27d02ff76c683bdc52df3ea7d8f87a99887121a3573b234c8378a64cd7e1",
+          2
+        ],
+        "created_free": [
+          "b95a27d02ff76c683bdc52df3ea7d8f87a99887121a3573b234c8378a64cd7e1",
+          0
+        ]
+      },
+      {
+        "action": "OPEN",
+        "terminal": "moneygod.",
+        "txid": "8e637cb4c403a4e9d74fbc752d669901bf858530f701072dc6e0fc4b42d36c2a",
+        "line": 13,
+        "spent_free": [
+          "b95a27d02ff76c683bdc52df3ea7d8f87a99887121a3573b234c8378a64cd7e1",
+          0
+        ],
+        "preserved_control": [
+          "b95a27d02ff76c683bdc52df3ea7d8f87a99887121a3573b234c8378a64cd7e1",
+          2
+        ]
+      }
+    ],
+    "chain_verified": false,
+    "currentness": "unknown"
+  },
+  "unchanged_branch_bytes": true,
+  "existing_free": {
+    "root": "187be6cf5c4815bf5b183a1326f99984aeaab65155628d53fc1fc55a82937c50",
+    "deepest": "moneygo",
+    "terminal": "moneygo.",
+    "role": "opened",
+    "plan": [
+      {
+        "action": "OPEN",
+        "terminal": "moneygo.",
+        "txid": "87c4ce1dcf99698cecf5744dc8c4f71a0dc2d3d4f4c5c00465397810f4aa7130",
+        "line": 14,
+        "spent_free": [
+          "efc1f19802fcbda3b51ce4ecf3266e5a098bca312bd64b568f11bf671bc01cc7",
+          0
+        ],
+        "preserved_control": [
+          "b95a27d02ff76c683bdc52df3ea7d8f87a99887121a3573b234c8378a64cd7e1",
+          1
+        ]
+      }
+    ],
+    "chain_verified": false,
+    "currentness": "unknown"
+  },
+  "root_replacement_rejected": true,
+  "duplicate_open_rejected": true
+}

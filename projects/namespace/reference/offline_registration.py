@@ -351,7 +351,7 @@ if __name__ == "__main__":
         from offline_transfer import main
         main(sys.argv[2:])
         raise SystemExit
-    if sys.argv[1:2] in (["path-init"], ["path-expand"], ["path-query"]):
+    if sys.argv[1:2] in (["path-init"], ["path-expand"], ["path-query"], ["path-open"]):
         from offline_path_cli import main
         main(sys.argv[1:])
         raise SystemExit
@@ -359,7 +359,7 @@ if __name__ == "__main__":
         from offline_sale_cli import main
         main(sys.argv[1:])
         raise SystemExit
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Direct: transfer (v8). Path: path-init, path-expand, path-query. Independent v5/v7 actions: list, pack, query, buyout, cancel (v7 only) (use ACTION --help)")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Direct: transfer (v8). Path: path-init, path-expand, path-query, path-open. Independent v5/v7 actions: list, pack, query, buyout, cancel (v7 only) (use ACTION --help)")
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
     parser.add_argument("--sale-raises", nargs="+", type=int, help="v9 secondary quotes after first BID")

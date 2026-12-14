@@ -13,7 +13,7 @@ from namespace_project.root import compile_root
 
 def build():
     cfg = json.loads((CONTRACT / "cases.json").read_bytes())
-    five = cfg.get("deploy_version") == 4
+    five = cfg.get("deploy_version") in (4, 9)
     if five:
         from namespace_project.direct_fixed_delivery import free_output
         from namespace_project.direct_fixed_source import compile_profile, validate_deploy
