@@ -82,6 +82,8 @@ def check(*, abi_only=False):
     assert signed.outputs[0] == parent.outputs[0]
     assert signed.outputs[1] == tx.Output(sum(t.outputs[n].value for t,n in shares), payments.p2pkh_lock(buyer[2]))
     assert relation["endpoint_credits"] == 105000
+    from check_claim_continuation import check_named_batch
+    check_named_batch(rows[7], parent, signed, policy)
     if abi_only:
         return rows, signed, policy, relation
     print(statement(relation).decode(), signed.txid(), len(signed.serialize()))

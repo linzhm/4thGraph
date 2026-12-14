@@ -114,3 +114,9 @@ Lease 承诺 Zone 根。即使不信任发送记录的服务，读取方也能�
 在 ABI 夹具环境运行 `python reference/check_claim_hash_budget.py`。[SHA 源码](../../../apps/charter/projects/groth16/circuits/sha256_bytes.circom) 依赖的 mimo_relation.circom 在本工作树缺失，[父交易检查点](../../../apps/charter/projects/charter/circuits/parent_checkpoint_relation.circom) 按每项 10 字节定位输出。首先须把规范根交易双哈希和索引零绑定到 ABI [8,44)，解析第一次 EXPAND 对该出点的消费，约束字符边及唯一指定后继，再对 EXPAND 双哈希供下一步引用。宿主测试只核对哈希链接。两笔共需 34 + 99 次 SHA 压缩，估算约 3,673,520 个源码级乘积。14 笔 txid 在 v10 和 v11 分别约 559,577,152 和 560,267,552 个，v11 状态另需 6,601,880 个。
 
 假设 Unsigned 每位一个布尔乘积，化简前每次压缩计 27,112 个乘积。未计线性行、交易解析、字符分支、ForkID 重建或验签，未实测编译后 R1CS。先恢复经审查的依赖并实测首条边，再考虑扩展。完整关系还须约束 secp256k1 持有人授权和唯一后继序列化，现有 Forth 内核不能直接提供 Circom 约束。即使已有兼容第一阶段参数，新的 Groth16 R1CS 仍需电路专用第二阶段和新验证密钥。本次未执行 setup。
+
+#### 从 SETTLE 递归延续（#487 与 #488）
+
+运行 `python reference/check_claim_continuation.py`，可加 `--receipt PATH/confirmation.receipt` 对照原 proved1 收据。[归档摘录](../reference/fixtures/claim-v8-edges.json.gz) 含 #487 交割 journal、#488 预期 journal 以及 81d0efed 所固定 history.json 的原始签名交易与四份 100 字节声明。224,394 字节收据从偏移 222857 起包含 #487 的完整 journal。本检查比对归档字节，未重新调用 SDK 验证收据。两份 journal 只有 [8,40) 的 guest image 不同，不能替换。ab 的 [244,276) 线序 txid 加零索引等于 UPDATE 输入 0。之后 TRANSFER、RENEW 逐笔相连，宿主复验每个持有人输入 Script。额度依次为 20、20、20、30。历史证明只到交割。
+
+新发行图须由递归 STARK 验证指定 guest 的前置证明和获准根，才能接受交割声明。V8 根、域、标签哈希、轮次、交割 txid、锁哈希、期限分别从偏移 136、72、436、276、244、516、504 开始，不能直接作为 v11 具名基底。旧 100 字节声明使用双 SHA256，需从原始输出重新计算单 SHA256。191 字节声明保留 [0,115) 和 [183,187)，授权转让后只替换 36 字节出点、32 字节状态哈希及 4 字节当前额度。强制原持有人授权、唯一后继、52,500 到 105,000，以及 CLAIM 输入 0 与不变输出 0。当前未花费和过期另验。宿主以 v10 存档验证条件延续，v11 批量夹具也接入同一检查。两者均没有新基底证明。递归 STARK 为主线，BLS12-381 可选外壳，#492 BN254 仅作历史接口参考。

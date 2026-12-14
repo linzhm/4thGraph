@@ -283,3 +283,35 @@ owner authorization and exact successor serialization. Existing Forth
 kernels do not supply Circom constraints. A different Groth16 R1CS needs
 circuit-specific phase two and a new pinned key even if a compatible
 phase one is available. No setup was performed.
+
+#### Recursive continuation from SETTLE (#487 and #488)
+
+Use `python reference/check_claim_continuation.py` with optional
+`--receipt PATH/confirmation.receipt` for the archived proved1 file.
+The bundled [extract](../reference/fixtures/claim-v8-edges.json.gz) has the
+#487 SETTLE journal and the #488 expected journal, original signed edge
+bytes and four 100-byte statements from the history.json pinned at
+81d0efed (SHA256 ac0c8daf0676dfe9415cefe08eb76e1adfc9d4b1c933588109e3e0228c3b318b).
+The test compares pinned bytes, without SDK receipt verification.
+The 224,394-byte receipt contains the exact #487 journal at offset 222857.
+The two journals differ only at [8,40), the guest image. Never substitute
+the #488 expected image for the proved image. The ab wire txid [244,276)
+plus zero index matches signed UPDATE input 0. TRANSFER and RENEW link in
+order. The host rechecks each owner input Script. Terms are 20/20/20/30.
+Only issuance has historical proof evidence.
+
+For a new approved issuance graph, verify a recursive STARK assumption
+against the pinned guest and root before treating a SETTLE statement as
+authenticated. Bind root, domain, dotted name, round, output zero and
+serialized output SHA256. The V8 offsets 136, 72, 436 (label hash), 276,
+244, 516 (code hash) and 504 (20 credits) cannot be imported as a named
+v11 base. The old 100-byte state uses double SHA256. Recompute single
+SHA256 from the actual output. The 191-byte continuation preserves [0,115)
+and [183,187), replacing only the 36-byte outpoint, 32-byte state digest
+and 4-byte endpoint credits after authenticated TRANSFER. Require current
+owner authorization, unique successor, 52,500 to 105,000 credits and
+the exact CLAIM input 0 and unchanged output 0. Current spendability and
+expiry remain separate. The host tests this conditional step on archived
+v10 bytes and integrates it with the v11 batch fixture. Neither supplies
+a new base receipt. Prefer recursive STARK with an optional BLS12-381
+wrapper. The historical #492 BN254 interface is not an approval.
