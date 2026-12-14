@@ -42,7 +42,10 @@ def duplicate(candidate, root):
 
 def auction(policy, issuance):
     # Reuse the pinned OPEN, replacing only the no-bid settlement branch.
-    root, opened = issuance[0], issuance[-2]
+    return auction_from_open(policy, issuance[0], issuance[-2])
+
+
+def auction_from_open(policy, root, opened):
     opener = _key(1)[2]
     quote = policy.price_floor
     table = opener + quote.to_bytes(8, "little")

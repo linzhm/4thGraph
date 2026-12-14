@@ -7,12 +7,12 @@ import sys
 
 from tx_engine import Context, Script
 
-from check_history_input import ROOT, allocate_path, issue_open, require, script, source, tx
+from check_history_input import ROOT, allocate_path, open_allocated, require, script, source, tx
 from check_settle_groth16 import FIXTURE, gate_parts
 from namespace_project.direct_fixed_source import _compile_source
-from namespace_project.direct_fixed_delivery import MAX_RAW_BYTES, free_output
+from namespace_project.direct_fixed_delivery import GATED_OPEN_PARENT_BYTES, MAX_RAW_BYTES, free_output
 from namespace_project.path import PathState, compile_path
-from native_history_acceptance import auction
+from native_history_acceptance import auction, auction_from_open
 
 
 def commitments(policy, graph, opening):
@@ -102,14 +102,29 @@ def check(adapter):
     require(policy.auction_code.count(script.push(context)) == 1, "missing context pin")
     print("context", context.hex(), next_context.hex())
     print("gated-v1", len(policy.auction_code), [len(t.serialize()) for t in graph])
+    require(MAX_RAW_BYTES < len(graph[-1].serialize()) <= GATED_OPEN_PARENT_BYTES, "unexpected size")
+    for index, limit in ((None, None), (-1, GATED_OPEN_PARENT_BYTES), (0, MAX_RAW_BYTES)):
+        candidate = list(graph)
+        if index is not None:
+            item = graph[index]
+            padding = limit + 1 - len(item.serialize())
+            candidate[index] = replace(item, outputs=(*item.outputs, tx.Output(0, bytes(padding - 13))))
+            require(len(candidate[index].serialize()) == limit + 1, "wrong guard fixture size")
+        try:
+            open_allocated(policy, "ab", candidate, gated_v8=index is not None)
+        except ValueError as exc:
+            require("bounded actual previous" in str(exc), str(exc))
+        else:
+            raise ValueError("OPEN accepted oversized transaction")
+    opened = open_allocated(policy, "ab", graph, gated_v8=True)
+    print("OPEN replayed", len(opened.serialize()))
     try:
-        issue_open(policy, "ab")
+        auction_from_open(policy, graph[0], opened)
     except ValueError as exc:
         require("bounded actual previous" in str(exc), str(exc))
-        require(len(graph[-1].serialize()) > MAX_RAW_BYTES, "unexpected size")
-        print("Path exceeds native OPEN predecessor bound")
+        print("BID predecessor bound", exc)
     else:
-        raise ValueError("recheck constructor limits")
+        raise ValueError("recheck BID constructor limits")
 
 
 if __name__ == "__main__":

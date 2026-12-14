@@ -151,7 +151,13 @@ fixed-delivery-settle. Proof data belongs in the witness. The gate rejects
 a missing proof on both role stacks using the original OPEN context.
 The reference auction code measures 1,143,073 bytes. Chain-gang accepted
 the rebuilt Path allocations of 2,290,471 and 2,290,473 bytes. The OPEN
-constructor rejects the last allocation above its 2,000,000-byte cap.
+constructor rejects the last allocation under its default 2,000,000-byte cap.
+Only the offline comparison opts into `prepare_open(..., gated_v8=True)`,
+which allows a Free parent up to 2,500,000 bytes. The regression rejects
+a 2,500,001-byte parent and a 2,000,001-byte funding transaction. With the
+actual last allocation, Chain-gang 0.14.0 replayed a 3,430,169-byte OPEN.
+The first BID constructor rejects that OPEN at its unchanged 2,000,000-byte
+predecessor limit. No gated BID or SETTLE follows this OPEN in the test.
 The locked V8 guest also limits each transaction to 262,144 bytes.
 
 This is a negative construction test. The approved context includes the

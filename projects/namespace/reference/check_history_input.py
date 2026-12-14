@@ -89,13 +89,18 @@ def allocate_path(policy, label):
 
 def issue_open(policy, label):
     records = allocate_path(policy, label)
+    return records + [open_allocated(policy, label, records)]
+
+
+def open_allocated(policy, label, records, *, gated_v8=False):
     funding, parent = records[0], records[-1]
     owner = new("ripemd160", sha256(GENERATOR).digest()).digest()
     fee = dict(min_fee_sats=5000, max_fee_sats=5000)
     opened = prepare_open(policy, parent.serialize(), 0, funding.serialize(), len(label) + 1,
-                          bidder=owner, zone=sha256(b"initial").digest(), gate_height=112, **fee).assemble(sponsor)
+                          bidder=owner, zone=sha256(b"initial").digest(), gate_height=112,
+                          gated_v8=gated_v8, **fee).assemble(sponsor)
     replay(opened, (parent, funding))
-    return records + [opened]
+    return opened
 
 
 def outpoint(parent):
