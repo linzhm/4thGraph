@@ -14,30 +14,39 @@ def audit_term(fee, charges, allocated, pending, settle_charge):
     return "unresolved" if pending else "balanced"
 
 
+ROOT = None  # Unique test key outside the character namespace.
+
+
 def prefix_example(name, fee, weights, eligible):
-    """Synthetic exact shares only. Leave root, missing weights and residuals unresolved."""
+    """Synthetic exact shares only. Leave missing weights and residuals unresolved."""
     if not weights:
         return {}, fee
-    if any(not key or key == name or not name.startswith(key) for key in weights):
+    if any(not key or key == name or not name.startswith(key) for key in weights if key is not ROOT):
         raise ValueError("expected strict upstream character prefixes")
     if any(type(w) is not int or w <= 0 for w in weights.values()):
         raise ValueError("expected positive example weights")
+    if ROOT not in weights:
+        return {}, fee
     total = sum(weights.values())
     if any(fee * w % total for w in weights.values()):
         return {}, fee
-    shares = {key: fee * w // total for key, w in weights.items() if key in eligible}
+    shares = {key: fee * w // total for key, w in weights.items() if key is ROOT or key in eligible}
     return shares, fee - sum(shares.values())
 
 
 class PrefixOccupancyAccounting(unittest.TestCase):
-    def test_prefix_fee_independent_of_bid_count_and_quote(self):
+    def test_root_once_and_two_prefixes_independent_of_bids(self):
         self.assertEqual(67200 + 6 * 66 + 3804, 71400)
         for raises in (0, 1, 7, 31):
             quote = 67200
             for _ in range(raises):
                 quote += (quote + 15) // 16
-            shares, pending = prefix_example("abc", 17, {"a": 5, "ab": 12}, {"a", "ab"})
-            self.assertEqual(shares, {"a": 5, "ab": 12}, quote)
+            weights = {ROOT: 2, "a": 5, "ab": 10}
+            shares, pending = prefix_example("abc", 17, weights, [ROOT, ROOT, "a", "ab"])
+            self.assertEqual(sum(shares.values()), 17)
+            self.assertEqual(prefix_example("abc", 17, weights, {"a", "ab"}), (shares, 0))
+            self.assertEqual(prefix_example("abc", 17, {"a": 5, "ab": 12}, {"a", "ab"}), ({}, 17))
+            self.assertEqual(shares, {ROOT: 2, "a": 5, "ab": 10}, quote)
             # Synthetic accounting units only, independent of quote and leader.
             self.assertEqual(audit_term(17, [17] + [0] * raises, shares.values(), pending, 0), "balanced")
 
@@ -58,8 +67,8 @@ class PrefixOccupancyAccounting(unittest.TestCase):
                 prefix_example("abc", 17, {key: 1}, {key})
 
     def test_ineligible_prefix_share_remains_unresolved(self):
-        shares, pending = prefix_example("abc", 17, {"a": 5, "ab": 12}, {"ab", "previous-bidder"})
-        self.assertEqual((shares, pending), ({"ab": 12}, 5))
+        shares, pending = prefix_example("abc", 17, {ROOT: 2, "a": 5, "ab": 10}, {"ab", "previous-bidder"})
+        self.assertEqual((shares, pending), ({ROOT: 2, "ab": 10}, 5))
         self.assertEqual(audit_term(17, [17], shares.values(), pending, 0), "unresolved")
         self.assertEqual(prefix_example("abc", 17, {}, set()), ({}, 17))
-        self.assertEqual(prefix_example("abc", 17, {"a": 1, "ab": 1}, {"a", "ab"}), ({}, 17))
+        self.assertEqual(prefix_example("abc", 17, {ROOT: 1, "a": 1, "ab": 1}, {"a", "ab"}), ({}, 17))

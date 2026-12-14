@@ -50,7 +50,7 @@ transfer, never a second credit. Replay is idempotent. Roll back disconnected
 charges before applying another branch. Renewal for a new interval has a
 separate obligation. Reusing a receipt across intervals is invalid.
 
-Gross fee collected equals proportional allocations to eligible upstream
+Gross fee collected equals proportional allocations to the root and eligible upstream
 character prefixes plus any unresolved balance. An unresolved balance blocks
 acceptance and does not authorize custody, burning or an implicit beneficiary.
 
@@ -58,9 +58,11 @@ For the example name `abc`, `a` and `ab` are upstream character prefixes.
 Eligibility must come from the prefix path. Bid history alone grants no
 occupancy share. The auction compensation, participant rewards and 1/64
 calculation stay separate. A synthetic 17-unit example with assigned
-weights 5 and 12 yields 5 and 12 units only if both prefixes qualify.
+weights 2, 5 and 10 pays the root once and eligible prefixes `a` and `ab`
+5 and 10 units respectively. The root receives 2 units in this example.
+Missing root weight leaves the allocation unresolved. No default applies.
 
-**Open decisions.** Root participation, per-level weights and the destination
+**Open decisions.** Per-level weights including the root and the destination
 of ineligible shares remain undecided. No automatic redistribution applies.
 No production rate, payment checkpoint, eligibility rule,
 weight formula or snapshot, rounding and remainder rule, empty-recipient
@@ -72,7 +74,7 @@ The auction table cannot silently decide any of these.
 | Same term, different prices or BID counts | Same F(T), unchanged auction distribution |
 | Duplicate payment, lost credit, or SETTLE surcharge | Reject |
 | Leader changes or confirmation is reorganized | Reconcile one canonical obligation, preserve compensation |
-| No eligible prefix or undefined weights | Report unresolved, block payout approval |
+| Undefined weights or unresolved prefix shares | Report unresolved, block payout approval |
 | Rounding or allocation mismatch | Require exact satoshi conservation and approved proportional rule |
 | Renewal or competing OPEN | Count only confirmed successor intervals and reject reuse |
 | No SETTLE | No automatic charge, refund or restart |
@@ -159,8 +161,8 @@ height. No node or network validation is claimed.
 
 前任补偿与 1/64 均属拍卖分润。固定占用费按租期独立计收，抑制长期低成本占用。
 可随参拍交易支付，同一租期只记一次，成交交付不再收费，不自动扣款。
-占用费分给合格的上游字符前缀，参拍本身不产生资格，不套用拍卖 1/64。
-根是否参与、各层权重及截点、取整、不合资格份额去向、
+占用费由根与合格的上游字符前缀共同分配，根只计一份，参拍本身不产生资格，不套用拍卖 1/64。
+含根在内的各层权重及截点、取整、不合资格份额去向、
 换领先者后由谁承担和续期分配待定。保留原付款表、比例和默认租期。有效报价在 H 确认后，只有 H+1 至 H+3 能继续加价，
 新 BID 确认即消费旧输出对并重新计时。H+4 起只能向已承诺赢家交付。
 SETTLE 确认即成交并交付 Lease，无需赢家二次操作。未交付不另设超时重拍。
