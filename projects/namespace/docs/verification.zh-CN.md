@@ -67,3 +67,45 @@ PYTHONPATH=src:. python projects/namespace/reference/check_history_input.py --wi
 每份 100 字节测试声明按顺序拼接上下文哈希、历史终点 outpoint 和完整终点输出序列化的双 SHA-256。上下文按顺序拼接以零字节结尾的 ASCII 标签 `4thgraph/namespace/history-input/test-v1`、策略域、单字节名称长度、规范 ASCII 名称、根及分配 outpoint、轮次 ID、SETTLE outpoint、SETTLE 第零输出双 SHA-256、LE32 深度，再取 SHA-256。outpoint 使用线序交易 ID 与 LE32 零索引。深度 2 供续期前使用，深度 3 表示续期后的候选终点。分别固定来源、候选交易和有序声明摘要。
 
 独立[绑定测试脚本](../forth/history-input.fth)使用自身的锁和 outpoint，认证 ForkID ALL 原像，从锁内状态和执行代码还原自身输出，并核对固定上下文和声明。四个深度各拒绝九种错配，包含相同锁不同 outpoint 的旧原像。测试锁不提供授权或证明安全性，禁止注资。原生 Lease 锁未变。最终必须在真实 Lease 花费内完整验证 Goldilocks 递归历史和终点，再执行当步原生操作，并为新终点生成接续证明。缺证明拒绝、持有人花费、节点入池与入块仍待验证。
+
+### V8 来源证明与未签名 Lease 回放
+
+固定镜像使用提交 `e9f8a687` 的原版 V8 出证工具，关系测试使用当前版本。先导出上文的交易字节并准备[独立认可的本地 V8 工具包](../resolver/docs/direct-fixed-provenance.md#build-the-proof-tools)。将 `YNS_V8_PACKAGE` 设为工具包目录，`YNS_V8_HOST_SHA256` 设为独立核准的验证程序摘要（本次为 `2f0b423c03668f4cdbe801aa19a1199485bd704ad5bc9a5508b56ab9c2eff3ff`）。出证使用新目录。复验已有回执只需重复最后一条命令。
+
+```sh
+set -eu
+export PYTHONPATH=src:.
+c=projects/namespace/reference/check_history_v8.py
+d=workspace/v8-history
+b="$YNS_V8_PACKAGE"
+h="$b/direct-namespace-fixed"
+g="$b/direct-namespace-fixed-guest"
+test "$("$h" image "$g")" = 89803af6b448c6d4b9ff745e994f05c4d6c9be51eab699957165da43907e043c
+python "$c" prepare "$d" --fixture workspace/lease-history.json
+for name in ab ac; do
+  "$h" check "$b/image-id.bin" "$d/${name}0.bin" "$d/open"
+  cmp "$d/open" "$d/${name}0.journal"
+  "$h" check-next "$b/image-id.bin" "$d/open" "$d/${name}1.bin" "$d/settle"
+  cmp "$d/settle" "$d/${name}1.journal"
+done
+"$h" check-next "$b/image-id.bin" "$d/ab0.journal" "$d/bids.bin" "$d/bids.journal"
+crate=projects/namespace/resolver/fourthgraph/lineage_snark/recursive_bid
+export YNS_HISTORY="$PWD/$d"
+cargo +1.94.1 test --offline --locked -j1 --manifest-path "$crate/Cargo.toml" --lib
+cargo +1.94.1 test --offline --locked -j1 --manifest-path "$crate/Cargo.toml" --test lease_lineage -- --ignored
+export RAYON_NUM_THREADS=4
+"$h" prove "$b/r0vm" "$g" "$d/ab0.bin" "$d/proved0"
+"$h" extend "$b/r0vm" "$g" "$d/proved0/confirmation.receipt" "$d/ab1.bin" "$d/proved1"
+python "$c" verify "$d" --fixture workspace/lease-history.json \
+  --host "$h" --host-sha256 "$YNS_V8_HOST_SHA256"
+```
+
+第一份 RISC Zero 回执覆盖合成 Path 和 OPEN，第二份接收已认证的前序日志及 SETTLE 帧。宿主独立重建两份各 584 字节的日志。两个名称均做原生回放，仅为 `ab` 无 BID 分支出证（两份回执各 224,394 字节）。用同一回执核对 `ac`、用 OPEN 回执核对 SETTLE、传入空回执均在宿主被拒绝。根的认可及离线来源 Script 验证独立于证明。
+
+[V8 关系](../resolver/fourthgraph/lineage_snark/recursive_bid/src/direct_auction_source.rs)在 SETTLE 封口。解析器从 RENEW 候选沿第零输入回溯至该 SETTLE，再依次重构未签名交易和四份声明。跳过 TRANSFER、漏付续期款、错误终态声明均被拒绝。位置仅表示夹具顺序，未验证持有人授权或分支新鲜性。100 字节声明不在 V8 日志内。Goldilocks 尚需实现 SETTLE 起点关系、每个已定稿 Lease 前序的认证递归、花费 Script 内完整验真和续期后接续出证。未测试节点。
+
+[溯源关系](../resolver/fourthgraph/lineage_snark/recursive_bid/src/direct_namespace_fixed_delivery/lineage.rs)从 V8 承诺的完整 SETTLE 开始，保留原始交付信息，逐步核对第零输入与前序 outpoint，重算交易 ID 和输出哈希，检查发行轮次、代码、储备和 Free 承诺。Rust 测试独立重建每份 Python 声明的全部 100 字节。另一分支从相同 OPEN 经**两次原生 BID**，包含退款和分配输出。Chain-gang 验至 SETTLE，Rust 在两个分支各接续三笔未签名候选。竞价分支仅做原生回放。两个替代花费不能混用。
+
+Path 消耗一次性分支标记并固定整组输出。前缀 `a` 再分配 `b` 失败，兄弟分支 `c` 成功。OPEN 消耗分配所得 Free，BID 接续有序输出对。使用重新生成的原像，SETTLE 接受单份交付、拒绝两份交付。前提是认可的根和唯一有效的花费历史，单靠 BEEF/BUMP 无法证明唯一性。原生持有人锁按操作承诺完整输出向量，包含续期付款。Rust 关系拒绝同身份双后继，仍需持有人签名的 Script 验证。其他输出沿用 #392 的角色，本次没有新增找零或回收规则。
+
+最终接入须在持有人操作前验证历史证明，核对实花第零输入的 outpoint 和完整 Lease 输出。在现有 `split-lease-context` 栈深检查前消费证明项，复用 `split-bind-lease` 认证的同一 ALL 原像并保留原生检查。下一轮只取定稿后的交易 ID。当前 guest 尚未调用新增关系。

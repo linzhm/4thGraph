@@ -352,7 +352,7 @@ pub(crate) struct Output {
 
 impl Output {
     /// Double SHA256 of the exact canonical Bitcoin output wire encoding.
-    fn wire_hash(&self) -> Hash {
+    pub(crate) fn wire_hash(&self) -> Hash {
         let mut bytes = Vec::with_capacity(17 + self.lock.len());
         bytes.extend_from_slice(&self.amount.to_le_bytes());
         match self.lock.len() {

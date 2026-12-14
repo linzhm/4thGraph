@@ -11,6 +11,8 @@
 //! and Script execution. The delivery must be included at S >= F and its 20
 //! Lease credits start at S. F is an absolute height committed at OPEN.
 
+pub mod lineage;
+
 use std::io::Read;
 
 use crate::bitcoin_stream::array;
@@ -214,6 +216,40 @@ mod tests {
         let mut bytes = vec![0, 0, 1];
         let txid = frame(&mut bytes, inputs, outputs, locktime);
         (bytes, txid)
+    }
+
+    #[test]
+    fn lineage_tracks_delivery_outpoint_and_only_one_continuation() {
+        use lineage::Lineage;
+        let opened = auction();
+        let mut fields = lease_fields(&opened);
+        let (settle, txid) = settlement(
+            &delivery_inputs(&opened),
+            &[(22_000, lock(&fields, LEASE_CODE))],
+            HEIGHT - 1,
+        );
+        let delivery = transition(IMAGE, settle.as_slice(), Some(opened)).unwrap();
+        assert!(Lineage::start(opened, &settle[3..]).is_err());
+        let origin = Lineage::start(delivery, &settle[3..]).unwrap();
+        assert_eq!(origin.endpoint().0, point(&txid, 0));
+
+        fields[53..85].fill(23);
+        let successor = (22_000, lock(&fields, LEASE_CODE));
+        let inputs = [(origin.endpoint().0, FINAL_SEQUENCE), ([77; 36], FINAL_SEQUENCE)];
+        let mut duplicate = Vec::new();
+        frame(&mut duplicate, &inputs, &[successor.clone(), successor.clone()], 0);
+        assert_eq!(origin.advance(&duplicate), Err("multiple Lease successors in one generation"));
+        let mut update = Vec::new();
+        let id = frame(&mut update, &inputs, &[successor], 0);
+        let head = origin.advance(&update).unwrap();
+        assert_eq!(head.delivery(), &delivery);
+        assert_eq!(head.endpoint().0, point(&id, 0));
+        assert_ne!(head.endpoint().1, origin.endpoint().1);
+        assert!(head.advance(&update).is_err());
+        fields[1] ^= 1;
+        let mut wrong = Vec::new();
+        frame(&mut wrong, &inputs, &[(22_000, lock(&fields, LEASE_CODE))], 0);
+        assert!(origin.advance(&wrong).is_err());
     }
 
     #[test]
