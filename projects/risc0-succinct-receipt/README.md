@@ -13,6 +13,7 @@ Compare equivalent Poseidon2 lowerings for an unreleased BSV Script transcript s
 | Entry point | Purpose |
 | --- | --- |
 | `check-shared-m4-accum-samples` | Replay the pinned recursion control and accumulator transcript with the combined lowering. |
+| `check-rotated-m4-accum-samples` | Replay the same transcript while retaining lane order across Poseidon2 partial rounds. |
 
 ## Algorithm and execution
 
@@ -20,4 +21,4 @@ Share M4 sums and consume old stack lanes without changing the BabyBear reductio
 
 ## Reproduce the checks
 
-Use the [offline experiment guide](experiments/shared-m4/README.md) to compare the eight builds and reproduce the shared-fixture replay.
+Use the [offline experiment guide](experiments/shared-m4/README.md) to reproduce the measured lowerings and shared-fixture replay.

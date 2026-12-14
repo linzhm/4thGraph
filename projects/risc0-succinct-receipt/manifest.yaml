@@ -11,6 +11,10 @@ entry_points:
     description:
       en: Replay the pinned recursion control and accumulator transcript with the combined lowering.
       zh-CN: 使用组合优化复放固定的递归控制与累加器 transcript。
+  - name: check-rotated-m4-accum-samples
+    description:
+      en: Replay the same transcript while retaining lane order across Poseidon2 partial rounds.
+      zh-CN: 在 Poseidon2 局部轮保持通道顺序，复放同一 transcript。
 sections:
   algorithm:
     en:
@@ -20,6 +24,6 @@ sections:
 
   reproduction:
     en:
-      - Use the [offline experiment guide](experiments/shared-m4/README.md) to compare the eight builds and reproduce the shared-fixture replay.
+      - Use the [offline experiment guide](experiments/shared-m4/README.md) to reproduce the measured lowerings and shared-fixture replay.
     zh-CN:
-      - 按[离线实验指南](experiments/shared-m4/README.md)对照八种构建并复跑共用夹具。
+      - 按[离线实验指南](experiments/shared-m4/README.md)对照已实测方案并复跑共用夹具。

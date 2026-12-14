@@ -13,6 +13,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `check-shared-m4-accum-samples` | 使用组合优化复放固定的递归控制与累加器 transcript。 |
+| `check-rotated-m4-accum-samples` | 在 Poseidon2 局部轮保持通道顺序，复放同一 transcript。 |
 
 ## 算法与执行
 
@@ -20,4 +21,4 @@
 
 ## 复现方法
 
-按[离线实验指南](experiments/shared-m4/README.md)对照八种构建并复跑共用夹具。
+按[离线实验指南](experiments/shared-m4/README.md)对照已实测方案并复跑共用夹具。

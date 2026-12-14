@@ -120,7 +120,8 @@ def sdk_fixtures(directory, host, extractor, statements, historical):
                 or (mix + poly).hex() != pinned["samples_hex"]):
             raise ValueError("SDK derived data differs from the pinned baseline")
         result[name] = {"journal": journal, "payload": seal + control, "samples": mix + poly,
-                        "receipt_sha256": entry["receipt_sha256"]}
+                        "receipt_sha256": entry["receipt_sha256"],
+                        "other_control_id": bytes.fromhex(rows["other_allowed_control_id_hex"])}
     return result
 
 

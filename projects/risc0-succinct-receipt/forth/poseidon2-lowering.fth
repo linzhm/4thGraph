@@ -44,14 +44,31 @@ REQUIRE ./next-transcript.fth
     loop
     24 script-restore-items ;
 
-( Consume each lane while retaining the single shared row sum. )
-: append-consume-internal-layer ( script -- script )
-    op-0 24 0 do i 1 + script-pick-depth op-add loop
+( Preserve the sum and apply each diagonal coefficient to its original lane. )
+: append-profile-internal ( script cell cell -- script )
+    { code rotated consume -- }
+    code op-0 24 0 do i 1 + script-pick-depth op-add loop
     24 0 do
-        op-swap poseidon-internal-diagonal 23 i - poseidon-u32-at bsv-num op-mul
-        op-over op-add 25 i - append-cached-reduce op-toaltstack
+        consume if op-swap else i 1 + script-pick-depth then
+        poseidon-internal-diagonal rotated if 24 i - 24 mod else 23 i - then poseidon-u32-at bsv-num op-mul
+        op-over op-add consume if 25 i - else 26 then append-cached-reduce op-toaltstack
     loop
-    op-drop 24 script-restore-items ;
+    op-drop consume 0= if 12 script-drop-pairs then 24 script-restore-items ;
+
+( Keep lane 0 on top across partial rounds. Restore the external layer's order once. )
+: append-profile-partial-rounds ( script cell cell -- script )
+    { code rotated consume -- }
+    code rotated if 23 bsv-num op-roll then
+    21 0 do
+        rotated if
+            poseidon-partial-constants i poseidon-u32-at
+            bsv-empty append-sbox-power 24 append-cached-reduce append-round-sbox
+        else
+            i bsv-empty append-sbox-power 24 append-cached-reduce append-partial-sbox
+        then
+        rotated consume append-profile-internal
+    loop
+    rotated if bsv-empty op-swap op-toaltstack 23 script-append-repeated 23 script-restore-items then ;
 
 : append-profile-external ( script cell cell -- script )
     { code reduce shared -- }
@@ -66,15 +83,8 @@ REQUIRE ./next-transcript.fth
         bsv-empty append-sbox-power 25 append-cached-reduce append-full-sboxes
     then ;
 
-: append-profile-internal ( script cell -- script )
-    if
-        append-consume-internal-layer
-    else
-        bsv-empty 26 append-cached-reduce append-internal-layer
-    then ;
-
 ( Historical 07 flag semantics are fixed. Extra mask: 1 shared M4; 2 consume full
-  S-box lanes; 4 consume internal linear lanes. Compare each pass separately. )
+  S-box lanes; 4 consume internal linear lanes; 8 keep partial-round lane order. )
 : measured-permutation ( cell -- script )
     { mask -- }
     bsv-empty bsv-empty op-toaltstack 24 script-append-repeated
@@ -84,10 +94,7 @@ REQUIRE ./next-transcript.fth
         i mask 2 and append-profile-sboxes
         i 3 = mask 1 and append-profile-external
     loop
-    21 0 do
-        i bsv-empty append-sbox-power 24 append-cached-reduce append-partial-sbox
-        mask 4 and append-profile-internal
-    loop
+    mask 8 and mask 4 and append-profile-partial-rounds
     8 4 do
         i mask 2 and append-profile-sboxes
         i 7 = mask 1 and append-profile-external
@@ -95,11 +102,18 @@ REQUIRE ./next-transcript.fth
     24 bsv-num op-roll op-drop ;
 
 : shared-m4-permutation ( -- script ) 7 measured-permutation ;
+: rotated-m4-permutation ( -- script ) 15 measured-permutation ;
 
-: shared-m4-accum-samples ( -- script )
-    shared-m4-permutation recursion-accum-state
+: append-sample-packet ( script -- script )
+    recursion-accum-state
     4 append-rng-packet op-toaltstack 12 script-drop-pairs
     op-fromaltstack op-fromaltstack op-swap op-cat ;
 
+: shared-m4-accum-samples ( -- script )
+    shared-m4-permutation append-sample-packet ;
+
 : check-shared-m4-accum-samples ( -- script )
     shared-m4-accum-samples op-equal ;
+
+: check-rotated-m4-accum-samples ( -- script )
+    rotated-m4-permutation append-sample-packet op-equal ;
