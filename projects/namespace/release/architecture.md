@@ -336,3 +336,42 @@ parsed groups and the two 191-byte statements.
   rows 2–8, child rows 1–5, TRANSFER and CLAIM in order. Root, sponsor and
   deposit seed inputs are synthetic boundaries without chain ancestry.
   These records do not prove currentness, expiry or chain inclusion.
+
+#### Shared project-contract boundary for three candidates
+
+Run `python reference/offline_registration.py claim-proof compare --wasm`
+with the offline build environment. `claim-proof verify --route stark`,
+`groth16` or `plonk` exits 3 until a native implementation exists.
+`python reference/check_claim_profiles.py` checks all three calls. The
+pinned 4thGraph constructor reproduces the three Lease locks. The CLI pins
+candidate descriptors and compares canonical bytes. Verifier hashes are
+deliberately absent. Preparation, archived Script replay and control IDs
+do not authorize a proof. Controls reuse the original witnesses and are
+for comparison, not independent signatures on mutated transactions.
+
+All use the archived 191 B statement, same claim, 22,000 + 100 + 100 +
+5,000 sat inputs and 22,000 + 200 sat outputs. Input locks total 16,920 B
+and unlocks 79,667 B. The 95,113 B transaction includes the renewed copy
+of the unchanged Lease. A verifier changes issuance and transaction IDs.
+Compare the same archived case before linking, then report any rebuilt
+graph separately. Do not imply an old lock can acquire verification.
+
+| Independent adapter | Next 4thGraph implementation gate |
+| --- | --- |
+| claim_stark.py | Constrain 191 byte values. Pin the approved AIR semantics, preprocessing commitments, trace domains, field and extension, challenger and MMCS. Bind blowup, final polynomial length, arity, query count and both PoW parameters from trusted configuration. Shape alone cannot authenticate a relation. Implement all recursion, opening and FRI checks before accepting intent 09. |
+| claim_groth16.py | Constrain six 248-bit limbs and one 40-bit limb. Direct full R1CS requires circuit-specific phase two, VK and an enforced seven-input Script link. The [#454 neutral four-input package](../../groth16-bls12-381/docs/four-input-package.md) cannot supply them. |
+| claim_plonk.py | Only scalar encoding is shared with Groth16. Constrain the complete approved inner STARK verifier first. Measure padded rows including blinding, quotient splitting and maximum commitment degree. Independently implement PLONK identities, transcript and KZG pairings. Check provenance, subgroup, point encoding, basis, G1 powers, G2 and tau-G2 before trusting any candidate SRS. |
+
+The local p3-fri 0.5.3 parameter definitions were available. Upstream
+Plonky3-recursion and Midnight parameters were not inspected online.
+The proposed 2^25 capacity is conditional on that many usable powers.
+Rows above 33,554,432 or degree above 33,554,431 fail this conservative
+screen. No actual wrapper exists to measure. For all candidates proof,
+linked lock, full witness, spend size, prover wall time, peak memory and
+node policy remain unknown. Measure each under identical node version,
+era, policy and fee conditions. Include validation timeouts. For scale
+only, #454 recorded 282,273 B lock, 1,316 B unlock, 1,379 B spend and a
+standard-budget timeout. The [unrelated running sum](../../goldilocks-stark-verifier/docs/spec.en.md)
+recorded 137,670 B lock, 73,013 B unlock and 73,078 B spend. Neither
+predicts total cost here. Exclude BN254 and migration proposals from
+runtime selection.

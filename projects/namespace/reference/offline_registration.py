@@ -347,6 +347,9 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["claim-proof"]:
+        from claim_profiles import main
+        raise SystemExit(main(sys.argv[2:]))
     if sys.argv[1:2] == ["inspect-lease"]:
         from offline_claim import inspect_lease
         inspect_lease(sys.argv[2:])
@@ -367,7 +370,7 @@ if __name__ == "__main__":
         from offline_sale_cli import main
         main(sys.argv[1:])
         raise SystemExit
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Direct: transfer (v8), inspect-lease and claim (v10 fixture). Path: path-init, path-expand, path-query, path-open. Independent v5/v7 actions: list, pack, query, buyout, cancel (v7 only) (use ACTION --help)")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Proof preparation: claim-proof. Direct: transfer (v8), inspect-lease and claim (v10 fixture). Path: path-init, path-expand, path-query, path-open. Independent v5/v7 actions: list, pack, query, buyout, cancel (v7 only) (use ACTION --help)")
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
     parser.add_argument("--sale-raises", nargs="+", type=int, help="v9 secondary quotes after first BID")
