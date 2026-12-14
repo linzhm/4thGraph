@@ -19,6 +19,7 @@ type request struct {
 	CompactSubgroup  string
 	ModuloThreshold  int
 	ForthPlan        *codegen.CompactForthPlan
+	RuntimeClaim     bool
 	Proof            *struct {
 		A []string
 		B []string
@@ -45,6 +46,19 @@ func run() error {
 	var req request
 	if err := json.NewDecoder(os.Stdin).Decode(&req); err != nil {
 		return err
+	}
+	if req.RuntimeClaim && (req.CompactStatement || req.ForthPlan != nil) {
+		return fmt.Errorf("runtime claim uses the full pairing witness")
+	}
+	if req.RuntimeClaim && req.Proof == nil {
+		if len(req.Public) != 0 {
+			return fmt.Errorf("runtime claim takes a verification key and compile-time pins")
+		}
+		fragment, err := compiler.CompileGroth16RuntimeClaim(req.VK)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(fragment)
 	}
 	pub, err := integers(req.Public, 5)
 	if err != nil {
@@ -82,6 +96,16 @@ func run() error {
 		return err
 	}
 	ops := witness.ToStackOps()
+	if req.RuntimeClaim {
+		const residueSlots, proofSlots, prepareSlots, subgroupSlots = 25, 8, 2, 390
+		publicStart := 1 + len(witness.MillerGradients) + residueSlots
+		if len(witness.ProofBSubgroupGradients) != subgroupSlots ||
+			len(ops) != publicStart+len(pub)+prepareSlots+subgroupSlots+proofSlots {
+			return fmt.Errorf("unexpected Rúnar witness layout")
+		}
+		// The caller's Script inserts the claim halves before the MSM.
+		ops = append(ops[:publicStart+2], ops[publicStart+4:]...)
+	}
 	if req.CompactStatement {
 		const residueSlots, statementSlots, proofSlots = 25, 7, 8
 		millerEnd := 1 + len(witness.MillerGradients)

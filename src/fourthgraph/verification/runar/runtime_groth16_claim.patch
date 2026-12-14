@@ -1,0 +1,30 @@
+diff --git a/compilers/go/compiler/groth16_wa.go b/compilers/go/compiler/groth16_wa.go
+--- a/compilers/go/compiler/groth16_wa.go
++++ b/compilers/go/compiler/groth16_wa.go
+@@ -181,0 +182,26 @@
++// CompileGroth16RuntimeClaim emits a pairing/MSM fragment with runtime
++// claim halves in slots 2 and 3. A surrounding lock must supply these
++// scalars from its authenticated statement and enforce spend authorization.
++// The fragment consumes the expanded witness and leaves [pub0..pub4, ok].
++func CompileGroth16RuntimeClaim(vkPath string) (string, error) {
++	config, err := loadGroth16WAConfig(vkPath)
++	if err != nil {
++		return "", err
++	}
++	for i, pinned := range config.PinnedPublicInputs {
++		if (pinned != nil) != (i != 2 && i != 3) {
++			return "", fmt.Errorf("runtime claim requires only slots 0, 1 and 4 to be pinned")
++		}
++	}
++	var ops []codegen.StackOp
++	codegen.EmitGroth16VerifierWitnessAssistedWithMSM(func(op codegen.StackOp) {
++		ops = append(ops, op)
++	}, config)
++	ops = codegen.OptimizeBN254Ops(codegen.OptimizeStackOps(ops))
++	result, err := codegen.Emit([]codegen.StackMethod{{Name: "verify", Ops: ops}})
++	if err != nil {
++		return "", err
++	}
++	return result.ScriptHex, nil
++}
++

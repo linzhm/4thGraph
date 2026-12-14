@@ -230,21 +230,57 @@ identity export, 63.3 s for outer proving, and 0.52 s for import and host
 verification. The raw seal SHA-256 was
 `9ec0fb32a99bbb2dded8e32ae77368cdede0add1b74e92817b1dfb1c392c98d1`.
 
-The existing 4thGraph compact Groth16 Script checks the full pairing equation
-for its fixture key and all five fixed public inputs. It folds the fixed
-public-input MSM into the pairing constant. For this V8 profile Script would
-need the official key, the pinned control inputs, and both claim halves
-derived from the runtime journal. The pre-SETTLE Forth globals check derives
-recursion metadata. A combined SETTLE lock still needs to authenticate the
-journal under that key and bind its endpoint to the spent outpoints and
-state. The raw 256-byte SDK seal carries the proof points. The existing
-4thGraph Script also requires the checked Miller and residue witnesses.
-[4thGraph verification trace](../../../groth16-bn254/docs/verification.en.md) · [Fixed-input backend](../../../../src/fourthgraph/verification/runar/compact_groth16.go)
+### Replay the official pairing with the signed SETTLE context
+
+The [Namespace comparison entry](../../reference/check_settle_groth16.py)
+uses the official VK. It checks the key coordinates against the SDK key
+digest and gives the three control scalars to the Rúnar MSM compiler as
+compile-time pins. The Forth prefix checks the approved issuance context,
+pair txid, role, auction ScriptCode hash, winner state, height and
+pre-delivery marker before calculating the claim. The prefix inserts the
+two claim halves into the MSM stack. Slots 2 and 3 are absent from the
+proof witness. The existing backend recomputes the prepared point and
+checks point membership, the G2 subgroup, the Miller loop and the residue
+equation. [Forth prefix](../../forth/settle-v8-groth16.fth) ·
+[Comparison key](../../reference/fixtures/two-bid-groth16/verification_key.json) ·
+[Shared BN254 verifier](../../../groth16-bn254/docs/verification.en.md)
+
+Run with the pinned Rúnar checkout and cached Go modules. The entry
+replays the original signed SETTLE independently and takes the BIP143 ALL
+preimage and state for each of its two inputs. For each role, the detached
+comparison accepts the frontier with the original seal and rejects the
+OPEN journal, the OPEN prepared point with the same seal, a different root,
+a different role and a missing proof.
+
+```sh
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+PYTHONPATH=src:.:projects/namespace/reference uv run --offline --no-project --python 3.14 \
+  --with 'tx-engine @ git+https://github.com/linzhm/chain-gang.git@a984c80ccdf40d7c33a3323725d22dec6f1c261f' \
+  --with cryptography==50.0.0 --with ecdsa==0.19.2 \
+  python projects/namespace/reference/check_settle_groth16.py \
+  --runar workspace/runar --workspace workspace/two-bid-groth16-script
+```
+
+| Measured item | Bytes |
+| --- | ---: |
+| Detached pairing and binding Script | 1,104,908 |
+| Public binding prefix included above | 2,187 |
+| Expanded pairing witness per comparison | 31,112 |
+| Encoded journal, original preimage and state per comparison | 39,037 |
+| Original serialized SETTLE spend | 78,691 |
+
+The signed final BID already created the two original 38,289-byte locks.
+The native replay rejects an extra proof witness on the original spend.
+Changing either output to add the verifier changes the BID txid committed
+by the original journal and consumed by SETTLE. A combined spend requires
+installing the gate before issuance and rebuilding the affected
+commitments, BIDs, SETTLE and receipt for those new outpoints. Full Script
+acceptance requires that combined spend. Node admission and inclusion
+remain untested.
 
 This comparison inherits the official Groth16 circuit and trusted setup.
-The BN254 pairing assumption has an estimated classical security level of
-approximately 100 bits. This is host evidence for one native transaction
-graph before SETTLE. [IRTF pairing-friendly curves draft](https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/)
+BN254 pairing security is estimated at approximately 100 classical bits.
+[IRTF pairing-friendly curves draft](https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/)
 
 ## Verify the research receipt
 
