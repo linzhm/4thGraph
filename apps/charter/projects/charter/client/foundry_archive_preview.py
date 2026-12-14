@@ -1,5 +1,6 @@
 """Offline Charter native preparations from fixed archive parents. Never submit."""
 
+import argparse
 from hashlib import sha256
 import json
 import lzma
@@ -72,6 +73,10 @@ def preview():
                     proving=native.proving_request())
 
     def issue(intent):
+        if intent.get("context") == {"archive": "mint-300"} and set(intent) == {"recipient", "units", "context"}:
+            event = history["mint-300"].outputs[3].script[-32:]
+            return prepare("issue", dict(mint, owner=intent["recipient"], units=int(intent["units"]),
+                                         deposit_event=event.hex()))
         if set(intent) != {"recipient", "units"}:
             raise ValueError("fixed archive issue context")
         return prepare("issue", dict(mint, owner=intent["recipient"], units=int(intent["units"]),
@@ -154,7 +159,29 @@ def continuation(host, history, refs):
                 next_operation="full burn 125", matched_archived_inputs_and_outputs=True)
 
 
-def run():
+def verify_archive(host, history):
+    from lifecycle_archive import replay_results
+
+    mint = history["mint-300"]
+    owner = read_state(mint.outputs[1], POLICY).owner.hex()
+    plan = call(host, "prepare", operation="issue",
+                intent=dict(recipient=owner, units="300", context={"archive": "mint-300"}))
+    draft = Transaction.parse(bytes.fromhex(plan["candidate"]))
+    if (draft.outputs != mint.outputs or
+            [i.outpoint() for i in draft.inputs] != [i.outpoint() for i in mint.inputs]):
+        raise ValueError("different issuance inputs or outputs")
+    checked = {}
+    for name, payment in replay_results(ROOT):
+        tx = payment.transaction
+        if tx.serialize() != history[name].serialize() or len(tx.inputs) != 4:
+            raise ValueError("different replay transaction")
+        checked[name] = dict(txid=tx.txid(), inputs=len(tx.inputs))
+    if set(checked) != set(history):
+        raise ValueError("incomplete archive replay")
+    return checked
+
+
+def run(*, verify=False):
     host, refs, states, history, anchor = preview()
     result = {"scope": "independent unsigned previews, provisional outpoints only"}
     for op, intent, indices in (
@@ -167,8 +194,13 @@ def run():
         result[op] = dict(candidate_sha256=plan["candidate_sha256"], outputs=outputs)
     result["archived_links"] = trace(history, anchor)
     result["continuation"] = continuation(host, history, refs)
+    if verify:
+        result["historical_script_checks"] = verify_archive(host, history)
     return result
 
 
 if __name__ == "__main__":
-    print(json.dumps(run(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verify-archive", action="store_true",
+                        help="run signed archive replay using the pinned chain-gang environment")
+    print(json.dumps(run(verify=parser.parse_args().verify_archive), indent=2))
