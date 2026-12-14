@@ -221,6 +221,35 @@ This produces a test-only manifest and prints its SHA-256 for explicit local
 approval. The WASI package and the supplied-prevout replay do not
 demonstrate node admission or block inclusion.
 
+### Shared regtest funding handoff
+
+The [candidate assembler](../reference/prepare_funded_spends.py) accepts
+the exported funding transaction and both locally approved ABI packages.
+It finds one 2,000,000 sat output per exact Halo2 lock regardless of output
+order, prepares the witness against its actual outpoint, and pays to the
+selected P2PKH change script. Use the confirmed parent export and the
+heights reported by the isolated shared regtest. The command below shows
+the height-10,000 funding shape and the 100,000 sat fee from the Goldilocks
+plan. Supply the actual change output index and approved manifest digests.
+
+```sh
+out="$PWD/workspace/halo2-abi-replay"
+PYTHONPATH=src:. uv run --offline --no-project --python 3.14 \
+  --with-requirements tools/requirements-chronicle.txt python \
+  projects/halo2-pasta-ipa/reference/prepare_funded_spends.py \
+  --parent-hex "$FUNDING_HEX" --packages "$out" \
+  --approved-9-sha256 "$APPROVED_9_SHA256" --approved-16-sha256 "$APPROVED_16_SHA256" \
+  --change-vout 2 --fee 100000 --utxo-height 10000 --spend-height 10001 \
+  --activation-height 15000 --output workspace/halo2-funded-spends
+```
+
+The [offline rehearsal](../versions/unreleased-funded-rehearsal.json)
+uses a fabricated parent with the two output positions reversed. All six
+ABI assemblies preserve the original unlock bytes. Chain-gang accepts the
+three matching inputs and rejects the three cross-statement inputs at the
+supplied heights. The node must confirm the chain tip, UTXO membership
+and output contents before its admission run.
+
 ## Acceptance and limits
 
 The matrix exercises both matching and cross-statement cases through the
