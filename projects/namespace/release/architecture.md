@@ -99,6 +99,30 @@ outpoint is separately pinned and cannot be inferred from that domain.
   models spent outputs locally. Real provenance, currency, expiry and
   dynamic eligibility remain unproved. This lock is unsuitable for release.
 
+### Binding the claim input to provenance (#486)
+
+The [uncompressed host check](../reference/claim_lineage.py) replays 14 raw
+transactions from locally selected v10 rules and root. Eight expansions,
+two OPEN/SETTLE pairs and one TRANSFER are connected by actual inputs.
+The host reconstructs outputs and checks covenant witnesses. Derived
+Lease:0 and share:7 must match CLAIM inputs 0 and 1. The successor must
+preserve the entire Lease output. The result reports root outpoint,
+deployment domain, terminal, round, Lease outpoint, SHA-256 of the full
+serialized Lease output and share outpoint. No receipt enters this
+derivation. The CLI separately restricts the fixture snapshot.
+
+Both CLAIM Scripts pass on a copied lock with a disconnected parent.
+The derived outpoint rejects that copy. Substituting it in the transcript
+breaks the predecessor edge instead. A transcript ending before TRANSFER
+still derives the earlier Lease. This check cannot prove freshness.
+
+The [YNSDIR08 guest](../resolver/fourthgraph/lineage_snark/recursive_bid/src/direct_namespace_fixed_delivery.rs)
+seals its checkpoint at initial delivery under different rules with 20
+credits. It lacks the v10 named Path and owner continuation. A compact
+solution still needs that relation and an in-lock verifier comparing its
+authenticated public fields against the actual Lease input, state and
+target identity. No host report serves as such a proof.
+
 ## CLI, evidence and time
 
 The [offline CLI](../docs/offline-registration.md) exposes path-init,

@@ -22,6 +22,21 @@ def funding(parent, index):
     return tx.Transaction((tx.Input(seed, 0),), (tx.Output(30000, b"\x51"),))
 
 
+def checked_edge(path, parent, index, char, *, wasm=None, raw=None):
+    sponsor = funding(parent, index)
+    candidate = path.candidate(parent, index, sponsor, 0, char)
+    if wasm:
+        request = wasm.request(parent, sponsor, candidate, char, 1, 30000)
+        witness = wasm.witness(request, wasm.prepare(request, parent, sponsor, candidate))
+    else:
+        witness = path_witness(path, parent, index, candidate, char)
+    child = candidate.with_script(0, witness)
+    if raw is not None and raw != child:
+        raise ValueError("unexpected Path transaction")
+    verify_input(child, parent.outputs[index], path.code, witness)
+    return child
+
+
 def run(args):
     opening = args.action == "path-open"
     v9 = opening or args.v9
@@ -63,17 +78,7 @@ def run(args):
 
     def advance(prefix, char, wasm=None, raw=None):
         parent, index = controls[prefix]
-        sponsor = funding(parent, index)
-        candidate = path.candidate(parent, index, sponsor, 0, char)
-        if wasm:
-            request = wasm.request(parent, sponsor, candidate, char, 1, 30000)
-            witness = wasm.witness(request, wasm.prepare(request, parent, sponsor, candidate))
-        else:
-            witness = path_witness(path, parent, index, candidate, char)
-        child = candidate.with_script(0, witness)
-        if raw is not None and raw != child:
-            raise ValueError("unexpected Path transaction")
-        verify_input(child, parent.outputs[index], path.code, witness)
+        child = checked_edge(path, parent, index, char, wasm=wasm, raw=raw)
         controls[prefix] = (child, len(child.outputs)-2)
         controls[prefix+char] = (child, len(child.outputs)-1)
         if child.outputs[0] == path.free_output:

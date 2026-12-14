@@ -21,6 +21,7 @@ from offline_registration import advance
 from offline_buyout import fixture_spend
 from offline_transfer import prepare as transfer
 from offline_claim import check_snapshot, RECEIPT
+from claim_lineage import verify_lineage
 
 CONFIG = PROJECT / "contract/direct-fixed/cases.named-five-v10.json"
 BASE = PROJECT / "contract/direct-fixed/cases.raises-five-v9.json"
@@ -32,10 +33,12 @@ def check(directory):
     policy, child = policies["money"], policies["moneygod"]
     seller, buyer, bidder = _key(1), _key(2), _key(3)
     root = tx.Transaction((tx.Input(b"R"*32, 0),), (path.path(PathState()),))
+    history = [root]
     live = {(root.txid_wire(), 0)}
     def apply(transaction, funds):
         live.add((funds.txid_wire(), 0))
         advance(live, transaction)
+        history.append(transaction)
         return transaction
 
     def expand(previous, index, name):
@@ -155,6 +158,37 @@ def check(directory):
     reject("copied_lease", lambda: check_snapshot(receipt, policy, fake, sale), ValueError)
     reject("old_lease", lambda: check_snapshot(receipt, policy, issued, sale), ValueError)
     reject("expired", lambda: check_snapshot(dict(receipt, snapshot_height=114+105000), policy, moved, sale), ValueError)
+    # A copied exact output, with an unrelated predecessor. Even verification
+    # of both CLAIM inputs succeeds locally, since neither authenticates origin.
+    copy = replace(moved, inputs=(replace(moved.inputs[0], txid=b"X"*32), moved.inputs[1]))
+    assert copy.outputs == moved.outputs and copy.txid() != moved.txid()
+    copy_claim = authorize(candidate(copy, sale, funds, buyer[2]), copy, buyer)
+    def source(transaction, rows):
+        return verify_lineage(transaction, rows, policies, path)
+    relation = source(signed, history)
+    assert relation["lease_output_sha256"] == sha256(moved.outputs[0].serialize()).hexdigest()
+    assert relation["domain"] == domain.hex() and relation["terminal"] == terminal.decode()
+    # Both legitimate heads derive without any receipt. Extending the
+    # transcript consumes the first, changing the accepted claim input.
+    early = candidate(issued, sale, funds, seller[2])
+    assert source(early, history[:-1])["lease"] == [issued.txid(), 0]
+    def fails(transaction, rows, expected):
+        try:
+            source(transaction, rows)
+        except ValueError as exc:
+            assert expected in str(exc), exc
+        else:
+            raise AssertionError("accepted "+expected)
+    fails(early, history, "Lease input differs")
+    fails(copy_claim, history, "Lease input differs")
+    fails(copy_claim, [*history[:-1], copy], "disconnected source outpoint")
+    fails(signed, [replace(root, locktime=1), *history[1:]], "wrong compiled v10 root")
+    fails(signed, history[:3]+history[4:], "disconnected source outpoint")
+    fails(replace(signed, outputs=(issued.outputs[0], signed.outputs[1])), history, "changed rooted state")
+    fails(replace(signed, inputs=(signed.inputs[0], replace(signed.inputs[1], vout=6), signed.inputs[2])),
+          history, "share input differs")
+    fails(wrong_index, history, "Lease input differs")
+    (directory/"history.hex").write_text("".join(t.serialize().hex()+"\n" for t in history))
     apply(signed,funds)
     fresh = sponsor(signed, 0)
     duplicate = authorize(candidate(signed, sale, fresh, buyer[2]), signed, buyer)
@@ -189,10 +223,29 @@ if __name__ == "__main__":
         result = json.loads(subprocess.check_output(command, timeout=30))
         assert result["candidate_id"] == receipt["candidate"] and result["share_script_verified"]
         assert not result["chain_verified"] and result["currentness"] == "unknown"
+        assert result["lineage"]["lease"] == receipt["current_lease"]
+        assert result["lineage"]["share"] == receipt["share"]
+        assert result["lineage"]["round"] == receipt["round"]
+        assert result["lineage"]["root"] == receipt["root"]
+        assert result["lineage_check"] == "offline_raw_replay" and not result["script_verifies_lineage"]
         from offline_sale_cli import read_tx
-        stale = replace(read_tx(directory/"lease.hex"), locktime=1)
+        real = read_tx(directory/"lease.hex")
+        stale = replace(real, inputs=(replace(real.inputs[0], txid=b"X"*32), real.inputs[1]))
+        command.extend(["--history", directory/"history.hex"])
         forged = Path(temp)/"forged.hex"
         forged.write_text(stale.serialize().hex())
+        incomplete = Path(temp)/"empty.hex"
+        incomplete.write_bytes(b"")
+        failure = subprocess.run([*command[:-1], incomplete], capture_output=True, timeout=30)
+        assert failure.returncode and b"wrong compiled v10 root" in failure.stderr
         command[4] = forged
         failure = subprocess.run(command, capture_output=True, timeout=30)
-        assert failure.returncode and b"not the pinned fixture outpoints" in failure.stderr
+        assert failure.returncode and b"CLAIM Lease input differs from derived head" in failure.stderr
+        rows = (directory/"history.hex").read_text().splitlines()
+        rows[-1] = stale.serialize().hex()
+        swapped = Path(temp)/"swapped.hex"
+        swapped.write_text("\n".join(rows)+"\n")
+        command[-1] = swapped
+        failure = subprocess.run(command, capture_output=True, timeout=30)
+        assert failure.returncode and b"disconnected source outpoint" in failure.stderr
+        print(json.dumps(result["lineage"], sort_keys=True), file=sys.stderr)

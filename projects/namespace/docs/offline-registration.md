@@ -931,10 +931,34 @@ work=$(mktemp -d)
 fixture_python reference/check_single_claim.py --export "$work/case"
 fixture_python reference/offline_registration.py inspect-lease --lease "$work/case/lease.hex"
 fixture_python reference/offline_registration.py claim --lease "$work/case/lease.hex" \
-  --sale "$work/case/sale.hex" --funding "$work/case/funding.hex" > "$work/claim.json"
+  --sale "$work/case/sale.hex" --funding "$work/case/funding.hex" \
+  --history "$work/case/history.hex" > "$work/claim.json"
 ```
 
 The isolated v10 profile accepts one 6,400 sat opening for the named child
 in this exercise. The sixth share is locked at OPEN. The test has no
 intervening BID. Subsequent bid deltas and other names are outside this
 single-share case. The 5,000 sat synthetic miner fee is funded separately.
+
+The v10 export includes history.hex in the existing Path raw-hex-line
+format. CLAIM reads it beside the Lease by default. Regenerate older
+exports lacking the history. No receipt-only fallback is accepted.
+The independent [host replay](../reference/claim_lineage.py) covers this
+straight two-name route with no BID and the synthetic funding convention.
+It reports lineage_check=offline_raw_replay, compact_proof=false and
+script_verifies_lineage=false. The original receipt records the baseline
+Script and snapshot checks. The regression also verifies that the history
+rejects a copied transaction even when both CLAIM Scripts pass and when
+the copy replaces the disclosed head. See [architecture](../release/architecture.md).
+
+#### Existing resolver boundaries
+
+* direct_auction_source.rs journal fields include root outpoint at 136,
+  initial Lease txid at 244 and round at 276. direct_namespace_source.rs
+  adds Path code hash at 404, label hash at 436 and Free outpoint at 468.
+  The fixed delivery suffix binds terms, code, Free hash and minimum height.
+  The sealed initial delivery cannot attest to a later TRANSFER.
+* yns_direct_fixed_source.py selects its own approved revision and
+  confirmed BEEF feed. Its Path policy uses a single fixed Free and lacks
+  the v10 child-specific mapping. This experiment uses no simulated BUMPs,
+  new proof format, network, or changes to the guest.
