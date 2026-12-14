@@ -89,6 +89,7 @@ class DirectLeaseWasm:
         expected_policy = {
             "paths": paths, "lease_amount": RESERVE, "renewal_price": RENEWAL_PRICE,
             "renewal_credits": policy.renewal_credits, "renewal_recipient": policy.prefix_payees[0].hex(),
+            **({"transfer_slots": b"".join(policy.prefix_payees[:5]).hex()} if policy.transfer_occupancy else {}),
             "max_credits": MAX_CREDITS, "max_raw_bytes": MAX_RAW_BYTES,
         }
         if manifest_policy != expected_policy or self.host.template != _lease_output(policy, bytes(84)).script:

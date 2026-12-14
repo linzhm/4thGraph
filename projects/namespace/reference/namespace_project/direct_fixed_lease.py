@@ -48,7 +48,8 @@ def _candidate(policy, lease_txid, old_output, funding, funding_vout, action, ow
     if action == "update":
         valid = not owner_changed and zone_changed and credits == old.credits
     elif action == "transfer":
-        valid = owner_changed and not zone_changed and credits == old.credits
+        increment = policy.renewal_credits if policy.transfer_occupancy else 0
+        valid = owner_changed and not zone_changed and credits == old.credits + increment
     else:
         increment = policy.renewal_credits if action == "renew" else 0
         valid = not owner_changed and not zone_changed and credits == old.credits + increment
@@ -66,6 +67,9 @@ def _candidate(policy, lease_txid, old_output, funding, funding_vout, action, ow
     else:
         previous_lock = old_output.script
         outputs = (tx.Output(RESERVE, previous_lock[:35] + fields + previous_lock[91:]),)
+    if action == "transfer" and policy.transfer_occupancy:
+        outputs += tuple(tx.Output(policy.transfer_occupancy // 5, payments.p2pkh_lock(key))
+                         for key in policy.prefix_payees[:5])
     if action == "renew":
         outputs += (tx.Output(RENEWAL_PRICE, payments.p2pkh_lock(policy.prefix_payees[0])),)
     fee = _fee(funding.outputs[funding_vout].value - sum(output.value for output in outputs[1:]),

@@ -786,3 +786,36 @@ in the synthetic view. Chain inclusion and currentness remain unverified.
 
 Separate acceptance item: a free direct TRANSFER must have no sale shares.
 This slice neither implements nor modifies its renewal rules.
+
+### Direct TRANSFER on the isolated v8 lock (#378)
+
+[Receipt](offline-transfer-five-v8.json) · [Forth](../forth/transfer-eight.fth) ·
+[Deployment fixture](../contract/direct-fixed/cases.transfer-five-v8.json)
+
+Use the environment exports at the top. The first command replays the market
+and transfer with public synthetic fixture signatures. The second checks the
+standalone unsigned CLI against that WASM candidate without signing.
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.transfer-five-v8.json --sale-start 6400 --sale-buyout 12800
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/check_transfer_cli.py
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py transfer \
+  --lease reference/fixtures/transfer-v8-delivery.hex --funding reference/fixtures/transfer-v8-funding.hex \
+  --funding-vout 6 --fee-sats 5000 --recipient-hash c42e7ef92fdb603af844d064faad95db9bcdfd3d \
+  --public-key 02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5
+```
+
+The historical v7 delivery is pinned to its receipt and rejects owner mode
+01. Its lock cannot be upgraded in place. The positive case repeats the
+same sale with v8 from issuance, giving a distinct origin and outpoint.
+The buyer's UPDATE and TRANSFER are alternative spends on separate copies
+of the fixture view. The recipient's UPDATE follows TRANSFER on its branch.
+
+The signed transfer preserves the name's round ID, Free commitment, Zone
+and reserve in one successor. No LIST or sale shares are involved. The
+fixture adds 52,500 credits to 105,000 and pays the configured 2,000 sat
+occupancy as five equal outputs, plus a separate 5,000 sat fixture miner
+fee. The credits share the original delivery epoch. No actual confirmation
+height or calendar expiry is inferred. Wrong-name testing changes the round
+ID. Root ancestry, current spendability and dynamic prefix eligibility still
+need independent verification. This command accepts raw local fixtures only.

@@ -32,6 +32,7 @@ def build():
             "paths": {path: rule for path in OPERATIONS},
             "lease_amount": RESERVE, "renewal_price": RENEWAL_PRICE,
             "renewal_credits": policy.renewal_credits, "renewal_recipient": payees[0].hex(),
+            **({"transfer_slots": b"".join(policy.prefix_payees[:5]).hex()} if policy.transfer_occupancy else {}),
             "max_credits": MAX_CREDITS, "max_raw_bytes": MAX_RAW_BYTES,
         },
     }

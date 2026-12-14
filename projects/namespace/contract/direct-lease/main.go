@@ -34,12 +34,13 @@ const (
 )
 
 type policy struct {
-	Amount    uint64    `json:"lease_amount"`
-	Price     uint64    `json:"renewal_price"`
-	Increment uint32    `json:"renewal_credits"`
-	Recipient abi.Bytes `json:"renewal_recipient"`
-	MaxCredit uint32    `json:"max_credits"`
-	MaxRaw    int       `json:"max_raw_bytes"`
+	TransferSlots abi.Bytes `json:"transfer_slots"`
+	Amount        uint64    `json:"lease_amount"`
+	Price         uint64    `json:"renewal_price"`
+	Increment     uint32    `json:"renewal_credits"`
+	Recipient     abi.Bytes `json:"renewal_recipient"`
+	MaxCredit     uint32    `json:"max_credits"`
+	MaxRaw        int       `json:"max_raw_bytes"`
 }
 
 type request struct {
@@ -223,6 +224,9 @@ func (p policy) permits(action byte, old, next []byte) bool {
 	case 0:
 		return sameOwner && !sameZone && before == after
 	case 1:
+		if len(p.TransferSlots) != 0 {
+			return !sameOwner && sameZone && after == before+uint64(p.Increment)
+		}
 		return !sameOwner && sameZone && before == after
 	case 2:
 		return sameOwner && sameZone && after == before+uint64(p.Increment)
@@ -275,6 +279,20 @@ func (p policy) run(r request, op string) result {
 	}
 	fee := funding.Amount
 	outputCount := 1
+	if action == 1 && len(p.TransferSlots) != 0 {
+		outputCount = 6
+		if len(p.TransferSlots) != 100 || len(t.Outputs) != outputCount || fee < p.Price || p.Price%5 != 0 {
+			return fail("InvalidSuccessor", "expected five occupancy slots")
+		}
+		for i, out := range t.Outputs[1:] {
+			recipient := p
+			recipient.Recipient = p.TransferSlots[i*20 : i*20+20]
+			if out.Amount != p.Price/5 || !bytes.Equal(out.Lock, recipient.renewalLock()) {
+				return fail("InvalidSuccessor", "incorrect transfer occupancy")
+			}
+		}
+		fee -= p.Price
+	}
 	if action == 2 {
 		outputCount = 2
 		if len(t.Outputs) != outputCount || fee < p.Price ||
