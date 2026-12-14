@@ -324,7 +324,11 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] in (["list"], ["query"], ["buyout"]):
+        from offline_sale_cli import main
+        main(sys.argv[1:])
+        raise SystemExit
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Independent v5 actions: list, query, buyout (use ACTION --help)")
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
     parser.add_argument("--sale-start", type=int, help="v4 unsigned listing preview, starting bid in satoshis")

@@ -572,3 +572,46 @@ manifest. A live Testnet rehearsal still requires a Testnet-specific
 profile, approved root and lineage/currentness verification, authorized
 funding and holder operations, transport and explicit broadcast approval.
 No live traffic, 9P session, wallet signature or DNS change is performed.
+
+### Independent offline v5 CLI
+
+Use the exports above. Each invocation reads complete raw transaction hex
+files and compiles the same pinned v5 profile locally. No issuance replay
+is needed. The saved Lease matches the SETTLE id in the v5 receipt.
+The funding sample uses synthetic OP_TRUE outputs for exact no-change
+funding. No secrets, signing or network calls are part of these commands.
+
+```sh
+ns_sale() {
+  uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py "$@"
+}
+lease=reference/fixtures/buyout-v5-lease.hex
+funding=reference/fixtures/buyout-v5-funding.hex
+ns_sale list --lease "$lease" --funding "$funding" --funding-vout 0 --fee-sats 5000 --price-sats 12800 --public-key 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798
+```
+
+The next two commands require a separately authorized LIST transaction in
+`listing.hex`. An unsigned LIST template has a different transaction ID
+and cannot serve as the parent. For an entirely local test of all three
+commands the last line handles authorization with existing public fixture
+keys inside a temporary directory.
+
+```sh
+ns_sale query --lease "$lease" --listing listing.hex
+ns_sale buyout --lease "$lease" --listing listing.hex --funding "$funding" --funding-vout 1 --fee-sats 5000 --public-key 02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python -m unittest -v check_sale_cli
+```
+
+List and buyout emit unsigned_tx, its SHA256 candidate_id, previous_tx,
+funding_tx, input references and independent ForkID ALL digests. The
+covenant payload is intent_hex followed by the public key and signature.
+An optional `--candidate FILE` requires byte equality with the rebuilt
+unsigned template. The test removes a share and checks rejection by a
+separate CLI invocation and by Script with a fresh fixture signature.
+
+Query and buyout verify the LIST covenant witness against the supplied
+Lease. Funding authorization, root lineage, inclusion, unspentness and
+current prefix eligibility are outside this offline check. Currentness
+remains unknown. The five payees are fixed test slots. Returned amounts
+are proposed delivery terms, not evidence of payment. This reference CLI
+has no Hosted endpoint, wallet, relay or mixed auction support.
