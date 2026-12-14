@@ -69,6 +69,29 @@ class FrontierShapeTests(unittest.TestCase):
         largest = (1 << 32) - 1
         self.assertEqual(evaluate(push(le(largest)) * 3 + fragment), ([le(largest - 2)], []))
 
+    def test_low32_additions_match_unsigned_modulo_at_word_boundaries(self):
+        builder = ScriptBuilder(FORTH.read_text(encoding="utf-8"), source_path=FORTH)
+        largest = (1 << 32) - 1
+        for word, cases in (
+            ("stwo-add-word-low32", ((0, 0), (0, 1 << 31), (largest, 1), (largest, largest))),
+            ("stwo-add-three-words-low32", ((0, 0, 0), (1 << 31, 1 << 31, 1), (largest,) * 3)),
+        ):
+            fragment = builder.emit(word, b"")
+            for inputs in cases:
+                with self.subTest(word=word, inputs=inputs):
+                    encoded = b"".join(push(le(value)) for value in inputs)
+                    result = le(sum(inputs) % (1 << 32))
+                    self.assertEqual(evaluate(encoded + fragment), ([result], []))
+
+    def test_truncated_kernels_match_blake2s_with_and_without_fusion(self):
+        for size in (16, 64):
+            for fused in (False, True):
+                truncated = blake_kernel(size, fused, True)
+                self.assertLess(len(truncated), len(blake_kernel(size, fused)))
+                for data in (bytes(size), b"\xff" * size, bytes(range(size))):
+                    with self.subTest(size=size, fused=fused, first_bytes=data[:4].hex()):
+                        self.assertEqual(evaluate(push(data) + truncated), ([blake2s(data).digest()], []))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,6 +43,27 @@ PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/optimize_frontier.py
   --shared-checkout workspace/stwo-frontier/shared-452
 ```
 
+## Wraparound with a fixed-width encoding
+
+BLAKE2s adds two or three unsigned 32-bit words per addition fragment. The nonnegative result is less than `2^34` and fits in a five-byte Script number. Encoding it and slicing the low four bytes yields its little-endian reduction modulo `2^32`. This removes the explicit `OP_MOD` while preserving every hash input, round and output. The test includes the low-word sign bit, the first carry, and three maximum unsigned words. Both 16-byte and 64-byte kernels match the standard BLAKE2s digest on zero, all-ones and ascending-byte inputs.
+
+| Plan | 62-leaf lock | 58-leaf lock |
+| --- | ---: | ---: |
+| Fused additions from the previous run | 3,593,635 B | 3,313,890 B |
+| Fixed-width wraparound alone | 3,340,271 B | 3,079,310 B |
+| Fused additions and fixed-width wraparound | **3,073,955 B** | **2,834,530 B** |
+
+The combined candidate saves another 519,680 B and 479,360 B, or about 14.5% from the fused-only locks. The 4,483 B and 4,099 B unlocks retain their recorded digests, and the full spends remain 4,546 B and 4,162 B. The combined plan retains the fused-only stack peaks of 104/100 main items, zero alt items and 5,593/5,145 B of payload.
+
+Both new plans use every original first-layer opening. The local evaluator passed 8/8 verdicts and the two pinned Chain-gang versions passed 16/16 with the same common fixture. The combined locks remain roughly 5.7–6.1 times the illustrative 500,000 B allocation. The scope remains fixed-position first-layer authentication. [Wraparound replay results](frontier-truncation.json)
+
+Use the same shared checkout to run only the two new plans.
+
+```sh
+PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/optimize_frontier.py \
+  --shared-checkout workspace/stwo-frontier/shared-452 --plans truncation fused-truncation
+```
+
 ## Reproduce
 
 From the repository root, use the nightly toolchain from the multiquery baseline and install the binding pinned in `tools/requirements-chronicle.txt`:

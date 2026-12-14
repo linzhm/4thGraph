@@ -1,4 +1,4 @@
-"""Compare two lowerings on both complete Stwo first-layer fixtures."""
+"""Compare Script lowerings on both complete Stwo first-layer fixtures."""
 
 import argparse
 from hashlib import sha256
@@ -30,6 +30,11 @@ PLANS = {
     "layout": {"optimize_layout": True},
     "combined": {"fused_additions": True, "optimize_layout": True},
 }
+DEFAULT_PLANS = tuple(PLANS)
+PLANS.update({
+    "truncation": {"truncate_additions": True},
+    "fused-truncation": {"fused_additions": True, "truncate_additions": True},
+})
 
 
 def shared_fixture(checkout):
@@ -151,7 +156,7 @@ def compare(checkout, plans):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shared-checkout", type=Path, required=True)
-    parser.add_argument("--plans", choices=PLANS, nargs="+", default=tuple(PLANS))
+    parser.add_argument("--plans", choices=PLANS, nargs="+", default=DEFAULT_PLANS)
     args = parser.parse_args()
     print(json.dumps(compare(args.shared_checkout.resolve(), args.plans), indent=2))
 

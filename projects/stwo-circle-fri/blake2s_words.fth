@@ -1,17 +1,26 @@
 REQUIRE stdlib/stark-sha256.fth
 
 ( Stwo BLAKE2s words use fixed-width little-endian bytes. )
-: stwo-add-word ( script -- script )
+: stwo-sum-two-words ( script -- script )
     stark-le-unsigned op-swap stark-le-unsigned op-add
+;
+
+: stwo-sum-three-words ( script -- script )
+    stwo-sum-two-words
+    op-swap stark-le-unsigned op-add
+;
+
+: stwo-wrap-word ( script -- script )
     4294967296 bsv-num op-mod 4 stark-unsigned-le
 ;
 
-( Decode three unsigned LE32 words and wrap once. )
-: stwo-add-three-words ( script -- script )
-    stark-le-unsigned op-swap stark-le-unsigned op-add
-    op-swap stark-le-unsigned op-add
-    4294967296 bsv-num op-mod 4 stark-unsigned-le
-;
+: stwo-add-word ( script -- script ) stwo-sum-two-words stwo-wrap-word ;
+: stwo-add-three-words ( script -- script ) stwo-sum-three-words stwo-wrap-word ;
+
+( The sum is nonnegative and below 2^34. The five-byte Script number fits. )
+( Keep its low four bytes to reduce modulo 2^32. )
+: stwo-add-word-low32 ( script -- script ) stwo-sum-two-words 4 stark-unsigned-le ;
+: stwo-add-three-words-low32 ( script -- script ) stwo-sum-three-words 4 stark-unsigned-le ;
 
 : stwo-ror-bytes ( script cell -- script )
     bsv-num op-split op-swap op-cat
