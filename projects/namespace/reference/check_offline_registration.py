@@ -22,6 +22,22 @@ class RegistrationCLI(unittest.TestCase):
             self.assertIs(report[key], True)
         self.assertFalse(report["chain_verified"] or report["holder_authorized"])
 
+    def test_money(self):
+        path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.deploy-v1.json"
+        run = self.invoke("money.yes", "192.0.2.11", "--deploy", str(path))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        model, paid = report["free_model"], report["issuance"]
+        self.assertEqual((model["registration_sats"], model["occupancy_sats"]), (0, 0))
+        self.assertEqual((model["credits"], model["renewal_credits"], model["renewal_sats"]),
+                         (52500, 105000, 2000))
+        self.assertEqual(model["wasm_status"], "InvalidSuccessor")
+        self.assertFalse(model["executable"] or report["chain_verified"] or report["holder_authorized"])
+        self.assertTrue(model["conflict_both_orders"] and report["stale_rejected"] and report["wrong_key_rejected"])
+        self.assertEqual((paid["open_sats"], paid["bid_sats"]), (67200, 71400))
+        self.assertEqual((model["paid_resolved"], paid["resolved_after"]), ("192.0.2.10", "192.0.2.11"))
+        self.assertNotEqual(model["update"], paid["update"])
+
     def test_auction(self):
         run = self.invoke("mo.yes", "192.0.2.11", "--listing-floor", "80000")
         self.assertEqual(run.returncode, 0, run.stderr)

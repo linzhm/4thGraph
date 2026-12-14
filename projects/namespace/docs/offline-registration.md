@@ -1,4 +1,4 @@
-# One local mo.yes registration
+# Offline registration rehearsals
 
 From projects/namespace, with cached Go modules, Rust 1.95 including
 wasm32-wasip1, Node, Python and uv packages available, run
@@ -31,7 +31,7 @@ unsigned transaction IDs throughout. Signed descendants would need rebuilding.
 A real client must authenticate the root, holder authorization and live chain
 view. No changes to auction timing, payments, public resolver or DNS.
 
-本地演练只接受 mo.yes。每次重新建立独立测试根，登记和更新均为未签名候选。
+旧版演练使用 mo.yes。每次重新建立独立测试根，登记和更新均为未签名候选。
 命令验证路径唯一性、持有人公钥匹配及更新前后的记录证明。不能作为真实持有人
 授权、链上确权或公网解析的证据。
 
@@ -282,8 +282,7 @@ to money.yes, leaving four short Free outputs untouched. This exercises
 all four prefix depths. A smaller byte example a---a.yes still takes five
 steps but emits only two Free (89,831 / 173,539 direct bytes inferred
 from branch sizes). Neither option establishes an enforced staged launch.
-The current registration CLI is pinned to mo.yes. Five-character end-to-end
-auction, resolver and Testnet authority remain unverified.
+The money.yes CLI below exercises an unsigned five-character branch.
 
 Proposed issuance schedule v1, disabled and separate from live profiles:
 D is the deployment height. Reserve [D, H) for an extended warm-up
@@ -299,3 +298,40 @@ has no authenticated label-length release check. Its delivery gate cannot
 enforce this schedule. Enforced staging would require binding the appropriate
 opening restriction to the path-derived Free and validating its spend.
 A UI filter or merely leaving a Free unused provides no such guarantee.
+
+### Five-character Testnet rehearsal (offline only)
+
+Use the exports at the top of this page in projects/namespace, then run
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.deploy-v1.json
+```
+
+[Receipt](offline-money-receipt.json) contains synthetic unsigned transaction
+identifiers. Five Python/Forth Path steps from the locally derived root create
+the final Free at output zero. Four shorter Free outputs remain untouched
+and exposed. The fixture accepts one ordinary example. It implements no
+general short-name embargo, reserved-name policy or production pricing.
+
+* Paid branch uses actual WASM OPEN, BID, SETTLE and UPDATE candidates.
+  Existing issuance payments remain unchanged. Separate first-offer
+  occupancy collection and the rolling cutoff are still requirements.
+* Free branch models zero registration and zero first-term occupancy,
+  preserving the reserve with a separate synthetic miner fee. The real
+  WASM prepare_spend returns InvalidSuccessor. The Free branch of
+  [Forth](../forth/direct-fixed-experiment/direct_fixed_delivery.fth#L20)
+  requires the paid opening pair. Only a hypothetical Lease is passed
+  into the existing UPDATE and ordinary RENEW builders. Renewal adds
+  52,500 credits for the fixture's 2,000 sat. Transfer with atomic renewal
+  is unsupported. No Overlay fees are included.
+* Two copies of the local unspent set check opposite consumption orders
+  using distinct funding outputs and the same Free. The second spend fails
+  in each. This tests conflict accounting only. A real zero-price route
+  needs an approved new Free policy enforcing eligibility and exclusive
+  consumption alongside paid OPEN. Existing locks cannot be reinterpreted.
+* Both branches check owner key mismatch, old and new apex A proofs and
+  stale proof rejection through the local direct resolver and Zone WASM.
+  No 9P transport, external root authentication, signer or network is used.
+  Live Testnet needs an approved Testnet profile and pinned root, selected
+  chain and unspent evidence, enabled spend policy, authorized test funding
+  and a verified resolver transport. This CLI cannot broadcast.
