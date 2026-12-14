@@ -1,17 +1,21 @@
 """Offline Charter native preparations from fixed archive parents. Never submit."""
 
 import argparse
+from dataclasses import asdict
+from functools import lru_cache
+
 from hashlib import sha256
 import json
 import lzma
 from pathlib import Path
 
+from burn_receipt import BurnReceipt
 from charter_two_slot_case import ARCHIVE_SHA256, SUMMARY_SHA256, TWO_SLOT_PIN, approved_bytes
 from lifecycle import POLICY_SCHEMA, Prepared
 import prepared_lifecycle_wire as codec
 from prepared_lifecycle_wire import ACTIVE, read_state
 from shared.foundry_app import APP_VERSION, FoundryApplication
-from shared.token_foundry import Adapter, Operation, Phase
+from shared.token_foundry import Adapter, Operation, Phase, ReceiptEvidence
 from shared.transaction import Transaction
 
 ROOT = Path(__file__).resolve().parents[1] / "fixtures/two-slot-lifecycle-regtest"
@@ -54,7 +58,50 @@ def load():
     return config, inputs("mint-300"), inputs("partial-burn"), inputs("full-burn"), history
 
 
-def preview():
+def unsigned(tx):
+    for i in range(len(tx.inputs)):
+        tx = tx.with_script(i, b"")
+    return tx.serialize().hex()
+
+
+def archive_validator(history):
+    @lru_cache(maxsize=1)
+    def checked():
+        from lifecycle_archive import replay_results
+
+        verified = {}
+        for name, payment in replay_results(ROOT):
+            tx = payment.transaction
+            if tx.serialize() != history[name].serialize() or len(tx.inputs) != 4:
+                raise ValueError("different replay transaction")
+            verified[name] = tx
+        if set(verified) != set(history):
+            raise ValueError("incomplete archive replay")
+        return verified
+
+    def validate(request):
+        output = request["output"]
+        evidence = request["evidence"]
+        name = evidence.get("archive")
+        if name not in ("mint-300", "partial-burn"):
+            raise ValueError("unsupported archived receipt")
+        tx = history[name]
+        if evidence != dict(archive=name, transaction=tx.serialize().hex(), candidate=unsigned(tx)):
+            raise ValueError("different signed archive or candidate")
+        slots = (1,) if name == "mint-300" else (0, 1)
+        slot = next((i for i in slots if ref(tx, i) == asdict(output)), None)
+        if slot is None:
+            raise ValueError("wrong archived output")
+        state = read_state(checked()[name].outputs[slot], POLICY)
+        if state.kind != ACTIVE:
+            raise ValueError("expected active token")
+        return ReceiptEvidence(output.outpoint, provenance="script-replay",
+                               output_sha256=output.output_sha256, units=state.units)
+
+    return validate
+
+
+def preview(*, verify=False):
     config, mint, spend, follow, history = load()
     change = history["partial-burn"]
     next_refs = [ref(change, i) for i in (0, 1)]
@@ -105,11 +152,16 @@ def preview():
             return dict(status="NoMatch")
         return dict(status="Match", units=str(state.units), owner=state.owner.hex(), output=ref(tx, i))
 
-    adapter = Adapter(TWO_SLOT_PIN, TWO_SLOT_PIN, {
+    handlers = {
         (Operation.ISSUE, Phase.PREPARE): issue,
         (Operation.BURN, Phase.PREPARE): burn,
         (Operation.RECOGNIZE, Phase.VALIDATE): recognize,
-    })
+    }
+    if verify:
+        validate = archive_validator(history)
+        for operation in (Operation.RECEIVE, Operation.VERIFY):
+            handlers[operation, Phase.VALIDATE] = validate
+    adapter = Adapter(TWO_SLOT_PIN, TWO_SLOT_PIN, handlers)
     return FoundryApplication({"archive": adapter}), refs, states, history, config["asset"]["issuance_outpoint"]
 
 
@@ -140,7 +192,21 @@ def trace(history, anchor):
     return {name: history[name].txid() for name in edges}
 
 
-def continuation(host, history, refs):
+def receipts(host, name, tx, plan, slots):
+    evidence = dict(archive=name, transaction=tx.serialize().hex(), candidate=plan["candidate"])
+    rows = []
+    for i, units in slots:
+        args = dict(output=ref(tx, i), evidence=evidence, expected_units=str(units))
+        received = call(host, "validate", operation="receive", **args)
+        verified = call(host, "validate", operation="verify", **args)
+        if received != verified or verified["provenance"] != "script-replay":
+            raise ValueError("inconsistent archive receipt")
+        rows.append(verified)
+    return rows
+
+
+def continuation(host, history, refs, *, verify=False):
+    effects = {}
     matches = []
     for name, amount in (("partial-burn", "300"), ("full-burn", "125")):
         archived = history[name]
@@ -149,19 +215,26 @@ def continuation(host, history, refs):
         if (draft.outputs != archived.outputs or
                 [i.outpoint() for i in draft.inputs] != [i.outpoint() for i in archived.inputs]):
             raise ValueError("different burn inputs or outputs")
+        if verify:
+            if unsigned(archived) != plan["candidate"]:
+                raise ValueError("different burn candidate")
+            effects[name] = dict(consumed_outpoints=[f"{i.txid[::-1].hex()}:{i.vout}"
+                                                     for i in archived.inputs[2:]],
+                                 burned_units=str(BurnReceipt.parse(archived.outputs[2]).quantity))
         if name == "partial-burn":
+            if verify:
+                effects[name]["receipts"] = receipts(host, name, archived, plan, [(0, 50), (1, 75)])
             matches = [call(host, "recognize", transaction=archived.serialize().hex(),
                             vout=i)["original"] for i in (0, 1)]
             if [m.get("units") for m in matches] != ["50", "75"]:
                 raise ValueError("unexpected archived change")
             refs = [m["output"] for m in matches]
-    return dict(archived_change=matches, next_candidate_sha256=plan["candidate_sha256"],
+    return dict(verified_effects=effects, archived_change=matches,
+                next_candidate_sha256=plan["candidate_sha256"],
                 next_operation="full burn 125", matched_archived_inputs_and_outputs=True)
 
 
 def verify_archive(host, history):
-    from lifecycle_archive import replay_results
-
     mint = history["mint-300"]
     owner = read_state(mint.outputs[1], POLICY).owner.hex()
     plan = call(host, "prepare", operation="issue",
@@ -170,19 +243,11 @@ def verify_archive(host, history):
     if (draft.outputs != mint.outputs or
             [i.outpoint() for i in draft.inputs] != [i.outpoint() for i in mint.inputs]):
         raise ValueError("different issuance inputs or outputs")
-    checked = {}
-    for name, payment in replay_results(ROOT):
-        tx = payment.transaction
-        if tx.serialize() != history[name].serialize() or len(tx.inputs) != 4:
-            raise ValueError("different replay transaction")
-        checked[name] = dict(txid=tx.txid(), inputs=len(tx.inputs))
-    if set(checked) != set(history):
-        raise ValueError("incomplete archive replay")
-    return checked
+    return receipts(host, "mint-300", mint, plan, [(1, 300)])
 
 
 def run(*, verify=False):
-    host, refs, states, history, anchor = preview()
+    host, refs, states, history, anchor = preview(verify=verify)
     result = {"scope": "independent unsigned previews, provisional outpoints only"}
     for op, intent, indices in (
         ("issue", dict(recipient=states[0].owner.hex(), units="100"), [1]),
@@ -193,9 +258,12 @@ def run(*, verify=False):
         outputs = [call(host, "recognize", transaction=raw, vout=i)["original"] for i in indices]
         result[op] = dict(candidate_sha256=plan["candidate_sha256"], outputs=outputs)
     result["archived_links"] = trace(history, anchor)
-    result["continuation"] = continuation(host, history, refs)
+    result["continuation"] = continuation(host, history, refs, verify=verify)
     if verify:
-        result["historical_script_checks"] = verify_archive(host, history)
+        result["mint_receipts"] = verify_archive(host, history)
+        result["historical_script_checks"] = {
+            name: dict(txid=tx.txid(), inputs=len(tx.inputs)) for name, tx in history.items()
+        }
     return result
 
 

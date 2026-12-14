@@ -3,9 +3,10 @@
 import json
 import lzma
 import unittest
+import os
 
 from burn_receipt import BurnReceipt
-from foundry_archive_preview import ROOT, Transaction, call, preview, ref, run
+from foundry_archive_preview import ROOT, Transaction, call, preview, ref, run, unsigned
 
 
 class Preview(unittest.TestCase):
@@ -24,6 +25,32 @@ class Preview(unittest.TestCase):
                          [parent + ":0", parent + ":1"])
         self.assertEqual(chain["next_candidate_sha256"],
                          "237d3d31b5a30985627f30e83614070884db869f7ca2bdb4cdf849cf4aedc2c1")
+
+    def test_receipt_requires_exact_bytes(self):
+        host, _, _, history, _ = preview(verify=True)
+        tx = history["partial-burn"]
+        evidence = dict(archive="partial-burn", transaction=tx.serialize().hex(), candidate=unsigned(tx))
+        for field in ("transaction", "candidate"):
+            with self.assertRaisesRegex(ValueError, "different signed archive or candidate"):
+                call(host, "validate", operation="receive", output=ref(tx, 0),
+                     evidence={**evidence, field: "00"})
+        with self.assertRaisesRegex(ValueError, "wrong archived output"):
+            call(host, "validate", operation="verify", output=ref(tx, 2), evidence=evidence)
+
+    @unittest.skipUnless(os.getenv("CHARTER_ARCHIVE_REPLAY") == "1", "requires pinned chain-gang")
+    def test_signed_application_receipts(self):
+        report = run(verify=True)
+        effects = report["continuation"]["verified_effects"]
+        self.assertEqual(effects["partial-burn"]["burned_units"], "300")
+        self.assertEqual(effects["full-burn"]["burned_units"], "125")
+        change = effects["partial-burn"]["receipts"]
+        self.assertEqual([r["outpoint"] for r in change], effects["full-burn"]["consumed_outpoints"])
+        rows = report["mint_receipts"] + change
+        self.assertEqual([r["units"] for r in rows], ["300", "50", "75"])
+        for row in rows:
+            self.assertEqual(row["provenance"], "script-replay")
+            self.assertIsNone(row["inclusion"])
+            self.assertIsNone(row["spend"])
 
     def test_archived_burn(self):
         host, refs, states, history, _ = preview()
