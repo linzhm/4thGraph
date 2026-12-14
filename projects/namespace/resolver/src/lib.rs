@@ -1,5 +1,7 @@
 pub mod beef;
 mod bsv_wire;
+#[cfg(test)]
+mod owner_step;
 pub mod btp;
 pub mod currentness;
 pub mod delegation;

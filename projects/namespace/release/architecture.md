@@ -433,6 +433,19 @@ parsed groups and the two 191-byte statements.
   deposit seed inputs are synthetic boundaries without chain ancestry.
   These records do not prove currentness, expiry or chain inclusion.
 
+#### v11 TRANSFER authorization witness
+
+[owner_step](../reference/claim_step.py) takes an approved root, authenticated SETTLE statement, parent transaction, signed TRANSFER, funding parent and fixed policy. It returns both 191-byte statements, input index and outpoint, exact ForkID image, public key and DER signature. This fixture pins the prior without a BASE proof. STEP needs neither a prefix tree nor a future CLAIM. The test separately checks the CLAIM input and unchanged successor.
+
+Archived input zero uses the 22,000 sat Lease, scriptCode after the separator, 0x41 and a 70-byte DER signature. prepare_lease checks owner HASH160, the same-name successor, payouts and 52,500 → 105,000 credits. Local Script evaluation runs the old lock. The [Rust test](../resolver/src/owner_step.rs) independently checks the 15,248-byte image and low-S signature with Reader and k256. A changed buyer fails signature verification even with updated intent, preimage and txid. Changing the signer or previous slot fails owner or input binding respectively.
+
+These are host checks. STEP must authenticate the previous endpoint in proof and constrain parsing, HASH160, ForkID double SHA-256, all payments and the unique successor over the same transaction bytes. For secp256k1 constrain canonical compressed Q (curve, parity, non-infinity), DER and scalar ranges, including low S where required. For big-endian digest z and group order n constrain non-native arithmetic and carries for s·w ≡ 1, u ≡ z·w, v ≡ r·w (mod n), non-infinite R = uG + vQ and x(R) mod n = r. Never import a host success flag.
+
+```sh
+export GOPROXY=off GOTOOLCHAIN=local CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.95 PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace; uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/check_claim_step.py
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-owner-step cargo test --manifest-path resolver/Cargo.toml --offline --locked --lib owner_step -- --nocapture
+```
+
 #### Shared project-contract boundary for three candidates
 
 Run `python reference/offline_registration.py claim-proof compare --wasm`

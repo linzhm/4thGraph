@@ -196,6 +196,19 @@ gzip -dc reference/fixtures/claim-v11/base.hex.gz | xxd -r -p | /usr/bin/time -l
 * 延续步骤使用最后一笔 BASE 和 transfer 第 1 笔，包含持有人原始授权。endpoint.bin 标识 CLAIM 实际消费的 Lease，JSON 便于核读。
 * child 第 1–5 笔保留 moneygod. 支线，另存 deposit 与 claim。仅第一份分润来自 OPEN。funding 依次对应 base 第 2–8 笔、child 第 1–5 笔、转让和领取。根、赞助和注资的种子输入为合成边界，不具备链上前史。归档不证明当前可用、未过期或已收录。
 
+#### v11 TRANSFER 授权见证
+
+[owner_step](../reference/claim_step.py) 接受受信根、已认证的 SETTLE 声明、实际父交易、已签 TRANSFER、资金父交易和固定策略。返回前后 191 字节声明、输入序号及出点、原始 ForkID 前像、公钥和 DER 签名。夹具仅固定前序声明，尚无 BASE 证明。步骤无需前缀树或未来 CLAIM。测试另核 CLAIM 输入与原样续出。
+
+归档输入 0 使用 22,000 sat 的旧 Lease、分隔符后的 scriptCode、0x41 和 70 字节 DER 签名。复用 prepare_lease 复算持有人 HASH160、同名后继、付款和 52,500 → 105,000 额度。Script 本地求值器执行旧锁。[Rust 测试](../resolver/src/owner_step.rs) 用 Reader 和 k256 独立核对 15,248 字节前像和低 S 签名。替换买家并同步更新意图、前像及 txid 仍验签失败。换公钥和改前驱槽分别违反持有人和输入绑定。
+
+这些是宿主检查。STEP 仍需在证明内认证上个端点，约束相同交易字节的解析、HASH160、ForkID 双 SHA-256、所有付款与唯一后继。对于 secp256k1，要规范解析压缩点 Q（曲线、奇偶、非无穷）、DER 及 r,s 范围，按配置约束低 S。以摘要大端整数 z 和群阶 n 约束非原生模运算及进位，验证 s·w ≡ 1、u ≡ z·w、v ≡ r·w (mod n)，R = uG + vQ 非无穷且 x(R) mod n = r。宿主成功标志不能作为证明输入。
+
+```sh
+export GOPROXY=off GOTOOLCHAIN=local CARGO_NET_OFFLINE=true RUSTUP_TOOLCHAIN=1.95 PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace; uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/check_claim_step.py
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-owner-step cargo test --manifest-path resolver/Cargo.toml --offline --locked --lib owner_step -- --nocapture
+```
+
 #### 三条候选路线共用的 project-contract 接口
 
 离线构建环境运行 `python reference/offline_registration.py claim-proof compare --wasm`。用 `claim-proof verify --route stark`、`groth16` 或 `plonk` 请求原生验证，当前均返回退出码 3。`python reference/check_claim_profiles.py` 覆盖这些调用。固定的 4thGraph 构造器重建三个 Lease 锁。CLI 固定候选描述并逐字节检查编码。验证器哈希留空。反例 ID 沿用原见证，仅用于对照，未对变更交易重新签名。

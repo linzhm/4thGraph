@@ -57,7 +57,7 @@ def archived(receipt):
     return j, settled
 
 
-def continue_transfer(base, settled, moved, claim, policy, approved_root):
+def transfer_source(base, settled, moved, policy, approved_root):
     """Conditional on a verified issuance statement. This function cannot establish that premise."""
     if len(base) != 191 or base[:8] != b"YNSLIN01":
         raise ValueError("wrong checkpoint version")
@@ -71,12 +71,24 @@ def continue_transfer(base, settled, moved, claim, policy, approved_root):
         raise ValueError("different issuance checkpoint")
     if moved.inputs[0].outpoint() != point(settled):
         raise ValueError("disconnected transfer")
+    return old
+
+
+def transfer_endpoint(base, settled, moved, policy, approved_root):
+    old = transfer_source(base, settled, moved, policy, approved_root)
     replay(policy, "lease", settled, moved)
     new = moved.outputs[0]
-    if identity(new) != identity(old) or claim.inputs[0].outpoint() != point(moved) or claim.outputs[0] != new:
-        raise ValueError("different CLAIM endpoint")
+    if identity(new) != identity(old):
+        raise ValueError("different Lease identity")
     return base[:115] + point(moved) + sha256(new.serialize()).digest() + base[183:187] + pack(
         "<I", lease_state(policy, new).credits)
+
+
+def continue_transfer(base, settled, moved, claim, policy, approved_root):
+    endpoint = transfer_endpoint(base, settled, moved, policy, approved_root)
+    if claim.inputs[0].outpoint() != point(moved) or claim.outputs[0] != moved.outputs[0]:
+        raise ValueError("different CLAIM endpoint")
+    return endpoint
 
 
 def check_named_batch(settled, moved, claim, policy):
