@@ -742,3 +742,47 @@ resolver/python/yns_path_source.py currently reconstructs a Free at every
 non-hyphen step. It needs a separately selected five-path policy before
 these routes can be authenticated against a confirmed feed. The local
 transcript supplies neither BUMPs nor a selected chain or unspent view.
+
+### V7 secondary market (#378, isolated fixture)
+
+[Receipt](offline-market-five-v7.json) · [Forth](../forth/market-seven.fth) ·
+[Parameters](../contract/direct-fixed/cases.market-five-v7.json)
+
+Run with the environment exports at the top of this file. The first command
+uses synthetic test signatures. The second only reads the saved fixture.
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py money.yes 192.0.2.10 192.0.2.11 --deploy contract/direct-fixed/cases.market-five-v7.json --sale-start 6400 --sale-buyout 12800
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/check_market_cli.py
+```
+
+The signed mixed listing fixes the first price and buyout. Its one supported
+BID appends the original seller hash at offset 141 of role 07. The leader
+remains at 33. Both routes use buyout-distribute and the existing integer
+slot rounding for the fixture root, m, mo, mon and mone. Eligibility is
+fixed locally. The old v6 receipt records the superseded reward experiment.
+
+| Spend | Seller | Previous bidder | Five shares | Occupancy |
+|---|---:|---:|---:|---:|
+| Direct buyout 12,800 | 11,800 | 0 | 1,000 | 2,000 |
+| First BID 6,400 | 5,900 | 0 | 500 | 2,000 |
+| Subsequent buyout 12,800 | 5,900 | 6,400 | 500 | 0 |
+
+The last two rows are one alternative to the first. Compensation comes from
+the new payment. The earlier BID has already paid out. Each route adds 52,500
+credits once. Fixture miner fees are separate. The Script binds the seller
+and rejects an attempted residual reward or short share. The absolute gate
+does not enforce a rolling confirmation deadline. Additional bids, dynamic
+prefix eligibility and changes to public issuance remain outside this slice.
+
+For buyout-only actions select --market-v7 on list, pack, query, cancel and
+buyout. The default v5 remains available for its historical actions.
+The saved market-v7-*.hex files include the actual synthetic role 05 LIST.
+check_market_cli.py passes its BEEF bytes to independent processes. CANCEL
+requires the owner's signature over a spend restoring the exact Lease
+output. No occupancy, sale or renewal payment occurs on cancellation.
+Roles 06 and 07 disallow this command. Double-spend exclusion is tested
+in the synthetic view. Chain inclusion and currentness remain unverified.
+
+Separate acceptance item: a free direct TRANSFER must have no sale shares.
+This slice neither implements nor modifies its renewal rules.

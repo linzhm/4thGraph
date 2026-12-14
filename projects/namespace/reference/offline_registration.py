@@ -77,13 +77,14 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
     profile = cases or json.loads((PROJECT / "contract/direct-fixed/cases.json").read_bytes())
-    mixed = profile.get("deploy_version") == 6
+    market = profile.get("deploy_version") == 7
+    mixed = profile.get("deploy_version") == 6 or market
     buyout_only = profile.get("deploy_version") == 5 or mixed
     if mixed:
-        require(sale_start is not None and sale_buyout is not None, "v6 requires both prices")
+        require(sale_start is not None and sale_buyout is not None, "mixed listing requires both prices")
     elif buyout_only:
         require(sale_buyout is not None and sale_start is None, "v5 requires buyout only")
-    auction_only = profile.get("deploy_version") in (3, 4, 5, 6)
+    auction_only = profile.get("deploy_version") in (3, 4, 5, 6, 7)
     five = profile.get("deploy_version") == 2 or auction_only
     require(not five or demo, "five-character demo required")
     policy = compile_profile(profile)
@@ -233,7 +234,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     if buyout_only:
         if mixed:
             from offline_mixed import exercise_mixed
-            purchased, controller, sale = exercise_mixed(policy, lease, sale_start, sale_buyout, live, advance)
+            purchased, controller, sale = exercise_mixed(policy, lease, sale_start, sale_buyout, live, advance, market=market)
         else:
             from offline_buyout import exercise_buyout
             funding, listing, purchased, controller, sale = exercise_buyout(policy, lease, sale_buyout)
@@ -335,15 +336,15 @@ if __name__ == "__main__":
         from offline_path_cli import main
         main(sys.argv[1:])
         raise SystemExit
-    if sys.argv[1:2] in (["list"], ["query"], ["buyout"], ["pack"]):
+    if sys.argv[1:2] in (["list"], ["query"], ["buyout"], ["pack"], ["cancel"]):
         from offline_sale_cli import main
         main(sys.argv[1:])
         raise SystemExit
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Path: path-init, path-expand, path-query. Independent v5 actions: list, pack, query, buyout (use ACTION --help)")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Path: path-init, path-expand, path-query. Independent v5/v7 actions: list, pack, query, buyout, cancel (v7 only) (use ACTION --help)")
     parser.add_argument("--series-rounds", type=int, choices=(128, 256))
     parser.add_argument("--bid-series", action="store_true")
     parser.add_argument("--sale-start", type=int, help="v4 preview or v6 first bid in satoshis")
-    parser.add_argument("--sale-buyout", type=int, help="v4 preview or v5/v6 fixture buyout in satoshis")
+    parser.add_argument("--sale-buyout", type=int, help="v4 preview or v5/v6/v7 fixture buyout in satoshis")
     parser.add_argument("--opening-sats", type=int, help="v4 first bid in satoshis")
     parser.add_argument("--deploy", type=Path, help="versioned offline cases JSON for a fresh deployment")
     parser.add_argument("--listing-floor", type=int, help="exercise BID and preview separate Lease entry terms")

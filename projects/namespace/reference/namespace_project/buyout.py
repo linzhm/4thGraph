@@ -85,3 +85,14 @@ def prepare_purchase(policy, lease, listing, buyer, funding, index, fee):
     outputs.append(payment(sale.net, old.owner))
     outputs.extend(payment(400, key) for key in payees)
     return spend(listing, funding, index, outputs, fee)
+
+
+CANCEL_INTENT = b"\x08" + bytes(56)
+
+
+def prepare_cancel(policy, lease, listing, funding, index, fee):
+    """Role 05 only. The caller must select the v7 lock and authorize as owner."""
+    read_listing(policy, lease, listing)
+    if tx.Input(funding.txid_wire(), index).outpoint() in (i.outpoint() for i in listing.inputs):
+        raise ValueError("listing already consumed the funding input")
+    return spend(listing, funding, index, [lease.outputs[0]], fee)

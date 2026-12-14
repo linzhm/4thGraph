@@ -1,0 +1,109 @@
+{
+    "after": "192.0.2.11",
+    "before": "192.0.2.10",
+    "buyout": {
+        "absolute_gate": 124,
+        "assumed_bid": 120,
+        "buyer": "06afd46bcdfd22ef94ac122aa11f241244a37ecc",
+        "buyer_resolved": "192.0.2.11",
+        "buyer_update": "31f5212bd1db5892ecd006e9dc7db2a7aec8a106fcbe28d8571ba359a661a362",
+        "buyer_update_verified": true,
+        "cancel_only": {
+            "alternative_buyout": "e1f7e1c42fc038f012d4ef8fd2c561462155890ff762d9d3e75829d8db964593",
+            "cancel": "edf34c57cfcc0de1bf16a41dcfaafbce5919d3fb8cc173f87883b8110a175697",
+            "changed_lease_rejected": true,
+            "conflicts_both_orders": true,
+            "exact_lease_restored": true,
+            "listing": "73bd1f1e721fc787cf97c3254d8b5ff2de9f77ecad93b9ad20d79f37af6aa2db",
+            "mixed_cancel_rejected": true,
+            "non_owner_rejected": true,
+            "unsigned_rejected": true
+        },
+        "changed_seller_rejected": true,
+        "compensation": 6400,
+        "credits_after": 105000,
+        "credits_before": 52500,
+        "cutoff_enforced": false,
+        "delivery": "66ae76fc7c67fe97f151c93b9579a2c9d18dc9583c8ad123bdd14e0ef8a082a0",
+        "direct_conflict": true,
+        "duplicate_compensation_rejected": true,
+        "fee_per_step": 5000,
+        "first_bid": "392f699d2f0a0814516ef264cd38132bced7b096bed151bf53d023a672c4646b",
+        "fixture_signatures_only": true,
+        "initial_short_rejected": true,
+        "leader_reward_rejected": true,
+        "listing": "5118a4a8ef6680832090057bd74f38ae81207a24eb6b42424c524ee30034131e",
+        "listing_consumed": true,
+        "missing_topup_rejected": true,
+        "occupancy_at_bid": 2000,
+        "occupancy_at_buyout": 0,
+        "origin": "825703dcf7f26f29b77be4f7bdf6315de4c4b837237c6991e4411f28ac829523",
+        "price_sats": 12800,
+        "resolved": "192.0.2.10",
+        "reward": 0,
+        "seller": "751e76e8199196d454941c45d1b3a323f1433bd6",
+        "seller_at_bid": 5900,
+        "seller_topup": 5900,
+        "seller_total": 11800,
+        "seller_update_rejected": true,
+        "settle_conflict": true,
+        "shares_at_bid": [
+            100,
+            100,
+            100,
+            100,
+            100
+        ],
+        "source": [
+            "7900f61aefe85b72e1dbcb61abdc6623433ca74e8e2175276f49fdaa211d41dd",
+            0
+        ],
+        "spent_high": [
+            "392f699d2f0a0814516ef264cd38132bced7b096bed151bf53d023a672c4646b",
+            0
+        ],
+        "stale_distribution_rejected": true,
+        "start_sats": 6400,
+        "topups": [
+            100,
+            100,
+            100,
+            100,
+            100
+        ]
+    },
+    "chain_verified": false,
+    "duplicate_rejected": true,
+    "holder_authorized": false,
+    "initial_zone": "60b41d4ca1f88444e5e879b1b68a06f8a1961bb0cc6f06802d2c791e81431ff1",
+    "issuance": {
+        "assumed_heights": [
+            107,
+            110,
+            114
+        ],
+        "bid": "805bf39be963253fd40959620c38d15eb472577a0211a8232ef4b3bdc7b3fa29",
+        "bid_sats": 2,
+        "compensation_sats": 1,
+        "covenant_inputs_verified": 5,
+        "cutoff_enforced": false,
+        "direct_claim_rejected": true,
+        "first_term_occupancy_sats": 0,
+        "free": [
+            "a2be08cb1aae31b13c4f5495c115f66efdb795e7999e85cde91073283d51c22d",
+            0
+        ],
+        "open_sats": 1,
+        "opening": "46e233cea415f003b6d91be29945919e65a89d9dd0748d5393ff206f5523f4a1",
+        "reserve_sats": 0,
+        "settlement": "7900f61aefe85b72e1dbcb61abdc6623433ca74e8e2175276f49fdaa211d41dd",
+        "short_free_outputs": 0,
+        "winner": "751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    "name": "money.yes",
+    "root": "2d9a7aa1c06f577b383747bd2f31e4d9c4542feed26e2901193385ea29957c2b",
+    "scope": "unsigned_offline_fixture",
+    "stale_rejected": true,
+    "updated_zone": "115e7a51900148ebfa4ca7c11c925253e384ebdc1a4bd7af2712198bf78813fb",
+    "wrong_key_rejected": true
+}

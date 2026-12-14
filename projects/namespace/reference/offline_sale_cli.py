@@ -1,4 +1,4 @@
-"""Independent v5 offline actions. Only unsigned candidates leave this CLI."""
+"""Independent v5/v7 offline actions. Only unsigned candidates leave this CLI."""
 import argparse
 import sys
 from hashlib import new, sha256
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from ecdsa import BadSignatureError
-from namespace_project.buyout import prepare_listing, prepare_purchase, read_listing
+from namespace_project.buyout import CANCEL_INTENT, prepare_cancel, prepare_listing, prepare_purchase, read_listing
 from namespace_project.direct_fixed_bid import artifacts, tx
 from namespace_project.direct_fixed_delivery import MAX_RAW_BYTES
 from namespace_project.direct_fixed_lease import lease_state
@@ -40,7 +40,8 @@ def unpack(payload, outpoint):
 
 
 def run(args):
-    policy = compile_profile(load_deploy(PROFILE))
+    profile = PROFILE.with_name("cases.market-five-v7.json") if args.market_v7 else PROFILE
+    policy = compile_profile(load_deploy(profile))
     if args.beef_stdin:
         if args.lease or args.listing or not args.outpoint:
             raise ValueError("supply only --outpoint with --beef-stdin for listing materials")
@@ -83,6 +84,11 @@ def run(args):
                 raise ValueError("expected holder key")
             candidate, sale = prepare_listing(policy, lease, args.price_sats, funding, index, fee)
             previous, intent = lease, sale.intent()
+        elif args.action == "cancel":
+            if actor != old.owner:
+                raise ValueError("expected holder key")
+            candidate = prepare_cancel(policy, lease, listing, funding, index, fee)
+            previous, intent = listing, CANCEL_INTENT
         else:
             candidate = prepare_purchase(policy, lease, listing, actor, funding, index, fee)
             previous, intent = listing, b""
@@ -104,6 +110,8 @@ def run(args):
     result.update(price_sats=sale.price, seller_sats=sale.net, shares_sats=sale.shares,
                   occupancy_sats=[400]*5, credits_on_delivery=sale.credits,
                   payees=[key.hex() for key in policy.prefix_payees[:5]])
+    if args.action == "cancel":
+        result.update(seller_sats=0, shares_sats=[], occupancy_sats=[], payees=[], credits_on_delivery=old.credits)
     if listing is not None:
         result["listing"] = [listing.txid(), 0]
     return result
@@ -112,10 +120,12 @@ def run(args):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for name in ("list", "query", "buyout", "pack"):
+    for name in ("list", "query", "buyout", "pack", "cancel"):
         sub = actions.add_parser(name)
+        sub.add_argument("--market-v7", action="store_true", required=name == "cancel",
+                         help="select the isolated cancellable v7 buyout-only lock")
         sub.set_defaults(beef_stdin=False, outpoint=None)
-        if name in ("query", "buyout"):
+        if name in ("query", "buyout", "cancel"):
             sub.add_argument("--beef-stdin", action="store_true", help="read binary Lease + LIST, no proofs")
             sub.add_argument("--outpoint", help="independent LIST txid:0")
         sub.add_argument("--lease", required=name in ("list", "pack"), type=Path)
@@ -123,7 +133,7 @@ def main(argv):
             sub.add_argument("--price-sats", type=int, required=True)
         else:
             sub.add_argument("--listing", required=name == "pack", type=Path)
-        if name in ("list", "buyout"):
+        if name in ("list", "buyout", "cancel"):
             sub.add_argument("--funding", required=True, type=Path)
             sub.add_argument("--funding-vout", required=True, type=int)
             sub.add_argument("--fee-sats", required=True, type=int)
