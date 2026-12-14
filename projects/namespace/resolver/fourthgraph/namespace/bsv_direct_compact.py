@@ -76,11 +76,16 @@ class _CompactLease:
 
 
 def public_context(chain, root, profile, term, tx):
+    return delivery_context(chain, root, profile, term, tx, LABEL)
+
+
+def delivery_context(chain, root, profile, term, tx, label):
+    """Encode the V8 context. The compact resolver above always selects its own label."""
     policy = profile._auction
     root_wire = bytes.fromhex(root["txid"])[::-1] + pack("<I", root["vout"])
     return (bytes.fromhex(chain) + policy.domain + sha256(policy.auction_code).digest()
             + root_wire + pack("<Q", policy.price_floor)
-            + sha256(profile.path.code).digest() + sha256(LABEL).digest()
+            + sha256(profile.path.code).digest() + sha256(label).digest()
             + pack("<III", term, 0, VERSION) + sha256(policy.lease_code).digest()
             + tx.hash256(profile.path.free_output.serialize()))
 
