@@ -1,0 +1,65 @@
+{
+  "assumed_heights": true,
+  "assumed_transfer_height": 131,
+  "candidate": "1c3e6af7c467e7958d9ec5b71e47a6daaa16739130551878e6b57bb82a87753d",
+  "chain_verified": false,
+  "child": "moneygod.",
+  "child_delivery": "3e5c9199f0139590c7968c72354b6accb88c993d23ed29ff87b3994dae2dac89",
+  "claim": "8184c002e4f5d72440e54fadc0bc2a15cdb4b8e21218e09a40a0b98b6da002d1",
+  "copy_passes_share_script": true,
+  "current_lease": [
+    "2911d2e71670a33943d2d721ef67a0103a6becb70fc26515cbc911ee59550578",
+    0
+  ],
+  "delivery_height": 114,
+  "domain": "04e607f9c190491c0b98a8e7a665b2f4cf6f70c6811868c743f07fd018c738bb",
+  "initial_lease": "af8408f4950dc59945115656506500b1d2adcfc759e4e75989c702a998a73ef8",
+  "old_lease_owner": "751e76e8199196d454941c45d1b3a323f1433bd6",
+  "owner": "06afd46bcdfd22ef94ac122aa11f241244a37ecc",
+  "path": [
+    "de0bea758833449da541a8faca255d3b73e9af65c75279601e7c6eb984f4773a",
+    "0110d5682483db2bb3abe9f96416c571116c30b2245bd9e25b7e4edf77e9cf1e",
+    "d69367fea2d43e4f04977da9a9ed63a9b557738005b2b6d7a24de6f5ccdda518",
+    "8648db9c993307b1a4994888d0c23009f2239929dc202fe9063a1f1b55d377e2",
+    "4969dddfe099833e1aa7f3e6b303d7322b9f9caf59b182442c08084b7cf82f01",
+    "f52b12167100b179b4a1fa9af74f6e4389d7a2010e27e107ec8d0fbd21e79451",
+    "70f7ed8bd6dd920a39e8d4cf3e4a9f753cea939b81561a11dc751e096f2db4dd",
+    "4c0a8e9f1150617d51b7942aa3fb670f7163ef93937c108170bbc58541e37167"
+  ],
+  "payout": 100,
+  "quote": 6400,
+  "root": [
+    "d6a9390a976bb194d3939b15d7ef544a3bd5443fc790dce2db2e8570ad3c0f39",
+    0
+  ],
+  "round": "21c50a9be579b73843aeb2a6698776b8b697af0c0f5ec37f4e7c38844916efed",
+  "script_rejected": [
+    "old_owner",
+    "redirected_share",
+    "changed_lease",
+    "extra_lease",
+    "wrong_name",
+    "transfer_wrong_domain",
+    "transfer_wrong_terminal",
+    "transfer_wrong_round",
+    "wrong_domain",
+    "wrong_terminal",
+    "wrong_vout",
+    "unrelated_parent",
+    "wrong_free",
+    "missing_share_lock"
+  ],
+  "share": [
+    "2404a0341006cbad5ccfe71bfcfb6bba91018b6a73dadef484077d21514163ec",
+    7
+  ],
+  "snapshot_height": 132,
+  "terminal": "money.",
+  "unchanged_lease": true,
+  "view_only_rejected": [
+    "copied_lease",
+    "old_lease",
+    "expired",
+    "spent_share"
+  ]
+}

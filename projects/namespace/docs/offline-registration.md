@@ -911,3 +911,30 @@ the fixed v9 payees, including on the longer label. No dynamic entitlement
 is inferred. Tests verify Script and local transaction edges only. A missing
 or forked history cannot establish global availability, chain inclusion,
 maturity or current spendability. No network transactions are submitted.
+
+### V10 one-share fixture
+
+[Architecture and limits](../release/architecture.md) · [Pinned synthetic receipt](offline-claim-v10.json)
+
+Use the environment exports at the top. The check command creates public
+mock transactions in a fresh directory. It runs the named Path, OPEN and
+SETTLE Forth checks, a Lease WASM transfer and both claim Scripts. It
+compares the result to the receipt and calls both independent CLI actions.
+Only the test uses fixture signatures. The claim action emits a template
+for the exact pinned pre-claim test state. Replaying it never proves liveness.
+
+```sh
+fixture_python() {
+  uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python "$@"
+}
+work=$(mktemp -d)
+fixture_python reference/check_single_claim.py --export "$work/case"
+fixture_python reference/offline_registration.py inspect-lease --lease "$work/case/lease.hex"
+fixture_python reference/offline_registration.py claim --lease "$work/case/lease.hex" \
+  --sale "$work/case/sale.hex" --funding "$work/case/funding.hex" > "$work/claim.json"
+```
+
+The isolated v10 profile accepts one 6,400 sat opening for the named child
+in this exercise. The sixth share is locked at OPEN. The test has no
+intervening BID. Subsequent bid deltas and other names are outside this
+single-share case. The 5,000 sat synthetic miner fee is funded separately.

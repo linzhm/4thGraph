@@ -127,6 +127,10 @@ def prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, *, bidd
     shares = [amount // 64 + int(amount % 64 > i) for i in range(6)]
     outputs.extend(tx.Output(amount, payments.p2pkh_lock(payee))
                    for payee, amount in zip(policy.prefix_payees, shares, strict=True) if amount)
+    if policy.locked_share:
+        if amount != 6400 or shares[5] != 100:
+            raise ValueError("single-share fixture needs 6400 sats")
+        outputs[7] = tx.Output(shares[5], policy.locked_share)
     remainder = amount - sum(shares)
     if remainder:
         outputs.append(tx.Output(remainder, payments.p2pkh_lock(policy.prefix_payees[0])))

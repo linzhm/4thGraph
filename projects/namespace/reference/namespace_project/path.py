@@ -102,7 +102,7 @@ class CharacterPath:
         return candidate.with_script(0, witness).with_script(1, funding_sig)
 
 
-def compile_path(free_output, *, path_amount=3000, five=False):
+def compile_path(free_output, *, path_amount=3000, five=False, named=None):
     """Compile a Path committing to one exact serialized Free output (not its ancestry)."""
     if not isinstance(free_output, tx.Output) or not 0 < free_output.value <= tx.MAX_MONEY:
         raise ValueError("expected a positive native Free output")
@@ -115,6 +115,11 @@ def compile_path(free_output, *, path_amount=3000, five=False):
                 "namespace-path-amount": path_amount.to_bytes(8, "little"),
                 "namespace-alphabet": ALPHABET, "namespace-empty-mask": EMPTY,
                 "namespace-free-hash": tx.hash256(free_output.serialize())}
+    if named:
+        for terminal in ("money", "moneygod"):
+            bindings[terminal+"-free-hash"] = tx.hash256(named[terminal].serialize())
+        code = ScriptBuilder.from_file(SOURCE.with_name("named-path-ten.fth"), bindings=bindings).emit("named-path", b"")
+        return CharacterPath(code, free_output, path_amount, 5)
     code = ScriptBuilder.from_file(SOURCE.with_name("namespace-five.fth") if five else SOURCE,
                                           bindings=bindings).emit("five-path" if five else "namespace-path", b"")
     return CharacterPath(code, free_output, path_amount, 5 if five else 1)

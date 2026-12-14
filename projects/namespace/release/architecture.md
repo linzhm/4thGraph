@@ -6,30 +6,117 @@ A Lease commits to a Zone root. A reader can check a record without trusting
 the server that sent it. That check answers a question about one name, record
 type and chain view. Peer authentication is a separate decision.
 
-## Writing a name
+## Public paths and terminal rights
 
-1. **Allocation.** The selected Forth policy advances a character Path and
-   creates a child. For a registrable child it also fixes the exact Free output.
-   OPEN spends that outpoint. A direct BID raises quote Q by at least
-   `ceil(Q/16)` satoshis, reimburses the previous bidder and distributes the
-   increase. SETTLE delivers a Lease with the winning Zone root.
-2. **Construction and consent.** The host selects the policy and package,
-   freezes the candidate and checks inputs, outputs, fees and signing material.
-   4thGraph WASM constructs contract witnesses. The external wallet decides
-   whether to sign funding and owner inputs. A package hash alone grants no
-   permission. Nodes evaluate the actual spends.
-3. **Continuity.** UPDATE changes the root, TRANSFER changes the holder and
-   RENEW adds paid credits. Follow actual successor outpoints. In the direct
-   regtest profile expiry is the SETTLE confirmation height plus cumulative
-   credits. A child can retain a later stored expiry but loses authority when
-   its parent expires or delegation ends. A new generation requires new evidence.
+[#378](https://github.com/linzhm/4thGraph/issues/378) describes the product.
+[#486](https://github.com/linzhm/4thGraph/issues/486) tracks independent
+provenance verification. Release acceptance is tracked in
+[#433](https://github.com/linzhm/4thGraph/issues/433).
 
-The fixed gate is an absolute earliest settlement height. It does not ensure
-1,008 public bidding blocks after confirmation of OPEN or the last BID.
-Ordinary renewal within the term has local node evidence. Strict late-payment
-handling, public expiry recovery and a competitive auction after voluntary
-release remain open. A resolver can reject history but cannot reverse a spend.
-Historical evidence alone does not establish which settlement branch executed.
+Anyone can extend the public prefix `money`. It has no exclusive owner.
+The dot in `money.` selects a terminal. Its Lease NFT controls the Zone
+for `money.yes` and can change hands. That holder cannot withhold the g
+branch or veto issuance of `moneygod.`. A character prefix confers no Zone
+delegation authority.
+
+The target design represents each independent character or terminal slot
+by a UTXO. Start with the real parent txid:vout, authenticate the parent
+against the deployment root and apply the contract version's slot mapping.
+Derive and assert the canonical name. An index alone proves nothing.
+Consensus enforces single consumption. The contract constrains the entire
+successor set to prevent recreating that slot or duplicating the terminal.
+No issued-name table or second consensus double-spend check is required.
+
+The current five-character Path instead advances a parent mask using an
+ordinal. An eligible expansion produces Free at 0, updated parent at 1
+and child control at 2. Without Free the two controls occupy 0 and 1.
+These are role positions. The character cannot be read from vout alone.
+In the [v9 example](../docs/offline-path-open-v9.json), OPEN spends y:0,
+g spends y:2 and g:1 preserves the public money control. V10 retains
+this layout. Independent parallel character slots remain a target.
+
+## NFT identity and transaction assertions
+
+The immutable identity comprises deployment root identifier, canonical
+full terminal and issuance round. Owner, Zone commitment and credits may
+change only as authorized. Issuance fixes identity. Each spend must assert
+the number, order, values, locks and fields of required successors against
+the actual inputs. Ordinary transitions carry identity forward without
+retracing Path. A new generation requires fresh issuance evidence. The
+independent proof target binds the current outpoint, identity and state to
+the selected root without requiring the caller to carry the full history.
+
+| Operation | Required transition |
+| --- | --- |
+| EXPAND and OPEN | Advance the designated slot. Spend terminal Free to bind first offer, bidder, Zone and round. No direct claim bypass. |
+| BID and SETTLE | Spend the latest state. Replace the leader or deliver exactly one same-identity Lease to the committed winner. |
+| UPDATE and RENEW | Update only the authorized Zone root, or retain owner and Zone and add a paid term. |
+| TRANSFER | Owner authorizes a new holder. Retain Zone, add 52,500 blocks and charge occupancy separately. Zero sale consideration and sale shares. |
+| LIST and CANCEL | Spend the owner's Lease under signed terms. Only buyout-only listings permit signed cancellation restoring the exact Lease in competition with purchase. |
+| CLAIM | Spend one share and the matching valid current Lease. Pay the authorizing holder and recreate the exact Lease once. Only its outpoint changes. |
+
+Implementations may use PUSHTX, authenticated signature preimages with
+assertions or equivalent machinery. Current Forth uses PELS for digest
+binding. A preimage authenticates spend context, never ancestry by itself.
+The host freezes the candidate, checks fees and payees, and uses 4thGraph
+WASM for supported witnesses. Authorization comes from the holder or funder.
+
+## Market and single-share experiment
+
+Public 5+ issuance starts with a zero reserve and a positive opening quote.
+First-term occupancy is waived. Holders may offer auction, buyout or both.
+Listing adds no term. The first valid secondary offer or immediate buyout
+pays occupancy and adds one term. Later raises and delivery do neither.
+The minimum is Q + ceil(Q/16). In a secondary sale the root and eligible
+upstream terminals each earn 1/64. Top up each slot to its cumulative
+target. The seller receives the net and the former bidder receives only
+the outstanding quote. Buyout and settlement compete for the latest state.
+A site can discover an outpoint and peers can exchange materials directly.
+No marketplace custody or authorization is required.
+
+The [v10 receipt](../docs/offline-claim-v10.json) specializes only money.
+and moneygod. Other branches retain the v9 fixture. The actual child state
+selects a complete Free hash. SETTLE delivers the designated Lease code.
+The 129-byte role 03 state retains round, owner, Zone, credits and Free
+commitment. The first push after the separator carries the existing
+32-byte deployment domain and dotted name. Successors preserve that code.
+The domain commits to chain and deployment parameters. The actual root
+outpoint is separately pinned and cannot be inferred from that domain.
+
+* The 6,400 sat moneygod. OPEN must put a 100 sat share for money. at
+  output 7. Other payees are fixed. The money. Lease changes hands after
+  payment and the new holder claims. Pooling and recovery are out of scope.
+* CLAIM spends Lease:0, share:7 and sponsor in order. Both covenants
+  authenticate ForkID ALL preimages. The share hashes the raw Lease parent
+  twice, appends index zero and combines that outpoint with its own and
+  the sponsor to check hashPrevouts. It parses output zero and checks
+  amount, framing, role and named code hash. The Lease checks the holder
+  signature. Both bind hashOutputs to the exact Lease and the 100 sat
+  payment to its holder. Only fixture parent encodings are supported.
+* Wrong domain, terminal, index or substituted parent fail Script.
+  A copy of the actual lock on another transaction passes the local share
+  checks. The test pins expected outpoints and round, assumes heights and
+  models spent outputs locally. Real provenance, currency, expiry and
+  dynamic eligibility remain unproved. This lock is unsuitable for release.
+
+## CLI, evidence and time
+
+The [offline CLI](../docs/offline-registration.md) exposes path-init,
+path-expand, path-query, path-open, market actions, transfer, inspect-lease
+and claim across version-specific fixtures. Reading a name needs only its
+lock. BEEF can transport transactions and supporting proofs. A proofless
+packet supplies bytes only. Inclusion needs independently selected headers
+and transaction counts. Check inclusion, provenance, current spendability
+and term separately. Incomplete evidence means unknown. Neither a historical
+receipt nor an Overlay answer determines freshness.
+
+The target allows raises at H+1 through H+3 after an offer confirms at H.
+A confirmed raise restarts the window. Earliest delivery is H+4. The
+absolute gate only provides a lower bound. Expiry uses the initial delivery
+confirmation plus accumulated credits, normally 52,500 blocks per term.
+After grace the owner may still renew until a new OPEN wins the same
+Lease input. Both that race and trustworthy timing remain release gaps.
+Delegated child authority also ends with the parent or delegation.
 
 **`.yes` is the native Namespace suffix.** MOSAIC resolves names such as `orion.yes` through its built-in Namespace resolver, without consulting the public DNS root. **YES.name — Your Entry Service for Namespace names.** YES.name is the planned compatibility entry for conventional clients. It is optional; this source preview does not ship or activate it.
 
