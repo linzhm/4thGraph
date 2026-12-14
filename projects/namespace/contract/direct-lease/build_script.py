@@ -11,14 +11,16 @@ sys.path.insert(0, str(PROJECT / "reference"))
 
 from namespace_project.direct_fixed_delivery import MAX_RAW_BYTES, _lease_output
 from namespace_project.direct_fixed_lease import MAX_CREDITS, OPERATIONS, RENEWAL_CREDITS, RENEWAL_PRICE
-from namespace_project.direct_fixed_source import RESERVE, compile_source
+from namespace_project.direct_fixed_source import RESERVE, compile_profile, load_deploy
 
 
 def build():
     fixture = json.loads((CONTRACT / "cases.json").read_bytes())
     spec = json.loads((CONTRACT / "project.json").read_bytes())
     payees = tuple(bytes.fromhex(key) for key in fixture["prefix_payees"])
-    policy = compile_source(bytes.fromhex(fixture["chain_id"]), payees, price_floor=fixture["price_floor"])
+    if "deploy_version" in fixture:
+        fixture = load_deploy(CONTRACT / "cases.json")
+    policy = compile_profile(fixture)
     template = _lease_output(policy, bytes(84)).script
     prefix = len(template) - len(policy.lease_code)
     rule = {"mode": 65, "signatures": 1, "script_code_offset": prefix}

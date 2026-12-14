@@ -79,3 +79,53 @@ SETTLE template does not carry the renewed term. Neither route is executable.
 共用后续竞价构造。旧 Lease 直接开拍尚无合约分支，两种后续样例从隔离的首报价
 输出对起算。挂牌同时续一年、流拍保留续期、成交不再续费均为待授权条件。
 没有把发行余款分给根的规则用于转让，也未假定卖家佣金。
+
+## Versioned deployment rehearsal
+
+Use the environment above and the existing direct contract cases JSON.
+[Version 1](../contract/direct-fixed/cases.deploy-v1.json) is an opt-in
+regtest example. Omitting the flag preserves the original 20-block fixture.
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py mo.yes 192.0.2.10 192.0.2.11 --listing-floor 80000 --deploy contract/direct-fixed/cases.deploy-v1.json
+```
+
+The same flag is available on build_direct_fixed.py and build_direct_fixed_lease.py.
+Both package builders stage the validated JSON as cases.json in a temporary
+checkout. Version 1 hashes sorted compact JSON (SHA-256) into the new auction
+domain. The demo derives a fresh synthetic Path root from that Free lock.
+Keep the approved cases, digest and root together. Changing any parameter
+creates a different domain. The locally derived root supplies no external
+trust. Never reinterpret an old outpoint using a newer profile.
+
+| Parameter | Fixture value | Effect |
+| --- | --- | --- |
+| term_blocks | 52,560 | Initial Lease credits in Forth, Python and WASM |
+| grace_blocks | 4,320 | Domain commitment and reference public OPEN eligibility |
+| bid_blocks | 3 | Simulated last BID and first delivery at H+4 after each reset |
+| price_floor | 67,200 sat | Compiled issuance floor and synthetic funding |
+| raise_denominator | 16 | Existing minimum increase rounded up. Other denominators rejected |
+| occupancy_sats | 2,000 | One term preview only, independent of price and BID count |
+| occupancy_weights | equal-root-and-eligible-prefixes | For mo assume root and m qualify. Equal shares, remainder unresolved |
+| secondary_platform_bps | 0 | No extra test commission. Seller proceeds remain unspecified |
+
+The day convention assumes 144 blocks per day. The example represents 365
+and 30 days in blocks, with no wall-clock guarantee. For this simulation
+expiry is delivery height plus credited blocks and public OPEN is eligible
+at expiry plus grace. RENEW remains possible until OPEN confirms. Neither
+chain age nor the rolling BID cutoff is enforced by this lock. The CLI
+chooses a matching absolute gate for its synthetic sequence only.
+
+The occupancy preview moves no funds. Existing renewal still has its own
+compiled 2,000 sat payment and ten-credit increment. Neither substitutes for
+occupancy distribution or an atomic one-year listing renewal. The owner
+intent remains unsigned. No extra year at SETTLE. Overlay resolution charges
+are outside this profile. Unknown fields, unsupported constants and duplicate
+JSON keys fail validation.
+
+For targeted tests use the same uv prefix with
+`python -m unittest -v test_offline_deploy check_offline_registration.RegistrationCLI.test_deploy`.
+
+部署演练复用原 cases JSON。显式传入新版配置才创建新的测试域和根，旧锁不热改。
+租期额度进入交付输出。宽限期与滚动截止仅按模拟高度检查。占用费仅作分账预览，
+不含 Overlay 解析费。挂牌续一年、流拍保留和成交不重复收费仍需真实授权分支。

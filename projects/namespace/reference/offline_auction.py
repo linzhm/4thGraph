@@ -6,23 +6,24 @@ from namespace_project.direct_fixed_lease import lease_state, RENEWAL_CREDITS
 from namespace_project.direct_fixed_source import MAX_QUOTE
 
 
-def phase(confirmed, inclusion):
+def phase(confirmed, inclusion, window):
     """#495 inclusion rule over hypothetical heights only."""
     if not all(type(h) is int and h >= 0 for h in (confirmed, inclusion)) or inclusion <= confirmed:
         raise ValueError("expected successive block heights")
-    return "bid" if inclusion - confirmed <= 3 else "settle"
+    return "bid" if inclusion - confirmed <= window else "settle"
 
 
-def entry(policy, lease, live, *, public_key=None, floor=None, grace_ended=None):
+def entry(policy, lease, live, *, public_key=None, floor=None, epoch=None, inclusion=None):
     previous = lease_state(policy, lease.outputs[0])
     if (lease.txid_wire(), 0) not in live:
         raise ValueError("Lease already consumed")
     common = dict(name="mo.yes", lease=[lease.txid(), 0], owner=previous.owner.hex(),
                   executable=False, authorized=False)
     if public_key is None:
-        if grace_ended is not True or floor is not None:
+        if (type(epoch) is not int or epoch < 0 or type(inclusion) is not int or floor is not None
+                or inclusion < epoch + previous.credits + policy.grace_blocks):
             raise ValueError("public OPEN requires end of grace")
-        return dict(common, mode="public", renewal_allowed_until_open=True)
+        return dict(common, mode="public", renewal_allowed_until_open=True, assumed_open=inclusion)
     if new("ripemd160", sha256(public_key).digest()).digest() != previous.owner:
         raise ValueError("wrong listing owner")
     if type(floor) is not int or not policy.price_floor <= floor <= MAX_QUOTE:
@@ -33,10 +34,11 @@ def entry(policy, lease, live, *, public_key=None, floor=None, grace_ended=None)
     return dict(terms, intent_sha256=sha256(b"offline/mo.yes/listing/v1\0" + raw).hexdigest())
 
 
-def inspect_entries(policy, holder, lease, live, sponsor, public_key, floor, fees):
-    public = entry(policy, lease, live, grace_ended=True)
+def inspect_entries(policy, holder, lease, live, sponsor, public_key, floor, fees, epoch):
+    first_open = epoch + lease_state(policy, lease.outputs[0]).credits + policy.grace_blocks
+    public = entry(policy, lease, live, epoch=epoch, inclusion=first_open)
     voluntary = entry(policy, lease, live, public_key=public_key, floor=floor)
-    for invalid in (dict(grace_ended=False), dict(public_key=b"\x03" + public_key[1:], floor=floor),
+    for invalid in (dict(epoch=epoch, inclusion=first_open - 1), dict(public_key=b"\x03" + public_key[1:], floor=floor),
                     dict(public_key=public_key, floor=policy.price_floor - 1)):
         try:
             entry(policy, lease, live, **invalid)
@@ -73,14 +75,16 @@ def downstream_fixture(policy, auction, lease, terms, winner, zone, fees):
     first_buyer = b"\x33" * 20
     encoded = price.to_bytes(8, "little")
     table = first_buyer + encoded
+    h = 200 + policy.bid_blocks
+    delivery_height = h + policy.bid_blocks + 1
     state = (seed + first_buyer + lease_state(policy, lease.outputs[0]).zone + encoded
-             + (114).to_bytes(4, "little") + sha256(table).digest() + encoded)
+             + delivery_height.to_bytes(4, "little") + sha256(table).digest() + encoded)
     pair = tx.Transaction((tx.Input(seed, 0),), tuple(
         tx.Output(value, script.push(bytes([role]) + state) + b"\xab" + policy.auction_code)
         for role, value in enumerate((RESERVE - 1, 1))))
     sponsor = tx.Transaction((tx.Input(seed, 1),), (tx.Output(raised + 5000, b"\x51"),
                                                    tx.Output(5000, b"\x51")))
-    if phase(200, 203) != "bid" or phase(203, 207) != "settle":
+    if phase(200, h, policy.bid_blocks) != "bid" or phase(h, delivery_height, policy.bid_blocks) != "settle":
         raise ValueError("unexpected fixture schedule")
     bid = auction.construct_bid(policy, pair.serialize(), sponsor.serialize(), 0, table,
                                 bidder=winner, zone=zone, quote=raised,

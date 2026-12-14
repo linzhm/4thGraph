@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from tempfile import TemporaryDirectory
 
 
 class RegistrationCLI(unittest.TestCase):
@@ -43,6 +44,34 @@ class RegistrationCLI(unittest.TestCase):
             self.assertEqual(result["raise_to"], raised)
             self.assertEqual(result["resolved"], "192.0.2.10")
             self.assertFalse(result["seller_payment_modeled"])
+
+    def test_deploy(self):
+        path = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.deploy-v1.json"
+        def simulate(cases):
+            run = self.invoke("mo.yes", "192.0.2.11", "--listing-floor", "80000", "--deploy", str(cases))
+            self.assertEqual(run.returncode, 0, run.stderr)
+            return json.loads(run.stdout)
+
+        first = simulate(path)
+        self.assertEqual(first["issuance"]["assumed_heights"], [107, 110, 114])
+        self.assertEqual(first["deployment"]["lease_credits"], 52560)
+        self.assertEqual(first["deployment"]["assumed_grace_end"], 56994)
+        self.assertEqual(first["deployment"]["occupancy_preview"], {"root": 1000, "m": 1000, "unassigned": 0})
+        with TemporaryDirectory() as tmp:
+            other = Path(tmp) / "cases.json"
+            other.write_text(json.dumps(dict(json.loads(path.read_bytes()), term_blocks=28800,
+                                             grace_blocks=144, bid_blocks=5, price_floor=70001,
+                                             occupancy_sats=2001)))
+            second = simulate(other)
+        self.assertNotEqual(first["root"], second["root"])
+        self.assertEqual(second["issuance"]["assumed_heights"], [107, 112, 118])
+        self.assertEqual(second["issuance"]["bid_sats"], 74377)
+        self.assertEqual(second["deployment"]["lease_credits"], 28800)
+        self.assertEqual(second["deployment"]["assumed_grace_end"], 29062)
+        self.assertEqual(second["deployment"]["occupancy_preview"]["unassigned"], 1)
+        for report in (first, second):
+            self.assertEqual(report["lease_entries"]["public"]["assumed_open"],
+                             report["deployment"]["assumed_grace_end"])
 
     def test_scope_and_noop(self):
         for name, error in (("other.yes", "invalid choice"), ("mo.yes", "changed A record")):
