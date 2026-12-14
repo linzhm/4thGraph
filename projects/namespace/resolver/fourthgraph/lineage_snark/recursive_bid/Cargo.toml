@@ -6,6 +6,7 @@ publish = false
 autobins = false
 
 [features]
+gated-v8 = []
 groth16-wrap = ["dep:risc0-groth16", "dep:serde_json"]
 
 [[bin]]

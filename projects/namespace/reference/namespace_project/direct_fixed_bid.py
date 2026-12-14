@@ -85,16 +85,22 @@ class PreparedBid:
     fee_sats: int
 
 
+GATED_PARENT_BYTES = 16 * 1024 * 1024
+
+
 def prepare_bid(policy, previous_raw, funding_raw, funding_vout, table, *, bidder, zone, quote,
-                prefix_payees, min_fee_sats, max_fee_sats):
+                prefix_payees, min_fee_sats, max_fee_sats, gated_v8=False):
     """Construct one unsigned BID from actual predecessor and funding bytes.
 
     Caller independently checks provenance, spendability, recipient eligibility,
     fee rate and approval. The funding digest is for an external wallet signer.
     Values in excess of the specified outputs are miner fees; there is no change.
     """
+    if type(gated_v8) is not bool:
+        raise ValueError("expected boolean gated V8 comparison flag")
+    limit = GATED_PARENT_BYTES if gated_v8 else 2_000_000
     if (type(previous_raw) is not bytes or type(funding_raw) is not bytes
-            or not 0 < len(previous_raw) <= 2_000_000 or not 0 < len(funding_raw) <= 2_000_000):
+            or not 0 < len(previous_raw) <= limit or not 0 < len(funding_raw) <= 2_000_000):
         raise ValueError("bounded actual previous and funding transaction bytes are required")
     if type(bidder) is not bytes or len(bidder) != 20 or type(zone) is not bytes or len(zone) != 32:
         raise ValueError("expected bidder HASH160 and 32-byte Zone root")

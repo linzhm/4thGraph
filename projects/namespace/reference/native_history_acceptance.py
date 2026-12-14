@@ -46,6 +46,15 @@ def auction(policy, issuance):
 
 
 def auction_from_open(policy, root, opened):
+    records = bid_history(policy, root, opened)
+    opened = records[-1]
+    settled = prepare_settle(policy, opened.serialize(), root.serialize(), 4,
+                             min_fee_sats=5000, max_fee_sats=5000).assemble(sponsor)
+    replay(settled, (opened, root))
+    return records, settled
+
+
+def bid_history(policy, root, opened, *, gated_v8=False):
     opener = _key(1)[2]
     quote = policy.price_floor
     table = opener + quote.to_bytes(8, "little")
@@ -56,16 +65,13 @@ def auction_from_open(policy, root, opened):
                                  (tx.Output(quote + 5000, root.outputs[1].script),))
         bid = prepare_bid(policy, opened.serialize(), funding.serialize(), 0, table,
                           bidder=bidder, zone=sha256(bidder).digest(), quote=quote,
-                          prefix_payees=policy.prefix_payees, min_fee_sats=5000, max_fee_sats=5000)
+                          prefix_payees=policy.prefix_payees, gated_v8=gated_v8, min_fee_sats=5000, max_fee_sats=5000)
         left, right = bid.covenant_script_sigs
         child = bid.transaction.with_script(0, left).with_script(1, right).with_script(2, sponsor())
         replay(child, (opened, funding))
         records.extend((funding, child))
         opened, table = child, bid.successor_table
-    settled = prepare_settle(policy, opened.serialize(), root.serialize(), 4,
-                             min_fee_sats=5000, max_fee_sats=5000).assemble(sponsor)
-    replay(settled, (opened, root))
-    return records, settled
+    return records
 
 
 def issuance_controls(policy, issuance, last_bid):

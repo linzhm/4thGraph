@@ -142,23 +142,53 @@ proof has been tested inside a combined SETTLE spend.
 Use the pinned adapter built by the [Groth16 comparison](../resolver/docs/direct-fixed-provenance.md#replay-the-official-pairing-with-the-signed-settle-context).
 Run under the same offline Python environment from the repository root.
 
+Use the two local pinned archives from the provenance build instructions.
+Choose fresh package and graph directories. These commands build and execute
+only the experimental profile. They do not request proof generation.
+
 ```sh
-PYTHONPATH=src:.:projects/namespace/reference python projects/namespace/reference/check_gated_auction.py workspace/two-bid-groth16-script/adapter
+resolver=projects/namespace/resolver
+crate="$resolver/fourthgraph/lineage_snark/recursive_bid"
+tools=workspace/gated-tools
+graph=workspace/gated-graph
+python3 "$resolver/research/build_direct_fixed_provenance.py" --gated-v8 \
+  --guest-archive "$GUEST_ARCHIVE" --engine-archive "$ENGINE_ARCHIVE" \
+  --expected-image-id f0784767bbaecf13c6b60a4f9d28fa321d8b199cc1ef18073497af1c34e86ee2 "$tools"
+PYTHONPATH=src:.:projects/namespace/reference python projects/namespace/reference/check_gated_auction.py \
+  workspace/two-bid-groth16-script/adapter "$graph" "$tools"
+cargo +1.94.1 run --locked --offline -j2 --manifest-path "$crate/Cargo.toml" \
+  --features gated-v8 --example gated_execution -- "$tools" "$graph"
 ```
 
-The gated-v1 construction places the official MSM and pairing before
-fixed-delivery-settle. Proof data belongs in the witness. The gate rejects
-a missing proof on both role stacks using the original OPEN context.
-The reference auction code measures 1,143,073 bytes. Chain-gang accepted
-the rebuilt Path allocations of 2,290,471 and 2,290,473 bytes. The OPEN
-constructor rejects the last allocation under its default 2,000,000-byte cap.
-Only the offline comparison opts into `prepare_open(..., gated_v8=True)`,
-which allows a Free parent up to 2,500,000 bytes. The regression rejects
-a 2,500,001-byte parent and a 2,000,001-byte funding transaction. With the
-actual last allocation, Chain-gang 0.14.0 replayed a 3,430,169-byte OPEN.
-The first BID constructor rejects that OPEN at its unchanged 2,000,000-byte
-predecessor limit. No gated BID or SETTLE follows this OPEN in the test.
-The locked V8 guest also limits each transaction to 262,144 bytes.
+The experimental flag selects a 16 MiB per-transaction guard in the V8
+host and guest and a matching previous-transaction guard in the OPEN, BID
+and SETTLE constructors. Funding stays at 2,000,000 bytes. The ordinary
+constructors and guest retain 2,000,000 and 262,144 bytes respectively.
+The regression checks both default OPEN and BID rejections, plus oversized
+experimental OPEN parent and funding rejections.
+
+The auction code contains the official MSM and pairing before native
+delivery. It measures 1,143,073 bytes. Chain-gang 0.14.0 replayed both
+Path allocations (2,290,471 and 2,290,473 bytes), OPEN (3,430,169 bytes)
+and BIDs (4,573,686 and 4,573,782 bytes). The 2,288,551-byte SETTLE
+candidate without a proof was rejected. This candidate excludes proof costs.
+
+The rebuilt guest ELF measured 319,356 bytes. With the flag off, the ELF
+matched the byte-for-byte rebuild of commit `e1916b69` on this host
+(image `d75e813a05590165f5e29d2ae092a5761de8907f2f8c5c1c0d127c7b6a24d85f`).
+This baseline already differs from the historical receipt image.
+Keep the frame selector on one source line because changing Rust panic
+locations can change the approved guest bytes.
+The host checked the seed and continuation separately. The local zkVM
+executed their 17,158,877-byte single-frame history in 121 segments and
+92,614,349 user cycles (4.40 s wall time, 107,020,288 bytes maximum RSS
+reported by macOS time for the example). Both yielded the same 584-byte
+frontier journal. SHA-256 digests for the history and journal are
+`b06f3f2cb9b41228d3e9106b9346d96de7cbde3facffb9a370089367fea6264e`
+and `3747664bbfc0a0a6dd71b6b04b9d862b2866d8c92adca7d62957c1689b644aa6`.
+Both roles reject this journal at the first Forth context assertion with
+the actual SETTLE preimages. The original context passes that assertion
+alone. No new succinct receipt or Groth16 seal was generated.
 
 This is a negative construction test. The approved context includes the
 root outpoint, Path code and Free commitment. Embedding those values in
@@ -188,9 +218,9 @@ Offsets below are half-open.
    The auction hash itself is checked against ScriptCode at runtime.
    Recomputing the other fields moves the pin from
    `83affa0e91a958756c989ec0aacad5ba723db25dddb51d77fc15549332490aff`
-   to `8cdf595fd03ac9d78e89745d4d8c1080b759479c6846a2095bbdcc0de494ea40`.
+   to `646530395b3d30d84ae87a4ad75f92014fd6e937d210696787e2c4f8758a2100`.
    Writing that pin into A restarts the dependency. The rebuilt fields
-   are a hash comparison only and carry no new proof.
+   match the executed guest journal and carry no new proof.
 3. The namespace guest starts its path traversal at the supplied root.
    The compact resolver checks it against the independently selected chain
    view. The fixture's deterministic funding seed predates A but the guest

@@ -53,14 +53,15 @@ def key_digest(key):
     return tagged("risc0_groth16.VerifyingKey", *public, ic).hex()
 
 
-def gate_parts(adapter, workspace, context):
+def gate_parts(adapter, workspace, context, *, image_id=IMAGE):
+    require(len(image_id) == 32, "invalid image id")
     key = (FIXTURE / "verification_key.json").read_bytes()
     require(key_digest(json.loads(key)) == VK_DIGEST, "wrong official key")
     static = {0: CONTROL_ROOT[:16], 1: CONTROL_ROOT[16:], 4: CONTROL_ID}
     pins = {slot: str(int.from_bytes(value, "little")) for slot, value in static.items()}
     backend = ScriptVerifier(adapter, key, workspace)
     pairing = backend.emit(None, runtime_claim_pins=pins)
-    bindings = {"image-id": IMAGE, "approved-auction-context": context}
+    bindings = {"image-id": image_id, "approved-auction-context": context}
     prefix = ScriptBuilder.from_file(ROOT / "forth/settle-v8-groth16.fth", bindings=bindings).emit(
         "settle-v8-groth16-inputs", b"")
     finish = script.asm("OP_VERIFY OP_2DROP OP_2DROP OP_DROP OP_1")

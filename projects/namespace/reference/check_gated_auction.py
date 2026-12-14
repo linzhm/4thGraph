@@ -3,16 +3,22 @@ from dataclasses import replace
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 import sys
+from struct import pack
+from types import SimpleNamespace
 
 from tx_engine import Context, Script
 
-from check_history_input import ROOT, allocate_path, open_allocated, require, script, source, tx
-from check_settle_groth16 import FIXTURE, gate_parts
+from check_history_input import (ROOT, TERM_FIXTURE, allocate_path, open_allocated, replay, require,
+                                 script, source, sponsor, tx)
+from check_settle_groth16 import FIXTURE, gate_parts, IMAGE
 from namespace_project.direct_fixed_source import _compile_source
-from namespace_project.direct_fixed_delivery import GATED_OPEN_PARENT_BYTES, MAX_RAW_BYTES, free_output
+from namespace_project.direct_fixed_delivery import (GATED_OPEN_PARENT_BYTES, MAX_RAW_BYTES,
+                                                     free_output, prepare_settle)
 from namespace_project.path import PathState, compile_path
-from native_history_acceptance import auction, auction_from_open
+from native_history_acceptance import auction, auction_from_open, bid_history
+from check_history_v8 import delivery_context, _frame, _seed
 
 
 def commitments(policy, graph, opening):
@@ -64,7 +70,7 @@ def check_pair(policy, records):
     print("SETTLE", settle.txid(), "hashPrevouts", expected.hex())
 
 
-def check(adapter):
+def check(adapter, output, tools):
     profile = json.loads((ROOT / "reference/fixtures/direct-fixed-experiment/public-profile.json").read_bytes())
     original, records = source("ab")
     # Retain the independently approved context for this negative construction.
@@ -74,7 +80,14 @@ def check(adapter):
     fields, context = commitments(original, records, opening)
     require(fields == opening, "old context disagrees with the approved OPEN")
     check_pair(original, records)
-    prefix, pairing, finish, _, _ = gate_parts(adapter, adapter.parent, context)
+    host = tools / "direct-namespace-fixed"
+    binding = (tools / "image-id.bin").read_bytes()
+    manifest = json.loads((tools / "manifest.json").read_bytes())
+    require(manifest["profile"] == "yns.direct-fixed-provenance-v8-gated"
+            and manifest["image_id"] == binding.hex() and binding != IMAGE, "wrong gated build")
+    actual_image = subprocess.check_output([host, "image", tools / "direct-namespace-fixed-guest"])
+    require(actual_image.strip().decode() == binding.hex(), "guest image mismatch")
+    prefix, pairing, finish, _, _ = gate_parts(adapter, adapter.parent, context, image_id=binding)
     # witness journal funding payload state | ALL
     save = script.asm("OP_FROMALTSTACK OP_DUP OP_TOALTSTACK OP_SWAP OP_DUP OP_TOALTSTACK "
                       "OP_2 OP_ROLL OP_TOALTSTACK OP_2 OP_ROLL OP_TOALTSTACK")
@@ -126,6 +139,57 @@ def check(adapter):
     else:
         raise ValueError("recheck BID constructor limits")
 
+    bids = bid_history(policy, graph[0], opened, gated_v8=True)
+    for bid in bids[1::2]:
+        print("BID replayed", len(bid.serialize()), bid.txid_wire().hex())
+    candidate = prepare_settle(policy, bids[-1].serialize(), graph[0].serialize(), 4,
+                               min_fee_sats=5000, max_fee_sats=5000, gated_v8=True).assemble(sponsor)
+    replay(candidate, (bids[-1], bids[-1], graph[0]), reject=True)
+    print("SETTLE without proof rejected", len(candidate.serialize()))
+    layout = SimpleNamespace(_auction=policy, path=compile_path(free_output(policy)))
+    public = delivery_context(profile["chain_id"], {"txid": graph[0].txid(), "vout": 0},
+                              layout, TERM_FIXTURE, tx, b"ab")
+
+    def event(item):
+        return {"transaction_hex": item.serialize().hex()}
+
+    seed = _seed(public, b"ab", tuple(map(event, graph[1:])), event(opened))
+    output.mkdir(exist_ok=False)
+    (output / "binding").write_bytes(binding)
+    (output / "seed").write_bytes(seed + pack("<HB", 0, 0))
+    tail = pack("<H", 2) + b"".join(_frame(event(b)) for b in bids[1::2]) + bytes(1)
+    (output / "bids").write_bytes(tail)
+    (output / "history").write_bytes(seed + tail)
+    names = ("root", "path1", "path2", "open", "fund1", "bid1", "fund2", "bid2", "settle-no-proof")
+    for name, item in zip(names, [*graph, opened, *bids, candidate], strict=True):
+        (output / (name + ".tx")).write_bytes(item.serialize())
+
+
+    subprocess.run([host, "check", output / "binding", output / "seed", output / "open.journal"],
+                   check=True)
+    subprocess.run([host, "check-next", output / "binding", output / "open.journal",
+                    output / "bids", output / "frontier.journal"], check=True)
+    journal = (output / "frontier.journal").read_bytes()
+    require(len(journal) == 584 and journal[8:40] == binding
+            and journal[104:172] == rebuilt[104:172]
+            and journal[180:212] == opened.txid_wire()
+            and journal[212:244] == bids[-1].txid_wire(), "different gated frontier")
+    actual = sha256(journal[40:104] + journal[136:180] + journal[368:580]).digest()
+    require(actual == next_context and actual != context, "unexpected approved context")
+    # Run exactly the first Forth assertion, with no fabricated pairing witness.
+    marker = script.push(context) + script.asm("OP_EQUALVERIFY")
+    require(prefix.count(marker) == 1, "ambiguous context check")
+    context_check = prefix[:prefix.index(marker) + len(marker)] + script.asm("OP_2DROP OP_DROP OP_1")
+    for role in (0, 1):
+        coin = bids[-1].outputs[role]
+        image = tx.preimage_forkid(candidate, role, coin.value, policy.auction_code, 0x41)
+        require(candidate.inputs[role].script.endswith(script.push(image)), "wrong SETTLE preimage")
+        for statement, expected in ((opening, True), (journal, False)):
+            stack = script.push(statement) + script.push(image) + script.push(coin.script[2:139])
+            vm = Context(script=Script(stack), lock_script=Script(context_check), tx_version=2)
+            require(bool(vm.evaluate_core(quiet=True)) == expected, "unexpected context verdict")
+    print("native frontier checked, both context assertions reject", actual.hex())
+
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]))
+    check(*map(Path, sys.argv[1:]))
