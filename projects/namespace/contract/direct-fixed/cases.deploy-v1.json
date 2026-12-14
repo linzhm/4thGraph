@@ -10,7 +10,7 @@
   ],
   "price_floor": 67200,
   "deploy_version": 1,
-  "term_blocks": 52560,
+  "term_blocks": 52500,
   "grace_blocks": 4320,
   "bid_blocks": 3,
   "raise_denominator": 16,

@@ -10,7 +10,7 @@ PROJECT = CONTRACT.parent
 sys.path.insert(0, str(PROJECT / "reference"))
 
 from namespace_project.direct_fixed_delivery import MAX_RAW_BYTES, _lease_output
-from namespace_project.direct_fixed_lease import MAX_CREDITS, OPERATIONS, RENEWAL_CREDITS, RENEWAL_PRICE
+from namespace_project.direct_fixed_lease import MAX_CREDITS, OPERATIONS, RENEWAL_PRICE
 from namespace_project.direct_fixed_source import RESERVE, compile_profile, load_deploy
 
 
@@ -31,7 +31,7 @@ def build():
         "settlement_policy": {
             "paths": {path: rule for path in OPERATIONS},
             "lease_amount": RESERVE, "renewal_price": RENEWAL_PRICE,
-            "renewal_credits": RENEWAL_CREDITS, "renewal_recipient": payees[0].hex(),
+            "renewal_credits": policy.renewal_credits, "renewal_recipient": payees[0].hex(),
             "max_credits": MAX_CREDITS, "max_raw_bytes": MAX_RAW_BYTES,
         },
     }

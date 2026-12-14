@@ -56,16 +56,16 @@ Two mutually exclusive **requests** reference the resulting same Lease.
 - Public OPEN needs expiry and the end of grace. The fixture assumes both.
   RENEW remains possible until OPEN confirms.
 - Holder OPEN needs explicit owner authorization of the floor, Lease outpoint
-  and one-year renewal at formal listing. No sale leaves the renewed Lease
-  with the holder. Settlement adds no second year. The local intent digest
+  and 52,500-block renewal at formal listing. No sale leaves the renewed Lease
+  with the holder. Settlement adds no second term. The local intent digest
   records those terms for comparison only. Matching a public key is insufficient
   to authorize them. The separate WASM RENEW preview preserves owner and Zone.
-  Its ten experiment credits do not define a year or authorize a listing.
+  Without --deploy this historical preview still adds ten fixture credits.
 
 The first missing transition is an authorized atomic Lease-to-auction spend.
 Current OPEN accepts only Free and pays an issuance remainder. Applying it to
 the holder would silently select a seller payout policy. No seller payment,
-commission, fee collection or production year conversion is modeled here.
+commission, fee collection or production deployment is modeled here.
 
 To test reuse beyond that gap, both requests use the same disconnected
 post-OPEN pair fixture and the same WASM BID and SETTLE builders. Assume an
@@ -77,7 +77,7 @@ SETTLE template does not carry the renewed term. Neither route is executable.
 
 加上参数后会实际构造首发加价、交付、解析与更新。公开到期拍卖和持有人自愿挂牌
 共用后续竞价构造。旧 Lease 直接开拍尚无合约分支，两种后续样例从隔离的首报价
-输出对起算。挂牌同时续一年、流拍保留续期、成交不再续费均为待授权条件。
+输出对起算。挂牌同时续 52,500 块、流拍保留续期、成交不再续费均为待授权条件。
 没有把发行余款分给根的规则用于转让，也未假定卖家佣金。
 
 ## Versioned deployment rehearsal
@@ -100,7 +100,7 @@ trust. Never reinterpret an old outpoint using a newer profile.
 
 | Parameter | Fixture value | Effect |
 | --- | --- | --- |
-| term_blocks | 52,560 | Initial Lease credits in Forth, Python and WASM |
+| term_blocks | 52,500 | Fixed initial and renewal credits in Forth, Python and WASM |
 | grace_blocks | 4,320 | Domain commitment and reference public OPEN eligibility |
 | bid_blocks | 3 | Simulated last BID and first delivery at H+4 after each reset |
 | price_floor | 67,200 sat | Compiled issuance floor and synthetic funding |
@@ -109,17 +109,19 @@ trust. Never reinterpret an old outpoint using a newer profile.
 | occupancy_weights | equal-root-and-eligible-prefixes | For mo assume root and m qualify. Equal shares, remainder unresolved |
 | secondary_platform_bps | 0 | No extra test commission. Seller proceeds remain unspecified |
 
-The day convention assumes 144 blocks per day. The example represents 365
-and 30 days in blocks, with no wall-clock guarantee. For this simulation
+One term is exactly 52,500 blocks. Only the provisional grace example uses
+30 × 144 blocks. Neither duration guarantees wall-clock time. For this simulation
 expiry is delivery height plus credited blocks and public OPEN is eligible
-at expiry plus grace. RENEW remains possible until OPEN confirms. Neither
+at expiry plus grace. Delivery at 114 gives expiry 52,614 and provisional
+OPEN at 56,934 without renewal. The separate RENEW output has 105,000
+credits, giving expiry 105,114 from the same delivery height. RENEW remains possible until OPEN confirms. Neither
 chain age nor the rolling BID cutoff is enforced by this lock. The CLI
 chooses a matching absolute gate for its synthetic sequence only.
 
 The occupancy preview moves no funds. Existing renewal still has its own
-compiled 2,000 sat payment and ten-credit increment. Neither substitutes for
-occupancy distribution or an atomic one-year listing renewal. The owner
-intent remains unsigned. No extra year at SETTLE. Overlay resolution charges
+compiled 2,000 sat payment and 52,500-block increment in v1. Neither substitutes for
+occupancy distribution or an atomic 52,500-block listing renewal. The owner
+intent remains unsigned. No extra term at SETTLE. Overlay resolution charges
 are outside this profile. Unknown fields, unsupported constants and duplicate
 JSON keys fail validation.
 
@@ -128,4 +130,4 @@ For targeted tests use the same uv prefix with
 
 部署演练复用原 cases JSON。显式传入新版配置才创建新的测试域和根，旧锁不热改。
 租期额度进入交付输出。宽限期与滚动截止仅按模拟高度检查。占用费仅作分账预览，
-不含 Overlay 解析费。挂牌续一年、流拍保留和成交不重复收费仍需真实授权分支。
+不含 Overlay 解析费。挂牌续 52,500 块、流拍保留和成交不重复收费仍需真实授权分支。

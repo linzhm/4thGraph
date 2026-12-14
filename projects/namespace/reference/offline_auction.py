@@ -2,7 +2,7 @@
 from hashlib import new, sha256
 import json
 
-from namespace_project.direct_fixed_lease import lease_state, RENEWAL_CREDITS
+from namespace_project.direct_fixed_lease import lease_state
 from namespace_project.direct_fixed_source import MAX_QUOTE
 
 
@@ -28,8 +28,8 @@ def entry(policy, lease, live, *, public_key=None, floor=None, epoch=None, inclu
         raise ValueError("wrong listing owner")
     if type(floor) is not int or not policy.price_floor <= floor <= MAX_QUOTE:
         raise ValueError("unsupported fixture floor")
-    terms = dict(common, mode="holder", floor_sats=floor, years_at_listing=1,
-                 years_at_settle=0, retain_renewed_lease_if_unsold=True)
+    terms = dict(common, mode="holder", floor_sats=floor, blocks_at_listing=52_500,
+                 blocks_at_settle=0, retain_renewed_lease_if_unsold=True)
     raw = json.dumps(terms, sort_keys=True, separators=(",", ":")).encode()
     return dict(terms, intent_sha256=sha256(b"offline/mo.yes/listing/v1\0" + raw).hexdigest())
 
@@ -49,14 +49,15 @@ def inspect_entries(policy, holder, lease, live, sponsor, public_key, floor, fee
     # Ordinary renewal only. Its digest cannot authorize a sale or bind a reserve.
     renewed = holder.prepare_lease(policy, lease.serialize(), sponsor.serialize(), 6,
                                    action="renew", owner=old.owner, zone=old.zone,
-                                   credits=old.credits + RENEWAL_CREDITS,
+                                   credits=old.credits + policy.renewal_credits,
                                    owner_public_key=public_key, **fees)
     successor = lease_state(policy, renewed.transaction.outputs[0])
     if (renewed.transaction.inputs[0].txid != lease.txid_wire()
             or successor.owner != old.owner or successor.zone != old.zone
-            or successor.credits != old.credits + RENEWAL_CREDITS):
+            or successor.credits != old.credits + policy.renewal_credits):
         raise ValueError("renewal lost the holder, Zone or term")
-    return dict(public=public, holder=voluntary, renewal_fixture_credits=RENEWAL_CREDITS,
+    return dict(public=public, holder=voluntary, renewal_fixture_credits=policy.renewal_credits,
+                renewed_credits=successor.credits, assumed_renewed_expiry=epoch + successor.credits,
                 invalid_entries_rejected=True, unsold_fixture_zone=successor.zone.hex(),
                 listing_fee_charged=False, atomic_lease_open_available=False)
 

@@ -34,8 +34,8 @@ class RegistrationCLI(unittest.TestCase):
         self.assertEqual(entries["unsold_fixture_zone"], report["updated_zone"])
         self.assertEqual(entries["public"]["lease"], entries["holder"]["lease"])
         self.assertTrue(entries["public"]["renewal_allowed_until_open"])
-        self.assertEqual(entries["holder"]["years_at_listing"], 1)
-        self.assertEqual(entries["holder"]["years_at_settle"], 0)
+        self.assertEqual(entries["holder"]["blocks_at_listing"], 52500)
+        self.assertEqual(entries["holder"]["blocks_at_settle"], 0)
         for mode, price, raised in (("public", 67200, 71400), ("holder", 80000, 85000)):
             item = entries[mode]
             self.assertFalse(item["authorized"] or item["executable"])
@@ -54,20 +54,25 @@ class RegistrationCLI(unittest.TestCase):
 
         first = simulate(path)
         self.assertEqual(first["issuance"]["assumed_heights"], [107, 110, 114])
-        self.assertEqual(first["deployment"]["lease_credits"], 52560)
-        self.assertEqual(first["deployment"]["assumed_grace_end"], 56994)
+        self.assertEqual(first["deployment"]["lease_credits"], 52500)
+        self.assertEqual(first["deployment"]["assumed_grace_end"], 56934)
+        self.assertEqual(first["deployment"]["assumed_expiry"], 52614)
+        entries = first["lease_entries"]
+        self.assertEqual(entries["renewal_fixture_credits"], 52500)
+        self.assertEqual(entries["renewed_credits"], 105000)
+        self.assertEqual(entries["assumed_renewed_expiry"], 105114)
         self.assertEqual(first["deployment"]["occupancy_preview"], {"root": 1000, "m": 1000, "unassigned": 0})
         with TemporaryDirectory() as tmp:
             other = Path(tmp) / "cases.json"
-            other.write_text(json.dumps(dict(json.loads(path.read_bytes()), term_blocks=28800,
+            other.write_text(json.dumps(dict(json.loads(path.read_bytes()),
                                              grace_blocks=144, bid_blocks=5, price_floor=70001,
                                              occupancy_sats=2001)))
             second = simulate(other)
         self.assertNotEqual(first["root"], second["root"])
         self.assertEqual(second["issuance"]["assumed_heights"], [107, 112, 118])
         self.assertEqual(second["issuance"]["bid_sats"], 74377)
-        self.assertEqual(second["deployment"]["lease_credits"], 28800)
-        self.assertEqual(second["deployment"]["assumed_grace_end"], 29062)
+        self.assertEqual(second["deployment"]["lease_credits"], 52500)
+        self.assertEqual(second["deployment"]["assumed_grace_end"], 52762)
         self.assertEqual(second["deployment"]["occupancy_preview"]["unassigned"], 1)
         for report in (first, second):
             self.assertEqual(report["lease_entries"]["public"]["assumed_open"],

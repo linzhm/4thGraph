@@ -48,6 +48,7 @@ class DirectFixedSource:
     grace_blocks: int = 0
     bid_blocks: int = 3
     deploy_digest: bytes = b""
+    renewal_credits: int = 10  # historical fixture
 
 
 def load_deploy(path):
@@ -61,9 +62,9 @@ def load_deploy(path):
 
 
 def validate_deploy(data):
-    fixed = {"deploy_version": 1, "raise_denominator": 16, "secondary_platform_bps": 0,
+    fixed = {"term_blocks": 52_500, "deploy_version": 1, "raise_denominator": 16, "secondary_platform_bps": 0,
              "occupancy_weights": "equal-root-and-eligible-prefixes"}
-    limits = {"term_blocks": (1, 99_999_990), "grace_blocks": (0, 100_000_000),
+    limits = {"grace_blocks": (0, 100_000_000),
               "bid_blocks": (1, 100_000_000), "occupancy_sats": (1, MAX_MONEY),
               "price_floor": (1, MAX_QUOTE)}
     if type(data) is not dict or set(data) != set(fixed) | set(limits) | {"chain_id", "prefix_payees"}:
@@ -123,7 +124,9 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=T
         "weighted-prefix-payees": b"".join(prefix_payees), "weighted-reward-suffix-hash": bytes(32),
         "direct-prepaid-term": pack("<I", term_blocks), "direct-prepaid-grace": pack("<I", grace_blocks),
     }
+    renewal = term_blocks if deploy_digest else 10
     constants = {
+        "direct-renewal-credits": renewal,
         "direct-max-quote": MAX_QUOTE, "direct-max-total-weight": 17 * MAX_QUOTE,
         "direct-max-table-bytes": rows * 28,
     }
@@ -141,4 +144,4 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=T
         vocabulary=vocabulary,
     )
     return DirectFixedSource(domain, lease_code, auction.emit("direct-fixed-delivery", b""),
-                             tuple(prefix_payees), price_floor, rows, term_blocks, grace_blocks, bid_blocks, deploy_digest)
+                             tuple(prefix_payees), price_floor, rows, term_blocks, grace_blocks, bid_blocks, deploy_digest, renewal)

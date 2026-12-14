@@ -20,7 +20,7 @@ class Deployment(unittest.TestCase):
         changed = compile_profile(dict(profile, occupancy_sats=2001))
         self.assertNotEqual(fresh.domain, changed.domain)
         self.assertNotEqual(free_output(fresh), free_output(changed))
-        self.assertEqual(fresh.term_blocks, 52560)
+        self.assertEqual(fresh.term_blocks, 52500)
         self.assertEqual(legacy.term_blocks, 20)
         self.assertEqual(sha256(legacy.auction_code).hexdigest(), old["auction_lock_sha256"])
         self.assertEqual(sha256(legacy.lease_code).hexdigest(), old["lease_lock_sha256"])
@@ -28,7 +28,7 @@ class Deployment(unittest.TestCase):
 
     def test_invalid_policy(self):
         profile = load_deploy(CASES / "cases.deploy-v1.json")
-        for key, bad in (("deploy_version", 2), ("term_blocks", True), ("term_blocks", 100000001),
+        for key, bad in (("deploy_version", 2), ("term_blocks", True), ("term_blocks", 52501),
                          ("bid_blocks", 0), ("grace_blocks", -1), ("occupancy_sats", 0),
                          ("overlay_fee", 1), ("occupancy_weights", "auction"),
                          ("raise_denominator", 8), ("secondary_platform_bps", 1),

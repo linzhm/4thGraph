@@ -8,7 +8,7 @@ from struct import pack
 from ._origin import load_fourthgraph
 from .direct_fixed_bid import SIGHASH
 from .direct_fixed_delivery import MAX_RAW_BYTES, _lease_output
-from .direct_fixed_lease import MAX_CREDITS, OPERATIONS, RENEWAL_CREDITS, RENEWAL_PRICE, PreparedLease, prepare_lease
+from .direct_fixed_lease import MAX_CREDITS, OPERATIONS, RENEWAL_PRICE, PreparedLease, prepare_lease
 from .direct_fixed_source import RESERVE
 
 
@@ -88,7 +88,7 @@ class DirectLeaseWasm:
         manifest_policy = self.host.package["forth_inputs"].get("settlement_policy")
         expected_policy = {
             "paths": paths, "lease_amount": RESERVE, "renewal_price": RENEWAL_PRICE,
-            "renewal_credits": RENEWAL_CREDITS, "renewal_recipient": policy.prefix_payees[0].hex(),
+            "renewal_credits": policy.renewal_credits, "renewal_recipient": policy.prefix_payees[0].hex(),
             "max_credits": MAX_CREDITS, "max_raw_bytes": MAX_RAW_BYTES,
         }
         if manifest_policy != expected_policy or self.host.template != _lease_output(policy, bytes(84)).script:
