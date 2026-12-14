@@ -6,6 +6,26 @@ A Lease commits to a Zone root. A reader can check a record without trusting
 the server that sent it. That check answers a question about one name, record
 type and chain view. Peer authentication is a separate decision.
 
+## Each spend enforces a local transition
+
+Namespace has no single on-chain record of all names, offers or owners.
+Each consumed UTXO constrains its own spend. The two auction slots at
+indices 0 and 1 jointly constrain one BID or SETTLE. The next transaction
+must spend the resulting pair. The node enforces single consumption.
+A resolver can reconstruct history and the CLI can propose outputs, but
+neither grants authority to bypass the locks. Confirmation-relative
+deadlines require evidence beyond these local assertions.
+
+[Targeted pair replay](../reference/check_v11_pair.py) uses the archived
+6,400 sat OPEN directly. Both Scripts accept 6,800 and reject 6,799,
+redirected compensation or prefix payment, mixed slots and a stale winner.
+An intact old SETTLE passes its old locks. The fixture view rejects the
+already consumed slots. The fixed gate stays 114 after BID. SETTLE forces
+nLockTime 113 and nonfinal sequences, so ordinary height finality permits
+inclusion from block 114. BID requires zero locktime. Neither reads the
+last confirmation H or enforces a rolling H+3 upper bound or H+4 lower
+bound. No node or actual confirmation was used.
+
 ## Public paths and terminal rights
 
 [#378](https://github.com/linzhm/4thGraph/issues/378) describes the product.
