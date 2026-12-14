@@ -20,10 +20,13 @@ def _frame(event):
     return pack("<I", len(raw)) + raw
 
 
+def _seed(public, label, path, opening):
+    prefix = public[216:] + public[:204] + bytes([len(label)]) + label + pack("<H", len(path))
+    return prefix + b"".join(_frame(event) for event in path) + _frame(opening)
+
+
 def _witnesses(public, events, bids, step_size):
-    # The seed carries the approved policy, name path and actual opening.
-    seed = public[216:] + public[:204] + bytes([len(LABEL)]) + LABEL + pack("<H", 2)
-    seed += b"".join(_frame(events[name]) for name in ("path_m", "path_mo", "open"))
+    seed = _seed(public, LABEL, (events["path_m"], events["path_mo"]), events["open"])
     chunks = [bids[i:i + step_size] for i in range(0, len(bids), step_size)] or [[]]
     for index, chunk in enumerate(chunks):
         tail = pack("<H", len(chunk)) + b"".join(_frame(events[name]) for name in chunk)

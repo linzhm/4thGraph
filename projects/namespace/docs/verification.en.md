@@ -78,3 +78,62 @@ echo '{"command":"demo"}' | python3 python/namespace.py
 ```
 
 [Reward SRS sizing](reward-proof.md#plonk-capacity) · [STARK transport](stark-transfer.md)
+
+## Synthetic history input for #486
+
+Run the [fixture check](../reference/check_history_input.py) with Chain-gang 0.14.0 installed from Git commit `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. Omit `--wire` for a summary.
+
+```sh
+mkdir -p workspace
+PYTHONPATH=src:. python projects/namespace/reference/check_history_input.py --wire > workspace/lease-history.json
+```
+
+The new synthetic name is `ab`, with `ac` as an independent control on the same synthetic root. Both are alternative spends, never a shared chain. The root is a pinned test assumption. Chain-gang checks both character steps, OPEN and single-participant SETTLE for each name. Sponsor outputs compare a constant to one. No funds or wallet keys are needed. Supplied heights 119/120 with activation 2 define Script context only.
+
+The native #392 constructors agree on unsigned UPDATE, TRANSFER and RENEW bytes. The renewal adds ten credits and pays 2,000 sat. Reconstruction rejects an omitted payout. No owner spend is authorized. After SETTLE every head txid is provisional. Final witnesses change those txids and require regenerating all descendants.
+
+Each 100-byte test statement is the context hash, head outpoint and SHA-256d of the exact serialized head output. The context is SHA-256 of the NUL-terminated ASCII tag `4thgraph/namespace/history-input/test-v1`, policy domain, one-byte name length, canonical ASCII label, root and allocation outpoints, round ID, SETTLE outpoint, SHA-256d of SETTLE output zero and depth LE32, concatenated in order. Outpoints use wire txid and LE32 index zero. Depth 2 precedes renewal. Depth 3 models its successor. The checker pins the source, candidates and ordered statements separately.
+
+The standalone [binding Script](../forth/history-input.fth) has its own outpoints and locks. It authenticates the ForkID ALL preimage, reconstructs its own output from the pushed state and executing suffix, and checks the statement against a fixed context. Each of four probes rejects nine mismatches including a stale preimage for a different outpoint with the identical lock. This test lock supplies no authorization or proof security. Never fund it. The native Lease lock is unchanged. The full recursive Goldilocks verifier must check the history and its endpoint inside the actual Lease spend before the native operation, then the new head needs a successor proof. Missing-proof rejection, actual owner spends, node admission and inclusion remain open.
+
+### V8 source proof and unsigned Lease replay
+
+Use the original V8 proof tools from commit `e9f8a687` for the pinned image and the current checkout for the relation tests. Start with the wire export above and an [approved local V8 package](../resolver/docs/direct-fixed-provenance.md#build-the-proof-tools). Set `YNS_V8_PACKAGE` to its directory and `YNS_V8_HOST_SHA256` to the independently approved verifier digest (tested `2f0b423c03668f4cdbe801aa19a1199485bd704ad5bc9a5508b56ab9c2eff3ff`). Use a fresh directory for proof generation. Repeat just the last command to verify existing receipts.
+
+```sh
+set -eu
+export PYTHONPATH=src:.
+c=projects/namespace/reference/check_history_v8.py
+d=workspace/v8-history
+b="$YNS_V8_PACKAGE"
+h="$b/direct-namespace-fixed"
+g="$b/direct-namespace-fixed-guest"
+test "$("$h" image "$g")" = 89803af6b448c6d4b9ff745e994f05c4d6c9be51eab699957165da43907e043c
+python "$c" prepare "$d" --fixture workspace/lease-history.json
+for name in ab ac; do
+  "$h" check "$b/image-id.bin" "$d/${name}0.bin" "$d/open"
+  cmp "$d/open" "$d/${name}0.journal"
+  "$h" check-next "$b/image-id.bin" "$d/open" "$d/${name}1.bin" "$d/settle"
+  cmp "$d/settle" "$d/${name}1.journal"
+done
+"$h" check-next "$b/image-id.bin" "$d/ab0.journal" "$d/bids.bin" "$d/bids.journal"
+crate=projects/namespace/resolver/fourthgraph/lineage_snark/recursive_bid
+export YNS_HISTORY="$PWD/$d"
+cargo +1.94.1 test --offline --locked -j1 --manifest-path "$crate/Cargo.toml" --lib
+cargo +1.94.1 test --offline --locked -j1 --manifest-path "$crate/Cargo.toml" --test lease_lineage -- --ignored
+export RAYON_NUM_THREADS=4
+"$h" prove "$b/r0vm" "$g" "$d/ab0.bin" "$d/proved0"
+"$h" extend "$b/r0vm" "$g" "$d/proved0/confirmation.receipt" "$d/ab1.bin" "$d/proved1"
+python "$c" verify "$d" --fixture workspace/lease-history.json \
+  --host "$h" --host-sha256 "$YNS_V8_HOST_SHA256"
+```
+
+The first RISC Zero receipt covers the synthetic Path and OPEN. The second consumes the authenticated first journal and a SETTLE frame. The host reconstructs both 584-byte journals independently. Both names undergo native replay. Only the zero-BID `ab` branch is proved (two 224,394-byte receipts). The same receipt against `ac`, OPEN against SETTLE, and empty receipt input fail host checks. Root approval and offline source Script checks are external to the proof.
+
+The [V8 relation](../resolver/fourthgraph/lineage_snark/recursive_bid/src/direct_auction_source.rs) seals at SETTLE. Starting from the requested RENEW candidate, the resolver follows input zero back to that SETTLE, then reconstructs each unsigned transition and all four statements in order. A skipped TRANSFER, omitted payout and wrong final statement fail. Positions express fixture order only. This covers neither owner authorization nor branch freshness. The 100-byte statements are outside the V8 journals. Goldilocks still needs a SETTLE base relation, authenticated recursion over each finalized Lease predecessor, full proof verification inside the spending Script and a new proof after RENEW. No Node test.
+
+The [lineage relation](../resolver/fourthgraph/lineage_snark/recursive_bid/src/direct_namespace_fixed_delivery/lineage.rs) starts from the exact full SETTLE committed by V8. It carries the original delivery, checks input zero against the preceding outpoint and recomputes the txid and output hash, including the generation, code, reserve and Free commitment. The Rust test rebuilds all 100 bytes of each Python statement. The alternative branch spends the same OPEN through **two native BIDs** with reimbursement and payment outputs. Chain-gang checks through SETTLE. Rust follows both branches through three unsigned candidates. The competitive branch has native replay only. Never combine these alternative spends.
+
+Path consumes a one-use ordinal and fixes the entire output vector. At prefix `a`, repeating `b` fails and sibling `c` succeeds. OPEN consumes the allocated Free. BID rolls the ordered pair. SETTLE accepts one delivery and rejects two with fresh preimages. These checks assume an approved root and a single valid spend history. BEEF/BUMP alone cannot establish uniqueness. The native owner lock commits the complete operation-specific vector including the renewal payment. Two matching successors fail the Rust relation. This case still needs a signed owner Script test. Other outputs have their own roles under #392. No new change or reclaim rule is added.
+
+For integration, verify the authenticated history against the actual input-zero outpoint and serialized Lease output before the owner operation. Consume proof items before the existing `split-lease-context` depth check, reuse the same ALL preimage authenticated by `split-bind-lease`, and retain native checks. Only a finalized transaction supplies the next txid. The current guest does not call the new relation.
