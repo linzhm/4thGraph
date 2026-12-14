@@ -257,3 +257,25 @@ done
 ```
 
 Completing admission requires an authorized synthetic chain snapshot in the intended era with spendable prevouts for the two tested locks. A candidate built from those real synthetic prevouts must meet the unchanged fee policy. The existing parent and spend files remain fixtures for read-only input replay.
+
+### Optional running-sum Script layouts
+
+Use the same `--layout compact` on [package build and replay](../reference/running_sum_package.py). Each lock requires its own approved manifest. The default stays `original`. All layouts preserve the 73,008-byte packet, 73,013-byte unlock, transcript and 64 queries.
+
+[parents](../forth/compact.fth) takes the sibling first, swaps on a zero direction bit and pushes the internal hash tag byte 01 with OP_1. [arithmetic](../reference/compact_script.py) skips immediate modulo-p reductions inside sums and scalar products whose outputs are reduced again. This fixed graph has nonnegative dividends, including x+p−y for canonical x,y. Subtraction, equality and encoding still receive reduced limbs. The combined layout saves 14,904 bytes per parent and spend pair.
+
+Run the [comparison](../reference/check_compact.py) with both pinned proof fixtures and Chain-gang 0.14.0 at `a984c80ccdf40d7c33a3323725d22dec6f1c261f`. Create the separate CLI checkout once for explicit engine selection. For individual package replay pass `--replay-root workspace/replay`. The platform default pin stays unchanged.
+
+```sh
+git worktree add --detach workspace/replay fc9dd581d03807f046b4ed1a6a6da73430e2ce35
+PYTHONPATH=src:. python projects/goldilocks-stark-verifier/reference/check_compact.py workspace/running-sum workspace/replay
+```
+
+Each cell gives ordinary / wrap. Both builds of each package matched. Local Script and independent full-input replay accepted all eight matches and rejected all eight swaps. Main/alternate stack peaks were 63/0 items. CLI times include startup, one sample per match. No speedup is established. Node execution, admission and inclusion remain untested for these optimizations.
+
+| Layout | Lock B | Parent + spend B | Peak stack payload B | CLI ms |
+| --- | ---: | ---: | ---: | ---: |
+| original | 137,670 / 137,678 | 210,812 / 210,820 | 77,267 / 77,270 | 179.34 / 161.37 |
+| parents | 133,576 / 133,584 | 206,718 / 206,726 | 77,267 / 77,270 | 167.75 / 166.92 |
+| arithmetic | 126,860 / 126,868 | 200,002 / 200,010 | 77,387 / 77,393 | 171.60 / 176.57 |
+| compact | 122,766 / 122,774 | 195,908 / 195,916 | 77,387 / 77,393 | 176.15 / 177.03 |

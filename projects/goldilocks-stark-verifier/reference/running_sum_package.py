@@ -6,7 +6,11 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+from time import perf_counter
 from tempfile import TemporaryDirectory
+
+from compact_script import CompactParents, CompactScript, DeferredArithmetic
 
 from fourthgraph.bsv.artifacts import script_listing
 from fourthgraph.bsv.script import push
@@ -32,9 +36,12 @@ def describe(path):
     return {"file": path.name, "bytes": len(raw), "sha256": digest(raw)}
 
 
-def compile_lock(public):
-    source = PROJECT / "verifier.fth"
-    forth = Script(PROFILE, source).generate(public)
+LAYOUTS = {"original": Script, "parents": CompactParents, "arithmetic": DeferredArithmetic, "compact": CompactScript}
+
+
+def compile_lock(public, layout="original"):
+    source = PROJECT / ("verifier.fth" if layout == "original" else "forth/compact.fth")
+    forth = LAYOUTS[layout](PROFILE, source).generate(public)
     return ScriptBuilder(forth, source_path=source).emit("stark-lock")
 
 
@@ -51,8 +58,8 @@ def describe_template(public, lock):
     }
 
 
-def build(public, output, go):
-    lock = compile_lock(public)
+def build(public, output, go, *, layout="original"):
+    lock = compile_lock(public, layout)
     public_bytes = b"".join(map(PROFILE.encode, public))
     output = output.resolve()
     if output.exists():
@@ -126,7 +133,24 @@ def check_authorization(host, parent, candidate, packet):
         require(result["status"] == "InvalidWitnessEncoding", "WASM accepted an invalid authorization slot")
 
 
-def replay(manifest, approved_sha256, fixture):
+def replay_input(request, replay_root, *, matched):
+    if replay_root is None:
+        return validate_spend(request)
+    commit = "a984c80ccdf40d7c33a3323725d22dec6f1c261f"
+    start = perf_counter()
+    result = subprocess.run(
+        [sys.executable, "-m", "fourthgraph.cli", "validate-spend", "-", "--engine-commit", commit],
+        cwd=replay_root, env={**os.environ, "PYTHONPATH": "src:."},
+        input=json.dumps(request), text=True, capture_output=True, timeout=90)
+    elapsed = round(1000 * (perf_counter() - start), 2)
+    require(result.returncode == (0 if matched else 3), result.stderr or result.stdout[:600])
+    receipt = json.loads(result.stdout)
+    require(receipt["engine"]["commit"] == commit and receipt["engine"]["version"] == "0.14.0",
+            "unexpected Chain-gang build")
+    return {**receipt, "cli_ms": elapsed}
+
+
+def replay(manifest, approved_sha256, fixture, *, layout="original", replay_root=None):
     host = ProjectContract(manifest, approved_sha256)
     spec = host.package
     require(spec["profile"] == PACKAGE_PROFILE and spec["paths"] == PATHS and spec["parameters"] == [],
@@ -139,7 +163,9 @@ def replay(manifest, approved_sha256, fixture):
             "template descriptor does not bind the ordered public inputs and exact lock")
 
     lock = host.build_script_pubkey(PACKAGE_PROFILE + "@" + spec["template_version"], {})
-    require(lock == (fixture / "lock.bin").read_bytes() == compile_lock(public), "WASM lock differs from the proof fixture")
+    require(lock == compile_lock(public, layout), "WASM lock differs from the selected layout")
+    if layout == "original":
+        require(lock == (fixture / "lock.bin").read_bytes(), "WASM lock differs from the proof fixture")
     parent = Transaction((Input(b"\x01" * 32, 0),), (Output(2, lock),))
     require(host.recognize(parent, 0) == {"status": "Match", "parameters": public_bytes.hex()},
             "WASM did not recognize the fixture lock and its ordered public inputs")
@@ -157,10 +183,10 @@ def replay(manifest, approved_sha256, fixture):
     check_authorization(host, parent, candidate, packet)
     require(script_verdict(lock, unlock), "local Script rejected the assembled input")
     spend = candidate.with_script(0, unlock).serialize()
-    independent = validate_spend({
+    independent = replay_input({
         "schema": REQUEST_SCHEMA, "parents": [request["parent_hex"]], "transaction_hex": spend.hex(),
         "utxo_heights": [120], "spend_height": 121, "activation_height": 200,
-    })
+    }, replay_root, matched=True)
     require(independent["status"] == "accepted",
             f"chain-gang {independent['status']}: {independent.get('diagnostic', '')}")
 
@@ -187,10 +213,13 @@ def main():
     checker.add_argument("--manifest", type=Path, required=True)
     checker.add_argument("--approved-sha256", required=True)
     checker.add_argument("--fixture", type=Path, required=True)
+    checker.add_argument("--replay-root", type=Path, help="checkout with commit-selectable validate-spend")
+    for command in (builder, checker):
+        command.add_argument("--layout", choices=LAYOUTS, default="original")
     args = parser.parse_args()
     try:
-        result = (build(args.public, args.output, args.go) if args.command == "build"
-                  else replay(args.manifest, args.approved_sha256, args.fixture))
+        result = (build(args.public, args.output, args.go, layout=args.layout) if args.command == "build"
+                  else replay(args.manifest, args.approved_sha256, args.fixture, layout=args.layout, replay_root=args.replay_root))
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"running-sum package: {error}\n")
     print(json.dumps(result, indent=2))
