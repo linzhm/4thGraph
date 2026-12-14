@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PROJECT / "resolver" / p) for p in ("python", "fourthgraph/namespace")]
-from offline_auction import phase, inspect_entries, downstream_fixture
+from offline_auction import offer_effect, phase, inspect_entries, downstream_fixture
 from build_direct_fixed import build as build_auction
 from build_direct_fixed_lease import build as build_lease
 from build_zone_state import build as build_zone
@@ -146,9 +146,12 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
     old = lease_state(policy, lease.outputs[0])
     if cases:
         require(old.credits == policy.term_blocks, "compiled Lease term mismatch")
-        share, pending = divmod(cases["occupancy_sats"], 2)
+        term, charge = offer_effect("public_first", term=policy.term_blocks, fee=cases["occupancy_sats"],
+                                     valid=True, funded=cases["occupancy_sats"])
+        share, pending = divmod(charge, 2)
         extra["deployment"] = dict(profile_sha256=policy.deploy_digest.hex(), version=cases["deploy_version"],
                                    test_only=cases.get("test_only", False),
+                                   required_public_first=dict(blocks=term, occupancy_sats=charge),
                                    lease_credits=old.credits, assumed_expiry=h_settle + old.credits,
                                    assumed_grace_end=h_settle + old.credits + policy.grace_blocks,
                                    occupancy_preview={"root": share + pending, "m": share, "unassigned": 0},

@@ -28,8 +28,9 @@ def entry(policy, lease, live, *, public_key=None, floor=None, epoch=None, inclu
         raise ValueError("wrong listing owner")
     if type(floor) is not int or not policy.price_floor <= floor <= MAX_QUOTE:
         raise ValueError("unsupported fixture floor")
-    terms = dict(common, mode="holder", floor_sats=floor, blocks_at_listing=policy.term_blocks if policy.deploy_digest else 52_500,
-                 blocks_at_settle=0, retain_renewed_lease_if_unsold=True)
+    terms = dict(common, mode="holder", floor_sats=floor, blocks_at_listing=0,
+                 blocks_at_first_offer=policy.term_blocks if policy.deploy_digest else 52_500,
+                 blocks_at_settle=0, blocks_at_raise=0)
     raw = json.dumps(terms, sort_keys=True, separators=(",", ":")).encode()
     return dict(terms, intent_sha256=sha256(b"offline/mo.yes/listing/v1\0" + raw).hexdigest())
 
@@ -57,12 +58,13 @@ def inspect_entries(policy, holder, lease, live, sponsor, public_key, floor, fee
             or successor.credits != old.credits + policy.renewal_credits):
         raise ValueError("renewal lost the holder, Zone or term")
     # Required product outcomes only. The existing transfer preserves credits.
-    extended = epoch + old.credits + voluntary["blocks_at_listing"]
-    targets = dict(direct_transfer=extended, listing_locked=extended, sold=extended,
-                   unsold=extended, atomic_transfer_renewal_available=False)
+    expiry = epoch + old.credits
+    extended = expiry + voluntary["blocks_at_first_offer"]
+    targets = dict(direct_transfer=extended, listing=expiry, first_before_expiry=extended, sold=extended,
+                   no_offer=expiry, first_after_expiry=None, atomic_transfer_renewal_available=False)
     return dict(required_expiry=targets, public=public, holder=voluntary, renewal_fixture_credits=policy.renewal_credits,
                 renewed_credits=successor.credits, assumed_renewed_expiry=epoch + successor.credits,
-                invalid_entries_rejected=True, unsold_fixture_zone=successor.zone.hex(),
+                invalid_entries_rejected=True, ordinary_renewal_zone=successor.zone.hex(),
                 listing_fee_charged=False, atomic_lease_open_available=False)
 
 
@@ -133,3 +135,15 @@ def bid_series(policy, auction, opening, opener, fees, fresh):
                          first_settle=h + policy.bid_blocks + 1))
         parent, old, height = child, quote, h
     return rows
+
+def offer_effect(event, *, term, fee, valid, funded, old_expiry=None, height=None):
+    """Required deltas only. The caller supplies the classified transition."""
+    if event not in ("listing", "public_first", "holder_first", "raise", "settle"):
+        raise ValueError("unknown auction event")
+    if not valid or event in ("listing", "raise", "settle"):
+        return 0, 0
+    if funded < fee:
+        raise ValueError("missing first-offer occupancy payment")
+    if event == "holder_first" and (height is None or old_expiry is None or height >= old_expiry):
+        raise ValueError("unresolved first-offer expiry boundary")
+    return term, fee

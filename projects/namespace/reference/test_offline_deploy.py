@@ -61,3 +61,19 @@ class Deployment(unittest.TestCase):
             path.write_text('{"bid_blocks":4,' + json.dumps(profile)[1:])
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 load_deploy(path)
+
+    def test_first_offer(self):
+        from offline_auction import offer_effect
+
+        profile = load_deploy(CASES / "cases.deploy-v1.json")
+        args = dict(term=profile["term_blocks"], fee=profile["occupancy_sats"],
+                    valid=True, funded=2000, old_expiry=126, height=125)
+        for event in ("public_first", "holder_first"):
+            self.assertEqual(offer_effect(event, **dict(args, valid=False)), (0, 0))
+            with self.assertRaises(ValueError):
+                offer_effect(event, **dict(args, funded=1999))
+            for step in ("listing", event, "raise", "raise", "settle"):
+                self.assertEqual(offer_effect(step, **args), (52500, 2000) if step == event else (0, 0))
+        for h in (126, 127):
+            with self.assertRaises(ValueError):
+                offer_effect("holder_first", **dict(args, height=h))

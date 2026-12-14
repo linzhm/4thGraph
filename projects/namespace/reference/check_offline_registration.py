@@ -31,10 +31,10 @@ class RegistrationCLI(unittest.TestCase):
         self.assertEqual(report["issuance"]["compensation_sats"], 67200)
         self.assertFalse(report["issuance"]["cutoff_enforced"])
         self.assertTrue(entries["invalid_entries_rejected"])
-        self.assertEqual(entries["unsold_fixture_zone"], report["updated_zone"])
+        self.assertEqual(entries["ordinary_renewal_zone"], report["updated_zone"])
         self.assertEqual(entries["public"]["lease"], entries["holder"]["lease"])
         self.assertTrue(entries["public"]["renewal_allowed_until_open"])
-        self.assertEqual(entries["holder"]["blocks_at_listing"], 52500)
+        self.assertEqual(entries["holder"]["blocks_at_first_offer"], 52500)
         self.assertEqual(entries["holder"]["blocks_at_settle"], 0)
         for mode, price, raised in (("public", 67200, 71400), ("holder", 80000, 85000)):
             item = entries[mode]
@@ -56,7 +56,7 @@ class RegistrationCLI(unittest.TestCase):
         self.assertEqual((deploy["lease_credits"], deploy["assumed_expiry"]), (12, 126))
         self.assertEqual((entries["renewal_fixture_credits"], entries["renewed_credits"],
                           entries["assumed_renewed_expiry"]), (12, 24, 138))
-        self.assertEqual(entries["holder"]["blocks_at_listing"], 12)
+        self.assertEqual(entries["holder"]["blocks_at_first_offer"], 12)
         self.assertEqual(entries["holder"]["blocks_at_settle"], 0)
 
     def test_deploy(self):
@@ -72,8 +72,8 @@ class RegistrationCLI(unittest.TestCase):
         self.assertEqual(first["deployment"]["assumed_grace_end"], 56934)
         self.assertEqual(first["deployment"]["assumed_expiry"], 52614)
         entries = first["lease_entries"]
-        self.assertEqual(entries["required_expiry"], dict(direct_transfer=105114, listing_locked=105114,
-                         sold=105114, unsold=105114, atomic_transfer_renewal_available=False))
+        self.assertEqual(entries["required_expiry"], dict(direct_transfer=105114, listing=52614, first_before_expiry=105114,
+                         sold=105114, no_offer=52614, first_after_expiry=None, atomic_transfer_renewal_available=False))
         self.assertEqual(entries["renewal_fixture_credits"], 52500)
         self.assertEqual(entries["renewed_credits"], 105000)
         self.assertEqual(entries["assumed_renewed_expiry"], 105114)

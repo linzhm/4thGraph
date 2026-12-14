@@ -56,8 +56,8 @@ Two mutually exclusive **requests** reference the resulting same Lease.
 - Public OPEN needs expiry and the end of grace. The fixture assumes both.
   RENEW remains possible until OPEN confirms.
 - Holder OPEN needs explicit owner authorization of the floor, Lease outpoint
-  and 52,500-block renewal at formal listing. No sale leaves the renewed Lease
-  with the holder. Settlement adds no second term. The local intent digest
+  and first-offer terms. Listing only sets the minimum. No valid offer means
+  no extension or charge. Settlement adds no second term. The local intent digest
   records those terms for comparison only. Matching a public key is insufficient
   to authorize them. The separate WASM RENEW preview preserves owner and Zone.
   Without --deploy this historical preview still adds ten fixture credits.
@@ -77,7 +77,7 @@ SETTLE template does not carry the renewed term. Neither route is executable.
 
 加上参数后会实际构造首发加价、交付、解析与更新。公开到期拍卖和持有人自愿挂牌
 共用后续竞价构造。旧 Lease 直接开拍尚无合约分支，两种后续样例从隔离的首报价
-输出对起算。挂牌同时续 52,500 块、流拍保留续期、成交不再续费均为待授权条件。
+输出对起算。挂牌只设底价、首笔有效报价才续一期、成交不再续费均为待授权条件。
 没有把发行余款分给根的规则用于转让，也未假定卖家佣金。
 
 ## Versioned deployment rehearsal
@@ -120,7 +120,7 @@ chooses a matching absolute gate for its synthetic sequence only.
 
 The occupancy preview moves no funds. Existing renewal still has its own
 compiled 2,000 sat payment and 52,500-block increment in v1. Neither substitutes for
-occupancy distribution or an atomic 52,500-block listing renewal. The owner
+occupancy distribution or an atomic 52,500-block first-offer renewal. The owner
 intent remains unsigned. No extra term at SETTLE. Overlay resolution charges
 are outside this profile. Unknown fields, unsupported constants and duplicate
 JSON keys fail validation.
@@ -130,7 +130,7 @@ For targeted tests use the same uv prefix with
 
 部署演练复用原 cases JSON。显式传入新版配置才创建新的测试域和根，旧锁不热改。
 租期额度进入交付输出。宽限期与滚动截止仅按模拟高度检查。占用费仅作分账预览，
-不含 Overlay 解析费。挂牌续 52,500 块、流拍保留和成交不重复收费仍需真实授权分支。
+不含 Overlay 解析费。首笔有效报价同步续一期、无报价不收费和成交不重复收费仍需真实授权分支。
 
 ### Opt-in short test
 
@@ -144,7 +144,7 @@ At simulated delivery 114 the short Lease expires at 126. Ordinary RENEW
 adds 12 credits, moving expiry to 138. Separately, assume an active auction
 with last confirmation 122. A qualifying BID at 125 moves the last bid
 height to 128 and first delivery to 129, past old expiry 126. This example
-tests only the timing model. Listing locks old expiry plus one term even across this boundary.
+tests only the timing model. The first valid offer here predates expiry. Later bids leave its extension intact.
 
 Run the two focused checks with the same environment and uv prefix above
 `python -m unittest -v test_offline_deploy.Deployment.test_short_isolation check_offline_registration.RegistrationCLI.test_short_deploy`.
@@ -158,7 +158,7 @@ the previous unsigned pair and successor table, plus distinct synthetic
 funding. The CLI emits every round under `series`. Each step checks the
 decoded quote, table size, previous quote compensation, distribution of
 the full difference and a 5,000 sat fixture miner fee. No occupancy fee
-is charged on BID. Bytes count serialized unsigned candidates only.
+is charged on subsequent raises. Bytes count serialized unsigned candidates only.
 
 The regular deployment defaults to 4,320 grace blocks (about 30 days),
 67,200 sat public opening, and old + ceil(old / 16) minimum next quote.
@@ -169,9 +169,15 @@ source bound. Minimum BID 398 reaches 2,024,566,095,173,673 sat and BID
 acceptance or resources beyond the measured run.
 
 Every ownership change requires one extension. Direct transfer must
-atomically extend old expiry by 52,500 blocks. Voluntary listing locks
-that same extension at listing. Both sale and no sale preserve it, with
-no re-anchoring to delivery or second payment. Only the explicit short
+atomically extend old expiry by 52,500 blocks. Listing sets only the reserve. The first
+valid public OPEN offer or first valid holder-sale BID must fund one term
+and its occupancy fee atomically. Invalid or underfunded offers cannot
+advance. Without an offer neither fee nor extension applies. For a holder
+offer before expiry, extend old expiry once. At or after expiry the anchor
+remains unresolved. Subsequent raises and SETTLE add nothing. The offline
+offer_effect check assumes a classified event and hypothetical funding.
+It cannot authenticate the first offer or enforce payment. The public
+delivery expiry shown above remains the existing fixture calculation. Only the explicit short
 fixture substitutes 12. The CLI reports required_expiry separately from
 ordinary RENEW. Existing TRANSFER preserves credits and cannot enforce
 this combined action. Atomic listing, seller net floor and continuity of
