@@ -10,6 +10,8 @@ Namespace 不在链上维护一张汇总所有名称、报价和持有人的全�
 
 [竞价对定向复验](../reference/check_v11_pair.py) 直接读取 6,400 sat 的归档 OPEN。两份 Script 都接受 6,800，拒绝 6,799、改付补偿或前缀分润、新旧槽混用和向旧赢家交割。完整旧 SETTLE 单独验旧锁仍通过，夹具视图拒绝已消费的槽。BID 后门槛仍为 114。SETTLE 强制 nLockTime 113 和非最终序列，按区块高度最终性最早可在 114 块收录。BID 要求零锁时。两者均未读取最近确认高度 H，无法强制随 H 滚动的 H+3 上界或 H+4 下界。未运行节点或核验实际确认。
 
+按 BSV Node v1.2.3 的 validation.cpp 第 208–226 行 IsFinalTx，区块高度锁要求 nLockTime < nBlockHeight，全 final 输入可跳过锁。若上一笔有效报价已认证在 H 确认，最早 H+4 交割需锁时 H+3 且至少一个输入非 final。示例 H=110 仅解释固定 113，未认证。输出断言不读取块高，锁时无法限制 BID 最晚收录块。
+
 ## 从部署根到终止域名
 
 [#378](https://github.com/linzhm/4thGraph/issues/378) 描述业务规则，[#486](https://github.com/linzhm/4thGraph/issues/486) 讨论独立来源验证。下文分开说明目标与本地实验。公开部署还需通过 [#433](https://github.com/linzhm/4thGraph/issues/433)。
@@ -85,7 +87,9 @@ Namespace 不在链上维护一张汇总所有名称、报价和持有人的全�
 3. NFT 动作 09 必须强制一次证明验证。两份分润各自核对同一有序输入集合和全部输出，原样续出唯一 NFT 并付款给持有人。普通转让不能进入此路径。换根、名字、轮次、出点、受益人及复制锁按所涉层分别测。当前同锁假 NFT 仍能通过局部 Script。
 4. claim-proof compare 成功只表示对照完成。claim-proof verify 当前返回 native_verifier_unavailable 和退出码 3。缺能力、输入无效和验证通过必须分开。无数据的大小、出证耗时、峰值内存和节点政策保留未知。
 
-**BASE 留档。** [check_base_air.py](../reference/check_base_air.py) 使用 Plonky3 0.5.3 调试求值，前八笔共 508,048 字节。固定布局约束覆盖字符槽、掩码、竞价双出点、赢家和单一交割输出，九个变更反例被拒。更改解锁见证并沿用旧哈希列仍可通过。交易哈希和状态摘要来自宿主，尚缺域内哈希绑定、完整字节范围及授权约束。未出证，未据此批准任何路线。
+**BASE 留档。** [离线求值](../reference/check_base_air.py) 的 Plonky3 0.5.3 [BoundBase](../reference/base-air/src/sha.rs) 与固定布局解析器共享八笔交易的 508,048 字节变量。逐字节约束填充、布尔位、消息扩展、轮运算与进位，绑定八个双 SHA-256 txid 和最终 15,232 字节序列化 TxOut 的单 SHA-256。原九个结构反例在解析层被拒。改 SETTLE 签名前像的 hashPrevouts 沿用旧 txid，或改输出重算 txid 但沿用旧状态摘要，单独解析均通过，组合约束均拒绝。该历史无 BID，与竞价测试分开。
+
+8,192 个压缩块展开为单行 56,934,832 列，仅供调试。尚缺完整脚本执行、授权及资金来源约束，也没有出证。目标是 BASE 认证交割，STEP 仅接上个认证终点和本次授权交易，原生 CLAIM 在域名 NFT 输入终验一次，解锁所选匹配分润并原样续出 NFT。保持 191 字节声明，不逐步重带前缀树。
 
 ## Namespace 应用入口（#378）
 

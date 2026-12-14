@@ -26,6 +26,8 @@ inclusion from block 114. BID requires zero locktime. Neither reads the
 last confirmation H or enforces a rolling H+3 upper bound or H+4 lower
 bound. No node or actual confirmation was used.
 
+BSV Node v1.2.3 IsFinalTx (validation.cpp lines 208–226) uses nLockTime < nBlockHeight for height locks. All-final inputs bypass the lock. Given authenticated bid confirmation H, earliest H+4 settlement requires locktime H+3 and at least one nonfinal input. H=110 only illustrates the fixed 113 and is unauthenticated. Output assertions do not read block height. Locktime cannot cap BID inclusion.
+
 ## Public paths and terminal rights
 
 [#378](https://github.com/linzhm/4thGraph/issues/378) describes the product.
@@ -215,7 +217,9 @@ The [issue](https://github.com/linzhm/4thGraph/issues/486) defines handoffs for 
 3. NFT intent 09 must require one successful proof check. Each share independently binds the same ordered inputs and complete outputs, one unchanged NFT and payment to the holder. Exclude ordinary transfers. Test substitutions of root, name, round, outpoint, beneficiary and copied lock at the relevant layers. The copied NFT still passes the current local Scripts.
 4. Successful claim-proof compare means comparison completed. claim-proof verify currently reports native_verifier_unavailable and exits 3. Distinguish unavailable, invalid input and verified. Keep unmeasured sizes, prover time, peak memory and node policy unknown.
 
-**BASE evidence.** [check_base_air.py](../reference/check_base_air.py) evaluates the eight rows (508,048 bytes) with Plonky3 0.5.3 debug constraints. Fixed layout covers character slots, masks, both auction outpoints, winner and one settlement output. Nine mutations fail. Changing witness bytes while retaining old hash columns still passes. Host-supplied transaction and state hashes need in-field binding, complete byte ranges and authorization constraints. No proof or route approval follows from this run.
+**BASE evidence.** [Offline evaluation](../reference/check_base_air.py) uses Plonky3 0.5.3 [BoundBase](../reference/base-air/src/sha.rs). The fixed parser and SHA constraints share 508,048 raw byte variables. Byte decomposition, padding, Boolean bits, schedule, rounds and carries bind eight double-SHA256 txids and the single SHA256 of the final 15,232-byte serialized TxOut. Nine structural mutations fail at the parser. Changing hashPrevouts in the SETTLE signing preimage while retaining the txid, or changing the output and refreshing only the txid, passes parsing alone and fails the combined constraints. This zero-BID history is separate from the auction test.
+
+The 8,192 compression blocks occupy one debug row of 56,934,832 columns. Full Script execution, authorization and funding provenance remain incomplete. No proof was produced. The target keeps the 191-byte statement. BASE authenticates settlement. STEP consumes only the last authenticated endpoint and this authorized transaction. Native CLAIM verifies once at the domain NFT input, unlocks selected matching shares and recreates the NFT unchanged. Steps need no repeated prefix tree.
 
 ## Namespace application entry (#378)
 

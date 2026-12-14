@@ -1,5 +1,5 @@
-//! Fixed-layout debug AIR. Raw txids and state digest are host columns.
-//! Do not prove this projection as if those columns were SHA constraints.
+//! v11 fixed-layout debug AIR. BoundBase binds the parser to raw SHA inputs.
+mod sha;
 use p3_air::{Air, AirBuilder, BaseAir, DebugConstraintBuilder, WindowAccess};
 use p3_field::PrimeCharacteristicRing;
 use p3_goldilocks::Goldilocks as F;
@@ -183,7 +183,7 @@ impl<AB: AirBuilder> Air<AB> for BaseEdges {
     }
 }
 
-fn failures(raw: &[u8], public: &[u8], rehash: bool) -> usize {
+fn failures(raw: &[u8], public: &[u8], rehash: bool, bind: bool) -> usize {
     let mut trace = raw.to_vec();
     let mut data = raw;
     for n in LENGTHS {
@@ -195,9 +195,14 @@ fn failures(raw: &[u8], public: &[u8], rehash: bool) -> usize {
     if !rehash {
         let begin = raw.len() + 7 * 32;
         trace[begin..begin + 32].copy_from_slice(&public[115..147]);
+        trace[begin + 32..].copy_from_slice(&public[151..183]);
     }
     let fields = |v: &[u8]| v.iter().copied().map(F::from_u8).collect::<Vec<_>>();
-    let row = fields(&trace);
+    let mut row = fields(&trace);
+    if bind {
+        sha::extend(&mut row, raw);
+        assert_eq!(row.len(), sha::BoundBase.width());
+    }
     let inputs = fields(public);
     let view = RowMajorMatrixView::new_row(&row);
     let empty = RowMajorMatrixView::new(&[], 0);
@@ -210,7 +215,11 @@ fn failures(raw: &[u8], public: &[u8], rehash: bool) -> usize {
         F::ONE,
         F::ZERO,
     );
-    BaseEdges.eval(&mut builder);
+    if bind {
+        sha::BoundBase.eval(&mut builder);
+    } else {
+        BaseEdges.eval(&mut builder);
+    }
     builder.failures().len()
 }
 
@@ -222,13 +231,13 @@ fn main() {
         .read_to_end(&mut raw)
         .unwrap();
     assert_eq!(raw.len(), size);
-    let n = failures(&raw, CHECKPOINT, true);
+    let n = failures(&raw, CHECKPOINT, true, true);
     assert_eq!(n, 0, "archived projection");
     println!("Plonky3 debug AIR accepted {size} bytes, 191 public field elements");
     let last = size - LENGTHS[7];
     let mut wrong = *CHECKPOINT;
     wrong[147] = 1;
-    assert!(failures(&raw, &wrong, true) > 0);
+    assert!(failures(&raw, &wrong, true, false) > 0);
     for (label, at) in [
         ("first parent slot", LENGTHS[0] + 37),
         ("m mask", LENGTHS[0] + 2232 + 11 + 1 + 12),
@@ -246,14 +255,28 @@ fn main() {
             .copy_from_slice(&Sha256.hash_iter(Sha256.hash_iter(raw[last..].iter().copied())));
         changed[151..183]
             .copy_from_slice(&Sha256.hash_iter(raw[last + 131381..size - 4].iter().copied()));
-        let bad = failures(&raw, &changed, true);
+        let bad = failures(&raw, &changed, true, false);
         assert!(bad > 0, "{label}");
         println!("rejected {label}: {bad}");
         raw[at] ^= 1;
     }
-    // A changed witness with a stale digest exposes exactly the missing SHA boundary.
-    raw[last + 46] ^= 1;
-    assert!(failures(&raw, CHECKPOINT, true) > 0);
-    assert_eq!(failures(&raw, CHECKPOINT, false), 0);
-    println!("negative scope control: unchecked txid column cannot authenticate witness bytes");
+    // Keep the old public txid, rebuild all SHA advice for the changed unlocking bytes.
+    // PUSHDATA4 of the ForkID preimage, flip hashPrevouts after nVersion.
+    assert_eq!(&raw[last + 84..last + 93], &[0x4e, 43, 0, 1, 0, 2, 0, 0, 0]);
+    raw[last + 93] ^= 1;
+    assert!(failures(&raw, CHECKPOINT, true, false) > 0);
+    assert_eq!(failures(&raw, CHECKPOINT, false, false), 0);
+    let stale = failures(&raw, CHECKPOINT, false, true);
+    assert!(stale > 0);
+    println!("stale txid: parser alone accepts, SHA-bound AIR rejects ({stale} failures)");
+    raw[last + 93] ^= 1;
+    // Rebind the transaction ID but leave the serialized output digest stale.
+    raw[size - 5] ^= 1;
+    let mut endpoint = *CHECKPOINT;
+    endpoint[115..147]
+        .copy_from_slice(&Sha256.hash_iter(Sha256.hash_iter(raw[last..].iter().copied())));
+    assert_eq!(failures(&raw, &endpoint, false, false), 0);
+    let state = failures(&raw, &endpoint, false, true);
+    assert!(state > 0);
+    println!("stale TxOut digest with fresh txid rejected ({state} failures)");
 }
