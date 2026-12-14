@@ -15,9 +15,9 @@ TARGET = "money"
 CHILD = "moneygod"
 
 
-def rules():
+def rules(*, batch=False):
     return deployment(load_deploy(BASE/"cases.named-five-v10.json"),
-                      compile_profile(load_deploy(BASE/"cases.raises-five-v9.json")))
+                      compile_profile(load_deploy(BASE/"cases.raises-five-v9.json")), batch=batch)
 
 
 def read_history(file):
@@ -41,7 +41,7 @@ def parse_history(data):
     return rows
 
 
-def verify_lineage(claim, rows, policies, path):
+def verify_lineage(claim, rows, policies, path, *, batch=False):
     """Independently derive the actual inputs from host-selected compiled fixture rules.
 
     One straight Path and no intervening auction BID. Only OPEN, SETTLE and
@@ -81,7 +81,7 @@ def verify_lineage(claim, rows, policies, path):
     if initial is None or sale is None or any(heads.get(k, (None,))[0] != "lease" for k in (TARGET, CHILD)):
         raise ValueError("incomplete terminal histories")
     lease = heads[TARGET][1]
-    if len(claim.inputs) != 3 or claim.inputs[0].outpoint() != tx.Input(lease.txid_wire(), 0).outpoint():
+    if len(claim.inputs) != (4 if batch else 3) or claim.inputs[0].outpoint() != tx.Input(lease.txid_wire(), 0).outpoint():
         raise ValueError("CLAIM Lease input differs from derived head")
     if claim.inputs[1].outpoint() != tx.Input(sale.txid_wire(), 7).outpoint():
         raise ValueError("CLAIM share input differs from derived OPEN")

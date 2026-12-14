@@ -99,7 +99,7 @@ def validate_deploy(data):
     return data
 
 
-def compile_profile(profile, *, terminal=None):
+def compile_profile(profile, *, terminal=None, batch=False, share_target=b"money."):
     options = {}
     if "deploy_version" in profile:
         validate_deploy(profile)
@@ -112,17 +112,23 @@ def compile_profile(profile, *, terminal=None):
     if profile.get("deploy_version") == 10:
         if terminal not in (None, b"money.", b"moneygod."):
             raise ValueError("unsupported named fixture")
+        if share_target != b"money." and not (batch and share_target == b"moneygod."):
+            raise ValueError("unsupported share target")
+        options["share_target"] = share_target
+        options["batch"] = batch
         options["terminal"] = terminal or b"money."
-        if terminal == b"moneygod.":
-            options["beneficiary"] = compile_profile(profile).lease_code
-    elif terminal is not None:
+
+    elif terminal is not None or batch:
         raise ValueError("named terminal requires v10")
-    return compile_source(bytes.fromhex(profile["chain_id"]), tuple(map(bytes.fromhex, profile["prefix_payees"])),
-                          price_floor=profile["price_floor"], **options)
+    args = bytes.fromhex(profile["chain_id"]), tuple(map(bytes.fromhex, profile["prefix_payees"]))
+    options["price_floor"] = profile["price_floor"]
+    if terminal == b"moneygod.":
+        options["beneficiary"] = compile_source(*args, **(options | {"terminal": share_target})).lease_code
+    return compile_source(*args, **options)
 
 
 def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=TERM_FIXTURE,
-                   grace_blocks=0, bid_blocks=3, deploy_digest=b"", five=False, variable_open=False, buyout=False, mixed=False, market=False, transfer_occupancy=0, raises=False, terminal=None, beneficiary=None):
+                   grace_blocks=0, bid_blocks=3, deploy_digest=b"", five=False, variable_open=False, buyout=False, mixed=False, market=False, transfer_occupancy=0, raises=False, terminal=None, beneficiary=None, batch=False, share_target=b"money."):
     """Build a public fixed-gate experiment for one explicit fixture profile.
 
     The 20-block lease is a test fixture. The fixed gate is an absolute
@@ -138,6 +144,8 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=T
     domain = sha256(b"YNS/mobile-direct-fixed-delivery/v1\0" + chain_id + GENERATOR
                     + pack("<IQII", WINDOW_DOMAIN, price_floor, term_blocks, grace_blocks)
                     + b"".join(prefix_payees) + deploy_digest).digest()
+    if batch:
+        domain = sha256(b"isolated-two-share-v11" + domain).digest()
     bindings = {
         "exit-free-state": FREE_STATE, "exit-domain": domain,
         "exit-price-floor": pack("<Q", price_floor), "credential-amount": pack("<Q", RESERVE),
@@ -171,7 +179,7 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=T
     if raises:
         lease_source, lease_word = SOURCE.parent / "raises-nine.fth", "lease-raises-v9"
     if terminal:
-        lease_source, lease_word = SOURCE.parent / "named-ten.fth", "named-lease"
+        lease_source, lease_word = SOURCE.parent / ("batch-eleven.fth" if batch else "named-ten.fth"), "named-lease"
         vocabulary["terminal-id"] = builder.build_word("", "bytes", lambda: domain + terminal)
     lease = builder.ScriptBuilder.from_file(lease_source,
                                            bindings=bindings, vocabulary=vocabulary)
@@ -190,14 +198,14 @@ def compile_source(chain_id, prefix_payees, *, price_floor=67_200, term_blocks=T
         size = 143 + len(beneficiary)
         header = pack("<Q", RESERVE) + tx.compact(size-11) + b"\x4c\x81\x03"
         claim_words = vocabulary | {
-            "terminal-id": builder.build_word("", "bytes", lambda: domain + b"money."),
+            "terminal-id": builder.build_word("", "bytes", lambda: domain + share_target),
             "named-code-hash": builder.build_word("", "bytes", lambda: sha256(beneficiary).digest()),
             "named-output-size": builder.build_word("", "cell", lambda: size),
             "named-header": builder.build_word("", "bytes", lambda: header),
         }
-        share = builder.ScriptBuilder.from_file(SOURCE.parent / "claim-ten.fth",
+        share = builder.ScriptBuilder.from_file(SOURCE.parent / ("batch-share-eleven.fth" if batch else "claim-ten.fth"),
                                                bindings=bindings, vocabulary=claim_words)
-        locked_share = share.emit("claim-share", b"")
+        locked_share = share.emit("batch-share" if batch else "claim-share", b"")
         vocabulary["locked-share"] = builder.build_word("", "bytes", lambda: tx.Output(100, locked_share).serialize())
         source, word = SOURCE.parent / "share-open-ten.fth", "share-auction"
     auction = builder.ScriptBuilder.from_file(

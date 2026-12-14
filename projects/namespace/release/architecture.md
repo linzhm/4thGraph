@@ -144,6 +144,37 @@ solution still needs that relation and an in-lock verifier comparing its
 authenticated public fields against the actual Lease input, state and
 target identity. No host report serves as such a proof.
 
+### Two selected shares and one Lease (#486, isolated)
+
+Run `python reference/check_batch_claim.py` in the v10 fixture environment.
+The separate compiler domain changes the root and all descendant IDs. It
+reuses the 14-step relation and statement schema. Old locks cannot opt in.
+One 100 sat share comes from a 6,400 sat OPEN at index 7. A distinct
+synthetic deposit funds the same 100 sat lock at index 0. Only the former
+has an auction origin. The sponsor covers the 5,000 sat fixture fee.
+
+[Each share](../forth/batch-share-eleven.fth) authenticates ForkID ALL,
+hashes the serialized Lease parent to derive input 0, checks its exact
+vout-0 framing and named code hash, and locates itself in slots 1 or 2.
+Both reconstruct hashPrevouts from Lease, A, B and sponsor in order.
+Each independently checks hashOutputs over the unchanged Lease and exactly
+200 sat to its owner's P2PKH. [Lease intent 09](../forth/batch-eleven.fth)
+binds the same hashes and owner authorization. Other Lease intents must
+commit to just two inputs. Neither a change output nor a marker can attest
+to another input's witness. No change is permitted here. The fixed pair
+covers selected inputs only. Arbitrary amounts, counts, wallet funding
+layouts and discovery of all outstanding shares are outside this test.
+
+The intended single verification point is intent 09 before success. Pin the
+approved root independently of the claimant and verify the continuation
+statement against the authenticated current outpoint, serialized state,
+identity and terms. Require every eligible share to pin that verifier-bearing
+code. Per-share proofs repeat verification. A marker alone gives no evidence
+of execution. This prototype repeats the Lease parent bytes per share and
+runs one host replay for the valid batch. Copied locks pass all three local
+Scripts and fail replay. No native proof check, expiry or UTXO view exists
+here. A subsequent claim also needs a proven CLAIM continuation edge.
+
 ## CLI, evidence and time
 
 The [offline CLI](../docs/offline-registration.md) exposes path-init,

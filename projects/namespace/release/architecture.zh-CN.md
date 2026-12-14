@@ -51,6 +51,14 @@ Lease 承诺 Zone 根。即使不信任发送记录的服务，读取方也能�
 
 已有 [YNSDIR08](../resolver/fourthgraph/lineage_snark/recursive_bid/src/direct_namespace_fixed_delivery.rs) 使用另一套固定交付策略，20 个区块额度，首次 SETTLE 后封存。它没有 v10 具名路径和转让后继关系。最小缺口是该关系的可验证延续，以及在分润锁中把经验证的公开输入同实际 Lease 输入、对应状态和目标身份相等绑定。当前未接入压缩证明，不能用宿主重放结果替代合约验证。
 
+### 一个 Lease 批量领取两份指定分润（#486 隔离验证）
+
+在 v10 夹具环境运行 `python reference/check_batch_claim.py`。独立编译域改变根和后继 ID，复用 14 笔关系和声明结构，旧锁保持原样。第一份来自 6,400 sat OPEN 的输出 7，第二份由独立合成交易在输出 0 向同锁注入 100 sat。只有第一份有拍卖来源。赞助输入承担夹具的 5,000 sat 费用。
+
+[每份分润锁](../forth/batch-share-eleven.fth) 认证 ForkID ALL，哈希完整 Lease 父交易得到输入 0 出点，校验第 0 输出结构及具名代码哈希，并确认自己位于输入 1 或 2。每份按 Lease、A、B、赞助的顺序重建 hashPrevouts，独立核对 hashOutputs 恰好覆盖原样 Lease 与付给当前持有人的 200 sat P2PKH。[Lease 动作 09](../forth/batch-eleven.fth) 绑定相同承诺并验持有人授权。其他 Lease 动作只允许两输入。本例不允许找零。Script 不能读取其他输入的解锁见证，独立标记或找零本身无法证明验真已执行。全量仅指本笔选择的两份，未覆盖任意金额、数量、钱包输入格式或全链发现。
+
+计划只在动作 09 成功前验一次合法延续证明。须独立固定获准根，将公开声明与认证的当前出点、完整状态、身份和期限逐项绑定，并让所有分润锁固定含该验证器的代码。逐份验真会重复计算。当前每份仍重复携带 Lease 父交易，正例只在宿主回放一次。同锁假 NFT 通过三个局部 Script，回放拒绝。尚无原生证明、到期或未花费检查。连续领取还需让证明关系支持 CLAIM 后继。
+
 ## CLI、证据与链上时序
 
 `offline_registration.py` 提供 path-init、path-expand、path-query、path-open、挂牌与成交、transfer、inspect-lease 和 claim 等隔离入口。不同版本支持的动作不同。[复跑命令](../docs/offline-registration.md) 标明各入口边界。读名只需锁本身。BEEF 可携带交易与已有证据，无证明的传输包只提供交易字节。收录验证仍要独立选择同链区块头和交易树形状。确认收录、从根到指定出点的合法来源、当前可花费性和期限分别核对。缺少任何必要证据时返回未知，不得将旧收据或 Overlay 答复当作证明。

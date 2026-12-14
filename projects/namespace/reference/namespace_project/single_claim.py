@@ -18,8 +18,8 @@ def identity(output):
     return raw[133:165], raw[165:end], raw[3:35]
 
 
-def deployment(profile, legacy):
-    policies = {n: compile_profile(profile, terminal=n.encode()+b".") for n in ("money", "moneygod")}
+def deployment(profile, legacy, *, batch=False):
+    policies = {n: compile_profile(profile, terminal=n.encode()+b".", batch=batch) for n in ("money", "moneygod")}
     path = compile_path(free_output(legacy), five=True,
                         named={n: free_output(p) for n, p in policies.items()})
     return policies, path
