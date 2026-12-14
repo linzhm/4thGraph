@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from hashlib import sha256
 from struct import pack
 
-from .direct_fixed_bid import SIGHASH, _pair_state, artifacts, payments, script, tx
+from .direct_fixed_bid import GATED_PARENT_BYTES, SIGHASH, _pair_state, artifacts, payments, script, tx
 from .direct_fixed_source import DirectFixedSource, FREE_STATE, RESERVE, SETTLEMENT_SEQUENCE, TERM_FIXTURE
 
 MAX_RAW_BYTES = 2_000_000
+GATED_OPEN_PARENT_BYTES = GATED_PARENT_BYTES
 
 
 def free_output(policy):
@@ -59,9 +60,9 @@ def _funding_output(funding, funding_vout):
     return sponsor
 
 
-def _previous_transactions(previous_raw, funding_raw, funding_vout):
-    if any(type(raw) is not bytes or not 0 < len(raw) <= MAX_RAW_BYTES
-           for raw in (previous_raw, funding_raw)):
+def _previous_transactions(previous_raw, funding_raw, funding_vout, *, previous_limit=MAX_RAW_BYTES):
+    if (type(previous_raw) is not bytes or not 0 < len(previous_raw) <= previous_limit
+            or type(funding_raw) is not bytes or not 0 < len(funding_raw) <= MAX_RAW_BYTES):
         raise ValueError("bounded actual previous and funding transaction bytes are required")
     previous, funding = tx.Transaction.parse(previous_raw), tx.Transaction.parse(funding_raw)
     return previous, funding, _funding_output(funding, funding_vout)
@@ -90,12 +91,14 @@ def _prepare(policy, candidate, previous, funding, sponsor, payloads, fee_sats):
 
 
 def prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, *, bidder, zone,
-                 gate_height, min_fee_sats, max_fee_sats):
+                 gate_height, min_fee_sats, max_fee_sats, gated_v8=False):
     """Prepare fixed-floor OPEN with an absolute gate and exact no-change outputs.
 
     Caller approves the policy, actual namespace lineage, spendability,
     payee eligibility and fee. The gate is an absolute height.
     """
+    if type(gated_v8) is not bool:
+        raise ValueError("expected boolean gated V8 comparison flag")
     free = free_output(policy)
     if type(bidder) is not bytes or len(bidder) != 20 or type(zone) is not bytes or len(zone) != 32:
         raise ValueError("expected bidder HASH160 and 32-byte Zone root")
@@ -103,7 +106,9 @@ def prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, *, bidd
         raise ValueError("expected an absolute block-height gate")
     if type(free_vout) is not int or free_vout != 0:
         raise ValueError("this compiled Free policy requires output index zero")
-    previous, funding, sponsor = _previous_transactions(free_raw, funding_raw, funding_vout)
+    previous, funding, sponsor = _previous_transactions(
+        free_raw, funding_raw, funding_vout,
+        previous_limit=GATED_OPEN_PARENT_BYTES if gated_v8 else MAX_RAW_BYTES)
     if not previous.outputs or previous.outputs[0] != free:
         raise ValueError("actual Free output differs from approved policy")
     protocol_input = tx.Input(previous.txid_wire(), free_vout)
@@ -130,14 +135,18 @@ def prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, *, bidd
     return PreparedOpen(*_prepare(policy, candidate, previous, funding, sponsor, (payload,), fee), table)
 
 
-def prepare_settle(policy, previous_raw, funding_raw, funding_vout, *, min_fee_sats, max_fee_sats):
+def prepare_settle(policy, previous_raw, funding_raw, funding_vout, *, min_fee_sats, max_fee_sats, gated_v8=False):
     """Prepare delivery of a single Lease from the actual pair's round, leader and Zone.
 
     The selected chain view must independently establish ancestry, maturity
     and unspentness. A participant table is needed for BID, not delivery.
     The nonfinal protocol sequences activate the pair's absolute height lock.
     """
-    previous, funding, sponsor = _previous_transactions(previous_raw, funding_raw, funding_vout)
+    if type(gated_v8) is not bool:
+        raise ValueError("expected boolean gated V8 comparison flag")
+    previous, funding, sponsor = _previous_transactions(
+        previous_raw, funding_raw, funding_vout,
+        previous_limit=GATED_PARENT_BYTES if gated_v8 else MAX_RAW_BYTES)
     state, _, gate_height = _pair_state(previous, policy)
     previous_id = previous.txid_wire()
     funding_id = funding.txid_wire()

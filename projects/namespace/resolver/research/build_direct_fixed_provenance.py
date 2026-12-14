@@ -49,7 +49,7 @@ def _sources():
     return {str(path.relative_to(CRATE)): _digest(path) for path in files}
 
 
-def build(output, guest_archive, engine_archive, *, jobs, with_wrapper, expected_image):
+def build(output, guest_archive, engine_archive, *, jobs, with_wrapper, expected_image, gated_v8=False):
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
         raise ValueError("these pinned V8 tool archives require Apple Silicon macOS")
     output = output.resolve()
@@ -75,7 +75,8 @@ def build(output, guest_archive, engine_archive, *, jobs, with_wrapper, expected
 
         native_target, guest_target = work / "native-target", work / "guest-target"
         host, guest_bin = "direct-namespace-fixed", "direct-namespace-fixed-guest"
-        _build(native_target, env, jobs, "--bin", host)
+        flags = ("--features", "gated-v8") if gated_v8 else ()
+        _build(native_target, env, jobs, *flags, "--bin", host)
         copy2(native_target / "debug" / host, package / host)
         if with_wrapper:
             _build(native_target, {**env, "RISC0_SKIP_BUILD_KERNELS": "1"}, jobs,
@@ -83,7 +84,7 @@ def build(output, guest_archive, engine_archive, *, jobs, with_wrapper, expected
             copy2(native_target / "debug/groth16-wrap", package / "groth16-wrap")
         guest_env = {**env, "RUSTC": str(guest / "bin/rustc"), "RUSTFLAGS": GUEST_FLAGS,
                      "PATH": f'{guest / "bin"}{os.pathsep}{env["PATH"]}'}
-        _build(guest_target, guest_env, jobs, "--release", "--target", GUEST_TARGET, "--bin", guest_bin)
+        _build(guest_target, guest_env, jobs, *flags, "--release", "--target", GUEST_TARGET, "--bin", guest_bin)
         copy2(guest_target / GUEST_TARGET / "release" / guest_bin, package / guest_bin)
         copy2(engine / "r0vm", package / "r0vm")
 
@@ -97,7 +98,8 @@ def build(output, guest_archive, engine_archive, *, jobs, with_wrapper, expected
 
         if _sources() != sources:
             raise ValueError("proof sources changed during the build")
-        manifest = {"profile": "yns.direct-fixed-provenance-v8", "image_id": image.hex(),
+        profile = "yns.direct-fixed-provenance-v8" + ("-gated" if gated_v8 else "")
+        manifest = {"profile": profile, "image_id": image.hex(),
                     "host_toolchain": HOST_TOOLCHAIN, "guest_target": GUEST_TARGET,
                     "guest_archive_sha256": GUEST_ARCHIVE_SHA256, "engine_archive_sha256": ENGINE_ARCHIVE_SHA256,
                     "sources": sources,
@@ -113,13 +115,15 @@ def main():
     parser.add_argument("--guest-archive", required=True, type=Path)
     parser.add_argument("--engine-archive", required=True, type=Path)
     parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--gated-v8", action="store_true", help="experimental 16 MiB transaction frames")
     parser.add_argument("--with-wrapper", action="store_true")
     parser.add_argument("--expected-image-id", help="require equality with an independently selected image ID")
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
         manifest = build(args.output, args.guest_archive, args.engine_archive, jobs=args.jobs,
-                         with_wrapper=args.with_wrapper, expected_image=args.expected_image_id)
+                         with_wrapper=args.with_wrapper, expected_image=args.expected_image_id,
+                         gated_v8=args.gated_v8)
     except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
         parser.exit(2, f"YNS proof build: {error}\n")
     print(json.dumps(manifest, indent=2, sort_keys=True))

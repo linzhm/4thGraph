@@ -16,7 +16,7 @@ pub const TAG: &[u8; 8] = b"YNSDIR01";
 pub const CONTEXT_BYTES: usize = 140;
 pub const JOURNAL_BYTES: usize = 404;
 pub const MAX_SOURCE_WITNESS: usize = 100 * 1024 * 1024;
-pub const MAX_TX_BYTES: usize = 262_144;
+pub const MAX_TX_BYTES: usize = [262_144, 16 << 20][cfg!(feature = "gated-v8") as usize];
 // Starting at one satoshi gives 544 increases before reaching the money limit.
 pub const MAX_BIDS: usize = 544;
 

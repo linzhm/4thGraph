@@ -74,6 +74,7 @@ def runar_overlay(repository):
             path.write_bytes((snapshot / name).read_bytes())
             files[str(snapshot / name)] = str(path)
         checked(["git", "apply", "--unidiff-zero", str(RUNAR_EXTENSION / "compact_groth16.patch")], cwd=directory)
+        checked(["git", "apply", "--unidiff-zero", str(RUNAR_EXTENSION / "runtime_groth16_claim.patch")], cwd=directory)
         compact = directory / "compilers/go/codegen/compact_groth16.go"
         compact.write_bytes((RUNAR_EXTENSION / compact.name).read_bytes())
         checked(["git", "apply", "--unidiff-zero", str(RUNAR_EXTENSION / "forth_groth16.patch")], cwd=directory)
@@ -161,14 +162,19 @@ class ScriptVerifier:
         self.key_digest = sha256(verification_key).hexdigest()
 
     def emit(self, signals, proof=None, *, fixed_msm=False, compact_statement=False,
-             compact_subgroup=COMPACT_SUBGROUP, modulo_threshold=COMPACT_MODULO_THRESHOLD, forth_plan=None):
+             compact_subgroup=COMPACT_SUBGROUP, modulo_threshold=COMPACT_MODULO_THRESHOLD, forth_plan=None,
+             runtime_claim_pins=None):
         key = self.adapter_key
         if fixed_msm:
             key = {**key, "pinnedPublicInputs": dict(enumerate(signals))}
+        if runtime_claim_pins is not None:
+            key = {**key, "pinnedPublicInputs": runtime_claim_pins}
         with TemporaryDirectory(prefix="runar-", dir=self.directory) as temporary:
             key_path = Path(temporary) / "vk.json"
             key_path.write_text(json.dumps(key, sort_keys=True), encoding="utf-8")
             request = {"VK": str(key_path), "Public": signals, "Proof": proof}
+            if runtime_claim_pins is not None:
+                request["RuntimeClaim"] = True
             if compact_statement:
                 request.update(CompactStatement=True, CompactSubgroup=compact_subgroup, ModuloThreshold=modulo_threshold)
             if forth_plan is not None:

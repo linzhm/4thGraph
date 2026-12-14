@@ -32,8 +32,8 @@ bytes-param: image-id 32 ;
 : v8-range ( script cell cell -- script )
     rot rot bsv-num op-split op-nip swap bsv-num op-split op-drop ;
 
-: settle-v8-globals ( script -- script )
-    ( journal preimage state -- preimage state expected-globals )
+: settle-v8-claim ( script -- script )
+    ( journal preimage state -- preimage state claim )
     op-size 137 bsv-num op-numequalverify
     op-rot op-size 584 bsv-num op-numequalverify
     op-dup 0 40 v8-range bytes-hex 594e534449523038 image-id bytes-cat bsv-push op-equalverify
@@ -42,7 +42,11 @@ bytes-param: image-id 32 ;
     bytes-hex 0000000000000000000000000000000000000000000000000000000000000000 bsv-push op-equalverify
     op-dup 276 92 v8-range 2 bsv-num op-pick 1 92 v8-range op-equalverify
     op-dup 580 4 v8-range 2 bsv-num op-pick 93 4 v8-range op-equalverify
-    op-sha256 append-ok-claim
+    op-sha256 append-ok-claim ;
+
+: settle-v8-globals ( script -- script )
+    ( journal preimage state -- preimage state expected-globals )
+    settle-v8-claim
     bytes-hex d2797745000000007382274800000000d84be82d0000000053bf772300000000bcfc552c00000000234e031700000000344d5f2c000000006e506c5100000000
     bsv-push op-swap
     16 0 do append-claim-half loop
