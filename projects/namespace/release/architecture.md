@@ -480,6 +480,22 @@ RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test -
 PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace python reference/check_v11_matrix.py
 ```
 
+#### Single Goldilocks STEP for the pinned predecessor
+
+[STEP](../reference/base-air/src/transfer_binding/step.rs) constrains the signed v11 TRANSFER hashes and curve equation in one Plonky3 AIR. Only the 191-byte YNSLIN01 successor is public. The 252 component bytes are internal columns tied across rows. The output table, transaction and ForkID image each use double SHA-256. The sole serialized Lease TxOut uses single SHA-256. Intent, payment table, transaction and Lease state share the buyer bytes. The statement carries the root, money., round and initial credits and binds the new txid, slot zero, state digest and 105,000 accumulated blocks.
+
+The verifier profile fixes settle.bin, its parent transaction, funding, script and payment layout. Profile construction checks parent hash, state, original owner HASH160 and constant preimage portions. This fixture's compressed Q is the generator G. AIR enforces that exact key bytewise. Dynamic HASH160 for arbitrary owners and verification of a predecessor proof remain open. Verifiers must independently bind this AIR and its preprocessing and reject witness-selected profiles.
+
+In the fixed 70-byte DER shape both r and s are positive 32-byte integers without leading zeroes, with low S enforced. Since r exceeds p−n, x(R)=r is the only lift. The AIR checks −R on curve and affine operations using 16-bit limbs, bounded quotients and biased carries. Starting at 17G, each of 256 iterations doubles and conditionally adds G, Q and −R according to the bits of z, r and s. The endpoint must be 2^256·17G, enforcing zG+rQ−sR at infinity. Zero denominators fail closed, so exceptional intermediate points are outside this profile. Host arithmetic supplies witnesses only.
+
+The archived spend satisfies 2,048 rows with 15,489 main columns, 419 preprocessed columns and symbolic degree five. All 16 mutations fail. Buyer, copied parent, signer, signature and payment variants match five exact 4thGraph Chain-gang txids. The copied parent invalidates the original signature. This gives no native CLAIM provenance guarantee. Recursive BASE authentication, production verifier binding and native CLAIM remain open. No proof was generated. The market and node limitations above still apply.
+
+```sh
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --manifest-path reference/base-air/Cargo.toml --release --offline --locked --bin namespace-v11-base-air transfer_binding::gold::step -- --nocapture
+# In the offline fixture environment with the pinned tx-engine
+PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace python reference/check_v11_matrix.py --step-only
+```
+
 #### Shared project-contract boundary for three candidates
 
 Run `python reference/offline_registration.py claim-proof compare --wasm`

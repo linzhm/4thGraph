@@ -1,6 +1,7 @@
 """Pinned Chain-gang v11 replay. Synthetic heights select flags only, never finality."""
 from dataclasses import replace
 from hashlib import sha256
+import argparse
 import gzip
 import json
 from pathlib import Path
@@ -56,9 +57,53 @@ def conflict(view, first, stale):
     return branch
 
 
+def step_rejections():
+    """Match the Goldilocks STEP mutations with complete signed-input Script checks."""
+    from claim_step import pushes
+    from namespace_project.path import script
+
+    parent = load("base")[7]
+    moved, = load("transfer")
+    funding = load("funding")[12]
+    sponsor_point, intent, _ = pushes(moved.inputs[0].script)
+    old = parent.outputs[0]
+    endpoint = (ARCHIVE / "endpoint.bin").read_bytes()
+    assert moved.txid_wire() == endpoint[115:147]
+
+    def check(label, candidate, body=intent, source=parent):
+        assert source.outputs[0] == old
+        image = tx.preimage_forkid(candidate, 0, old.value, old.script[132:], 0x41)
+        witness = b"".join(map(script.push, (sponsor_point, body, image)))
+        spend = candidate.with_script(0, witness)
+        assert spend.txid() != moved.txid()
+        print(label, spend.txid())
+        native(label, spend, [source, funding], False)
+
+    def flip(data, i):
+        return data[:i] + bytes([data[i]^1]) + data[i+1:]
+
+    lease, *payments = moved.outputs
+    changed = replace(lease, script=flip(lease.script, 35))
+    check("buyer", replace(moved, outputs=(changed, *payments)), flip(intent, 1))
+    copied = replace(parent, locktime=parent.locktime+1)
+    first = replace(moved.inputs[0], txid=copied.txid_wire())
+    check("copied parent", replace(moved, inputs=(first, moved.inputs[1])), source=copied)
+    check("signer", moved, flip(intent, 57))
+    check("signature", moved, flip(intent, 90+69))
+    payments[0] = replace(payments[0], script=flip(payments[0].script, 6))
+    check("payment", replace(moved, outputs=(lease, *payments)))
+    print("Copied-parent rejection checks the original signature, not lineage proof.")
+
+
 def main():
     print("engine", diff.require_chain_gang_pin(Path(__file__).resolve().parents[3] /
                                                "tools/requirements-chronicle.txt"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--step-only", action="store_true")
+    args = parser.parse_args()
+    step_rejections()
+    if args.step_only:
+        return
     base, child, funding = map(load, ("base", "child", "funding"))
     moved, = load("transfer")
     claim, = load("claim")

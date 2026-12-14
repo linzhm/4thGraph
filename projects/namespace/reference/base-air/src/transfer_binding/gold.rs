@@ -218,27 +218,7 @@ impl<T: AirBuilder<F = F>> Air<T> for OutputAir {
         let next = main.next_slice();
         let fixed = b.preprocessed().current_slice().to_vec();
         let public = b.public_values().to_vec();
-        let state = sha::compression(b, row, &fixed);
-        let reset: T::Expr = fixed[0].into();
-        for (i, x) in state.into_iter().flatten().enumerate() {
-            let iv = T::Expr::from_bool(IV[i / 32] >> (i % 32) & 1 != 0);
-            b.when_transition()
-                .assert_eq(next[96 + i], x.clone() + reset.clone() * (iv - x));
-        }
-        for j in 0..32 {
-            b.when(fixed[1]).assert_eq(row[64 + j], next[j]);
-            for (gate, offset) in [(130, 20), (131, 188), (132, 220)] {
-                b.when(fixed[gate])
-                    .assert_eq(row[64 + j], public[offset + j]);
-            }
-        }
-        for (g, (start, len, dst)) in COPIES.into_iter().enumerate() {
-            for j in 0..len {
-                let k = start % 64 + j;
-                b.when(fixed[133 + 3 * g + k / 64])
-                    .assert_eq(row[k % 64], public[dst + j]);
-            }
-        }
+        hash_gates(b, row, next, &fixed, &public);
         b.when_first_row()
             .assert_bool(Into::<T::Expr>::into(public[52]) - T::Expr::from_u8(2));
         square(b, &row[sha::CORE..], &public);
@@ -291,4 +271,37 @@ pub(super) fn verify(raw: &[u8], bridge: &Bridge, tamper: Option<usize>) -> usiz
         std::mem::swap(&mut prev, &mut row);
     }
     errors
+}
+
+#[path = "step.rs"]
+mod step;
+
+fn hash_gates<T: AirBuilder<F = F>, P: Copy + Into<T::Expr>>(
+    b: &mut T,
+    row: &[T::Var],
+    next: &[T::Var],
+    fixed: &[T::Var],
+    public: &[P],
+) {
+    let state = sha::compression(b, row, &fixed);
+    let reset: T::Expr = fixed[0].into();
+    for (i, x) in state.into_iter().flatten().enumerate() {
+        let iv = T::Expr::from_bool(IV[i / 32] >> (i % 32) & 1 != 0);
+        b.when_transition()
+            .assert_eq(next[96 + i], x.clone() + reset.clone() * (iv - x));
+    }
+    for j in 0..32 {
+        b.when(fixed[1]).assert_eq(row[64 + j], next[j]);
+        for (gate, offset) in [(130, 20), (131, 188), (132, 220)] {
+            b.when(fixed[gate])
+                .assert_eq(row[64 + j], public[offset + j]);
+        }
+    }
+    for (g, (start, len, dst)) in COPIES.into_iter().enumerate() {
+        for j in 0..len {
+            let k = start % 64 + j;
+            b.when(fixed[133 + 3 * g + k / 64])
+                .assert_eq(row[k % 64], public[dst + j]);
+        }
+    }
 }

@@ -243,6 +243,22 @@ RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test -
 PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace python reference/check_v11_matrix.py
 ```
 
+#### 固定前驱的单一 Goldilocks STEP
+
+[STEP](../reference/base-air/src/transfer_binding/step.rs) 把已签 v11 TRANSFER 的哈希与曲线关系放在一个 Plonky3 AIR。公开输入仅为 191 字节 YNSLIN01 后继声明。252 个组件字节成为逐行保持一致的内部列。输出表、完整交易及 ForkID 前像各自双 SHA-256，唯一 Lease 的序列化 TxOut 单 SHA-256。接收者字节在意图、付款表、交易和 Lease 状态中相同。声明承接根、money.、轮次、初始额度，并绑定新 txid、槽 0、状态摘要和 105,000 块累计额度。
+
+验证配置固定 settle.bin、同一父交易、资金输入、脚本及费用布局。配置生成时核对父交易哈希、状态、原持有人 HASH160 和固定前像部分。这份夹具的压缩公钥 Q 恰为生成元 G。AIR 逐字节约束签名者为该固定密钥，未实现任意公钥的动态 HASH160 或前序证明认证。验证端必须独立固定这一 AIR 和预处理，不能接收见证方指定的配置。
+
+固定 70 字节 DER 形状下，r 和 s 为无前导零的正 32 字节整数，s 另限低半阶。r 大于 p−n，故只可能有 x(R)=r。约束 −R 在曲线上，用 16 位 limb、有限范围的商及有偏进位验证仿射加倍和加法。自 17G 起，对 z、r、s 的 256 位依次加倍并按位加入 G、Q、−R，终点须为 2^256·17G，即 zG+rQ−sR 为无穷远点。拒绝零分母，特殊中间点未作通用支持。宿主只生成见证，不提供验签结论。
+
+实测 2,048 行，15,489 主列，419 预处理列，符号最高次数 5。原件满足，16 个反例均拒绝。买方、同锁替换父交易、签名者、签名和付款五笔反例与 4thGraph Chain-gang 的 txid 逐一核对。复制父交易后原签名不匹配，不能据此推断 CLAIM 能原生验证溯源。仍缺递归 BASE 认证、生产验证器及原生 CLAIM。未生成证明。市场与节点状态沿用上表。
+
+```sh
+RUSTUP_TOOLCHAIN=1.95 CARGO_TARGET_DIR=/tmp/namespace-v11-air-build cargo test --manifest-path reference/base-air/Cargo.toml --release --offline --locked --bin namespace-v11-base-air transfer_binding::gold::step -- --nocapture
+# In the offline fixture environment with the pinned tx-engine
+PYTHONPATH=reference:../../src:resolver/python:resolver/fourthgraph/namespace python reference/check_v11_matrix.py --step-only
+```
+
 #### 三条候选路线共用的 project-contract 接口
 
 离线构建环境运行 `python reference/offline_registration.py claim-proof compare --wasm`。用 `claim-proof verify --route stark`、`groth16` 或 `plonk` 请求原生验证，当前均返回退出码 3。`python reference/check_claim_profiles.py` 覆盖这些调用。固定的 4thGraph 构造器重建三个 Lease 锁。CLI 固定候选描述并逐字节检查编码。验证器哈希留空。反例 ID 沿用原见证，仅用于对照，未对变更交易重新签名。
