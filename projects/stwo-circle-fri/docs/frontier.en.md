@@ -19,6 +19,30 @@ The local evaluator accepted all four matching inputs and rejected all four equa
 
 The root binds the full first-layer opening for the actual unique leaves selected by these proofs. It does not validate the transcript-derived query selection in Script, evaluate FRI folds, authenticate later layers, or establish full verifier completeness. These are offline measurements, and no node validation, admission or inclusion is claimed.
 
+## Full-fixture lowering comparison
+
+The comparison uses all 62 and 58 opened leaves of the existing proofs, with the same roots, leaf order, sibling hashes, packet lengths and M31 checks. The BLAKE2s pass lowers the adjacent additions in each `G` step to one wrap. The sum of the three unsigned 32-bit inputs is below `2^34`, and reducing it once modulo `2^32` gives the same word as reducing after both additions. The layout pass tries the existing graph emitter's grouped operands and predicate fusions after the same packet-reading and authentication schedule.
+
+| Plan | 62-leaf lock | 58-leaf lock | Main stack peak, 62 / 58 leaves |
+| --- | ---: | ---: | ---: |
+| Baseline | 4,067,711 B | 3,749,630 B | 103 / 99 |
+| Fused BLAKE2s additions | 3,593,635 B | 3,313,890 B | 104 / 100 |
+| Layout optimization | 4,067,711 B | 3,749,630 B | 103 / 99 |
+| Combined | 3,593,635 B | 3,313,890 B | 104 / 100 |
+
+Use the fused lowering as the smaller candidate. It saves 474,076 B and 435,740 B, about 11.6% in both cases. The 16-byte leaf kernel shrinks from 15,229 B to 14,591 B, and the 64-byte branch kernel from 18,340 B to 15,784 B. The layout pass adds no byte savings. The candidate locks are still about 7.2× and 6.6× the illustrative 500,000 B lock allocation. The proof parameters remain the existing 32 draws and 16 grinding bits. [Full-fixture measurements](frontier-optimization.json)
+
+The replay uses the #452 synthetic transaction fixture at fixed heights 120 / 121 and Chronicle activation 200. Chain-gang 0.13.2 and 0.14.0 each read identical request bytes for each case. Across four plans the local evaluator passed all 16 verdict checks and Chain-gang passed all 32. The positive case opens all leaves. The ordinary mismatch exchanges one equal-width row with the other native statement. Unlocks are 4,483 and 4,099 B, and the corresponding spends are 4,546 and 4,162 B. The fused parent transactions are 3,593,699 and 3,313,954 B. Alt stacks peak at zero and stack payload peaks at 5,593 and 5,145 B across the plans. Local timings are single replay samples without stack instrumentation. Chain-gang times include the offline launcher, CLI startup and wire validation. Node budgets remain unmeasured. [Shared fixture upstream](https://github.com/linzhm/4thGraph/blob/b2d4f734f199022bd4d0c6c9a5a90f245fc825f1/projects/goldilocks-stark-verifier/docs/spec.en.md#shared-verifier-fixture)
+
+Use the pinned offline Python environments and the archived native fixture to reproduce all four plans.
+
+```sh
+mkdir -p workspace/stwo-frontier
+git worktree add --detach workspace/stwo-frontier/shared-452 b2d4f734f199022bd4d0c6c9a5a90f245fc825f1
+PYTHONPATH=src:. python3 projects/stwo-circle-fri/reference/optimize_frontier.py \
+  --shared-checkout workspace/stwo-frontier/shared-452
+```
+
 ## Reproduce
 
 From the repository root, use the nightly toolchain from the multiquery baseline and install the binding pinned in `tools/requirements-chronicle.txt`:

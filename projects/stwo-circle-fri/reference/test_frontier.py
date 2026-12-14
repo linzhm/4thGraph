@@ -1,11 +1,17 @@
 """Check the native-to-Script opening shape without rebuilding the large locks."""
 
 from copy import deepcopy
+from hashlib import blake2s
 import json
 from pathlib import Path
 import unittest
 
-from compare_frontier import independent_path, layers, packet_shape
+from fourthgraph.bsv.evaluate import evaluate
+from fourthgraph.bsv.script import push
+from fourthgraph.compiler.script.builder import ScriptBuilder
+
+from compare_auth import FORTH, le
+from compare_frontier import blake_kernel, independent_path, layers, packet_shape
 
 
 class FrontierShapeTests(unittest.TestCase):
@@ -49,6 +55,19 @@ class FrontierShapeTests(unittest.TestCase):
                     report["hash_witness"].append(report["hash_witness"][-1])
                 with self.assertRaises(ValueError):
                     packet_shape(self.depth, report)
+
+    def test_fused_kernels_match_blake2s_at_both_native_widths(self):
+        for size in (16, 64):
+            standard, fused = blake_kernel(size), blake_kernel(size, True)
+            self.assertLess(len(fused), len(standard))
+            for data in (bytes(size), b"\xff" * size, bytes(range(size))):
+                with self.subTest(size=size, first_bytes=data[:4].hex()):
+                    self.assertEqual(evaluate(push(data) + fused), ([blake2s(data).digest()], []))
+
+    def test_fused_addition_wraps_three_maximum_words(self):
+        fragment = ScriptBuilder(FORTH.read_text(encoding="utf-8"), source_path=FORTH).emit("stwo-add-three-words", b"")
+        largest = (1 << 32) - 1
+        self.assertEqual(evaluate(push(le(largest)) * 3 + fragment), ([le(largest - 2)], []))
 
 
 if __name__ == "__main__":

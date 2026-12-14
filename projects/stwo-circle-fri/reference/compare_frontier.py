@@ -61,17 +61,21 @@ def packet_shape(depth, report):
     return root, opened, rows, siblings, known
 
 
-@lru_cache(maxsize=2)
-def blake_kernel(size):
+@lru_cache(maxsize=4)
+def blake_kernel(size, fused_additions=False):
     """Lower each BLAKE2s width once and reuse its Forth-derived Script bytes."""
-    compiler = AuthCompiler()
+    compiler = AuthCompiler(fused_additions=fused_additions)
     digest = compiler.blake2s(compiler.packet, size)
     return compiler.graph.emit([digest], compact=True)
 
 
 class FrontierCompiler(AuthCompiler):
+    def __init__(self, *, fused_additions=False, optimize_layout=False):
+        super().__init__(fused_additions=fused_additions)
+        self.optimize_layout = optimize_layout
+
     def digest(self, value, size):
-        return self.graph.define(blake_kernel(size), (value,))
+        return self.graph.define(blake_kernel(size, self.fused_additions), (value,))
 
     def node(self, left, right):
         return self.digest(self.op("OP_CAT", left, right), 2 * HASH_BYTES)
@@ -111,7 +115,7 @@ class FrontierCompiler(AuthCompiler):
                     value = self.node(sibling, value) if index & 1 else self.node(value, sibling)
                     index >>= 1
                 self.checks.append(self.op("OP_EQUAL", value, root))
-        body = self.graph.emit_assertions(self.checks, compact=True)
+        body = self.graph.emit_assertions(self.checks, compact=True, optimize=self.optimize_layout)
         return self.fence(offset) + body + asm("OP_1"), offset
 
 
@@ -134,18 +138,26 @@ def run_local(lock, packet, *, observe):
     return stack == [b"\x01"] and not alt, peak
 
 
-def benchmark(native, *, chain_gang=False):
+def fixed_frontiers(native):
     depth = native["query_log_size"]
     if (depth != 10 or native["queries"] != 32 or native["trace_log_size"] != 8 or
         native["log_blowup"] != 2 or native["pow_bits"] != 16 or len(native["cases"]) != 2):
         raise ValueError("use the unchanged two-case fixed native profile")
-    reports = [case["first_layer_frontier"] for case in native["cases"]]
-    inputs = [packet_shape(depth, report) for report in reports]
+    inputs = []
+    for case in native["cases"]:
+        frontier = packet_shape(depth, case["first_layer_frontier"])
+        _, opened, _, siblings, _ = frontier
+        if (len(opened) != case["trees"][2]["opened_leaves"] or
+            len(siblings) != case["trees"][2]["native_frontier_hashes"]):
+            raise ValueError("Script shape differs from the full native first-layer opening")
+        inputs.append(frontier)
+    return depth, inputs
+
+
+def benchmark(native, *, chain_gang=False):
+    depth, inputs = fixed_frontiers(native)
     results = []
     for n, (root, opened, rows, siblings, known) in enumerate(inputs):
-        if (len(opened) != native["cases"][n]["trees"][2]["opened_leaves"] or
-            len(siblings) != native["cases"][n]["trees"][2]["native_frontier_hashes"]):
-            raise ValueError("Script shape differs from the full native first-layer opening")
         other_first_row = inputs[1 - n][2][0]
         if other_first_row == rows[0]:
             raise ValueError("same-shape control requires a different native row")

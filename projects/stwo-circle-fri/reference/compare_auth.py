@@ -46,8 +46,9 @@ MIX_GROUPS = ((0, 4, 8, 12), (1, 5, 9, 13), (2, 6, 10, 14), (3, 7, 11, 15),
 
 
 class AuthCompiler:
-    def __init__(self):
+    def __init__(self, *, fused_additions=False):
         self.source = FORTH.read_text(encoding="utf-8")
+        self.fused_additions = fused_additions
         self.builder = ScriptBuilder(self.source, source_path=FORTH)
         self.graph = Graph(1)
         self.packet, = self.graph.inputs
@@ -81,7 +82,10 @@ class AuthCompiler:
     def hash_mix(self, state, indices, x, y):
         a, b, c, d = (state[index] for index in indices)
         for message, r1, r2 in ((x, 16, 12), (y, 8, 7)):
-            a = self.word_add(self.word_add(a, b), message)
+            if self.fused_additions and message != bytes(4):
+                a = self.fragment("stwo-add-three-words", a, b, message)
+            else:
+                a = self.word_add(self.word_add(a, b), message)
             d = self.fragment(f"stwo-ror-{r1}", self.op("OP_XOR", d, a))
             c = self.word_add(c, d)
             b = self.fragment(f"stwo-ror-{r2}", self.op("OP_XOR", b, c))
