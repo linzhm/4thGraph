@@ -163,3 +163,52 @@ without that cycle and a transaction representation supported by both
 constructors and guest. Then regenerate OPEN, both BIDs, frontier journal,
 receipt and outer seal before testing the combined SETTLE inputs and
 wrong-predecessor and wrong-winner cases. Node acceptance remains untested.
+
+### Issuance dependencies and the single-verifier boundary
+
+The gated construction command above also reconstructs the approved OPEN
+fields and prints both graphs' hashes in wire order. Let H be SHA-256, D
+be double SHA-256, A be auction code and J be the 584-byte journal.
+Offsets below are half-open.
+
+1. Free serializes amount, CompactSize and the state push followed by
+   CODESEPARATOR and A. Path embeds D(Free) as a literal. The root transaction
+   creates the Path output at index zero. Its outpoint is D(root bytes)
+   followed by four zero bytes. Each allocation repeats A in its witness
+   and its Free output. The last allocation creates the Free spent by OPEN.
+2. J holds H(A) at 104..136, the root outpoint at 136..172, H(Path code)
+   at 404..436, the allocated Free outpoint at 468..504 and D(Free) at
+   548..580. The gate embeds H(J[40:104] || J[136:180] || J[368:580]).
+   The auction hash itself is checked against ScriptCode at runtime.
+   Recomputing the other fields moves the pin from
+   `83affa0e91a958756c989ec0aacad5ba723db25dddb51d77fc15549332490aff`
+   to `8cdf595fd03ac9d78e89745d4d8c1080b759479c6846a2095bbdcc0de494ea40`.
+   Writing that pin into A restarts the dependency. The rebuilt fields
+   are a hash comparison only and carry no new proof.
+3. The namespace guest starts its path traversal at the supplied root.
+   The compact resolver checks it against the independently selected chain
+   view. The fixture's deterministic funding seed predates A but the guest
+   receives the root outpoint, with no authenticated link to that seed.
+   Replacing the approved root with the seed or the chain ID loses the
+   issuance check. [Guest](../resolver/fourthgraph/lineage_snark/recursive_bid/src/direct_namespace_source.rs)
+   · [Resolver](../resolver/fourthgraph/namespace/bsv_direct_compact.py)
+4. For each SETTLE role the ALL preimage contains D(BID:0 || BID:1 ||
+   funding) at 4..36, its own outpoint at 68..104 and CompactSize-prefixed A
+   before the 52-byte trailer. The original hashPrevouts is
+   `6f384b5571cdaa63c733e512ee5c8361efd580ac411e33c471c97993f0a3076f`.
+   The pair checks exactly these three outpoints. A fourth changes that hash.
+   The fixture funds from root output 4 with OP_1 OP_EQUAL. Removing its
+   unlocking bytes changes the serialized txid while preserving both ALL
+   preimages. This serialization control has no spend verdict.
+   [Pair check](../forth/direct-fixed-experiment/incremental_auction.fth)
+   · [Native construction](../reference/namespace_project/direct_fixed_delivery.py)
+
+A single execution needs both roles to require the same independently
+authenticated verifier input and bind its proven endpoint to the pair.
+The existing funding slot accepts a caller-selected outpoint and has no
+such verifier requirement. A role-only conditional inside A still copies
+the full bytecode through issuance. The smallest prerequisite to investigate
+is an existing independently authorized output whose lock enforces the proof
+and whose outpoint both roles can authenticate without embedding its own
+creation commitments. No such output was found in this fixture. Keep the
+current root check and transaction bounds until that dependency is resolved.
