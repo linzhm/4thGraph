@@ -56,7 +56,11 @@ def inspect_entries(policy, holder, lease, live, sponsor, public_key, floor, fee
             or successor.owner != old.owner or successor.zone != old.zone
             or successor.credits != old.credits + policy.renewal_credits):
         raise ValueError("renewal lost the holder, Zone or term")
-    return dict(public=public, holder=voluntary, renewal_fixture_credits=policy.renewal_credits,
+    # Required product outcomes only. The existing transfer preserves credits.
+    extended = epoch + old.credits + voluntary["blocks_at_listing"]
+    targets = dict(direct_transfer=extended, listing_locked=extended, sold=extended,
+                   unsold=extended, atomic_transfer_renewal_available=False)
+    return dict(required_expiry=targets, public=public, holder=voluntary, renewal_fixture_credits=policy.renewal_credits,
                 renewed_credits=successor.credits, assumed_renewed_expiry=epoch + successor.credits,
                 invalid_entries_rejected=True, unsold_fixture_zone=successor.zone.hex(),
                 listing_fee_charged=False, atomic_lease_open_available=False)
@@ -96,3 +100,36 @@ def downstream_fixture(policy, auction, lease, terms, winner, zone, fees):
     return delivered, dict(scope="disconnected_post_open_fixture", first_offer=price,
                            raise_to=raised, previous_buyer_compensation=bid.outputs[2].value,
                            seller_payment_modeled=False, renewed_term_carried=False)
+
+
+def bid_series(policy, auction, opening, opener, fees, fresh):
+    """Independent unsigned branch from the same OPEN, with synthetic heights."""
+    from namespace_project.direct_fixed_bid import tx, _read_pair
+
+    parent, table = opening.transaction, opening.opening_table
+    old, height = policy.price_floor, 107
+    rows = []
+    for i in range(1, 65):
+        quote = old + (old + 15) // 16
+        bidder = sha256(bytes([i if fresh else 1])).digest()[:20] if fresh or i % 2 else opener
+        funding = tx.Transaction((tx.Input(sha256(bytes([fresh, i])).digest(), 0),),
+                                 (tx.Output(quote + 5000, b"\x51"),))
+        bid = auction.construct_bid(policy, parent.serialize(), funding.serialize(), 0, table,
+                                    bidder=bidder, zone=bytes(32), quote=quote,
+                                    prefix_payees=policy.prefix_payees, **fees)
+        child, table = bid.transaction, bid.successor_table
+        _, actual, people, _ = _read_pair(child, policy, table)
+        paid = sum(o.value for o in child.outputs)
+        supplied = sum(o.value for o in parent.outputs[:2]) + funding.outputs[0].value
+        if (actual != quote or len(people) != (i + 1 if fresh else 2)
+                or supplied - paid != bid.fee_sats or bid.fee_sats != 5000
+                or child.outputs[2].value != old or sum(o.value for o in child.outputs[3:]) != quote - old):
+            raise ValueError(f"BID {i} accounting mismatch")
+        h = height + policy.bid_blocks
+        if phase(height, h, policy.bid_blocks) != "bid" or phase(h, h + policy.bid_blocks + 1, policy.bid_blocks) != "settle":
+            raise ValueError("unexpected reference window")
+        rows.append(dict(round=i, quote=quote, participants=len(people), outputs=len(child.outputs),
+                         unsigned_bytes=len(child.serialize()), fee=supplied-paid, assumed_bid=h,
+                         first_settle=h + policy.bid_blocks + 1))
+        parent, old, height = child, quote, h
+    return rows

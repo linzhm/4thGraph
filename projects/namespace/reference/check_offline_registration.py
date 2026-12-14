@@ -72,6 +72,8 @@ class RegistrationCLI(unittest.TestCase):
         self.assertEqual(first["deployment"]["assumed_grace_end"], 56934)
         self.assertEqual(first["deployment"]["assumed_expiry"], 52614)
         entries = first["lease_entries"]
+        self.assertEqual(entries["required_expiry"], dict(direct_transfer=105114, listing_locked=105114,
+                         sold=105114, unsold=105114, atomic_transfer_renewal_available=False))
         self.assertEqual(entries["renewal_fixture_credits"], 52500)
         self.assertEqual(entries["renewed_credits"], 105000)
         self.assertEqual(entries["assumed_renewed_expiry"], 105114)
@@ -87,7 +89,7 @@ class RegistrationCLI(unittest.TestCase):
         self.assertEqual(second["issuance"]["bid_sats"], 74377)
         self.assertEqual(second["deployment"]["lease_credits"], 52500)
         self.assertEqual(second["deployment"]["assumed_grace_end"], 52762)
-        self.assertEqual(second["deployment"]["occupancy_preview"]["unassigned"], 1)
+        self.assertEqual(second["deployment"]["occupancy_preview"], {"root": 1001, "m": 1000, "unassigned": 0})
         for report in (first, second):
             self.assertEqual(report["lease_entries"]["public"]["assumed_open"],
                              report["deployment"]["assumed_grace_end"])

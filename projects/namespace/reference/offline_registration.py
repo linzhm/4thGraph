@@ -61,7 +61,7 @@ def register(policy, sponsor, live, anchor):
     return parent
 
 
-def run(work, name, before, after, listing_floor=None, deploy=None):
+def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=False):
     require(name == "mo.yes" and direct_query(name[:-4], "A") == ("mo", "@"), "fixture requires mo.yes")
     require(before != after, "update requires a changed A record")
     cases = load_deploy(deploy) if deploy else None
@@ -124,6 +124,11 @@ def run(work, name, before, after, listing_floor=None, deploy=None):
     latest = opening.transaction
     advance(live, latest)
     extra = {}
+    if bid_series:
+        require(cases and competing, "series requires --deploy and --listing-floor")
+        from offline_auction import bid_series as series
+        extra["series"] = {mode: series(policy, auction, opening, opener, FEES, mode == "fresh")
+                           for mode in ("repeat", "fresh")}
     if competing:
         # The offline fixture chooses the last eligible BID block.
         require(phase(107, h_bid, policy.bid_blocks) == "bid", "closed")
@@ -146,7 +151,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None):
                                    test_only=cases.get("test_only", False),
                                    lease_credits=old.credits, assumed_expiry=h_settle + old.credits,
                                    assumed_grace_end=h_settle + old.credits + policy.grace_blocks,
-                                   occupancy_preview={"root": share, "m": share, "unassigned": pending},
+                                   occupancy_preview={"root": share + pending, "m": share, "unassigned": 0},
                                    secondary_platform_bps=cases["secondary_platform_bps"], payments_applied=False)
     require(old.owner == owner and resolve(lease, initial) == str(before), "initial resolution failed")
     updated, *replacement = commit(after)
@@ -191,6 +196,7 @@ def run(work, name, before, after, listing_floor=None, deploy=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bid-series", action="store_true")
     parser.add_argument("--deploy", type=Path, help="versioned offline cases JSON for a fresh deployment")
     parser.add_argument("--listing-floor", type=int, help="exercise BID and preview separate Lease entry terms")
     parser.add_argument("name", choices=["mo.yes"])

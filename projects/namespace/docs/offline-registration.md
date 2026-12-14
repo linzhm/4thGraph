@@ -106,10 +106,10 @@ trust. Never reinterpret an old outpoint using a newer profile.
 | price_floor | 67,200 sat | Compiled issuance floor and synthetic funding |
 | raise_denominator | 16 | Existing minimum increase rounded up. Other denominators rejected |
 | occupancy_sats | 2,000 | One term preview only, independent of price and BID count |
-| occupancy_weights | equal-root-and-eligible-prefixes | For mo assume root and m qualify. Equal shares, remainder unresolved |
+| occupancy_weights | equal-root-and-eligible-prefixes | For mo assume root and m qualify. Equal shares, root gets any integer remainder once |
 | secondary_platform_bps | 0 | No extra test commission. Seller proceeds remain unspecified |
 
-One term is exactly 52,500 blocks. Only the provisional grace example uses
+The regular v1 term is exactly 52,500 blocks. Only the default grace example uses
 30 × 144 blocks. Neither duration guarantees wall-clock time. For this simulation
 expiry is delivery height plus credited blocks and public OPEN is eligible
 at expiry plus grace. Delivery at 114 gives expiry 52,614 and provisional
@@ -144,8 +144,50 @@ At simulated delivery 114 the short Lease expires at 126. Ordinary RENEW
 adds 12 credits, moving expiry to 138. Separately, assume an active auction
 with last confirmation 122. A qualifying BID at 125 moves the last bid
 height to 128 and first delivery to 129, past old expiry 126. This example
-tests only the timing model. How to anchor a voluntary listing extension
-across expiry remains open.
+tests only the timing model. Listing locks old expiry plus one term even across this boundary.
 
 Run the two focused checks with the same environment and uv prefix above
 `python -m unittest -v test_offline_deploy.Deployment.test_short_isolation check_offline_registration.RegistrationCLI.test_short_deploy`.
+
+### Repeated bids and ownership changes
+
+Append `--bid-series` to the regular v1 command with `--listing-floor 80000`.
+Two mutually exclusive simulations start from the same OPEN. One alternates
+two participants, the other introduces a new bidder each round. Each uses
+the previous unsigned pair and successor table, plus distinct synthetic
+funding. The CLI emits every round under `series`. Each step checks the
+decoded quote, table size, previous quote compensation, distribution of
+the full difference and a 5,000 sat fixture miner fee. No occupancy fee
+is charged on BID. Bytes count serialized unsigned candidates only.
+
+The regular deployment defaults to 4,320 grace blocks (about 30 days),
+67,200 sat public opening, and old + ceil(old / 16) minimum next quote.
+There are 399 reachable quote levels including OPEN at this floor. The
+compiled table therefore allows 399 participants within the 545-row
+source bound. Minimum BID 398 reaches 2,024,566,095,173,673 sat and BID
+399 exceeds MAX_QUOTE. This arithmetic ceiling says nothing about node
+acceptance or resources beyond the measured run.
+
+Every ownership change requires one extension. Direct transfer must
+atomically extend old expiry by 52,500 blocks. Voluntary listing locks
+that same extension at listing. Both sale and no sale preserve it, with
+no re-anchoring to delivery or second payment. Only the explicit short
+fixture substitutes 12. The CLI reports required_expiry separately from
+ordinary RENEW. Existing TRANSFER preserves credits and cannot enforce
+this combined action. Atomic listing, seller net floor and continuity of
+the extended expiry at sale remain unavailable. The fee preview splits
+2,000 sat per term equally between root and eligible prefixes with any
+remainder going to root once. No extra secondary platform commission.
+Overlay is independent.
+
+
+| BID | Quote sat | Repeat bytes / outputs / people | Fresh bytes / outputs / people | Assumed BID / earliest delivery |
+|---:|---:|---:|---:|---:|
+| 1 | 71400 | 77011 / 10 / 2 | 77011 / 10 / 2 | 110 / 114 |
+| 2 | 75863 | 77045 / 11 / 2 | 77045 / 11 / 3 | 113 / 117 |
+| 8 | 109148 | 77045 / 11 / 2 | 77249 / 17 / 9 | 131 / 135 |
+| 16 | 177280 | 77045 / 11 / 2 | 77521 / 25 / 17 | 155 / 159 |
+| 32 | 467664 | 77045 / 11 / 2 | 78065 / 41 / 33 | 203 / 207 |
+| 64 | 3254361 | 77045 / 11 / 2 | 79153 / 73 / 65 | 299 / 303 |
+
+Both reached 64 without a builder failure. Simulated confirmations use the last eligible block. The absolute gate in the original OPEN does not roll. These heights are reference calculations only.
