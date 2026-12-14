@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PROJECT / "resolver" / p) for p in ("python", "fourthgraph/namespace")]
+from offline_auction import phase, inspect_entries, downstream_fixture
 from build_direct_fixed import build as build_auction
 from build_direct_fixed_lease import build as build_lease
 from build_zone_state import build as build_zone
@@ -60,13 +61,16 @@ def register(policy, sponsor, live):
     return parent
 
 
-def run(work, name, before, after):
+def run(work, name, before, after, listing_floor=None):
     require(name == "mo.yes" and direct_query(name[:-4], "A") == ("mo", "@"), "fixture requires mo.yes")
     require(before != after, "update requires a changed A record")
     profile = json.loads((PROJECT / "reference/fixtures/direct-fixed-experiment/public-profile.json").read_bytes())
     policy = compile_source(bytes.fromhex(profile["chain_id"]), tuple(map(bytes.fromhex, profile["prefix_payees"])))
+    amounts = (30000, 30000, 72200, 5000, 5000)
+    if listing_floor is not None:
+        amounts += (76400, 7000)
     sponsor = tx.Transaction((tx.Input(b"S" * 32, 0),),
-                             tuple(tx.Output(n, b"\x51") for n in (30000, 30000, 72200, 5000, 5000)))
+                             tuple(tx.Output(n, b"\x51") for n in amounts))
     live = {(bytes.fromhex(ANCHOR)[::-1], 0)}
     live.update((sponsor.txid_wire(), i) for i in range(len(sponsor.outputs)))
     free = register(policy, sponsor, live)
@@ -102,10 +106,27 @@ def run(work, name, before, after):
 
     owner = new("ripemd160", sha256(GENERATOR).digest()).digest()
     root, *initial = commit(before)
-    opened = auction.construct_open(policy, free.serialize(), 0, sponsor.serialize(), 2,
-                                    bidder=owner, zone=root, gate_height=114, **FEES).transaction
-    advance(live, opened)
-    lease = auction.construct_settle(policy, opened.serialize(), sponsor.serialize(), 3, **FEES).transaction
+    competing = listing_floor is not None
+    opener = b"\x11" * 20 if competing else owner
+    opening = auction.construct_open(policy, free.serialize(), 0, sponsor.serialize(), 2,
+                                     bidder=opener, zone=bytes(32) if competing else root,
+                                     gate_height=114, **FEES)
+    latest = opening.transaction
+    advance(live, latest)
+    extra = {}
+    if competing:
+        # Synthetic OPEN H107, BID H110. Only this Free issuance uses issuance payouts.
+        require(phase(107, 110) == "bid", "closed")
+        bid = auction.construct_bid(policy, latest.serialize(), sponsor.serialize(), 5,
+                                    opening.opening_table, bidder=owner, zone=root, quote=71400,
+                                    prefix_payees=policy.prefix_payees, **FEES)
+        latest = bid.transaction
+        advance(live, latest)
+        require(phase(110, 114) == "settle", "not due")
+        extra["issuance"] = dict(open_sats=policy.price_floor, bid_sats=71400,
+                                 compensation_sats=latest.outputs[2].value, winner=owner.hex(),
+                                 assumed_heights=[107, 110, 114], cutoff_enforced=False)
+    lease = auction.construct_settle(policy, latest.serialize(), sponsor.serialize(), 3, **FEES).transaction
     advance(live, lease)
     old = lease_state(policy, lease.outputs[0])
     require(old.owner == owner and resolve(lease, initial) == str(before), "initial resolution failed")
@@ -134,13 +155,24 @@ def run(work, name, before, after):
         pass
     else:
         raise ValueError("previous record accepted under updated root")
-    return dict(scope="unsigned_offline_fixture", name=name, root=ANCHOR, before=str(before), after=str(after),
+    if competing:
+        extra["lease_entries"] = inspect_entries(policy, holder, change, live, sponsor,
+                                                 GENERATOR, listing_floor, FEES)
+        buyer = b"\x44" * 20
+        for mode in ("public", "holder"):
+            terms = extra["lease_entries"][mode]
+            delivered, result = downstream_fixture(policy, auction, change, terms, buyer, root, FEES)
+            result["resolved"] = resolve(delivered, initial)
+            require(result["resolved"] == str(before), "buyer resolution failed")
+            terms["conditional"] = result
+    return dict(**extra, scope="unsigned_offline_fixture", name=name, root=ANCHOR, before=str(before), after=str(after),
                 initial_zone=old.zone.hex(), updated_zone=current.zone.hex(), stale_rejected=True,
                 duplicate_rejected=True, wrong_key_rejected=True, holder_authorized=False, chain_verified=False)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--listing-floor", type=int, help="exercise BID and preview separate Lease entry terms")
     parser.add_argument("name", choices=["mo.yes"])
     parser.add_argument("before", type=IPv4Address)
     parser.add_argument("after", type=IPv4Address)

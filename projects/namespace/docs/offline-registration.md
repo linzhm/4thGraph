@@ -34,3 +34,48 @@ view. No changes to auction timing, payments, public resolver or DNS.
 本地演练只接受 mo.yes。每次重新建立独立测试根，登记和更新均为未签名候选。
 命令验证路径唯一性、持有人公钥匹配及更新前后的记录证明。不能作为真实持有人
 授权、链上确权或公网解析的证据。
+
+## Auction rehearsal / 竞价演练
+
+Use the same environment. Keep the no-flag command for the original smoke test.
+
+```sh
+uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 python reference/offline_registration.py mo.yes 192.0.2.10 192.0.2.11 --listing-floor 80000
+```
+
+The flag exercises the existing issuance lock with distinct opener and winner.
+The actual unsigned Free → OPEN → BID → SETTLE candidates spend successive
+fixture outputs. The BID pays the previous 67,200 sat and raises to 71,400.
+The winner resolves the committed record, then prepares an UPDATE. Heights
+107, 110 and 114 illustrate [#495](https://github.com/linzhm/4thGraph/pull/495)
+only. The fixed gate cannot enforce the three-block BID cutoff or a rolling
+delivery minimum.
+
+Two mutually exclusive **requests** reference the resulting same Lease.
+
+- Public OPEN needs expiry and the end of grace. The fixture assumes both.
+  RENEW remains possible until OPEN confirms.
+- Holder OPEN needs explicit owner authorization of the floor, Lease outpoint
+  and one-year renewal at formal listing. No sale leaves the renewed Lease
+  with the holder. Settlement adds no second year. The local intent digest
+  records those terms for comparison only. Matching a public key is insufficient
+  to authorize them. The separate WASM RENEW preview preserves owner and Zone.
+  Its ten experiment credits do not define a year or authorize a listing.
+
+The first missing transition is an authorized atomic Lease-to-auction spend.
+Current OPEN accepts only Free and pays an issuance remainder. Applying it to
+the holder would silently select a seller payout policy. No seller payment,
+commission, fee collection or production year conversion is modeled here.
+
+To test reuse beyond that gap, both requests use the same disconnected
+post-OPEN pair fixture and the same WASM BID and SETTLE builders. Assume an
+initial buyer at the example floor. The public raise is 67,200 → 71,400,
+the holder example 80,000 → 85,000. Compensation goes to the previous buyer.
+The resulting buyer Zone resolves on the same name. These synthetic pairs
+never consume the old Lease or assert that a first buyer has paid. The fixed
+SETTLE template does not carry the renewed term. Neither route is executable.
+
+加上参数后会实际构造首发加价、交付、解析与更新。公开到期拍卖和持有人自愿挂牌
+共用后续竞价构造。旧 Lease 直接开拍尚无合约分支，两种后续样例从隔离的首报价
+输出对起算。挂牌同时续一年、流拍保留续期、成交不再续费均为待授权条件。
+没有把发行余款分给根的规则用于转让，也未假定卖家佣金。

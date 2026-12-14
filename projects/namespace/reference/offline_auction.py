@@ -1,0 +1,93 @@
+"""Fixture-only Lease entry decisions. No spend authority or public transaction API."""
+from hashlib import new, sha256
+import json
+
+from namespace_project.direct_fixed_lease import lease_state, RENEWAL_CREDITS
+from namespace_project.direct_fixed_source import MAX_QUOTE
+
+
+def phase(confirmed, inclusion):
+    """#495 inclusion rule over hypothetical heights only."""
+    if not all(type(h) is int and h >= 0 for h in (confirmed, inclusion)) or inclusion <= confirmed:
+        raise ValueError("expected successive block heights")
+    return "bid" if inclusion - confirmed <= 3 else "settle"
+
+
+def entry(policy, lease, live, *, public_key=None, floor=None, grace_ended=None):
+    previous = lease_state(policy, lease.outputs[0])
+    if (lease.txid_wire(), 0) not in live:
+        raise ValueError("Lease already consumed")
+    common = dict(name="mo.yes", lease=[lease.txid(), 0], owner=previous.owner.hex(),
+                  executable=False, authorized=False)
+    if public_key is None:
+        if grace_ended is not True or floor is not None:
+            raise ValueError("public OPEN requires end of grace")
+        return dict(common, mode="public", renewal_allowed_until_open=True)
+    if new("ripemd160", sha256(public_key).digest()).digest() != previous.owner:
+        raise ValueError("wrong listing owner")
+    if type(floor) is not int or not policy.price_floor <= floor <= MAX_QUOTE:
+        raise ValueError("unsupported fixture floor")
+    terms = dict(common, mode="holder", floor_sats=floor, years_at_listing=1,
+                 years_at_settle=0, retain_renewed_lease_if_unsold=True)
+    raw = json.dumps(terms, sort_keys=True, separators=(",", ":")).encode()
+    return dict(terms, intent_sha256=sha256(b"offline/mo.yes/listing/v1\0" + raw).hexdigest())
+
+
+def inspect_entries(policy, holder, lease, live, sponsor, public_key, floor, fees):
+    public = entry(policy, lease, live, grace_ended=True)
+    voluntary = entry(policy, lease, live, public_key=public_key, floor=floor)
+    for invalid in (dict(grace_ended=False), dict(public_key=b"\x03" + public_key[1:], floor=floor),
+                    dict(public_key=public_key, floor=policy.price_floor - 1)):
+        try:
+            entry(policy, lease, live, **invalid)
+        except ValueError:
+            continue
+        raise ValueError("invalid listing accepted")
+    old = lease_state(policy, lease.outputs[0])
+    # Ordinary renewal only. Its digest cannot authorize a sale or bind a reserve.
+    renewed = holder.prepare_lease(policy, lease.serialize(), sponsor.serialize(), 6,
+                                   action="renew", owner=old.owner, zone=old.zone,
+                                   credits=old.credits + RENEWAL_CREDITS,
+                                   owner_public_key=public_key, **fees)
+    successor = lease_state(policy, renewed.transaction.outputs[0])
+    if (renewed.transaction.inputs[0].txid != lease.txid_wire()
+            or successor.owner != old.owner or successor.zone != old.zone
+            or successor.credits != old.credits + RENEWAL_CREDITS):
+        raise ValueError("renewal lost the holder, Zone or term")
+    return dict(public=public, holder=voluntary, renewal_fixture_credits=RENEWAL_CREDITS,
+                invalid_entries_rejected=True, unsold_fixture_zone=successor.zone.hex(),
+                listing_fee_charged=False, atomic_lease_open_available=False)
+
+
+def downstream_fixture(policy, auction, lease, terms, winner, zone, fees):
+    """Conditional on a first funded offer. No Lease OPEN transaction or seller payouts."""
+    from namespace_project.direct_fixed_bid import script, tx
+    from namespace_project.direct_fixed_source import RESERVE
+
+    price = terms.get("floor_sats", policy.price_floor)
+    raised = price + (price + 15) // 16
+    if raised + 5000 > MAX_QUOTE:
+        raise ValueError("fixture needs room for a funded raise")
+    # A disconnected fixture source intentionally cannot spend the actual Lease.
+    seed = sha256(json.dumps(terms, sort_keys=True).encode()).digest()
+    first_buyer = b"\x33" * 20
+    encoded = price.to_bytes(8, "little")
+    table = first_buyer + encoded
+    state = (seed + first_buyer + lease_state(policy, lease.outputs[0]).zone + encoded
+             + (114).to_bytes(4, "little") + sha256(table).digest() + encoded)
+    pair = tx.Transaction((tx.Input(seed, 0),), tuple(
+        tx.Output(value, script.push(bytes([role]) + state) + b"\xab" + policy.auction_code)
+        for role, value in enumerate((RESERVE - 1, 1))))
+    sponsor = tx.Transaction((tx.Input(seed, 1),), (tx.Output(raised + 5000, b"\x51"),
+                                                   tx.Output(5000, b"\x51")))
+    if phase(200, 203) != "bid" or phase(203, 207) != "settle":
+        raise ValueError("unexpected fixture schedule")
+    bid = auction.construct_bid(policy, pair.serialize(), sponsor.serialize(), 0, table,
+                                bidder=winner, zone=zone, quote=raised,
+                                prefix_payees=policy.prefix_payees, **fees).transaction
+    delivered = auction.construct_settle(policy, bid.serialize(), sponsor.serialize(), 1, **fees).transaction
+    if bid.outputs[2].value != price or lease_state(policy, delivered.outputs[0]).owner != winner:
+        raise ValueError("unexpected compensation or winner")
+    return delivered, dict(scope="disconnected_post_open_fixture", first_offer=price,
+                           raise_to=raised, previous_buyer_compensation=bid.outputs[2].value,
+                           seller_payment_modeled=False, renewed_term_carried=False)
