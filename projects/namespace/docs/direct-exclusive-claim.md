@@ -16,41 +16,25 @@ requires re-evaluation. A prepared or relayed BID cannot reset H.
 | --- | --- |
 | B ≤ H | No same-block successor |
 | H+1 through H+3 | Qualified BID only. Consume both outputs and restart H on confirmation |
-| From H+4 before the long delay | SETTLE only to the committed winner |
-| From H+4 with delay reached | SETTLE or REOPEN on the same pair. First confirmed spend wins |
-| Confirmed REOPEN successor | Separate same-round BID only. Restart H when that BID confirms |
+| H+4 onward while the pair remains live | SETTLE only to the committed winner |
 
-The three-block upper bound on the original pair is hard. Neither late
-competition nor passage of time revives a direct BID on those outpoints.
-A BID confirmed at H+3 moves the earliest delivery to H+7 and invalidates
-the old delivery. No CLOSE or additional winner action is needed.
+A BID confirmed at H+3 consumes the old pair and moves first delivery to
+H+7. No later BID can spend that old pair. No CLOSE, claim transaction or
+second winner action is needed. Confirmation of SETTLE completes the sale
+and delivers the Lease in one transaction. Without a fee payer and inclusion,
+delivery can remain pending indefinitely. No timeout, automatic refund or
+auction restart is available on an undelivered pair.
 
-### Unclaimed pair
-
-The proposed delay is independently configurable. Tests assume 365 fixed
-24-hour intervals (31,536,000 seconds) from the actual confirmation of the
-latest qualified BID, or OPEN before any BID. The clock origin and duration
-await approval. Civil calendar days, elapsed chain median-time-past (MTP)
-and absolute nLockTime are different quantities. No block-count conversion
-or Lease term is implied. Missing hypothetical clock data after the bidding
-window yields insufficient_evidence. No caller value establishes chain time.
-
-Time alone makes no transaction. Old delivery remains possible until REOPEN
-confirms. REOPEN consumes outputs 0 and 1 together, preserves the full reserve,
-round, price, leader, Zone and table commitment, and makes no payment or refund.
-If SETTLE wins, REOPEN loses its inputs. If REOPEN wins, old SETTLE loses them.
-Only the later BID pays. Raising 67,200 to 71,400 sat compensates the old leader
-67,200, pays six prefix shares of 66 each and distributes 3,804 by old weights.
-
-The zero-fee projection copies the two economic outputs for unsigned BID
-comparison only. Its identifier is synthetic. A deployable successor needs a
-distinct BID-only mode bound by the lock, a REOPEN spend branch, a fee policy
-and authenticated confirmation and unspentness. Copying the old scripts
-cannot enforce that mode. No signed or mineable REOPEN is claimed.
+Participation pays rent through the existing OPEN and BID payment paths.
+The precise accounting designation of the 1/64 shares remains undecided.
+Keep the ordered payments and Lease term unchanged. A raise from 67,200
+to 71,400 sat compensates the prior leader 67,200, pays six shares of 66
+and distributes 3,804 under existing weights. SETTLE collects no second
+rent payment.
 
 ### Delivered Lease
 
-Use a separate grace rule, independent of the unclaimed-pair clock.
+Only the ordinary Lease expiry and grace rules govern reauction.
 Through grace, only RENEW is modeled among these two actions. After grace,
 RENEW and a fresh-round OPEN both target the same Lease output 0. An
 unconfirmed OPEN leaves renewal eligible. Once OPEN confirms the old Lease
@@ -59,7 +43,7 @@ new Lease. Existing owner authorization and renewal price remain required.
 The [Lease builder](../reference/namespace_project/direct_fixed_lease.py)
 constructs unsigned RENEW. Current OPEN requires Free. Direct Lease-to-OPEN
 needs a new authorized branch. A separate RELEASE would change the race.
-Both races can share spent-output checks, never their economic transitions.
+The expiry and grace facts must come from the same selected view as the live Lease.
 
 ## Construction and authorization
 
@@ -109,7 +93,7 @@ this. The UTXO check must also apply to the exact pair in the evaluating chain.
 From projects/namespace/reference with cached dependencies, run
 
 ```sh
-PYTHONPATH=.:../../../src GOPROXY=off GOTOOLCHAIN=local uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 \\
+PYTHONPATH=.:../../../src GOPROXY=off GOTOOLCHAIN=local uv run --offline --no-project --python 3.14 --with cryptography==50.0.0 --with ecdsa==0.19.1 \
   python -m unittest -v test_direct_claim_model test_direct_fixed_wasm
 ```
 
@@ -117,17 +101,17 @@ Tests compile the existing 4thGraph source and exercise unsigned
 prepare_open, prepare_bid and prepare_settle. AssumedPair contains synthetic
 facts only. Missing or inconsistent pair facts return insufficient_evidence.
 Unsigned template equality says nothing about confirmation, authorization,
-freshness or consensus. The WASM test compares the ordinary unsigned BID and successor table with
-the reopened model using the public fixture. WASM receives no trusted
+freshness or consensus. The WASM test compares the sole Lease output against the commitment
+from the public BID fixture. WASM receives no trusted
 height. No node or network validation is claimed.
 
 ## 中文摘要
 
-有效报价在 H 确认后，原输出对只在 H+1 至 H+3 接受 BID，H+4 起才能交付。
-长期未交付达到门槛后，原 SETTLE 与独立 REOPEN 竞争同一输出对，先确认者生效。
-REOPEN 不付款、不退款，保留同轮报价与权重。下一笔独立 BID 才补偿旧报价并分配增量。
-365 天仅为候选，测试假定从最近报价确认起算固定秒数，不等于自然日、链 MTP 或租期。
+参拍随 OPEN 和 BID 付款，按既有规则补偿前任。1/64 的租金归属仍在讨论，
+不改付款表或默认租期。有效报价在 H 确认后，只有 H+1 至 H+3 能继续加价，
+新 BID 确认即消费旧输出对并重新计时。H+4 起只能向已承诺赢家交付。
+SETTLE 确认即成交并交付 Lease，无需赢家二次操作。未交付不另设超时重拍。
 
-已交付 Lease 过宽限期后，RENEW 与新轮 OPEN 竞争同一旧出点。OPEN 未确认仍可续费。
-模型不认证链时、高度或未花费状态，链上执行不可用。REOPEN 仅为离线布局，
-现有 OPEN 也不能直接消费 Lease。未修改生产锁。
+只有已交付 Lease 到期并过宽限期后，新轮 OPEN 才能与 RENEW 竞争同一旧出点。
+OPEN 未确认仍可续费。现有 OPEN 只接受 Free，直接消费 Lease 的分支仍缺失。
+候选不认证高度或未花费状态，三块硬截止和第四块最早交付尚未由生产锁执行。

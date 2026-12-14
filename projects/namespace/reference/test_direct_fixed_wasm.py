@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from build_direct_fixed import build
-from namespace_project.direct_claim_model import AssumedPair, preview_step, preview_resumed_bid, reopen_projection
+from namespace_project.direct_claim_model import AssumedPair, preview_step
 from namespace_project.direct_fixed_bid import tx
 from namespace_project.direct_fixed_delivery import free_output, prepare_open, prepare_settle
 from namespace_project.direct_fixed_source import compile_source
@@ -138,24 +138,20 @@ class DirectAuctionWasmTest(unittest.TestCase):
             prepared = self.adapter.prepare(request, self.parent, self.funding, self.candidate, index)
             self.assertEqual(self.adapter.witness(request, prepared), self.actual.inputs[index].script)
 
-    def test_reopened_model_matches_ordinary_wasm_bid(self):
-        # Synthetic phase, existing public transaction bytes. WASM checks only the template.
-        delay = 365 * 86400
-        race = preview_step(self.policy, self.parent.serialize(), action="reopen",
-                            delay_seconds=delay, elapsed_seconds=delay,
-                            assumed=AssumedPair(self.parent.txid(), 200, 60000, (True, True)))
-        projection = reopen_projection(self.policy, self.parent)
-        funding = self.funding.serialize()
-        vout = self.actual.inputs[2].vout
-        result = preview_resumed_bid(self.policy, self.parent, race=race,
-                                     confirmed_projection=projection.txid(), funding_raw=funding,
-                                     funding_vout=vout, table=self.table, **self.options)
-        built = self.adapter.construct_bid(self.policy, projection.serialize(), funding, vout,
-                                           self.table, **self.options)
-        self.assertEqual(result["unsigned_bid_sha256"], sha256(built.transaction.serialize()).hexdigest())
-        self.assertEqual(result["successor"]["table_sha256"], sha256(built.successor_table).hexdigest())
-        self.assertEqual(built.transaction.outputs, self.candidate.outputs)
-        self.assertNotEqual(built.transaction.inputs[:2], self.candidate.inputs[:2])
+    def test_bid_to_single_lease_without_winner_action(self):
+        previous = self.actual.serialize()
+        funding = self.settle_funding.serialize()
+        fees = dict(min_fee_sats=self.settle_fee, max_fee_sats=self.settle_fee)
+        result = preview_step(self.policy, previous, action="settle",
+                              assumed=AssumedPair(self.actual.txid(), 200, 203, (True, True)),
+                              funding_raw=funding, funding_vout=0, **fees)
+        built = self.adapter.construct_settle(self.policy, previous, funding, 0, **fees)
+        self.assertEqual(result["outcome"], "unsigned_template_matches")
+        self.assertEqual(len(built.transaction.outputs), 1)
+        self.assertEqual(result["lease_output_sha256"],
+                         sha256(built.transaction.outputs[0].serialize()).hexdigest())
+        self.assertEqual([i.txid for i in built.transaction.inputs],
+                         [self.actual.txid_wire()] * 2 + [self.settle_funding.txid_wire()])
 
     def test_later_bid_updates_existing_participant_weight(self):
         first = self.adapter.construct_bid(self.policy, self.parent.serialize(), self.funding.serialize(),
