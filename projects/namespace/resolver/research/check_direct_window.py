@@ -13,6 +13,10 @@ WINDOW = 1008
 def assess(receipts, target, height):
     """Only consume ordered receipts from the selected-branch source verifier."""
     *quotes, settlement = receipts
+    if (type(height) is not int or not target
+            or any(not row.get("block_hash") or not row.get("txid")
+                   or type(row.get("height")) is not int for row in receipts)):
+        raise ValueError("missing confirmed transaction or block evidence")
     if (not quotes or quotes[0]["operation"] != "open"
             or any(q["operation"] != "bid" for q in quotes[1:])
             or settlement["operation"] != "settle"
@@ -25,9 +29,13 @@ def assess(receipts, target, height):
             raise ValueError("invalid confirmed quote order")
         resets.append({**quote, "plus_1008": start + WINDOW})
     gap = height - resets[-1]["height"]
-    # No choice of tie semantics for a settlement in the 1008th block.
+    # Preserve the neutral boundary classification alongside the explicit proposal.
+    earliest = resets[-1]["plus_1008"] + 1
+    candidate = {"production": False, "first_bid_block": resets[-1]["height"] + 1,
+                 "last_protected_bid_block": earliest - 1, "earliest_settle": earliest,
+                 "window_elapsed": height >= earliest}
     status = "too_early" if gap < WINDOW else "boundary" if gap == WINDOW else "elapsed"
-    return {"status": status, "height_delta": gap, "intervening_blocks": max(0, gap - 1),
+    return {"candidate": candidate, "status": status, "height_delta": gap, "intervening_blocks": max(0, gap - 1),
             "resets": resets, "settlement": settlement, "consensus_enforcement": "unverified"}
 
 

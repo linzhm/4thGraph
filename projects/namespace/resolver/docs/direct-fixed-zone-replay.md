@@ -631,6 +631,22 @@ a decision on allowing settlement in the last bidding block.
 | 1 | too_early | D < 1008, short under either convention |
 | 2 | insufficient_evidence | Missing, inconsistent or unverified input, no timing verdict |
 
+### Candidate only, outside production / 候选、非生产
+
+The same command returns a separate `candidate` with `production: false`.
+After the last confirmed OPEN or qualified BID at H, protect H+1 through
+H+1008 inclusive. Only H+1009 or later satisfies this timing test. A BID
+at H+1008 restarts the count and moves the earliest SETTLE to H+2017.
+The neutral status stays `boundary` at H+1008 while the candidate reports
+`window_elapsed: false`. Missing evidence yields no candidate. This test
+does not authorize settlement or close bidding after the protected interval.
+
+同一命令从所选链视图核验交易入块。最近一次 OPEN 或合格 BID 在 H 确认后，
+候选口径完整保留 H+1 至 H+1008，最早 H+1009 满足时间条件。若 H+1008
+确认合格 BID，最早结算高度顺延至 H+2017。H+1008 的原始分类仍是
+`boundary`，候选判断为未满。证据不足时不输出候选判断。当前链上仍执行固定
+高度门槛。本项只读核对不授权结算，也不禁止保护期之后继续加价。
+
 Retained isolated trial results using the previously recorded cold replay
 view pins follow. The raw trial directories are external inputs. These
 digests identify the samples and cannot replace the archives.
