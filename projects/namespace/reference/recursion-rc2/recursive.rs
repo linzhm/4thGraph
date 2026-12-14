@@ -72,7 +72,8 @@ fn linked_circuit() {
             assert_eq!(vk.commitment.roots().len(), 1);
             for (&wire, &word) in caps[0].iter().zip(&vk.commitment.roots()[0]) {
                 let c = b.define_const(Ext::from(word));
-                b.connect(wire, c);
+                let residual = b.sub(wire, c);
+                b.assert_zero(residual);
             }
             let ids = verify_p3_uni_proof_circuit::<_, _, _, _, _, _, 8, 4>(
                 &cfg,
@@ -125,7 +126,8 @@ fn linked_circuit() {
     let (s, si, sp) = wire!(Step, 11, path(), pair_values(ENDPOINT, PRIOR));
     assert_eq!((a.len(), s.len()), (191, 382));
     for i in 0..191 {
-        b.connect(a[i], s[i + 191]);
+        let residual = b.sub(a[i], s[i + 191]);
+        b.assert_zero(residual);
     }
 
     use p3_circuit::StatementExport;
@@ -172,6 +174,7 @@ fn linked_circuit() {
     airs.extend(recompose_air_builders::<Config, 2>(1, true));
     airs.push(Box::new(StatementAirBuilder::<2>::new(schema.clone())));
     let mut prover = BatchStarkProver::new(config(identity()))
+        .with_debug_lookups()
         .with_table_packing(TablePacking::new(4, 4).with_fri_params(0, 2));
     prover.register_poseidon2_table::<2>(pc);
     prover.register_poseidon2_table::<2>(pc.for_challenger());

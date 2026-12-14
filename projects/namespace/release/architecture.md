@@ -433,6 +433,12 @@ parsed groups and the two 191-byte statements.
   deposit seed inputs are synthetic boundaries without chain ancestry.
   These records do not prove currentness, expiry or chain inclusion.
 
+#### One recursive layer in the isolated rc2 candidate
+
+The [offline reproduction](../reference/recursion-rc2/README.md) pins Plonky3-recursion 3a69ba61 and p3 0.9.0-rc.2. Both inner proofs are regenerated from the same v11 data. Two in-circuit FRI verifiers bind compiled AIRs and preprocessing commitments. Equality constraints connect every byte of the BASE settlement checkpoint to the TRANSFER predecessor. Only the final 191 bytes form the outer statement. The circuit rejects a substituted intermediate txid and the trusted outer verifier rejects a changed final outpoint.
+
+The resulting transparent outer proof is 1,154,161 bytes. It composes one fixed eight-transaction issuance history and one authorized transfer. Local pinned templates and compiled code reconstruct the verifier relation. The admitted synthetic history and Q=G remain fixed. Arbitrary owners, indefinite STEP composition, current spendability and native CLAIM remain open. The separate 0.5.3 baseline follows.
+
 #### Paired fixed-archive BASE and TRANSFER host verification
 
 The eight money. transactions cover a synthetic root, five expansions, OPEN and SETTLE without an intervening BID. Archived fills every free byte from the verifier-compiled history, including unlocking scripts and payout outputs. The AIR still constrains SHA, parsing, both auction inputs and the sole delivery output. This assumes an independently admitted history. It cannot establish arbitrary Script execution, funding provenance or confirmation height.

@@ -196,6 +196,12 @@ gzip -dc reference/fixtures/claim-v11/base.hex.gz | xxd -r -p | /usr/bin/time -l
 * 延续步骤使用最后一笔 BASE 和 transfer 第 1 笔，包含持有人原始授权。endpoint.bin 标识 CLAIM 实际消费的 Lease，JSON 便于核读。
 * child 第 1–5 笔保留 moneygod. 支线，另存 deposit 与 claim。仅第一份分润来自 OPEN。funding 依次对应 base 第 2–8 笔、child 第 1–5 笔、转让和领取。根、赞助和注资的种子输入为合成边界，不具备链上前史。归档不证明当前可用、未过期或已收录。
 
+#### 单层递归候选（隔离 rc2）
+
+[离线复跑入口](../reference/recursion-rc2/README.md) 固定 Plonky3-recursion 3a69ba61 和 p3 0.9.0-rc.2。它从同一 v11 材料重新出两份内层证明。外层电路中两个 FRI 验证器分别绑定编译的 AIR 和预处理承诺，逐字节断言 BASE 的 SETTLE 检查点等于 TRANSFER 前驱，仅将最终 191 字节作为外层声明。替换中间交易 ID 被电路拒绝，替换最终出点被可信外层验证器拒绝。
+
+该候选已生成一份 1,154,161 字节的透明外层证明。它验证固定八笔发行历史与一次授权转让的组合。验证关系由本地固定模板和编译代码重建。仍依赖已认可的合成历史和 Q=G，未覆盖通用持有人、任意层数的 STEP、实时可花费性或原生 CLAIM。下文保留 0.5.3 的独立基准。
+
 #### 固定归档 BASE 与 TRANSFER 双证明复验
 
 八笔 money. 发行历史从合成根经五次扩展、OPEN 到 SETTLE，无中间 BID。Archived 以验证方编译的原始归档补齐所有自由字节，包含解锁脚本和收款输出。SHA、解析、两条拍卖输入及唯一交割输出仍在 AIR 内约束。该证明依赖事先认可的特定历史，不能验证陌生脚本的执行、资金来源或确认高度。

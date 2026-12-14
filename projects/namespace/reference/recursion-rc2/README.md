@@ -63,3 +63,21 @@ endpoint.bin        6df595425212cbcb1e0f7986d7935c37bc445067d46f89e0a64603fdf6d1
 BASE template       09c50a019816c9a0e0e479b0fe9d3d1c6cda77b9e45802c7eeea9f62cd0df332
 STEP template       40c17adbe113bf9b825d55813e2ed90c3aea4a092dd3cc2c5e4dce2b3fca098b
 ```
+
+## Local receipt
+
+The official Goldilocks recursion AIR uses `fixed_goldilocks_poseidon2_8`.
+The core library default led to an OOD mismatch at table 3. After aligning
+the round constants, aliasing separately allocated public inputs with
+`connect` left excess multiplicity on WitnessChecks. The first reported
+tuple was (1066, 89, 0) with net multiplicity 4. Explicit subtraction
+and zero assertions keep both input slots distinct. The lookup debugger
+remains enabled. Trusted preparation used degree bits [10, 8, 20, 19, 15,
+17, 3]. The joint circuit rejected the changed intermediate txid. The
+outer verifier accepted the endpoint and rejected a changed endpoint txid.
+
+The accepted v11-fixed.outer.bin contains one serialized batch proof,
+1,154,161 bytes, SHA256
+`97889b0667bf03cdcfb85787d1617b7e16b79891d3ed29e500a01de53da5a6e9`.
+The local files under target/ are ignored by Git. This demonstrates one
+recursive composition, with no claim of unbounded folding or proof privacy.
