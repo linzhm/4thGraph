@@ -65,6 +65,15 @@ class SaleCLI(unittest.TestCase):
             self.assertEqual(query["currentness"], "unknown")
             args = ["buyout", "--listing", path, *funds, "--funding-vout", 1, "--public-key", buyer[1].hex()]
             purchase = self.invoke(*args)
+            cli = [sys.executable, HERE / "offline_registration.py"]
+            packet = subprocess.run([*cli, "pack", "--lease", LEASE, "--listing", path],
+                                    capture_output=True, check=True, timeout=30).stdout
+            received = json.loads(subprocess.run(
+                [*cli, "buyout", "--beef-stdin", "--outpoint", signed.txid() + ":0", *map(str, args[3:])],
+                input=packet, capture_output=True, check=True, timeout=30).stdout)
+            self.assertTrue(received["listing_authorization_verified"])
+            self.assertFalse(received["inclusion_verified"])
+            self.assertEqual(received["unsigned_tx"], purchase["unsigned_tx"])
             delivered = verify(purchase, signed, buyer)
             self.assertEqual(delivered.txid(), expected["delivery"])
             bad = Path(tmp) / "missing-share.hex"

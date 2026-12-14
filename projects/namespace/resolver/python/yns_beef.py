@@ -228,3 +228,31 @@ def verify_beef_v1(payload, feed, *, target, expected_txids=None):
     if requested is not None and actual != requested:
         raise ValueError("BEEF source transactions do not match the independently expected set")
     return events
+
+
+def encode_unconfirmed_pair(parent, child, tx_api):
+    """BRC-62 V1 raw transport only. No paths, no inclusion claim."""
+    raw = (parent.serialize(), child.serialize())
+    payload = BEEF_V1 + b"\x00\x02" + b"".join(item + b"\x00" for item in raw)
+    decode_unconfirmed_pair(payload, tx_api)
+    return payload
+
+
+def decode_unconfirmed_pair(payload, tx_api):
+    """Parse exactly two topologically ordered transactions without BUMPs."""
+    if not isinstance(payload, bytes) or len(payload) > MAX_BEEF_BYTES:
+        raise ValueError("expected bounded binary BEEF")
+    reader = _Reader(payload, tx_api.compact)
+    if reader.take(6) != BEEF_V1 + b"\x00\x02":
+        raise ValueError("expected two transactions and zero BUMPs")
+    pair = []
+    for _ in range(2):
+        raw, transaction = reader.transaction(tx_api)
+        if reader.take(1) != b"\x00" or transaction.serialize() != raw:
+            raise ValueError("expected canonical transaction without BUMP")
+        pair.append(transaction)
+    if reader.offset != len(payload):
+        raise ValueError("trailing bytes after BEEF pair")
+    if not any(i.txid == pair[0].txid_wire() for i in pair[1].inputs):
+        raise ValueError("missing parent dependency")
+    return tuple(pair)

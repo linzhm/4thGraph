@@ -616,7 +616,44 @@ remains unknown. The five payees are fixed test slots. Returned amounts
 are proposed delivery terms, not evidence of payment. This reference CLI
 has no Hosted endpoint, wallet, relay or mixed auction support.
 
-### V6 mixed listing with one secondary BID
+### V5 peer handoff (offline)
+
+Use the environment above. The site supplies only the expected LIST txid
+and index. Send the binary stdout of pack over a local pipe or file.
+The buyer supplies their own public key and funding independently.
+
+```sh
+python reference/offline_registration.py pack --lease lease.hex --listing signed-list.hex > offer.beef
+python reference/offline_registration.py query --beef-stdin --outpoint "$LIST_TXID:0" < offer.beef
+python reference/offline_registration.py buyout --beef-stdin --outpoint "$LIST_TXID:0" \
+  --public-key "$BUYER_PUBKEY" --funding buyer.hex --funding-vout 1 --fee-sats 5000 < offer.beef
+python reference/check_sale_transport.py
+```
+
+The unconfirmed BRC-62 V1 subset carries exactly Lease and LIST with
+zero BUMPs. The compiled v5 policy is local. Pack checks structure only.
+Query and buyout check the discovered outpoint, parent link, terms and
+holder Script before accepting. A seller can supply a fabricated ancestry.
+Neither the origin, sponsor inputs, inclusion nor current unspent status
+is verified. Do not sign from this result. Confirmed-source verify_beef_v1
+still requires separate selected headers, counts and proofs. No MessageBox
+connection or encryption is tested. The unsigned regression checks rejection
+and constructor output separately. The signed comparison lives in check_sale_cli.py.
+
+### V6 mixed listing with one secondary BID (economic review pending)
+
+**Hold for seller payout review.** The [issuance BID](../reference/namespace_project/direct_fixed_bid.py#L135)
+allocates the residual spread by prior bidder weight. Applying this to a
+secondary purchase in [mixed-take](../forth/mixed-six.fth#L48) gives the
+only leader 5,900 beyond compensation. This is an experimental choice.
+The [direct buyout](../reference/namespace_project/buyout.py#L73) pays the
+seller 12,800 − 5 × 200 = 11,800. Matching that net after the BID would
+require 12,800 = 6,400 compensation + 500 share top-ups + 5,900 seller
+top-up, leaving zero for an additional reward. Occupancy is separate.
+Keeping both payments would require another 5,900 or a different split.
+Role 07 replaces the seller hash with the leader at offset 33 in mixed-bid.
+A seller top-up requires a successor binding the seller and a decision on
+reward funding. No CLI redirect can change these committed outputs.
 
 Use the exports above in projects/namespace.
 
@@ -641,7 +678,7 @@ the start, buyout and absolute gate. A direct purchase uses the v5
 distribution. Alternatively the first BID must equal the start. It pays
 the seller net, all five shares and occupancy and adds one term. Only that
 exact transaction can create the role 07 successor **in this lineage**.
-That output carries the leader in place of the fully paid seller. The
+That output carries the leader in place of the original seller. The
 start is now the paid quote. An untrusted copy of role 07 alone proves
 nothing. Verify the root and ancestor spends before relying on this fact.
 

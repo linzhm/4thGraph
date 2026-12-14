@@ -1,5 +1,6 @@
 """Independent v5 offline actions. Only unsigned candidates leave this CLI."""
 import argparse
+import sys
 from hashlib import new, sha256
 import json
 from pathlib import Path
@@ -11,7 +12,7 @@ from namespace_project.direct_fixed_bid import artifacts, tx
 from namespace_project.direct_fixed_delivery import MAX_RAW_BYTES
 from namespace_project.direct_fixed_lease import lease_state
 from namespace_project.direct_fixed_source import compile_profile, load_deploy
-from offline_five import verify_input
+from offline_five import verify_input, vm
 
 PROFILE = Path(__file__).resolve().parents[1] / "contract/direct-fixed/cases.buyout-five-v5.json"
 
@@ -28,15 +29,34 @@ def read_tx(path):
     return parsed
 
 
+def unpack(payload, outpoint):
+    from yns_beef import decode_unconfirmed_pair
+    lease, listing = decode_unconfirmed_pair(payload, tx)
+    if any(len(t.serialize()) > MAX_RAW_BYTES for t in (lease, listing)):
+        raise ValueError("transaction exceeds fixture limit")
+    if outpoint != f"{listing.txid()}:0":
+        raise ValueError("listing outpoint mismatch")
+    return lease, listing
+
+
 def run(args):
     policy = compile_profile(load_deploy(PROFILE))
-    lease = read_tx(args.lease)
+    if args.beef_stdin:
+        if args.lease or args.listing or not args.outpoint:
+            raise ValueError("supply only --outpoint with --beef-stdin for listing materials")
+        lease, listing = unpack(sys.stdin.buffer.read(2 * MAX_RAW_BYTES + 9), args.outpoint)
+    else:
+        if args.outpoint or not args.lease or (args.action != "list" and not args.listing):
+            raise ValueError("expected local transaction files or --beef-stdin with --outpoint")
+        lease = read_tx(args.lease)
+        listing = None if args.action == "list" else read_tx(args.listing)
     original = lease.outputs[0]
     old = lease_state(policy, original)
-    listing = None
-    if args.action != "list":
-        listing = read_tx(args.listing)
+    if listing is not None:
         old, sale = read_listing(policy, lease, listing)
+        if args.action == "pack":
+            from yns_beef import encode_unconfirmed_pair
+            return encode_unconfirmed_pair(lease, listing, tx)
         witness = listing.inputs[0].script
         if not witness or any(row["op"] != "PUSH" for row in artifacts.script_listing(witness)):
             raise ValueError("expected signed LIST witness")
@@ -45,6 +65,9 @@ def run(args):
     result = dict(action=args.action, profile=policy.deploy_digest.hex(), chain_verified=False,
                   currentness="unknown", prefix_eligibility="fixed_fixture", seller=old.owner.hex(),
                   origin=old.round_id.hex(), credits=old.credits, listing_authorization_verified=listing is not None)
+    if args.beef_stdin:
+        result.update(transport="BEEF-v1", inclusion_verified=False, ancestry_verified=False,
+                      funding_verified=False)
     if args.action != "query":
         funding = read_tx(args.funding)
         public = bytes.fromhex(args.public_key)
@@ -89,20 +112,28 @@ def run(args):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for name in ("list", "query", "buyout"):
+    for name in ("list", "query", "buyout", "pack"):
         sub = actions.add_parser(name)
-        sub.add_argument("--lease", required=True, type=Path)
+        sub.set_defaults(beef_stdin=False, outpoint=None)
+        if name in ("query", "buyout"):
+            sub.add_argument("--beef-stdin", action="store_true", help="read binary Lease + LIST, no proofs")
+            sub.add_argument("--outpoint", help="independent LIST txid:0")
+        sub.add_argument("--lease", required=name in ("list", "pack"), type=Path)
         if name == "list":
             sub.add_argument("--price-sats", type=int, required=True)
         else:
-            sub.add_argument("--listing", required=True, type=Path)
-        if name != "query":
+            sub.add_argument("--listing", required=name == "pack", type=Path)
+        if name in ("list", "buyout"):
             sub.add_argument("--funding", required=True, type=Path)
             sub.add_argument("--funding-vout", required=True, type=int)
             sub.add_argument("--fee-sats", required=True, type=int)
             sub.add_argument("--public-key", required=True)
             sub.add_argument("--candidate", type=Path, help="require exact match to this unsigned transaction")
     try:
-        print(json.dumps(run(parser.parse_args(argv)), sort_keys=True))
-    except (ValueError, OSError, BadSignatureError) as error:
+        result = run(parser.parse_args(argv))
+        if isinstance(result, bytes):
+            sys.stdout.buffer.write(result)
+        else:
+            print(json.dumps(result, sort_keys=True))
+    except (ValueError, OSError, vm.ScriptError, BadSignatureError) as error:
         parser.error(str(error))
