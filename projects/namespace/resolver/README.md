@@ -228,11 +228,11 @@ This does not test Lightweb, peer replay or BRC-22 admission.
 Only candidate values are measured. Reads count local proof fetches, excluding
 engine SQL. The lookup formula carries the selected child outpoint and proof
 bytes in context. Engine.lookup requires output-list hydration. Neither static
-outpoint has an admitted BEEF, so all six standard answers must be empty.
+outpoint has an admitted BEEF, so all standard answers must be empty.
 A positive client result requires matching admitted Lease evidence in storage.
 Never publish the diagnostic candidate as an authenticated engine response.
 
-The same command then clears both caches and tests a separate record lookup
+The same command then creates a fresh module and tests a separate record lookup
 with @bsv/sdk 4.2.2 HTTPSOverlayLookupFacilitator and its offline fetch hook.
 The SDK consumes the freeform JSON answer. The client runs a fresh Rust
 verification against its own pinned fixture heads even on hot reads. It rejects
@@ -246,7 +246,7 @@ through that engine. The project's opt-in compact Lease handler has its own
 packet schema and remains unchanged. Neither test authenticates chain selection
 or replaces a BEEF-backed Lease query.
 
-### Lightweb v0.30.1 real loopback lookup
+### Historical experiment only — Lightweb v0.30.1 loopback lookup
 
 The separate Go host test uses tag v0.30.1 (71c894f70e0726f8e685825c409765f657b04d45).
 Run from this resolver with the Rust binary and absolute YNS_OVERLAY_PACKAGE_DIR

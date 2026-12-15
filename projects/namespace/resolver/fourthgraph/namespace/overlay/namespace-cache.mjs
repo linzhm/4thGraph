@@ -1,4 +1,5 @@
 // Offline BRC-24 engine test. No HTTP server, admission, signer or discovery.
+import { namespaceModule, topic, service } from './namespace-module.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -18,69 +19,28 @@ print(json.dumps([heads, [json.dumps(old), current.decode()]]))
 `], { cwd: resolve(cwd, 'tools') }))
 const name = 'api.pay.mo'
 const kind = 'A'
-const topic = 'tm_namespace'
-const service = 'ls_namespace'
+
 const root = { txid: '0a'.repeat(32), vout: 0 }
 const chain = '01'.repeat(32)
-const leases = new Map()
-const records = new Map()
 let selected = 0
 let source = 0
 let reads = 0
 let bytes = 0
 let candidate
-const manager = {
-  async identifyAdmissibleOutputs () { throw new Error('read-only fixture') },
-  async getDocumentation () { return 'Namespace read-only fixture' },
-  async getMetaData () { return { name: topic, shortDescription: 'No admission' } }
+function makeModule () {
+  return namespaceModule({
+    chain, root, domain: 'mo', name, kind,
+    selectedView: () => views[selected],
+    readEvidence: () => {
+      reads++
+      const raw = packets[source]
+      bytes += Buffer.byteLength(raw)
+      return raw
+    },
+    observe: value => { candidate = value }
+  })
 }
-function verifiedRecord (query) {
-  const [parent, child] = views[selected]
-  if (query.name !== name || query.kind !== kind || query.target !== parent.target ||
-      query.height !== parent.height || query.domain !== 'mo' ||
-      parent.root.txid !== root.txid || parent.root.vout !== root.vout ||
-      parent.chain !== chain || parent.height >= parent.expiry_height ||
-      child.height >= child.expiry_height) return null
-  const lease = JSON.stringify([child.outpoint, parent, child])
-  const key = zone => JSON.stringify([zone, name, kind])
-  let record = leases.has(lease) && records.get(key(leases.get(lease)))
-  if (!record) {
-    const raw = packets[source]
-    reads++
-    bytes += Buffer.byteLength(raw)
-    const proof = JSON.parse(raw)
-    const input = JSON.stringify({ command: 'verify_leased_zone', parent, child, name, kind, proof })
-    let answer
-    try {
-      answer = JSON.parse(execFileSync('./target/debug/namespace-reference', [],
-        { cwd, input, stdio: ['pipe', 'pipe', 'pipe'] }))
-    } catch (error) {
-      if (!error.stderr?.toString().includes('invalid leased Zone record proof')) throw error
-      return null
-    }
-    if (answer.status !== 'record') return null
-    assert.deepEqual(answer.authority, child)
-    leases.set(lease, child.zone_root)
-    record = { value: answer.value, raw }
-    records.set(key(child.zone_root), record)
-  }
-  return record
-}
-
-const lookup = {
-  admissionMode: 'locking-script', spendNotificationMode: 'none',
-  outputAdmittedByTopic () {}, outputEvicted () {},
-  async getDocumentation () { return 'Locally selected leased Zone evidence' },
-  async getMetaData () { return { name: service, shortDescription: 'Namespace fixture' } },
-  async lookup ({ query }) {
-    const record = verifiedRecord(query)
-    candidate = record?.value
-    if (!record) return []
-    const [, child] = views[selected]
-    return [{ txid: child.outpoint.txid, outputIndex: child.outpoint.vout,
-      context: Array.from(Buffer.from(record.raw)) }]
-  }
-}
+const { manager, lookup } = makeModule()
 const db = require('knex')({ client: 'better-sqlite3', connection: { filename: ':memory:' },
   useNullAsDefault: true })
 try {
@@ -111,6 +71,16 @@ try {
   source = 1
   await check('refresh', '192.0.2.56', 1)
   await check('hot new', '192.0.2.56', 0)
+  selected = -1
+  await check('missing selected view', undefined, 0, 1)
+  selected = 1
+  source = 0
+  const independent = makeModule()
+  const [parent] = views[1]
+  const query = { domain: 'mo', name, kind, target: parent.target, height: parent.height }
+  assert.deepEqual(await independent.lookup.lookup({ query }), [])
+  await assert.rejects(independent.manager.identifyAdmissibleOutputs(), /read-only/)
+  console.log('independent cache and disabled admission verified')
 } finally {
   await db.destroy()
 }
@@ -157,8 +127,7 @@ async function evidenceCheck (stage, expected, count, index = selected) {
   return answer
 }
 
-leases.clear()
-records.clear()
+const { verifiedRecord } = makeModule()
 selected = source = 0
 const prior = await evidenceCheck('cold', '192.0.2.10', 1)
 await evidenceCheck('hot', '192.0.2.10', 0)
