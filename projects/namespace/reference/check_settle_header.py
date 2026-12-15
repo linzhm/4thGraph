@@ -47,7 +47,7 @@ def guard(key, paths=False):
     code+=push(b'HeadersOracle/v1/regtest\0')+a('OP_SWAP OP_CAT OP_SHA256 OP_SWAP')
     return code+verify_message_script(key,32,context=b'')+a('OP_VERIFY')+a('OP_FROMALTSTACK '*4)+a('OP_ENDIF')
 
-def policy(key, paths=False, *, boundary=False):
+def policy(key, paths=False, *, boundary=False, final_bid=False):
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)/'forth'
         shutil.copytree(src.SOURCE.parent,root)
@@ -56,6 +56,16 @@ def policy(key, paths=False, *, boundary=False):
         old='44 4 trailer-field exit-uint op-numequalverify'
         assert f.read_text().count(old)==1
         f.write_text(f.read_text().replace(old,'44 4 trailer-field exit-uint op-lessthanorequal op-verify'))
+        if final_bid:
+            # SIGHASH_ALL|FORKID commits to all three sequences at offset 36.
+            assert boundary
+            bid_source=source/'direct_auction.fth'
+            marker='44 4 trailer-field bytes-hex 00000000 bsv-push op-equalverify'
+            text=bid_source.read_text()
+            assert text.count(marker)==1
+            expected=tx.hash256(bytes.fromhex('ffffffff')*3).hex()
+            check=f'36 32 preimage-field bytes-hex {expected} bsv-push op-equalverify'
+            bid_source.write_text(text.replace(marker,marker+'\n    '+check))
         with patch.object(src,'SOURCE',source):
             p=src.compile_profile(src.load_deploy(BASE/'cases.named-five-v10.json'),terminal=b'money.',batch=True)
     if boundary:

@@ -32,3 +32,14 @@ Workerd signs the selected W immediately in this isolated test. A provider
 waiting for three more successors of W delays availability by three blocks.
 This is not a best-chain proof, a public signer, a reorg remedy or a node
 relay guarantee. Tests use direct block submission and fixture Free funding.
+
+## Separate BID sequence check
+
+`sh replay_settle_header.sh --bid-sequences` compares two Chain-gang profiles.
+Only final_bid=True adds a hashSequence check for three ffffffff values
+on direct BID. This changes the lock and is independent of the Node runs.
+direct_auction.fth fixes the BID locktime to zero. The state at 93..96
+carries D0, and the current ForkID image has only the previous outpoint,
+not its creating transaction's locktime. Supporting increases with a floor
+requires a new authenticated state field or authenticated parent data.
+Neither is introduced here.
