@@ -327,3 +327,18 @@ cargo run --locked --offline --quiet --example snapshot_lookup -- resolve api.pa
 ```
 
 The CLI verifies result.proof against the fixed synthetic heads at height 100. It ignores the returned value hint. Missing evidence fails without local proof substitution or DNS fallback. This demonstrates a static record only. It establishes neither current chain ownership nor auction lineage.
+
+The same command also runs zone_answer --pair. Two Rust Host instances in one
+process bind distinct ephemeral loopback sockets and own separate caches. Both
+receive the same two publisher fixtures via test import. heads-99.json and
+proof-99.json are the earlier synthetic view from tools/replay_zone_recovery.py
+leased_fixture(). Each host reads 478 B at height 99 and 532 B at 100, with
+zero extra publisher bytes on the second HTTP request per view. Each saved
+answer is checked after shutdown with lookup and resolve. For the earlier view
+append `--snapshot leased-99` after `--overlay-stdin`. Both cross-view swaps fail.
+
+The Merkle opening authenticates a record under a Zone root. Height comes from
+the locally selected heads. The opening alone neither timestamps a record nor
+excludes newer versions. The roots differ here. An unchanged root could reuse
+the same opening. BASM confirmed BEEF reconciliation does not ingest these
+freeform packets. No automatic peer propagation is claimed.

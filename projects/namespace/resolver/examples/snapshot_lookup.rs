@@ -6,7 +6,7 @@ use snapshot::{fixture, historical, query};
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let row = match args.as_slice() {
-        [op,name,flag] if matches!(op.as_str(),"lookup"|"resolve") && flag=="--overlay-stdin" => {
+        [op,name,flag,extra @ ..] if matches!(op.as_str(),"lookup"|"resolve") && flag=="--overlay-stdin" && (extra.is_empty() || extra==["--snapshot","leased-99"]) => {
             use std::io::Read;
             let mut raw=Vec::new();
             std::io::stdin().take(65537).read_to_end(&mut raw).map_err(|e|e.to_string())?;
@@ -17,7 +17,10 @@ fn main() -> Result<(), String> {
             }
             // Ignore the service's advertised value. Only the pinned heads authorize the record.
             let proof=serde_json::from_value(answer["result"]["proof"].clone()).map_err(|e|e.to_string())?;
-            let mut row=query(name,op=="resolve",&snapshot::pinned_heads(),&proof)?;
+            let heads=if extra.is_empty(){snapshot::pinned_heads()}else{
+                serde_json::from_str(include_str!("../scripts/namespace-app/heads-99.json")).unwrap()
+            };
+            let mut row=query(name,op=="resolve",&heads,&proof)?;
             row["source"]=serde_json::json!("overlay_answer_offline");
             row
         }
@@ -34,7 +37,7 @@ fn main() -> Result<(), String> {
         }
         _ => {
             return Err(
-                "usage: snapshot_lookup <lookup|resolve> <name> [--overlay-stdin | --snapshot v9-free|v9-open]"
+                "usage: snapshot_lookup <lookup|resolve> <name> [--overlay-stdin [--snapshot leased-99] | --snapshot v9-free|v9-open]"
                     .into(),
             )
         }

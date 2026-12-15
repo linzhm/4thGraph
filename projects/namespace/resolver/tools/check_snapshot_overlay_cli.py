@@ -21,7 +21,34 @@ def run(example, *args, packet=None, success=True):
         raise RuntimeError(result.stderr)
 
 
+def pair():
+    # Two real hosts return one cold answer per view and recheck the warm response.
+    old_a, old_b, new_a, new_b = run("zone_answer", "--pair").splitlines()
+    roots = []
+    for height, packets, expected, flags in [
+        (99, (old_a, old_b), "192.0.2.10", ["--snapshot", "leased-99"]),
+        (100, (new_a, new_b), "192.0.2.56", []),
+    ]:
+        assert packets[0] == packets[1]
+        for packet in packets:
+            info, resolved = [
+                json.loads(run("snapshot_lookup", op, "api.pay.mo", "--overlay-stdin",
+                               *flags, packet=packet)) for op in ("lookup", "resolve")
+            ]
+            assert resolved.pop("record") == {"kind": "A", "value": expected}
+            assert info == resolved and info["snapshot_height"] == height
+            assert not info["chain_verified"] and info["resolution"] == "verified"
+        roots.append(info["zone_root"])
+        print(height, expected, "A/B agree", len(packet), "B response", roots[-1])
+    assert roots[0] != roots[1]
+    for packet, flags in [(old_a, []), (new_b, ["--snapshot", "leased-99"])]:
+        run("snapshot_lookup", "resolve", "api.pay.mo", "--overlay-stdin", *flags,
+            packet=packet, success=False)
+    print("cross-view proofs rejected")
+
+
 def main():
+    pair()
     packet = run("zone_answer")
     answer = json.loads(packet)
     assert answer["result"]["proof"] == json.loads((base / "scripts/namespace-app/proof.json").read_bytes())
