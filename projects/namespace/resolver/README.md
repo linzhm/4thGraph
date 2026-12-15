@@ -130,3 +130,25 @@ uv run --no-project --python 3.12 \
 - [字符路径到租约的接续缺口](docs/path-to-lease-gap.md)：现有两份 Free 锁脚本与报价规则的可复现比较，以及需要补齐的真实授权关系。
 - [更新被较新快照取代的维护观察](docs/supersession-observer.md)：实验性发布维护接口及其宿主认证边界；不增加普通解析请求，也不证明服务当前持有最新版本。
 - [DNS 记录集与否定证明](docs/dns-record-proofs.md)：链上 DNS/1 证明接口、设计向量和在线接线边界。
+
+### 离线快照查询
+
+在本目录运行以下命令，仅使用已有 Cargo 缓存和仓内静态数据。
+
+```sh
+cargo run --locked --offline --example snapshot_lookup -- lookup api.pay.mo
+cargo run --locked --offline --example snapshot_lookup -- resolve api.pay.mo
+cargo run --locked --offline --example snapshot_lookup -- lookup money. --snapshot v9-free
+cargo run --locked --offline --example snapshot_lookup -- resolve money. --snapshot v9-open
+cargo test --locked --offline --example snapshot_lookup
+```
+
+默认读取与 Hosted 演示共用的 scripts/namespace-app/heads.json 和 proof.json。
+两个操作均使用 leased_zone::verify 核验委派与记录，仅 resolve 返回有效记录。
+H100 的 api.pay.mo 由 pay.mo 授权，H150 到期，A 为 192.0.2.56。
+快照不含挂牌状态，auction 保持 unknown。未知名称不回退到 DNS。
+父或子到期均停止解析。边界测试只修改内存中的夹具副本。
+
+显式选择 v9-free 或 v9-open 才读取 ../docs/offline-path-open-v9.json
+中 money. 的两个历史阶段。它们没有可解析的租约，与默认快照独立。
+所有结果均为本地演示，不证明当前链状态或在线 Overlay 可用性。
