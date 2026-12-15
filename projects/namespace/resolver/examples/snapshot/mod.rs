@@ -51,17 +51,19 @@ pub fn query(
     Ok(row)
 }
 
+pub fn pinned_heads() -> [Head; 2] {
+    serde_json::from_str(HEADS).unwrap()
+}
+
 pub fn fixture() -> ([Head; 2], Proof) {
-    (
-        serde_json::from_str(HEADS).unwrap(),
-        serde_json::from_str(PROOF).unwrap(),
-    )
+    (pinned_heads(), serde_json::from_str(PROOF).unwrap())
 }
 
 // Historical display only. No replay, chain lookup or cross-snapshot fallback.
 pub fn historical(name: &str, stage: &str) -> Result<Value, String> {
-    let archive: Value = serde_json::from_str(include_str!("../../../docs/offline-path-open-v9.json"))
-        .map_err(|e| e.to_string())?;
+    let archive: Value =
+        serde_json::from_str(include_str!("../../../docs/offline-path-open-v9.json"))
+            .map_err(|e| e.to_string())?;
     let initial = &archive["initial"];
     let plan = initial["plan"].as_array().ok_or("missing plan")?;
     let [.., free, open] = plan.as_slice() else {

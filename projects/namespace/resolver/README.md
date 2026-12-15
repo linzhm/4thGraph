@@ -314,3 +314,16 @@ the pinned api.pay.mo A question. The client's view cache avoids HTTP on hits.
 No active-chain authority, BEEF admission, real transaction or DNS fallback
 is implied. The earlier Go host and JS SDK experiments are comparison fixtures
 only and are not loaded by this entry point.
+
+### Reuse one BRC-24 Zone answer offline
+
+Run `python3 -B tools/check_snapshot_overlay_cli.py` here with cached Cargo dependencies and curl. The existing Rust host serves one loopback request and exits. To keep the answer for independent reads run
+
+```sh
+answer=$(mktemp)
+cargo run --locked --offline --quiet --manifest-path scripts/namespace-overlay/Cargo.toml --example zone_answer > "$answer"
+cargo run --locked --offline --quiet --example snapshot_lookup -- lookup api.pay.mo --overlay-stdin < "$answer"
+cargo run --locked --offline --quiet --example snapshot_lookup -- resolve api.pay.mo --overlay-stdin < "$answer"
+```
+
+The CLI verifies result.proof against the fixed synthetic heads at height 100. It ignores the returned value hint. Missing evidence fails without local proof substitution or DNS fallback. This demonstrates a static record only. It establishes neither current chain ownership nor auction lineage.

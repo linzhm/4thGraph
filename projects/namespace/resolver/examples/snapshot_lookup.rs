@@ -1,11 +1,26 @@
 mod snapshot;
-use snapshot::{fixture, historical, query};
 #[cfg(test)]
 use snapshot::QUERY;
+use snapshot::{fixture, historical, query};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let row = match args.as_slice() {
+        [op,name,flag] if matches!(op.as_str(),"lookup"|"resolve") && flag=="--overlay-stdin" => {
+            use std::io::Read;
+            let mut raw=Vec::new();
+            std::io::stdin().take(65537).read_to_end(&mut raw).map_err(|e|e.to_string())?;
+            if raw.len()>65536 { return Err("oversized lookup answer".into()); }
+            let answer:serde_json::Value=serde_json::from_slice(&raw).map_err(|e|e.to_string())?;
+            if answer["type"]!="freeform" || !answer["result"]["proof"].is_object() {
+                return Err("Zone proof unavailable".into());
+            }
+            // Ignore the service's advertised value. Only the pinned heads authorize the record.
+            let proof=serde_json::from_value(answer["result"]["proof"].clone()).map_err(|e|e.to_string())?;
+            let mut row=query(name,op=="resolve",&snapshot::pinned_heads(),&proof)?;
+            row["source"]=serde_json::json!("overlay_answer_offline");
+            row
+        }
         [op, name] if matches!(op.as_str(), "lookup" | "resolve") => {
             let (heads, proof) = fixture();
             query(name, op == "resolve", &heads, &proof)?
@@ -19,7 +34,7 @@ fn main() -> Result<(), String> {
         }
         _ => {
             return Err(
-                "usage: snapshot_lookup <lookup|resolve> <name> [--snapshot v9-free|v9-open]"
+                "usage: snapshot_lookup <lookup|resolve> <name> [--overlay-stdin | --snapshot v9-free|v9-open]"
                     .into(),
             )
         }
