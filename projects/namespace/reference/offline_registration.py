@@ -347,6 +347,9 @@ def run(work, name, before, after, listing_floor=None, deploy=None, bid_series=F
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["app","fixture-header-sale","money."]:
+        from check_named_header_sale import run
+        raise SystemExit(run())
     if sys.argv[1:2] == ["app"]:
         from namespace_app import main
         raise SystemExit(main(sys.argv[2:]))

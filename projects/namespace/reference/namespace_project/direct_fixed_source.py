@@ -52,6 +52,7 @@ class DirectFixedSource:
     variable_open: bool = False
     transfer_occupancy: int = 0
     locked_share: bytes = b""
+    inherit_buyout: bool = False
 
 
 def load_deploy(path):

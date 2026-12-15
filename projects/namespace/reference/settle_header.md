@@ -43,3 +43,22 @@ carries D0, and the current ForkID image has only the previous outpoint,
 not its creating transaction's locktime. Supporting increases with a floor
 requires a new authenticated state field or authenticated parent data.
 Neither is introduced here.
+
+### Named fixed-price continuation (local fixture only)
+
+Run `sh replay_settle_header.sh --named-sale` from this directory. It calls
+`offline_registration.py app fixture-header-sale money.` with the local harness
+imports. Only public test keys and synthetic sponsors are used. The Path commits
+to the new Free bytes for money. The temporary Forth build changes only the
+fixed-price role 05 purchase to inherit credits without an occupancy payment.
+It does not migrate existing outputs or enable a market on the original v11 root.
+
+The first offer is 6400 sat with zero reserve and zero first-term occupancy.
+The 6800 sat BID at fixture T=130 moves earliest delivery from D0=132 to 134.
+Script checks W=133 and its linked evidence. Chain-gang checks scripts at the
+harness height, not actual block admission. Neither source-chain selection nor
+counting an absolute expiry from T is tested. The next listing spends that exact
+Lease. BUYOUT pays 11800 sat to the seller and five fixed 200 sat P2PKH outputs.
+No output binds current prefix NFT control. CLAIM is unavailable even before
+lineage verification. No secondary market history or prefix eligibility is inferred.
+Workerd signatures can vary, changing downstream txids and DER sizes.

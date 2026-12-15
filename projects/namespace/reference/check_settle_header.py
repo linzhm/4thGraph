@@ -47,7 +47,7 @@ def guard(key, paths=False):
     code+=push(b'HeadersOracle/v1/regtest\0')+a('OP_SWAP OP_CAT OP_SHA256 OP_SWAP')
     return code+verify_message_script(key,32,context=b'')+a('OP_VERIFY')+a('OP_FROMALTSTACK '*4)+a('OP_ENDIF')
 
-def policy(key, paths=False, *, boundary=False, final_bid=False):
+def policy(key, paths=False, *, boundary=False, final_bid=False, inherit=False):
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)/'forth'
         shutil.copytree(src.SOURCE.parent,root)
@@ -56,6 +56,20 @@ def policy(key, paths=False, *, boundary=False, final_bid=False):
         old='44 4 trailer-field exit-uint op-numequalverify'
         assert f.read_text().count(old)==1
         f.write_text(f.read_text().replace(old,'44 4 trailer-field exit-uint op-lessthanorequal op-verify'))
+        if inherit:
+            # Isolated role 05 only. Do not change role 06 or existing deployments.
+            assert boundary
+            market = root / "market-seven.fth"
+            buyout = (root / "buyout-five-v5.fth").read_text().split(": buyout-only ",1)[1].split(";",1)[0]
+            start = buyout.index("    op-over 85 4 take-field")
+            end = buyout.index("    bytes-hex 0000000000000000", start)
+            buyout = buyout[:start] + "    op-over 85 4 take-field op-cat\n" + buyout[end:]
+            buyout = "\n".join(line for line in buyout.splitlines() if "buyout-occupancy" not in line)
+            text = market.read_text()
+            assert text.count("op-else buyout-only op-endif")==2
+            word = ": inherited-sale " + buyout + "\n;\n"
+            market.write_text(text.replace(": lease-market-v7 ",word+": lease-market-v7 ")
+                              .replace("op-else buyout-only op-endif","op-else inherited-sale op-endif",1))
         if final_bid:
             # SIGHASH_ALL|FORKID commits to all three sequences at offset 36.
             assert boundary
@@ -70,7 +84,7 @@ def policy(key, paths=False, *, boundary=False, final_bid=False):
             p=src.compile_profile(src.load_deploy(BASE/'cases.named-five-v10.json'),terminal=b'money.',batch=True)
     if boundary:
         from boundary_guard import boundary_guard
-        return replace(p,auction_code=boundary_guard(key,field)+p.auction_code)
+        return replace(p,auction_code=boundary_guard(key,field)+p.auction_code,inherit_buyout=inherit)
     return replace(p,auction_code=guard(key,paths)+p.auction_code)
 
 def validate(label,spend,parents,ok=True):

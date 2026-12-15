@@ -11,12 +11,17 @@ from namespace_project.buyout import lock, payment, prepare_listing, prepare_pur
 from offline_five import verify_input, vm
 
 
-def fixture_spend(policy, parent, candidate, key, intent=b"", signer=None):
+def fixture_witness(policy, parent, candidate, key, intent=b"", signer=None):
     previous = parent.outputs[0]
     image = tx.preimage_forkid(candidate, 0, previous.value, policy.lease_code, 0x41)
     payload = intent + key[1] + sign_digest((signer or key)[0], tx.hash256(image))
     proof = script.push(candidate.inputs[1].outpoint()) + script.push(payload) + script.push(image)
-    verify_input(candidate, previous, policy.lease_code, proof)
+    return proof
+
+
+def fixture_spend(policy, parent, candidate, key, intent=b"", signer=None):
+    proof = fixture_witness(policy, parent, candidate, key, intent, signer)
+    verify_input(candidate, parent.outputs[0], policy.lease_code, proof)
     return candidate.with_script(0, proof)
 
 

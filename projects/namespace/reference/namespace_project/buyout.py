@@ -22,7 +22,7 @@ class Terms:
 def terms(policy, old, price):
     if type(price) is not int or not 5 < price <= MAX_QUOTE - 7000:
         raise ValueError("expected a funded price leaving a positive seller output")
-    credits = old.credits + policy.renewal_credits
+    credits = old.credits if policy.inherit_buyout else old.credits + policy.renewal_credits
     if credits > MAX_CREDITS:
         raise ValueError("renewal exceeds credit limit")
     shares = tuple(price // 64 + int(price % 64 > i) for i in range(5))
@@ -83,7 +83,8 @@ def prepare_purchase(policy, lease, listing, buyer, funding, index, fee):
     outputs = [lock(policy, original, new_state)]
     outputs.extend(payment(value, key) for key, value in zip(payees, sale.shares, strict=True) if value)
     outputs.append(payment(sale.net, old.owner))
-    outputs.extend(payment(400, key) for key in payees)
+    if not policy.inherit_buyout:
+        outputs.extend(payment(400, key) for key in payees)
     return spend(listing, funding, index, outputs, fee)
 
 
