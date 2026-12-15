@@ -247,8 +247,10 @@ name = "namespace-overlay-local"
 version = "0.1.0"
 dependencies = [
  "bsv-overlay-host",
+ "hex",
  "namespace-reference",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

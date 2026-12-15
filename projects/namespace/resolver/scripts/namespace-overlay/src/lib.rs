@@ -89,3 +89,21 @@ impl LookupService for Namespace {
         }
     }
 }
+
+/// BRC-62 V1 adapter to the project's existing confirmed-only verifier.
+/// Construct once from receiver configuration, never from a request body.
+pub struct PinnedBeef(pub namespace_reference::beef::AcceptedView);
+impl bsv_overlay_host::ConfirmationVerifier for PinnedBeef {
+    fn verify(&self, bytes: &[u8]) -> Result<[u8; 32], bsv_overlay_host::AdmissionError> {
+        use bsv_overlay_host::AdmissionError::Invalid;
+        use sha2::{Digest, Sha256};
+        let events =
+            namespace_reference::beef::verify(self.0.clone(), bytes, None).map_err(|_| Invalid)?;
+        // confirmed_transaction has already required at least one output.
+        let raw =
+            hex::decode(&events.last().ok_or(Invalid)?.transaction_hex).map_err(|_| Invalid)?;
+        let mut id: [u8; 32] = Sha256::digest(Sha256::digest(raw)).into();
+        id.reverse();
+        Ok(id)
+    }
+}
