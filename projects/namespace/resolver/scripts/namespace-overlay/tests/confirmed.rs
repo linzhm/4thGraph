@@ -1,3 +1,5 @@
+#[path = "support/loopback.rs"]
+mod loopback;
 use bsv_overlay_host::{archive::Archive, Host, LocalServer};
 use namespace_overlay_local::PinnedBeef;
 use namespace_reference::beef::AcceptedView;
@@ -56,8 +58,6 @@ fn confirmed_history_http() {
         "../../../tests/fixtures/confirmed-path-open.json"
     ))
     .unwrap();
-    let beef = hex::decode(archive["beef_hex"].as_str().unwrap()).unwrap();
-    assert_eq!(beef.len(), 25241);
     let view:AcceptedView=serde_json::from_value(json!({"schema":"yns.lease-selected-view/1",
  "checkpoint":archive["checkpoint"],"headers":archive["headers"],"transaction_counts":archive["transaction_counts"],
  "target":"302e463c293312939cc839de47f87f9fec8db8a2a6a846b9cfd5315a6fe7e20f"})).unwrap();
@@ -69,7 +69,7 @@ fn confirmed_history_http() {
             .unwrap()
             .as_nanos()
     ));
-    fs::create_dir(&dir).unwrap();
+
     let open_host = |v, dir: &std::path::PathBuf| {
         let verifier = Arc::new(PinnedBeef(v));
         let mut host = Host::confirmed_only(verifier, dir.clone());
@@ -114,8 +114,24 @@ fn confirmed_history_http() {
         ] {
             host.register(Arc::new(policy)).unwrap();
         }
-        host.bind().unwrap()
+        let carrier = Arc::new(loopback::Carrier::default());
+        host.register(carrier.clone()).unwrap();
+        let server = Arc::new(host.bind().unwrap());
+        carrier.0.set(Arc::downgrade(&server)).unwrap();
+        server
     };
+    if let Ok(addr) = std::env::var("OVERLAY_TEST_A") {
+        let b = open_host(view, &std::env::var_os("OVERLAY_TEST_DIR").unwrap().into());
+        return loopback::receive(
+            &b,
+            addr.parse().unwrap(),
+            std::env::var("OVERLAY_TEST_PHASE").unwrap() == "restart",
+            TX,
+        );
+    }
+    let beef = hex::decode(archive["beef_hex"].as_str().unwrap()).unwrap();
+    assert_eq!(beef.len(), 25241);
+    fs::create_dir(&dir).unwrap();
     let mount = |v| open_host(v, &dir);
     let lookup = |s: &LocalServer, service: &str, index: u32, status| {
         http(
@@ -226,6 +242,7 @@ fn confirmed_history_http() {
     }
     assert!(s.topic_blocks("tm_unselected", 106).unwrap().is_empty());
     // B missed the publisher submission. Only A has the BEEF.
+    loopback::run(&s, &dir.with_extension("process"), TX);
     let bdir = dir.with_extension("receiver");
     fs::create_dir(&bdir).unwrap();
     let peer = bsv_overlay_host::archive::LocalPeer {

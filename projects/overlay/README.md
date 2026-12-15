@@ -88,6 +88,17 @@ and rechecks its local anchor. Reopening B requires no additional BEEF fetch.
 Wrong views and truncated evidence leave B empty.
 
 This exercises the reconciliation algorithm only. It does not implement
-peer discovery, scheduled catch-up, cross-process anchor transport, compound
+peer discovery, scheduled catch-up, production anchor transport, compound
 BUMP plus raw transaction retrieval, multi-height reconciliation or reorg
 recovery. No claim of chain completeness follows from matching local tips.
+
+The same test additionally launches a separate receiver process twice with
+one private receiver directory. The test-only ls_test_anchors module carries
+the three request/response pairs via BRC-24 freeform /lookup on loopback.
+BRC-136 allows GASP transport but does not assign these HTTP routes or a
+complete message envelope. The JSON arrays in tests/support/loopback.rs
+are test fixtures only. No production service registers this carrier.
+Cold reconciliation needs three anchor calls and one output-list request.
+After process restart only TIP_ANCHOR is exchanged. Two local queries in
+each process require no requests to A. This tests process separation, not
+interoperability with an independently implemented GASP transport.

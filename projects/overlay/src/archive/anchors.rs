@@ -112,14 +112,32 @@ pub struct LocalPeer<'a> {
     pub server: &'a LocalServer,
     pub genesis: u32,
 }
-struct Anchor {
-    topic: String,
-    height: u32,
-    hash: Hash,
-    basm: Hash,
-    count: usize,
+pub struct Anchor {
+    pub topic: String,
+    pub height: u32,
+    pub hash: Hash,
+    pub basm: Hash,
+    pub count: usize,
 }
-impl LocalPeer<'_> {
+pub trait AnchorPeer {
+    fn genesis(&self) -> u32;
+    fn tip_anchor_request(&self, topic: &str) -> Result<(String, u32, Hash), AdmissionError>;
+    fn height_range_request(
+        &self,
+        topic: &str,
+        low: u32,
+        high: u32,
+    ) -> Result<Vec<Anchor>, AdmissionError>;
+    fn admitted_list_request(
+        &self,
+        topic: &str,
+        h: u32,
+    ) -> Result<Vec<(u32, Hash)>, AdmissionError>;
+}
+impl AnchorPeer for LocalPeer<'_> {
+    fn genesis(&self) -> u32 {
+        self.genesis
+    }
     fn tip_anchor_request(&self, topic: &str) -> Result<(String, u32, Hash), AdmissionError> {
         let blocks = self.server.topic_blocks(topic, self.genesis)?;
         let (h, b) = blocks.last_key_value().ok_or(Unavailable)?;
@@ -168,22 +186,25 @@ impl LocalServer {
         &self,
         topic: &str,
         genesis: u32,
-        peer: &LocalPeer<'_>,
+        peer: &dyn AnchorPeer,
         fetch: impl FnOnce(Hash) -> Result<Vec<u8>, AdmissionError>,
     ) -> Result<Option<Hash>, AdmissionError> {
         let local = self.topic_blocks(topic, genesis)?;
         let (name, h, tac) = peer.tip_anchor_request(topic)?;
-        if name != topic || h != genesis || peer.genesis != genesis || local.keys().any(|k| *k != h)
+        if name != topic
+            || h != genesis
+            || peer.genesis() != genesis
+            || local.keys().any(|k| *k != h)
         {
             return Err(Unavailable);
         }
         if local.get(&h).and_then(|b| b.tac) == Some(tac) {
             return Ok(None);
         }
-        let anchor = peer
-            .height_range_request(topic, h, h)?
-            .pop()
-            .ok_or(Unavailable)?;
+        let anchors = peer.height_range_request(topic, h, h)?;
+        let [anchor] = anchors.as_slice() else {
+            return Err(Invalid);
+        };
         let list = peer.admitted_list_request(topic, h)?;
         if anchor.topic != topic
             || anchor.height != h
