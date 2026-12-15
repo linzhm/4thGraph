@@ -106,3 +106,142 @@ fn merkle_order_and_odd_leaf() {
         double(&[double(&[a, b].concat()), double(&[c, c].concat())].concat())
     );
 }
+
+/// In-process BRC-136 request/response pairs only. No invented wire encoding.
+pub struct LocalPeer<'a> {
+    pub server: &'a LocalServer,
+    pub genesis: u32,
+}
+struct Anchor {
+    topic: String,
+    height: u32,
+    hash: Hash,
+    basm: Hash,
+    count: usize,
+}
+impl LocalPeer<'_> {
+    fn tip_anchor_request(&self, topic: &str) -> Result<(String, u32, Hash), AdmissionError> {
+        let blocks = self.server.topic_blocks(topic, self.genesis)?;
+        let (h, b) = blocks.last_key_value().ok_or(Unavailable)?;
+        Ok((topic.into(), *h, b.tac.ok_or(Unavailable)?))
+    }
+    fn height_range_request(
+        &self,
+        topic: &str,
+        low: u32,
+        high: u32,
+    ) -> Result<Vec<Anchor>, AdmissionError> {
+        if high < low || high - low >= 1024 {
+            return Err(Invalid);
+        }
+        let blocks = self.server.topic_blocks(topic, self.genesis)?;
+        (low..=high)
+            .map(|h| {
+                let b = blocks.get(&h).ok_or(Unavailable)?;
+                Ok(Anchor {
+                    topic: b.topic.clone(),
+                    height: h,
+                    hash: b.block_hash,
+                    basm: b.basm_root,
+                    count: b.admitted.len(),
+                })
+            })
+            .collect()
+    }
+    fn admitted_list_request(
+        &self,
+        topic: &str,
+        h: u32,
+    ) -> Result<Vec<(u32, Hash)>, AdmissionError> {
+        let b = self
+            .server
+            .topic_blocks(topic, self.genesis)?
+            .remove(&h)
+            .ok_or(Unavailable)?;
+        Ok(b.admitted.into_iter().collect())
+    }
+}
+impl LocalServer {
+    /// One genesis block, at most one missing tx. Return the newly admitted
+    /// txid, or None on matching tips. Evidence transport is supplied locally.
+    pub fn reconcile_one(
+        &self,
+        topic: &str,
+        genesis: u32,
+        peer: &LocalPeer<'_>,
+        fetch: impl FnOnce(Hash) -> Result<Vec<u8>, AdmissionError>,
+    ) -> Result<Option<Hash>, AdmissionError> {
+        let local = self.topic_blocks(topic, genesis)?;
+        let (name, h, tac) = peer.tip_anchor_request(topic)?;
+        if name != topic || h != genesis || peer.genesis != genesis || local.keys().any(|k| *k != h)
+        {
+            return Err(Unavailable);
+        }
+        if local.get(&h).and_then(|b| b.tac) == Some(tac) {
+            return Ok(None);
+        }
+        let anchor = peer
+            .height_range_request(topic, h, h)?
+            .pop()
+            .ok_or(Unavailable)?;
+        let list = peer.admitted_list_request(topic, h)?;
+        if anchor.topic != topic
+            || anchor.height != h
+            || list.len() != anchor.count
+            || list.is_empty()
+            || list.windows(2).any(|p| p[0].0 >= p[1].0)
+        {
+            return Err(Invalid);
+        }
+        let candidate = TopicBlock {
+            topic: topic.into(),
+            height: h,
+            block_hash: anchor.hash,
+            admitted: list.into_iter().collect(),
+            basm_root: [0; 32],
+            tac: None,
+        };
+        let mut expected = BTreeMap::from([(h, candidate)]);
+        finish(&mut expected, genesis);
+        let b = &expected[&h];
+        if b.tac != Some(tac) || b.basm_root != anchor.basm {
+            return Err(Invalid);
+        }
+        let mut missing = b.admitted.clone();
+        if let Some(ours) = local.get(&h) {
+            if ours.block_hash != anchor.hash {
+                return Err(Invalid);
+            }
+            for (pos, id) in &ours.admitted {
+                if missing.remove(pos) != Some(*id) {
+                    return Err(Invalid);
+                }
+            }
+        }
+        if missing.len() != 1 {
+            return Err(Unavailable);
+        }
+        let (pos, id) = missing.pop_first().ok_or(Invalid)?;
+        let raw = fetch(id)?;
+        if raw.len() > 1048576 || !raw.starts_with(&[1, 0, 0xbe, 0xef]) {
+            return Err(Invalid);
+        }
+        let index = self.host.index.as_ref().ok_or(AdmissionError::Disabled)?;
+        let tx = index.verifier.verify(&raw)?;
+        if (tx.height, tx.block_hash, tx.position, tx.txid) != (h, anchor.hash, pos, id) {
+            return Err(Invalid);
+        }
+        let selected = super::super::select_outputs(
+            self.host.topics.get(topic).ok_or(Invalid)?.as_ref(),
+            &tx,
+        )?;
+        if selected.is_empty() {
+            return Err(Invalid);
+        }
+        index.commit(&tx, &raw, BTreeMap::from([(topic.into(), selected)]))?;
+        if self.topic_blocks(topic, genesis)? != expected {
+            return Err(Invalid);
+        }
+        Ok(Some(id))
+    }
+}

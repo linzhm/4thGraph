@@ -70,7 +70,7 @@ fn confirmed_history_http() {
             .as_nanos()
     ));
     fs::create_dir(&dir).unwrap();
-    let mount = |v| {
+    let open_host = |v, dir: &std::path::PathBuf| {
         let verifier = Arc::new(PinnedBeef(v));
         let mut host = Host::confirmed_only(verifier, dir.clone());
         for policy in [
@@ -116,6 +116,7 @@ fn confirmed_history_http() {
         }
         host.bind().unwrap()
     };
+    let mount = |v| open_host(v, &dir);
     let lookup = |s: &LocalServer, service: &str, index: u32, status| {
         http(
             s,
@@ -209,7 +210,7 @@ fn confirmed_history_http() {
     assert_eq!(other[&106].tac, block.tac);
     assert_ne!(other[&106].topic, block.topic);
     drop(s);
-    let s = mount(view);
+    let s = mount(view.clone());
     assert_eq!(initial, s.topic_blocks("tm_large", 106).unwrap());
     assert_eq!(other, s.topic_blocks("tm_confirmed_archive", 106).unwrap());
     assert_eq!(lookup(&s, "ls_confirmed_archive", 0, 200), packet(0));
@@ -224,6 +225,77 @@ fn confirmed_history_http() {
         assert_eq!(lookup(&s, service, index, 200), empty);
     }
     assert!(s.topic_blocks("tm_unselected", 106).unwrap().is_empty());
+    // B missed the publisher submission. Only A has the BEEF.
+    let bdir = dir.with_extension("receiver");
+    fs::create_dir(&bdir).unwrap();
+    let peer = bsv_overlay_host::archive::LocalPeer {
+        server: &s,
+        genesis: 106,
+    };
+    let topic = "tm_large";
+    let fetch = |id: [u8; 32]| {
+        let key = hex::encode(id);
+        let answer = http(
+            &s,
+            "/lookup",
+            "Content-Type: application/json\r\n",
+            json!({"service":"ls_large","query":{"txid":key,"outputIndex":1}})
+                .to_string()
+                .as_bytes(),
+            200,
+        );
+        let outputs = answer["outputs"].as_array().unwrap();
+        assert_eq!(outputs.len(), 1);
+        assert_eq!(outputs[0]["outputIndex"], 1);
+        Ok(serde_json::from_value::<Vec<u8>>(outputs[0]["beef"].clone()).unwrap())
+    };
+    let mut stale = view.clone();
+    stale.target = "00".repeat(32);
+    let untrusted = open_host(stale, &bdir);
+    let mut fetched = false;
+    assert!(untrusted
+        .reconcile_one(topic, 106, &peer, |id| {
+            fetched = true;
+            fetch(id)
+        })
+        .is_err());
+    assert!(fetched);
+    drop(untrusted);
+    let b = open_host(view.clone(), &bdir);
+    assert_ne!(b.address(), s.address());
+    assert_eq!(lookup(&b, "ls_large", 1, 200), empty);
+    assert!(b
+        .reconcile_one(topic, 102, &peer, |_| panic!("gap"))
+        .is_err());
+    assert!(b
+        .reconcile_one(topic, 106, &peer, |id| {
+            let mut bytes = fetch(id)?;
+            bytes.pop();
+            Ok(bytes)
+        })
+        .is_err());
+    assert_eq!(fs::read_dir(&bdir).unwrap().count(), 0);
+    let got = b.reconcile_one(topic, 106, &peer, fetch).unwrap().unwrap();
+    assert_eq!(hex::encode(got), TX);
+    assert_eq!(b.topic_blocks(topic, 106).unwrap(), initial);
+    assert_eq!(lookup(&b, "ls_confirmed_archive", 0, 200), empty);
+    drop(b);
+    let b = open_host(view, &bdir);
+    assert_eq!(b.topic_blocks(topic, 106).unwrap(), initial);
+    assert_eq!(
+        b.reconcile_one(topic, 106, &peer, |_| panic!("unnecessary fetch"))
+            .unwrap(),
+        None
+    );
+    assert_eq!(lookup(&b, "ls_large", 1, 200), packet(1));
+    println!(
+        "BRC136 A={} B(reopened)={} missed=1 recovered=1 refetch=0 wrong-view/truncated refused",
+        s.address(),
+        b.address()
+    );
+    drop(b);
+    fs::remove_file(bdir.join(TX)).unwrap();
+    fs::remove_dir(bdir).unwrap();
     http(&s, "/submit", &headers("tm_unselected"), &beef, 200);
     assert_eq!(
         s.topic_blocks("tm_unselected", 106).unwrap()[&106].admitted,

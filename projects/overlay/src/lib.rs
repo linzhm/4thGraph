@@ -164,13 +164,7 @@ impl Host {
             let mut selected = std::collections::BTreeMap::new();
             let mut response = json!({});
             for (topic, manager) in managers {
-                let mut outputs = manager.select(&subject).map_err(status)?;
-                outputs.sort_unstable();
-                if outputs.iter().any(|&v| v as usize >= subject.amounts.len())
-                    || outputs.windows(2).any(|a| a[0] == a[1])
-                {
-                    return Err(422);
-                }
+                let outputs = select_outputs(manager.as_ref(), &subject).map_err(status)?;
                 response[topic] =
                     json!({"outputsToAdmit":outputs,"coinsToRetain":[],"coinsRemoved":[]});
                 if !outputs.is_empty() {
@@ -260,4 +254,18 @@ mod tests {
             client.join().unwrap();
         }
     }
+}
+
+fn select_outputs(
+    manager: &dyn TopicManager,
+    subject: &Confirmed,
+) -> Result<Vec<u32>, AdmissionError> {
+    let mut outputs = manager.select(subject)?;
+    outputs.sort_unstable();
+    if outputs.iter().any(|&v| v as usize >= subject.amounts.len())
+        || outputs.windows(2).any(|a| a[0] == a[1])
+    {
+        return Err(AdmissionError::Invalid);
+    }
+    Ok(outputs)
 }

@@ -69,3 +69,25 @@ no zero anchor is emitted, and TAC remains absent beyond a gap. The existing
 archive admits only its last transaction at H106 position 1. The test sets
 genesis to 106 for a one-block TAC and separately checks genesis 102 leaves
 TAC unavailable. These commitments describe local admissions only.
+
+### Two local hosts, one missing confirmed admission
+
+The confirmed integration test above also runs LocalServer::reconcile_one
+for tm_large. A and B use separate private directories, loopback servers and
+pinned verifiers. LocalPeer implements the BRC-136 TIP_ANCHOR, HEIGHT_RANGE
+and ADMITTED_LIST request/response pairs as synchronous in-process calls.
+There is no new wire format. B rebuilds the advertised roots and checks
+the ordered positions and count. A gap, incompatible history or additional
+missing txids stop this one-genesis-block profile.
+
+The missing txid drives a real BRC-24 HTTP lookup on A using the fixture's
+known ls_large output index 1. The BRC-136 list itself does not supply vout.
+B checks the complete BEEF V1 against its own selected view and the exact
+advertised location, runs the shared output policy, commits only its topic
+and rechecks its local anchor. Reopening B requires no additional BEEF fetch.
+Wrong views and truncated evidence leave B empty.
+
+This exercises the reconciliation algorithm only. It does not implement
+peer discovery, scheduled catch-up, cross-process anchor transport, compound
+BUMP plus raw transaction retrieval, multi-height reconciliation or reorg
+recovery. No claim of chain completeness follows from matching local tips.

@@ -143,4 +143,4 @@ impl LookupService for Archive {
 }
 
 mod anchors;
-pub use anchors::TopicBlock;
+pub use anchors::{LocalPeer, TopicBlock};
