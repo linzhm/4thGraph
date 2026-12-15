@@ -175,3 +175,29 @@ via HTTP lookup. The test injects truncated, unavailable and wrong-height
 evidence. The receiver itself chooses the missing txids, persists H105
 before the interruption and requests only H106 on recovery. This exercises
 host recovery on reopen, not a scheduler, chain reorg or new network route.
+
+### Manual offline catch-up check
+
+From the repository root:
+
+```sh
+bash projects/namespace/resolver/tools/run_rust_overlay.sh --basm-tail
+```
+
+This explicit mode runs only the H104–106 historical fixture and exits
+before the normal Linux Zone demo. It accepts no peer URLs or paths to
+live indexes. It uses two loopback hosts with temporary indexes, LocalPeer
+anchor calls and HTTP evidence reads. Each invocation starts fresh.
+Recovery reopens the receiver inside the same test. No daemon is started.
+
+Use Python 3, curl, Cargo with locked dependencies cached, Node 22+ and
+npm with the locked SDK packages cached. The command prepares temporary
+modules offline with lifecycle scripts disabled. To reuse the same pinned
+installation, set BASM_TEST_MODULES to its absolute node_modules directory.
+
+On success stdout contains one JSON summary derived from the asserted
+integration test receipt. Logs go to stderr. A missing test or failed
+assertion yields a nonzero exit. The independent cold and resume scenarios
+add two heights and one height respectively. Do not add those counts.
+The hot check still compares the tip. Any BEEF fetch during that check
+fails the test. This command does not operate an existing deployed pair.
