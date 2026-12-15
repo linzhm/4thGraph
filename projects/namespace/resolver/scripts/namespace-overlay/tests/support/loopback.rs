@@ -6,7 +6,7 @@ use bsv_overlay_host::{
 use std::net::SocketAddr;
 const T: &str = "tm_large";
 const H: u32 = 106;
-struct Client(SocketAddr);
+struct Client(SocketAddr, u32);
 impl Client {
     fn query(&self, path: &str, q: Value) -> Value {
         assert!(self.0.ip().is_loopback());
@@ -40,7 +40,7 @@ fn hash(v: &Value) -> [u8; 32] {
 }
 impl AnchorPeer for Client {
     fn genesis(&self) -> u32 {
-        H
+        self.1
     }
     fn tip_anchor_request(&self, t: &str) -> Result<(String, u32, [u8; 32]), AdmissionError> {
         let r = self.query("/requestTopicAnchorTip", json!({}));
@@ -92,10 +92,17 @@ impl AnchorPeer for Client {
             .collect())
     }
 }
-pub fn receive(b: &LocalServer, addr: SocketAddr, warm: bool, tx: &str, view: AcceptedView) {
-    let c = Client(addr);
+pub fn receive(
+    b: &LocalServer,
+    addr: SocketAddr,
+    warm: bool,
+    tx: &str,
+    view: AcceptedView,
+    start: u32,
+) {
+    let c = Client(addr, start);
     let got = b
-        .reconcile_one(T, H, &c, |id| {
+        .reconcile_one(T, start, &c, |id| {
             assert!(!warm);
             let proof = c.query(
                 "/requestCompoundMerklePath",
@@ -128,14 +135,18 @@ pub fn receive(b: &LocalServer, addr: SocketAddr, warm: bool, tx: &str, view: Ac
         })
         .unwrap();
     assert_eq!(got.map(hex::encode).as_deref(), (!warm).then_some(tx));
-    let blocks = b.topic_blocks(T, H).unwrap();
+    let blocks = b.topic_blocks(T, start).unwrap();
     let tac = hex::encode(blocks[&H].tac.unwrap());
     assert_eq!(
         tac,
-        "fc4f507bd358bba4615ed68d680cee88fc94d67f22fdee3406a7efc58e121707"
+        if start == 105 {
+            "549fdd367f694b19714db42707b311db762ede069027fd45e623dde394859b23"
+        } else {
+            "fc4f507bd358bba4615ed68d680cee88fc94d67f22fdee3406a7efc58e121707"
+        }
     );
     assert!(b
-        .topic_blocks("tm_confirmed_archive", H)
+        .topic_blocks("tm_confirmed_archive", start)
         .unwrap()
         .is_empty());
     for _ in 0..2 {
@@ -160,12 +171,18 @@ pub fn receive(b: &LocalServer, addr: SocketAddr, warm: bool, tx: &str, view: Ac
 }
 pub fn run(a: &LocalServer, dir: &std::path::Path, tx: &str) {
     fs::create_dir(dir).unwrap();
+    phases(a, dir, H);
+    fs::remove_file(dir.join(tx)).unwrap();
+    fs::remove_dir(dir).unwrap();
+}
+pub fn phases(a: &LocalServer, dir: &std::path::Path, start: u32) {
     for (phase, n) in [("cold", 6), ("restart", 1)] {
         let mut child = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "confirmed_history_http", "--nocapture"])
             .env("OVERLAY_TEST_A", a.address().to_string())
             .env("OVERLAY_TEST_DIR", dir)
             .env("OVERLAY_TEST_PHASE", phase)
+            .env("OVERLAY_TEST_START", start.to_string())
             .spawn()
             .unwrap();
         for _ in 0..n {
@@ -177,6 +194,4 @@ pub fn run(a: &LocalServer, dir: &std::path::Path, tx: &str) {
             std::process::id()
         );
     }
-    fs::remove_file(dir.join(tx)).unwrap();
-    fs::remove_dir(dir).unwrap();
 }

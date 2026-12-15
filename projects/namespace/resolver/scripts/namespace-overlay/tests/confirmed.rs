@@ -54,13 +54,7 @@ fn confirmed_history_http() {
     const TX: &str = "89250a27ccef7e9170ce7f848377529aa1bd2ac8ec8a1d7af43a99320d7f5691";
     const HEADERS: &str =
         "Content-Type: application/octet-stream\r\nX-Topics: tm_confirmed_archive\r\n";
-    let archive: Value = serde_json::from_str(include_str!(
-        "../../../tests/fixtures/confirmed-path-open.json"
-    ))
-    .unwrap();
-    let view:AcceptedView=serde_json::from_value(json!({"schema":"yns.lease-selected-view/1",
- "checkpoint":archive["checkpoint"],"headers":archive["headers"],"transaction_counts":archive["transaction_counts"],
- "target":"302e463c293312939cc839de47f87f9fec8db8a2a6a846b9cfd5315a6fe7e20f"})).unwrap();
+    let (archive, view) = fixture();
     let dir = std::env::temp_dir().join(format!(
         "confirmed-{}-{}",
         std::process::id(),
@@ -70,58 +64,16 @@ fn confirmed_history_http() {
             .as_nanos()
     ));
 
-    let open_host = |v, dir: &std::path::PathBuf| {
-        let verifier = Arc::new(PinnedBeef(v));
-        let mut host = Host::confirmed_only(verifier, dir.clone());
-        for policy in [
-            Archive {
-                topic: "tm_confirmed_archive",
-                service: "ls_confirmed_archive",
-                select_outputs: |t| {
-                    t.amounts
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, &v)| (v == 22000).then_some(i as u32))
-                        .collect()
-                },
-            },
-            Archive {
-                topic: "tm_large",
-                service: "ls_large",
-                select_outputs: |t| {
-                    t.amounts
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, &v)| (v >= 100000).then_some(i as u32))
-                        .collect()
-                },
-            },
-            Archive {
-                topic: "tm_unselected",
-                service: "ls_unselected",
-                select_outputs: |_| vec![0, 1],
-            },
-            Archive {
-                topic: "tm_invalid",
-                service: "ls_invalid",
-                select_outputs: |t| vec![t.amounts.len() as u32],
-            },
-            Archive {
-                topic: "tm_duplicate",
-                service: "ls_duplicate",
-                select_outputs: |_| vec![1, 1],
-            },
-        ] {
-            host.register(Arc::new(policy)).unwrap();
-        }
-        host.enable_basm("tm_large", 106).unwrap();
-        host.enable_basm_evidence("tm_large").unwrap();
-        host.bind().unwrap()
-    };
+    let open_host = |v, dir: &std::path::PathBuf| install(v, dir, 106);
     if let Ok(addr) = std::env::var("OVERLAY_TEST_A") {
-        let b = open_host(
+        let start = std::env::var("OVERLAY_TEST_START")
+            .unwrap()
+            .parse()
+            .unwrap();
+        let b = install(
             view.clone(),
             &std::env::var_os("OVERLAY_TEST_DIR").unwrap().into(),
+            start,
         );
         return loopback::receive(
             &b,
@@ -129,6 +81,7 @@ fn confirmed_history_http() {
             std::env::var("OVERLAY_TEST_PHASE").unwrap() == "restart",
             TX,
             view,
+            start,
         );
     }
     let beef = hex::decode(archive["beef_hex"].as_str().unwrap()).unwrap();
@@ -419,4 +372,160 @@ fn confirmed_history_http() {
     fs::remove_file(dir.join(TX)).unwrap();
     fs::remove_dir(dir).unwrap();
     println!("5 inclusions, 25241 B unchanged, tm_confirmed_archive:0 tm_large:1, atomic refusal, restart and isolation verified");
+}
+
+fn fixture() -> (Value, AcceptedView) {
+    let archive: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/confirmed-path-open.json"
+    ))
+    .unwrap();
+    let view:AcceptedView=serde_json::from_value(json!({"schema":"yns.lease-selected-view/1",
+ "checkpoint":archive["checkpoint"],"headers":archive["headers"],"transaction_counts":archive["transaction_counts"],
+ "target":"302e463c293312939cc839de47f87f9fec8db8a2a6a846b9cfd5315a6fe7e20f"})).unwrap();
+    (archive, view)
+}
+fn install(v: AcceptedView, dir: &std::path::PathBuf, genesis: u32) -> LocalServer {
+    let verifier = Arc::new(PinnedBeef(v));
+    let mut host = Host::confirmed_only(verifier, dir.clone());
+    for policy in [
+        Archive {
+            topic: "tm_confirmed_archive",
+            service: "ls_confirmed_archive",
+            select_outputs: |t| {
+                t.amounts
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, &v)| (v == 22000).then_some(i as u32))
+                    .collect()
+            },
+        },
+        Archive {
+            topic: "tm_large",
+            service: "ls_large",
+            select_outputs: |t| {
+                t.amounts
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, &v)| (v >= 100000).then_some(i as u32))
+                    .collect()
+            },
+        },
+        Archive {
+            topic: "tm_unselected",
+            service: "ls_unselected",
+            select_outputs: |_| vec![0, 1],
+        },
+        Archive {
+            topic: "tm_invalid",
+            service: "ls_invalid",
+            select_outputs: |t| vec![t.amounts.len() as u32],
+        },
+        Archive {
+            topic: "tm_duplicate",
+            service: "ls_duplicate",
+            select_outputs: |_| vec![1, 1],
+        },
+    ] {
+        host.register(Arc::new(policy)).unwrap();
+    }
+    host.enable_basm("tm_large", genesis).unwrap();
+    host.enable_basm_evidence("tm_large").unwrap();
+    host.bind().unwrap()
+}
+#[test]
+#[ignore = "requires offline BASM_TEST_MODULES for independent SDK verification"]
+fn confirmed_two_heights() {
+    use bsv_overlay_host::ConfirmationVerifier;
+    use namespace_reference::beef;
+    let (archive, view) = fixture();
+    let original = hex::decode(archive["beef_hex"].as_str().unwrap()).unwrap();
+    let events = beef::verify(view.clone(), &original, None).unwrap();
+    assert_eq!(events.len(), 5);
+    let prefix = beef::export(view.clone(), events[..4].to_vec(), None).unwrap();
+    let (again, h, path) = beef::verify_with_path(view.clone(), &prefix, None).unwrap();
+    assert_eq!(again, events[..4]);
+    assert_eq!((h, path.len()), (105, 71));
+    // V1 fixture: marker, count, 5 fixed-length BUMPs, count, tx entries.
+    assert_eq!(&prefix[5..5 + 4 * 71], &original[5..5 + 4 * 71]);
+    assert_eq!(
+        &prefix[6 + 4 * 71..],
+        &original[6 + 5 * 71..original.len() - 5280]
+    );
+    let verifier = PinnedBeef(view.clone());
+    for (b, key) in [(&prefix, "open"), (&original, "fake_open")] {
+        let t = verifier.verify(b).unwrap();
+        assert_eq!(hex::encode(t.txid), archive["transactions"][key]);
+        assert_eq!(t.amounts[1], 100000);
+    }
+    let mut sdk = Command::new("node")
+        .arg("tests/support/prefix.mjs")
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    sdk.stdin.take().unwrap().write_all(&prefix).unwrap();
+    assert!(sdk.wait().unwrap().success());
+
+    let mount = |d| install(view.clone(), d, 105);
+    let base = std::env::temp_dir().join(format!(
+        "two-heights-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let (ad, bd) = (base.join("a"), base.join("b"));
+    for d in [&base, &ad, &bd] {
+        fs::create_dir(d).unwrap();
+    }
+    let (a, b) = (mount(&ad), mount(&bd));
+    let topic = "tm_large";
+    let submit = |s: &LocalServer, bytes: &[u8]| {
+        assert_eq!(
+            http(
+                s,
+                "/submit",
+                "Content-Type: application/octet-stream\r\nX-Topics: tm_large",
+                bytes,
+                200
+            ),
+            json!({"tm_large":{"outputsToAdmit":[1],"coinsToRetain":[],"coinsRemoved":[]}})
+        )
+    };
+    submit(&a, &prefix);
+    submit(&a, &original);
+    let peer = bsv_overlay_host::archive::LocalPeer {
+        server: &a,
+        genesis: 105,
+    };
+    assert!(b
+        .reconcile_one(topic, 105, &peer, |_| panic!(
+            "missing prefix must stop before fetch"
+        ))
+        .is_err());
+    assert!(b.topic_blocks(topic, 105).unwrap().is_empty());
+    submit(&b, &prefix);
+    let before = b.topic_blocks(topic, 105).unwrap();
+    assert_eq!(before.len(), 1);
+    assert_eq!(
+        hex::encode(before[&105].tac.unwrap()),
+        "68bbfc406baf9c9a7653c8facb3223fbbfdc06099072204875fe9e7edb365c4e"
+    );
+    let expected = a.topic_blocks(topic, 105).unwrap();
+    assert_eq!(expected.len(), 2);
+    assert_eq!(expected[&105], before[&105]);
+    drop(b);
+    loopback::phases(&a, &bd, 105);
+    let b = mount(&bd);
+    assert_eq!(expected, b.topic_blocks(topic, 105).unwrap());
+    submit(&b, &original);
+    assert_eq!(expected, b.topic_blocks(topic, 105).unwrap());
+    drop((a, b));
+    for d in [ad, bd] {
+        for k in ["open", "fake_open"] {
+            fs::remove_file(d.join(archive["transactions"][k].as_str().unwrap())).unwrap();
+        }
+        fs::remove_dir(d).unwrap();
+    }
+    fs::remove_dir(base).unwrap();
 }

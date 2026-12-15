@@ -4,7 +4,7 @@ use super::*;
 use sha2::{Digest, Sha256};
 
 type Hash = [u8; 32];
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TopicBlock {
     pub topic: String,
     pub height: u32,
@@ -191,7 +191,7 @@ impl AnchorPeer for LocalPeer<'_> {
     }
 }
 impl LocalServer {
-    /// One genesis block, at most one missing tx. Return the newly admitted
+    /// One missing tip tx with zero or one already verified prefix block. Return the newly admitted
     /// txid, or None on matching tips. Evidence transport is supplied locally.
     pub fn reconcile_one(
         &self,
@@ -203,19 +203,35 @@ impl LocalServer {
         let local = self.topic_blocks(topic, genesis)?;
         let (name, h, tac) = peer.tip_anchor_request(topic)?;
         if name != topic
-            || h != genesis
+            || h.checked_sub(genesis).is_none_or(|n| n > 1)
             || peer.genesis() != genesis
-            || local.keys().any(|k| *k != h)
+            || local.keys().any(|k| *k > h)
         {
             return Err(Unavailable);
         }
         if local.get(&h).and_then(|b| b.tac) == Some(tac) {
             return Ok(None);
         }
-        let anchors = peer.height_range_request(topic, h, h)?;
-        let [anchor] = anchors.as_slice() else {
+        let anchors = peer.height_range_request(topic, genesis, h)?;
+        if anchors.len() != (h - genesis) as usize + 1 {
             return Err(Invalid);
-        };
+        }
+        let mut expected = BTreeMap::new();
+        if h > genesis {
+            let prefix = local.get(&genesis).ok_or(Unavailable)?;
+            let a = &anchors[0];
+            if a.topic != topic
+                || a.height != genesis
+                || a.hash != prefix.block_hash
+                || a.basm != prefix.basm_root
+                || Some(a.tac) != prefix.tac
+                || a.count != prefix.admitted.len()
+            {
+                return Err(Invalid);
+            }
+            expected.insert(genesis, prefix.clone());
+        }
+        let anchor = anchors.last().ok_or(Invalid)?;
         let list = peer.admitted_list_request(topic, h)?;
         if anchor.tac != tac
             || anchor.topic != topic
@@ -234,7 +250,7 @@ impl LocalServer {
             basm_root: [0; 32],
             tac: None,
         };
-        let mut expected = BTreeMap::from([(h, candidate)]);
+        expected.insert(h, candidate);
         finish(&mut expected, genesis);
         let b = &expected[&h];
         if b.tac != Some(tac) || b.basm_root != anchor.basm {

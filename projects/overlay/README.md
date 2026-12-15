@@ -78,7 +78,7 @@ pinned verifiers. LocalPeer implements the BRC-136 TIP_ANCHOR, HEIGHT_RANGE
 and ADMITTED_LIST request/response pairs as synchronous in-process calls.
 There is no new wire format. B rebuilds the advertised roots and checks
 the ordered positions and count. A gap, incompatible history or additional
-missing txids stop this one-genesis-block profile.
+missing txids stop this bounded profile.
 
 The missing txid drives a real BRC-24 HTTP lookup on A using the fixture's
 known ls_large output index 1. The BRC-136 list itself does not supply vout.
@@ -89,7 +89,7 @@ Wrong views and truncated evidence leave B empty.
 
 This exercises the reconciliation algorithm only. It does not implement
 peer discovery, scheduled catch-up, production anchor transport, multi-target
-BUMP aggregation, multi-height reconciliation or reorg
+BUMP aggregation, arbitrary-range reconciliation or reorg
 recovery. No claim of chain completeness follows from matching local tips.
 
 ### Official BASM HTTP comparison
@@ -130,3 +130,24 @@ An injected fetch accepts only the five expected URLs
 under https://offline.invalid and delivers the requests to the ephemeral
 127.0.0.1 test server with redirects disabled. No TLS or public peer
 interoperability is claimed. The Rust host has no JS dependency.
+
+### Two consecutive historical admissions
+
+From the same resolver directory with the temporary modules above:
+
+```sh
+BASM_TEST_MODULES="$d/node_modules" cargo test --locked --offline --manifest-path scripts/namespace-overlay/Cargo.toml --test confirmed confirmed_two_heights -- --ignored --nocapture
+```
+
+The opt-in test requires the official SDK before starting either host.
+It exports the H102–105 prefix of the verified archive as BEEF V1 in
+memory. Only the envelope counts and included subset change. All four
+raw entries and path encodings match the original bytes. H105 is a new
+test admission in both fresh indexes using the existing tm_large policy.
+H102–104 remain source evidence only. This test starts the topic at H105.
+
+A admits H106. B must have an independently verified H105 matching the
+peer range before fetching the one missing tip transaction. A receiver
+without that prefix stops. A fresh B process checks the two-block TAC
+again without fetching evidence. The original H106-only test remains
+separate. Neither profile establishes Namespace rights or fills gaps.
