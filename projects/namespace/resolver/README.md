@@ -182,3 +182,21 @@ proof to the Rust/WASM verifier. Keep notifications, missing-version reads,
 ordering and reorg invalidation outside that verifier. Do not assume GASP
 graph sync replays ordered Zone history or that custom topics can select
 ordered replay without checking the installed engine's dispatch.
+
+### Positive cache measurement
+
+After the same offline build, run `python3 -B tools/measure_zone_cache.py`.
+Eleven independent cycles use the same two api.pay.mo A fixtures above.
+The first level binds the child outpoint to its verified Zone root within
+the exact local parent/child view. Even a target or height change causes
+revalidation. The second level keys records by root, canonical name and type.
+Only positive results of Rust leased_zone::verify with matching child authority
+populate either level. A missing selected view cannot use historical entries.
+The local fixture selects heads independently of the packet source. This
+experiment does not authenticate those heads against a live chain.
+
+Reads count local cut+record packet fetches. Sizes include JSON formatting
+(the original proof.json is preserved), excluding local heads. Median wall
+time includes starting the debug CLI on a miss and excludes fixture setup.
+There is no network latency, background sync, negative caching or production
+eviction policy. Unknown names are outside this pinned fixture, not proven NXDOMAIN.

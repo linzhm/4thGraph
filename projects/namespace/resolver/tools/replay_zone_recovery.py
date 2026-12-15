@@ -165,7 +165,7 @@ class Peer:
         return answer["value"], hashlib.sha256(packet).hexdigest()
 
 
-def leased_replay():
+def leased_fixture():
     fixture = HERE / "scripts/namespace-app"
     parent, child = json.loads((fixture / "heads.json").read_bytes())
     original = (fixture / "proof.json").read_bytes()
@@ -177,6 +177,12 @@ def leased_replay():
     earlier = json.loads(original)
     earlier["record"] = resolver(dict(command="prove_zone_record", records=records,
                                       key=records[0]["key"]))
+    return heads, earlier, original
+
+
+def leased_replay():
+    heads, earlier, original = leased_fixture()
+    child = heads[1][1]
     # Control run with both notifications delivered over the same local link.
     publisher, follower = Peer(heads), Peer(heads)
     publisher.peer, follower.source = follower, publisher
