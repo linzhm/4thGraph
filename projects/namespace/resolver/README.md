@@ -152,3 +152,33 @@ H100 的 api.pay.mo 由 pay.mo 授权，H150 到期，A 为 192.0.2.56。
 显式选择 v9-free 或 v9-open 才读取 ../docs/offline-path-open-v9.json
 中 money. 的两个历史阶段。它们没有可解析的租约，与默认快照独立。
 所有结果均为本地演示，不证明当前链状态或在线 Overlay 可用性。
+
+### Offline peer recovery
+
+Run from this directory with Python 3.10+ and the cached Rust dependencies.
+
+```sh
+cargo build --locked --offline -q --bin namespace-reference && python3 tools/replay_zone_recovery.py
+```
+
+The first run reconstructs ordinary record openings for both archived
+`money.yes` roots in offline-auction-five-v4.json. The second uses the Hosted
+`api.pay.mo` fixture with a synthetic earlier child at height 99 and the saved
+height-100 heads and exact proof.json bytes. Both are static test views.
+Only A receives publications. Its in-process notification wakes configured B.
+B pulls by name and locally selected root, runs Rust `verify_leased_zone` in
+a fresh process before caching, and repeats verification on lookup. Compare
+online delivery with missing the second notification and pulling on reconnect.
+A repeated sync fetches nothing. A stale opening cannot advance B.
+The local fixture supplies the authorized head sequence. In production the
+name/ZoneRef and authenticated heads must come from independent validation.
+Cached historical answers do not establish current chain status.
+
+The existing BRC-24 lookup client and `ls_yns_signed_zone_v1` route can supply
+candidate evidence for supported direct profiles. BRC-22 admission does not
+recover a missed update. This test uses neither wire protocol. A compiled Go
+Topic/Lookup integration would pass local heads, name, kind and cut/record
+proof to the Rust/WASM verifier. Keep notifications, missing-version reads,
+ordering and reorg invalidation outside that verifier. Do not assume GASP
+graph sync replays ordered Zone history or that custom topics can select
+ordered replay without checking the installed engine's dispatch.
