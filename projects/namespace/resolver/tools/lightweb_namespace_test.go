@@ -1,10 +1,12 @@
 package namespace_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/bsv-blockchain/go-sdk/chainhash"
 	"github.com/bsv-blockchain/go-sdk/overlay"
 	"github.com/bsv-blockchain/go-sdk/overlay/lookup"
@@ -28,9 +30,9 @@ type snapshot struct {
 type service struct {
 	sync.Mutex
 	snapshot
-	active, source, reads, size int
-	leases                      map[string]string
-	records                     map[[3]string]any
+	active, source, reads, size, calls int
+	leases                             map[string]string
+	records                            map[[3]string]any
 }
 
 var s service
@@ -58,6 +60,7 @@ func (*service) OutputEvicted(context.Context, *transaction.Outpoint) error {
 func (x *service) Lookup(ctx context.Context, q *lookup.LookupQuestion) (*lookup.LookupAnswer, error) {
 	x.Lock()
 	defer x.Unlock()
+	x.calls++
 	var a struct {
 		Operation, Name, Kind, Target string
 		Height                        int
@@ -146,6 +149,10 @@ func TestNamespace(t *testing.T) {
 	s.leases = map[string]string{}
 	s.records = map[[3]string]any{}
 	h := hosttest.New(t, hosttest.Options{Modules: []string{"namespace"}, Settings: map[string]string{"OVERLAY_TOPICS": "tm_namespace"}, Headers: hosttest.NewHeaders(t, 100, nil)})
+	if client := os.Getenv("NS_LINUX_CLIENT"); client != "" {
+		runHosted(t, h, client)
+		return
+	}
 	for _, c := range []struct {
 		stage                string
 		active, source, size int
@@ -170,5 +177,53 @@ func TestNamespace(t *testing.T) {
 		if size != c.size {
 			t.Fatal("unexpected source bytes")
 		}
+	}
+}
+
+// The pipes only coordinate the local test clock. All data goes over /lookup.
+func runHosted(t *testing.T, h *hosttest.Host, client string) {
+	t.Helper()
+	cmd := exec.Command(client)
+	cmd.Env = append(os.Environ(), "NS_LOOPBACK="+h.URL())
+	cmd.Stderr = os.Stderr
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	lines := bufio.NewScanner(out)
+	for _, c := range []struct {
+		stage                        string
+		view, source, requests, size int
+	}{
+		{"cold", 0, 0, 1, 478}, {"hot", 0, 0, 0, 0}, {"stale", 1, 0, 1, 478},
+		{"replay", 1, 0, 0, 0}, {"refresh", 1, 1, 1, 532}, {"warm", 1, 1, 0, 0}, {"lease", 1, 1, 1, 0},
+	} {
+		s.Lock()
+		s.active, s.source, s.calls, s.size, s.reads = c.view, c.source, 0, 0, 0
+		s.Unlock()
+		if _, err := fmt.Fprintln(in, c.stage); err != nil {
+			t.Fatal(err)
+		}
+		if !lines.Scan() {
+			t.Fatalf("%s missing result: %v", c.stage, lines.Err())
+		}
+		s.Lock()
+		calls, n, size := s.calls, s.reads, s.size
+		s.Unlock()
+		t.Logf("%s HTTP=%d publisher_reads=%d bytes=%d", lines.Text(), calls, n, size)
+		if calls != c.requests || size != c.size || n > 1 || (n == 0) != (c.size == 0) {
+			t.Fatalf("%s counts", c.stage)
+		}
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatal(err)
 	}
 }

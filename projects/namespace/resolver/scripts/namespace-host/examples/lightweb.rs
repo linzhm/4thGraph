@@ -1,4 +1,4 @@
-// Offline replay of real SDK response bodies. Only the test selects heads.
+// Loopback lookup or offline SDK response replay. Only the test selects heads.
 #[cfg(not(target_os = "linux"))]
 fn main() {
     panic!("requires Linux Hosted mounts")
@@ -15,6 +15,53 @@ async fn main() -> anyhow::Result<()> {
     use std::{fs, sync::Arc};
 
     const NAME: &str = "api.pay.mo";
+    let origin = std::env::var("NS_LOOPBACK").ok();
+    let mut prior = None;
+    let sync = |stage: &str| -> anyhow::Result<()> {
+        if origin.is_some() {
+            let mut command = String::new();
+            std::io::stdin().read_line(&mut command)?;
+            ensure!(command.trim() == stage);
+        }
+        Ok(())
+    };
+    let fetch = |stage: &str, parent: &Head, operation: &str| -> anyhow::Result<Value> {
+        if let Some(url) = &origin {
+            let port = url
+                .strip_prefix("http://127.0.0.1:")
+                .ok_or_else(|| anyhow::anyhow!("loopback required"))?
+                .parse::<u16>()?;
+            let question = serde_json::json!({"service":"ls_namespace","query":{"name":NAME,"kind":"A","operation":operation,"target":parent.target,"height":parent.height}});
+            let response = std::process::Command::new("curl")
+                .args([
+                    "-q",
+                    "--noproxy",
+                    "*",
+                    "--max-time",
+                    "5",
+                    "--max-filesize",
+                    "65536",
+                    "--fail",
+                    "--silent",
+                    "--show-error",
+                    "-H",
+                    "Content-Type: application/json",
+                    "--data-binary",
+                    &question.to_string(),
+                    &format!("http://127.0.0.1:{port}/lookup"),
+                ])
+                .output()?;
+            ensure!(
+                response.status.success(),
+                "lookup failed: {}",
+                String::from_utf8_lossy(&response.stderr)
+            );
+            return Ok(serde_json::from_slice(&response.stdout)?);
+        }
+        Ok(serde_json::from_slice(&fs::read(format!(
+            "answers/{stage}.json"
+        ))?)?)
+    };
     let views: [[Head; 2]; 2] = serde_json::from_slice(&fs::read("answers/heads.json")?)?;
     let node = Arc::new(NodeOwner::new().await?);
     let mut cache: Option<(Vec<u8>, String)> = None;
@@ -26,6 +73,7 @@ async fn main() -> anyhow::Result<()> {
         ("refresh", 1, Some("192.0.2.56")),
         ("warm", 1, Some("192.0.2.56")),
     ] {
+        sync(stage)?;
         let [parent, child] = &views[index];
         let key = serde_json::to_vec(&(NAME, "A", parent, child))?;
         if let Some((saved, value)) = &cache {
@@ -39,8 +87,14 @@ async fn main() -> anyhow::Result<()> {
             }
         }
         cache = None;
-        let file = if stage == "replay" { "cold" } else { stage };
-        let body: Value = serde_json::from_slice(&fs::read(format!("answers/{file}.json"))?)?;
+        let body: Value = if stage == "replay" {
+            prior.take().unwrap()
+        } else {
+            fetch(stage, parent, "record")?
+        };
+        if stage == "cold" {
+            prior = Some(body.clone());
+        }
         ensure!(body["type"] == "freeform" && body.get("result").is_some());
         if body["result"].is_null() {
             ensure!(stage == "stale");
@@ -85,8 +139,9 @@ async fn main() -> anyhow::Result<()> {
         );
         cache = Some((key, value));
     }
-    let lease: Value = serde_json::from_slice(&fs::read("answers/lease.json")?)?;
+    sync("lease")?;
+    let lease = fetch("lease", &views[1][0], "lease")?;
     ensure!(lease == serde_json::json!({"type":"output-list","outputs":[]}));
-    println!("Lease output-list empty, static replay only");
+    println!("Lease output-list empty, static views only");
     Ok(())
 }

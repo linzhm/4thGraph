@@ -83,3 +83,33 @@ namespace-peer 验证后才返回地址。响应自报地址还须与核验结�
 响应。Mac 仍独立测试了两次真实热查询，宿主没有再次读取发布者文件。
 换根后缺证据返回不可用，旧证明另经私有挂载复验。没有系统 DNS 回退。
 H99 为合成前版，H100 使用存档原件，均不代表活动链。Lease 仍为空 output-list。
+
+## Linux 同容器直连 Lightweb
+
+沿用上节的固定源码、离线工作目录及本机 namespace-reference。Linux 额外需要
+Lightweb go.sum 锁定的 github.com/prometheus/procfs v0.22.0，非 Rust crate。
+仅在依赖准备阶段执行下面的下载。已有该模块时跳过。
+
+```sh
+(
+  cd "$LIGHTWEB_WORK" || exit 1
+  export GOPATH="$PWD/gopath" GOCACHE="$PWD/cache" GOWORK=off GOTOOLCHAIN=local GOAUTH=off
+  cd "$GOPATH/pkg/mod/github.com/lightwebinc/overlay-engine@v0.30.1" || exit 1
+  GOPROXY=https://proxy.golang.org go mod download github.com/prometheus/procfs@v0.22.0 &&
+    GOPROXY=off go mod verify
+)
+```
+
+在 resolver 目录运行以下离线命令。需要 Apple Silicon、已缓存的 Linux arm64
+Rust 镜像及镜像内 curl，不需要 Node 或 TS SDK。
+
+```sh
+bash tools/run_linux_lookup.sh "$LIGHTWEB_WORK"
+```
+
+脚本交叉编译官方 hosttest 测试程序。断网 Linux 容器内的 Rust 示例用 curl
+向同容器 127.0.0.1 随机端口 POST /lookup。测试管道只同步步骤与计数。
+没有读取预录响应，只有 H100 的旧证明反例复用本次 H99 刚取得的原文。
+HostResolver::new 经 NodeOwner 私有挂载验真，示例缓存只在完整选定视图匹配且
+未过期时命中。两次热查均由服务端计数确认没有 HTTP 调用。缺少有效证据时不
+回退。Lease 仍为空 output-list。仅验证静态视图，不提供活动链或生产 DNS 服务。
