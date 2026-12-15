@@ -151,3 +151,27 @@ peer range before fetching the one missing tip transaction. A receiver
 without that prefix stops. A fresh B process checks the two-block TAC
 again without fetching evidence. The original H106-only test remains
 separate. Neither profile establishes Namespace rights or fills gaps.
+
+### Resume a bounded historical tail
+
+LocalServer::reconcile_tail shares the BASM reconciliation code with
+reconcile_one. With a verified common first height it can fetch up to two
+successive heights, one missing transaction at each. It checks the full
+anchor range and existing prefix before fetching. Each verified BEEF is
+committed under the local topic policy before advancing. After an error,
+reopen the same index and call the method again. Only locally reverified
+contiguous anchors count as progress. A gap or unknown block is refused.
+The return value lists the txids added in that successful invocation.
+
+Run from projects/namespace/resolver with the temporary SDK modules above:
+
+```sh
+BASM_TEST_MODULES="$d/node_modules" cargo test --locked --offline --manifest-path scripts/namespace-overlay/Cargo.toml --test confirmed confirmed_three_heights_resume -- --ignored --nocapture
+```
+
+The test uses tm_confirmed_archive (22,000 sat) because H104 does not meet
+tm_large. Two local hosts exchange anchors via LocalPeer and retrieve BEEF
+via HTTP lookup. The test injects truncated, unavailable and wrong-height
+evidence. The receiver itself chooses the missing txids, persists H105
+before the interruption and requests only H106 on recovery. This exercises
+host recovery on reopen, not a scheduler, chain reorg or new network route.

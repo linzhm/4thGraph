@@ -612,82 +612,104 @@ fn confirmed_three_heights_resume() {
     };
     let (_, end, tac) = peer.tip_anchor_request(T).unwrap();
     assert_eq!(end, 106);
-    let range = peer.height_range_request(T, 104, end).unwrap();
-    assert_eq!(range.len(), 3);
-    // Test driver only. The installed one-tail reconciler remains bounded.
-    let next = |b: &LocalServer| {
-        let local = b.topic_blocks(T, 104).unwrap();
-        for (i, (h, block)) in local.iter().enumerate() {
-            let r = &range[i];
-            assert_eq!(
-                (
-                    *h,
-                    block.block_hash,
-                    block.basm_root,
-                    block.tac,
-                    block.admitted.len()
-                ),
-                (104 + i as u32, r.hash, r.basm, Some(r.tac), r.count)
-            );
-        }
-        range.get(local.len()).map(|r| r.height)
-    };
-    let fetch = |h: u32| {
-        let rows = peer.admitted_list_request(T, h).unwrap();
-        assert_eq!(rows.len(), 1);
-        let (pos, id) = rows[0];
-        let result=http(&a,"/lookup","Content-Type: application/json",json!({"service":"ls_confirmed_archive","query":{"txid":hex::encode(id),"outputIndex":0}}).to_string().as_bytes(),200);
-        let bytes: Vec<u8> = serde_json::from_value(result["outputs"][0]["beef"].clone()).unwrap();
-        let tx = verifier.verify(&bytes).unwrap();
-        assert_eq!(
-            (tx.height, tx.block_hash, tx.position, tx.txid),
-            (h, range[(h - 104) as usize].hash, pos, id)
+    // The receiver chooses which txids to request. The callback only transports BEEF.
+    let fetch = |id: [u8; 32]| {
+        let body = json!({"service":"ls_confirmed_archive","query":{"txid":hex::encode(id),"outputIndex":0}});
+        let result = http(
+            &a,
+            "/lookup",
+            "Content-Type: application/json",
+            &body.to_string().into_bytes(),
+            200,
         );
-        bytes
+        serde_json::from_value::<Vec<u8>>(result["outputs"][0]["beef"].clone()).unwrap()
     };
-    assert_eq!(next(&b), Some(105));
-    let mut broken_middle = fetch(105);
-    broken_middle.pop();
-    submit(&b, &broken_middle, 422);
-    assert_eq!(next(&b), Some(105));
-    assert!(LocalPeer {
-        server: &b,
-        genesis: 104
-    }
-    .height_range_request(T, 104, 106)
-    .is_err());
-    submit(&b, &fetch(105), 200);
-    assert_eq!(next(&b), Some(106));
+    let middle = verifier.verify(&h105).unwrap().txid;
+    let last = verifier.verify(&full).unwrap().txid;
+    let mut calls = Vec::new();
+    assert!(b
+        .reconcile_tail(T, 104, &peer, |id| {
+            calls.push(id);
+            let mut bytes = fetch(id);
+            bytes.pop();
+            Ok(bytes)
+        })
+        .is_err());
+    assert_eq!(calls, [middle]);
+    assert_eq!(b.topic_blocks(T, 104).unwrap().len(), 1);
+    calls.clear();
+    // Interrupt only when the host has durably admitted the first tail.
+    assert!(matches!(
+        b.reconcile_tail(T, 104, &peer, |id| {
+            calls.push(id);
+            if id == last {
+                return Err(bsv_overlay_host::AdmissionError::Unavailable);
+            }
+            Ok(fetch(id))
+        }),
+        Err(bsv_overlay_host::AdmissionError::Unavailable)
+    ));
+    assert_eq!(calls, [middle, last]);
     drop(b);
     let b = mount(&bd);
-    assert_eq!(next(&b), Some(106));
-    let mut incomplete = fetch(106);
-    incomplete.pop();
-    submit(&b, &incomplete, 422);
-    assert_eq!(next(&b), Some(106));
+    let progress = b.topic_blocks(T, 104).unwrap();
+    assert_eq!(progress.keys().copied().collect::<Vec<_>>(), [104, 105]);
+    calls.clear();
+    assert!(b
+        .reconcile_tail(T, 104, &peer, |id| {
+            calls.push(id);
+            // A valid BEEF at the wrong height must not advance the cursor.
+            Ok(fetch(middle))
+        })
+        .is_err());
+    assert_eq!(calls, [last]);
+    assert_eq!(progress, b.topic_blocks(T, 104).unwrap());
+    drop(b);
+    let b = mount(&bd);
     assert_eq!(
-        LocalPeer {
-            server: &b,
-            genesis: 104
-        }
-        .tip_anchor_request(T)
-        .unwrap()
-        .1,
-        105
+        b.reconcile_tail(T, 104, &peer, |id| Ok(fetch(id))).unwrap(),
+        [last]
     );
-    drop(b);
-    let b = mount(&bd);
-    assert_eq!(next(&b), Some(106));
-    submit(&b, &fetch(106), 200);
-    assert_eq!(next(&b), None);
+    assert!(b
+        .reconcile_tail(T, 104, &peer, |_| panic!("unexpected refetch"))
+        .unwrap()
+        .is_empty());
     assert_eq!(
         a.topic_blocks(T, 104).unwrap(),
         b.topic_blocks(T, 104).unwrap()
     );
-    println!(
-        "tm_large H104 declined; {T} 104 -> 105 -> reopen -> 422 -> reopen -> 106 TAC {}",
-        hex::encode(tac)
-    );
+
+    // Independent uninterrupted run and a local gap, both through the same entry.
+    for gap in [false, true] {
+        let d = base.join(if gap { "gap" } else { "continuous" });
+        fs::create_dir(&d).unwrap();
+        let receiver = install(view.clone(), &d, 104);
+        submit(&receiver, &h104, 200);
+        if gap {
+            submit(&receiver, &full, 200);
+            assert!(receiver
+                .reconcile_tail(T, 104, &peer, |_| panic!("sparse state"))
+                .is_err());
+            assert_eq!(receiver.topic_blocks(T, 104).unwrap()[&106].tac, None);
+        } else {
+            assert_eq!(
+                receiver
+                    .reconcile_tail(T, 104, &peer, |id| Ok(fetch(id)))
+                    .unwrap(),
+                [middle, last]
+            );
+            assert_eq!(
+                receiver.topic_blocks(T, 104).unwrap(),
+                b.topic_blocks(T, 104).unwrap()
+            );
+        }
+        drop(receiver);
+        for entry in fs::read_dir(&d).unwrap() {
+            fs::remove_file(entry.unwrap().path()).unwrap();
+        }
+        fs::remove_dir(d).unwrap();
+    }
+    println!("host reconcile_tail 104 -> [105,106], interrupted -> resumed [106], hot [], sparse rejected, TAC {}",hex::encode(tac));
     drop((a, b));
     for d in [ad, bd] {
         for k in ["mo", "open", "fake_open"] {
