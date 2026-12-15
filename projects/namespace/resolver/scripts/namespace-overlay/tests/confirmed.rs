@@ -72,17 +72,56 @@ fn confirmed_history_http() {
     fs::create_dir(&dir).unwrap();
     let mount = |v| {
         let verifier = Arc::new(PinnedBeef(v));
-        let mut host = Host::confirmed_only(verifier.clone());
-        host.register(Arc::new(Archive::new(dir.clone(), verifier)))
-            .unwrap();
+        let mut host = Host::confirmed_only(verifier, dir.clone());
+        for policy in [
+            Archive {
+                topic: "tm_confirmed_archive",
+                service: "ls_confirmed_archive",
+                select_outputs: |t| {
+                    t.amounts
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, &v)| (v == 22000).then_some(i as u32))
+                        .collect()
+                },
+            },
+            Archive {
+                topic: "tm_large",
+                service: "ls_large",
+                select_outputs: |t| {
+                    t.amounts
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, &v)| (v >= 100000).then_some(i as u32))
+                        .collect()
+                },
+            },
+            Archive {
+                topic: "tm_unselected",
+                service: "ls_unselected",
+                select_outputs: |_| vec![0, 1],
+            },
+            Archive {
+                topic: "tm_invalid",
+                service: "ls_invalid",
+                select_outputs: |t| vec![t.amounts.len() as u32],
+            },
+            Archive {
+                topic: "tm_duplicate",
+                service: "ls_duplicate",
+                select_outputs: |_| vec![1, 1],
+            },
+        ] {
+            host.register(Arc::new(policy)).unwrap();
+        }
         host.bind().unwrap()
     };
-    let lookup = |s: &LocalServer, status| {
+    let lookup = |s: &LocalServer, service: &str, index: u32, status| {
         http(
             s,
             "/lookup",
             "Content-Type: application/json\r\n",
-            json!({"service":"ls_confirmed_archive","query":{"txid":TX,"outputIndex":0}})
+            json!({"service":service,"query":{"txid":TX,"outputIndex":index}})
                 .to_string()
                 .as_bytes(),
             status,
@@ -115,26 +154,53 @@ fn confirmed_history_http() {
     let mut bad = beef.clone();
     bad[12] ^= 1;
     http(&s, "/submit", HEADERS, &bad, 422);
-    assert_eq!(lookup(&s, 200), json!({"type":"output-list","outputs":[]}));
+    let headers =
+        |topics: &str| format!("Content-Type: application/octet-stream\r\nX-Topics: {topics}\r\n");
+    let empty = json!({"type":"output-list","outputs":[]});
+    for (topics, status) in [
+        ("tm_large,tm_large", 400),
+        ("tm_large,", 400),
+        ("tm_large,tm_invalid", 422),
+        ("tm_large,tm_duplicate", 422),
+    ] {
+        http(&s, "/submit", &headers(topics), &beef, status);
+    }
+    assert_eq!(lookup(&s, "ls_large", 1, 200), empty);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
-    for _ in 0..2 {
+    let admitted = |i: u32| json!({"outputsToAdmit":[i],"coinsToRetain":[],"coinsRemoved":[]});
+    let packet = |i: u32| json!({"type":"output-list","outputs":[{"beef":beef,"outputIndex":i}]});
+    assert_eq!(
+        http(&s, "/submit", &headers("tm_large"), &beef, 200),
+        json!({"tm_large":admitted(1)})
+    );
+    assert_eq!(lookup(&s, "ls_confirmed_archive", 0, 200), empty);
+    assert_eq!(lookup(&s, "ls_large", 1, 200), packet(1));
+    for topics in [
+        "tm_confirmed_archive, tm_large",
+        "tm_large,tm_confirmed_archive",
+    ] {
         assert_eq!(
-            http(&s, "/submit", HEADERS, &beef, 200),
-            json!({"tm_confirmed_archive":{"outputsToAdmit":[0],"coinsToRetain":[],"coinsRemoved":[]}})
+            http(&s, "/submit", &headers(topics), &beef, 200),
+            json!({"tm_confirmed_archive":admitted(0),"tm_large":admitted(1)})
         );
     }
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
     drop(s);
     let s = mount(view);
-    assert_eq!(
-        lookup(&s, 200),
-        json!({"type":"output-list","outputs":[{"beef":beef,"outputIndex":0}]})
-    );
+    assert_eq!(lookup(&s, "ls_confirmed_archive", 0, 200), packet(0));
+    assert_eq!(lookup(&s, "ls_large", 1, 200), packet(1));
+    for (service, index) in [
+        ("ls_large", 0),
+        ("ls_confirmed_archive", 1),
+        ("ls_unselected", 0),
+        ("ls_unselected", 1),
+        ("ls_large", 2),
+    ] {
+        assert_eq!(lookup(&s, service, index, 200), empty);
+    }
     fs::write(dir.join(TX), bad).unwrap();
-    lookup(&s, 503);
+    lookup(&s, "ls_large", 1, 503);
     fs::remove_file(dir.join(TX)).unwrap();
     fs::remove_dir(dir).unwrap();
-    println!(
-        "5 inclusions, 25241 B, duplicate idempotent, restart byte-equal, corrupted index refused"
-    );
+    println!("5 inclusions, 25241 B unchanged, tm_confirmed_archive:0 tm_large:1, atomic refusal, restart and isolation verified");
 }

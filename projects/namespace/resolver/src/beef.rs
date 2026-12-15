@@ -478,6 +478,12 @@ pub fn verify(
     Ok(events)
 }
 
+/// Output amounts in wire order. Call on the final event returned by verify.
+/// Parsing alone does not authenticate a transaction.
+pub fn output_values(raw: &[u8]) -> Result<Vec<u64>> {
+    crate::bsv_wire::output_values(raw)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

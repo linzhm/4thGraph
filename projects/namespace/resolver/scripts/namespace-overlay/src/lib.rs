@@ -94,7 +94,10 @@ impl LookupService for Namespace {
 /// Construct once from receiver configuration, never from a request body.
 pub struct PinnedBeef(pub namespace_reference::beef::AcceptedView);
 impl bsv_overlay_host::ConfirmationVerifier for PinnedBeef {
-    fn verify(&self, bytes: &[u8]) -> Result<[u8; 32], bsv_overlay_host::AdmissionError> {
+    fn verify(
+        &self,
+        bytes: &[u8],
+    ) -> Result<bsv_overlay_host::Confirmed, bsv_overlay_host::AdmissionError> {
         use bsv_overlay_host::AdmissionError::Invalid;
         use sha2::{Digest, Sha256};
         let events =
@@ -102,8 +105,9 @@ impl bsv_overlay_host::ConfirmationVerifier for PinnedBeef {
         // confirmed_transaction has already required at least one output.
         let raw =
             hex::decode(&events.last().ok_or(Invalid)?.transaction_hex).map_err(|_| Invalid)?;
-        let mut id: [u8; 32] = Sha256::digest(Sha256::digest(raw)).into();
+        let mut id: [u8; 32] = Sha256::digest(Sha256::digest(&raw)).into();
         id.reverse();
-        Ok(id)
+        let amounts = namespace_reference::beef::output_values(&raw).map_err(|_| Invalid)?;
+        Ok(bsv_overlay_host::Confirmed { txid: id, amounts })
     }
 }

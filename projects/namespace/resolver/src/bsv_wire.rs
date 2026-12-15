@@ -87,6 +87,20 @@ pub(crate) fn hash256(raw: &[u8]) -> [u8; 32] {
 
 /// Delimit one non-coinbase transaction in the confirmed-source profile.
 pub(crate) fn confirmed_transaction<'a>(input: &mut Reader<'a>) -> Result<&'a [u8]> {
+    parse_confirmed(input, |_| {})
+}
+
+pub(crate) fn output_values(raw: &[u8]) -> Result<Vec<u64>> {
+    let mut reader = Reader::new(raw);
+    let mut values = Vec::new();
+    parse_confirmed(&mut reader, |amount| values.push(amount))?;
+    if !reader.remaining().is_empty() {
+        return Err("trailing transaction bytes".into());
+    }
+    Ok(values)
+}
+
+fn parse_confirmed<'a>(input: &mut Reader<'a>, mut output: impl FnMut(u64)) -> Result<&'a [u8]> {
     let start = input.cursor;
     input.take(4)?;
     let vin = input.compact()?;
@@ -106,10 +120,12 @@ pub(crate) fn confirmed_transaction<'a>(input: &mut Reader<'a>) -> Result<&'a [u
         return Err("invalid confirmed transaction output count".into());
     }
     for _ in 0..vout {
-        if input.little_endian(8)? > MAX_MONEY {
+        let amount = input.little_endian(8)?;
+        if amount > MAX_MONEY {
             return Err("invalid confirmed transaction output amount".into());
         }
         input.sized_bytes()?;
+        output(amount);
     }
     input.take(4)?;
     if input.cursor - start > MAX_TRANSACTION_BYTES {

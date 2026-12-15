@@ -8,21 +8,29 @@ and a private index directory per verifier/view.
 
 Host::default and the Namespace Zone module leave POST /submit disabled (501).
 Host::confirmed_only requires an installed ConfirmationVerifier. The BRC-22
-subset accepts binary application/octet-stream, one X-Topics name, no off-chain
+subset accepts binary application/octet-stream, 1–16 distinct installed topics in a comma-separated X-Topics header, no off-chain
 values and at most 1 MiB. Only confirmed BRC-62 V1 with one canonical BUMP per
 transaction in selected block order is supported by the PinnedBeef adapter.
 The receiver supplies checkpoint, linked headers, counts and target. It checks
-every source transaction and inclusion before invoking TopicManager::admit_first.
+every source transaction and inclusion before invoking TopicManager::select.
 The default manager refuses admission. V2, Atomic BEEF, unconfirmed ancestors,
-multiple topics and unsupported extensions are outside the profile.
+and unsupported extensions are outside the profile.
 
-tm_confirmed_archive stores the unchanged BEEF by final txid, output zero only.
-A bounded file is synced then linked without overwriting an existing entry.
-The exact same bytes are idempotent. A different package for an occupied key
-is refused. An interrupted write can leave a .partial file requiring cleanup
-in the isolated directory. ls_confirmed_archive uses BRC-24 JSON with query
-fields txid (lowercase display hex) and outputIndex (0). It verifies the stored
-bytes and checks the key again before returning an output-list.
+Each installed manager chooses output indices from the verified final txid
+and ordered output amounts. Duplicate or out-of-range selections reject the
+whole submission. The fixture selects 22,000 sat (vout 0) for tm_confirmed_archive
+and at least 100,000 sat (vout 1) for tm_large. Unrequested topics receive nothing.
+
+Use a fresh private directory per policy and view with one writer. The old
+raw-only index is incompatible. Each txid file holds a JSON topic-to-indices
+map, LF and the unchanged binary BEEF. Updates merge compatible selections
+only for identical bytes, sync a temporary file and atomically rename it.
+Interrupted writes can leave a .partial file requiring cleanup. BRC-24 query
+fields are txid (lowercase display hex) and outputIndex. The lookup service
+checks its registered topic, re-verifies inclusion and selection, and returns
+only indexed matches. Protect the directory locally since the inclusion
+proof cannot authenticate the history of topic requests.
+
 This is a historical inclusion index only. The regtest fixture includes a
 comparison OPEN with no valid name provenance. Its inclusion does not confer
 Namespace rights. No claim about spendability, script validity or best chain.
