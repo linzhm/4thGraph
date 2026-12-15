@@ -48,6 +48,7 @@ pub enum LookupError {
 
 #[derive(Default)]
 pub struct Host {
+    basm: HashMap<String, u32>,
     index: Option<archive::Index>,
     owners: HashMap<&'static str, &'static str>,
     topics: HashMap<&'static str, Arc<dyn TopicManager>>,
@@ -83,10 +84,22 @@ impl Host {
             ..Self::default()
         }
     }
+    /// Explicit per-topic genesis. Ordinary lookup services stay disabled.
+    pub fn enable_basm(&mut self, topic: &str, genesis: u32) -> Result<(), AdmissionError> {
+        if self.index.is_none() || !self.topics.contains_key(topic) || self.basm.contains_key(topic)
+        {
+            return Err(AdmissionError::Invalid);
+        }
+        self.basm.insert(topic.to_owned(), genesis);
+        Ok(())
+    }
     fn dispatch(&self, req: &mut Request) -> Result<Value, u16> {
         let submit = match req.url() {
             "/submit" => true,
-            "/lookup" => false,
+            "/lookup"
+            | "/requestTopicAnchorTip"
+            | "/requestTopicAnchorRange"
+            | "/requestAdmittedList" => false,
             _ => return Err(404),
         };
         if req.method() != &Method::Post {
@@ -138,6 +151,15 @@ impl Host {
         } else {
             None
         };
+        let basm = if !submit && req.url() != "/lookup" {
+            if self.basm.is_empty() {
+                return Err(404);
+            }
+            let topic = unique("X-BSV-Topic").ok_or(400u16)?;
+            Some((topic.to_string(), *self.basm.get(topic).ok_or(404u16)?))
+        } else {
+            None
+        };
         let max = if submit { 1024 * 1024 } else { 65536 };
         if req.body_length().is_some_and(|n| n > max) {
             return Err(413);
@@ -177,6 +199,9 @@ impl Host {
             return Ok(response);
         }
         let q: Value = serde_json::from_slice(&buf).map_err(|_| 400u16)?;
+        if let Some((topic, start)) = basm {
+            return self.basm_response(req.url(), &topic, start, &q);
+        }
         let service = self
             .services
             .get(q["service"].as_str().ok_or(400u16)?)

@@ -114,11 +114,8 @@ fn confirmed_history_http() {
         ] {
             host.register(Arc::new(policy)).unwrap();
         }
-        let carrier = Arc::new(loopback::Carrier::default());
-        host.register(carrier.clone()).unwrap();
-        let server = Arc::new(host.bind().unwrap());
-        carrier.0.set(Arc::downgrade(&server)).unwrap();
-        server
+        host.enable_basm("tm_large", 106).unwrap();
+        host.bind().unwrap()
     };
     if let Ok(addr) = std::env::var("OVERLAY_TEST_A") {
         let b = open_host(view, &std::env::var_os("OVERLAY_TEST_DIR").unwrap().into());
@@ -184,6 +181,16 @@ fn confirmed_history_http() {
     }
     assert_eq!(lookup(&s, "ls_large", 1, 200), empty);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    assert_eq!(
+        http(
+            &s,
+            "/requestTopicAnchorTip",
+            "Content-Type: application/json\r\nX-BSV-Topic: tm_large",
+            b"{}",
+            200
+        ),
+        json!({"topic":"tm_large","blockHeight":-1,"tac":"00".repeat(32)})
+    );
     let admitted = |i: u32| json!({"outputsToAdmit":[i],"coinsToRetain":[],"coinsRemoved":[]});
     let packet = |i: u32| json!({"type":"output-list","outputs":[{"beef":beef,"outputIndex":i}]});
     assert_eq!(
@@ -242,6 +249,57 @@ fn confirmed_history_http() {
     }
     assert!(s.topic_blocks("tm_unselected", 106).unwrap().is_empty());
     // B missed the publisher submission. Only A has the BEEF.
+    let topic_header = "Content-Type: application/json\r\nX-BSV-Topic: tm_large";
+    for (path, body, status) in [
+        (
+            "/requestTopicAnchorRange",
+            json!({"fromHeight":105,"toHeight":106}),
+            503,
+        ),
+        (
+            "/requestTopicAnchorRange",
+            json!({"fromHeight":106,"toHeight":105}),
+            400,
+        ),
+        (
+            "/requestTopicAnchorRange",
+            json!({"fromHeight":0,"toHeight":1024}),
+            400,
+        ),
+        (
+            "/requestAdmittedList",
+            json!({"blockHeight":106,"blockHash":"00".repeat(32)}),
+            409,
+        ),
+    ] {
+        http(&s, path, topic_header, body.to_string().as_bytes(), status);
+    }
+    http(
+        &s,
+        "/requestTopicAnchorTip",
+        "Content-Type: application/json\r\nX-BSV-Topic: tm_confirmed_archive",
+        b"{}",
+        404,
+    );
+    http(
+        &s,
+        "/requestTopicAnchorTip",
+        "Content-Type: application/json",
+        b"{}",
+        400,
+    );
+    if let Some(root) = std::env::var_os("BASM_TEST_MODULES") {
+        let mut child = Command::new("node")
+            .arg("tests/support/official.mjs")
+            .arg(root)
+            .arg(s.address().port().to_string())
+            .spawn()
+            .unwrap();
+        for _ in 0..3 {
+            assert!(s.serve_one(Duration::from_secs(6)).unwrap());
+        }
+        assert!(child.wait().unwrap().success());
+    }
     loopback::run(&s, &dir.with_extension("process"), TX);
     let bdir = dir.with_extension("receiver");
     fs::create_dir(&bdir).unwrap();

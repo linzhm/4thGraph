@@ -55,7 +55,7 @@ LocalServer::topic_blocks(topic, genesis) rebuilds the sparse local topic
 index from the durable manifests and original BEEF under the installed
 verifier and policy. Configure a stable topic genesis per deployment.
 Use between requests with the single writer idle. Reads recheck placement
-and selection. No peer messages or new HTTP endpoints are installed.
+and selection. BASM reads require explicit per-topic opt-in.
 
 For each observed height, admitted maps block positions to display txids.
 Its length gives admittedCount. Each indexed transaction contributes once
@@ -92,13 +92,31 @@ peer discovery, scheduled catch-up, production anchor transport, compound
 BUMP plus raw transaction retrieval, multi-height reconciliation or reorg
 recovery. No claim of chain completeness follows from matching local tips.
 
-The same test additionally launches a separate receiver process twice with
-one private receiver directory. The test-only ls_test_anchors module carries
-the three request/response pairs via BRC-24 freeform /lookup on loopback.
-BRC-136 allows GASP transport but does not assign these HTTP routes or a
-complete message envelope. The JSON arrays in tests/support/loopback.rs
-are test fixtures only. No production service registers this carrier.
-Cold reconciliation needs three anchor calls and one output-list request.
-After process restart only TIP_ANCHOR is exchanged. Two local queries in
-each process require no requests to A. This tests process separation, not
-interoperability with an independently implemented GASP transport.
+### Official BASM HTTP comparison
+
+Host::enable_basm(topic, genesis) opts one registered confirmed topic into
+POST /requestTopicAnchorTip, /requestTopicAnchorRange and /requestAdmittedList
+with JSON and X-BSV-Topic. No route enables admission. An empty local index
+returns height -1 with zero TAC. Missing coverage in a requested range is
+unavailable. Each range anchor includes tac. An optional list blockHash
+must match. The previous freeform test carrier is removed.
+
+The two-process test now uses these paths. Cold reconciliation makes three
+anchor calls and one BEEF lookup. After process restart only the tip is
+requested. Local lookups do not fetch remote evidence.
+
+From projects/namespace/resolver run the locked offline client comparison
+with the existing npm cache and Node 22+ in a fresh temporary directory:
+
+```sh
+d=$(mktemp -d)
+cp fourthgraph/namespace/overlay/package*.json "$d/"
+(cd "$d" && npm ci --offline --ignore-scripts --no-audit --no-fund) &&
+BASM_TEST_MODULES="$d/node_modules" cargo test --locked --offline --manifest-path scripts/namespace-overlay/Cargo.toml --test confirmed -- --nocapture
+```
+
+The optional test invokes @bsv/overlay 2.8.2 BASMRemote, computeBasmRoot
+and computeTac. An injected fetch accepts only the three expected URLs
+under https://offline.invalid and delivers the requests to the ephemeral
+127.0.0.1 test server with redirects disabled. No TLS or public peer
+interoperability is claimed. The Rust host has no JS dependency.

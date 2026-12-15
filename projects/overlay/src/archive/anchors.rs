@@ -47,14 +47,23 @@ fn finish(blocks: &mut BTreeMap<u32, TopicBlock>, genesis: u32) {
 
 impl LocalServer {
     /// Genesis is the installed topic start, never inferred from first receipt.
-    /// Missing keys are unknown. No network route exposes this local snapshot.
+    /// Missing keys are unknown.
     pub fn topic_blocks(
         &self,
         topic: &str,
         genesis: u32,
     ) -> Result<BTreeMap<u32, TopicBlock>, AdmissionError> {
-        let manager = self.host.topics.get(topic).ok_or(Invalid)?;
-        let index = self.host.index.as_ref().ok_or(AdmissionError::Disabled)?;
+        self.host.topic_blocks(topic, genesis)
+    }
+}
+impl Host {
+    fn topic_blocks(
+        &self,
+        topic: &str,
+        genesis: u32,
+    ) -> Result<BTreeMap<u32, TopicBlock>, AdmissionError> {
+        let manager = self.topics.get(topic).ok_or(Invalid)?;
+        let index = self.index.as_ref().ok_or(AdmissionError::Disabled)?;
         let mut blocks = BTreeMap::new();
         for entry in fs::read_dir(&index.directory).map_err(|_| Unavailable)? {
             let key = entry
@@ -117,6 +126,7 @@ pub struct Anchor {
     pub height: u32,
     pub hash: Hash,
     pub basm: Hash,
+    pub tac: Hash,
     pub count: usize,
 }
 pub trait AnchorPeer {
@@ -161,6 +171,7 @@ impl AnchorPeer for LocalPeer<'_> {
                     height: h,
                     hash: b.block_hash,
                     basm: b.basm_root,
+                    tac: b.tac.ok_or(Unavailable)?,
                     count: b.admitted.len(),
                 })
             })
@@ -206,7 +217,8 @@ impl LocalServer {
             return Err(Invalid);
         };
         let list = peer.admitted_list_request(topic, h)?;
-        if anchor.topic != topic
+        if anchor.tac != tac
+            || anchor.topic != topic
             || anchor.height != h
             || list.len() != anchor.count
             || list.is_empty()
@@ -264,5 +276,70 @@ impl LocalServer {
             return Err(Invalid);
         }
         Ok(Some(id))
+    }
+}
+
+impl Host {
+    pub(crate) fn basm_response(
+        &self,
+        path: &str,
+        topic: &str,
+        start: u32,
+        q: &Value,
+    ) -> Result<Value, u16> {
+        let fields = q.as_object().ok_or(400u16)?;
+        let height = |k: &str| {
+            q[k].as_u64()
+                .and_then(|v| u32::try_from(v).ok())
+                .ok_or(400u16)
+        };
+        let blocks = self.topic_blocks(topic, start).map_err(|_| 503u16)?;
+        let anchor = |b: &TopicBlock| -> Result<Value, u16> {
+            Ok(
+                json!({"topic":topic,"blockHeight":b.height,"blockHash":display(b.block_hash),
+            "basmRoot":display(b.basm_root),"admittedCount":b.admitted.len(),"tac":display(b.tac.ok_or(503u16)?)}),
+            )
+        };
+        match path {
+            "/requestTopicAnchorTip" if fields.is_empty() => match blocks.last_key_value() {
+                None => Ok(json!({"topic":topic,"blockHeight":-1,"tac":display([0;32])})),
+                Some((_, b)) => anchor(b),
+            },
+            "/requestTopicAnchorRange" if fields.len() == 2 => {
+                let (lo, hi) = (height("fromHeight")?, height("toHeight")?);
+                if hi < lo || hi - lo >= 1024 {
+                    return Err(400);
+                }
+                let anchors = (lo..=hi)
+                    .map(|h| anchor(blocks.get(&h).ok_or(503u16)?))
+                    .collect::<Result<Vec<_>, u16>>()?;
+                Ok(json!({"topic":topic,"anchors":anchors}))
+            }
+            "/requestAdmittedList"
+                if fields
+                    .keys()
+                    .all(|k| matches!(k.as_str(), "blockHeight" | "blockHash")) =>
+            {
+                let h = height("blockHeight")?;
+                let b = blocks.get(&h).ok_or(503u16)?;
+                let hash = display(b.block_hash);
+                if let Some(value) = q.get("blockHash") {
+                    let supplied = value.as_str().ok_or(400u16)?;
+                    if supplied.len() != 64 || !supplied.bytes().all(|c| c.is_ascii_hexdigit()) {
+                        return Err(400);
+                    }
+                    if !supplied.eq_ignore_ascii_case(&hash) {
+                        return Err(409);
+                    }
+                }
+                let rows = b
+                    .admitted
+                    .iter()
+                    .map(|(i, id)| json!({"txid":display(*id),"blockIndex":i}))
+                    .collect::<Vec<_>>();
+                Ok(json!({"topic":topic,"blockHeight":h,"blockHash":hash,"admitted":rows}))
+            }
+            _ => Err(400),
+        }
     }
 }
