@@ -245,3 +245,53 @@ only arrays. OverlayExpress's default /lookup cannot serve this freeform result
 through that engine. The project's opt-in compact Lease handler has its own
 packet schema and remains unchanged. Neither test authenticates chain selection
 or replaces a BEEF-backed Lease query.
+
+### Lightweb v0.30.1 real loopback lookup
+
+The separate Go host test uses tag v0.30.1 (71c894f70e0726f8e685825c409765f657b04d45).
+Run from this resolver with the Rust binary and absolute YNS_OVERLAY_PACKAGE_DIR
+prepared above. For a fresh isolated Go workspace, this preparation alone
+needs the public Go module proxy and checksum database.
+
+```sh
+export LIGHTWEB_WORK="$(mktemp -d)"
+(
+  set -eu
+  cd "$LIGHTWEB_WORK"
+  export GOPATH="$PWD/gopath" GOCACHE="$PWD/cache" GOTOOLCHAIN=local GOWORK=off GOAUTH=off
+  export GOPROXY=https://proxy.golang.org GOTELEMETRY=off
+  m=github.com/lightwebinc/overlay-engine@v0.30.1
+  go mod download -json "$m" | grep -F '"Sum": "h1:wR/DpTpBe+w7eKwKHiykg2218DehiBlgxsQ50+68qwA="'
+  cd "$GOPATH/pkg/mod/$m"
+  go build -mod=readonly ./pkg/hosttest
+  go mod verify
+)
+```
+
+Offline replay uses only loopback. Each run creates a fresh temporary source
+copy under LIGHTWEB_WORK and leaves the pinned module cache unchanged.
+
+```sh
+sh tools/run_lightweb_lookup.sh "$LIGHTWEB_WORK"
+```
+
+The publisher input is the existing scripts/namespace-app/proof.json.
+The runner prepares the synthetic earlier regression version separately.
+Before starting the host, the client verifies the original with the saved
+heads. The read-only module registers tm_namespace and ls_namespace via
+module.Register and module.Adapt. hosttest mounts it using the real Go
+engine and HTTP routes. The SDK single-host facilitator POSTs to /lookup.
+The host reads the packet only on a cache miss and verifies before caching.
+Each fresh client independently checks the returned proof with Rust against
+its locally selected heads. Matching the parsed original is an additional
+test assertion. The 478/532 counts measure file bytes, not HTTP bytes.
+Both warm queries still reach the host. The separate resolver cache experiment
+above covers avoiding a query locally.
+
+The fixture has no admitted Lease BEEF so the read-only lease operation
+explicitly answers an empty output-list. It never falls back to freeform.
+Neither the host nor the client authenticates current chain selection here.
+No submission, discovery, peer catch-up or external endpoint is exercised.
+In this release internal/catchup/policy.go uses bcommon v0.50.0
+module.ReplayOnly. Its fixed prefix table excludes tm_namespace, so merely
+implementing Replayer does not enable ordered application replay.
