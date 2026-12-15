@@ -13,3 +13,24 @@ MOSAIC dev f52427c8d96b8cccf40dba8b66d31d134baf1ab5 的 mos/rust/apps/hosted-nod
 ## Hosted 接入进度
 
 [Hosted 只读入口](../namespace-host/README.md)已在没有预选关系时使用本包核验地址证明。具备获准关系时，受信宿主负责创建私有 match 挂载，应用通过只读文件消费本次匹配结果。该分支仅编译通过，尚未读取活动双节点的实际结果。普通 Launcher 首页注册和 MCAP 能力使用仍待接入。
+
+### 本地 lookup → resolve
+
+在本目录执行，使用锁定的本地依赖。两个进程只通过管道传递 JSON。
+
+```sh
+cargo build --offline --locked --example snapshot_overlay
+bin=target/debug/examples/snapshot_overlay
+"$bin" lookup api.pay.mo | "$bin" resolve api.pay.mo
+"$bin" lookup money. --snapshot v9-open | "$bin" resolve money. --snapshot v9-open
+"$bin" lookup api.pay.other | "$bin" resolve api.pay.other
+cargo test --offline --locked --example snapshot_overlay
+```
+
+复用 snapshot_lookup 的静态来源。有效 A 记录的 address_evidence.request_utf8
+使用现有 VerifyLeasedZone 请求。接收方按独立指定的名称与快照核对包，
+再调用 namespace_peer_observation::resolve 验证原始证据，输出证据摘要。
+api.pay.mo 的来源为 H100，H150 到期。过期、未知和未租分别返回
+expired、unknown_name 和 not_leased，不发地址证据。v9 的历史高度缺失，
+保留 null。这里只验证相对于本地 Lease heads 的记录，不连接 BRC-24
+网络、MOSAIC 节点或 DNS，不验证活动链和对端身份。
