@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from struct import pack
 
-from .direct_fixed_bid import payments, script, tx
+from .direct_fixed_bid import distribution, payments, script, tx
 from .direct_fixed_delivery import _funding_output
 from .direct_fixed_lease import lease_state, MAX_CREDITS
 from .direct_fixed_source import MAX_QUOTE
@@ -81,7 +81,7 @@ def prepare_purchase(policy, lease, listing, buyer, funding, index, fee):
     new_state = state[:33] + buyer + old.zone + pack("<I", sale.credits) + state[89:]
     payees = policy.prefix_payees[:5]
     outputs = [lock(policy, original, new_state)]
-    outputs.extend(payment(value, key) for key, value in zip(payees, sale.shares, strict=True) if value)
+    outputs.extend(distribution(policy, sale.shares))
     outputs.append(payment(sale.net, old.owner))
     if not policy.inherit_buyout:
         outputs.extend(payment(400, key) for key in payees)

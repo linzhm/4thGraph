@@ -40,7 +40,8 @@ def build(policy, parent, shares):
               tx.Input(sponsor(parent, 0).txid_wire(), 0))
     if len(inputs) != 4 or len({i.outpoint() for i in inputs}) != 4:
         raise ValueError("expected two distinct shares")
-    return tx.Transaction(inputs, (old, tx.Output(200, payments.p2pkh_lock(owner))))
+    total = sum(source.outputs[index].value for source, index in shares)
+    return tx.Transaction(inputs, (old, tx.Output(total, payments.p2pkh_lock(owner))))
 
 
 def check(*, abi_only=False, export_inputs=False):

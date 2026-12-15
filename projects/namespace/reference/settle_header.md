@@ -94,3 +94,34 @@ consumer can first enter 155 at best. Same-block dependency ordering alone
 cannot prove active inclusion in an unfinished block. No actual node inclusion
 was measured. The Relay scripts validate fixture transitions independently.
 No non-consuming native current-state proof is available to SETTLE here.
+
+### Prefix pair on the inherited sale fixture
+
+Run `sh replay_settle_header.sh --prefix-pair` for
+`offline_registration.py app fixture-prefix-pair money.`. Compare with
+`sh replay_settle_header.sh --named-sale`. No migration or production CLAIM.
+
+The local new deployment pins a checkpoint transaction (ROOT printed by CLI).
+Slot 0 imports a pre-existing mone. Lease, slot 1 starts the public Path.
+This assumes the initial assignment and validity of the short name. It does
+not enable public short issuance. The 32-byte immutable deployment domain
+and canonical terminal are embedded in each approved beneficiary Lease code.
+The share commits to that exact code hash. The root transaction outpoint and
+the current successor are checked separately in the local history.
+
+Only this vector uses a five-slot distribution with 200 sat per slot.
+OPEN 12800, BID 25600 (increment 12800), and BUYOUT 12800 use the same
+constructor and weighted Forth slot arithmetic. The root keeps its configured
+P2PKH, followed by locks for m., mo., mon., mone. Other amounts and arbitrary
+eligibility are outside this fixture. The fixed-address economics of the
+imported short Lease's own owner-change fixture are unchanged. No recovery
+for unassigned prefixes is modeled.
+
+After mone. changes hands, CLAIM uses its new output 0, OPEN:6, BUYOUT:5
+and a separate 5000 sat sponsor. It returns the exact 22000 sat Lease and
+400 sat to the current controller. BID:7 stays unspent. Only pairs of two
+200 sat shares are supported. Script checks all four inputs in Chain-gang.
+The test deliberately demonstrates that a copied parent with a changed txid
+still passes local Script checks. Only the independently replayed fixture
+history rejects it and a repeat spend. Production still needs native lineage
+bound to the actual endpoint and a valid lease period. No node verdict.

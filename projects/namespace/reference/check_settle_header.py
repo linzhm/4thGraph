@@ -47,7 +47,7 @@ def guard(key, paths=False):
     code+=push(b'HeadersOracle/v1/regtest\0')+a('OP_SWAP OP_CAT OP_SHA256 OP_SWAP')
     return code+verify_message_script(key,32,context=b'')+a('OP_VERIFY')+a('OP_FROMALTSTACK '*4)+a('OP_ENDIF')
 
-def policy(key, paths=False, *, boundary=False, final_bid=False, inherit=False):
+def policy(key, paths=False, *, boundary=False, final_bid=False, inherit=False, prefix_pair=False):
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)/'forth'
         shutil.copytree(src.SOURCE.parent,root)
@@ -81,10 +81,17 @@ def policy(key, paths=False, *, boundary=False, final_bid=False, inherit=False):
             check=f'36 32 preimage-field bytes-hex {expected} bsv-push op-equalverify'
             bid_source.write_text(text.replace(marker,marker+'\n    '+check))
         with patch.object(src,'SOURCE',source):
-            p=src.compile_profile(src.load_deploy(BASE/'cases.named-five-v10.json'),terminal=b'money.',batch=True)
+            profile=src.load_deploy(BASE/'cases.named-five-v10.json')
+            if prefix_pair:
+                assert inherit and boundary
+                from check_prefix_pair import compile_pair
+                p, prefixes = compile_pair(profile)
+            else:
+                p=src.compile_profile(profile,terminal=b'money.',batch=True)
     if boundary:
         from boundary_guard import boundary_guard
-        return replace(p,auction_code=boundary_guard(key,field)+p.auction_code,inherit_buyout=inherit)
+        p = replace(p,auction_code=boundary_guard(key,field)+p.auction_code,inherit_buyout=inherit)
+        return (p, prefixes) if prefix_pair else p
     return replace(p,auction_code=guard(key,paths)+p.auction_code)
 
 def validate(label,spend,parents,ok=True):

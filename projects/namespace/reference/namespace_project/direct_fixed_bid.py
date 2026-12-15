@@ -85,6 +85,15 @@ class PreparedBid:
     fee_sats: int
 
 
+def distribution(policy, amounts):
+    """One output order for OPEN, incremental BID and fixed-price sale."""
+    locks = policy.prefix_locks
+    if locks and (len(locks) != 4 or len(amounts) != 5 or list(amounts) != [200]*5):
+        raise ValueError("isolated prefix pair requires five 200 sat allocations")
+    return [tx.Output(value, locks[i-1] if locks and i else payments.p2pkh_lock(policy.prefix_payees[i]))
+            for i, value in enumerate(amounts) if value]
+
+
 def prepare_bid(policy, previous_raw, funding_raw, funding_vout, table, *, bidder, zone, quote,
                 prefix_payees, min_fee_sats, max_fee_sats):
     """Construct one unsigned BID from actual predecessor and funding bytes.
@@ -140,10 +149,8 @@ def prepare_bid(policy, previous_raw, funding_raw, funding_vout, table, *, bidde
     ]
     spread = quote - old_quote
     prefix_amounts = [(quote // 64 + int(quote % 64 > i))
-                      - (old_quote // 64 + int(old_quote % 64 > i)) for i in range(6)]
-    for payee, value in zip(prefix_payees, prefix_amounts, strict=True):
-        if value:
-            outputs.append(tx.Output(value, payments.p2pkh_lock(payee)))
+                      - (old_quote // 64 + int(old_quote % 64 > i)) for i in range(5 if policy.prefix_locks else 6)]
+    outputs.extend(distribution(policy, prefix_amounts))
     reward = spread - sum(prefix_amounts)
     participant_outputs = []
     prefix = 0

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from struct import pack
 
-from .direct_fixed_bid import SIGHASH, _pair_state, artifacts, payments, script, tx
+from .direct_fixed_bid import distribution, SIGHASH, _pair_state, artifacts, payments, script, tx
 from .direct_fixed_source import DirectFixedSource, FREE_STATE, MAX_QUOTE, RESERVE, SETTLEMENT_SEQUENCE
 
 MAX_RAW_BYTES = 2_000_000
@@ -124,9 +124,8 @@ def prepare_open(policy, free_raw, free_vout, funding_raw, funding_vout, *, bidd
     round_id = sha256(policy.domain + protocol_input.outpoint() + gate).digest()
     outputs = [tx.Output(amount, script.push(bytes((role,)) + round_id + payload) + b"\xab" + policy.auction_code)
                for role, amount in ((0, RESERVE - 1), (1, 1))]
-    shares = [amount // 64 + int(amount % 64 > i) for i in range(6)]
-    outputs.extend(tx.Output(amount, payments.p2pkh_lock(payee))
-                   for payee, amount in zip(policy.prefix_payees, shares, strict=True) if amount)
+    shares = [amount // 64 + int(amount % 64 > i) for i in range(5 if policy.prefix_locks else 6)]
+    outputs.extend(distribution(policy, shares))
     if policy.locked_share:
         if amount != 6400 or shares[5] != 100:
             raise ValueError("single-share fixture needs 6400 sats")
