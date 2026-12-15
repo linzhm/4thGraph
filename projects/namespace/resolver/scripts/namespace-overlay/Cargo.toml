@@ -1,0 +1,10 @@
+[package]
+name = "namespace-overlay-local"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+bsv-overlay-host = { path = "../../../../overlay" }
+namespace-reference = { path = "../.." }
+serde_json = "1"

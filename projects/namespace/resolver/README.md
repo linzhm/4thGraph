@@ -295,3 +295,22 @@ No submission, discovery, peer catch-up or external endpoint is exercised.
 In this release internal/catchup/policy.go uses bcommon v0.50.0
 module.ReplayOnly. Its fixed prefix table excludes tm_namespace, so merely
 implementing Replayer does not enable ordered application replay.
+
+### Independent Rust Overlay host and Linux Hosted resolver
+
+From this directory run `bash tools/run_rust_overlay.sh` with the MOSAIC sources
+already prepared per scripts/namespace-host/README.md, cached Rust crates,
+Apple Container and the local rust:1.94.1-bookworm image including curl.
+No JS or Go dependencies are used. Python prepares the same two static input
+versions outside the container. The H99 predecessor is synthetic. H100 is
+the saved publisher proof. Two Rust hosts run on separate loopback ports
+under --network none. Their local test harness selects which packet is
+available. This is not peer replay. The Linux client reads /lookup over HTTP
+and independently verifies the proof under its selected heads via the existing
+private mount. The pipes only coordinate test stages. Counts per host are
+[lookup calls, publisher proof bytes passed to verification], not HTTP sizes.
+The host caches one positive result for the selected view and Zone root of
+the pinned api.pay.mo A question. The client's view cache avoids HTTP on hits.
+No active-chain authority, BEEF admission, real transaction or DNS fallback
+is implied. The earlier Go host and JS SDK experiments are comparison fixtures
+only and are not loaded by this entry point.
