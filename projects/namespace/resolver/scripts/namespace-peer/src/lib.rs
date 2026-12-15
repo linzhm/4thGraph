@@ -48,9 +48,10 @@ where
     if &claimed_parent != parent || &claimed_child != child || name != claimed_name || kind != "A" {
         return Err("query or approved heads differ".into());
     }
-    let Lookup::Record { authority, value } = verify(parent, Some(child), name, "A", &proof)?
-    else {
-        return Err("no verified address record".into());
+    let (authority, value) = match verify(parent, Some(child), name, "A", &proof)? {
+        Lookup::Record { authority, value } => (authority, value),
+        Lookup::Expired { expiry, .. } => return Err(format!("lease expired at height {expiry}")),
+        _ => return Err("no verified address record".into()),
     };
     if authority != child {
         return Err("unexpected authority".into());

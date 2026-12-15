@@ -11,6 +11,8 @@ namespace-peer-observation = { path = "../namespace-peer" }
 serde_json = "1"
 sha2 = "0.10"
 tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
 mos-kernel = { path = "../../target/namespace-host/mos/rust/kernel" }
 mosaic-hosted-node = { path = "../../target/namespace-host/mos/rust/apps/hosted-node", features = ["isolated-h2"] }
 mosaic-services-bootstrap = { path = "../../target/namespace-host/mos/rust/services/bootstrap" }

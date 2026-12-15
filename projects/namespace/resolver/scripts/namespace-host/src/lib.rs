@@ -1,5 +1,6 @@
-//! Trusted, cooperative Linux entry for the Namespace read-only application.
+//! Trusted, cooperative host entry for the Namespace read-only application.
 use anyhow::{Result, anyhow};
+#[cfg(target_os = "linux")]
 use mos_kernel::{
     plan9::{
         namespace_api::{BindFlags, BindOrder},
@@ -9,17 +10,31 @@ use mos_kernel::{
     plan9_envdev::EnvDev,
     plan9_pipe::PipeDev,
 };
+#[cfg(target_os = "linux")]
 use mosaic_hosted_node::{ColdCommand, ColdObservation, NodeOwner};
+#[cfg(target_os = "linux")]
 use mosaic_services_bootstrap::{
     BootstrapSpec, Mount,
     managed::{Cleanup, ServiceReport, TaskExit},
     required_mount::RequiredMount,
 };
-use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, future::Ready, net::Ipv4Addr, sync::Arc, time::Duration};
-use tokio::sync::mpsc;
-use namespace_peer_observation::{Observation, Selection, resolve};
+use namespace_peer_observation::resolve;
+#[cfg(target_os = "linux")]
+use namespace_peer_observation::{Observation, Selection};
 use namespace_reference::leased_zone::Head;
+use sha2::{Digest, Sha256};
+#[cfg(target_os = "linux")]
+use std::time::Duration;
+use std::{collections::BTreeMap, future::Ready, net::Ipv4Addr, sync::Arc};
+#[cfg(target_os = "linux")]
+use tokio::sync::mpsc;
+
+#[derive(Clone)]
+enum Backend {
+    LocalSnapshot,
+    #[cfg(target_os = "linux")]
+    Hosted(Arc<NodeOwner>),
+}
 
 pub struct Query {
     pub name: String,
@@ -30,20 +45,31 @@ pub struct Query {
 
 /// Deployment-scoped snapshot. Unknown names never fall back to system DNS.
 pub struct HostResolver {
-    node: Arc<NodeOwner>,
+    backend: Backend,
     entries: BTreeMap<String, Arc<Query>>,
 }
 
 /// A verified address component only. No port, peer identity or authority to dial.
 pub struct VerifiedA {
-    node: Arc<NodeOwner>,
+    #[cfg(target_os = "linux")]
+    backend: Backend,
     query: Arc<Query>,
     address: Ipv4Addr,
 }
 
 impl HostResolver {
     /// Only the host provisions the name, approved heads and evidence bytes.
+    #[cfg(target_os = "linux")]
     pub fn new(node: Arc<NodeOwner>, inputs: impl IntoIterator<Item = Query>) -> Result<Self> {
+        Self::from_inputs(Backend::Hosted(node), inputs)
+    }
+
+    /// Explicit in-process read. No mount, peer match or transport capability.
+    pub fn local_snapshot(inputs: impl IntoIterator<Item = Query>) -> Result<Self> {
+        Self::from_inputs(Backend::LocalSnapshot, inputs)
+    }
+
+    fn from_inputs(backend: Backend, inputs: impl IntoIterator<Item = Query>) -> Result<Self> {
         let mut entries = BTreeMap::new();
         for input in inputs {
             anyhow::ensure!(
@@ -53,7 +79,7 @@ impl HostResolver {
                 "duplicate selected name"
             );
         }
-        Ok(Self { node, entries })
+        Ok(Self { backend, entries })
     }
 
     pub async fn lookup_a(&self, name: &str) -> Result<VerifiedA> {
@@ -62,9 +88,22 @@ impl HostResolver {
             .get(name)
             .ok_or_else(|| anyhow!("name outside local selection"))?
             .clone();
-        let (value, _) = launch(&self.node, query.clone(), None).await?;
+        let (value, _) = match &self.backend {
+            Backend::LocalSnapshot => resolve::<fn() -> Ready<Option<bool>>, _>(
+                name,
+                &query.parent,
+                &query.child,
+                &query.evidence,
+                None,
+            )
+            .await
+            .map_err(anyhow::Error::msg)?,
+            #[cfg(target_os = "linux")]
+            Backend::Hosted(node) => launch(node, query.clone(), None).await?,
+        };
         Ok(VerifiedA {
-            node: self.node.clone(),
+            #[cfg(target_os = "linux")]
+            backend: self.backend.clone(),
             query,
             address: value.parse()?,
         })
@@ -89,13 +128,17 @@ impl VerifiedA {
     }
 
     /// Observe an independently approved, already held relationship. Never dial.
+    #[cfg(target_os = "linux")]
     pub async fn observe_held(&self, live: Held<'_>) -> Result<Observation> {
+        let Backend::Hosted(node) = &self.backend else {
+            return Ok(Observation::ResolvedOnly);
+        };
         if live.selected.name != self.name()
             || live.selected.evidence_sha256 != self.evidence_sha256()
         {
             return Ok(Observation::ResolvedOnly);
         }
-        let (_, status) = launch(&self.node, self.query.clone(), Some(live)).await?;
+        let (_, status) = launch(node, self.query.clone(), Some(live)).await?;
         Ok(status)
     }
 }
@@ -110,6 +153,7 @@ pub struct Relationship {
 }
 
 /// Keep the observation and sender from the same retained Node in the host.
+#[cfg(target_os = "linux")]
 pub struct Held<'a> {
     pub observation: &'a ColdObservation,
     pub commands: &'a mpsc::Sender<ColdCommand>,
@@ -118,6 +162,7 @@ pub struct Held<'a> {
 
 /// No relationship means a proof-only mount. A rejected match mount fails
 /// assembly; it is never replaced with a file from the host filesystem.
+#[cfg(target_os = "linux")]
 async fn launch(
     node: &Arc<NodeOwner>,
     query: Arc<Query>,

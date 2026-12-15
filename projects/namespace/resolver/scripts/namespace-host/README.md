@@ -43,3 +43,22 @@ let reference = record.evidence_sha256();
 - 受信部署代码可调用 record.observe_held，传入同一在用 Node 的观察及原始指令发送端，并提供独立选定的名称、证明摘要、Edge、Pair 和端点。查询及其父子头由本地受信宿主组装。只有原 Node 的 match_directory 可创建匹配目录，同源绑定 Mount 和 RequiredMount，限定文件名 match。应用只收到已打开的 Chan。域名和证明与预选关系一致且 Namespace 核验通过后才读取偏移 0 的一个字节。仅单字节 0x01 表示这次观察匹配。两秒超时、空读、错误或零值均保留仅解析结果。装配失败直接返回错误。
 
 命令行不接受对端、凭据、布尔结果或自选文件路径。应用不从 A 记录推断对端。协作式入口没有进程隔离保障，未授予业务 Active 或 MCAP。真实匹配仍需独立获准的名称关系、两套已配置隔离测试托管环境及原 owner 的存活观察。测试时不得把文件或模拟回复代替该观察。
+
+## 显式本机查询（macOS 已验证）
+
+在 resolver 目录，使用本机已准备好的锁定依赖，运行一条命令即可查询并退出。
+
+```sh
+bash scripts/namespace-host/run.sh resolve-local api.pay.mo
+```
+
+首次准备仍需 Cargo 解析本地路径依赖。若已有包含上文固定版本的 MOSAIC 仓库，
+可离线执行 `GIT_NO_LAZY_FETCH=1 MOSAIC_REPO=/本地仓库 bash scripts/namespace-host/prepare.sh`。
+使用 `cargo test --offline --locked --manifest-path scripts/namespace-host/Cargo.toml`
+检查同名查询、未知名称及父或子租约在 H100 到期的内存边界。
+
+resolve-local 通过原 HostResolver::lookup_a 的显式本地分支读取固定 heads 与证据，
+调用 namespace_peer_observation::resolve 和 leased_zone::verify。H100 的已租记录
+返回 192.0.2.56，子租约 H150 到期。未选名称和过期都以非零状态退出，
+不调用系统 DNS。结果仅相对于合成快照有效，无监听、对端认证或实时链判断。
+Linux resolve 仍走 NodeOwner 和受保护挂载，失败时不会切换到 resolve-local。
