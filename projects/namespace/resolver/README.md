@@ -330,10 +330,14 @@ The CLI verifies result.proof against the fixed synthetic heads at height 100. I
 
 The same command also runs zone_answer --pair. Two Rust Host instances in one
 process bind distinct ephemeral loopback sockets and own separate caches. Both
-receive the same two publisher fixtures via test import. heads-99.json and
+start at height 99 with the same publisher fixture. heads-99.json and
 proof-99.json are the earlier synthetic view from tools/replay_zone_recovery.py
-leased_fixture(). Each host reads 478 B at height 99 and 532 B at 100, with
-zero extra publisher bytes on the second HTTP request per view. Each saved
+leased_fixture(). Each reads 478 B at height 99. At 100 only A receives the
+532 B publisher packet. The fixture driver triggers a single BRC-24 lookup
+from B to A. B checks the 527 B answer against its own pinned view, ignores
+the address hint and caches the verified proof in compact JSON (467 B).
+A and B serve identical responses. Warm queries fetch zero extra evidence.
+This is one explicit refresh, without a cursor or background notification. Each saved
 answer is checked after shutdown with lookup and resolve. For the earlier view
 append `--snapshot leased-99` after `--overlay-stdin`. Both cross-view swaps fail.
 
