@@ -27,6 +27,7 @@ Path(os.environ["NS_OLD_PACKET"]).write_text(json.dumps(old))
 PYTHON
 )
 node "$NS_RESOLVER/tools/lightweb-client.mjs" offline original
+if [ -n "${NS_CAPTURE:-}" ]; then cp "$NS_HEADS" "$NS_CAPTURE/heads.json"; fi
 mkdir namespacecheck
 cp "$NS_RESOLVER/tools/lightweb_namespace_test.go" namespacecheck/
 go test -mod=readonly -count=1 -run '^TestNamespace$' -v ./namespacecheck

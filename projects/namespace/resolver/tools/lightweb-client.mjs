@@ -1,5 +1,5 @@
 // Real hosttest HTTP requests only. Select heads independently of the reply.
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -32,7 +32,16 @@ if (stage === 'original') {
   console.log('offline original verified', verified.value)
   process.exit(0)
 }
-const client = new HTTPSOverlayLookupFacilitator(undefined, true)
+const transport = process.env.NS_CAPTURE && (async (url, options) => {
+  assert.equal(url, origin + '/lookup')
+  assert.ok(['cold', 'hot', 'old-question', 'stale', 'refresh', 'warm', 'lease'].includes(stage))
+  const response = await fetch(url, options)
+  assert.equal(response.status, 200)
+  writeFileSync(resolve(process.env.NS_CAPTURE, stage + '.json'),
+    Buffer.from(await response.clone().arrayBuffer()), { flag: 'wx' })
+  return response
+})
+const client = new HTTPSOverlayLookupFacilitator(transport, true)
 const answer = await client.lookup(origin, { service: 'ls_namespace',
   query: { name, kind, operation, target: parent.target, height: parent.height } })
 if (operation === 'lease') {

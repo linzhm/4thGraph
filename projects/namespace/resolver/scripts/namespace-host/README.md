@@ -62,3 +62,24 @@ resolve-local 通过原 HostResolver::lookup_a 的显式本地分支读取固定
 返回 192.0.2.56，子租约 H150 到期。未选名称和过期都以非零状态退出，
 不调用系统 DNS。结果仅相对于合成快照有效，无监听、对端认证或实时链判断。
 Linux resolve 仍走 NodeOwner 和受保护挂载，失败时不会切换到 resolve-local。
+
+## Linux 私有挂载回放 Lightweb 查询
+
+在 resolver 目录，先按 resolver/README.md 的 Lightweb v0.30.1 小节准备离线依赖、
+YNS_OVERLAY_PACKAGE_DIR 和 LIGHTWEB_WORK。另需本页固定的 MOSAIC 源码、已缓存的
+Cargo.lock 依赖、Apple Container 和本地 rust:1.94.1-bookworm 镜像。
+
+```sh
+bash tools/run_hosted_lightweb.sh "$LIGHTWEB_WORK"
+```
+
+Mac 上的 hosttest 经回环 HTTP 接受 SDK 请求。测试把原始响应正文和独立选定的
+测试头分别放进临时目录，Linux 容器只读挂载该目录并禁用网络。Linux 不直连
+Mac。示例只取 freeform 中的证明，使用本地选定头构造 VerifyLeasedZone，
+交给 HostResolver::new 和 lookup_a。MOSAIC 通过 RequiredMount 提供私有 evidence，
+namespace-peer 验证后才返回地址。响应自报地址还须与核验结果相同。
+
+示例缓存键包含名称、类型及完整父子视图。热查 reads=0 表示 Linux 不重读录制
+响应。Mac 仍独立测试了两次真实热查询，宿主没有再次读取发布者文件。
+换根后缺证据返回不可用，旧证明另经私有挂载复验。没有系统 DNS 回退。
+H99 为合成前版，H100 使用存档原件，均不代表活动链。Lease 仍为空 output-list。
