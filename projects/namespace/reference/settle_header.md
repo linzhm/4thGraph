@@ -62,3 +62,35 @@ Lease. BUYOUT pays 11800 sat to the seller and five fixed 200 sat P2PKH outputs.
 No output binds current prefix NFT control. CLAIM is unavailable even before
 lineage verification. No secondary market history or prefix eligibility is inferred.
 Workerd signatures can vary, changing downstream txids and DER sizes.
+
+### Relay comparison only (offline, optional sibling checkout)
+
+From this directory, with the existing headers-dag checkout (tested at c4196f97)
+and the same local interpreter as replay_settle_header.sh:
+
+    export PYTHONPATH="../../../src:../src:../../ml-dsa/reference:../resolver/fourthgraph/namespace:$HOME/bsv-script-lab/4thGraph/projects/lamport-ots/workspace/venv-chronicle/lib/python3.12/site-packages:../../../../public-headers-dag/projects/headers-dag/reference"
+    "$HOME/bsv-script-lab/.venv/bin/python" check_relay_comparison.py
+
+The sole prospective substitution in boundary_guard.py is the final W authentication
+from HeadersOracle/v1/regtest through verify_message_script and OP_VERIFY.
+Preserve the 80-byte length, exact locktime, sequences, same BID pair, both
+coinbases, Merkle checks, links, and output covenant. Never OR a host verdict
+into a signature check. The existing lock cannot accept this alternative.
+
+1. Pin deployment and verifier. Replay each actual predecessor from that root,
+   checking the selected history by cumulative work, including pending records.
+2. Require W in that selected history at its derived height and the exact spent BID
+   under T. This fixture covers W as selected tip only. Older W needs authenticated
+   ancestry to the selected tip.
+3. Independently authenticate inclusion and freshness of the current carrier state.
+   Here separate fixture tip hashes pin complete single-block updates after a
+   trusted checkpoint. Host recomputes Merkle roots and replays all updates.
+   This covers neither live chain selection nor arbitrary later spends.
+
+The original run uses T=130, D0=132. Reuse the identical BID bytes at T=150
+to fit the 147-row fork fixture. With W=153 the locktime lower bound is 154.
+If all four Relay registrations enter 154 and confirmation is required, a
+consumer can first enter 155 at best. Same-block dependency ordering alone
+cannot prove active inclusion in an unfinished block. No actual node inclusion
+was measured. The Relay scripts validate fixture transitions independently.
+No non-consuming native current-state proof is available to SETTLE here.
