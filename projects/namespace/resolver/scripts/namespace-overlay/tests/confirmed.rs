@@ -175,6 +175,25 @@ fn confirmed_history_http() {
     );
     assert_eq!(lookup(&s, "ls_confirmed_archive", 0, 200), empty);
     assert_eq!(lookup(&s, "ls_large", 1, 200), packet(1));
+    // One-block test topic from H106. An earlier genesis leaves a real gap.
+    let initial = s.topic_blocks("tm_large", 106).unwrap();
+    assert_eq!(initial.len(), 1);
+    let block = &initial[&106];
+    assert_eq!(block.admitted.len(), 1);
+    assert_eq!(hex::encode(block.admitted[&1]), TX);
+    assert_eq!(hex::encode(block.basm_root), TX);
+    assert_eq!(hex::encode(block.block_hash), archive["target"]);
+    assert_eq!(
+        hex::encode(block.tac.unwrap()),
+        "fc4f507bd358bba4615ed68d680cee88fc94d67f22fdee3406a7efc58e121707"
+    );
+    let sparse = s.topic_blocks("tm_large", 102).unwrap();
+    assert_eq!(sparse.len(), 1);
+    assert_eq!(sparse[&106].tac, None);
+    assert!(s
+        .topic_blocks("tm_confirmed_archive", 106)
+        .unwrap()
+        .is_empty());
     for topics in [
         "tm_confirmed_archive, tm_large",
         "tm_large,tm_confirmed_archive",
@@ -185,8 +204,14 @@ fn confirmed_history_http() {
         );
     }
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    assert_eq!(initial, s.topic_blocks("tm_large", 106).unwrap());
+    let other = s.topic_blocks("tm_confirmed_archive", 106).unwrap();
+    assert_eq!(other[&106].tac, block.tac);
+    assert_ne!(other[&106].topic, block.topic);
     drop(s);
     let s = mount(view);
+    assert_eq!(initial, s.topic_blocks("tm_large", 106).unwrap());
+    assert_eq!(other, s.topic_blocks("tm_confirmed_archive", 106).unwrap());
     assert_eq!(lookup(&s, "ls_confirmed_archive", 0, 200), packet(0));
     assert_eq!(lookup(&s, "ls_large", 1, 200), packet(1));
     for (service, index) in [
@@ -198,7 +223,18 @@ fn confirmed_history_http() {
     ] {
         assert_eq!(lookup(&s, service, index, 200), empty);
     }
+    assert!(s.topic_blocks("tm_unselected", 106).unwrap().is_empty());
+    http(&s, "/submit", &headers("tm_unselected"), &beef, 200);
+    assert_eq!(
+        s.topic_blocks("tm_unselected", 106).unwrap()[&106].admitted,
+        block.admitted
+    );
+    println!(
+        "BRC136 H106 position 1 TAC {} sparse H102..106 unknown",
+        hex::encode(block.tac.unwrap())
+    );
     fs::write(dir.join(TX), bad).unwrap();
+    assert!(s.topic_blocks("tm_large", 106).is_err());
     lookup(&s, "ls_large", 1, 503);
     fs::remove_file(dir.join(TX)).unwrap();
     fs::remove_dir(dir).unwrap();

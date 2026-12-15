@@ -141,3 +141,6 @@ impl LookupService for Archive {
         Ok(Answer::Outpoint(key.into(), vout))
     }
 }
+
+mod anchors;
+pub use anchors::TopicBlock;

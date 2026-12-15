@@ -15,12 +15,18 @@ pub trait LookupService: Send + Sync {
     fn service(&self) -> &'static str;
     fn lookup(&self, query: &Value) -> Result<Answer, LookupError>;
 }
+#[derive(Debug)]
 pub enum AdmissionError {
     Disabled,
     Invalid,
     Unavailable,
 }
+#[derive(Debug)]
 pub struct Confirmed {
+    pub height: u32,
+    /// Display byte order, like txid.
+    pub block_hash: [u8; 32],
+    pub position: u32,
     pub txid: [u8; 32],
     pub amounts: Vec<u64>,
 }

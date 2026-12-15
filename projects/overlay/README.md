@@ -1,6 +1,6 @@
 # Rust Overlay host — loopback test profile
 
-This crate depends only on tiny_http and serde_json. A module implements
+This crate depends only on tiny_http, serde_json and sha2. A module implements
 TopicManager and LookupService, registers its Arc with Host, binds a loopback
 ephemeral port and calls LocalServer::serve_one. No relay, signing, discovery,
 peer sync, remote RPC or transaction construction. Use a single request worker
@@ -48,3 +48,24 @@ bash tools/run_rust_overlay.sh
 
 The last command exercises the separate read-only two-host Zone regression.
 The application depends on this crate only in that direction.
+
+## Offline BRC-136 admitted blocks
+
+LocalServer::topic_blocks(topic, genesis) rebuilds the sparse local topic
+index from the durable manifests and original BEEF under the installed
+verifier and policy. Configure a stable topic genesis per deployment.
+Use between requests with the single writer idle. Reads recheck placement
+and selection. No peer messages or new HTTP endpoints are installed.
+
+For each observed height, admitted maps block positions to display txids.
+Its length gives admittedCount. Each indexed transaction contributes once
+even when several outputs match. BASM uses internal bytes in block order
+and duplicates an odd last leaf. TAC starts with 32 zero bytes before
+genesis and hashes previous TAC, block hash and BASM root with SHA256d.
+Public hashes use display order. Topic identity stays outside the hash.
+
+A missing height is unknown. Without evidence of full empty-block coverage
+no zero anchor is emitted, and TAC remains absent beyond a gap. The existing
+archive admits only its last transaction at H106 position 1. The test sets
+genesis to 106 for a one-block TAC and separately checks genesis 102 leaves
+TAC unavailable. These commitments describe local admissions only.

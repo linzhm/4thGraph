@@ -416,6 +416,15 @@ pub fn verify(
     payload: &[u8],
     expected_txids: Option<Vec<String>>,
 ) -> Result<Vec<SourceEvent>> {
+    verify_with_height(view, payload, expected_txids).map(|(events, _)| events)
+}
+
+/// Also retain the final authenticated BUMP height without changing SourceEvent JSON.
+pub fn verify_with_height(
+    view: AcceptedView,
+    payload: &[u8],
+    expected_txids: Option<Vec<String>>,
+) -> Result<(Vec<SourceEvent>, u32)> {
     if payload.len() > MAX_BEEF_BYTES {
         return Err("BEEF source package exceeds bounds".into());
     }
@@ -475,7 +484,7 @@ pub fn verify(
         return Err("trailing bytes after BEEF source package".into());
     }
     check_expected(&exact_ids, expected)?;
-    Ok(events)
+    Ok((events, previous.ok_or("missing verified position")?.0))
 }
 
 /// Output amounts in wire order. Call on the final event returned by verify.
