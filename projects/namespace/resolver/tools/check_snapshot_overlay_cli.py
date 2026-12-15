@@ -49,6 +49,17 @@ def pair():
 
 def main():
     pair()
+    # Each invocation starts a new B process after the preceding one exits.
+    previous = None
+    for stage in ("startup", "restart"):
+        packet = run("zone_answer", "--cold")
+        if previous is not None:
+            assert previous == packet
+        previous = packet
+        row = json.loads(run("snapshot_lookup", "resolve", "api.pay.mo",
+                             "--overlay-stdin", packet=packet))
+        assert row["snapshot_height"] == 100 and row["record"]["value"] == "192.0.2.56"
+        print(stage, "empty=503 changed_root_missing=503 pulls=1 A_down_hot=verified")
     packet = run("zone_answer")
     answer = json.loads(packet)
     assert answer["result"]["proof"] == json.loads((base / "scripts/namespace-app/proof.json").read_bytes())

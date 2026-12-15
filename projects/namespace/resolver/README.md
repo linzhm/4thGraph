@@ -346,3 +346,10 @@ the locally selected heads. The opening alone neither timestamps a record nor
 excludes newer versions. The roots differ here. An unchanged root could reuse
 the same opening. BASM confirmed BEEF reconciliation does not ingest these
 freeform packets. No automatic peer propagation is claimed.
+
+The same check launches zone_answer --cold twice in successive processes.
+Each process hosts both loopback instances. B starts without cached evidence
+(503), warms 99, then selects 100 without evidence (503 again, no stale IP).
+One explicit pull from A restores 100. After dropping A and clearing B's source
+packet, B's in-memory cache still serves the same verified answer. Restarting
+the fixture loses that cache. No background refresh or persistent cache.
