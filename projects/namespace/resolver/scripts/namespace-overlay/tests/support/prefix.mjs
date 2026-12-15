@@ -20,9 +20,11 @@ for (const [i, hex] of archive.headers.entries()) {
   roots.set(archive.checkpoint.height+1+i,Buffer.from(header.subarray(36,68)).reverse().toString('hex'))
 }
 assert.equal(prev,'302e463c293312939cc839de47f87f9fec8db8a2a6a846b9cfd5315a6fe7e20f')
-assert.equal(prefix.txs.length,4)
-assert.equal(prefix.bumps.length,4)
-for (let i=0;i<4;i++) {
+const n = Number(process.argv[2] ?? 4)
+assert.ok(n===3 || n===4)
+assert.equal(prefix.txs.length,n)
+assert.equal(prefix.bumps.length,n)
+for (let i=0;i<n;i++) {
   const tx = prefix.txs[i]
   assert.deepEqual(tx.rawTx,original.txs[i].rawTx)
   assert.equal(tx.bumpIndex,i)
@@ -31,11 +33,11 @@ for (let i=0;i<4;i++) {
   assert.deepEqual(p.toBinary(),original.bumps[i].toBinary())
   assert.equal(p.computeRoot(hash(tx.rawTx)),roots.get(102+i))
 }
-assert.equal(hash(prefix.txs[3].rawTx),archive.transactions.open)
+assert.equal(hash(prefix.txs[n-1].rawTx),n===3 ? archive.transactions.mo : archive.transactions.open)
 const checked = []
 assert.equal(await prefix.verify({isValidRootForHeight:async (root,h)=>{
   checked.push(h)
   return roots.get(h)===root
 }},false),true)
-assert.deepEqual(checked,[102,103,104,105])
-console.log('SDK verified H105 prefix',bytes.length,'bytes SHA256',sha(bytes).toString('hex'))
+assert.deepEqual(checked,[102,103,104,105].slice(0,n))
+console.log(`SDK verified H${101+n} prefix`,bytes.length,'bytes SHA256',sha(bytes).toString('hex'))

@@ -529,3 +529,171 @@ fn confirmed_two_heights() {
     }
     fs::remove_dir(base).unwrap();
 }
+
+#[test]
+#[ignore = "requires offline BASM_TEST_MODULES for independent SDK verification"]
+fn confirmed_three_heights_resume() {
+    use bsv_overlay_host::{
+        archive::{AnchorPeer, LocalPeer},
+        ConfirmationVerifier,
+    };
+    use namespace_reference::beef;
+    let (archive, view) = fixture();
+    let full = hex::decode(archive["beef_hex"].as_str().unwrap()).unwrap();
+    let events = beef::verify(view.clone(), &full, None).unwrap();
+    let prefix = |n: usize| {
+        let bytes = beef::export(view.clone(), events[..n].to_vec(), None).unwrap();
+        let (again, h, path) = beef::verify_with_path(view.clone(), &bytes, None).unwrap();
+        assert_eq!(again, events[..n]);
+        assert_eq!((h, path.len()), (101 + n as u32, 71));
+        assert_eq!(&bytes[5..5 + n * 71], &full[5..5 + n * 71]);
+        assert_eq!(
+            &bytes[6 + n * 71..],
+            &full[361..361 + bytes.len() - 6 - n * 71]
+        );
+        let mut sdk = Command::new("node")
+            .arg("tests/support/prefix.mjs")
+            .arg(n.to_string())
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        sdk.stdin.take().unwrap().write_all(&bytes).unwrap();
+        assert!(sdk.wait().unwrap().success());
+        bytes
+    };
+    let h104 = prefix(3);
+    let h105 = prefix(4);
+    let verifier = PinnedBeef(view.clone());
+    let first = verifier.verify(&h104).unwrap();
+    assert_eq!(first.amounts, [22000, 3000, 3000]);
+    let base = std::env::temp_dir().join(format!(
+        "resume-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let (ad, bd) = (base.join("a"), base.join("b"));
+    for d in [&base, &ad, &bd] {
+        fs::create_dir(d).unwrap();
+    }
+    let mount = |d| install(view.clone(), d, 104);
+    let (a, b) = (mount(&ad), mount(&bd));
+    const T: &str = "tm_confirmed_archive";
+    let submit = |s: &LocalServer, bytes: &[u8], status| {
+        let result = http(
+            s,
+            "/submit",
+            "Content-Type: application/octet-stream\r\nX-Topics: tm_confirmed_archive",
+            bytes,
+            status,
+        );
+        if status == 200 {
+            assert_eq!(result[T]["outputsToAdmit"], json!([0]));
+        }
+    };
+    let declined = http(
+        &a,
+        "/submit",
+        "Content-Type: application/octet-stream\r\nX-Topics: tm_large",
+        &h104,
+        200,
+    );
+    assert_eq!(declined["tm_large"]["outputsToAdmit"], json!([]));
+    assert!(a.topic_blocks("tm_large", 104).unwrap().is_empty());
+    for bytes in [&h104, &h105, &full] {
+        submit(&a, bytes, 200);
+    }
+    submit(&b, &h104, 200);
+    let peer = LocalPeer {
+        server: &a,
+        genesis: 104,
+    };
+    let (_, end, tac) = peer.tip_anchor_request(T).unwrap();
+    assert_eq!(end, 106);
+    let range = peer.height_range_request(T, 104, end).unwrap();
+    assert_eq!(range.len(), 3);
+    // Test driver only. The installed one-tail reconciler remains bounded.
+    let next = |b: &LocalServer| {
+        let local = b.topic_blocks(T, 104).unwrap();
+        for (i, (h, block)) in local.iter().enumerate() {
+            let r = &range[i];
+            assert_eq!(
+                (
+                    *h,
+                    block.block_hash,
+                    block.basm_root,
+                    block.tac,
+                    block.admitted.len()
+                ),
+                (104 + i as u32, r.hash, r.basm, Some(r.tac), r.count)
+            );
+        }
+        range.get(local.len()).map(|r| r.height)
+    };
+    let fetch = |h: u32| {
+        let rows = peer.admitted_list_request(T, h).unwrap();
+        assert_eq!(rows.len(), 1);
+        let (pos, id) = rows[0];
+        let result=http(&a,"/lookup","Content-Type: application/json",json!({"service":"ls_confirmed_archive","query":{"txid":hex::encode(id),"outputIndex":0}}).to_string().as_bytes(),200);
+        let bytes: Vec<u8> = serde_json::from_value(result["outputs"][0]["beef"].clone()).unwrap();
+        let tx = verifier.verify(&bytes).unwrap();
+        assert_eq!(
+            (tx.height, tx.block_hash, tx.position, tx.txid),
+            (h, range[(h - 104) as usize].hash, pos, id)
+        );
+        bytes
+    };
+    assert_eq!(next(&b), Some(105));
+    let mut broken_middle = fetch(105);
+    broken_middle.pop();
+    submit(&b, &broken_middle, 422);
+    assert_eq!(next(&b), Some(105));
+    assert!(LocalPeer {
+        server: &b,
+        genesis: 104
+    }
+    .height_range_request(T, 104, 106)
+    .is_err());
+    submit(&b, &fetch(105), 200);
+    assert_eq!(next(&b), Some(106));
+    drop(b);
+    let b = mount(&bd);
+    assert_eq!(next(&b), Some(106));
+    let mut incomplete = fetch(106);
+    incomplete.pop();
+    submit(&b, &incomplete, 422);
+    assert_eq!(next(&b), Some(106));
+    assert_eq!(
+        LocalPeer {
+            server: &b,
+            genesis: 104
+        }
+        .tip_anchor_request(T)
+        .unwrap()
+        .1,
+        105
+    );
+    drop(b);
+    let b = mount(&bd);
+    assert_eq!(next(&b), Some(106));
+    submit(&b, &fetch(106), 200);
+    assert_eq!(next(&b), None);
+    assert_eq!(
+        a.topic_blocks(T, 104).unwrap(),
+        b.topic_blocks(T, 104).unwrap()
+    );
+    println!(
+        "tm_large H104 declined; {T} 104 -> 105 -> reopen -> 422 -> reopen -> 106 TAC {}",
+        hex::encode(tac)
+    );
+    drop((a, b));
+    for d in [ad, bd] {
+        for k in ["mo", "open", "fake_open"] {
+            fs::remove_file(d.join(archive["transactions"][k].as_str().unwrap())).unwrap();
+        }
+        fs::remove_dir(d).unwrap();
+    }
+    fs::remove_dir(base).unwrap();
+}
