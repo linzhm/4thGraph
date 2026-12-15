@@ -231,3 +231,17 @@ bytes in context. Engine.lookup requires output-list hydration. Neither static
 outpoint has an admitted BEEF, so all six standard answers must be empty.
 A positive client result requires matching admitted Lease evidence in storage.
 Never publish the diagnostic candidate as an authenticated engine response.
+
+The same command then clears both caches and tests a separate record lookup
+with @bsv/sdk 4.2.2 HTTPSOverlayLookupFacilitator and its offline fetch hook.
+The SDK consumes the freeform JSON answer. The client runs a fresh Rust
+verification against its own pinned fixture heads even on hot reads. It rejects
+an old response under the new view and a changed answer value. Zero reads
+means zero proof-source reads, not zero response bytes or client work.
+
+This tests the SDK client with in-memory response bytes, without a listening
+host. Engine.lookup in @bsv/overlay 2.8.2 calls assertLookupFormula and accepts
+only arrays. OverlayExpress's default /lookup cannot serve this freeform result
+through that engine. The project's opt-in compact Lease handler has its own
+packet schema and remains unchanged. Neither test authenticates chain selection
+or replaces a BEEF-backed Lease query.
