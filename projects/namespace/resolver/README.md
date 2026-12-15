@@ -200,3 +200,34 @@ Reads count local cut+record packet fetches. Sizes include JSON formatting
 time includes starting the debug CLI on a miss and excludes fixture setup.
 There is no network latency, background sync, negative caching or production
 eviction policy. Unknown names are outside this pinned fixture, not proven NXDOMAIN.
+
+### BRC-24 engine boundary (offline)
+
+Run from resolver with project lockfiles, cached npm packages, Node headers
+and a local native compiler. This example uses an isolated dependency copy.
+
+```sh
+cargo build --locked --offline -q --bin namespace-reference
+overlay=fourthgraph/namespace/overlay
+export YNS_OVERLAY_PACKAGE_DIR="$(mktemp -d)"
+cp "$overlay"/package*.json "$YNS_OVERLAY_PACKAGE_DIR/"
+(cd "$YNS_OVERLAY_PACKAGE_DIR" &&
+ npm ci --offline --ignore-scripts --no-audit --no-fund &&
+ npm rebuild better-sqlite3 --offline --build-from-source --nodedir="$(node -p "require('path').dirname(require('path').dirname(process.execPath))")")
+node "$overlay/namespace-cache.mjs"
+```
+
+The official @bsv/overlay 2.8.2 Engine.lookup dispatches ls_namespace with
+tm_namespace configured read-only and real KnexStorage in memory. No HTTP
+listener or wallet is started. The synthetic parent root is 32 bytes of 0a
+at index zero, chain 32 bytes of 01. The test selects targets 34 then 02
+(each repeated 32 times), heights 99 and 100 from leased_fixture. Headers
+are unavailable. Trackers and peers are empty and topic sync is disabled.
+This does not test Lightweb, peer replay or BRC-22 admission.
+
+Only candidate values are measured. Reads count local proof fetches, excluding
+engine SQL. The lookup formula carries the selected child outpoint and proof
+bytes in context. Engine.lookup requires output-list hydration. Neither static
+outpoint has an admitted BEEF, so all six standard answers must be empty.
+A positive client result requires matching admitted Lease evidence in storage.
+Never publish the diagnostic candidate as an authenticated engine response.
