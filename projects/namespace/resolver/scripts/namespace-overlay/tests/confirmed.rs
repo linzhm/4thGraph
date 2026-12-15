@@ -115,15 +115,20 @@ fn confirmed_history_http() {
             host.register(Arc::new(policy)).unwrap();
         }
         host.enable_basm("tm_large", 106).unwrap();
+        host.enable_basm_evidence("tm_large").unwrap();
         host.bind().unwrap()
     };
     if let Ok(addr) = std::env::var("OVERLAY_TEST_A") {
-        let b = open_host(view, &std::env::var_os("OVERLAY_TEST_DIR").unwrap().into());
+        let b = open_host(
+            view.clone(),
+            &std::env::var_os("OVERLAY_TEST_DIR").unwrap().into(),
+        );
         return loopback::receive(
             &b,
             addr.parse().unwrap(),
             std::env::var("OVERLAY_TEST_PHASE").unwrap() == "restart",
             TX,
+            view,
         );
     }
     let beef = hex::decode(archive["beef_hex"].as_str().unwrap()).unwrap();
@@ -288,14 +293,42 @@ fn confirmed_history_http() {
         b"{}",
         400,
     );
+    for (path, body, status) in [
+        (
+            "/requestCompoundMerklePath",
+            json!({"blockHeight":105,"txids":[TX]}),
+            404,
+        ),
+        (
+            "/requestCompoundMerklePath",
+            json!({"blockHeight":106,"txids":[TX,TX]}),
+            400,
+        ),
+        ("/requestRawTransactions", json!({"txids":[]}), 400),
+        ("/requestRawTransactions", json!({"txids":["bad"]}), 400),
+    ] {
+        http(&s, path, topic_header, body.to_string().as_bytes(), status);
+    }
+    let ancestor = &archive["transactions"]["open"];
+    assert_eq!(
+        http(
+            &s,
+            "/requestRawTransactions",
+            topic_header,
+            json!({"txids":[ancestor]}).to_string().as_bytes(),
+            200
+        ),
+        json!({"transactions":[],"missing":[ancestor]})
+    );
     if let Some(root) = std::env::var_os("BASM_TEST_MODULES") {
         let mut child = Command::new("node")
             .arg("tests/support/official.mjs")
             .arg(root)
             .arg(s.address().port().to_string())
+            .arg(archive["headers"][4].as_str().unwrap())
             .spawn()
             .unwrap();
-        for _ in 0..3 {
+        for _ in 0..5 {
             assert!(s.serve_one(Duration::from_secs(6)).unwrap());
         }
         assert!(child.wait().unwrap().success());
@@ -355,7 +388,7 @@ fn confirmed_history_http() {
     assert_eq!(b.topic_blocks(topic, 106).unwrap(), initial);
     assert_eq!(lookup(&b, "ls_confirmed_archive", 0, 200), empty);
     drop(b);
-    let b = open_host(view, &bdir);
+    let b = open_host(view.clone(), &bdir);
     assert_eq!(b.topic_blocks(topic, 106).unwrap(), initial);
     assert_eq!(
         b.reconcile_one(topic, 106, &peer, |_| panic!("unnecessary fetch"))

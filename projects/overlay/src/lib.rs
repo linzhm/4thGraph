@@ -22,7 +22,13 @@ pub enum AdmissionError {
     Unavailable,
 }
 #[derive(Debug)]
+pub struct InclusionBytes {
+    pub raw: Vec<u8>,
+    pub bump: Vec<u8>,
+}
+#[derive(Debug)]
 pub struct Confirmed {
+    pub evidence: Option<InclusionBytes>,
     pub height: u32,
     /// Display byte order, like txid.
     pub block_hash: [u8; 32],
@@ -48,6 +54,7 @@ pub enum LookupError {
 
 #[derive(Default)]
 pub struct Host {
+    evidence_topics: std::collections::HashSet<String>,
     basm: HashMap<String, u32>,
     index: Option<archive::Index>,
     owners: HashMap<&'static str, &'static str>,
@@ -93,13 +100,23 @@ impl Host {
         self.basm.insert(topic.to_owned(), genesis);
         Ok(())
     }
+    /// Separately opt in to serving verified final transaction bytes.
+    pub fn enable_basm_evidence(&mut self, topic: &str) -> Result<(), AdmissionError> {
+        if !self.basm.contains_key(topic) {
+            return Err(AdmissionError::Disabled);
+        }
+        self.evidence_topics.insert(topic.into());
+        Ok(())
+    }
     fn dispatch(&self, req: &mut Request) -> Result<Value, u16> {
         let submit = match req.url() {
             "/submit" => true,
             "/lookup"
             | "/requestTopicAnchorTip"
             | "/requestTopicAnchorRange"
-            | "/requestAdmittedList" => false,
+            | "/requestAdmittedList"
+            | "/requestCompoundMerklePath"
+            | "/requestRawTransactions" => false,
             _ => return Err(404),
         };
         if req.method() != &Method::Post {

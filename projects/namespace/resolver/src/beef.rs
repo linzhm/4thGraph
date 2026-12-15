@@ -425,6 +425,15 @@ pub fn verify_with_height(
     payload: &[u8],
     expected_txids: Option<Vec<String>>,
 ) -> Result<(Vec<SourceEvent>, u32)> {
+    verify_with_path(view, payload, expected_txids).map(|(events, height, _)| (events, height))
+}
+
+/// The path is the unmodified final BUMP slice, returned only after full verification.
+pub fn verify_with_path(
+    view: AcceptedView,
+    payload: &[u8],
+    expected_txids: Option<Vec<String>>,
+) -> Result<(Vec<SourceEvent>, u32, &[u8])> {
     if payload.len() > MAX_BEEF_BYTES {
         return Err("BEEF source package exceeds bounds".into());
     }
@@ -446,6 +455,7 @@ pub fn verify_with_height(
     }
     let mut events = Vec::with_capacity(paths.len());
     let mut exact_ids = BTreeSet::new();
+    let final_path = paths.last().ok_or("missing path")?.encoded;
     let mut previous = None;
     for (index, bump) in paths.into_iter().enumerate() {
         let raw = confirmed_transaction(&mut reader)?;
@@ -484,7 +494,11 @@ pub fn verify_with_height(
         return Err("trailing bytes after BEEF source package".into());
     }
     check_expected(&exact_ids, expected)?;
-    Ok((events, previous.ok_or("missing verified position")?.0))
+    Ok((
+        events,
+        previous.ok_or("missing verified position")?.0,
+        final_path,
+    ))
 }
 
 /// Output amounts in wire order. Call on the final event returned by verify.

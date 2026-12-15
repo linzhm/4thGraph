@@ -100,8 +100,8 @@ impl bsv_overlay_host::ConfirmationVerifier for PinnedBeef {
     ) -> Result<bsv_overlay_host::Confirmed, bsv_overlay_host::AdmissionError> {
         use bsv_overlay_host::AdmissionError::Invalid;
         use sha2::{Digest, Sha256};
-        let (events, height) =
-            namespace_reference::beef::verify_with_height(self.0.clone(), bytes, None)
+        let (events, height, path) =
+            namespace_reference::beef::verify_with_path(self.0.clone(), bytes, None)
                 .map_err(|_| Invalid)?;
         // confirmed_transaction has already required at least one output.
         let raw =
@@ -118,6 +118,10 @@ impl bsv_overlay_host::ConfirmationVerifier for PinnedBeef {
             height,
             block_hash,
             position: event.position,
+            evidence: Some(bsv_overlay_host::InclusionBytes {
+                raw,
+                bump: path.to_vec(),
+            }),
         })
     }
 }

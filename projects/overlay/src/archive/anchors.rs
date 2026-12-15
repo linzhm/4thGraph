@@ -293,6 +293,76 @@ impl Host {
                 .and_then(|v| u32::try_from(v).ok())
                 .ok_or(400u16)
         };
+        if matches!(
+            path,
+            "/requestCompoundMerklePath" | "/requestRawTransactions"
+        ) {
+            if !self.evidence_topics.contains(topic) {
+                return Err(404);
+            }
+            let proof = path == "/requestCompoundMerklePath";
+            if fields.len() != if proof { 2 } else { 1 } {
+                return Err(400);
+            }
+            let ids = q["txids"].as_array().ok_or(400u16)?;
+            let [id] = ids.as_slice() else {
+                return Err(400);
+            };
+            let key = id.as_str().ok_or(400u16)?;
+            if key.len() != 64
+                || !key
+                    .bytes()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+            {
+                return Err(400);
+            }
+            let requested = if proof {
+                Some(height("blockHeight")?)
+            } else {
+                None
+            };
+            let index = self.index.as_ref().ok_or(503u16)?;
+            let entry = index.load(key).map_err(|_| 503u16)?;
+            let Some((manifest, bytes)) = entry.filter(|(m, _)| m.contains_key(topic)) else {
+                return if proof {
+                    Err(404)
+                } else {
+                    Ok(json!({"transactions":[],"missing":[key]}))
+                };
+            };
+            let tx = index.verifier.verify(&bytes).map_err(|_| 503u16)?;
+            let outputs =
+                super::super::select_outputs(self.topics.get(topic).ok_or(404u16)?.as_ref(), &tx)
+                    .map_err(|_| 503u16)?;
+            if outputs.is_empty()
+                || manifest.get(topic) != Some(&outputs)
+                || display(tx.txid) != key
+                || tx.height < start
+            {
+                return Err(503);
+            }
+            let e = tx.evidence.ok_or(503u16)?;
+            if reverse(double(&e.raw)) != tx.txid || e.bump.is_empty() {
+                return Err(503);
+            }
+            let hex = |bytes: &[u8]| {
+                use std::fmt::Write;
+                let mut out = String::with_capacity(bytes.len() * 2);
+                for v in bytes {
+                    write!(out, "{v:02x}").unwrap()
+                }
+                out
+            };
+            if let Some(h) = requested {
+                if h != tx.height {
+                    return Err(404);
+                }
+                return Ok(
+                    json!({"topic":topic,"blockHeight":h,"txids":[key],"merklePath":hex(&e.bump)}),
+                );
+            }
+            return Ok(json!({"transactions":[{"txid":key,"rawTx":hex(&e.raw)}],"missing":[]}));
+        }
         let blocks = self.topic_blocks(topic, start).map_err(|_| 503u16)?;
         let anchor = |b: &TopicBlock| -> Result<Value, u16> {
             Ok(

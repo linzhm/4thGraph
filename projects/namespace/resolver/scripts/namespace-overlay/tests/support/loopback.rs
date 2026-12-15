@@ -92,18 +92,39 @@ impl AnchorPeer for Client {
             .collect())
     }
 }
-pub fn receive(b: &LocalServer, addr: SocketAddr, warm: bool, tx: &str) {
+pub fn receive(b: &LocalServer, addr: SocketAddr, warm: bool, tx: &str, view: AcceptedView) {
     let c = Client(addr);
     let got = b
         .reconcile_one(T, H, &c, |id| {
             assert!(!warm);
+            let proof = c.query(
+                "/requestCompoundMerklePath",
+                json!({"blockHeight":H,"txids":[tx]}),
+            );
+            assert_eq!(proof["topic"], T);
+            assert_eq!(proof["blockHeight"], H);
+            assert_eq!(proof["txids"], json!([hex::encode(id)]));
+            let raw = c.query(
+                "/requestRawTransactions",
+                json!({"txids":[hex::encode(id)]}),
+            );
+            assert_eq!(raw["transactions"][0]["txid"], tx);
             let r = c.query(
                 "/lookup",
                 json!({"service":"ls_large","query":{"txid":hex::encode(id),"outputIndex":1}}),
             );
             assert_eq!(r["type"], "output-list");
             assert_eq!(r["outputs"][0]["outputIndex"], 1);
-            Ok(serde_json::from_value(r["outputs"][0]["beef"].clone()).unwrap())
+            let beef: Vec<u8> = serde_json::from_value(r["outputs"][0]["beef"].clone()).unwrap();
+            let (events, h, path) =
+                namespace_reference::beef::verify_with_path(view, &beef, None).unwrap();
+            assert_eq!(h, H);
+            assert_eq!(hex::encode(path), proof["merklePath"]);
+            assert_eq!(
+                events.last().unwrap().transaction_hex,
+                raw["transactions"][0]["rawTx"]
+            );
+            Ok(beef)
         })
         .unwrap();
     assert_eq!(got.map(hex::encode).as_deref(), (!warm).then_some(tx));
@@ -139,7 +160,7 @@ pub fn receive(b: &LocalServer, addr: SocketAddr, warm: bool, tx: &str) {
 }
 pub fn run(a: &LocalServer, dir: &std::path::Path, tx: &str) {
     fs::create_dir(dir).unwrap();
-    for (phase, n) in [("cold", 4), ("restart", 1)] {
+    for (phase, n) in [("cold", 6), ("restart", 1)] {
         let mut child = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "confirmed_history_http", "--nocapture"])
             .env("OVERLAY_TEST_A", a.address().to_string())

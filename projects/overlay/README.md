@@ -88,8 +88,8 @@ and rechecks its local anchor. Reopening B requires no additional BEEF fetch.
 Wrong views and truncated evidence leave B empty.
 
 This exercises the reconciliation algorithm only. It does not implement
-peer discovery, scheduled catch-up, production anchor transport, compound
-BUMP plus raw transaction retrieval, multi-height reconciliation or reorg
+peer discovery, scheduled catch-up, production anchor transport, multi-target
+BUMP aggregation, multi-height reconciliation or reorg
 recovery. No claim of chain completeness follows from matching local tips.
 
 ### Official BASM HTTP comparison
@@ -101,8 +101,16 @@ returns height -1 with zero TAC. Missing coverage in a requested range is
 unavailable. Each range anchor includes tac. An optional list blockHash
 must match. The previous freeform test carrier is removed.
 
+Host::enable_basm_evidence(topic) separately enables /requestCompoundMerklePath
+and /requestRawTransactions for one lowercase display txid per request.
+Only the admitted final transaction is served. The verifier retains the
+original BUMP slice after checking the entire BEEF. A raw lookup for an
+unindexed txid returns missing. A wrong proof height returns 404. No
+multi-target path is synthesized. This does not enable detached admission.
+
 The two-process test now uses these paths. Cold reconciliation makes three
-anchor calls and one BEEF lookup. After process restart only the tip is
+anchor calls, two evidence calls and one BEEF lookup. B compares both
+responses byte-for-byte against the verified BEEF before admission. After process restart only the tip is
 requested. Local lookups do not fetch remote evidence.
 
 From projects/namespace/resolver run the locked offline client comparison
@@ -116,7 +124,9 @@ BASM_TEST_MODULES="$d/node_modules" cargo test --locked --offline --manifest-pat
 ```
 
 The optional test invokes @bsv/overlay 2.8.2 BASMRemote, computeBasmRoot
-and computeTac. An injected fetch accepts only the three expected URLs
+and computeTac. The SDK checks the H106 path and index against the separately
+pinned header, and the client checks raw bytes against the admitted txid.
+An injected fetch accepts only the five expected URLs
 under https://offline.invalid and delivers the requests to the ephemeral
 127.0.0.1 test server with redirects disabled. No TLS or public peer
 interoperability is claimed. The Rust host has no JS dependency.

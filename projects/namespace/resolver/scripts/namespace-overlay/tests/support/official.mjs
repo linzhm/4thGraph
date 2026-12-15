@@ -7,7 +7,7 @@ const {computeBasmRoot, computeTac} = await import(new URL('BASM.js',root))
 const topic = 'tm_large'
 const origin = 'https://offline.invalid'
 assert.match(port,/^\d+$/)
-const paths = ['/requestTopicAnchorTip','/requestTopicAnchorRange','/requestAdmittedList']
+const paths = ['/requestTopicAnchorTip','/requestTopicAnchorRange','/requestAdmittedList','/requestCompoundMerklePath','/requestRawTransactions']
 const remote = new BASMRemote(origin,topic,async (url, options) => {
   const path = paths.shift()
   assert.equal(url, origin + path)
@@ -30,5 +30,23 @@ const tac = computeTac('00'.repeat(32),a.blockHash,basm)
 assert.equal(basm,a.basmRoot)
 assert.equal(tac,a.tac)
 assert.equal(tac,tip.tac)
+const {default:MerklePath} = await import(new URL('transaction/MerklePath.js',pathToFileURL(modules+'/@bsv/sdk/dist/esm/src/')))
+const {createHash} = await import('node:crypto')
+const sha = bytes => createHash('sha256').update(bytes).digest()
+const id = bytes => sha(sha(bytes)).reverse().toString('hex')
+const header = Buffer.from(process.argv[4],'hex')
+assert.equal(header.length,80)
+assert.equal(id(header),a.blockHash)
+const [{txid,blockIndex}] = list.admitted
+const proof = await remote.requestCompoundMerklePath(106,[txid])
+const path = MerklePath.fromHex(proof.merklePath)
+assert.equal(path.blockHeight,106)
+assert.equal(path.path[0].find(x=>x.hash===txid && x.txid)?.offset,blockIndex)
+assert.equal(path.computeRoot(txid),Buffer.from(header.subarray(36,68)).reverse().toString('hex'))
+const raw = await remote.requestRawTransactions([txid])
+assert.deepEqual(raw.missing,[])
+const bytes = Buffer.from(raw.transactions[0].rawTx,'hex')
+assert.equal(id(bytes),txid)
+console.log('SDK header and txid verified, BUMP bytes',proof.merklePath.length/2,'raw bytes',bytes.length)
 assert.equal(paths.length,0)
 console.log('Official BASMRemote H106', {basm,tac})
