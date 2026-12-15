@@ -3,4 +3,8 @@
 set -eu
 cd "$(dirname "$0")"
 export PYTHONPATH="../../../src:../src:../../ml-dsa/reference:../resolver/fourthgraph/namespace:$HOME/bsv-script-lab/4thGraph/projects/lamport-ots/workspace/venv-chronicle/lib/python3.12/site-packages"
+case "${1-}" in
+  --archive) exec "$HOME/bsv-script-lab/.venv/bin/python" -u check_block_archive.py ;;
+  --paths|--node) exec "$HOME/bsv-script-lab/.venv/bin/python" -u check_header_block.py "$@" ;;
+esac
 exec "$HOME/bsv-script-lab/.venv/bin/python" -u check_settle_header.py

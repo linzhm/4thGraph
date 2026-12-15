@@ -26,21 +26,28 @@ CB=pack('<I',1)+b'\x01'+bytes(32)+b'\xff'*4+b'\x04\x02'
 def field(offset,size):
     return n(offset)+a('OP_SPLIT OP_NIP')+n(size)+a('OP_SPLIT OP_DROP')
 
-def guard(key):
+def guard(key, paths=False):
     # sig header coinbase funding payload ForkID state. Only the reserve role checks evidence.
     code=a('OP_DUP')+field(0,1)+push(b'\0')+a('OP_EQUAL OP_3 OP_PICK OP_SIZE OP_NIP OP_0 OP_NUMEQUAL OP_BOOLAND OP_IF')
     # stack includes condition during PICK: payload is three down.
-    code+=a('OP_DEPTH OP_7 OP_NUMEQUALVERIFY OP_4 OP_ROLL OP_DUP')+n(43)+a('OP_SPLIT OP_SWAP')+push(CB)+a('OP_EQUALVERIFY')
-    code+=a('OP_2 OP_SPLIT OP_DROP OP_BIN2NUM OP_DUP')+n(128)+a('OP_GREATERTHANOREQUAL OP_VERIFY OP_3 OP_ADD')
+    if paths:
+        from block_paths import height_code, pair_code
+        code+=a('OP_DEPTH OP_10 OP_NUMEQUALVERIFY OP_4 OP_ROLL')+height_code()+a('OP_3 OP_ADD')
+    else:
+        code+=a('OP_DEPTH')+n(7)+a('OP_NUMEQUALVERIFY OP_4 OP_ROLL OP_DUP')+n(43)+a('OP_SPLIT OP_SWAP')+push(CB)+a('OP_EQUALVERIFY')
+        code+=a('OP_2 OP_SPLIT OP_DROP OP_BIN2NUM OP_DUP')+n(128)+a('OP_GREATERTHANOREQUAL OP_VERIFY OP_3 OP_ADD')
     # Compare max(T+3,D0-1) with the same image later authenticated by PELS.
     code+=a('OP_2 OP_PICK')+field(93,4)+a('OP_BIN2NUM OP_1SUB OP_MAX OP_3 OP_PICK OP_SIZE OP_8 OP_SUB OP_SPLIT OP_NIP OP_4 OP_SPLIT OP_DROP OP_BIN2NUM OP_NUMEQUALVERIFY')
     # One joint proof: H(H(coinbase) || image.outpoint.txid).
-    code+=a('OP_HASH256 OP_2 OP_PICK')+field(68,32)+a('OP_CAT OP_HASH256 OP_5 OP_PICK')+field(36,32)+a('OP_EQUALVERIFY')
+    if paths:
+        code+=pair_code(field)
+    else:
+        code+=a('OP_HASH256 OP_2 OP_PICK')+field(68,32)+a('OP_CAT OP_HASH256 OP_5 OP_PICK')+field(36,32)+a('OP_EQUALVERIFY')
     code+=a('OP_TOALTSTACK ' * 4)+a('OP_SIZE')+n(80)+a('OP_NUMEQUALVERIFY')
     code+=push(b'HeadersOracle/v1/regtest\0')+a('OP_SWAP OP_CAT OP_SHA256 OP_SWAP')
     return code+verify_message_script(key,32,context=b'')+a('OP_VERIFY')+a('OP_FROMALTSTACK '*4)+a('OP_ENDIF')
 
-def policy(key):
+def policy(key, paths=False):
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)/'forth'
         shutil.copytree(src.SOURCE.parent,root)
@@ -51,12 +58,12 @@ def policy(key):
         f.write_text(f.read_text().replace(old,'44 4 trailer-field exit-uint op-lessthanorequal op-verify'))
         with patch.object(src,'SOURCE',source):
             p=src.compile_profile(src.load_deploy(BASE/'cases.named-five-v10.json'),terminal=b'money.',batch=True)
-    return replace(p,auction_code=guard(key)+p.auction_code)
+    return replace(p,auction_code=guard(key,paths)+p.auction_code)
 
 def validate(label,spend,parents,ok=True):
     start=time.monotonic()
     try:
-        validate_at_heights(spend,parents,spend_height=max(1004,spend.locktime+1),activation_height=3,utxo_heights=(1000,1000,990) if len(spend.inputs)==3 else (990,990))
+        validate_at_heights(spend,parents,spend_height=max(1004,spend.locktime+1),activation_height=3,utxo_heights=(1000,1000,990) if len(spend.inputs)==3 else (990,)*len(spend.inputs))
     except ValueError as e:
         if ok or 'Error evaluating the script' not in str(e): raise
     else:
