@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 )
 
 const name = "api.pay.mo"
@@ -35,11 +36,21 @@ type service struct {
 	records                            map[[3]string]any
 }
 
-var s service
+// Test-only capture of the service constructed during each sequential mount.
+var mounted *service
 
 func init() {
 	module.Register("namespace", module.Adapt(func(bm.Host) (bm.Module, error) {
-		return bm.Module{Topics: map[string]bm.TopicManager{"tm_namespace": &s}, Lookups: map[string]bm.LookupService{"ls_namespace": &s}}, nil
+		x := &service{leases: map[string]string{}, records: map[[3]string]any{}}
+		b, e := os.ReadFile(os.Getenv("NS_HEADS"))
+		if e != nil {
+			return bm.Module{}, e
+		}
+		if e = json.Unmarshal(b, &x.Heads); e != nil {
+			return bm.Module{}, e
+		}
+		mounted = x
+		return bm.Module{Topics: map[string]bm.TopicManager{"tm_namespace": x}, Lookups: map[string]bm.LookupService{"ls_namespace": x}}, nil
 	}))
 }
 func (*service) IdentifyAdmissibleOutputs(context.Context, *transaction.Beef, *chainhash.Hash, []uint32) (overlay.AdmittanceInstructions, error) {
@@ -137,20 +148,19 @@ func (x *service) Lookup(ctx context.Context, q *lookup.LookupQuestion) (*lookup
 	x.records[key] = ans.Result
 	return ans, nil
 }
+func mount(t *testing.T) (*hosttest.Host, *service) {
+	mounted = nil
+	h := hosttest.New(t, hosttest.Options{Modules: []string{"namespace"}, Settings: map[string]string{"OVERLAY_TOPICS": "tm_namespace"}, Headers: hosttest.NewHeaders(t, 100, nil)})
+	if mounted == nil {
+		t.Fatal("namespace module missing")
+	}
+	return h, mounted
+}
 func TestNamespace(t *testing.T) {
 	dir := os.Getenv("NS_RESOLVER")
-	b, e := os.ReadFile(os.Getenv("NS_HEADS"))
-	if e != nil {
-		t.Fatal(e)
-	}
-	if e = json.Unmarshal(b, &s.Heads); e != nil {
-		t.Fatal(e)
-	}
-	s.leases = map[string]string{}
-	s.records = map[[3]string]any{}
-	h := hosttest.New(t, hosttest.Options{Modules: []string{"namespace"}, Settings: map[string]string{"OVERLAY_TOPICS": "tm_namespace"}, Headers: hosttest.NewHeaders(t, 100, nil)})
+	h, s := mount(t)
 	if client := os.Getenv("NS_LINUX_CLIENT"); client != "" {
-		runHosted(t, h, client)
+		runHosted(t, h, s, client)
 		return
 	}
 	for _, c := range []struct {
@@ -181,10 +191,18 @@ func TestNamespace(t *testing.T) {
 }
 
 // The pipes only coordinate the local test clock. All data goes over /lookup.
-func runHosted(t *testing.T, h *hosttest.Host, client string) {
+func runHosted(t *testing.T, h *hosttest.Host, s *service, client string) {
 	t.Helper()
 	cmd := exec.Command(client)
 	cmd.Env = append(os.Environ(), "NS_LOOPBACK="+h.URL())
+	other, b := mount(t)
+	if h.URL() == other.URL() || s == b {
+		t.Fatal("shared host or service")
+	}
+	if _, ok := bm.ReplayOnly("tm_namespace"); ok {
+		t.Fatal("review changed replay policy")
+	}
+	cmd.Env = append(cmd.Env, "NS_SECOND="+other.URL())
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -199,29 +217,47 @@ func runHosted(t *testing.T, h *hosttest.Host, client string) {
 	}
 	defer in.Close()
 	lines := bufio.NewScanner(out)
+	type counts struct{ calls, bytes int }
 	for _, c := range []struct {
-		stage                        string
-		view, source, requests, size int
+		stage      string
+		av, as, bv int
+		a, b       counts
 	}{
-		{"cold", 0, 0, 1, 478}, {"hot", 0, 0, 0, 0}, {"stale", 1, 0, 1, 478},
-		{"replay", 1, 0, 0, 0}, {"refresh", 1, 1, 1, 532}, {"warm", 1, 1, 0, 0}, {"lease", 1, 1, 1, 0},
+		{"cold", 0, 0, 0, counts{1, 478}, counts{}},
+		{"hot", 0, 0, 0, counts{}, counts{}},
+		{"stale", 1, 0, 0, counts{1, 478}, counts{}},
+		{"replay", 1, 0, 0, counts{}, counts{}},
+		{"refresh", 1, 0, 1, counts{1, 478}, counts{1, 532}},
+		{"warm", 1, 0, 1, counts{}, counts{}},
+		{"recover", 1, 1, 1, counts{1, 532}, counts{}},
+		{"compare", 1, 1, 1, counts{}, counts{1, 0}},
+		{"lease", 1, 1, 1, counts{1, 0}, counts{}},
 	} {
-		s.Lock()
-		s.active, s.source, s.calls, s.size, s.reads = c.view, c.source, 0, 0, 0
-		s.Unlock()
+		reset := func(x *service, v, source int) {
+			x.Lock()
+			defer x.Unlock()
+			x.active, x.source, x.calls, x.size, x.reads = v, source, 0, 0, 0
+		}
+		reset(s, c.av, c.as)
+		reset(b, c.bv, c.bv)
+		start := time.Now()
 		if _, err := fmt.Fprintln(in, c.stage); err != nil {
 			t.Fatal(err)
 		}
 		if !lines.Scan() {
 			t.Fatalf("%s missing result: %v", c.stage, lines.Err())
 		}
-		s.Lock()
-		calls, n, size := s.calls, s.reads, s.size
-		s.Unlock()
-		t.Logf("%s HTTP=%d publisher_reads=%d bytes=%d", lines.Text(), calls, n, size)
-		if calls != c.requests || size != c.size || n > 1 || (n == 0) != (c.size == 0) {
-			t.Fatalf("%s counts", c.stage)
+		elapsed := time.Since(start)
+		check := func(x *service, want counts) {
+			x.Lock()
+			defer x.Unlock()
+			if (counts{x.calls, x.size}) != want || x.reads > 1 || (x.reads == 0) != (x.size == 0) {
+				t.Fatalf("%s calls=%d size=%d reads=%d want=%v", c.stage, x.calls, x.size, x.reads, want)
+			}
 		}
+		check(s, c.a)
+		check(b, c.b)
+		t.Logf("%s A(http,bytes)=%v B(http,bytes)=%v elapsed=%s", lines.Text(), c.a, c.b, elapsed)
 	}
 	if err := cmd.Wait(); err != nil {
 		t.Fatal(err)

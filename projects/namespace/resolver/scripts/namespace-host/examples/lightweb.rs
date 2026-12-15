@@ -16,6 +16,8 @@ async fn main() -> anyhow::Result<()> {
 
     const NAME: &str = "api.pay.mo";
     let origin = std::env::var("NS_LOOPBACK").ok();
+    let second = std::env::var("NS_SECOND").ok();
+    let mut verified_current = None;
     let mut prior = None;
     let sync = |stage: &str| -> anyhow::Result<()> {
         if origin.is_some() {
@@ -26,7 +28,11 @@ async fn main() -> anyhow::Result<()> {
         Ok(())
     };
     let fetch = |stage: &str, parent: &Head, operation: &str| -> anyhow::Result<Value> {
-        if let Some(url) = &origin {
+        if let Some(url) = if stage == "compare" || stage == "secondary" {
+            &second
+        } else {
+            &origin
+        } {
             let port = url
                 .strip_prefix("http://127.0.0.1:")
                 .ok_or_else(|| anyhow::anyhow!("loopback required"))?
@@ -56,7 +62,11 @@ async fn main() -> anyhow::Result<()> {
                 "lookup failed: {}",
                 String::from_utf8_lossy(&response.stderr)
             );
-            return Ok(serde_json::from_slice(&response.stdout)?);
+            let body: Value = serde_json::from_slice(&response.stdout)?;
+            if operation == "record" {
+                ensure!(body["type"] == "freeform" && body.get("result").is_some());
+            }
+            return Ok(body);
         }
         Ok(serde_json::from_slice(&fs::read(format!(
             "answers/{stage}.json"
@@ -72,7 +82,16 @@ async fn main() -> anyhow::Result<()> {
         ("replay", 1, None),
         ("refresh", 1, Some("192.0.2.56")),
         ("warm", 1, Some("192.0.2.56")),
+        ("recover", 1, Some("192.0.2.56")),
+        ("compare", 1, Some("192.0.2.56")),
     ] {
+        if matches!(stage, "recover" | "compare") {
+            if second.is_none() {
+                continue;
+            }
+            // Force independent post-recovery audits without the client cache.
+            cache = None;
+        }
         sync(stage)?;
         let [parent, child] = &views[index];
         let key = serde_json::to_vec(&(NAME, "A", parent, child))?;
@@ -90,7 +109,16 @@ async fn main() -> anyhow::Result<()> {
         let body: Value = if stage == "replay" {
             prior.take().unwrap()
         } else {
-            fetch(stage, parent, "record")?
+            let first = fetch(stage, parent, "record")?;
+            if stage == "refresh" && second.is_some() {
+                ensure!(
+                    first["result"].is_null(),
+                    "expected A to lack current evidence"
+                );
+                fetch("secondary", parent, "record")?
+            } else {
+                first
+            }
         };
         if stage == "cold" {
             prior = Some(body.clone());
@@ -132,8 +160,22 @@ async fn main() -> anyhow::Result<()> {
         let record = result?;
         let value = record.address().to_string();
         ensure!(body["result"]["value"] == value && expected == Some(value.as_str()));
+        if index == 1 && second.is_some() {
+            let original: Value = serde_json::from_slice(&fs::read("answers/proof.json")?)?;
+            ensure!(body["result"]["proof"] == original);
+            let digest = record.evidence_sha256();
+            if let Some(saved) = verified_current {
+                ensure!(digest == saved);
+            }
+            verified_current = Some(digest);
+        }
+        let reads = if stage == "refresh" && second.is_some() {
+            2
+        } else {
+            1
+        };
         println!(
-            "{stage} H{} Hosted {value} reads=1 evidence={}B",
+            "{stage} H{} Hosted {value} reads={reads} evidence={}B",
             child.height,
             record.evidence().len()
         );
