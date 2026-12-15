@@ -13,3 +13,22 @@ Use the same shell command with one option below. The no-option run retains the 
 * `--paths` checks the same compiled pair at depths 1 and 3 in Chain-gang. The additional stack prefix is coinbase path, BID path, BID index. Both paths concatenate 1..32 wire-order 32-byte siblings bottom up, including duplicated odd nodes. Both reach bytes 36..67 of the signed header. Index zero is constant for coinbase. BID requires a positive index and no leftover bits. An 80-byte header does not authenticate the transaction count or disambiguate duplicate padding positions. The actual BID hash comes from the PELS image. The height parser checks a single null input and canonical direct push of a positive 2..4 byte height in the coinbase script. It relies on valid blocks for remaining transaction semantics.
 * `--archive` replays public WoC testnet 1774737, coinbase and last tx (index 472 of 473). Only inclusion and BIP34 parsing are tested. The latter transaction is unrelated to Namespace.
 * `--node` uses verify_node.node with its pinned BSV 1.2.3 image, temporary data, no network and no wallet. It mines a fresh regtest prefix locally. A mature coinbase funds a fixture Free and fee outputs at 128. OPEN at 129 sets D0=132. Four fillers and BID at index 5 follow at T=130. The same transaction with locktime 133 must fail submitblock at 133 with bad-txns-nonfinal and succeed at 134 after an intervening block. gettxout checks output zero. The test signer deliberately signs before the third successor to isolate consensus finality. No external signing policy, path issuance or fee relay is tested. Direct block submission uses the existing early Genesis/Chronicle activation and enlarged size policy in verify_node.NODE_ARGS. Native signatures can vary across runs.
+
+## Signed boundary experiment
+
+Run `sh replay_settle_header.sh --boundary` (Chain-gang) or
+`sh replay_settle_header.sh --boundary-node` (two isolated regtests).
+This incompatible Free/pair profile leaves the legacy commands unchanged.
+W = max(D0-1,T+3). One pinned market signature covers exactly the network
+domain and W header. T comes from the coinbase on the actual spent BID
+branch. The lock checks both coinbase heights and roots, W-T-1 intermediate
+headers in ascending wire order, every predecessor hash and exact nLockTime W.
+T+3 is an intermediate header when the initial window dominates.
+The first eligible candidate is W+1 under the strict node comparison.
+
+This local profile unrolls at most 1008 links. Do not issue a round requiring
+more. Missing historical headers or a missing W signature prevent delivery.
+Workerd signs the selected W immediately in this isolated test. A provider
+waiting for three more successors of W delays availability by three blocks.
+This is not a best-chain proof, a public signer, a reorg remedy or a node
+relay guarantee. Tests use direct block submission and fixture Free funding.

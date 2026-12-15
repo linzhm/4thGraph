@@ -23,13 +23,13 @@ def mine(prev,height,extra=()):
 def raw(head,items):
     return (head+tx.compact(len(items))+b''.join(x.serialize() for x in items)).hex()
 
-def lifecycle(p,coin):
+def lifecycle(p,coin,gate=132):
     # Seed exactly one fixture Free from a mature regtest coinbase.
     fund=tx.Transaction((tx.Input(coin.txid_wire(),0),),
         (free_output(p),*(tx.Output(x,b'\x51') for x in [11400,11800,5000,10000,10000,10000,10000])))
     leader=b'L'*20
     o=prepare_open(p,fund.serialize(),0,fund.serialize(),1,bidder=leader,
-                   zone=b'Z'*32,opening_sats=6400,gate_height=132,**FEES)
+                   zone=b'Z'*32,opening_sats=6400,gate_height=gate,**FEES)
     opened=o.transaction.with_script(0,o.covenant_script_sigs[0])
     b=prepare_bid(p,opened.serialize(),fund.serialize(),2,_encode_table([(leader,6400)]),
         bidder=b'B'*20,zone=b'Y'*32,quote=6800,prefix_payees=p.prefix_payees,**FEES)
@@ -76,8 +76,8 @@ def main():
         head,items=mine(genesis,130,extras)
         delivery(p,fund,head,items,len(extras),130)
 
-def live():
-    p=policy(oracle(bytes(80))['pk'],paths=True)
+def live(boundary_gate=None):
+    p=policy(oracle(bytes(80))['pk'],paths=True,boundary=boundary_gate is not None)
     with tempfile.TemporaryDirectory() as tmp,node(Path(tmp)) as (rpc,version):
         print(version)
         prev=bytes.fromhex(rpc('getbestblockhash'))[::-1]
@@ -104,10 +104,22 @@ def live():
                 prev=tx.hash256(head)
                 assert rpc('getbestblockhash')==prev[::-1].hex()
             return head,items
-        fund,opened,bid,filler=lifecycle(p,coin)
+        fund,opened,bid,filler=lifecycle(p,coin,132 if boundary_gate is None else boundary_gate)
         submit(128,[fund])
         submit(129,[opened])
         head,items=submit(130,[*filler,bid])
+        if boundary_gate is not None:
+            from check_boundary import delivery as anchored
+            chain=[(head,items)]
+            end=max(133,boundary_gate-1)
+            for j in range(131,end+1):
+                chain.append(submit(j))
+            assert rpc("getbestblockhash")==tx.hash256(chain[-1][0])[::-1].hex()
+            spend=anchored(p,fund,chain,boundary_gate,130)
+            submit(end+1,[spend])
+            assert json.loads(rpc("gettxout",spend.txid(),0))["confirmations"]==1
+            print("confirmed",end+1,spend.txid())
+            return
         submit(131)
         submit(132)
         spend=delivery(p,fund,head,items,5,130)

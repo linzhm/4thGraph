@@ -47,7 +47,7 @@ def guard(key, paths=False):
     code+=push(b'HeadersOracle/v1/regtest\0')+a('OP_SWAP OP_CAT OP_SHA256 OP_SWAP')
     return code+verify_message_script(key,32,context=b'')+a('OP_VERIFY')+a('OP_FROMALTSTACK '*4)+a('OP_ENDIF')
 
-def policy(key, paths=False):
+def policy(key, paths=False, *, boundary=False):
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)/'forth'
         shutil.copytree(src.SOURCE.parent,root)
@@ -58,6 +58,9 @@ def policy(key, paths=False):
         f.write_text(f.read_text().replace(old,'44 4 trailer-field exit-uint op-lessthanorequal op-verify'))
         with patch.object(src,'SOURCE',source):
             p=src.compile_profile(src.load_deploy(BASE/'cases.named-five-v10.json'),terminal=b'money.',batch=True)
+    if boundary:
+        from boundary_guard import boundary_guard
+        return replace(p,auction_code=boundary_guard(key,field)+p.auction_code)
     return replace(p,auction_code=guard(key,paths)+p.auction_code)
 
 def validate(label,spend,parents,ok=True):
