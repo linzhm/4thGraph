@@ -6,12 +6,24 @@ use snapshot::{fixture, historical, query};
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let row = match args.as_slice() {
-        [op,name,flag,extra @ ..] if matches!(op.as_str(),"lookup"|"resolve") && flag=="--overlay-stdin" && (extra.is_empty() || extra==["--snapshot","leased-99"]) => {
+        [op,name,flag,path] if matches!(op.as_str(),"lookup"|"resolve") && flag=="--owner-dir" => {
+            use namespace_reference::saved_owner::{SavedOwner,NAME};
+            if name!=NAME { return Err("no matching owner fixture".into()); }
+            SavedOwner::read(std::path::Path::new(path)).map_err(|e|e.to_string())?.report().clone()
+        }
+        [op,name,flag,extra @ ..] if matches!(op.as_str(),"lookup"|"resolve") && flag=="--overlay-stdin" && (extra.is_empty() || extra==["--snapshot","leased-99"] || extra==["--snapshot","signed-100"]) => {
             use std::io::Read;
             let mut raw=Vec::new();
             std::io::stdin().take(65537).read_to_end(&mut raw).map_err(|e|e.to_string())?;
             if raw.len()>65536 { return Err("oversized lookup answer".into()); }
             let answer:serde_json::Value=serde_json::from_slice(&raw).map_err(|e|e.to_string())?;
+            if extra==["--snapshot","signed-100"] {
+                use namespace_reference::saved_owner::{SavedOwner,NAME};
+                if name!=NAME || answer["type"]!="freeform" {return Err("different signed fixture selection".into());}
+                let saved=SavedOwner::from_peer(answer["result"].clone()).map_err(|e|e.to_string())?;
+                println!("{}",saved.report());
+                return Ok(());
+            }
             if answer["type"]!="freeform" || !answer["result"]["proof"].is_object() {
                 return Err("Zone proof unavailable".into());
             }

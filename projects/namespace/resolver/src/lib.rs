@@ -1,3 +1,4 @@
+pub mod saved_owner;
 pub mod signed_zone;
 pub mod beef;
 mod bsv_wire;
