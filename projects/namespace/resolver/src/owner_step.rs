@@ -1,4 +1,4 @@
-//! Test-only, independent ForkID digest alignment for the fixed v11 archive.
+//! Fixed v11 archival checks only. No chain or deployment authority.
 //! Owner HASH160 and transaction policy are checked by the companion Script replay.
 use crate::bsv_wire::{compact_into, hash256, Reader};
 use crate::smt::hash;
@@ -8,7 +8,8 @@ use k256::ecdsa::Signature;
 const PRIOR: &[u8; 191] = include_bytes!("../../reference/fixtures/claim-v11/settle.bin");
 const NEXT: &[u8; 191] = include_bytes!("../../reference/fixtures/claim-v11/endpoint.bin");
 
-fn archive(name: &str) -> Vec<u8> {
+#[cfg(test)]
+fn rows(name: &str) -> Vec<Vec<u8>> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../reference/fixtures/claim-v11")
         .join(name);
@@ -18,14 +19,16 @@ fn archive(name: &str) -> Vec<u8> {
         .output()
         .unwrap();
     assert!(out.status.success());
-    hex::decode(
-        std::str::from_utf8(&out.stdout)
-            .unwrap()
-            .lines()
-            .last()
-            .unwrap(),
-    )
-    .unwrap()
+    std::str::from_utf8(&out.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| hex::decode(line).unwrap())
+        .collect()
+}
+
+#[cfg(test)]
+fn archive(name: &str) -> Vec<u8> {
+    rows(name).pop().unwrap()
 }
 
 // Return the actual digest and witness operands, never a proof-valid flag.
@@ -151,4 +154,123 @@ fn archived_transfer() {
     let changed = operands(PRIOR, old, &buyer).unwrap();
     assert_ne!(changed.digest, auth.digest);
     assert!(changed.verify().is_err());
+}
+
+/// Non-deserializable fragment. The predecessor signer is NOT the recipient.
+/// This profile has no network, currentness or delegated child statement.
+#[derive(Debug)]
+pub struct CheckedTransfer {
+    endpoint: crate::types::Outpoint,
+    recipient: [u8; 20],
+}
+impl CheckedTransfer {
+    pub fn terminal(&self) -> &'static str {
+        "money."
+    }
+    pub fn endpoint(&self) -> crate::types::Outpoint {
+        self.endpoint
+    }
+    pub fn recipient_hash160(&self) -> [u8; 20] {
+        self.recipient
+    }
+    pub fn statement(&self) -> &'static [u8; 191] {
+        NEXT
+    }
+}
+
+fn first_output(raw: &[u8]) -> Result<&[u8]> {
+    let mut r = Reader::new(raw);
+    r.take(4)?;
+    for _ in 0..r.compact()? {
+        r.take(36)?;
+        r.sized_bytes()?;
+        r.take(4)?;
+    }
+    if r.compact()? == 0 {
+        return Err("missing Lease".into());
+    }
+    let start = r.position();
+    r.take(8)?;
+    r.sized_bytes()?;
+    Ok(&raw[start..r.position()])
+}
+
+/// Only the exact archived bytes are eligible. Check backward txid links
+/// to the pinned root and the signed final transition. This is not BASE
+/// execution, a general issuance verifier or a source of selected heads.
+pub fn check_v11(terminal: &str, base: &[Vec<u8>], moved: &[u8]) -> Result<CheckedTransfer> {
+    use crate::types::Outpoint;
+    if terminal != "money."
+        || terminal.as_bytes() != &NEXT[77..83]
+        || &NEXT[..8] != b"YNSLIN01"
+        || PRIOR[..115] != NEXT[..115]
+    {
+        return Err("wrong v11 terminal".into());
+    }
+    if base.len() != 8 {
+        return Err("incomplete issuance history".into());
+    }
+    let mut previous = [0u8; 32];
+    for (i, row) in base.iter().enumerate() {
+        let outputs = crate::bsv_wire::output_values(row)?;
+        if i > 0 {
+            let mut r = Reader::new(row);
+            r.take(4)?;
+            if r.compact()? == 0
+                || r.take(32)? != previous
+                || r.little_endian(4)? != [0, 0, 1, 1, 1, 1, 0, 0][i]
+            {
+                return Err("disconnected issuance history".into());
+            }
+        }
+        previous = hash256(row);
+        if i == 0 && previous != PRIOR[8..40] {
+            return Err("wrong fixed root".into());
+        }
+        if (1..=4).contains(&i) && outputs.len() < 2 {
+            return Err("absent expansion".into());
+        }
+    }
+    if previous != PRIOR[115..147] || hash256(moved) != NEXT[115..147] || NEXT[147..151] != [0; 4] {
+        return Err("different archived endpoint".into());
+    }
+    let old = first_output(&base[7])?;
+    let auth = operands(PRIOR, old, moved)?;
+    auth.verify()?;
+    if auth.image.len() != 15248 {
+        return Err("unexpected image".into());
+    }
+    let output = first_output(moved)?;
+    if output.len() != 15232 || hash(output) != NEXT[151..183] {
+        return Err("different successor".into());
+    }
+    let mut txid = hash256(moved);
+    txid.reverse();
+    Ok(CheckedTransfer {
+        endpoint: Outpoint {
+            txid: Id(txid),
+            vout: 0,
+        },
+        recipient: output[46..66].try_into().unwrap(),
+    })
+}
+
+#[test]
+fn fixed_history_only() {
+    let mut base = rows("base.hex.gz");
+    let moved = archive("transfer.hex.gz");
+    let checked = check_v11("money.", &base, &moved).unwrap();
+    assert_eq!(
+        hex::encode(checked.recipient_hash160()),
+        "06afd46bcdfd22ef94ac122aa11f241244a37ecc"
+    );
+    assert_eq!(
+        String::from(checked.endpoint().txid),
+        "8263fc427471acbcd90340b9107ea3322fd970696a87ba717a43c4188802aa34"
+    );
+    assert!(check_v11("pay.mo", &base, &moved).is_err());
+    base.remove(3);
+    assert!(check_v11("money.", &base, &moved).is_err());
+    base.insert(3, base[2].clone());
+    assert!(check_v11("money.", &base, &moved).is_err());
 }

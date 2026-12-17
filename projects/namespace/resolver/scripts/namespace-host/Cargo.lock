@@ -494,11 +494,32 @@ dependencies = [
  "mos-kernel",
  "mosaic-hosted-node",
  "mosaic-services-bootstrap",
+ "namespace-peer-observation",
+ "namespace-reference",
+ "ripemd",
  "serde_json",
  "sha2",
  "tokio",
- "namespace-peer-observation",
+]
+
+[[package]]
+name = "namespace-peer-observation"
+version = "0.1.0"
+dependencies = [
  "namespace-reference",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "namespace-reference"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "k256",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -570,6 +591,15 @@ checksum = "f8dd2a808d456c4a54e300a23e9f5a67e122c3024119acbfd73e3bf664491cb2"
 dependencies = [
  "hmac",
  "subtle",
+]
+
+[[package]]
+name = "ripemd"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd124222d17ad93a644ed9d011a40f4fb64aa54275c08cc216524a9ea82fb09f"
+dependencies = [
+ "digest",
 ]
 
 [[package]]
@@ -869,26 +899,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
  "windows-link",
-]
-
-[[package]]
-name = "namespace-peer-observation"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "sha2",
- "namespace-reference",
-]
-
-[[package]]
-name = "namespace-reference"
-version = "0.1.0"
-dependencies = [
- "hex",
- "k256",
- "serde",
- "serde_json",
- "sha2",
 ]
 
 [[package]]

@@ -69,6 +69,8 @@ mod tests {
         let host = HostResolver::local_snapshot([fixture()?])?;
         let record = host.lookup_a("api.pay.mo").await?;
         assert_eq!(record.address().to_string(), "192.0.2.56");
+        assert!(host.lookup_current_a("api.pay.mo", None).err().unwrap().to_string()
+            .contains("evidence_unavailable"));
         assert_eq!(record.authority().height, 100);
         assert_eq!(record.authority().expiry_height, 150);
         assert_eq!(

@@ -22,6 +22,28 @@ from yns_offchain_wire import (
 )
 
 
+class SavedZoneTests(unittest.TestCase):
+    def test_rust_interop_vector(self):
+        import json
+        from yns_offchain_wire import _message
+        vector = json.loads(Path(__file__).with_name("signed-zone-local.json").read_text())
+        parent, child = json.loads((Path(__file__).resolve().parents[1] /
+                                   "scripts/namespace-app/heads.json").read_text())
+        context = dict(network=child["chain"], namespace_root=parent["root"], zone="pay.mo",
+                       child_root=child["root"], child_round=child["round_id"],
+                       rules=child["rules"], outpoint=child["outpoint"])
+        for domain in ("authorization", "snapshot"):
+            self.assertEqual(_message(domain.encode(), vector[domain]["body"]).hex(), vector[domain+"_message"])
+        fields = dict(policy_value=vector["policy"], context=context,
+                      owner_hash160="751e76e8199196d454941c45d1b3a323f1433bd6",
+                      authorization=vector["authorization"], snapshot=vector["snapshot"],
+                      time_low=111, time_high=112, kind="A")
+        result = verify_signed_zone(**fields)
+        with self.assertRaises(ValueError):
+            verify_signed_zone(**(fields | {"snapshot": vector["wrong_snapshot"]}))
+        self.assertEqual(result["zone_root"], child["zone_root"])
+
+
 class SignedZoneTests(unittest.TestCase):
     def setUp(self):
         self.owner, self.agent, self.other = [ec.derive_private_key(i, ec.SECP256K1()) for i in (1, 2, 3)]
@@ -49,6 +71,14 @@ class SignedZoneTests(unittest.TestCase):
         fields = dict(policy_value=self.policy, context=self.context, owner_hash160=self.owner_hash,
                       authorization=self.authorization, snapshot=self.snapshot, time_low=111, time_high=112, kind="A")
         return verify_signed_zone(**(fields | overrides))
+
+    def test_fresh_holder_signature_is_required(self):
+        # In-memory test identities only. No historical chain claim.
+        self.assertEqual(self.verify()["zone_root"], "cc" * 32)
+        wrong = sign_authorization(self.policy, self.context, self.other)
+        switched = self.authorization | {"signature": wrong["signature"]}
+        with self.assertRaisesRegex(ValueError, "signature"):
+            self.verify(authorization=switched)
 
     def test_renewal_advances_snapshot_without_changing_grant_or_stream(self):
         original = self.verify()

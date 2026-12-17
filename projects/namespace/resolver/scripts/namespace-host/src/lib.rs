@@ -1,4 +1,6 @@
 //! Trusted, cooperative host entry for the Namespace read-only application.
+mod current;
+pub use current::LeaseEvidence;
 use anyhow::{Result, anyhow};
 #[cfg(target_os = "linux")]
 use mos_kernel::{

@@ -501,6 +501,21 @@ pub fn verify_with_path(
     ))
 }
 
+/// Inclusion only. Locate an existing output of the final verified event.
+/// The caller still authenticates the Lease script, lineage and unspent path.
+pub fn creation_point(view: AcceptedView, payload: &[u8], point: crate::types::Outpoint)
+    -> Result<crate::currentness::Point> {
+    let (events, height) = verify_with_height(view, payload, None)?;
+    let event = events.last().ok_or("missing creation transaction")?;
+    let raw = hex::decode(&event.transaction_hex).map_err(|_| "invalid creation bytes")?;
+    if displayed(hash256(&raw)) != String::from(point.txid)
+        || point.vout as usize >= output_values(&raw)?.len()
+    {
+        return Err("wrong creation outpoint".into());
+    }
+    Ok(crate::currentness::Point { height, transaction_index: event.position })
+}
+
 /// Output amounts in wire order. Call on the final event returned by verify.
 /// Parsing alone does not authenticate a transaction.
 pub fn output_values(raw: &[u8]) -> Result<Vec<u64>> {
@@ -577,6 +592,17 @@ mod tests {
             verify(view.clone(), &package, Some(ids.to_vec())).unwrap(),
             events
         );
+        let mut outpoint = crate::types::Outpoint {
+            txid: ids[1].clone().try_into().unwrap(),
+            vout: 0,
+        };
+        let created = creation_point(view.clone(), &package, outpoint).unwrap();
+        assert_eq!((created.height, created.transaction_index), (101, 2));
+        outpoint.vout = u32::MAX;
+        assert!(creation_point(view.clone(), &package, outpoint).is_err());
+        outpoint.vout = 0;
+        outpoint.txid = ids[0].clone().try_into().unwrap();
+        assert!(creation_point(view.clone(), &package, outpoint).is_err());
         let partial = export(view.clone(), vec![events[1].clone()], None).unwrap();
         assert_eq!(
             verify(view.clone(), &partial, None).unwrap(),
