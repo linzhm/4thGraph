@@ -79,3 +79,66 @@ For an already extracted trusted example directory use these commands.
 The caller selects signed-100 before reading the reply. Even a valid old
 unsigned H100 proof cannot select the weaker static path. This example does
 not configure production subscriptions or establish chain currentness.
+
+## Readiness check for a real deployment
+
+From projects/namespace/resolver, inspect an existing saved CLI report without
+replaying a fixture. Use the JSON stdout of the directory or signed-100 command
+above, or of the ZIP import. No RPC or Python crypto is involved.
+
+    python3 -B tools/preflight_saved_owner.py < saved-report.json
+
+Exit 2 means unavailable, 1 means malformed or unsupported. This diagnostic
+summarizes the report only. It has no success path for production. The packet
+alone has no history. The directory example supplies money. for pay.mo and
+must report name_mismatch. A demo snapshot cannot select Testnet.
+
+### Current resolution
+
+* The holder supplies the canonical name and apex, network and rules identity,
+  deployment root, both Lease outpoints and rounds, policy and delegation
+  openings, holder public key and signed authorization, signed agent snapshot,
+  child cut and record proof. Keep original bytes and validity interval.
+* Supply deployment and issuance through the parent and child, including
+  every intervening transfer, renewal and Zone update, raw source transactions,
+  output indices, values and locking scripts needed to verify each hop.
+  Bind the terminal owner to the authorizing key, including compressed-key
+  HASH160 where required. An agent key cannot fill that role.
+* Supply confirmed inclusion evidence (BEEF with paths and corresponding
+  headers) and both unspent paths at one checkpoint. These public materials
+  may come from a local archive. The receiver independently selects network,
+  rules, root, accepted headers, checkpoint coverage and UTXO commitment.
+  Verify both names, current endpoints, expiry and delegation at that target
+  and the publication against local time. Inclusion alone cannot show unspent
+  status. A newer view requires fresh evidence.
+* See scripts/namespace-host/src/current.rs, LeaseEvidence and lookup_current_a.
+  require_signed_owner still refuses after local checks because a verified
+  deployment-to-both-heads converter is absent. Missing evidence means no
+  current address, including from a warm cache.
+
+### Signed SETTLE acceptance record
+
+Retain a single network and deployment throughout. For each deployment,
+OPEN, BID, any required intermediate transaction and SETTLE, record txid,
+exact signed serialized byte count, maximum locking and unlocking script
+lengths with output/input indices, and proof and witness sizes separately.
+Count framing and all outputs, fees and change as serialized. Apply the project
+target of strictly below 500,000 bytes per complete transaction. Record the
+test node implementation, release/build, actual policy and validation time
+separately. Script policy and transaction policy are distinct.
+
+Verify the issued domain from the deployment root, the canonical OPEN rules,
+and a complete provenance proof binding INIT, the actually consumed pool
+outpoint and ordered BID history commitment. Require the full verifier,
+including PCS/FRI, on the same statement. Check signatures as required by
+each lock, actual DOMAIN and POOL inputs, header and Merkle evidence,
+D0 and first qualifying window, subsequent maturity work, winner Lease,
+seller and prefix amounts, refunds including late bids, conservation and
+the exact output vector including the sole final zero-value digest carrier.
+Record each actual block hash, height, transaction position, inclusion path
+and observed tip. Distinguish interpreter, mempool and confirmed results.
+
+No matching signed series, measured full transaction or maximum actual
+scripts, node build or inclusion record is established by this package.
+The offline atomic assertions in 6fc32448 use a 44-byte carrier
+(8 amount + 1 length + 35 script). That measurement covers one output only.
