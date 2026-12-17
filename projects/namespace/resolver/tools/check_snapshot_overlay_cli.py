@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 import os
+from tempfile import TemporaryDirectory
 
 base = Path(__file__).resolve().parents[1]
 
@@ -47,7 +48,33 @@ def pair():
     print("cross-view proofs rejected")
 
 
+def changed_delegation():
+    # A stays up while a new B process pulls the selected H100 delegation.
+    # A waits for each B, then subprocess.run waits for A. Reopen the file
+    # only after every host has exited. Never take the selected heads from it.
+    with TemporaryDirectory() as folder:
+        saved = Path(folder) / "response.json"
+        saved.write_bytes(run("zone_answer", "--delegation"))
+        packet = saved.read_bytes()
+    proof = json.loads((base / "scripts/namespace-app/proof.json").read_bytes())
+    assert json.loads(packet)["result"]["proof"] == proof
+    # Same BRC-24 envelope, no peer-supplied value hint.
+    direct = json.dumps({"type": "freeform", "result": {"proof": proof}}).encode()
+    results = []
+    for op in ("lookup", "resolve"):
+        args = ("snapshot_lookup", op, "api.pay.mo", "--overlay-stdin")
+        results.append(json.loads(run(*args, packet=packet)))
+        assert json.loads(run(*args, packet=direct)) == results[-1]
+    info, resolved = results
+    assert resolved.pop("record") == {"kind": "A", "value": "192.0.2.56"}
+    assert info == resolved and info["snapshot_height"] == 100
+    assert info["resolution"] == "verified" and not info["chain_verified"]
+    print("both hosts exited; owner proof and saved answer agree,",
+          len(packet), "response bytes, CLI verified 192.0.2.56")
+
+
 def main():
+    changed_delegation()
     pair()
     # Each invocation starts a new B process after the preceding one exits.
     previous = None

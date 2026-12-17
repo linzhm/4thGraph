@@ -3,7 +3,7 @@ use bsv_overlay_host::Host;
 use namespace_overlay_local::Namespace;
 use namespace_reference::leased_zone::Head;
 use std::{io::Write, process::Command, sync::Arc, thread, time::Duration};
-fn request(address: std::net::SocketAddr, heads: &[Head; 2], status: u16) -> Vec<u8> {
+fn response(address: std::net::SocketAddr, heads: &[Head; 2]) -> Option<(Vec<u8>, Vec<u8>)> {
     let question = serde_json::json!({"service":"ls_namespace","query":{"name":"api.pay.mo","operation":"record","kind":"A","height":heads[0].height,"target":heads[0].target}});
     let response = Command::new("curl")
         .args([
@@ -25,13 +25,17 @@ fn request(address: std::net::SocketAddr, heads: &[Head; 2], status: u16) -> Vec
             &format!("http://{address}/lookup"),
         ])
         .output()
-        .unwrap();
-    assert!(response.status.success());
+        .ok()?;
+    if !response.status.success() {
+        return None;
+    }
     let mut bytes = response.stdout;
-    assert_eq!(
-        bytes.split_off(bytes.len() - 3),
-        status.to_string().as_bytes()
-    );
+    let status = bytes.split_off(bytes.len().checked_sub(3)?);
+    Some((status, bytes))
+}
+fn request(address: std::net::SocketAddr, heads: &[Head; 2], status: u16) -> Vec<u8> {
+    let (code, bytes) = response(address, heads).unwrap();
+    assert_eq!(code, status.to_string().as_bytes());
     bytes
 }
 fn fetch(address: std::net::SocketAddr, heads: &[Head; 2]) -> Vec<u8> {
@@ -73,7 +77,16 @@ fn consume(heads: &[Head; 2], bytes: &[u8]) -> Option<Vec<u8>> {
         _ => None,
     }
 }
+#[path = "zone_answer/delegation.rs"]
+mod delegation;
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--delegation") {
+        return delegation::test_pair();
+    }
+    if std::env::args().nth(1).as_deref() == Some("--delegation-reader") {
+        return delegation::reader();
+    }
     let restart = std::env::args().nth(1).as_deref() == Some("--cold");
     let pair = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
         [] => false,

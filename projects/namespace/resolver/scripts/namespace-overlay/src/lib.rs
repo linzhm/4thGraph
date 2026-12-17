@@ -1,4 +1,5 @@
 //! Read-only Namespace module. The caller pins independent parent and child heads.
+pub mod selected;
 use bsv_overlay_host::{Answer, LookupError, LookupService, TopicManager};
 use namespace_reference::{
     leased_zone::{verify, Head, Lookup, Proof},
@@ -7,12 +8,15 @@ use namespace_reference::{
 use serde_json::{json, Value};
 use std::sync::Mutex;
 
+type Pull = dyn Fn(&[Head; 2]) -> Option<Value> + Send + Sync;
 pub struct Namespace {
+    subscription: Option<Box<Pull>>,
     views: [[Head; 2]; 2],
     state: Mutex<State>,
 }
 #[derive(Default)]
 struct State {
+    pending: Option<usize>,
     view: usize,
     packet: Vec<u8>,
     cache: Option<(usize, Id, Value)>,
@@ -27,11 +31,47 @@ impl Namespace {
             assert_eq!(child.root, views[0][1].root);
         }
         Self {
+            subscription: None,
             views,
             state: Mutex::default(),
         }
     }
+    /// Opt in for the fixture's single api.pay.mo A subscription.
+    /// Only the local selector chooses the immutable pair of authenticated heads.
+    pub fn subscribe(
+        mut self,
+        pull: impl Fn(&[Head; 2]) -> Option<Value> + Send + Sync + 'static,
+    ) -> Self {
+        self.subscription = Some(Box::new(pull));
+        self
+    }
+
     pub fn select(&self, index: usize, packet: &[u8]) {
+        if self.begin_selection(index, packet) {
+            self.refresh(index);
+        }
+    }
+
+    /// Local fixture ingestion. Require the full independently pinned pair,
+    /// never just a peer's advertised height or record root. Invalidate the
+    /// old cache synchronously before dispatching any subscription I/O.
+    pub fn ingest_snapshot(
+        self: &std::sync::Arc<Self>,
+        heads: &[Head; 2],
+    ) -> Result<Option<std::thread::JoinHandle<()>>, &'static str> {
+        let index = self
+            .views
+            .iter()
+            .position(|v| v == heads)
+            .ok_or("snapshot does not match configured heads")?;
+        if !self.begin_selection(index, &[]) {
+            return Ok(None);
+        }
+        let module = self.clone();
+        Ok(Some(std::thread::spawn(move || module.refresh(index))))
+    }
+
+    fn begin_selection(&self, index: usize, packet: &[u8]) -> bool {
         let mut s = self.state.lock().unwrap();
         if s.view != index {
             s.cache = None;
@@ -39,6 +79,45 @@ impl Namespace {
         s.view = index;
         s.packet = packet.to_vec();
         s.counts = [0, 0];
+        if self.subscription.is_none()
+            || !packet.is_empty()
+            || s.cache.is_some()
+            || s.pending == Some(index)
+        {
+            return false;
+        }
+        s.pending = Some(index);
+        true
+    }
+
+    fn refresh(&self, index: usize) {
+        let pull = self.subscription.as_ref().expect("configured subscription");
+        // Requests may still read the selected state while I/O is pending.
+        let heads = &self.views[index];
+        let answer = pull(heads).and_then(|v| {
+            if v["type"] != "freeform" {
+                return None;
+            }
+            Self::verified(
+                heads,
+                serde_json::from_value(v["result"]["proof"].clone()).ok()?,
+            )
+        });
+        let mut s = self.state.lock().unwrap();
+        if s.pending == Some(index) {
+            s.pending = None;
+            if s.view == index && s.packet.is_empty() && s.cache.is_none() {
+                s.cache = answer.map(|v| (index, heads[1].zone_root, v));
+            }
+        }
+    }
+    fn verified([parent, child]: &[Head; 2], proof: Proof) -> Option<Value> {
+        match verify(parent, Some(child), "api.pay.mo", "A", &proof) {
+            Ok(Lookup::Record { authority, value }) if authority == child => {
+                Some(json!({"proof":proof,"value":value}))
+            }
+            _ => None,
+        }
     }
     pub fn counts(&self) -> [usize; 2] {
         self.state.lock().unwrap().counts
@@ -79,13 +158,11 @@ impl LookupService for Namespace {
         s.counts[1] += n;
         let proof: Proof =
             serde_json::from_slice(&s.packet).map_err(|_| LookupError::Unavailable)?;
-        match verify(parent, Some(child), "api.pay.mo", "A", &proof) {
-            Ok(Lookup::Record { authority, value }) if authority == child => {
-                let answer = json!({"proof":proof,"value":value});
-                s.cache = Some((s.view, child.zone_root, answer.clone()));
-                Ok(Answer::Freeform(answer))
-            }
-            _ => Ok(Answer::Freeform(Value::Null)),
+        if let Some(answer) = Self::verified(&self.views[s.view], proof) {
+            s.cache = Some((s.view, child.zone_root, answer.clone()));
+            Ok(Answer::Freeform(answer))
+        } else {
+            Ok(Answer::Freeform(Value::Null))
         }
     }
 }

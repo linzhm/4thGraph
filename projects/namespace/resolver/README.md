@@ -328,6 +328,30 @@ cargo run --locked --offline --quiet --example snapshot_lookup -- resolve api.pa
 
 The CLI verifies result.proof against the fixed synthetic heads at height 100. It ignores the returned value hint. Missing evidence fails without local proof substitution or DNS fallback. This demonstrates a static record only. It establishes neither current chain ownership nor auction lineage.
 
+#### Client replay after both Overlay processes exit
+
+From this directory, use either the holder's existing leased_zone::Proof
+in the same freeform envelope or the saved two-process response. The first
+command needs no Overlay. The second waits for A and both runs of B to exit
+before the client starts. Only the fixture hosts use loopback.
+
+```sh
+dir=$(mktemp -d)
+python3 -c 'import json,sys; print(json.dumps({"type":"freeform","result":{"proof":json.load(sys.stdin)}}))' < scripts/namespace-app/proof.json > "$dir/owner.json"
+cargo run --locked --offline --quiet --manifest-path scripts/namespace-overlay/Cargo.toml --example zone_answer -- --delegation > "$dir/saved.json"
+for f in "$dir/owner.json" "$dir/saved.json"; do
+  cargo run --locked --offline --quiet --example snapshot_lookup -- resolve api.pay.mo --overlay-stdin < "$f"
+done
+```
+
+Expect 192.0.2.56 at synthetic H100 with chain_verified=false. The client
+checks the delegation cut and record against its own pinned heads. Anyone can
+copy this evidence. It contains no detached holder signature. To establish
+ownership at a real target, supply authenticated parent and child lease
+lineage from the deployment root, their exact creation positions and heads,
+and independent spend-index coverage and both paths through the same selected
+block hash and height. Inclusion alone cannot establish currentness.
+
 The same command also runs zone_answer --pair. Two Rust Host instances in one
 process bind distinct ephemeral loopback sockets and own separate caches. Both
 start at height 99 with the same publisher fixture. heads-99.json and
@@ -353,3 +377,33 @@ Each process hosts both loopback instances. B starts without cached evidence
 One explicit pull from A restores 100. After dropping A and clearing B's source
 packet, B's in-memory cache still serves the same verified answer. Restarting
 the fixture loses that cache. No background refresh or persistent cache.
+
+### Recorded parent and child evidence handoff
+
+The [signed delegation measurement](docs/measurements/signed-direct-delegation-2026-12-08.json)
+records a regtest api.pay.mo A view at H125, target
+`3671fefc5cbe914f867aea14721077e91a01c5760a4154102c4b6b8547e4d173`.
+The report contains fingerprints. Replaying that observation requires recovering
+evidence.json, view.json, receipt.json and child-records.json and matching
+each length and SHA-256 in its archive map. Keep H126 transfer data separate.
+A different capture needs its own independently selected target.
+
+For a resolver read, confirm that the capture supplies all of the following
+before converting or accepting it.
+
+1. Deployment root, canonical name and authenticated issuance and owner
+   transitions for both active leases, including each creation Point
+   (height, transaction_index) and exact outpoint. Derive both leased_zone::Head
+   values, including rules, round_id, zone_root and expiry_height.
+2. One independently selected currentness::Checkpoint with matching chain,
+   anchor and target hashes and heights, complete spend-index root and a
+   currentness::Proof for each outpoint covering creation through target.
+   Require Unspent for both. A BEEF alone establishes no such coverage.
+3. The parent cut bound to the child root, round and rules and the child
+   record path for that same selection. Check any signed publication under
+   the corresponding authenticated owner before using its records.
+
+The v11 money. issuance/transfer endpoint cannot supply this pair. The H100
+CLI fixture checks Zone membership only relative to pinned heads. Keep
+chain_verified=false and live resolution unavailable without the above inputs
+and a compatible chain selector.

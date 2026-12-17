@@ -3,6 +3,50 @@ mod snapshot;
 use snapshot::QUERY;
 use snapshot::{fixture, historical, query};
 
+// Match the local namespace-app resolve response. Only the caller selects a view.
+fn site(name: &str, view: &str) -> serde_json::Value {
+    use namespace_reference::Request;
+    use serde_json::{Value, json};
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let unavailable = |reason: &str| json!({
+        "name":name,"kind":"A","resolution":"unavailable","reason":reason,
+        "snapshot":view,"chain_verified":false,"connection":"unavailable",
+        "peer_authentication":"unverified"
+    });
+    let heads = match view {
+        "leased-99" => serde_json::from_str(include_str!("../scripts/namespace-app/heads-99.json")).unwrap(),
+        "leased-100" => snapshot::pinned_heads(),
+        _ => return unavailable("no_trusted_snapshot"),
+    };
+    let checked = || -> Option<Value> {
+        let mut raw = Vec::new();
+        std::io::stdin().take(65537).read_to_end(&mut raw).ok()?;
+        if raw.len() > 65536 { return None; }
+        let answer: Value = serde_json::from_slice(&raw).ok()?;
+        if answer["type"] != "freeform" { return None; }
+        let proof = serde_json::from_value(answer["result"]["proof"].clone()).ok()?;
+        let row = query(name, true, &heads, &proof).ok()?;
+        let [parent, child] = heads;
+        if row["resolution"] != "verified" || row["zone_root"] != json!(child.zone_root) {
+            return None;
+        }
+        let evidence = serde_json::to_string(&Request::VerifyLeasedZone {
+            parent, child: Some(child.clone()), name: name.into(), kind: "A".into(),
+            proof: Box::new(proof),
+        }).ok()?;
+        Some(json!({
+            "name":name,"kind":"A","value":row["record"]["value"],
+            "resolution":"verified","scope":"synthetic_leased_zone",
+            "height":child.height,"zone_root":child.zone_root,"chain_verified":false,
+            "address_evidence":{"sha256":format!("{:x}", Sha256::digest(evidence.as_bytes())),
+                                "request_utf8":evidence},
+            "expected_peer":null,"peer_authentication":"unverified","connection":"unavailable"
+        }))
+    };
+    checked().unwrap_or_else(|| unavailable("no_verified_record"))
+}
+
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let row = match args.as_slice() {
@@ -11,6 +55,7 @@ fn main() -> Result<(), String> {
             if name!=NAME { return Err("no matching owner fixture".into()); }
             SavedOwner::read(std::path::Path::new(path)).map_err(|e|e.to_string())?.report().clone()
         }
+        [op,name,flag,select,view] if op=="site" && flag=="--overlay-stdin" && select=="--snapshot" => site(name,view),
         [op,name,flag,extra @ ..] if matches!(op.as_str(),"lookup"|"resolve") && flag=="--overlay-stdin" && (extra.is_empty() || extra==["--snapshot","leased-99"] || extra==["--snapshot","signed-100"]) => {
             use std::io::Read;
             let mut raw=Vec::new();
@@ -49,7 +94,7 @@ fn main() -> Result<(), String> {
         }
         _ => {
             return Err(
-                "usage: snapshot_lookup <lookup|resolve> <name> [--overlay-stdin [--snapshot leased-99] | --snapshot v9-free|v9-open]"
+                "usage: snapshot_lookup site <name> --overlay-stdin --snapshot leased-99|leased-100|testnet OR snapshot_lookup <lookup|resolve> <name> [--overlay-stdin [--snapshot leased-99] | --snapshot v9-free|v9-open]"
                     .into(),
             )
         }

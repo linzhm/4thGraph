@@ -262,10 +262,86 @@ def _named(action, *, history=b"", name=None, bidder=None, zone=None, quote=None
     return dict(common, **prepared, funding="synthetic")
 
 
+def _amounts():
+    """Read the bundled v9 examples only. Branch totals are alternatives."""
+    receipt = BASE.parents[1] / "docs/offline-raises-five-v9.json"
+    data = json.loads(receipt.read_bytes())
+    first, sale, direct = (data[key] for key in ("issuance", "buyout", "transfer"))
+    shares = sale["shares_at_settle"]
+    topups = sale["topups"]
+    if len(shares) != 5 or len(topups) != 5 or any(
+            type(x) is not int or x < 0 for x in shares + topups):
+        raise ValueError("expected five fixed root and prefix slots")
+    if (sale["seller_at_settle"] + sum(shares) != sale["compensation"]
+            or sale["seller_total"] + sum(shares) + sum(topups) != sale["price_sats"]
+            or direct["price_sats"] != 0 or direct["sale_shares"]):
+        raise ValueError("inconsistent v9 archive amounts")
+    return dict(status="archive_only", source=receipt.name, name=data["name"],
+                overlay_fee_sats=None, overlay_pricing="separate_unquoted",
+                issuance={k: first[k] for k in ("reserve_sats", "first_term_occupancy_sats",
+                                                "open_sats", "bid_sats")},
+                prefix_eligibility=sale["prefix_eligibility"],
+                listing_materials=dict(
+                    status="references_only", lease_outpoint=sale["source"],
+                    listing_outpoint=[sale["listing"], 0],
+                    listing_consumed_in_fixture=sale["listing_consumed"],
+                    buyout_input_outpoint=sale["spent_high"],
+                    input_lock_hex=None, input_value_sats=None,
+                    beef_in_receipt=False, buyout_ready=False,
+                    missing_from_receipt=["lease_tx", "listing_tx", "bid_chain_raw"],
+                    note="Historical mixed sale. Read lock and value from the selected BID output. "
+                         "A Lease/LIST BEEF pair alone omits subsequent bids."),
+                occupancy_at_bid_sats=sale["occupancy_at_bid"],
+                alternative_outcomes={
+                    "auction": dict(price_sats=sale["compensation"],
+                                    seller_sats=sale["seller_at_settle"],
+                                    root_and_prefix_total_sats=sum(shares)),
+                    "buyout": dict(price_sats=sale["price_sats"], seller_sats=sale["seller_total"],
+                                   root_and_prefix_total_sats=sum(shares) + sum(topups),
+                                   root_and_prefix_topup_sats=sum(topups),
+                                   occupancy_at_buyout_sats=sale["occupancy_at_buyout"])},
+                direct_transfer=dict(price_sats=direct["price_sats"],
+                                     sale_shares_sats=sum(direct["sale_shares"]),
+                                     occupancy_sats=sum(direct["occupancy_sats"])))
+
+
+def _release(name, height, deploy, **schedule):
+    """Local schedule only. Never authorize OPEN or alter the deployment digest."""
+    from bsv_zone_io import LABEL
+
+    label = name.removesuffix(".")
+    if not name.endswith(".") or not LABEL.fullmatch(label):
+        raise ValueError("expected canonical terminal name such as money.")
+    if any(type(n) is not int or not 0 <= n <= 0xffffffff
+           for n in [height, *schedule.values()] if n is not None) or height is None:
+        raise ValueError("expected unsigned block heights")
+    profile = load_deploy(deploy)
+    if "auction_min_chars" not in profile:
+        raise ValueError("expected an auction deployment")
+    tier = "5plus" if len(label) >= 5 else ("1_2" if len(label) <= 2 else str(len(label)))
+    start = schedule.get("at_" + tier)
+    status = "unconfigured" if start is None else (
+        "before_threshold" if height < start else "threshold_reached")
+    result = dict(name=name, status=status, test_height=height, release_height=start,
+                  deploy_version=profile["deploy_version"], contract_enforced=False,
+                  meets_profile_min_chars=len(label) >= profile["auction_min_chars"])
+    if result["meets_profile_min_chars"]:
+        result.update(reserve_sats=profile["reserve_sats"],
+                      first_term_occupancy_sats=profile["first_term_occupancy_sats"],
+                      minimum_bid_sats=profile["price_floor"],
+                      subsequent_term_occupancy_sats=profile["occupancy_sats"],
+                      overlay_pricing="separate_unquoted")
+    return result
+
+
 def execute(action, *, v11=False, **materials):
     """One in-process entry for CLI and applications. No policy or proof override."""
     if v11:
         result = _named(action, **materials)
+    elif action == "amounts":
+        result = _amounts()
+    elif action == "release":
+        result = _release(**materials)
     elif action in ("root","prefix","lookup","resolve","expand","open"):
         result = _path(action, **materials)
     elif action in ("query","import-beef","list","buyout","cancel"):
@@ -285,6 +361,16 @@ def main(argv):
     parser.add_argument("--v11",action="store_true",help="use only the isolated named graph (before action)")
     named = bool(argv) and argv[0] == "--v11"
     actions = parser.add_subparsers(dest="action", required=True)
+    if not named:
+        actions.add_parser("amounts", help="historical v9 example amounts only")
+        release = actions.add_parser("release", allow_abbrev=False,
+                                     help="compare explicit test heights only, no chain eligibility")
+        release.add_argument("name")
+        release.add_argument("--deploy", type=Path, required=True)
+        release.add_argument("--height", type=int, required=True)
+        for tier in ("5plus", "4", "3", "1-2"):
+            release.add_argument("--at-" + tier, type=int,
+                                 help="absolute test height for " + tier)
     for op in ("root","prefix","lookup","resolve","expand","open","query","import-beef","list","buyout",
                "cancel","bid","settle","transfer","renew","zone","shares","claim"):
         sub = actions.add_parser(op, allow_abbrev=False)
