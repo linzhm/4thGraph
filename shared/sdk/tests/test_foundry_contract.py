@@ -21,6 +21,32 @@ OUTPUT = AcceptedOutput("33" * 32 + ":1", "44" * 32, PIN.profile_sha256)
 
 
 class FoundryContractTests(TestCase):
+    def test_transaction_methods_list_only_registered_actions_once(self):
+        handlers = {
+            (Operation.BUILD_LOCK, Phase.PREPARE): self.fail,
+            (Operation.RECOGNIZE, Phase.VALIDATE): self.fail,
+            (Operation.RECEIVE, Phase.VALIDATE): self.fail,
+            (Operation.VERIFY, Phase.VALIDATE): self.fail,
+        }
+        self.assertEqual(Adapter(PIN, PIN, handlers).transaction_methods, ())
+        handlers.update({
+            (Operation.TRANSFER, Phase.PREPARE): self.fail,
+            (Operation.TRANSFER, Phase.ASSEMBLE): self.fail,
+            (Operation.ISSUE, Phase.PREPARE): self.fail,
+            (Operation.FREEZE, Phase.PREPARE): self.fail,
+            (Operation.UNFREEZE, Phase.PREPARE): self.fail,
+            (Operation.SEIZE, Phase.PREPARE): self.fail,
+            (Operation.BURN, Phase.ASSEMBLE): self.fail,
+        })
+        adapter = Adapter(PIN, PIN, handlers)
+        self.assertEqual(adapter.transaction_methods,
+                         ("burn", "freeze", "issue", "seize", "transfer", "unfreeze"))
+        self.assertTrue(all(type(method) is str for method in adapter.transaction_methods))
+        with self.assertRaises(AttributeError):
+            adapter.transaction_methods = ()
+        with self.assertRaises(UnsupportedCapability):
+            adapter.dispatch("burn", "prepare", {})
+
     def test_template_response_and_capability_use_the_approved_identity(self):
         response = {"status": "Match", "state": "fixture"}
         key = (Operation.RECOGNIZE, Phase.VALIDATE)

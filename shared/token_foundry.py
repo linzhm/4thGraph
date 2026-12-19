@@ -26,6 +26,12 @@ class Operation(StrEnum):
     SEIZE = "seize"
 
 
+_TRANSACTION_OPERATIONS = (
+    Operation.ISSUE, Operation.TRANSFER, Operation.FREEZE,
+    Operation.UNFREEZE, Operation.BURN, Operation.SEIZE,
+)
+
+
 class Phase(StrEnum):
     PREPARE = "prepare"
     ASSEMBLE = "assemble"
@@ -147,6 +153,11 @@ class Adapter:
     @property
     def capabilities(self) -> tuple[tuple[Operation, Phase], ...]:
         return tuple(sorted(self._handlers))
+
+    @property
+    def transaction_methods(self) -> tuple[str, ...]:
+        """List registered transaction operation IDs once across all phases."""
+        return tuple(sorted({op.value for op, _ in self.capabilities if op in _TRANSACTION_OPERATIONS}))
 
     def dispatch(self, operation: str, phase: str, request: Payload) -> Payload | ReceiptEvidence | TemplateResult:
         try:
