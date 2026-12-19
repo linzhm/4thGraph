@@ -35,6 +35,8 @@ Report adapter-level pass, unsupported, adapter_not_provided or infrastructure_e
 
 ## Current handoff
 
+After the loaded adapter matches the approved `AdapterPin`, read `adapter.transaction_methods` for the sorted, unique IDs of registered actions among `issue`, `transfer`, `freeze`, `unfreeze`, `burn` and `seize`. The read-only tuple excludes lock construction, recognition, receipt validation and verification. PELS Counter exposes `("transfer",)` for both phases mapped to its native `advance` method. Check `adapter.capabilities` for specific phases. Listing an action grants no authorization.
+
 Charter's published Two-Slot adapter exposes build_lock and recognize against a pinned static regtest archive. It does not expose the transfer preparation and recursive continuation needed for this matrix. Its own script and transaction representations must be retained and conversion between distinct Output classes checked by bytes. The archive is not a public-network profile. On charter/dev commit `7c5a07f1fd88e94d98b27e783152ace9198f42f6`, the pinned archive's native build and recognize responses matched their independent expected output offline; transfer/prepare returned UnsupportedCapability. The archive SHA-256 is `23cc1864a2e46a2fcbe0729bccc235016e898c96596b4f83b4c39c39eca06c94` and selected TxOut SHA-256 is `9361865384d24b8062c1b8a4dde8011ff88b733952bf50ef2636ad866a24f499`.
 
 Coloroot's original CR03 artifact is not available in the published source. Its published recursive experiment is a separate synthetic candidate and has not passed recursive continuation. The real adapter remains adapter_not_provided pending its approved original artifact, issuer transaction and independent expected outputs.

@@ -41,6 +41,7 @@ class FoundryProjectHostTests(TestCase):
 
     def test_real_counter_recognition_preparation_and_witness(self):
         host, adapter = load_counter(self.manifest, self.pin)
+        self.assertEqual(adapter.transaction_methods, ("transfer",))
         parent = Transaction((Input(bytes(32), 0),), (Output(3000, host.template),))
         result = adapter.dispatch("recognize", "validate", {"parent": parent, "vout": 0})
         self.assertEqual((result.status, result.pin), ("Match", self.pin))
@@ -49,6 +50,7 @@ class FoundryProjectHostTests(TestCase):
         candidate = Transaction((Input(parent.txid_wire(), 0),), (Output(2000, successor),))
         req = {"parent": parent, "candidate": candidate}
         prepared = adapter.dispatch("transfer", "prepare", req)
+        self.assertEqual(prepared, host.prepare(parent, candidate, 0, "advance"))
         self.assertEqual(prepared["candidate"], sha256(candidate.serialize()).hexdigest())
         self.assertEqual(prepared["outpoint"], candidate.inputs[0].outpoint().hex())
         self.assertEqual(prepared["mode"], 0x41)
