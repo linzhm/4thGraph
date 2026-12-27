@@ -1,0 +1,164 @@
+{
+  "cases": [
+    {
+      "digest": "9fe62ae32a2a435c2df8d5410c243b77c8825fdb5b4e2f098c432e3b363b42c7",
+      "expected": "verified",
+      "length": 263,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "A",
+      "signature": "release.sig",
+      "signature_hex": "e45d31761cbdeb3f240ef6eeb14d7cc3e1c574a6c8ec5088f4aa456b6947adf732a29ebb8032c0044aed16087170635302ef8eecb8cf7e0c806c5f30e3c7d44d",
+      "statement": "release.json"
+    },
+    {
+      "digest": "e0e9207d610574627065716f974b6a3d1989a834bec1238f4c0f239aefc925e3",
+      "expected": "publisher",
+      "length": 241,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "B",
+      "signature": "B.sig",
+      "signature_hex": "c311c79fb4ccb52ec12b4d9f6cff20a7aa9fbb70bd8d2cf245431f22958b2ef2378a233743ace2595a5578262d3391a0e2a6bfaf6c9fd873293ca68d33c73e6b",
+      "statement": "B.json"
+    },
+    {
+      "digest": "099483f904b66bde98132663004c2b1edc6a8bfe0ba4a1df19601772fb5a6643",
+      "expected": "version",
+      "length": 241,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "v2",
+      "signature": "v2.sig",
+      "signature_hex": "ce16ecbd3f7e1b31723eb9d125e9d1bc41416f4a4544af56bad74a3da31d4dc4038cf96d44f0eec8895a0aa5705d60975d4330347282735c66eda9678dc921c8",
+      "statement": "v2.json"
+    },
+    {
+      "digest": "464e98d65016bb8419484d4f5ac4a7464f6909529b81cd9f507abe1a641f7651",
+      "expected": "component",
+      "length": 239,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "different-product",
+      "signature": "different-product.sig",
+      "signature_hex": "a50f6ff3d9f870d247dfc504f8a482047f637e564669ac8c95af5e58e248d4f34a00031a8913dff8bf6c07805a60cedd958d44191c03dacf4fb3c15917954cf2",
+      "statement": "different-product.json"
+    },
+    {
+      "digest": "a4770ba5712410e357c604ddbc26316afde87377f267a38d6fb1e8195b3a094e",
+      "expected": "selection",
+      "length": 241,
+      "manifest": "other.json",
+      "module": "other.wasm",
+      "name": "reissued",
+      "signature": "reissued.sig",
+      "signature_hex": "fac55e612ebc1081c78db80216b285dfc31143272ca1bf1acd4b3c9d194cce690afc3bb7838ed9ab4acc984d9d12b45346879d91d0f1aad8f32011789991b27c",
+      "statement": "reissued.json"
+    },
+    {
+      "digest": "67423ef760b8290e2fdee903ed39365360add0382d6c73dabfabcbf33bf656f6",
+      "expected": "statement",
+      "length": 281,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "duplicate-field",
+      "signature": "duplicate.sig",
+      "signature_hex": "6ffe18e292e0569bffc40c3c7e86ce8e6bd332b9d0889ae5742a903f7870c3715dba975557283ba10425f985e16dd8c88dcc1b06c06d6ae1703c8b20cc134346",
+      "statement": "duplicate.json"
+    },
+    {
+      "digest": "341d71bfe699a43f2a812f9423a88e0b14abe09edd46d84041fe6b0420d91bba",
+      "expected": "signature",
+      "length": 263,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "raw-byte",
+      "signature": "release.sig",
+      "signature_hex": "e45d31761cbdeb3f240ef6eeb14d7cc3e1c574a6c8ec5088f4aa456b6947adf732a29ebb8032c0044aed16087170635302ef8eecb8cf7e0c806c5f30e3c7d44d",
+      "statement": "changed.json"
+    },
+    {
+      "digest": "9fe62ae32a2a435c2df8d5410c243b77c8825fdb5b4e2f098c432e3b363b42c7",
+      "expected": "signature",
+      "length": 263,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "wrong-signature",
+      "signature": "flipped.sig",
+      "signature_hex": "e55d31761cbdeb3f240ef6eeb14d7cc3e1c574a6c8ec5088f4aa456b6947adf732a29ebb8032c0044aed16087170635302ef8eecb8cf7e0c806c5f30e3c7d44d",
+      "statement": "release.json"
+    },
+    {
+      "digest": "9fe62ae32a2a435c2df8d5410c243b77c8825fdb5b4e2f098c432e3b363b42c7",
+      "expected": "high-s",
+      "length": 263,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "high-s",
+      "signature": "high.sig",
+      "signature_hex": "e45d31761cbdeb3f240ef6eeb14d7cc3e1c574a6c8ec5088f4aa456b6947adf7cd5d61447fcd3ffbb512e9f78e8f9cabb7bf4df9f679222f3f65ff5bec6e6cf4",
+      "statement": "release.json"
+    },
+    {
+      "digest": "9fe62ae32a2a435c2df8d5410c243b77c8825fdb5b4e2f098c432e3b363b42c7",
+      "expected": "encoding",
+      "length": 263,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "DER",
+      "signature": "der.sig",
+      "signature_hex": "3045022100e45d31761cbdeb3f240ef6eeb14d7cc3e1c574a6c8ec5088f4aa456b6947adf7022032a29ebb8032c0044aed16087170635302ef8eecb8cf7e0c806c5f30e3c7d44d",
+      "statement": "release.json"
+    },
+    {
+      "digest": "9fe62ae32a2a435c2df8d5410c243b77c8825fdb5b4e2f098c432e3b363b42c7",
+      "expected": "signature",
+      "length": 263,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "domain.sig",
+      "signature": "domain.sig",
+      "signature_hex": "5950c8c629b88d7d873c7dcf7a04161d282e0abe8ea7f91007719ff319ad88685a7da3f6dee88db1fb0dccb7df245d779286398056cd621c5805a95cfdbfbb33",
+      "statement": "release.json"
+    },
+    {
+      "digest": "9fe62ae32a2a435c2df8d5410c243b77c8825fdb5b4e2f098c432e3b363b42c7",
+      "expected": "signature",
+      "length": 263,
+      "manifest": "manifest.json",
+      "module": "module.wasm",
+      "name": "length.sig",
+      "signature": "length.sig",
+      "signature_hex": "fc5d4ad12f091d24ec33db9b5c8e2e43c33fba1ae4299dd1e724eeccdd76011d5ffbcdac65862acdd389a641f4281e7080e89bb3a929548e4155be53f11a1726",
+      "statement": "release.json"
+    },
+    {
+      "digest": "9fe62ae32a2a435c2df8d5410c243b77c8825fdb5b4e2f098c432e3b363b42c7",
+      "expected": "manifest",
+      "length": 263,
+      "manifest": "other.json",
+      "module": "other.wasm",
+      "name": "directory-replaced",
+      "signature": "release.sig",
+      "signature_hex": "e45d31761cbdeb3f240ef6eeb14d7cc3e1c574a6c8ec5088f4aa456b6947adf732a29ebb8032c0044aed16087170635302ef8eecb8cf7e0c806c5f30e3c7d44d",
+      "statement": "release.json"
+    },
+    {
+      "digest": "9fe62ae32a2a435c2df8d5410c243b77c8825fdb5b4e2f098c432e3b363b42c7",
+      "expected": "module",
+      "length": 263,
+      "manifest": "manifest.json",
+      "module": "other.wasm",
+      "name": "module-replaced",
+      "signature": "release.sig",
+      "signature_hex": "e45d31761cbdeb3f240ef6eeb14d7cc3e1c574a6c8ec5088f4aa456b6947adf732a29ebb8032c0044aed16087170635302ef8eecb8cf7e0c806c5f30e3c7d44d",
+      "statement": "release.json"
+    }
+  ],
+  "owner": {
+    "component": "channel",
+    "manifest_sha256": "0720d3640fe4acd0c115d302ed827c62a1046287b07775cb4bb1060966571dfd",
+    "publisher": "02eec7245d6b7d2ccb30380bfbe2a3648cd7a942653f5aa340edcea1f283686619",
+    "version": "1.0.0"
+  }
+}
