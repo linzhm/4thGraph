@@ -1,0 +1,1 @@
+{"components":{"channel":{"abi":"yns.application/1","entries":{"echo":"echo"},"module":{"bytes":83,"file":"module.wasm","sha256":"3431e8e109486adc143531703eb516d1e5c1cd755253965eff15143b0cedd8f3"}}},"schema":"yns.4thgraph-project/1"}
