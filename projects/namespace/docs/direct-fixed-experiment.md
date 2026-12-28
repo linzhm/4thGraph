@@ -517,7 +517,9 @@ Cold proof cost is tracked in legacy resolver issues #8.
 historical local Forth modules. Fourteen are copied into that directory;
 `exit_pair.fth` has only its `REQUIRE` adapted to reuse the existing
 `forth/paired.fth`, which in turn uses the existing `forth/settlement.fth`.
-Their compiled code has been checked byte-for-byte by hash against the local
+The adapted `confirmation_lease.fth` receives the renewal increment from the
+compiler (10 for historical cases and 52,500 for offline deploy v1).
+The historical compiled code has been checked byte-for-byte by hash against the local
 regtest profile. The original experiment was an untracked local working-tree
 snapshot, not a Git commit; the snapshot manifest digest is documented, and
 no source-commit provenance is asserted.

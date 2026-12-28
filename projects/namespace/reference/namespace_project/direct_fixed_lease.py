@@ -50,7 +50,7 @@ def _candidate(policy, lease_txid, old_output, funding, funding_vout, action, ow
     elif action == "transfer":
         valid = owner_changed and not zone_changed and credits == old.credits
     else:
-        increment = RENEWAL_CREDITS if action == "renew" else 0
+        increment = policy.renewal_credits if action == "renew" else 0
         valid = not owner_changed and not zone_changed and credits == old.credits + increment
     if not valid:
         raise ValueError("successor fields do not match the selected Lease operation")

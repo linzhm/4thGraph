@@ -1,0 +1,53 @@
+{
+    "after": "192.0.2.11",
+    "before": "192.0.2.10",
+    "chain_verified": false,
+    "duplicate_rejected": true,
+    "free_model": {
+        "atomic_transfer_renewal": false,
+        "conflict_both_orders": true,
+        "credits": 52500,
+        "detail": "opening pair or floor differs",
+        "executable": false,
+        "free": [
+            "f096eeb0ed079804a3f54defe8a149cbb96e8341de5ac394645f882947fe2ef6",
+            0
+        ],
+        "model_lease": "9f7bdddd0a53b6ce3e4d0b64a58aa86f060d0b2a7866af366640eaec95fac4d5",
+        "occupancy_sats": 0,
+        "paid_open": "4ae9472f72650ac534ceae205e6a27ce6049a5d5b3e880e7875a4262130784ad",
+        "paid_resolved": "192.0.2.10",
+        "paid_settle": "49319560c35424e9a958f381bca71c0c3d3ec1c97c4b81d9a48b53fa555f0a02",
+        "profile": "b53cd4dd89cff4a5b4f1d564959f2fc477585f6ceb73927871fd1c576f75859a",
+        "registration_sats": 0,
+        "renewal_credits": 105000,
+        "renewal_sats": 2000,
+        "short_free_outputs": 4,
+        "update": "2797f37964da41a03336ea9d09b0d524312fc3aa6330371c4f2b2a2f4d5eed3d",
+        "wasm_status": "InvalidSuccessor"
+    },
+    "holder_authorized": false,
+    "initial_zone": "60b41d4ca1f88444e5e879b1b68a06f8a1961bb0cc6f06802d2c791e81431ff1",
+    "issuance": {
+        "assumed_heights": [
+            107,
+            110,
+            114
+        ],
+        "bid_sats": 71400,
+        "compensation_sats": 67200,
+        "cutoff_enforced": false,
+        "first_offer_occupancy_applied": false,
+        "first_offer_occupancy_required": 2000,
+        "open_sats": 67200,
+        "resolved_after": "192.0.2.11",
+        "update": "6548c6e832ae3769467581a7036029a6db81c8f6fcc2ed84223deb8aaa918e48",
+        "winner": "751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    "name": "money.yes",
+    "root": "43e5e64250e144e58e68a50cfec7ead729a07f9b94a03e494c23800610dc46c9",
+    "scope": "unsigned_offline_fixture",
+    "stale_rejected": true,
+    "updated_zone": "115e7a51900148ebfa4ca7c11c925253e384ebdc1a4bd7af2712198bf78813fb",
+    "wrong_key_rejected": true
+}

@@ -5,7 +5,7 @@ from hashlib import sha256
 from struct import pack
 
 from .direct_fixed_bid import SIGHASH, _pair_state, artifacts, payments, script, tx
-from .direct_fixed_source import DirectFixedSource, FREE_STATE, RESERVE, SETTLEMENT_SEQUENCE, TERM_FIXTURE
+from .direct_fixed_source import DirectFixedSource, FREE_STATE, RESERVE, SETTLEMENT_SEQUENCE
 
 MAX_RAW_BYTES = 2_000_000
 
@@ -18,7 +18,7 @@ def free_output(policy):
 
 
 def _lease_output(policy, delivery):
-    state = b"\x03" + delivery + pack("<I", TERM_FIXTURE) + bytes(8)
+    state = b"\x03" + delivery + pack("<I", policy.term_blocks) + bytes(8)
     state += tx.hash256(free_output(policy).serialize())
     return tx.Output(RESERVE, script.push(state) + b"\xab" + policy.lease_code)
 

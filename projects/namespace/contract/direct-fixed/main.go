@@ -47,6 +47,7 @@ type policy struct {
 	MaxRows            int         `json:"max_rows"`
 	Payees             []abi.Bytes `json:"prefix_payees"`
 	Open               openRule    `json:"open"`
+	FreeFive           bool        `json:"free_five"`
 	OpenDomain         abi.Bytes   `json:"open_domain"`
 	FreeState          abi.Bytes   `json:"free_state"`
 	LeaseTemplate      abi.Bytes   `json:"lease_template"`
@@ -454,6 +455,20 @@ func (p policy) open(r request, op string) result {
 	sponsor, valid := fundingOutput(r)
 	if !valid {
 		return fail("InvalidFunding", "funding outpoint or script is invalid")
+	}
+	if p.FreeFive && len(t.Outputs) == 1 {
+		lock := bytes.Clone(p.LeaseTemplate)
+		if len(t.Outputs[0].Lock) != len(lock) {
+			return fail("InvalidSuccessor", "wrong Lease size")
+		}
+		round := sha256.Sum256(append(bytes.Clone(p.OpenDomain), r.Prevout.Outpoint...))
+		copy(lock[leaseDeliveryOffset:], round[:])
+		payload := t.Outputs[0].Lock[leaseDeliveryOffset+32 : leaseDeliveryOffset+84]
+		copy(lock[leaseDeliveryOffset+32:], payload)
+		if !matches(t.Outputs[0], reserve, lock) {
+			return fail("InvalidSuccessor", "wrong initial Lease")
+		}
+		return p.finish(r, op, sponsor, 0, payload, nil)
 	}
 	state, valid := p.successorPair(t.Outputs)
 	if !valid || binary.LittleEndian.Uint64(state[85:93]) != p.PriceFloor {
