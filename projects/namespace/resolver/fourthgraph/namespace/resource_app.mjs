@@ -123,7 +123,7 @@ function requirements(app) {
   return operations;
 }
 
-export function loadResourceApp(raw, approved, name, wasm, grants = new Map(), dir = 3) {
+function verify(raw, approved, name, wasm, dir) {
   if (digest(raw) !== approved) throw Error("manifest mismatch");
   const manifest = JSON.parse(raw);
   const duplicateField = checkSelection(raw, String(name));
@@ -153,6 +153,36 @@ export function loadResourceApp(raw, approved, name, wasm, grants = new Map(), d
       throw Error("missing ABI export");
     }
   }
+  return { module, operations, app };
+}
+
+function exchange(api, operation, input) {
+  api._initialize?.();
+  const ptr = api.abi_buffer(input.length) >>> 0;
+  if (!ptr) throw Error("module refused ABI allocation");
+  Buffer.from(api.memory.buffer).set(input, ptr);
+  const result = BigInt.asUintN(64, api[operation](input.length));
+  const size = Number(result & 0xffffffffn);
+  if (!size || size > limit) throw Error("invalid ABI reply size");
+  return Buffer.from(new Uint8Array(api.memory.buffer, Number(result >> 32n), size));
+}
+
+// Internal adapter for call.mjs. Inspection never instantiates the module.
+export function prepareComputation(raw, approved, name, wasm, operation) {
+  const { module, operations } = verify(raw, approved, name, wasm, 3);
+  if (!operations) throw Error("expected yns.application/3");
+  if (operation === undefined) return;
+  if (!operations.has(operation)) throw Error("unavailable ABI export");
+  if (WebAssembly.Module.imports(module).length) throw Error("computation requires no imports");
+  return input => {
+    if (!input.length || input.length > limit) throw Error("invalid request size");
+    return exchange(new WebAssembly.Instance(module).exports, operation, input);
+  };
+}
+
+export function loadResourceApp(raw, approved, name, wasm, grants = new Map(), dir = 3) {
+  const { module, operations, app } = verify(raw, approved, name, wasm, dir);
+  const v3 = operations !== undefined;
   return (operation, input) => {
     if (v3 ? !operations.has(operation) : !Object.hasOwn(app.entries, operation)) {
       throw Error("unavailable ABI export");
@@ -171,13 +201,6 @@ export function loadResourceApp(raw, approved, name, wasm, grants = new Map(), d
     const { exports: api } = new WebAssembly.Instance(module, {
       wasi_snapshot_preview1: Object.assign(Object.create(null), imports),
     });
-    api._initialize?.();
-    const ptr = api.abi_buffer(input.length) >>> 0;
-    if (!ptr) throw Error("module refused ABI allocation");
-    memory().set(input, ptr);
-    const result = BigInt.asUintN(64, api[operation](input.length));
-    const size = Number(result & 0xffffffffn);
-    if (!size || size > limit) throw Error("invalid ABI reply size");
-    return Buffer.from(new Uint8Array(api.memory.buffer, Number(result >> 32n), size));
+    return exchange(api, operation, input);
   };
 }

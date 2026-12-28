@@ -41,7 +41,7 @@ async function writeOutput(bytes) {
   if (!process.stdout.write(bytes)) await once(process.stdout, "drain");
 }
 
-async function runSession(select, call) {
+async function runSession(dispatch) {
   const encoder = new TextEncoder();
   for await (const frame of sessionFrames(process.stdin)) {
     const [componentBytes, operationBytes] = frame;
@@ -56,7 +56,7 @@ async function runSession(select, call) {
     let status = 0;
     let payload;
     try {
-      payload = await call(select(componentName, operation), frame.subarray(requestOffset));
+      payload = await dispatch(componentName, operation, frame.subarray(requestOffset));
     } catch (error) {
       status = 1;
       const message = Buffer.alloc(maximumError);
@@ -126,9 +126,10 @@ async function run() {
   const [file, approved, componentName, operation, ...extra] = process.argv.slice(2);
   const inspect = componentName === "--inspect";
   const session = componentName === "--session";
-  if (!file || !/^[0-9a-f]{64}$/.test(approved ?? "") || extra.length ||
-      (inspect || session ? operation !== undefined : !componentName || !operation)) {
-    throw Error("usage: call.mjs MANIFEST APPROVED_SHA256 (COMPONENT EXPORT | --inspect | --session)");
+  const compute = session && operation === "--compute" && extra.length === 2 && extra.every(Boolean);
+  const ordinary = !extra.length && (inspect || session ? operation === undefined : componentName && operation);
+  if (!file || !/^[0-9a-f]{64}$/.test(approved ?? "") || !(ordinary || compute)) {
+    throw Error("usage: call.mjs MANIFEST APPROVED_SHA256 (COMPONENT EXPORT | --inspect | --session [--compute COMPONENT EXPORT])");
   }
   const path = await realpath(file);
   const root = dirname(path);
@@ -138,11 +139,15 @@ async function run() {
   if (manifest.schema !== "yns.4thgraph-project/1") throw Error("unsupported project manifest");
 
   const modules = new Map();
-  async function load(name, component) {
+  async function load(name, component, fixedOperation) {
     if (modules.has(name)) return modules.get(name);
     const target = await realpath(resolve(root, component.module.file));
     if (!target.startsWith(root + sep)) throw Error("module outside project bundle");
     const bytes = await readFile(target);
+    if (component.abi === "yns.application/3") {
+      const { prepareComputation } = await import("./resource_app.mjs");
+      return prepareComputation(raw, approved, name, bytes, fixedOperation);
+    }
     if (bytes.length !== component.module.bytes || digest(bytes) !== component.module.sha256) {
       throw Error("module does not match approved artifact");
     }
@@ -168,8 +173,19 @@ async function run() {
     for (const [name, component] of Object.entries(manifest.components)) await load(name, component);
     return;
   }
+  if (compute) {
+    const [name, entry] = extra;
+    const component = Object.hasOwn(manifest.components, name) && manifest.components[name];
+    if (component?.abi !== "yns.application/3") throw Error("expected yns.application/3");
+    const calculate = await load(name, component, entry);
+    await runSession((requested, operation, input) => {
+      if (requested !== name || operation !== entry) throw Error("unavailable ABI export");
+      return calculate(input);
+    });
+    return;
+  }
   if (session) {
-    await runSession(select, call);
+    await runSession((name, entry, input) => call(select(name, entry), input));
     return;
   }
   const selected = select(componentName, operation);

@@ -86,3 +86,33 @@ requiring external execution on the strength of a reader binding.
 
 The local commands above also exercise /3 declaration failures, isolation,
 withdrawal, and a trapping start function to check preflight ordering.
+
+## Private computation inside a native provider
+
+For /3, `call.mjs MANIFEST APPROVED_SHA256 --inspect` validates the same
+declarations, module bytes and exports as the reader loader without
+instantiation. Inspection alone says nothing about execution eligibility.
+Ship resource_app.mjs beside call.mjs for /3.
+
+When an operation needs native request handling, trusted assembly reads
+the requirements from the same approved bytes. It independently selects
+and authorizes every required node before publication and enforces live
+availability at execution. Keep the session private to the provider:
+
+```sh
+node fourthgraph/namespace/call.mjs MANIFEST APPROVED_SHA256 --session --compute COMPONENT EXPORT
+```
+
+Startup pins a declared /3 export and rejects any module import. Each
+existing session frame must repeat that exact pair. A mismatch returns
+a frame error. Each computation uses a fresh instance, no host imports,
+and the same nonempty 8 MiB request and reply bounds. Supply only the
+computation payload. Keep identities, resource handles, grants and
+authority outside the payload. Treat returned bytes as untrusted data.
+The native provider validates them, executes the effect through the
+selected node and reports the actual outcome. Keep process budgets in force.
+
+Ordinary single calls and unrestricted sessions still reject /3. The
+fixed session cannot publish an operation, attest a grant or establish
+delivery. The local test above models delivery with an in-memory native
+sink and verifies withdrawal. It makes no external requests.
