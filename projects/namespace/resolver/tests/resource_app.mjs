@@ -109,3 +109,17 @@ const beforeStart = load(manifest({ a: { ...required,
 assert.throws(() => beforeStart("echo", input), WebAssembly.RuntimeError);
 live.clear();
 assert.throws(() => beforeStart("echo", input), /missing required resource/);
+
+// A trailing /2 must not hide an earlier /3 at any selection level.
+const second = JSON.stringify(app);
+const third = JSON.stringify(required);
+const select = fields => Buffer.from('{"schema":"yns.4thgraph-project/1",' + fields + '}');
+for (const fields of [
+  '"components":{"a":' + third + '},"components":{"a":' + second + '}',
+  '"components":{"a":' + third + ',"\\u0061":' + second + '}',
+  '"components":{"a":{"\\u0061bi":"yns.application/3",' + second.slice(1) + '}',
+]) {
+  assert.throws(() => load(select(fields)), /duplicate/);
+}
+const mixed = select('"components":{"a":' + second + ',"b":' + third + ',"b":' + second + '}');
+assert.deepEqual(load(mixed)("probe", input), Buffer.of(7));

@@ -58,8 +58,9 @@ the component's module descriptor declare these fields:
 
 Every entry names its own export. Require a nonempty entry map and exactly
 one array per operation, with distinct names using the /2 spelling above.
-An empty array explicitly requires nothing. Reject duplicate keys affecting
-selection or the selected /3 declaration, including escaped equivalents.
+An empty array explicitly requires nothing. Before choosing /2 or /3, reject duplicate
+schema, components, selected component or selected ABI keys, including
+escaped equivalents. Only /3 checks deeper declaration keys for duplicates.
 Keep /1 compute and /2 component-wide optional opens unchanged. Older
 loaders reject /3. Never retry under an older ABI or infer dependencies
 from a historical digest. A changed declaration needs fresh approval.

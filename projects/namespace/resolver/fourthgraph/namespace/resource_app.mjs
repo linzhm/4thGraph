@@ -67,8 +67,9 @@ function directory(memory, dir, names, grants) {
 }
 
 // JSON.parse validates syntax but collapses repeated keys. Scan the original
-// tokens before trusting the selected /3 declaration. Ignore unrelated data.
-function checkKeys(raw, name) {
+// tokens before choosing an ABI. Only /3 enforces the deeper field checks.
+function checkSelection(raw, name) {
+  let duplicateField = false;
   const stack = [];
   for (const [token] of String(raw).matchAll(/"(?:\\.|[^"\\])*"\s*:?|[{}\[\]]/g)) {
     const parent = stack.at(-1);
@@ -88,10 +89,17 @@ function checkKeys(raw, name) {
       parent.key = key;
       if (parent.scope === "root" && !["components", "schema"].includes(key)) continue;
       if (parent.scope === "components" && key !== name) continue;
-      if (parent.seen.has(key)) throw Error("duplicate declaration key");
+      if (parent.seen.has(key)) {
+        if (parent.scope === "root" || parent.scope === "components" ||
+            (parent.scope === "app" && key === "abi")) {
+          throw Error("duplicate declaration key");
+        }
+        duplicateField = true;
+      }
       parent.seen.add(key);
     }
   }
+  return duplicateField;
 }
 
 const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -118,6 +126,7 @@ function requirements(app) {
 export function loadResourceApp(raw, approved, name, wasm, grants = new Map(), dir = 3) {
   if (digest(raw) !== approved) throw Error("manifest mismatch");
   const manifest = JSON.parse(raw);
+  const duplicateField = checkSelection(raw, String(name));
   const app = manifest.components?.[name];
   const v3 = app?.abi === "yns.application/3";
   const invalid = () => { throw Error("invalid resource declaration"); };
@@ -126,7 +135,7 @@ export function loadResourceApp(raw, approved, name, wasm, grants = new Map(), d
   if (v3) {
     if (!record(manifest.components) || typeof name !== "string" ||
         !Object.hasOwn(manifest.components, name)) invalid();
-    checkKeys(raw, name);
+    if (duplicateField) throw Error("duplicate declaration key");
     operations = requirements(app);
   } else if (app?.abi !== "yns.application/2" || !Array.isArray(app.resources) ||
              !app.resources.every(validName)) {
