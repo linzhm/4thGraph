@@ -43,3 +43,69 @@ assert.match(legacy(raw, "probe").stderr.toString(), /unsupported application AB
 const old = legacy(manifest({ a: { abi: "yns.application/1", module, entries: { echo: "echo" } } }), "echo");
 assert.equal(old.status, 0, old.stderr.toString());
 assert.deepEqual(old.stdout, input);
+
+const required = { abi: "yns.application/3", module, entries: { echo: "echo", probe: "probe" },
+  resources: { echo: [], probe: ["base_url", "model"] } };
+const v3 = manifest({ a: required });
+const load = (bytes, bindings, code = wasm) =>
+  loadResourceApp(bytes, digest(bytes), "a", code, bindings, 7);
+assert.match(legacy(v3, "echo").stderr.toString(), /unsupported application ABI/);
+const live = new Map();
+const run = load(v3, live);
+assert.deepEqual(run("echo", input), input);
+assert.throws(() => run("probe", input), /missing required resource/);
+live.set("base_url", () => assert.fail("preflight invoked a reader"));
+live.set("model", 1);
+assert.throws(() => run("probe", input), /missing required resource/);
+live.set("base_url", () => Buffer.from("https://demo.invalid/"));
+live.set("model", () => Buffer.from("demo-model"));
+assert.deepEqual(run("probe", input), reply);
+assert.throws(() => load(v3, new Map())("probe", input), /missing required resource/);
+live.set("model", () => { live.clear(); return Buffer.from("demo-model"); });
+assert.deepEqual(run("probe", Buffer.from("!")), reply);
+assert.throws(() => run("probe", input), /missing required resource/);
+
+// probe attempts both opens, while echo never opens its required reader.
+const scoped = load(manifest({ a: { ...required, resources: { echo: ["model"], probe: [] } } }), live);
+assert.throws(() => scoped("echo", input), /missing required resource/);
+live.set("model", () => assert.fail("unexpected reader"));
+assert.deepEqual(scoped("echo", input), input);
+assert.deepEqual(scoped("probe", input), Buffer.of(7));
+
+for (const resources of [undefined, [], null, { echo: [] }, { ...required.resources, extra: [] },
+  ...["model", [1], ["../model"], ["model", "model"]].map(probe => ({ echo: [], probe }))]) {
+  assert.throws(() => load(manifest({ a: { ...required, resources } })), /invalid resource declaration/);
+}
+for (const [key, duplicate] of [
+  ['"components":', '"components":{},'],
+  ['"a":', '"a":{},'],
+  ['"abi":', '"abi":"yns.application/2",'],
+  ['"entries":', '"entries":{},'],
+  ['"echo":"echo"', '"echo":"other",'],
+  ['"resources":', '"resources":{},'],
+  ['"probe":[', '"pr\\u006fbe":[],'],
+  ['"bytes":', '"bytes":1,'],
+]) {
+  assert.throws(() => load(Buffer.from(v3.toString().replace(key, duplicate + key))), /duplicate/);
+}
+assert.throws(() => load(manifest({ a: { ...required, entries: { echo: "probe", probe: "probe" } } })), /invalid/);
+assert.throws(() => load(manifest({ a: { ...required, entries: { missing: "missing" },
+  resources: { missing: [] } } })), /export/);
+assert.throws(() => loadResourceApp(v3, digest(raw), "a", wasm), /manifest mismatch/);
+assert.throws(() => load(v3, live, input), /module mismatch/);
+
+// A minimal module whose start function traps. Its exports are never called.
+const trap = Buffer.from([
+  0,97,115,109,1,0,0,0,
+  1,4,1,96,0,0, 3,2,1,0, 5,3,1,0,1,
+  7,30,3, 6,...Buffer.from("memory"),2,0,
+  10,...Buffer.from("abi_buffer"),0,0, 4,...Buffer.from("echo"),0,0,
+  8,1,0, 10,5,1,3,0,0,11,
+]);
+const beforeStart = load(manifest({ a: { ...required,
+  module: { ...module, bytes: trap.length, sha256: digest(trap) },
+  entries: { echo: "echo" }, resources: { echo: ["model"] },
+} }), live, trap);
+assert.throws(() => beforeStart("echo", input), WebAssembly.RuntimeError);
+live.clear();
+assert.throws(() => beforeStart("echo", input), /missing required resource/);
