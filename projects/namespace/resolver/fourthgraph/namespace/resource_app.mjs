@@ -66,25 +66,108 @@ function directory(memory, dir, names, grants) {
   };
 }
 
+// JSON.parse validates syntax but collapses repeated keys. Scan the original
+// tokens before choosing an ABI. Only /3 enforces the deeper field checks.
+function checkSelection(raw, name) {
+  let duplicateField = false;
+  const stack = [];
+  for (const [token] of String(raw).matchAll(/"(?:\\.|[^"\\])*"\s*:?|[{}\[\]]/g)) {
+    const parent = stack.at(-1);
+    if (token === "}" || token === "]") {
+      stack.pop();
+    } else if (token === "{" || token === "[") {
+      let scope;
+      if (!parent) scope = "root";
+      else if (parent.scope === "root" && parent.key === "components") scope = "components";
+      else if (parent.scope === "components" && parent.key === name) scope = "app";
+      else if (parent.scope === "app" && ["entries", "resources", "module"].includes(parent.key)) {
+        scope = "fields";
+      }
+      stack.push({ scope, seen: scope && new Set() });
+    } else if (parent?.scope && token.endsWith(":")) {
+      const key = JSON.parse(token.slice(0, -1));
+      parent.key = key;
+      if (parent.scope === "root" && !["components", "schema"].includes(key)) continue;
+      if (parent.scope === "components" && key !== name) continue;
+      if (parent.seen.has(key)) {
+        if (parent.scope === "root" || parent.scope === "components" ||
+            (parent.scope === "app" && key === "abi")) {
+          throw Error("duplicate declaration key");
+        }
+        duplicateField = true;
+      }
+      parent.seen.add(key);
+    }
+  }
+  return duplicateField;
+}
+
+const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const validName = key => typeof key === "string" && /^[a-z][a-z0-9_-]{0,63}$/.test(key);
+
+function requirements(app) {
+  const { entries, resources } = app;
+  if (!record(entries) || !record(resources) || !record(app.module) ||
+      !Object.keys(entries).length || Object.keys(entries).length !== Object.keys(resources).length) {
+    throw Error("invalid resource declaration");
+  }
+  const operations = new Map();
+  for (const [op, entry] of Object.entries(entries)) {
+    const names = resources[op];
+    if (!op || entry !== op || !Object.hasOwn(resources, op) || !Array.isArray(names) ||
+        !names.every(validName) || new Set(names).size !== names.length) {
+      throw Error("invalid resource declaration");
+    }
+    operations.set(op, new Set(names));
+  }
+  return operations;
+}
+
 export function loadResourceApp(raw, approved, name, wasm, grants = new Map(), dir = 3) {
   if (digest(raw) !== approved) throw Error("manifest mismatch");
   const manifest = JSON.parse(raw);
+  const duplicateField = checkSelection(raw, String(name));
   const app = manifest.components?.[name];
-  if (manifest.schema !== "yns.4thgraph-project/1" || app?.abi !== "yns.application/2" ||
-      !Array.isArray(app.resources) || app.resources.some(key =>
-        typeof key !== "string" || !/^[a-z][a-z0-9_-]{0,63}$/.test(key))) {
-    throw Error("invalid resource declaration");
+  const v3 = app?.abi === "yns.application/3";
+  const invalid = () => { throw Error("invalid resource declaration"); };
+  if (manifest.schema !== "yns.4thgraph-project/1") invalid();
+  let operations;
+  if (v3) {
+    if (!record(manifest.components) || typeof name !== "string" ||
+        !Object.hasOwn(manifest.components, name)) invalid();
+    if (duplicateField) throw Error("duplicate declaration key");
+    operations = requirements(app);
+  } else if (app?.abi !== "yns.application/2" || !Array.isArray(app.resources) ||
+             !app.resources.every(validName)) {
+    invalid();
   }
   if (!Number.isInteger(dir) || dir < 3 || dir >= 32) throw Error("invalid preopen");
   if (wasm.length !== app.module.bytes || digest(wasm) !== app.module.sha256) {
     throw Error("module mismatch");
   }
   const module = new WebAssembly.Module(wasm);
+  if (v3) {
+    const exports = new Map(WebAssembly.Module.exports(module).map(({ name, kind }) => [name, kind]));
+    if (exports.get("memory") !== "memory" ||
+        ["abi_buffer", ...operations.keys()].some(key => exports.get(key) !== "function")) {
+      throw Error("missing ABI export");
+    }
+  }
   return (operation, input) => {
-    if (!Object.hasOwn(app.entries, operation)) throw Error("unavailable ABI export");
+    if (v3 ? !operations.has(operation) : !Object.hasOwn(app.entries, operation)) {
+      throw Error("unavailable ABI export");
+    }
     if (!input.length || input.length > limit) throw Error("invalid request size");
     const memory = () => Buffer.from(api.memory.buffer);
-    const imports = directory(memory, dir, new Set(app.resources), grants);
+    const names = v3 ? operations.get(operation) : new Set(app.resources);
+    // Only trusted assembly can populate this installation's live reader map.
+    // Even a Wasm start function must not run before this check.
+    if (v3) {
+      for (const key of names) {
+        if (typeof grants.get(key) !== "function") throw Error("missing required resource");
+      }
+    }
+    const imports = directory(memory, dir, names, grants);
     const { exports: api } = new WebAssembly.Instance(module, {
       wasi_snapshot_preview1: Object.assign(Object.create(null), imports),
     });

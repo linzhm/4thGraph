@@ -41,3 +41,48 @@ It does not exercise resident lifecycle, 9P transport or native Linux.
 The synchronous loader needs an external process budget for untrusted
 guests. A host event loop cannot interrupt a running synchronous call
 to update the map. Production selection and wiring remain separate decisions.
+
+## Operation requirements (opt-in yns.application/3)
+
+Use the same project schema, separately approved exact manifest digest,
+module descriptor, export names and packed bytes. For example, alongside
+the component's module descriptor declare these fields:
+
+```json
+{
+  "abi": "yns.application/3",
+  "entries": {"echo": "echo", "probe": "probe"},
+  "resources": {"echo": [], "probe": ["base_url", "model"]}
+}
+```
+
+Every entry names its own export. Require a nonempty entry map and exactly
+one array per operation, with distinct names using the /2 spelling above.
+An empty array explicitly requires nothing. Before choosing /2 or /3, reject duplicate
+schema, components, selected component or selected ABI keys, including
+escaped equivalents. Only /3 checks deeper declaration keys for duplicates.
+Keep /1 compute and /2 component-wide optional opens unchanged. Older
+loaders reject /3. Never retry under an older ABI or infer dependencies
+from a historical digest. A changed declaration needs fresh approval.
+
+The selected release's application contract defines what each name means.
+Before publication, trusted assembly must match the operation to authorized
+resources for this installation and execution. Reject unsupported semantics.
+A matching filename or function alone cannot establish that match.
+Declarations confer no identity, authority to call, or right to spend.
+
+The loader above implements this check for **read-only snapshots**. Pass a
+separate live Map of already authorized readers per installation. Remove
+withdrawn bindings. Before every instance (including Wasm start), check
+only the selected operation's required readers using local Map lookups.
+Missing or non-function bindings fail the call. Preflight performs no
+reads, disk or remote probes, or repeated digest checks. Only those names
+can be opened. The /2 open-time checks and snapshot lifetime still apply.
+
+The return value is guest output. Neither successful preflight nor output
+proves a service ran. Apps and services own request adaptation and evidence
+of effects. A host with only this reader cannot publish an operation
+requiring external execution on the strength of a reader binding.
+
+The local commands above also exercise /3 declaration failures, isolation,
+withdrawal, and a trapping start function to check preflight ordering.
