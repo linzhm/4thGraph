@@ -7,3 +7,6 @@ pub use client::*;
 
 #[cfg(feature = "project-contract")]
 pub mod contract_abi;
+
+#[cfg(feature = "foundry-client")]
+pub mod foundry;

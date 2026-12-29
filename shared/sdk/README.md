@@ -1,5 +1,7 @@
 # Foundry SDK
 
+[Application API for Go, Rust and TypeScript](application-api.md)
+
 Foundry dispatches token operations to a host-approved adapter. Each protocol
 owns transaction construction, authorization and verification. Receipt results
 record provenance, inclusion and tip-scoped spend evidence separately.
