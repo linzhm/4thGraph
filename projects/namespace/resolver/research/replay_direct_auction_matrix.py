@@ -70,7 +70,7 @@ def compact_context_bytes(payload):
     return int(completed.stdout)
 
 
-def replay(args):
+def replay(args, *, window_only=False):
     from bsv_direct_lookup import (
         DIRECT_PROFILE, DIRECT_RULES, LOOKUP_SCHEMA, _local_profile, _open_lease_record, direct_verify,
     )
@@ -88,10 +88,11 @@ def replay(args):
     target = context["target"]
     chain = {"profile": DIRECT_PROFILE, "rules": DIRECT_RULES, "chain": view["genesis"],
              "fourthgraph": str(checkout), "root_outpoint": view["root_outpoint"], "view": context}
-    wasm = SimpleNamespace(manifest=args.zone_manifest.resolve(strict=True), manifest_sha256=args.zone_manifest_sha256)
-    records = decode(read_bounded(args.records, 64 * 1024))
-    proof, policy, cut = (wasm_state(wasm, "prove_zone_record", records=records, key={"relative": relative, "kind": kind})
-                          for relative, kind in (("www", "A"), ("@", "YNSOFFLINE"), ("www", "YNSDELEGATION")))
+    if not window_only:
+        wasm = SimpleNamespace(manifest=args.zone_manifest.resolve(strict=True), manifest_sha256=args.zone_manifest_sha256)
+        records = decode(read_bounded(args.records, 64 * 1024))
+        proof, policy, cut = (wasm_state(wasm, "prove_zone_record", records=records, key={"relative": relative, "kind": kind})
+                              for relative, kind in (("www", "A"), ("@", "YNSOFFLINE"), ("www", "YNSDELEGATION")))
 
     def new_feed():
         feed = ConfirmedEvents(context["checkpoint"], checkout)
@@ -124,6 +125,10 @@ def replay(args):
         coverage = expand_coverage(compact, lease.lease_events())
         if verify_lease_coverage(lease, consumer, target=target, blocks=coverage)["status"] != "current":
             raise ValueError("matrix Lease is not current at settlement on the approved view")
+        if window_only:
+            if [item["txid"] for item in lease.receipts] != [ids[k] for k in ("open", *bids, "settle")]:
+                raise ValueError("recorded transactions differ from verified auction lineage")
+            return lease.receipts, target, context["height"]
         opened = _open_lease_record(wasm, fields["zone_root"], "www", "A", proof, (policy, cut))
         if opened["status"] != "current":
             raise ValueError("matrix requires the ordinary Zone of the current Lease")

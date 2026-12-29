@@ -593,3 +593,75 @@ The receiver first recovers from the surviving source and serves the result afte
 One loopback run downloaded 92,740 B of route, 1,740 B of inventory and 2,798 B of archive response bodies for the first recovery. A cold client after restart downloaded 95,349 B of route and record bodies. Protocol overhead, retries and the separately acquired view are additional costs.
 
 The replay uses pinned regtest exports and a fixed UTC interval. Branch approval is an independent host input. The [live approval replay](local-node-view.md#live-approval-for-a-managed-overlay) exercises the same recovery path with the tip chosen by an isolated running node. Operator acceptance uses its own workload and traffic accounting. Recovery #24 (legacy issue #24) · Operator acceptance #25 (legacy issue #25) · Host view #74 (legacy issue #74)
+
+## Audit the confirmed bidding window (#378)
+
+Run from `projects/namespace/resolver` on an existing [#427 matrix](https://github.com/linzhm/4thGraph/pull/427)
+trial using the clean verifier checkout at `a1328f502338e59a147c5b9f03173941559b54c3`.
+Obtain the approved view digest independently of the supplied directory.
+No Zone build, signing, node or network is required with cached dependencies.
+
+```sh
+v="$YNS_DIRECT_FOURTHGRAPH"
+uv run --offline --no-project --python 3.14 \
+  --with-requirements "$v/tools/requirements-chronicle.txt" \
+  --with cryptography==50.0.0 --with ecdsa==0.19.1 \
+  python research/check_direct_window.py --checkout "$v" \
+  --corpus "$MATRIX_TRIAL" --view-sha256 "$APPROVED_VIEW_SHA256"
+```
+
+The matrix reader verifies the pinned view, headers, transaction counts and
+inclusions. The independent consumer verifies direct source lineage, exact
+auction transactions and Lease coverage through the selected settlement block.
+Only confirmed receipts supply heights. The transaction gate, locktime and
+reported mining heights cannot substitute for those receipts. This check
+assumes an independently selected branch. It does not select the best chain,
+recheck all consensus rules or establish public propagation.
+
+OPEN and each qualified BID reset the clock, even after an earlier window.
+BID and SETTLE still compete for the same pair. Every reset includes its
+txid, block hash, height and H+1008. With D = settlement height minus final
+quote height, the report distinguishes both counting conventions pending
+a decision on allowing settlement in the last bidding block.
+
+| Exit | Status | Interpretation |
+| --- | --- | --- |
+| 0 | elapsed | D > 1008, at least 1008 complete intervening blocks |
+| 1 | boundary | D = 1008, only 1007 complete intervening blocks |
+| 1 | too_early | D < 1008, short under either convention |
+| 2 | insufficient_evidence | Missing, inconsistent or unverified input, no timing verdict |
+
+### Candidate only, outside production / 候选、非生产
+
+The same command returns a separate `candidate` with `production: false`.
+After the last confirmed OPEN or qualified BID at H, protect H+1 through
+H+1008 inclusive. Only H+1009 or later satisfies this timing test. A BID
+at H+1008 restarts the count and moves the earliest SETTLE to H+2017.
+The neutral status stays `boundary` at H+1008 while the candidate reports
+`window_elapsed: false`. Missing evidence yields no candidate. This test
+does not authorize settlement or close bidding after the protected interval.
+
+同一命令从所选链视图核验交易入块。最近一次 OPEN 或合格 BID 在 H 确认后，
+候选口径完整保留 H+1 至 H+1008，最早 H+1009 满足时间条件。若 H+1008
+确认合格 BID，最早结算高度顺延至 H+2017。H+1008 的原始分类仍是
+`boundary`，候选判断为未满。证据不足时不输出候选判断。当前链上仍执行固定
+高度门槛。本项只读核对不授权结算，也不禁止保护期之后继续加价。
+
+Retained isolated trial results using the previously recorded cold replay
+view pins follow. The raw trial directories are external inputs. These
+digests identify the samples and cannot replace the archives.
+
+| Participants | OPEN | Last BID | SETTLE | D | Selected view SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 105 | — | 112 | 7 | `19801d80791df6dcd2b15503fc00c5c620d7bd2e8f16f3d75ac739fa9859ad9b` |
+| 8 | 105 | 112 | 118 | 6 | `fb87a9c6c0eb2051abbe4c9fd41295a3ef1efc2eef748d5eaf0e7ac73a010496` |
+| 32 | 105 | 136 | 142 | 6 | `7a319279be5b5c3ecc648d68b619ff4519aa1ed1d6d7f82212b460537d4264b3` |
+
+All three mined trials were too early for #378. The existing absolute gate
+permits these short waits. An independent target-node test still needs to
+show rejection before the rolling deadline on the actual spending branch
+and acceptance at the agreed boundary, without an observer signature.
+A read-only verdict cannot prevent a spend or undo payment.
+
+Run arithmetic regressions separately with
+`python3 -m unittest discover -s tests -p test_direct_window.py`.
