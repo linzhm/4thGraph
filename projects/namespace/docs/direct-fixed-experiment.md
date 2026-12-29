@@ -2,6 +2,8 @@
 
 # Name allocation and Lease delivery with a fixed settlement height
 
+See the separate [three-block exclusive claim model](direct-exclusive-claim.md) for the proposed schedule and its enforcement limits.
+
 Use this development profile to allocate a name through a character Path, open
 a direct-pay auction, accept bids, and deliver the winning Lease on BSV. Python
 constructors prepare OPEN, BID and SETTLE transactions from the actual inputs.

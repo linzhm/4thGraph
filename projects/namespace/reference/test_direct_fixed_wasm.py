@@ -1,11 +1,13 @@
 """4thGraph WASM auction witnesses against the public transaction fixture."""
 from dataclasses import replace
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from build_direct_fixed import build
+from namespace_project.direct_claim_model import AssumedPair, preview_step
 from namespace_project.direct_fixed_bid import tx
 from namespace_project.direct_fixed_delivery import free_output, prepare_open, prepare_settle
 from namespace_project.direct_fixed_source import compile_source
@@ -135,6 +137,21 @@ class DirectAuctionWasmTest(unittest.TestCase):
             request = self.request(index)
             prepared = self.adapter.prepare(request, self.parent, self.funding, self.candidate, index)
             self.assertEqual(self.adapter.witness(request, prepared), self.actual.inputs[index].script)
+
+    def test_bid_to_single_lease_without_winner_action(self):
+        previous = self.actual.serialize()
+        funding = self.settle_funding.serialize()
+        fees = dict(min_fee_sats=self.settle_fee, max_fee_sats=self.settle_fee)
+        result = preview_step(self.policy, previous, action="settle",
+                              assumed=AssumedPair(self.actual.txid(), 200, 203, (True, True)),
+                              funding_raw=funding, funding_vout=0, **fees)
+        built = self.adapter.construct_settle(self.policy, previous, funding, 0, **fees)
+        self.assertEqual(result["outcome"], "unsigned_template_matches")
+        self.assertEqual(len(built.transaction.outputs), 1)
+        self.assertEqual(result["lease_output_sha256"],
+                         sha256(built.transaction.outputs[0].serialize()).hexdigest())
+        self.assertEqual([i.txid for i in built.transaction.inputs],
+                         [self.actual.txid_wire()] * 2 + [self.settle_funding.txid_wire()])
 
     def test_later_bid_updates_existing_participant_weight(self):
         first = self.adapter.construct_bid(self.policy, self.parent.serialize(), self.funding.serialize(),
